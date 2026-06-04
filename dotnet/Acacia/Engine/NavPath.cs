@@ -19,6 +19,10 @@ public readonly struct NavPath
 
     internal NavPath(Vector3[] waypoints, bool isComplete, float totalLength)
     {
+        ArgumentNullException.ThrowIfNull(waypoints);
+        foreach (var waypoint in waypoints)
+            NavigationGuards.RequireFinite(waypoint, nameof(waypoints));
+        NavigationGuards.RequireNonNegative(totalLength, nameof(totalLength));
         _waypoints = waypoints;
         _isComplete = isComplete;
         _totalLength = totalLength;

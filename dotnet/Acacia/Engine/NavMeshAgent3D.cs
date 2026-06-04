@@ -11,6 +11,16 @@ namespace Acacia.Engine;
 /// </summary>
 public sealed class NavMeshAgent3D : Component3D
 {
+    private static readonly System.Text.Encoding StrictUtf8 = new System.Text.UTF8Encoding(false, true);
+
+    private int _agentTypeId;
+    private float _speed = 3.5f;
+    private float _angularSpeed = 120.0f;
+    private float _acceleration = 8.0f;
+    private float _stoppingDistance = 0.1f;
+    private float _radius = 0.5f;
+    private int _avoidancePriority = 50;
+
     internal NavMeshAgent3D(EntityRef entity)
     {
         Entity = entity;
@@ -22,34 +32,87 @@ public sealed class NavMeshAgent3D : Component3D
     //    serialization at load time and via the editor inspector). --
 
     /// <summary>Agent type used for pathfinding (selects which baked navmesh to use).</summary>
-    public int AgentTypeId { get; set; }
+    public int AgentTypeId
+    {
+        get => _agentTypeId;
+        set => _agentTypeId = checked((int)NavigationGuards.RequireAgentTypeId(value, nameof(value)));
+    }
 
     /// <summary>Movement speed in world units per second.</summary>
     [Range(0f, 50f)]
-    public float Speed { get; set; } = 3.5f;
+    public float Speed
+    {
+        get => _speed;
+        set
+        {
+            NavigationGuards.RequireNonNegative(value, nameof(value));
+            _speed = value;
+        }
+    }
 
     /// <summary>Angular speed in radians per second.</summary>
     [Range(0f, 720f)]
-    public float AngularSpeed { get; set; } = 120.0f;
+    public float AngularSpeed
+    {
+        get => _angularSpeed;
+        set
+        {
+            NavigationGuards.RequireNonNegative(value, nameof(value));
+            _angularSpeed = value;
+        }
+    }
 
     /// <summary>Acceleration in world units per second squared.</summary>
     [Range(0f, 100f)]
-    public float Acceleration { get; set; } = 8.0f;
+    public float Acceleration
+    {
+        get => _acceleration;
+        set
+        {
+            NavigationGuards.RequireNonNegative(value, nameof(value));
+            _acceleration = value;
+        }
+    }
 
     /// <summary>Stopping distance from the destination.</summary>
     [Range(0f, 10f)]
-    public float StoppingDistance { get; set; } = 0.1f;
+    public float StoppingDistance
+    {
+        get => _stoppingDistance;
+        set
+        {
+            NavigationGuards.RequireNonNegative(value, nameof(value));
+            _stoppingDistance = value;
+        }
+    }
 
     /// <summary>Agent radius used at runtime for RVO and debug overlays.</summary>
     [Range(0f, 5f)]
-    public float Radius { get; set; } = 0.5f;
+    public float Radius
+    {
+        get => _radius;
+        set
+        {
+            NavigationGuards.RequireNonNegative(value, nameof(value));
+            _radius = value;
+        }
+    }
 
     /// <summary>Whether the agent participates in RVO local avoidance.</summary>
     public bool AvoidanceEnabled { get; set; } = true;
 
     /// <summary>Avoidance priority (0 = highest, 99 = lowest).</summary>
     [Range(0, 99)]
-    public int AvoidancePriority { get; set; } = 50;
+    public int AvoidancePriority
+    {
+        get => _avoidancePriority;
+        set
+        {
+            if (value is < 0 or > 99)
+                throw new ArgumentOutOfRangeException(nameof(value), value, "Avoidance priority must be between 0 and 99.");
+            _avoidancePriority = value;
+        }
+    }
 
     /// <summary>Auto-braking: decelerate as the agent approaches the destination.</summary>
     public bool AutoBraking { get; set; } = true;
@@ -67,7 +130,7 @@ public sealed class NavMeshAgent3D : Component3D
                 Vec3 v;
                 if (NativeMethods.acacia_nav_agent_get_velocity(Entity.Inner, (IntPtr)(&v)) != 0)
                     return new Vector3(v.X, v.Y, v.Z);
-                return Vector3.Zero;
+                throw new InvalidOperationException(NativeErrors.Describe("NavMeshAgent velocity read failed"));
             }
         }
     }
@@ -87,7 +150,7 @@ public sealed class NavMeshAgent3D : Component3D
                 Vec3 v;
                 if (NativeMethods.acacia_nav_agent_get_desired_velocity(Entity.Inner, (IntPtr)(&v)) != 0)
                     return new Vector3(v.X, v.Y, v.Z);
-                return Vector3.Zero;
+                throw new InvalidOperationException(NativeErrors.Describe("NavMeshAgent desired velocity read failed"));
             }
         }
     }
@@ -133,8 +196,12 @@ public sealed class NavMeshAgent3D : Component3D
                             Entity.Inner,
                             (IntPtr)ptr,
                             (uint)buf.Length);
+                        if (written < 0)
+                            throw new InvalidOperationException(NativeErrors.Describe($"NavMeshAgent off-mesh link tag read failed (rc={written})"));
+                        if (written > buf.Length)
+                            throw new InvalidOperationException("NavMeshAgent off-mesh link tag exceeded the advertised length.");
                         if (written > 0)
-                            tag = System.Text.Encoding.UTF8.GetString(buf, 0, written);
+                            tag = StrictUtf8.GetString(buf, 0, written);
                     }
                 }
                 return new OffMeshLinkData(
@@ -168,7 +235,15 @@ public sealed class NavMeshAgent3D : Component3D
 
     /// <summary>Distance from the next waypoint through the remaining path.</summary>
     [HideInInspector]
-    public float RemainingDistance => NativeMethods.acacia_nav_agent_remaining_distance(Entity.Inner);
+    public float RemainingDistance
+    {
+        get
+        {
+            float distance = NativeMethods.acacia_nav_agent_remaining_distance(Entity.Inner);
+            NavigationGuards.RequireNonNegative(distance, nameof(RemainingDistance));
+            return distance;
+        }
+    }
 
     /// <summary>The current computed path.</summary>
     [HideInInspector]
@@ -227,12 +302,16 @@ public sealed class NavMeshAgent3D : Component3D
     /// </summary>
     public bool SetDestination(Vector3 target)
     {
+        NavigationGuards.RequireFinite(target, nameof(target));
         var ffi = new Vec3 { X = target.X, Y = target.Y, Z = target.Z };
         return NativeMethods.acacia_nav_agent_set_destination(Entity.Inner, ffi) != 0;
     }
 
     /// <summary>Cancel the active path. The agent will stop on the next tick.</summary>
-    public void ResetPath() => NativeMethods.acacia_nav_agent_reset_path(Entity.Inner);
+    public void ResetPath() =>
+        ThrowIfFailed(
+            NativeMethods.acacia_nav_agent_reset_path(Entity.Inner),
+            "NavMeshAgent path reset failed");
 
     /// <summary>
     /// Teleport the agent to <paramref name="position"/>. The cached path is
@@ -241,15 +320,21 @@ public sealed class NavMeshAgent3D : Component3D
     /// </summary>
     public void Warp(Vector3 position)
     {
+        NavigationGuards.RequireFinite(position, nameof(position));
         var ffi = new Vec3 { X = position.X, Y = position.Y, Z = position.Z };
-        NativeMethods.acacia_nav_agent_warp(Entity.Inner, ffi);
+        ThrowIfFailed(
+            NativeMethods.acacia_nav_agent_warp(Entity.Inner, ffi),
+            "NavMeshAgent warp failed");
     }
 
     /// <summary>
     /// Mark the active off-mesh link traversal complete. Call this after a
     /// gameplay-driven traversal (e.g. jump animation) finishes.
     /// </summary>
-    public void CompleteOffMeshLink() => NativeMethods.acacia_nav_agent_complete_off_mesh_link(Entity.Inner);
+    public void CompleteOffMeshLink() =>
+        ThrowIfFailed(
+            NativeMethods.acacia_nav_agent_complete_off_mesh_link(Entity.Inner),
+            "NavMeshAgent off-mesh link completion failed");
 
     /// <summary>
     /// Move the agent by a relative offset, bypassing the active path
@@ -260,7 +345,16 @@ public sealed class NavMeshAgent3D : Component3D
     /// </summary>
     public void Move(Vector3 offset)
     {
+        NavigationGuards.RequireFinite(offset, nameof(offset));
         var ffi = new Vec3 { X = offset.X, Y = offset.Y, Z = offset.Z };
-        NativeMethods.acacia_nav_agent_move(Entity.Inner, ffi);
+        ThrowIfFailed(
+            NativeMethods.acacia_nav_agent_move(Entity.Inner, ffi),
+            "NavMeshAgent move failed");
+    }
+
+    private static void ThrowIfFailed(StatusCode status, string message)
+    {
+        if (status != StatusCode.Ok)
+            throw new InvalidOperationException(NativeErrors.Describe(message, status));
     }
 }

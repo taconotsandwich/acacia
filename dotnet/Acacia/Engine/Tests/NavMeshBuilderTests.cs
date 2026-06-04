@@ -46,6 +46,31 @@ public class NavMeshBuilderTests
     }
 
     [Fact]
+    public void AddBuilderInputs_WithNonFiniteGeometry_Throws()
+    {
+        if (!TiledNavMeshFfiAvailability.IsAvailable) return;
+        using var builder = new NavMeshBuilder();
+        var verts = new[] { Vector3.Zero, Vector3.UnitX, Vector3.UnitZ };
+
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            builder.AddSurface(new[] { Vector3.Zero, new Vector3(float.NaN, 0f, 0f), Vector3.UnitZ }, new uint[] { 0, 1, 2 }));
+        Assert.Throws<ArgumentException>(() =>
+            builder.AddSurface(verts, new uint[] { 0, 1 }));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            builder.AddSurface(verts, new uint[] { 0, 1, 9 }));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            builder.AddObstacleBox(new Vector3(float.NaN, 0f, 0f), Vector3.One));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            builder.AddObstacleBox(Vector3.Zero, new Vector3(1f, 0f, 1f)));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            builder.AddObstacleBox(Vector3.Zero, Vector3.One, float.PositiveInfinity));
+        Assert.Throws<ArgumentException>(() =>
+            builder.AddAreaModifier(Vector3.One, Vector3.Zero, 1));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            builder.AddOffMeshLink(new Vector3(float.NaN, 0f, 0f), Vector3.UnitX, 0.5f, true, 2));
+    }
+
+    [Fact]
     public void AddSurface_EmptyVertices_Throws()
     {
         if (!TiledNavMeshFfiAvailability.IsAvailable) return;
@@ -90,7 +115,7 @@ public class NavMeshBuilderTests
     public void NavMesh_ExposesBuilderBakeTiledOverload()
     {
         // Reflection check: the static overload that takes a NavMeshBuilder
-        // must exist alongside the legacy flat (Vector3[], uint[]) overload.
+        // must exist alongside the flat (Vector3[], uint[]) overload.
         var methods = typeof(NavMesh).GetMethods();
         bool found = false;
         foreach (var m in methods)

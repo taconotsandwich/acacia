@@ -24,6 +24,10 @@ public readonly struct NavMeshHit
 
     internal NavMeshHit(Vector3 position, Vector3 normal, float distance, int area)
     {
+        NavigationGuards.RequireFinite(position, nameof(position));
+        NavigationGuards.RequireFinite(normal, nameof(normal));
+        NavigationGuards.RequireNonNegative(distance, nameof(distance));
+        NavigationGuards.RequireAreaIndex(area, nameof(area));
         Position = position;
         Normal = normal;
         Distance = distance;

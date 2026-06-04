@@ -36,11 +36,7 @@ public sealed class TiledNavMesh : IDisposable
     /// </exception>
     public TiledNavMesh(float tileSize, uint agentTypeId)
     {
-        if (!(tileSize > 0f))
-            throw new ArgumentOutOfRangeException(
-                nameof(tileSize),
-                tileSize,
-                "tileSize must be > 0.");
+        NavigationGuards.RequirePositive(tileSize, nameof(tileSize));
 
         ulong handle = NativeMethods.acacia_tiled_nav_create(tileSize, agentTypeId);
         if (handle == 0)
@@ -106,6 +102,8 @@ public sealed class TiledNavMesh : IDisposable
     public bool TryFindPath(Vector3 start, Vector3 goal, out NavPath path)
     {
         ThrowIfDisposed();
+        NavigationGuards.RequireFinite(start, nameof(start));
+        NavigationGuards.RequireFinite(goal, nameof(goal));
         unsafe
         {
             var ffiStart = ToVec3(start);
@@ -216,6 +214,7 @@ public sealed class TiledNavMesh : IDisposable
     public void SetStreamingPolicy(Vector3 anchor, float radius, int maxTiles)
     {
         ThrowIfDisposed();
+        NavigationGuards.RequireFinite(anchor, nameof(anchor));
         ValidateBasePolicy(radius, maxTiles);
         byte ok = NativeMethods.acacia_tiled_nav_set_streaming_policy(
             _handle,
@@ -251,12 +250,18 @@ public sealed class TiledNavMesh : IDisposable
         TileRetryPolicy retryPolicy)
     {
         ThrowIfDisposed();
+        NavigationGuards.RequireFinite(anchor, nameof(anchor));
         ValidateBasePolicy(radius, maxTiles);
         if (!float.IsFinite(retryPolicy.BackoffMultiplier) || retryPolicy.BackoffMultiplier < 1f)
             throw new ArgumentOutOfRangeException(
                 nameof(retryPolicy),
                 retryPolicy.BackoffMultiplier,
                 "TileRetryPolicy.BackoffMultiplier must be finite and >= 1.0.");
+        if (retryPolicy.MaxBackoffMs < retryPolicy.InitialBackoffMs)
+            throw new ArgumentOutOfRangeException(
+                nameof(retryPolicy),
+                retryPolicy.MaxBackoffMs,
+                "TileRetryPolicy.MaxBackoffMs must be greater than or equal to InitialBackoffMs.");
         byte ok = NativeMethods.acacia_tiled_nav_set_streaming_policy_with_retry(
             _handle,
             anchor.X,
@@ -275,11 +280,7 @@ public sealed class TiledNavMesh : IDisposable
 
     private static void ValidateBasePolicy(float radius, int maxTiles)
     {
-        if (!float.IsFinite(radius) || radius < 0f)
-            throw new ArgumentOutOfRangeException(
-                nameof(radius),
-                radius,
-                "radius must be finite and non-negative.");
+        NavigationGuards.RequireNonNegative(radius, nameof(radius));
         if (maxTiles < 0)
             throw new ArgumentOutOfRangeException(
                 nameof(maxTiles),
@@ -301,7 +302,7 @@ public sealed class TiledNavMesh : IDisposable
     public void SetFilesystemSource(string tileDirectory)
     {
         ThrowIfDisposed();
-        ArgumentNullException.ThrowIfNull(tileDirectory);
+        ArgumentException.ThrowIfNullOrWhiteSpace(tileDirectory);
 
         // Convert the managed string to a NUL-terminated UTF-8 buffer that
         // we pin for the duration of the native call.

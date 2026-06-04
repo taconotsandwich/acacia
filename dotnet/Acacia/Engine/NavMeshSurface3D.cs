@@ -9,6 +9,9 @@ namespace Acacia.Engine;
 /// </summary>
 public sealed class NavMeshSurface3D : Component3D
 {
+    private int[] _agentTypeIds = Array.Empty<int>();
+    private int _areaOverride = -1;
+
     internal NavMeshSurface3D(EntityRef entity)
     {
         Entity = entity;
@@ -19,13 +22,32 @@ public sealed class NavMeshSurface3D : Component3D
     /// <summary>
     /// Which agent types this surface contributes to. Empty = all agent types.
     /// </summary>
-    public int[] AgentTypeIds { get; set; } = Array.Empty<int>();
+    public int[] AgentTypeIds
+    {
+        get => _agentTypeIds.ToArray();
+        set
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            foreach (var id in value)
+                NavigationGuards.RequireAgentTypeId(id, nameof(value));
+            _agentTypeIds = value.ToArray();
+        }
+    }
 
     /// <summary>
     /// Area override. -1 = use the default (Walkable). Otherwise the index of
     /// a defined area in the navmesh area table.
     /// </summary>
-    public int AreaOverride { get; set; } = -1;
+    public int AreaOverride
+    {
+        get => _areaOverride;
+        set
+        {
+            if (value != -1)
+                NavigationGuards.RequireAreaIndex(value, nameof(value));
+            _areaOverride = value;
+        }
+    }
 
     /// <summary>Whether to include child nodes' geometry.</summary>
     public bool CollectChildren { get; set; } = true;
