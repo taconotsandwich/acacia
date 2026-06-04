@@ -31,18 +31,27 @@ public sealed class LineRenderer3D : Renderer3D
     /// <summary>Number of points in the line.</summary>
     public int PointCount
     {
-        set => ThrowIfFailed(NativeMethods.acacia_line_renderer3d_set_point_count(Entity.Inner, value));
+        set
+        {
+            if (value < 0)
+                throw new ArgumentOutOfRangeException(nameof(value), value, "PointCount cannot be negative.");
+            ThrowIfFailed(NativeMethods.acacia_line_renderer3d_set_point_count(Entity.Inner, value));
+        }
     }
 
     /// <summary>Set the position of a single point by index.</summary>
     public void SetPosition(int index, Vector3 position)
     {
+        if (index < 0)
+            throw new ArgumentOutOfRangeException(nameof(index), index, "Point index cannot be negative.");
         ThrowIfFailed(NativeMethods.acacia_line_renderer3d_set_position(Entity.Inner, index, position.X, position.Y, position.Z));
     }
 
     /// <summary>Get the position of a single point by index.</summary>
     public unsafe Vector3 GetPosition(int index)
     {
+        if (index < 0)
+            throw new ArgumentOutOfRangeException(nameof(index), index, "Point index cannot be negative.");
         float x, y, z;
         ThrowIfFailed(NativeMethods.acacia_line_renderer3d_get_position(Entity.Inner, index, (nint)(&x), (nint)(&y), (nint)(&z)));
         return new Vector3(x, y, z);
@@ -67,13 +76,21 @@ public sealed class LineRenderer3D : Renderer3D
     /// <summary>Width at the start of the line. Default 1.0.</summary>
     public float StartWidth
     {
-        set => ThrowIfFailed(NativeMethods.acacia_line_renderer3d_set_start_width(Entity.Inner, value));
+        set
+        {
+            RequireFiniteNonNegative(value, nameof(value), "StartWidth");
+            ThrowIfFailed(NativeMethods.acacia_line_renderer3d_set_start_width(Entity.Inner, value));
+        }
     }
 
     /// <summary>Width at the end of the line. Default 1.0.</summary>
     public float EndWidth
     {
-        set => ThrowIfFailed(NativeMethods.acacia_line_renderer3d_set_end_width(Entity.Inner, value));
+        set
+        {
+            RequireFiniteNonNegative(value, nameof(value), "EndWidth");
+            ThrowIfFailed(NativeMethods.acacia_line_renderer3d_set_end_width(Entity.Inner, value));
+        }
     }
 
     /// <summary>Set the RGBA color at the start of the line.</summary>
@@ -91,13 +108,23 @@ public sealed class LineRenderer3D : Renderer3D
     /// <summary>Number of smoothing subdivisions at corners. Default 0.</summary>
     public int CornerVertices
     {
-        set => ThrowIfFailed(NativeMethods.acacia_line_renderer3d_set_corner_vertices(Entity.Inner, value));
+        set
+        {
+            if (value < 0)
+                throw new ArgumentOutOfRangeException(nameof(value), value, "CornerVertices cannot be negative.");
+            ThrowIfFailed(NativeMethods.acacia_line_renderer3d_set_corner_vertices(Entity.Inner, value));
+        }
     }
 
     /// <summary>Number of rounded end cap subdivisions. Default 0.</summary>
     public int EndCapVertices
     {
-        set => ThrowIfFailed(NativeMethods.acacia_line_renderer3d_set_end_cap_vertices(Entity.Inner, value));
+        set
+        {
+            if (value < 0)
+                throw new ArgumentOutOfRangeException(nameof(value), value, "EndCapVertices cannot be negative.");
+            ThrowIfFailed(NativeMethods.acacia_line_renderer3d_set_end_cap_vertices(Entity.Inner, value));
+        }
     }
 
     /// <summary>If true, points are in world space; if false, in local space. Default true.</summary>
@@ -109,13 +136,27 @@ public sealed class LineRenderer3D : Renderer3D
     /// <summary>How the ribbon is oriented relative to the camera.</summary>
     public LineAlignment Alignment
     {
-        set => ThrowIfFailed(NativeMethods.acacia_line_renderer3d_set_alignment(Entity.Inner, (int)value));
+        set
+        {
+            EnumGuards.ThrowIfUndefined(value, nameof(value));
+            ThrowIfFailed(NativeMethods.acacia_line_renderer3d_set_alignment(Entity.Inner, (int)value));
+        }
     }
 
     /// <summary>How UV.x coordinates are computed along the ribbon.</summary>
     public TextureMode TextureMode
     {
-        set => ThrowIfFailed(NativeMethods.acacia_line_renderer3d_set_texture_mode(Entity.Inner, (int)value));
+        set
+        {
+            EnumGuards.ThrowIfUndefined(value, nameof(value));
+            ThrowIfFailed(NativeMethods.acacia_line_renderer3d_set_texture_mode(Entity.Inner, (int)value));
+        }
+    }
+
+    private static void RequireFiniteNonNegative(float value, string paramName, string propertyName)
+    {
+        if (!float.IsFinite(value) || value < 0.0f)
+            throw new ArgumentOutOfRangeException(paramName, value, $"{propertyName} must be finite and non-negative.");
     }
 
     private static void ThrowIfFailed(StatusCode status)

@@ -36,6 +36,7 @@ public sealed class ComputeBuffer : IDisposable
             throw new ArgumentException("Count must be positive.", nameof(count));
         if (stride <= 0)
             throw new ArgumentException("Stride must be positive.", nameof(stride));
+        EnumGuards.ThrowIfUndefined(type, nameof(type));
 
         ulong handle;
         unsafe
@@ -137,7 +138,11 @@ public sealed class ComputeBuffer : IDisposable
     {
         if (!_disposed)
         {
-            NativeMethods.acacia_compute_buffer_destroy(_handle);
+            if (_handle != 0)
+            {
+                NativeMethods.acacia_compute_buffer_destroy(_handle);
+                _handle = 0;
+            }
             _disposed = true;
         }
         GC.SuppressFinalize(this);
@@ -147,7 +152,8 @@ public sealed class ComputeBuffer : IDisposable
     {
         if (!_disposed)
         {
-            NativeMethods.acacia_compute_buffer_destroy(_handle);
+            if (_handle != 0)
+                NativeMethods.acacia_compute_buffer_destroy(_handle);
             _disposed = true;
         }
     }

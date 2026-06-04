@@ -73,8 +73,10 @@ public sealed partial class Decal3D : Component3D
         get => (DecalChannels)ReadData().Channels;
         set
         {
+            if ((value & ~DecalChannels.All) != 0)
+                throw new ArgumentOutOfRangeException(nameof(value), value, "Decal channels contain unsupported flags.");
             FfiDecal data = ReadData();
-            data.Channels = (byte)(value & DecalChannels.All);
+            data.Channels = (byte)value;
             WriteData(data);
         }
     }

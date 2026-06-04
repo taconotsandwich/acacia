@@ -131,21 +131,33 @@ public sealed partial class Camera3D : Component3D
     public ProjectionType ProjectionType
     {
         get { unsafe { return ReadNativeCamera().ProjectionType; } }
-        set { unsafe { var data = ReadNativeCamera(); data.ProjectionType = value; WriteNativeCamera(data); } }
+        set
+        {
+            EnumGuards.ThrowIfUndefined(value, nameof(value));
+            unsafe { var data = ReadNativeCamera(); data.ProjectionType = value; WriteNativeCamera(data); }
+        }
     }
 
     /// <summary>How this camera clears its target before rendering.</summary>
     public CameraClearMode ClearMode
     {
         get { unsafe { return ReadNativeCamera().ClearMode; } }
-        set { unsafe { var data = ReadNativeCamera(); data.ClearMode = value; WriteNativeCamera(data); } }
+        set
+        {
+            EnumGuards.ThrowIfUndefined(value, nameof(value));
+            unsafe { var data = ReadNativeCamera(); data.ClearMode = value; WriteNativeCamera(data); }
+        }
     }
 
     /// <summary>Whether this camera is a base camera or an overlay camera in a camera stack.</summary>
     public CameraRenderType RenderType
     {
         get { unsafe { return ReadNativeCamera().RenderType; } }
-        set { unsafe { var data = ReadNativeCamera(); data.RenderType = value; WriteNativeCamera(data); } }
+        set
+        {
+            EnumGuards.ThrowIfUndefined(value, nameof(value));
+            unsafe { var data = ReadNativeCamera(); data.RenderType = value; WriteNativeCamera(data); }
+        }
     }
 
     /// <summary>Overlay cameras rendered after this base camera.</summary>

@@ -46,9 +46,11 @@ public sealed partial class BillboardRenderer3D : Renderer3D
         }
         set
         {
+            if (!float.IsFinite(value.X) || !float.IsFinite(value.Y) || value.X < 0.0f || value.Y < 0.0f)
+                throw new ArgumentOutOfRangeException(nameof(value), value, "Billboard size must be finite and non-negative.");
             FfiBillboardRenderer data = ReadData();
-            data.SizeX = MathF.Max(0f, value.X);
-            data.SizeY = MathF.Max(0f, value.Y);
+            data.SizeX = value.X;
+            data.SizeY = value.Y;
             WriteData(data);
         }
     }

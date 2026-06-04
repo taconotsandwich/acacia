@@ -122,6 +122,7 @@ public abstract class Material
         }
         set
         {
+            EnumGuards.ThrowIfUndefined(value, nameof(value));
             ThrowIfFailed(NativeMethods.acacia_material_set_alpha_mode(IdLo, IdHi, (byte)value, AlphaCutoff));
         }
     }

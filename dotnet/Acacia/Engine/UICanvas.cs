@@ -38,6 +38,7 @@ public sealed class UICanvas : Component
         int sortOrder = 0,
         EntityRef? targetCamera = null)
     {
+        EnumGuards.ThrowIfUndefined(mode, nameof(mode));
         unsafe
         {
             FfiUiCanvas data = default;
@@ -93,6 +94,7 @@ public sealed class UICanvas : Component
         }
         set
         {
+            EnumGuards.ThrowIfUndefined(value, nameof(value));
             var data = ReadData();
             data.RenderMode = (byte)value;
             WriteData(data);

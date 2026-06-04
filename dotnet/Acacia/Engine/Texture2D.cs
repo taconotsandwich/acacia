@@ -48,6 +48,7 @@ public sealed class Texture2D : IDisposable
     {
         if (width <= 0 || height <= 0)
             throw new ArgumentException("Texture dimensions must be positive.");
+        EnumGuards.ThrowIfUndefined(format, nameof(format));
 
         ulong handle;
         unsafe
@@ -189,6 +190,7 @@ public sealed class Texture2D : IDisposable
     public void SetFilterMode(FilterMode mode)
     {
         ThrowIfDisposed();
+        EnumGuards.ThrowIfUndefined(mode, nameof(mode));
         ThrowIfFailed(
             NativeMethods.acacia_texture2d_set_filter_mode(_handle, (byte)mode),
             "failed to set Texture2D filter mode");
@@ -198,6 +200,7 @@ public sealed class Texture2D : IDisposable
     public void SetWrapMode(TextureWrapMode mode)
     {
         ThrowIfDisposed();
+        EnumGuards.ThrowIfUndefined(mode, nameof(mode));
         ThrowIfFailed(
             NativeMethods.acacia_texture2d_set_wrap_mode(_handle, (byte)mode),
             "failed to set Texture2D wrap mode");

@@ -38,6 +38,7 @@ public sealed partial class ParticleSystem3D : Component3D
         get => (ParticleBackend)ReadData().Backend;
         set
         {
+            EnumGuards.ThrowIfUndefined(value, nameof(value));
             FfiParticleEmitter data = ReadData();
             data.Backend = (byte)value;
             WriteData(data);
@@ -67,8 +68,10 @@ public sealed partial class ParticleSystem3D : Component3D
         get => (int)Math.Min(ReadData().MaxParticles, (uint)int.MaxValue);
         set
         {
+            if (value < 0)
+                throw new ArgumentOutOfRangeException(nameof(value), value, "MaxParticles cannot be negative.");
             FfiParticleEmitter data = ReadData();
-            data.MaxParticles = (uint)Math.Max(0, value);
+            data.MaxParticles = (uint)value;
             WriteData(data);
         }
     }
@@ -154,7 +157,9 @@ public sealed partial class ParticleSystem3D : Component3D
     /// <summary>Queue <paramref name="count"/> particles to spawn on the next simulate step.</summary>
     public void Emit(int count)
     {
-        if (count <= 0)
+        if (count < 0)
+            throw new ArgumentOutOfRangeException(nameof(count), count, "Emit count cannot be negative.");
+        if (count == 0)
             return;
         ThrowIfFailed(NativeMethods.acacia_particle_emitter_emit(Entity.Inner, (uint)count));
     }

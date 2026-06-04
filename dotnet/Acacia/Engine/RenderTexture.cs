@@ -37,6 +37,7 @@ public sealed class RenderTexture : IDisposable
     {
         if (width <= 0 || height <= 0)
             throw new ArgumentException("RenderTexture dimensions must be positive.");
+        EnumGuards.ThrowIfUndefined(format, nameof(format));
 
         ulong handle;
         unsafe
@@ -193,6 +194,7 @@ public readonly record struct RenderTextureDescriptor
     {
         if (width <= 0 || height <= 0)
             throw new ArgumentException("RenderTexture dimensions must be positive.");
+        EnumGuards.ThrowIfUndefined(format, nameof(format));
 
         Width = width;
         Height = height;

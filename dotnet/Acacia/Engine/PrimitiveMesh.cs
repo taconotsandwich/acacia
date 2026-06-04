@@ -50,6 +50,9 @@ public static class PrimitiveMesh
     /// </summary>
     public static unsafe AssetRef<MeshAsset> Create(PrimitiveKind kind, uint param0, uint param1)
     {
+        EnumGuards.ThrowIfUndefined(kind, nameof(kind));
+        ValidateParameters(kind, param0, param1);
+
         var id = AssetId.From(Guid.NewGuid());
         byte* idBytes = stackalloc byte[16];
         UuidConvert.ToBigEndian(id.Value, idBytes);
@@ -64,5 +67,27 @@ public static class PrimitiveMesh
                 NativeErrors.Describe($"Primitive mesh creation failed for {kind}", status));
 
         return AssetRef<MeshAsset>.From(id);
+    }
+
+    private static void ValidateParameters(PrimitiveKind kind, uint param0, uint param1)
+    {
+        switch (kind)
+        {
+            case PrimitiveKind.Cube:
+            case PrimitiveKind.Plane:
+                return;
+            case PrimitiveKind.Sphere:
+                if (param0 < 3)
+                    throw new ArgumentOutOfRangeException(nameof(param0), param0, "Sphere sectors must be at least 3.");
+                if (param1 < 2)
+                    throw new ArgumentOutOfRangeException(nameof(param1), param1, "Sphere rings must be at least 2.");
+                return;
+            case PrimitiveKind.Capsule:
+                if (param0 < 3)
+                    throw new ArgumentOutOfRangeException(nameof(param0), param0, "Capsule sectors must be at least 3.");
+                if (param1 < 1)
+                    throw new ArgumentOutOfRangeException(nameof(param1), param1, "Capsule half-stacks must be at least 1.");
+                return;
+        }
     }
 }

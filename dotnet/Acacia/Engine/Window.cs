@@ -100,7 +100,11 @@ public sealed class Window
     public WindowMode Mode
     {
         get => (WindowMode)NativeMethods.acacia_window_get_mode();
-        set => ThrowIfFailed(NativeMethods.acacia_window_set_mode((byte)value), "failed to set window mode");
+        set
+        {
+            EnumGuards.ThrowIfUndefined(value, nameof(value));
+            ThrowIfFailed(NativeMethods.acacia_window_set_mode((byte)value), "failed to set window mode");
+        }
     }
 
     /// <summary>Whether the user can resize the window.</summary>
@@ -128,7 +132,11 @@ public sealed class Window
     public CursorLockMode CursorLockMode
     {
         get => (CursorLockMode)NativeMethods.acacia_window_get_cursor_lock_mode();
-        set => ThrowIfFailed(NativeMethods.acacia_window_set_cursor_lock_mode((byte)value), "failed to set cursor lock mode");
+        set
+        {
+            EnumGuards.ThrowIfUndefined(value, nameof(value));
+            ThrowIfFailed(NativeMethods.acacia_window_set_cursor_lock_mode((byte)value), "failed to set cursor lock mode");
+        }
     }
 
     /// <summary>Requests that the backend closes the window.</summary>

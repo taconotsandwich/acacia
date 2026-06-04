@@ -273,7 +273,11 @@ public class AcaciaRendererAsset : AcaciaData
     public AcaciaRenderingPath RenderingPath
     {
         get => rendering_path;
-        set => rendering_path = value;
+        set
+        {
+            EnumGuards.ThrowIfUndefined(value, nameof(value));
+            rendering_path = value;
+        }
     }
 
     public float RenderScale
@@ -285,31 +289,52 @@ public class AcaciaRendererAsset : AcaciaData
     public AcaciaHdrRenderTargetFormat HdrFormat
     {
         get => hdr_format;
-        set => hdr_format = value;
+        set
+        {
+            EnumGuards.ThrowIfUndefined(value, nameof(value));
+            hdr_format = value;
+        }
     }
 
     public AcaciaLdrRenderTargetFormat LdrFormat
     {
         get => ldr_format;
-        set => ldr_format = value;
+        set
+        {
+            EnumGuards.ThrowIfUndefined(value, nameof(value));
+            ldr_format = value;
+        }
     }
 
     public AcaciaDepthRenderTargetFormat DepthFormat
     {
         get => depth_format;
-        set => depth_format = value;
+        set
+        {
+            EnumGuards.ThrowIfUndefined(value, nameof(value));
+            depth_format = value;
+        }
     }
 
     public int SampleCount
     {
         get => sample_count;
-        set => sample_count = value;
+        set
+        {
+            if (value is not (1 or 2 or 4 or 8))
+                throw new ArgumentOutOfRangeException(nameof(value), value, "SampleCount must be 1, 2, 4, or 8.");
+            sample_count = value;
+        }
     }
 
     public AcaciaMsaaSampleCount MsaaSampleCount
     {
         get => (AcaciaMsaaSampleCount)sample_count;
-        set => sample_count = (int)value;
+        set
+        {
+            EnumGuards.ThrowIfUndefined(value, nameof(value));
+            sample_count = (int)value;
+        }
     }
 
     public IReadOnlyList<AssetRef<AcaciaRendererFeatureAsset>> FeatureAssets
@@ -1218,7 +1243,15 @@ public sealed class AcaciaShadowFeature : AcaciaRendererFeatureAsset
     public float NormalBias { get => normal_bias; set => normal_bias = value; }
     public int FilterRadius { get => filter_radius; set => filter_radius = value; }
     public float CascadeSplitLambda { get => cascade_split_lambda; set => cascade_split_lambda = value; }
-    public AcaciaShadowQuality Quality { get => quality; set => quality = value; }
+    public AcaciaShadowQuality Quality
+    {
+        get => quality;
+        set
+        {
+            EnumGuards.ThrowIfUndefined(value, nameof(value));
+            quality = value;
+        }
+    }
 
     public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.ShadowCsm;
     public override string DisplayName => "Shadow CSM";
@@ -1590,7 +1623,15 @@ public sealed class AcaciaColorGradingFeature : AcaciaRendererFeatureAsset
     [EndGroup]
     internal string lut = "";
 
-    public AcaciaColorGradingMode Mode { get => mode; set => mode = value; }
+    public AcaciaColorGradingMode Mode
+    {
+        get => mode;
+        set
+        {
+            EnumGuards.ThrowIfUndefined(value, nameof(value));
+            mode = value;
+        }
+    }
     public float PostExposure { get => post_exposure; set => post_exposure = value; }
     public float Contrast { get => contrast; set => contrast = value; }
     public float Saturation { get => saturation; set => saturation = value; }
@@ -1656,7 +1697,15 @@ public sealed class AcaciaAntiAliasingFeature : AcaciaRendererFeatureAsset
     [EndGroup]
     internal float sharpness = 0.2f;
 
-    public AcaciaAntiAliasingMode Mode { get => mode; set => mode = value; }
+    public AcaciaAntiAliasingMode Mode
+    {
+        get => mode;
+        set
+        {
+            EnumGuards.ThrowIfUndefined(value, nameof(value));
+            mode = value;
+        }
+    }
     public int Quality { get => quality; set => quality = value; }
     public float Sharpness { get => sharpness; set => sharpness = value; }
 
