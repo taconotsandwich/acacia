@@ -142,6 +142,13 @@ csharp_type = "ParticleSystem2D"
 rust_probe = "world.get_component::<acacia_vfx::emitter::ParticleEmitter2D>(entity).is_some()"
 
 [[managed_components]]
+id = 60
+name = "ParticleSystemRenderer3D"
+csharp_type = "ParticleSystemRenderer3D"
+csharp_bases = ["Renderer", "Renderer3D"]
+rust_probe = "world.get_component::<acacia_vfx::emitter::ParticleEmitter>(entity).is_some()"
+
+[[managed_components]]
 id = 33
 name = "Transform3D"
 csharp_type = "Transform3D"

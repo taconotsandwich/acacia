@@ -127,7 +127,9 @@ public class ComponentDiscoveryTests
     [Fact]
     public void Discovery_Includes_ParticleSystemRenderer3D()
     {
-        Assert.NotNull(FindType(nameof(ParticleSystemRenderer3D)));
+        var info = FindType(nameof(ParticleSystemRenderer3D));
+        Assert.NotNull(info);
+        Assert.Equal(nameof(Renderer3D), info.BaseClass);
     }
 
     [Fact]

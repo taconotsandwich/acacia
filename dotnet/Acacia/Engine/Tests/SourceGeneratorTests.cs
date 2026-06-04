@@ -346,6 +346,7 @@ value = "HandJoint"
                 [RequireComponent(typeof(SkinnedMeshRenderer3D))]
                 [RequireComponent(typeof(Decal3D))]
                 [RequireComponent(typeof(ParticleSystem2D))]
+                [RequireComponent(typeof(ParticleSystemRenderer3D))]
                 public sealed partial class RequiresNativeWrappers : AcaciaScript
                 {
                 }
@@ -382,6 +383,7 @@ value = "HandJoint"
         Assert.Contains("acacia.render.Decal3D", source);
         Assert.Contains("acacia.vfx.ParticleEmitter2D", source);
         Assert.DoesNotContain("acacia.render.ParticleSystem3D", source);
+        Assert.DoesNotContain("acacia.component.ParticleSystemRenderer3D", source);
         Assert.DoesNotContain("acacia.component.NavMeshAgent3D", source);
         Assert.DoesNotContain("acacia.component.NavMeshSurface3D", source);
         Assert.DoesNotContain("acacia.component.NavMeshObstacle3D", source);

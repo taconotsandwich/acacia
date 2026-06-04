@@ -3104,6 +3104,7 @@ namespace Acacia.SourceGenerator
                 case "Decal3D":
                     return "acacia.render.Decal3D";
                 case "ParticleSystem3D":
+                case "ParticleSystemRenderer3D":
                 case "ParticleEmitter":
                     return "acacia.vfx.ParticleEmitter";
                 case "ParticleSystem2D":

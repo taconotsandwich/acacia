@@ -1,22 +1,42 @@
 namespace Acacia.Engine;
 
 /// <summary>
-/// Controls how a particle system's particles are rendered (separate from
-/// simulation).
+/// Renderer-facing wrapper for a 3D particle system.
 /// </summary>
 /// <remarks>
-/// TODO(particles): this is a placeholder. In this engine the render settings
-/// (<see cref="ParticleRenderMode"/>, <see cref="ParticleSortMode"/>, material,
-/// mesh, soft distance) are authored on the <see cref="ParticleEffect"/> asset rather than
-/// a separate component, so there is no backing native component or FFI surface
-/// yet. The spec section 13 <c>ParticleSystemRenderer</c> shape is preserved
-/// here for forward compatibility but is intentionally not wired in this commit.
+/// The native VFX stack stores renderer authoring such as
+/// <see cref="ParticleRenderMode"/>, <see cref="ParticleSortMode"/>, texture, and
+/// soft-particle distance on the referenced <see cref="ParticleEffect"/> asset.
+/// This component is therefore a renderer facade over the same native
+/// <c>ParticleEmitter</c> component exposed by <see cref="ParticleSystem3D"/>.
 /// </remarks>
-public sealed partial class ParticleSystemRenderer3D : Component3D
+public sealed partial class ParticleSystemRenderer3D : Renderer3D
 {
-    internal ParticleSystemRenderer3D(EntityRef entity)
+    internal ParticleSystemRenderer3D(EntityRef entity) : base(entity) { }
+
+    /// <summary>Return the entity's particle renderer wrapper, throwing if absent.</summary>
+    public static ParticleSystemRenderer3D Of(EntityRef entity) =>
+        ComponentRegistry.TryGet<ParticleSystemRenderer3D>(entity.Inner, out var renderer)
+            ? renderer!
+            : throw new InvalidOperationException("Entity does not have a ParticleSystemRenderer3D component.");
+
+    /// <summary>The particle system that backs this renderer facade.</summary>
+    public ParticleSystem3D ParticleSystem =>
+        ComponentRegistry.TryGet<ParticleSystem3D>(Entity.Inner, out var particleSystem)
+            ? particleSystem!
+            : throw new InvalidOperationException("Entity does not have a ParticleSystem3D component.");
+
+    /// <summary>The effect asset that supplies this renderer's authored render settings.</summary>
+    public AssetRef<ParticleEffect> Effect
     {
-        Entity = entity;
-        Transform3D = Transform3D.For(entity.Inner);
+        get => ParticleSystem.Effect;
+        set => ParticleSystem.Effect = value;
+    }
+
+    /// <summary>Whether the backing particle system is currently emitting.</summary>
+    public override bool Enabled
+    {
+        get => ParticleSystem.Enabled;
+        set => ParticleSystem.Enabled = value;
     }
 }
