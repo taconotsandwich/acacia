@@ -8,7 +8,7 @@ use acacia_node::{NodeComponentDescriptor, NodeComponentRegistry, NodeError};
 use glam::Vec3;
 
 use crate::components::PointLight2D;
-use crate::serde_helpers::float_field;
+use crate::serde_helpers::{bool_field, float_field};
 
 const SCHEMA_NAME: &str = "PointLight2D";
 const DESCRIPTOR_KEY: &str = "acacia.light2d.PointLight2D";
@@ -23,6 +23,7 @@ pub fn register_pointlight2d_descriptor(registry: &mut NodeComponentRegistry) {
     let serialize_fn: acacia_node::SerializeFn = Arc::new(|world, entity| {
         let c = world.get_component::<PointLight2D>(entity)?;
         let mut t = toml::map::Map::new();
+        t.insert("Enabled".into(), toml::Value::Boolean(c.enabled));
         t.insert("ColorR".into(), toml::Value::Float(c.color.x as f64));
         t.insert("ColorG".into(), toml::Value::Float(c.color.y as f64));
         t.insert("ColorB".into(), toml::Value::Float(c.color.z as f64));
@@ -47,9 +48,11 @@ pub fn register_pointlight2d_descriptor(registry: &mut NodeComponentRegistry) {
         let intensity = float_field(SCHEMA_NAME, t, "Intensity", 1.0)?;
         let radius = float_field(SCHEMA_NAME, t, "Radius", 5.0)?;
         let falloff = float_field(SCHEMA_NAME, t, "Falloff", 1.0)?;
+        let enabled = bool_field(SCHEMA_NAME, t, "Enabled", true)?;
         world.add_component(
             entity,
             PointLight2D {
+                enabled,
                 color,
                 intensity,
                 radius,
@@ -61,6 +64,7 @@ pub fn register_pointlight2d_descriptor(registry: &mut NodeComponentRegistry) {
 
     let default_fn: Option<acacia_node::DefaultFn> = Some(Arc::new(|| {
         let mut t = toml::map::Map::new();
+        t.insert("Enabled".into(), toml::Value::Boolean(true));
         t.insert("ColorR".into(), toml::Value::Float(1.0));
         t.insert("ColorG".into(), toml::Value::Float(1.0));
         t.insert("ColorB".into(), toml::Value::Float(1.0));
@@ -77,6 +81,11 @@ pub fn register_pointlight2d_descriptor(registry: &mut NodeComponentRegistry) {
         desc::ComponentCategory::Rendering,
         desc::ComponentClassification::authoring(),
     );
+    cd.fields.push(desc::FieldDescriptor::new(
+        "Enabled",
+        "Enabled",
+        desc::FieldType::Bool,
+    ));
     cd.fields.push(desc::FieldDescriptor::new(
         "ColorR",
         "Color R",
@@ -135,6 +144,7 @@ mod tests {
         world.add_component(
             e,
             PointLight2D {
+                enabled: false,
                 color: Vec3::new(1.0, 0.5, 0.25),
                 intensity: 2.0,
                 radius: 10.0,
@@ -148,6 +158,7 @@ mod tests {
         (d.deserialize_fn)(&mut world, loaded, &v).unwrap();
 
         let c2 = world.get_component::<PointLight2D>(loaded).unwrap();
+        assert!(!c2.enabled);
         assert_eq!(c2.color, Vec3::new(1.0, 0.5, 0.25));
         assert_eq!(c2.intensity, 2.0);
         assert_eq!(c2.radius, 10.0);

@@ -79,6 +79,9 @@ pub fn line_renderer_collect_draws(
     draw_lists.clear();
 
     for (entity, line, transform) in lines.iter() {
+        if !line.enabled {
+            continue;
+        }
         if line.mesh.is_empty() {
             continue;
         }
@@ -169,6 +172,23 @@ mod tests {
             LineMaterialBinding::DefaultUnlitTransparent
         );
         assert_eq!(lists.transparent[0].sort_key.entity_index(), entity.index());
+    }
+
+    #[test]
+    fn collect_draws_skips_disabled_lines() {
+        let mut world = World::new();
+        world.register_component::<LineRendererData>("LineRenderer3D");
+        world.insert_resource(LineDrawLists::new());
+        let entity = world.spawn();
+        let mut line = rebuild_line(&[Vec3::ZERO, Vec3::X], None, Vec3::ZERO);
+        line.enabled = false;
+        world.add_component(entity, line);
+
+        let mut system = acacia_ecs::IntoSystem::into_system(line_renderer_collect_draws);
+        system.initialize(&mut world);
+        system.run(&mut world);
+
+        assert!(world.resource::<LineDrawLists>().is_empty());
     }
 
     #[test]

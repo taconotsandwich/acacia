@@ -28,6 +28,12 @@ public sealed class AmbientLight2D : Component2D
         ThrowIfFailed(NativeMethodsLight2D.acacia_light2d_set(Entity.Inner, (nint)(&data)));
     }
 
+    public override bool Enabled
+    {
+        get { unsafe { return ReadData().Enabled != 0; } }
+        set { unsafe { FfiLight2D data = ReadData(); data.Enabled = value ? (byte)1 : (byte)0; WriteData(data); } }
+    }
+
     /// <summary>Light color red channel (linear RGB, 0-1).</summary>
     public float ColorR
     {

@@ -20,7 +20,7 @@ fn read_light2d(world: &acacia_ecs::World, entity: acacia_core::Entity) -> Optio
             falloff: pl.falloff,
             direction_x: 0.0,
             direction_y: 0.0,
-            enabled: 1,
+            enabled: if pl.enabled { 1 } else { 0 },
         });
     }
     if let Some(dl) = world.get_component::<DirectionalLight2D>(entity) {
@@ -34,7 +34,7 @@ fn read_light2d(world: &acacia_ecs::World, entity: acacia_core::Entity) -> Optio
             falloff: 0.0,
             direction_x: dl.direction.x,
             direction_y: dl.direction.y,
-            enabled: 1,
+            enabled: if dl.enabled { 1 } else { 0 },
         });
     }
     if let Some(al) = world.get_component::<AmbientLight2D>(entity) {
@@ -48,7 +48,7 @@ fn read_light2d(world: &acacia_ecs::World, entity: acacia_core::Entity) -> Optio
             falloff: 0.0,
             direction_x: 0.0,
             direction_y: 0.0,
-            enabled: 1,
+            enabled: if al.enabled { 1 } else { 0 },
         });
     }
     None
@@ -69,6 +69,7 @@ pub(crate) fn write_light2d(
         world.add_component(
             entity,
             PointLight2D {
+                enabled: data.enabled != 0,
                 color,
                 intensity: data.intensity,
                 radius: data.radius,
@@ -79,6 +80,7 @@ pub(crate) fn write_light2d(
         world.add_component(
             entity,
             DirectionalLight2D {
+                enabled: data.enabled != 0,
                 color,
                 intensity: data.intensity,
                 direction: Vec2::new(data.direction_x, data.direction_y),
@@ -88,6 +90,7 @@ pub(crate) fn write_light2d(
         world.add_component(
             entity,
             AmbientLight2D {
+                enabled: data.enabled != 0,
                 color,
                 intensity: data.intensity,
             },
@@ -434,7 +437,7 @@ mod tests {
             falloff: 2.0,
             direction_x: 0.0,
             direction_y: 0.0,
-            enabled: 1,
+            enabled: 0,
         };
         let status = unsafe { acacia_light2d_set(entity, &light as *const FfiLight2D) };
         assert_eq!(status, StatusCode::Ok);
@@ -458,6 +461,7 @@ mod tests {
         assert_eq!(out.intensity, 4.0);
         assert_eq!(out.radius, 10.0);
         assert_eq!(out.falloff, 2.0);
+        assert_eq!(out.enabled, 0);
 
         clear_world_ptr();
     }
@@ -481,7 +485,7 @@ mod tests {
             falloff: 0.0,
             direction_x: 0.0,
             direction_y: -1.0,
-            enabled: 1,
+            enabled: 0,
         };
         let status = unsafe { acacia_light2d_set(entity, &light as *const FfiLight2D) };
         assert_eq!(status, StatusCode::Ok);
@@ -504,6 +508,7 @@ mod tests {
         assert_eq!(out.direction_x, 0.0);
         assert_eq!(out.direction_y, -1.0);
         assert_eq!(out.intensity, 2.0);
+        assert_eq!(out.enabled, 0);
 
         clear_world_ptr();
     }
@@ -527,7 +532,7 @@ mod tests {
             falloff: 0.0,
             direction_x: 0.0,
             direction_y: 0.0,
-            enabled: 1,
+            enabled: 0,
         };
         let status = unsafe { acacia_light2d_set(entity, &light as *const FfiLight2D) };
         assert_eq!(status, StatusCode::Ok);
@@ -549,6 +554,7 @@ mod tests {
         assert_eq!(out.light_type, FfiLight2DType::AMBIENT);
         assert_eq!(out.color_b, 0.15);
         assert_eq!(out.intensity, 0.3);
+        assert_eq!(out.enabled, 0);
 
         clear_world_ptr();
     }

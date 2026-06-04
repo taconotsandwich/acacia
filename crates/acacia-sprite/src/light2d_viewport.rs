@@ -60,6 +60,9 @@ pub fn prepare_light2d_viewport_system(
     // appears first in the query iteration order.
     let mut active: Option<(Camera2D, GlobalTransform2D)> = None;
     for (cam, transform) in cameras.iter() {
+        if !cam.enabled {
+            continue;
+        }
         if active
             .as_ref()
             .map(|(c, _)| cam.priority > c.priority)

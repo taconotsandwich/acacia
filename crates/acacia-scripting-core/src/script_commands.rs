@@ -221,6 +221,7 @@ pub struct PendingCamera2D {
     pub background_color_b: f32,
     pub background_color_a: f32,
     pub priority: i32,
+    pub enabled: u8,
 }
 
 /// Per-entity pending `SpriteRenderer2D` writes for the currently-dispatching script.
@@ -253,6 +254,7 @@ pub struct PendingDecal {
     pub priority: i32,
     pub layer_mask: u32,
     pub channels: u8,
+    pub enabled: u8,
 }
 
 /// Per-entity pending `BillboardRenderer3D` write for the
@@ -1642,6 +1644,7 @@ mod tests {
     fn sample_camera_2d(zoom: f32) -> PendingCamera2D {
         PendingCamera2D {
             zoom,
+            enabled: 1,
             ..Default::default()
         }
     }

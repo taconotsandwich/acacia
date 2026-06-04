@@ -63,6 +63,7 @@ pub struct FfiCamera2D {
     pub background_color_b: f32,
     pub background_color_a: f32,
     pub priority: i32,
+    pub enabled: u8,
 }
 
 /// FFI-safe component type identifier.

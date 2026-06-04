@@ -472,6 +472,7 @@ pub struct FfiDecal {
     pub priority: i32,
     pub layer_mask: u32,
     pub channels: u8,
+    pub enabled: u8,
 }
 
 #[repr(C)]

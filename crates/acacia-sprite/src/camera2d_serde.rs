@@ -10,7 +10,7 @@ use acacia_core::ComponentTypeId;
 use acacia_node::{NodeComponentDescriptor, NodeComponentRegistry, NodeError};
 
 use crate::camera2d::Camera2D;
-use crate::serde_helpers::{float_field, int_field};
+use crate::serde_helpers::{bool_field, float_field, int_field};
 
 const SCHEMA_NAME: &str = "Camera2D";
 const DESCRIPTOR_KEY: &str = "acacia.sprite.Camera2D";
@@ -43,6 +43,7 @@ pub fn register_camera2d_descriptor(registry: &mut NodeComponentRegistry) {
             toml::Value::Float(c.background_color[3] as f64),
         );
         t.insert("Priority".into(), toml::Value::Integer(c.priority as i64));
+        t.insert("Enabled".into(), toml::Value::Boolean(c.enabled));
         Some(toml::Value::Table(t))
     });
 
@@ -68,12 +69,14 @@ pub fn register_camera2d_descriptor(registry: &mut NodeComponentRegistry) {
             i32::MIN as i64,
             i32::MAX as i64,
         )? as i32;
+        let enabled = bool_field(SCHEMA_NAME, t, "Enabled", true)?;
         world.add_component(
             entity,
             Camera2D {
                 zoom,
                 background_color,
                 priority,
+                enabled,
             },
         );
         Ok(())
@@ -87,6 +90,7 @@ pub fn register_camera2d_descriptor(registry: &mut NodeComponentRegistry) {
         t.insert("BackgroundB".into(), toml::Value::Float(0.0));
         t.insert("BackgroundA".into(), toml::Value::Float(1.0));
         t.insert("Priority".into(), toml::Value::Integer(0));
+        t.insert("Enabled".into(), toml::Value::Boolean(true));
         toml::Value::Table(t)
     }));
 
@@ -127,6 +131,11 @@ pub fn register_camera2d_descriptor(registry: &mut NodeComponentRegistry) {
         "Priority",
         desc::FieldType::I32,
     ));
+    cd.fields.push(desc::FieldDescriptor::new(
+        "Enabled",
+        "Enabled",
+        desc::FieldType::Bool,
+    ));
 
     registry.register_custom(NodeComponentDescriptor::with_component_descriptor(
         SCHEMA_NAME,
@@ -158,6 +167,7 @@ mod tests {
                 zoom: 2.0,
                 background_color: [0.1, 0.2, 0.3, 1.0],
                 priority: 7,
+                enabled: false,
             },
         );
 
@@ -170,5 +180,6 @@ mod tests {
         assert_eq!(c2.zoom, 2.0);
         assert_eq!(c2.background_color, [0.1, 0.2, 0.3, 1.0]);
         assert_eq!(c2.priority, 7);
+        assert!(!c2.enabled);
     }
 }

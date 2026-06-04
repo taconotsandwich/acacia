@@ -412,6 +412,7 @@ internal struct FfiDecal
     public int Priority;
     public uint LayerMask;
     public byte Channels;
+    public byte Enabled;
 }
 
 [StructLayout(LayoutKind.Sequential)]
@@ -664,6 +665,7 @@ internal struct FfiCamera2D
     public float BackgroundColorB;
     public float BackgroundColorA;
     public int Priority;
+    public byte Enabled;
 }
 
 [StructLayout(LayoutKind.Sequential)]

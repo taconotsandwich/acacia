@@ -59,6 +59,57 @@ where
     }
 }
 
+/// # Safety
+///
+/// `out` must point to a valid writable `u8`. Must not be null.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_trail_renderer3d_get_enabled(
+    entity: FfiEntity,
+    out: *mut u8,
+) -> StatusCode {
+    if out.is_null() {
+        set_last_error("null output pointer");
+        return StatusCode::InvalidArgument;
+    }
+
+    match with_world(|world| {
+        let e = acacia_core::Entity::from(entity);
+        if !world.is_alive(e) {
+            set_last_error("entity is not alive");
+            return StatusCode::EntityDead;
+        }
+        match world.get_component::<TrailRendererData>(e) {
+            Some(tr) => {
+                unsafe {
+                    *out = if tr.enabled { 1 } else { 0 };
+                }
+                StatusCode::Ok
+            }
+            None => {
+                set_last_error("entity has no TrailRendererData");
+                StatusCode::ComponentNotFound
+            }
+        }
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+#[no_mangle]
+pub extern "C" fn acacia_trail_renderer3d_set_enabled(
+    entity: FfiEntity,
+    enabled: u8,
+) -> StatusCode {
+    with_trail_renderer_mut(entity, move |tr| {
+        tr.enabled = enabled != 0;
+        StatusCode::Ok
+    })
+}
+
 #[no_mangle]
 pub extern "C" fn acacia_trail_renderer3d_set_time(entity: FfiEntity, time: f32) -> StatusCode {
     with_trail_renderer_mut(entity, move |tr| {
@@ -255,6 +306,33 @@ mod tests {
                 .unwrap()
                 .emitting
         );
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn get_set_enabled() {
+        let mut world = setup_world();
+        let entity = create_entity_with_trail(&mut world);
+        let e = acacia_core::Entity::from(entity);
+
+        let mut enabled = 0;
+        assert_eq!(
+            unsafe { acacia_trail_renderer3d_get_enabled(entity, &mut enabled) },
+            StatusCode::Ok
+        );
+        assert_eq!(enabled, 1);
+        assert_eq!(
+            acacia_trail_renderer3d_set_enabled(entity, 0),
+            StatusCode::Ok
+        );
+        assert!(!world.get_component::<TrailRendererData>(e).unwrap().enabled);
+
+        assert_eq!(
+            unsafe { acacia_trail_renderer3d_get_enabled(entity, &mut enabled) },
+            StatusCode::Ok
+        );
+        assert_eq!(enabled, 0);
 
         clear_world_ptr();
     }

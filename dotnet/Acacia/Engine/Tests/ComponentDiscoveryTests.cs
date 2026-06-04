@@ -133,6 +133,34 @@ public class ComponentDiscoveryTests
     }
 
     [Fact]
+    public void RenderingComponents_Declare_Enabled_When_Publicly_Exposed()
+    {
+        Type[] enabledTypes =
+        {
+            typeof(SpriteRenderer2D),
+            typeof(LineRenderer3D),
+            typeof(TrailRenderer3D),
+            typeof(MeshRenderer3D),
+            typeof(SkinnedMeshRenderer3D),
+            typeof(BillboardRenderer3D),
+            typeof(ParticleSystemRenderer3D),
+            typeof(Decal3D),
+            typeof(global::Acacia.Engine.Lighting2D.PointLight2D),
+            typeof(global::Acacia.Engine.Lighting2D.DirectionalLight2D),
+            typeof(global::Acacia.Engine.Lighting2D.AmbientLight2D),
+            typeof(Camera2D),
+            typeof(Camera3D),
+        };
+
+        foreach (var type in enabledTypes)
+        {
+            var enabled = type.GetProperty(nameof(Component.Enabled));
+            Assert.NotNull(enabled);
+            Assert.Equal(type, enabled.DeclaringType);
+        }
+    }
+
+    [Fact]
     public void Discovery_Excludes_Component_Base_Fields()
     {
         var info = FindType(nameof(InspectorTestComponent));

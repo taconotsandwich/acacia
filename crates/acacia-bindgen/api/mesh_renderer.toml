@@ -46,6 +46,7 @@ fields = [
     { name = "priority", type = "i32" },
     { name = "layer_mask", type = "u32" },
     { name = "channels", type = "u8" },
+    { name = "enabled", type = "u8" },
 ]
 
 [[types]]

@@ -204,6 +204,8 @@ impl<'a> ExactSizeIterator for TrailPointIter<'a> {}
 /// moves and renders a fading ribbon behind it.
 #[derive(Debug, Clone)]
 pub struct TrailRendererData {
+    /// Whether this renderer updates and emits trail draw data.
+    pub enabled: bool,
     /// Duration in seconds that each trail point persists.
     pub time: f32,
     /// Minimum world-space distance before a new point is recorded.
@@ -235,6 +237,7 @@ impl Component for TrailRendererData {
 impl Default for TrailRendererData {
     fn default() -> Self {
         Self {
+            enabled: true,
             time: 5.0,
             min_vertex_distance: 0.1,
             start_width: 1.0,
@@ -332,6 +335,9 @@ pub fn trail_renderer_update(
     let current_time = time.map_or(0.0, |time| time.total_secs() as f32);
 
     for (entity, trail, transform) in trails.iter_mut() {
+        if !trail.enabled {
+            continue;
+        }
         trail.update_points(transform.position, current_time);
         if trail.autodestruct
             && !trail.emitting
@@ -481,6 +487,7 @@ mod tests {
     #[test]
     fn trail_update_records_current_position() {
         let mut trail = TrailRendererData::default();
+        assert!(trail.enabled);
         let update = trail.update_points(Vec3::new(1.0, 2.0, 3.0), 0.25);
 
         assert!(update.recorded);
@@ -599,6 +606,30 @@ mod tests {
         system.flush_commands(&mut world);
 
         assert!(!world.is_alive(entity));
+    }
+
+    #[test]
+    fn system_skips_disabled_trails() {
+        let mut world = World::new();
+        world.register_component::<TrailRendererData>("TrailRenderer3D");
+        world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+        world.insert_resource(Time::default());
+        let entity = world.spawn();
+        world.add_component(
+            entity,
+            TrailRendererData {
+                enabled: false,
+                ..Default::default()
+            },
+        );
+        world.add_component(entity, GlobalTransform3D::default());
+
+        let mut system = trail_renderer_update.into_system();
+        system.initialize(&mut world);
+        system.run(&mut world);
+
+        let trail = world.get_component::<TrailRendererData>(entity).unwrap();
+        assert!(trail.ring_buffer.is_empty());
     }
 
     #[test]

@@ -113,6 +113,9 @@ pub fn prepare_sprite_view_uniform_system(world: &mut World) {
             let Some(cam) = world.get_component::<Camera2D>(entity).copied() else {
                 continue;
             };
+            if !cam.enabled {
+                continue;
+            }
             let Some(transform) = world.get_component::<GlobalTransform2D>(entity).copied() else {
                 continue;
             };

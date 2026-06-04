@@ -1432,6 +1432,14 @@ internal static partial class NativeMethods
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_light_set(Entity entity, IntPtr data);
 
+    /// <summary>Read whether the LineRenderer3D emits draw commands.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_line_renderer3d_get_enabled(Entity entity, IntPtr @out);
+
+    /// <summary>Set whether the LineRenderer3D emits draw commands.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_line_renderer3d_set_enabled(Entity entity, byte value);
+
     /// <summary>Set the number of points in the LineRenderer3D component.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_line_renderer3d_set_point_count(Entity entity, int count);
@@ -2611,6 +2619,14 @@ internal static partial class NativeMethods
     /// <summary>Set the time scale.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_time_set_scale(float scale);
+
+    /// <summary>Read whether the TrailRenderer3D updates and emits draw data.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_trail_renderer3d_get_enabled(Entity entity, IntPtr @out);
+
+    /// <summary>Set whether the TrailRenderer3D updates and emits draw data.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_trail_renderer3d_set_enabled(Entity entity, byte value);
 
     /// <summary>Set the TrailRenderer3D lifetime in seconds.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]

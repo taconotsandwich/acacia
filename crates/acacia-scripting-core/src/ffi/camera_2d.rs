@@ -25,6 +25,7 @@ struct Camera2DLayout {
     zoom: f32,
     background_color: [f32; 4],
     priority: i32,
+    enabled: u8,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -61,6 +62,7 @@ fn ffi_from_layout(l: Camera2DLayout) -> FfiCamera2D {
         background_color_b: l.background_color[2],
         background_color_a: l.background_color[3],
         priority: l.priority,
+        enabled: l.enabled,
     }
 }
 
@@ -74,6 +76,7 @@ fn layout_from_ffi(f: FfiCamera2D) -> Camera2DLayout {
             f.background_color_a,
         ],
         priority: f.priority,
+        enabled: f.enabled,
     }
 }
 
@@ -90,6 +93,7 @@ fn pending_from_ffi(f: FfiCamera2D) -> PendingCamera2D {
         background_color_b: f.background_color_b,
         background_color_a: f.background_color_a,
         priority: f.priority,
+        enabled: f.enabled,
     }
 }
 
@@ -102,6 +106,7 @@ fn ffi_from_pending(p: PendingCamera2D) -> FfiCamera2D {
         background_color_b: p.background_color_b,
         background_color_a: p.background_color_a,
         priority: p.priority,
+        enabled: p.enabled,
     }
 }
 
@@ -400,6 +405,7 @@ mod tests {
         zoom: f32,
         background_color: [f32; 4],
         priority: i32,
+        enabled: u8,
     }
 
     /// Reset all thread-local dispatch state and build a world with a single
@@ -419,6 +425,7 @@ mod tests {
                 zoom: 1.0,
                 background_color: [0.1, 0.2, 0.3, 1.0],
                 priority: 2,
+                enabled: 1,
             },
         );
         (world, FfiEntity::from(entity))
@@ -432,6 +439,7 @@ mod tests {
             background_color_b: 0.6,
             background_color_a: 1.0,
             priority,
+            enabled: 1,
         }
     }
 
@@ -443,6 +451,7 @@ mod tests {
             background_color_b: f32::NAN,
             background_color_a: f32::NAN,
             priority: -1,
+            enabled: 0,
         };
         let status = unsafe { acacia_camera2d_get(entity, &mut out) };
         assert_eq!(status, StatusCode::Ok);

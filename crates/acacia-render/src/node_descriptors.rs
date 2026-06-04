@@ -70,6 +70,7 @@ pub fn register_decal_descriptor(registry: &mut NodeComponentRegistry) {
             "material".to_string(),
             toml::Value::String(decal.material.to_string()),
         );
+        table.insert("enabled".to_string(), toml::Value::Boolean(decal.enabled));
         table.insert(
             "priority".to_string(),
             toml::Value::Integer(decal.priority as i64),
@@ -94,6 +95,7 @@ pub fn register_decal_descriptor(registry: &mut NodeComponentRegistry) {
             })?;
 
         let material = parse_asset_id_field(schema_name, table, "material", AssetId::NIL)?;
+        let enabled = bool_field(schema_name, table, "enabled", true)?;
         let priority = integer_field(
             schema_name,
             table,
@@ -116,6 +118,7 @@ pub fn register_decal_descriptor(registry: &mut NodeComponentRegistry) {
             entity,
             Decal {
                 material,
+                enabled,
                 priority,
                 layer_mask,
                 channels: DecalChannels::from_bits(channels),
@@ -129,6 +132,7 @@ pub fn register_decal_descriptor(registry: &mut NodeComponentRegistry) {
         "material".to_string(),
         toml::Value::String(AssetId::NIL.to_string()),
     );
+    default_table.insert("enabled".to_string(), toml::Value::Boolean(true));
     default_table.insert("priority".to_string(), toml::Value::Integer(0));
     default_table.insert(
         "layer_mask".to_string(),
@@ -148,6 +152,7 @@ pub fn register_decal_descriptor(registry: &mut NodeComponentRegistry) {
             "Decal",
             vec![
                 asset_ref_field("material", "Material"),
+                field("enabled", "Enabled", desc::FieldType::Bool),
                 field("priority", "Priority", desc::FieldType::I32),
                 field("layer_mask", "Layer Mask", desc::FieldType::U32),
                 field("channels", "Channels", desc::FieldType::U32),
@@ -261,6 +266,23 @@ fn parse_asset_id_field(
         .map_err(|err| NodeError::ComponentDeserialize {
             component: component.to_string(),
             message: format!("field '{name}' must be a valid asset id: {err}"),
+        })
+}
+
+fn bool_field(
+    component: &'static str,
+    table: &toml::map::Map<String, toml::Value>,
+    name: &str,
+    default: bool,
+) -> Result<bool, NodeError> {
+    let Some(value) = table.get(name) else {
+        return Ok(default);
+    };
+    value
+        .as_bool()
+        .ok_or_else(|| NodeError::ComponentDeserialize {
+            component: component.to_string(),
+            message: format!("field '{name}' must be a bool"),
         })
 }
 

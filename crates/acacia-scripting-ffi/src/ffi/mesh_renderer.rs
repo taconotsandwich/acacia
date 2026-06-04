@@ -259,12 +259,14 @@ pub struct FfiDecal {
     pub priority: i32,
     pub layer_mask: u32,
     pub channels: u8,
+    pub enabled: u8,
 }
 
 impl From<Decal> for FfiDecal {
     fn from(decal: Decal) -> Self {
         FfiDecal {
             material: *decal.material.uuid().as_bytes(),
+            enabled: if decal.enabled { 1 } else { 0 },
             priority: decal.priority,
             layer_mask: decal.layer_mask,
             channels: decal.channels.bits(),
@@ -276,6 +278,7 @@ impl From<FfiDecal> for Decal {
     fn from(ffi: FfiDecal) -> Self {
         Decal {
             material: AssetId::from_uuid(uuid::Uuid::from_bytes(ffi.material)),
+            enabled: ffi.enabled != 0,
             priority: ffi.priority,
             layer_mask: ffi.layer_mask,
             channels: DecalChannels::from_bits(ffi.channels),
@@ -294,6 +297,7 @@ pub(crate) fn write_decal(
 fn pending_decal_from_ffi(ffi: &FfiDecal) -> PendingDecal {
     PendingDecal {
         material: ffi.material,
+        enabled: ffi.enabled,
         priority: ffi.priority,
         layer_mask: ffi.layer_mask,
         channels: ffi.channels,
@@ -303,6 +307,7 @@ fn pending_decal_from_ffi(ffi: &FfiDecal) -> PendingDecal {
 fn ffi_from_pending_decal(pending: &PendingDecal) -> FfiDecal {
     FfiDecal {
         material: pending.material,
+        enabled: pending.enabled,
         priority: pending.priority,
         layer_mask: pending.layer_mask,
         channels: pending.channels,
@@ -1453,6 +1458,7 @@ mod tests {
         let material = uuid::Uuid::new_v4();
         let decal = FfiDecal {
             material: *material.as_bytes(),
+            enabled: 0,
             priority: 12,
             layer_mask: 7,
             channels: DecalChannels::ALBEDO.bits(),
@@ -1466,6 +1472,7 @@ mod tests {
 
         let mut out = FfiDecal {
             material: [0u8; 16],
+            enabled: 0,
             priority: 0,
             layer_mask: 0,
             channels: 0,
@@ -1481,6 +1488,7 @@ mod tests {
 
         let live = world.get_component::<Decal>(e).unwrap();
         assert_eq!(*live.material.uuid().as_bytes(), *material.as_bytes());
+        assert!(!live.enabled);
         assert_eq!(live.priority, 12);
 
         clear_world_ptr();
@@ -1696,6 +1704,7 @@ mod tests {
         let uuid = uuid::Uuid::new_v4();
         let decal = FfiDecal {
             material: *uuid.as_bytes(),
+            enabled: 1,
             priority: 7,
             layer_mask: 0b1010,
             channels: (DecalChannels::ALBEDO | DecalChannels::ROUGHNESS).bits(),
@@ -1706,6 +1715,7 @@ mod tests {
 
         let mut out = FfiDecal {
             material: [0u8; 16],
+            enabled: 0,
             priority: 0,
             layer_mask: 0,
             channels: 0,
@@ -1713,6 +1723,7 @@ mod tests {
         let status = unsafe { acacia_decal_get(entity, &mut out as *mut FfiDecal) };
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(out.material, *uuid.as_bytes());
+        assert_eq!(out.enabled, 1);
         assert_eq!(out.priority, 7);
         assert_eq!(out.layer_mask, 0b1010);
         assert_eq!(

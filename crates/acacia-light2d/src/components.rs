@@ -8,9 +8,15 @@
 use acacia_ecs::{Component, Resource};
 use glam::{Vec2, Vec3};
 
+fn default_enabled() -> bool {
+    true
+}
+
 /// Emits light in all directions from a single 2D point.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, Component)]
 pub struct PointLight2D {
+    #[serde(default = "default_enabled")]
+    pub enabled: bool,
     pub color: Vec3,
     pub intensity: f32,
     /// Attenuation cutoff distance in world units.
@@ -22,6 +28,7 @@ pub struct PointLight2D {
 impl Default for PointLight2D {
     fn default() -> Self {
         Self {
+            enabled: true,
             color: Vec3::ONE,
             intensity: 1.0,
             radius: 5.0,
@@ -33,6 +40,8 @@ impl Default for PointLight2D {
 /// Emits light along a fixed direction across the whole scene.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, Component)]
 pub struct DirectionalLight2D {
+    #[serde(default = "default_enabled")]
+    pub enabled: bool,
     pub color: Vec3,
     pub intensity: f32,
     /// Normalized direction the light travels (not the direction it faces).
@@ -42,6 +51,7 @@ pub struct DirectionalLight2D {
 impl Default for DirectionalLight2D {
     fn default() -> Self {
         Self {
+            enabled: true,
             color: Vec3::ONE,
             intensity: 1.0,
             direction: Vec2::NEG_Y,
@@ -57,6 +67,8 @@ impl Default for DirectionalLight2D {
 /// accumulates them.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, Component)]
 pub struct AmbientLight2D {
+    #[serde(default = "default_enabled")]
+    pub enabled: bool,
     pub color: Vec3,
     pub intensity: f32,
 }
@@ -64,6 +76,7 @@ pub struct AmbientLight2D {
 impl Default for AmbientLight2D {
     fn default() -> Self {
         Self {
+            enabled: true,
             color: Vec3::ONE,
             intensity: 1.0,
         }

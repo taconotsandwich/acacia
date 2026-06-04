@@ -11,6 +11,13 @@ public sealed class SpriteRenderer2D : Renderer2D
             ? renderer!
             : throw new InvalidOperationException("Entity does not have a SpriteRenderer2D component.");
 
+    /// <summary>Whether this sprite participates in 2D sprite rendering.</summary>
+    public override bool Enabled
+    {
+        get => Visible;
+        set => Visible = value;
+    }
+
     /// <summary>Horizontal flip.</summary>
     public bool FlipX
     {

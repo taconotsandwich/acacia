@@ -88,6 +88,54 @@ where
     }
 }
 
+/// # Safety
+///
+/// `out` must point to a valid writable `u8`. Must not be null.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_line_renderer3d_get_enabled(
+    entity: FfiEntity,
+    out: *mut u8,
+) -> StatusCode {
+    if out.is_null() {
+        set_last_error("null output pointer");
+        return StatusCode::InvalidArgument;
+    }
+
+    match with_world(|world| {
+        let e = acacia_core::Entity::from(entity);
+        if !world.is_alive(e) {
+            set_last_error("entity is not alive");
+            return StatusCode::EntityDead;
+        }
+        match world.get_component::<LineRendererData>(e) {
+            Some(lr) => {
+                unsafe {
+                    *out = if lr.enabled { 1 } else { 0 };
+                }
+                StatusCode::Ok
+            }
+            None => {
+                set_last_error("entity has no LineRendererData");
+                StatusCode::ComponentNotFound
+            }
+        }
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+#[no_mangle]
+pub extern "C" fn acacia_line_renderer3d_set_enabled(entity: FfiEntity, enabled: u8) -> StatusCode {
+    with_line_renderer_mut(entity, move |lr| {
+        lr.enabled = enabled != 0;
+        StatusCode::Ok
+    })
+}
+
 #[no_mangle]
 pub extern "C" fn acacia_line_renderer3d_set_point_count(
     entity: FfiEntity,
@@ -593,6 +641,33 @@ mod tests {
             acacia_line_renderer3d_set_end_color(entity, 0.0, 0.0, 1.0, 0.5),
             StatusCode::Ok
         );
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn get_set_enabled() {
+        let mut world = setup_world();
+        let entity = create_entity_with_line(&mut world);
+        let e = acacia_core::Entity::from(entity);
+
+        let mut enabled = 0;
+        assert_eq!(
+            unsafe { acacia_line_renderer3d_get_enabled(entity, &mut enabled) },
+            StatusCode::Ok
+        );
+        assert_eq!(enabled, 1);
+        assert_eq!(
+            acacia_line_renderer3d_set_enabled(entity, 0),
+            StatusCode::Ok
+        );
+        assert!(!world.get_component::<LineRendererData>(e).unwrap().enabled);
+
+        assert_eq!(
+            unsafe { acacia_line_renderer3d_get_enabled(entity, &mut enabled) },
+            StatusCode::Ok
+        );
+        assert_eq!(enabled, 0);
 
         clear_world_ptr();
     }
