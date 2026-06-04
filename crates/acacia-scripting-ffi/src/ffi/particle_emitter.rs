@@ -1,7 +1,7 @@
-//! FFI exports for the `acacia-vfx` [`ParticleEmitter`] (3D) component.
+//! FFI exports for the `acacia-vfx` particle emitter components.
 //!
 //! Mirrors the structure of the other component FFIs: a `#[repr(C)]`
-//! [`FfiParticleEmitter`] struct carries the emitter's serializable authored
+//! [`FfiParticleEmitter`] struct carries each emitter's serializable authored
 //! fields (`effect`, `backend`, `seed`, `max_particles`, `auto_play`) across the
 //! boundary, with `get`/`set` round-tripping the whole struct and dedicated
 //! entry points for the playback state machine (`play`/`pause`/`stop`/`restart`),
@@ -17,9 +17,9 @@ use acacia_ecs::World;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::{FfiBool, FfiEntity, StatusCode};
-use acacia_vfx::emitter::{ParticleBackend, ParticleEmitter};
+use acacia_vfx::emitter::{ParticleBackend, ParticleEmitter, ParticleEmitter2D};
 
-/// FFI-safe 3D particle emitter component.
+/// FFI-safe particle emitter component.
 ///
 /// `backend` is the discriminant of [`ParticleBackend`] (`0 = Cpu`, `1 = Gpu`);
 /// `auto_play` is a boolean (`0`/`1`). `effect` holds the effect asset id as 16
@@ -61,6 +61,16 @@ impl From<&ParticleEmitter> for FfiParticleEmitter {
 }
 
 impl FfiParticleEmitter {
+    fn from_2d(emitter: &ParticleEmitter2D) -> Self {
+        FfiParticleEmitter {
+            effect: emitter.effect.to_bytes(),
+            seed: emitter.seed,
+            max_particles: emitter.max_particles,
+            backend: backend_to_u8(emitter.backend),
+            auto_play: if emitter.auto_play { 1 } else { 0 },
+        }
+    }
+
     /// Apply the FFI fields onto a component, preserving its live runtime state
     /// (particles, accumulator, playback state). Used by the setter so that
     /// updating authored fields on a live emitter does not wipe simulation.
@@ -70,6 +80,24 @@ impl FfiParticleEmitter {
         emitter.max_particles = self.max_particles;
         emitter.backend = backend_from_u8(self.backend);
         emitter.auto_play = self.auto_play != 0;
+    }
+
+    fn apply_to_2d(&self, emitter: &mut ParticleEmitter2D) {
+        emitter.effect = AssetRef::from_bytes(self.effect);
+        emitter.seed = self.seed;
+        emitter.max_particles = self.max_particles;
+        emitter.backend = backend_from_u8(self.backend);
+        emitter.auto_play = self.auto_play != 0;
+    }
+
+    fn into_2d(self) -> ParticleEmitter2D {
+        ParticleEmitter2D::from_authored(
+            AssetRef::from_bytes(self.effect),
+            backend_from_u8(self.backend),
+            self.seed,
+            self.max_particles,
+            self.auto_play != 0,
+        )
     }
 }
 
@@ -129,6 +157,44 @@ pub unsafe extern "C" fn acacia_particle_emitter_get(
 
 /// # Safety
 ///
+/// `out` must point to a valid, writable `FfiParticleEmitter`. Must not be null.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_particle_emitter_2d_get(
+    entity: FfiEntity,
+    out: *mut FfiParticleEmitter,
+) -> StatusCode {
+    if out.is_null() {
+        set_last_error("null output pointer");
+        return StatusCode::InvalidArgument;
+    }
+
+    match with_world(|world| {
+        let e = acacia_core::Entity::from(entity);
+        if !world.is_alive(e) {
+            set_last_error("entity is not alive");
+            return StatusCode::EntityDead;
+        }
+        match world.get_component::<ParticleEmitter2D>(e) {
+            Some(emitter) => {
+                unsafe { *out = FfiParticleEmitter::from_2d(emitter) };
+                StatusCode::Ok
+            }
+            None => {
+                set_last_error("entity has no ParticleEmitter2D");
+                StatusCode::ComponentNotFound
+            }
+        }
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+/// # Safety
+///
 /// `data` must point to a valid, readable `FfiParticleEmitter`. Must not be null.
 #[no_mangle]
 pub unsafe extern "C" fn acacia_particle_emitter_set(
@@ -154,6 +220,41 @@ pub unsafe extern "C" fn acacia_particle_emitter_set(
         } else {
             let emitter: ParticleEmitter = ffi.into();
             world.add_component(e, emitter);
+        }
+        StatusCode::Ok
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+/// # Safety
+///
+/// `data` must point to a valid, readable `FfiParticleEmitter`. Must not be null.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_particle_emitter_2d_set(
+    entity: FfiEntity,
+    data: *const FfiParticleEmitter,
+) -> StatusCode {
+    if data.is_null() {
+        set_last_error("null input pointer");
+        return StatusCode::InvalidArgument;
+    }
+
+    match with_world_mut(|world| {
+        let e = acacia_core::Entity::from(entity);
+        if !world.is_alive(e) {
+            set_last_error("entity is not alive");
+            return StatusCode::EntityDead;
+        }
+        let ffi = unsafe { *data };
+        if let Some(emitter) = world.get_component_mut::<ParticleEmitter2D>(e) {
+            ffi.apply_to_2d(emitter);
+        } else {
+            world.add_component(e, ffi.into_2d());
         }
         StatusCode::Ok
     }) {
@@ -192,10 +293,40 @@ where
     }
 }
 
+fn with_emitter2d_mut<F>(entity: FfiEntity, f: F) -> StatusCode
+where
+    F: FnOnce(&mut ParticleEmitter2D),
+{
+    match with_world_mut(|world: &mut World| {
+        let e = acacia_core::Entity::from(entity);
+        if !world.is_alive(e) {
+            set_last_error("entity is not alive");
+            return StatusCode::EntityDead;
+        }
+        let Some(emitter) = world.get_component_mut::<ParticleEmitter2D>(e) else {
+            set_last_error("entity has no ParticleEmitter2D");
+            return StatusCode::ComponentNotFound;
+        };
+        f(emitter);
+        StatusCode::Ok
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
 /// Transition the emitter to the playing state.
 #[no_mangle]
 pub extern "C" fn acacia_particle_emitter_play(entity: FfiEntity) -> StatusCode {
     with_emitter_mut(entity, |emitter| emitter.play())
+}
+
+#[no_mangle]
+pub extern "C" fn acacia_particle_emitter_2d_play(entity: FfiEntity) -> StatusCode {
+    with_emitter2d_mut(entity, |emitter| emitter.play())
 }
 
 /// Pause the emitter, retaining its live particles.
@@ -204,10 +335,20 @@ pub extern "C" fn acacia_particle_emitter_pause(entity: FfiEntity) -> StatusCode
     with_emitter_mut(entity, |emitter| emitter.pause())
 }
 
+#[no_mangle]
+pub extern "C" fn acacia_particle_emitter_2d_pause(entity: FfiEntity) -> StatusCode {
+    with_emitter2d_mut(entity, |emitter| emitter.pause())
+}
+
 /// Stop the emitter and clear all live particles.
 #[no_mangle]
 pub extern "C" fn acacia_particle_emitter_stop(entity: FfiEntity) -> StatusCode {
     with_emitter_mut(entity, |emitter| emitter.stop())
+}
+
+#[no_mangle]
+pub extern "C" fn acacia_particle_emitter_2d_stop(entity: FfiEntity) -> StatusCode {
+    with_emitter2d_mut(entity, |emitter| emitter.stop())
 }
 
 /// Clear particles, reset playback time, and start playing again.
@@ -216,16 +357,31 @@ pub extern "C" fn acacia_particle_emitter_restart(entity: FfiEntity) -> StatusCo
     with_emitter_mut(entity, |emitter| emitter.restart())
 }
 
+#[no_mangle]
+pub extern "C" fn acacia_particle_emitter_2d_restart(entity: FfiEntity) -> StatusCode {
+    with_emitter2d_mut(entity, |emitter| emitter.restart())
+}
+
 /// Queue `count` particles to spawn on the next simulate step.
 #[no_mangle]
 pub extern "C" fn acacia_particle_emitter_emit(entity: FfiEntity, count: u32) -> StatusCode {
     with_emitter_mut(entity, |emitter| emitter.emit(count))
 }
 
+#[no_mangle]
+pub extern "C" fn acacia_particle_emitter_2d_emit(entity: FfiEntity, count: u32) -> StatusCode {
+    with_emitter2d_mut(entity, |emitter| emitter.emit(count))
+}
+
 /// Clear all live particles from the emitter.
 #[no_mangle]
 pub extern "C" fn acacia_particle_emitter_clear(entity: FfiEntity) -> StatusCode {
     with_emitter_mut(entity, |emitter| emitter.clear())
+}
+
+#[no_mangle]
+pub extern "C" fn acacia_particle_emitter_2d_clear(entity: FfiEntity) -> StatusCode {
+    with_emitter2d_mut(entity, |emitter| emitter.clear())
 }
 
 /// # Safety
@@ -249,6 +405,40 @@ pub unsafe extern "C" fn acacia_particle_emitter_is_playing(
         }
         let Some(emitter) = world.get_component::<ParticleEmitter>(e) else {
             set_last_error("entity has no ParticleEmitter");
+            return StatusCode::ComponentNotFound;
+        };
+        unsafe { *out_playing = FfiBool::from(emitter.is_playing()) };
+        StatusCode::Ok
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+/// # Safety
+///
+/// `out_playing` must point to a valid, writable `FfiBool`. Must not be null.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_particle_emitter_2d_is_playing(
+    entity: FfiEntity,
+    out_playing: *mut FfiBool,
+) -> StatusCode {
+    if out_playing.is_null() {
+        set_last_error("null output pointer");
+        return StatusCode::InvalidArgument;
+    }
+
+    match with_world(|world| {
+        let e = acacia_core::Entity::from(entity);
+        if !world.is_alive(e) {
+            set_last_error("entity is not alive");
+            return StatusCode::EntityDead;
+        }
+        let Some(emitter) = world.get_component::<ParticleEmitter2D>(e) else {
+            set_last_error("entity has no ParticleEmitter2D");
             return StatusCode::ComponentNotFound;
         };
         unsafe { *out_playing = FfiBool::from(emitter.is_playing()) };
@@ -296,6 +486,40 @@ pub unsafe extern "C" fn acacia_particle_emitter_get_particle_count(
     }
 }
 
+/// # Safety
+///
+/// `out_count` must point to a valid, writable `u32`. Must not be null.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_particle_emitter_2d_get_particle_count(
+    entity: FfiEntity,
+    out_count: *mut u32,
+) -> StatusCode {
+    if out_count.is_null() {
+        set_last_error("null output pointer");
+        return StatusCode::InvalidArgument;
+    }
+
+    match with_world(|world| {
+        let e = acacia_core::Entity::from(entity);
+        if !world.is_alive(e) {
+            set_last_error("entity is not alive");
+            return StatusCode::EntityDead;
+        }
+        let Some(emitter) = world.get_component::<ParticleEmitter2D>(e) else {
+            set_last_error("entity has no ParticleEmitter2D");
+            return StatusCode::ComponentNotFound;
+        };
+        unsafe { *out_count = emitter.particle_count() };
+        StatusCode::Ok
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -307,6 +531,7 @@ mod tests {
     fn setup_world() -> World {
         let mut world = World::new();
         world.register_component::<ParticleEmitter>("ParticleEmitter");
+        world.register_component::<ParticleEmitter2D>("ParticleEmitter2D");
         world
     }
 
@@ -348,6 +573,68 @@ mod tests {
         assert_eq!(out.max_particles, 512);
         assert_eq!(out.backend, 1);
         assert_eq!(out.auto_play, 0);
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn round_trip_2d_authored_fields_and_state() {
+        let mut world = setup_world();
+        set_world_ptr(&mut world as *mut World);
+
+        let entity = acacia_entity_create();
+        let uuid = uuid::Uuid::new_v4();
+        let emitter = FfiParticleEmitter {
+            effect: *uuid.as_bytes(),
+            seed: 77,
+            max_particles: 256,
+            backend: 0,
+            auto_play: 1,
+        };
+
+        assert_eq!(
+            unsafe {
+                acacia_particle_emitter_2d_set(entity, &emitter as *const FfiParticleEmitter)
+            },
+            StatusCode::Ok
+        );
+
+        let mut out = empty_ffi();
+        assert_eq!(
+            unsafe { acacia_particle_emitter_2d_get(entity, &mut out as *mut FfiParticleEmitter) },
+            StatusCode::Ok
+        );
+        assert_eq!(out.effect, *uuid.as_bytes());
+        assert_eq!(out.seed, 77);
+        assert_eq!(out.max_particles, 256);
+        assert_eq!(out.backend, 0);
+        assert_eq!(out.auto_play, 1);
+
+        let mut playing = FfiBool::FALSE;
+        assert_eq!(
+            unsafe { acacia_particle_emitter_2d_is_playing(entity, &mut playing as *mut FfiBool) },
+            StatusCode::Ok
+        );
+        assert_eq!(playing, FfiBool::TRUE);
+        assert_eq!(acacia_particle_emitter_2d_pause(entity), StatusCode::Ok);
+        assert_eq!(
+            unsafe { acacia_particle_emitter_2d_is_playing(entity, &mut playing as *mut FfiBool) },
+            StatusCode::Ok
+        );
+        assert_eq!(playing, FfiBool::FALSE);
+
+        assert_eq!(acacia_particle_emitter_2d_emit(entity, 5), StatusCode::Ok);
+        with_world(|world| {
+            let e = acacia_core::Entity::from(entity);
+            let emitter = world
+                .get_component::<ParticleEmitter2D>(e)
+                .expect("emitter");
+            assert_eq!(
+                emitter.pending_emit(),
+                5,
+                "paused emitters retain queued emission"
+            );
+        });
 
         clear_world_ptr();
     }

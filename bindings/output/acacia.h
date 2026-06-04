@@ -1188,6 +1188,16 @@ acacia_status_code acacia_particle_emitter_emit(acacia_entity entity, uint32_t c
 acacia_status_code acacia_particle_emitter_clear(acacia_entity entity);
 acacia_status_code acacia_particle_emitter_is_playing(acacia_entity entity, uint8_t* out_playing);
 acacia_status_code acacia_particle_emitter_get_particle_count(acacia_entity entity, uint32_t* out_count);
+acacia_status_code acacia_particle_emitter_2d_get(acacia_entity entity, acacia_particle_emitter* out);
+acacia_status_code acacia_particle_emitter_2d_set(acacia_entity entity, const acacia_particle_emitter* data);
+acacia_status_code acacia_particle_emitter_2d_play(acacia_entity entity);
+acacia_status_code acacia_particle_emitter_2d_pause(acacia_entity entity);
+acacia_status_code acacia_particle_emitter_2d_stop(acacia_entity entity);
+acacia_status_code acacia_particle_emitter_2d_restart(acacia_entity entity);
+acacia_status_code acacia_particle_emitter_2d_emit(acacia_entity entity, uint32_t count);
+acacia_status_code acacia_particle_emitter_2d_clear(acacia_entity entity);
+acacia_status_code acacia_particle_emitter_2d_is_playing(acacia_entity entity, uint8_t* out_playing);
+acacia_status_code acacia_particle_emitter_2d_get_particle_count(acacia_entity entity, uint32_t* out_count);
 acacia_status_code acacia_options_load(uint32_t type_id, uint8_t* out_buf, uint32_t buf_len, uint32_t* out_written);
 acacia_status_code acacia_options_save(uint32_t type_id, const uint8_t* data, uint32_t data_len);
 acacia_status_code acacia_options_reset(uint32_t type_id);

@@ -125,6 +125,10 @@ public sealed partial class ParticleSystem3D : Component3D
     }
 
     /// <summary>The live particle count (CPU backend).</summary>
+    /// <remarks>
+    /// The native count is an unsigned 32-bit value; the getter saturates at
+    /// <see cref="int.MaxValue"/> rather than overflowing to a negative number.
+    /// </remarks>
     public int ParticleCount
     {
         get
@@ -133,7 +137,7 @@ public sealed partial class ParticleSystem3D : Component3D
             {
                 uint count;
                 ThrowIfFailed(NativeMethods.acacia_particle_emitter_get_particle_count(Entity.Inner, (nint)(&count)));
-                return (int)count;
+                return (int)Math.Min(count, (uint)int.MaxValue);
             }
         }
     }

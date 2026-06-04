@@ -201,6 +201,20 @@ public class RenderingApiValidationTests
     }
 
     [Fact]
+    public void ParticleSystem2D_RejectsInvalidValuesBeforeNativeCall()
+    {
+        var particles = new ParticleSystem2D(TestEntity(61));
+
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => particles.Backend = (ParticleBackend)255);
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => particles.MaxParticles = -1);
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => particles.Emit(-1));
+        particles.Emit(0);
+    }
+
+    [Fact]
     public void UICanvas_RejectsInvalidRenderModeBeforeNativeCall()
     {
         var canvas = new UICanvas(TestEntity(70));

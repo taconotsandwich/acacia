@@ -16,8 +16,7 @@ namespace Acacia.Engine;
 /// </summary>
 public sealed class NavMeshBuilder : IDisposable
 {
-    /// <summary>FFI sentinel for "no area override" on <see cref="AddSurface"/>.</summary>
-    public const byte AreaInherit = 0xFF;
+    private const byte AreaInheritNative = 0xFF;
 
     private ulong _handle;
     private bool _disposed;
@@ -45,8 +44,8 @@ public sealed class NavMeshBuilder : IDisposable
 
     /// <summary>
     /// Append a triangle surface (vertices + indices). <paramref name="areaId"/>
-    /// is the per-surface area override; pass <see cref="AreaInherit"/> to keep
-    /// the bake's default Walkable area.
+    /// is the per-surface area override; pass <c>null</c> to keep the bake's
+    /// default Walkable area.
     /// </summary>
     /// <exception cref="ObjectDisposedException">This instance is disposed.</exception>
     /// <exception cref="ArgumentException">
@@ -58,7 +57,7 @@ public sealed class NavMeshBuilder : IDisposable
     public void AddSurface(
         ReadOnlySpan<Vector3> vertices,
         ReadOnlySpan<uint> indices,
-        byte areaId = AreaInherit)
+        byte? areaId = null)
     {
         ThrowIfDisposed();
         if (vertices.IsEmpty)
@@ -77,6 +76,8 @@ public sealed class NavMeshBuilder : IDisposable
             ffiVerts[i] = new Vec3 { X = vertices[i].X, Y = vertices[i].Y, Z = vertices[i].Z };
         }
 
+        byte nativeAreaId = areaId ?? AreaInheritNative;
+
         unsafe
         {
             fixed (Vec3* vPtr = ffiVerts)
@@ -88,7 +89,7 @@ public sealed class NavMeshBuilder : IDisposable
                     (uint)ffiVerts.Length,
                     (IntPtr)iPtr,
                     (uint)indices.Length,
-                    areaId);
+                    nativeAreaId);
                 if (ok == 0)
                     throw new InvalidOperationException(
                         NativeErrors.Describe("acacia_nav_builder_add_surface failed"));

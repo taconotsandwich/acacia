@@ -7,21 +7,41 @@ internal static class ParticleEventDispatcher
     internal static void DrainAndDispatch()
     {
         const int ChunkSize = 64;
-        Span<FfiParticleDeathEvent> buffer = stackalloc FfiParticleDeathEvent[ChunkSize];
+        Span<FfiParticleDeathEvent> deathBuffer = stackalloc FfiParticleDeathEvent[ChunkSize];
 
         while (true)
         {
             int count;
             unsafe
             {
-                fixed (FfiParticleDeathEvent* ptr = buffer)
-                    count = NativeMethods.acacia_particle_death_events_read((IntPtr)ptr, buffer.Length);
+                fixed (FfiParticleDeathEvent* ptr = deathBuffer)
+                    count = NativeMethods.acacia_particle_death_events_read((IntPtr)ptr, deathBuffer.Length);
             }
 
             if (count < 0)
                 throw new InvalidOperationException("Native particle death event drain failed.");
 
-            DispatchNativeDeaths(buffer[..count]);
+            DispatchNativeDeaths(deathBuffer[..count]);
+
+            if (count < ChunkSize)
+                break;
+        }
+
+        Span<FfiParticleCollisionEvent> collisionBuffer = stackalloc FfiParticleCollisionEvent[ChunkSize];
+
+        while (true)
+        {
+            int count;
+            unsafe
+            {
+                fixed (FfiParticleCollisionEvent* ptr = collisionBuffer)
+                    count = NativeMethods.acacia_particle_collision_events_read((IntPtr)ptr, collisionBuffer.Length);
+            }
+
+            if (count < 0)
+                throw new InvalidOperationException("Native particle collision event drain failed.");
+
+            DispatchNativeCollisions(collisionBuffer[..count]);
 
             if (count < ChunkSize)
                 return;
@@ -42,6 +62,24 @@ internal static class ParticleEventDispatcher
                 ToVector3(native.Position),
                 ToVector3(native.Velocity),
                 native.Lifetime));
+        }
+    }
+
+    internal static void DispatchNativeCollisions(ReadOnlySpan<FfiParticleCollisionEvent> events)
+    {
+        foreach (var native in events)
+        {
+            RuntimeReferenceGuards.RequireFinite(ToVector3(native.Position), nameof(ParticleCollisionEvent.Position));
+            RuntimeReferenceGuards.RequireFinite(ToVector3(native.Normal), nameof(ParticleCollisionEvent.Normal));
+
+            Node? collidedNode = native.CollidedEntity.Bits == 0
+                ? null
+                : Node.TryFromEntity(native.CollidedEntity);
+
+            Events.Send(new ParticleCollisionEvent(
+                ToVector3(native.Position),
+                ToVector3(native.Normal),
+                collidedNode));
         }
     }
 

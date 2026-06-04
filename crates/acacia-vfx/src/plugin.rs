@@ -32,7 +32,7 @@ use acacia_render::RenderPipeline;
 
 use crate::budget::VfxBudget;
 use crate::emitter::{ParticleEmitter, ParticleEmitter2D};
-use crate::events::ParticleDeathEvent;
+use crate::events::{ParticleCollisionEvent, ParticleDeathEvent};
 use crate::node_descriptors::register_emitter_descriptors;
 use crate::render::{register_vfx_render_systems, VfxBillboardFeature, VfxBillboardTarget};
 use crate::render_gpu::{register_vfx_gpu_systems, VfxGpuRenderFeature};
@@ -96,8 +96,9 @@ impl Plugin for VfxPlugin {
             app.add_resource(crate::shape::MeshSampleDataCache::new());
         }
 
-        // Death events flow through the engine event bus.
+        // Particle events flow through the engine event bus.
         app.add_event::<ParticleDeathEvent>();
+        app.add_event::<ParticleCollisionEvent>();
 
         // Reset the frame budget before any emitter is stepped.
         app.schedule

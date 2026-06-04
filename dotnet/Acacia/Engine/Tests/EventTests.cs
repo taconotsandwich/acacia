@@ -273,6 +273,28 @@ public class EventTests
     }
 
     [Fact]
+    public void ParticleCollisionEvents_Dispatch_From_Native_Buffer()
+    {
+        ParticleEventDispatcher.DispatchNativeCollisions(stackalloc FfiParticleCollisionEvent[]
+        {
+            new()
+            {
+                Position = new Vec3 { X = 1f, Y = 2f, Z = 3f },
+                Normal = new Vec3 { X = 0f, Y = 1f, Z = 0f },
+                CollidedEntity = new Entity { Bits = 0 },
+            },
+        });
+
+        Swap();
+
+        var events = Read<ParticleCollisionEvent>();
+        Assert.Equal(1, events.Count);
+        Assert.Equal(new System.Numerics.Vector3(1f, 2f, 3f), events[0].Position);
+        Assert.Equal(new System.Numerics.Vector3(0f, 1f, 0f), events[0].Normal);
+        Assert.Null(events[0].CollidedNode);
+    }
+
+    [Fact]
     public void Read_Stream_Is_Foreachable()
     {
         Send(new TestEvent { Value = 1 });

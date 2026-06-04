@@ -131,6 +131,20 @@ public class NavMeshBuilderTests
         Assert.True(found, "NavMesh.BakeTiled(NavMeshBuilder, ...) overload must exist");
     }
 
+    [Fact]
+    public void NavMeshBuilder_DoesNotExposeAreaInheritSentinel()
+    {
+        var field = typeof(NavMeshBuilder).GetField("AreaInherit");
+        Assert.Null(field);
+
+        var method = typeof(NavMeshBuilder).GetMethod(nameof(NavMeshBuilder.AddSurface));
+        Assert.NotNull(method);
+        var areaId = method!.GetParameters()[2];
+        Assert.Equal(typeof(byte?), areaId.ParameterType);
+        Assert.True(areaId.HasDefaultValue);
+        Assert.Null(areaId.DefaultValue);
+    }
+
     // -------------------------------------------------------------------
     // FFI round-trip (skipped when the native library is unavailable)
     // -------------------------------------------------------------------

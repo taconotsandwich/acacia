@@ -2188,6 +2188,46 @@ internal static partial class NativeMethods
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_particle_emitter_get_particle_count(Entity entity, IntPtr out_count);
 
+    /// <summary>Read the ParticleEmitter2D component from an entity.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_particle_emitter_2d_get(Entity entity, IntPtr @out);
+
+    /// <summary>Write the ParticleEmitter2D component on an entity.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_particle_emitter_2d_set(Entity entity, IntPtr data);
+
+    /// <summary>Transition a ParticleEmitter2D to the playing state.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_particle_emitter_2d_play(Entity entity);
+
+    /// <summary>Pause a ParticleEmitter2D, retaining its live particles.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_particle_emitter_2d_pause(Entity entity);
+
+    /// <summary>Stop a ParticleEmitter2D and clear all live particles.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_particle_emitter_2d_stop(Entity entity);
+
+    /// <summary>Clear particles, reset playback time, and start a ParticleEmitter2D playing again.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_particle_emitter_2d_restart(Entity entity);
+
+    /// <summary>Queue particles to spawn from a ParticleEmitter2D on the next simulate step.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_particle_emitter_2d_emit(Entity entity, uint count);
+
+    /// <summary>Clear all live particles from a ParticleEmitter2D.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_particle_emitter_2d_clear(Entity entity);
+
+    /// <summary>Read whether a ParticleEmitter2D is currently playing.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_particle_emitter_2d_is_playing(Entity entity, IntPtr out_playing);
+
+    /// <summary>Read the live particle count from a ParticleEmitter2D.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_particle_emitter_2d_get_particle_count(Entity entity, IntPtr out_count);
+
     /// <summary>Load persisted options for a generated options type.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_options_load(uint type_id, IntPtr out_buf, uint buf_len, IntPtr out_written);

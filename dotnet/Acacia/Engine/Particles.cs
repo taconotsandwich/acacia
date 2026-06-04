@@ -78,9 +78,8 @@ public readonly struct ParticleDeathEvent
 
 /// <summary>Emitted when a particle penetrates a collider.</summary>
 /// <remarks>
-/// Event delivery to managed scripts is not wired in this build; the type is
-/// defined to match the particle spec section 13 surface. <see cref="CollidedNode"/>
-/// is <c>null</c> when the hit cannot be attributed to a specific node.
+/// <see cref="CollidedNode"/> is <c>null</c> when the hit cannot be attributed
+/// to a specific node.
 /// </remarks>
 public readonly struct ParticleCollisionEvent
 {

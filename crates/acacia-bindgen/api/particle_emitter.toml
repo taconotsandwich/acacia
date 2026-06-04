@@ -95,3 +95,88 @@ params = [
     { name = "out_count", type = "*mut u32" },
 ]
 doc = "Read the live particle count from a ParticleEmitter."
+
+[[functions]]
+name = "acacia_particle_emitter_2d_get"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut ParticleEmitter" },
+]
+doc = "Read the ParticleEmitter2D component from an entity."
+
+[[functions]]
+name = "acacia_particle_emitter_2d_set"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "data", type = "*const ParticleEmitter" },
+]
+doc = "Write the ParticleEmitter2D component on an entity."
+
+[[functions]]
+name = "acacia_particle_emitter_2d_play"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+]
+doc = "Transition a ParticleEmitter2D to the playing state."
+
+[[functions]]
+name = "acacia_particle_emitter_2d_pause"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+]
+doc = "Pause a ParticleEmitter2D, retaining its live particles."
+
+[[functions]]
+name = "acacia_particle_emitter_2d_stop"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+]
+doc = "Stop a ParticleEmitter2D and clear all live particles."
+
+[[functions]]
+name = "acacia_particle_emitter_2d_restart"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+]
+doc = "Clear particles, reset playback time, and start a ParticleEmitter2D playing again."
+
+[[functions]]
+name = "acacia_particle_emitter_2d_emit"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "count", type = "u32" },
+]
+doc = "Queue particles to spawn from a ParticleEmitter2D on the next simulate step."
+
+[[functions]]
+name = "acacia_particle_emitter_2d_clear"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+]
+doc = "Clear all live particles from a ParticleEmitter2D."
+
+[[functions]]
+name = "acacia_particle_emitter_2d_is_playing"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_playing", type = "*mut bool" },
+]
+doc = "Read whether a ParticleEmitter2D is currently playing."
+
+[[functions]]
+name = "acacia_particle_emitter_2d_get_particle_count"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_count", type = "*mut u32" },
+]
+doc = "Read the live particle count from a ParticleEmitter2D."

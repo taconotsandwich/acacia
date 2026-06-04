@@ -45,15 +45,6 @@
 //! `read_depth`s for correct depth *testing*; the soft-fade sampling is left
 //! out so this commit does not block on depth-texture binding.
 //!
-//! ## 2D
-//!
-//! The 2D emitter path (`ParticleEmitter2D`) is **not** drawn by this feature
-//! yet — see the `// TODO(2D)` in [`prepare_vfx_instances_system`]. The CPU
-//! instance builder ([`crate::instance::build_instances`]) is already
-//! dimension-generic, so wiring a 2D pass (mirroring sprite's 2D pass) is a
-//! follow-up; the 3D path is implemented fully here and the commit is not
-//! blocked on 2D.
-//!
 //! GPU rendering in this module is **compile-verified only** — it cannot be
 //! visually validated in CI (no GPU). The CPU-side pieces (instance building,
 //! color packing, uv rect, sort order) are unit-tested in
@@ -62,21 +53,22 @@
 use std::collections::{HashMap, HashSet};
 
 use acacia_app::App;
-use acacia_core::{ComponentTypeId, Entity, Resource};
+use acacia_core::{AssetRef, ComponentTypeId, Entity, Resource};
 use acacia_ecs::world::World;
-use acacia_ecs::{GlobalTransform3D, Phase};
+use acacia_ecs::{GlobalTransform2D, GlobalTransform3D, Phase};
 use acacia_gpu::GpuDevice;
 use acacia_loader::AssetServer;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
 use acacia_render::target_settings::RenderTargetSettings;
 use acacia_render::{Camera3D, CurrentRenderCamera};
+use acacia_sprite::{build_view_projection, Camera2D, PixelsPerUnit, ScreenSize};
 use bytemuck::{Pod, Zeroable};
-use glam::Vec3;
+use glam::{Vec2, Vec3};
 use wgpu::util::DeviceExt;
 
 use crate::effect::{ParticleEffect, RenderMode};
-use crate::emitter::{EmitterState, ParticleBackend, ParticleEmitter};
+use crate::emitter::{EmitterState, ParticleBackend, ParticleEmitter, ParticleEmitter2D};
 use crate::instance::{self, ParticleInstance3D};
 
 /// Default graph color target name for the billboard pass: the always-imported
@@ -382,6 +374,34 @@ fn create_billboard_pipeline(
 // Cached GPU resources
 // ---------------------------------------------------------------------------
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
+enum VfxEmitterView {
+    ThreeD,
+    TwoD,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
+struct EmitterKey {
+    entity: Entity,
+    view: VfxEmitterView,
+}
+
+impl EmitterKey {
+    fn three_d(entity: Entity) -> Self {
+        Self {
+            entity,
+            view: VfxEmitterView::ThreeD,
+        }
+    }
+
+    fn two_d(entity: Entity) -> Self {
+        Self {
+            entity,
+            view: VfxEmitterView::TwoD,
+        }
+    }
+}
+
 /// Per-emitter GPU instance buffer, sized to the emitter's max particles and
 /// reused across frames via `queue.write_buffer`.
 struct EmitterInstances {
@@ -418,8 +438,8 @@ pub struct VfxRenderResources {
     pub default_texture_view: wgpu::TextureView,
     /// Bind group for the default white texture + sampler (group 1).
     pub default_texture_bind_group: wgpu::BindGroup,
-    /// Per-emitter instance buffers, keyed by entity. Grown on demand.
-    emitter_instances: HashMap<Entity, EmitterInstances>,
+    /// Per-emitter instance buffers, keyed by entity and view dimension. Grown on demand.
+    emitter_instances: HashMap<EmitterKey, EmitterInstances>,
     /// Color format the pipeline was built against.
     color_format: wgpu::TextureFormat,
     /// Depth format the pipeline was built against.
@@ -505,16 +525,16 @@ impl VfxRenderResources {
     }
 
     /// Ensure a per-emitter instance buffer of at least `capacity` exists for
-    /// `entity`, (re)allocating if absent or too small. Returns a mutable
+    /// `key`, (re)allocating if absent or too small. Returns a mutable
     /// reference to the entry.
     fn ensure_emitter_buffer(
         &mut self,
         device: &wgpu::Device,
-        entity: Entity,
+        key: EmitterKey,
         capacity: u32,
     ) -> &mut EmitterInstances {
         let cap = capacity.max(1);
-        let needs_new = match self.emitter_instances.get(&entity) {
+        let needs_new = match self.emitter_instances.get(&key) {
             Some(existing) => existing.capacity < cap,
             None => true,
         };
@@ -526,7 +546,7 @@ impl VfxRenderResources {
                 mapped_at_creation: false,
             });
             self.emitter_instances.insert(
-                entity,
+                key,
                 EmitterInstances {
                     buffer,
                     capacity: cap,
@@ -535,7 +555,7 @@ impl VfxRenderResources {
             );
         }
         self.emitter_instances
-            .get_mut(&entity)
+            .get_mut(&key)
             .expect("entry just inserted/confirmed")
     }
 
@@ -552,14 +572,18 @@ impl VfxRenderResources {
     /// but its buffer is retained for cheap reuse if it plays again. A cached
     /// entry **not** in `existing` is dropped entirely: its entity despawned or
     /// lost its emitter component, so the buffer would otherwise leak forever.
-    fn reconcile_draw_counts(&mut self, live: &HashSet<Entity>, existing: &HashSet<Entity>) {
+    fn reconcile_draw_counts(
+        &mut self,
+        live: &HashSet<EmitterKey>,
+        existing: &HashSet<EmitterKey>,
+    ) {
         // Drop buffers for emitters that no longer exist (despawned / removed).
         self.emitter_instances
-            .retain(|entity, _| keep_cache_entry(*entity, existing));
+            .retain(|key, _| keep_cache_entry(*key, existing));
         // Zero the draw count for surviving emitters that produced no instances
         // this frame (stopped or drained) so the draw loop skips them.
-        for (entity, entry) in self.emitter_instances.iter_mut() {
-            entry.count = reconciled_draw_count(*entity, entry.count, live);
+        for (key, entry) in self.emitter_instances.iter_mut() {
+            entry.count = reconciled_draw_count(*key, entry.count, live);
         }
     }
 }
@@ -568,16 +592,16 @@ impl VfxRenderResources {
 /// still exists in the world. Despawned / component-removed emitters are
 /// dropped so their GPU buffers do not leak. Factored out (pure, no GPU) so the
 /// reconcile decision is unit-testable without a device.
-fn keep_cache_entry(entity: Entity, existing: &HashSet<Entity>) -> bool {
-    existing.contains(&entity)
+fn keep_cache_entry(key: EmitterKey, existing: &HashSet<EmitterKey>) -> bool {
+    existing.contains(&key)
 }
 
 /// The draw count a surviving cached entry should carry after reconcile: its
 /// freshly-uploaded `current` count if the emitter produced instances this
 /// frame (`live`), otherwise `0` so the draw loop skips its stale buffer.
 /// Factored out (pure, no GPU) so the reconcile decision is unit-testable.
-fn reconciled_draw_count(entity: Entity, current: u32, live: &HashSet<Entity>) -> u32 {
-    if live.contains(&entity) {
+fn reconciled_draw_count(key: EmitterKey, current: u32, live: &HashSet<EmitterKey>) -> u32 {
+    if live.contains(&key) {
         current
     } else {
         0
@@ -652,32 +676,53 @@ fn create_default_white_texture(
 // View buffer (per-frame uniform + bind group)
 // ---------------------------------------------------------------------------
 
-/// GPU uniform buffer + bind group for the active 3D camera's view-projection
-/// and basis. Created once; contents rewritten each frame.
+/// GPU uniform buffers + bind groups for the active 3D and 2D cameras'
+/// view-projection and basis. Created once; contents rewritten each frame.
 pub struct VfxViewBuffer {
-    buffer: wgpu::Buffer,
-    bind_group: wgpu::BindGroup,
+    buffer_3d: wgpu::Buffer,
+    bind_group_3d: wgpu::BindGroup,
+    buffer_2d: wgpu::Buffer,
+    bind_group_2d: wgpu::BindGroup,
 }
 
 impl Resource for VfxViewBuffer {}
 
 impl VfxViewBuffer {
     fn new(gpu: &GpuDevice, layout: &wgpu::BindGroupLayout) -> Self {
-        let buffer = gpu.device().create_buffer(&wgpu::BufferDescriptor {
+        let buffer_3d = gpu.device().create_buffer(&wgpu::BufferDescriptor {
             label: Some("acacia.vfx.view_uniform"),
             size: std::mem::size_of::<VfxViewUniform>() as u64,
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        let bind_group = gpu.device().create_bind_group(&wgpu::BindGroupDescriptor {
+        let bind_group_3d = gpu.device().create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("acacia.vfx.view_bg"),
             layout,
             entries: &[wgpu::BindGroupEntry {
                 binding: 0,
-                resource: buffer.as_entire_binding(),
+                resource: buffer_3d.as_entire_binding(),
             }],
         });
-        Self { buffer, bind_group }
+        let buffer_2d = gpu.device().create_buffer(&wgpu::BufferDescriptor {
+            label: Some("acacia.vfx.view_uniform_2d"),
+            size: std::mem::size_of::<VfxViewUniform>() as u64,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let bind_group_2d = gpu.device().create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("acacia.vfx.view_bg_2d"),
+            layout,
+            entries: &[wgpu::BindGroupEntry {
+                binding: 0,
+                resource: buffer_2d.as_entire_binding(),
+            }],
+        });
+        Self {
+            buffer_3d,
+            bind_group_3d,
+            buffer_2d,
+            bind_group_2d,
+        }
     }
 
     /// The underlying view-uniform GPU buffer (view-projection + camera basis,
@@ -687,7 +732,7 @@ impl VfxViewBuffer {
     /// its own `@group(0)`, guaranteeing CPU and GPU billboards share one camera
     /// basis (one buffer, written once per frame).
     pub fn buffer(&self) -> &wgpu::Buffer {
-        &self.buffer
+        &self.buffer_3d
     }
 
     /// The `@group(0)` bind group over the shared view uniform. The GPU indirect
@@ -697,7 +742,11 @@ impl VfxViewBuffer {
     /// one camera buffer + bind group (written once per frame) and face the
     /// camera identically.
     pub(crate) fn bind_group(&self) -> &wgpu::BindGroup {
-        &self.bind_group
+        &self.bind_group_3d
+    }
+
+    pub(crate) fn bind_group_2d(&self) -> &wgpu::BindGroup {
+        &self.bind_group_2d
     }
 }
 
@@ -753,6 +802,38 @@ fn active_camera(world: &World) -> Option<(Camera3D, GlobalTransform3D)> {
     best
 }
 
+/// Pick the active 2D camera using the same highest-priority rule as the sprite
+/// renderer.
+fn active_camera_2d(world: &World) -> Option<(Camera2D, Vec2)> {
+    let camera_tid = ComponentTypeId::of::<Camera2D>();
+    let transform_tid = ComponentTypeId::of::<GlobalTransform2D>();
+    let mut best: Option<(Camera2D, Vec2)> = None;
+    for table in world.archetypes().tables_iter() {
+        if !(table.has_component(camera_tid) && table.has_component(transform_tid)) {
+            continue;
+        }
+        for &entity in table.entities() {
+            let Some(cam) = world.get_component::<Camera2D>(entity).copied() else {
+                continue;
+            };
+            if !cam.enabled {
+                continue;
+            }
+            let Some(xf) = world.get_component::<GlobalTransform2D>(entity).copied() else {
+                continue;
+            };
+            if best
+                .as_ref()
+                .map(|(c, _)| cam.priority > c.priority)
+                .unwrap_or(true)
+            {
+                best = Some((cam, xf.position));
+            }
+        }
+    }
+    best
+}
+
 /// Build the [`VfxViewUniform`] for a camera. Extracts the camera's world-space
 /// `right`/`up` basis from its rotation (the proven billboard basis: the quad
 /// faces the camera by spanning these axes).
@@ -772,9 +853,32 @@ pub fn build_view_uniform(
     }
 }
 
+/// Build the VFX view uniform for the active 2D camera. 2D particles are
+/// widened onto the z=0 plane, so fixed +X/+Y billboard axes match sprite
+/// coordinates and the camera contributes only an orthographic VP matrix.
+pub fn build_view_uniform_2d(
+    camera: &Camera2D,
+    camera_pos: Vec2,
+    screen: &ScreenSize,
+    ppu: &PixelsPerUnit,
+    stretch: f32,
+) -> VfxViewUniform {
+    let vp = build_view_projection(camera, camera_pos, screen, ppu);
+    VfxViewUniform {
+        view_projection: vp.to_cols_array_2d(),
+        camera_right: [1.0, 0.0, 0.0, 0.0],
+        camera_up: [0.0, 1.0, 0.0, 0.0],
+        params: [stretch.max(0.0), 0.0, 0.0, 0.0],
+    }
+}
+
 /// Extract the camera world-space position for back-to-front sorting.
 fn camera_world_position(transform: &GlobalTransform3D) -> Vec3 {
     transform.position
+}
+
+fn camera2d_world_position(position: Vec2) -> Vec3 {
+    Vec3::new(position.x, position.y, 0.0)
 }
 
 // ---------------------------------------------------------------------------
@@ -784,9 +888,9 @@ fn camera_world_position(transform: &GlobalTransform3D) -> Vec3 {
 /// Resolve a [`ParticleEffect`] for an emitter's effect reference via the
 /// asset server, returning a default effect if unresolved (so the emitter
 /// still renders with sensible billboard defaults rather than vanishing).
-fn resolve_effect(world: &World, emitter: &ParticleEmitter) -> ParticleEffect {
-    let id = emitter.effect.id();
-    if !emitter.effect.is_nil() {
+fn resolve_effect_ref(world: &World, effect_ref: AssetRef<ParticleEffect>) -> ParticleEffect {
+    let id = effect_ref.id();
+    if !effect_ref.is_nil() {
         if let Some(server) = world.get_resource::<AssetServer>() {
             let handle = server
                 .get_handle::<ParticleEffect>(id)
@@ -799,6 +903,14 @@ fn resolve_effect(world: &World, emitter: &ParticleEmitter) -> ParticleEffect {
         }
     }
     ParticleEffect::default()
+}
+
+fn resolve_effect(world: &World, emitter: &ParticleEmitter) -> ParticleEffect {
+    resolve_effect_ref(world, emitter.effect)
+}
+
+fn resolve_effect_2d(world: &World, emitter: &ParticleEmitter2D) -> ParticleEffect {
+    resolve_effect_ref(world, emitter.effect)
 }
 
 /// Pull the `(columns, rows)` sprite-sheet grid out of an effect's
@@ -820,9 +932,8 @@ fn stretch_for_mode(mode: RenderMode) -> f32 {
     }
 }
 
-/// Largest [`stretch_for_mode`] across all active (CPU, non-stopped, non-empty)
-/// emitters this frame. Returns `0.0` (no stretch) when none want stretching.
-fn max_active_stretch(world: &World) -> f32 {
+/// Largest [`stretch_for_mode`] across all active 3D CPU emitters this frame.
+fn max_active_stretch_3d(world: &World) -> f32 {
     let emitter_tid = ComponentTypeId::of::<ParticleEmitter>();
     let mut stretch = 0.0f32;
     for table in world.archetypes().tables_iter() {
@@ -840,6 +951,31 @@ fn max_active_stretch(world: &World) -> f32 {
                 continue;
             }
             let effect = resolve_effect(world, emitter);
+            stretch = stretch.max(stretch_for_mode(effect.render_mode));
+        }
+    }
+    stretch
+}
+
+/// Largest [`stretch_for_mode`] across all active 2D CPU emitters this frame.
+fn max_active_stretch_2d(world: &World) -> f32 {
+    let emitter_tid = ComponentTypeId::of::<ParticleEmitter2D>();
+    let mut stretch = 0.0f32;
+    for table in world.archetypes().tables_iter() {
+        if !table.has_component(emitter_tid) {
+            continue;
+        }
+        for &entity in table.entities() {
+            let Some(emitter) = world.get_component::<ParticleEmitter2D>(entity) else {
+                continue;
+            };
+            if emitter.backend != ParticleBackend::Cpu
+                || emitter.state() == EmitterState::Stopped
+                || emitter.particle_count() == 0
+            {
+                continue;
+            }
+            let effect = resolve_effect_2d(world, emitter);
             stretch = stretch.max(stretch_for_mode(effect.render_mode));
         }
     }
@@ -936,29 +1072,41 @@ pub fn prepare_vfx_view_uniform_system(world: &mut World) {
         world.insert_resource(buffer);
     }
 
-    let Some((camera, transform)) = active_camera(world) else {
-        return;
-    };
-    // The view uniform's stretch factor is per-frame-global (one view buffer
-    // serves every draw this frame). When any active CPU emitter uses
-    // `StretchedBillboard`, apply the uniform stretch; otherwise plain
-    // billboards. Mixing stretched + plain emitters in one frame is a known
-    // limitation of the single-uniform approach and is noted as a follow-up
-    // (per-emitter uniforms / push constants).
-    let stretch = max_active_stretch(world);
-    let uniform = build_view_uniform(&camera, &transform, stretch);
-
     let Some(gpu) = world.get_resource::<GpuDevice>() else {
         return;
     };
     let Some(view) = world.get_resource::<VfxViewBuffer>() else {
         return;
     };
-    gpu.queue()
-        .write_buffer(&view.buffer, 0, bytemuck::bytes_of(&uniform));
+
+    if let Some((camera, transform)) = active_camera(world) {
+        let uniform = build_view_uniform(&camera, &transform, max_active_stretch_3d(world));
+        gpu.queue()
+            .write_buffer(&view.buffer_3d, 0, bytemuck::bytes_of(&uniform));
+    }
+
+    if let Some((camera, camera_pos)) = active_camera_2d(world) {
+        let screen = world
+            .get_resource::<ScreenSize>()
+            .copied()
+            .unwrap_or_default();
+        let ppu = world
+            .get_resource::<PixelsPerUnit>()
+            .copied()
+            .unwrap_or_default();
+        let uniform = build_view_uniform_2d(
+            &camera,
+            camera_pos,
+            &screen,
+            &ppu,
+            max_active_stretch_2d(world),
+        );
+        gpu.queue()
+            .write_buffer(&view.buffer_2d, 0, bytemuck::bytes_of(&uniform));
+    }
 }
 
-/// `PreRender`: for every CPU `ParticleEmitter` that is playing/paused with
+/// `PreRender`: for every CPU 3D or 2D particle emitter that is playing/paused with
 /// live particles, build a (optionally sorted) instance list and upload it
 /// into that emitter's cached GPU buffer.
 ///
@@ -972,10 +1120,6 @@ pub fn prepare_vfx_view_uniform_system(world: &mut World) {
 ///   distance (correct alpha blending).
 /// * `PerEmitter` / `None` → no per-particle reorder (emitter-vs-emitter
 ///   ordering is a follow-up; particle insertion order is used).
-///
-/// `// TODO(2D)`: `ParticleEmitter2D` is not uploaded/drawn here yet. The CPU
-/// builder is dimension-generic, so a 2D pass mirroring sprite's 2D path is a
-/// follow-up; the 3D path is complete and the commit is not blocked on 2D.
 pub fn prepare_vfx_instances_system(world: &mut World) {
     if world.get_resource::<VfxRenderResources>().is_none() {
         return;
@@ -984,15 +1128,18 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
         return;
     }
 
-    let camera_pos = active_camera(world)
+    let camera_pos_3d = active_camera(world)
         .map(|(_, xf)| camera_world_position(&xf))
+        .unwrap_or(Vec3::ZERO);
+    let camera_pos_2d = active_camera_2d(world)
+        .map(|(_, pos)| camera2d_world_position(pos))
         .unwrap_or(Vec3::ZERO);
 
     // Collect the work first (immutable world borrow), then upload (needs the
     // resources mutably + the queue). Two-phase to satisfy the borrow checker
     // and keep the world reads cheap.
     struct Upload {
-        entity: Entity,
+        key: EmitterKey,
         max_particles: u32,
         instances: Vec<ParticleInstance3D>,
     }
@@ -1000,10 +1147,10 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
     // Every CPU emitter that still exists this frame (any state). Used to drop
     // cache entries for despawned / component-removed emitters so their GPU
     // buffers don't leak.
-    let mut existing: HashSet<Entity> = HashSet::new();
+    let mut existing: HashSet<EmitterKey> = HashSet::new();
     // Emitters that produced instances this frame (the only ones that should
     // be drawn). Everything cached but absent here gets its draw count zeroed.
-    let mut live: HashSet<Entity> = HashSet::new();
+    let mut live: HashSet<EmitterKey> = HashSet::new();
 
     let emitter_tid = ComponentTypeId::of::<ParticleEmitter>();
     for table in world.archetypes().tables_iter() {
@@ -1017,9 +1164,10 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
             if emitter.backend != ParticleBackend::Cpu {
                 continue;
             }
+            let key = EmitterKey::three_d(entity);
             // The emitter exists (it's a CPU emitter we track), so it must not
             // be dropped from the cache even if it has nothing to draw.
-            existing.insert(entity);
+            existing.insert(key);
             if emitter.state() == EmitterState::Stopped {
                 continue;
             }
@@ -1031,7 +1179,7 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
             let grid = sheet_grid(&effect);
             let mut instances = instance::build_instances(emitter.particles(), grid);
             if matches!(effect.sorting, crate::effect::SortMode::PerParticle) {
-                sort_back_to_front(&mut instances, camera_pos);
+                sort_back_to_front(&mut instances, camera_pos_3d);
             }
 
             // Buffer capacity tracks the emitter's max_particles (its buffer
@@ -1042,9 +1190,52 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
                 .max(emitter.max_particles)
                 .max(instances.len() as u32);
 
-            live.insert(entity);
+            live.insert(key);
             uploads.push(Upload {
-                entity,
+                key,
+                max_particles,
+                instances,
+            });
+        }
+    }
+
+    let emitter2d_tid = ComponentTypeId::of::<ParticleEmitter2D>();
+    for table in world.archetypes().tables_iter() {
+        if !table.has_component(emitter2d_tid) {
+            continue;
+        }
+        for &entity in table.entities() {
+            let Some(emitter) = world.get_component::<ParticleEmitter2D>(entity) else {
+                continue;
+            };
+            if emitter.backend != ParticleBackend::Cpu {
+                continue;
+            }
+            let key = EmitterKey::two_d(entity);
+            existing.insert(key);
+            if emitter.state() == EmitterState::Stopped {
+                continue;
+            }
+            if emitter.particle_count() == 0 {
+                continue;
+            }
+
+            let effect = resolve_effect_2d(world, emitter);
+            let grid = sheet_grid(&effect);
+            let mut instances = instance::build_instances(emitter.particles(), grid);
+            if matches!(effect.sorting, crate::effect::SortMode::PerParticle) {
+                sort_back_to_front(&mut instances, camera_pos_2d);
+            }
+
+            let max_particles = emitter
+                .particles()
+                .capacity()
+                .max(emitter.max_particles)
+                .max(instances.len() as u32);
+
+            live.insert(key);
+            uploads.push(Upload {
+                key,
                 max_particles,
                 instances,
             });
@@ -1071,7 +1262,7 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
         let device = gpu.device();
         let queue = gpu.queue();
         for up in &uploads {
-            let entry = resources.ensure_emitter_buffer(device, up.entity, up.max_particles);
+            let entry = resources.ensure_emitter_buffer(device, up.key, up.max_particles);
             queue.write_buffer(&entry.buffer, 0, bytemuck::cast_slice(&up.instances));
             entry.count = up.instances.len() as u32;
         }
@@ -1204,17 +1395,21 @@ impl RenderFeature for VfxBillboardFeature {
                     resources.quad_index_buffer.slice(..),
                     wgpu::IndexFormat::Uint16,
                 );
-                pass.set_bind_group(0, &view.bind_group, &[]);
                 // Default white texture for every emitter (texture resolution
                 // from `ParticleEffect::texture` is a documented follow-up; the
                 // shader multiplies white * instance color so colored
                 // billboards render correctly today).
                 pass.set_bind_group(1, &resources.default_texture_bind_group, &[]);
 
-                for entry in resources.emitter_instances.values() {
+                for (key, entry) in &resources.emitter_instances {
                     if entry.count == 0 {
                         continue;
                     }
+                    let view_bind_group = match key.view {
+                        VfxEmitterView::ThreeD => view.bind_group(),
+                        VfxEmitterView::TwoD => view.bind_group_2d(),
+                    };
+                    pass.set_bind_group(0, view_bind_group, &[]);
                     pass.set_vertex_buffer(1, entry.buffer.slice(..));
                     pass.draw_indexed(0..6, 0, 0..entry.count);
                 }
@@ -1452,12 +1647,12 @@ mod tests {
         // particles) must end up with a draw count of 0 so the billboard loop
         // does not replay its stale buffer. `reconciled_draw_count` is the
         // per-emitter decision the prep system applies to each cached entry.
-        let drained = Entity::new(1, 0);
+        let drained = EmitterKey::three_d(Entity::new(1, 0));
         let mut existing = HashSet::new();
         existing.insert(drained);
         // Not live this frame (no upload) -> count forced to 0 even though the
         // cached buffer still holds last frame's N instances.
-        let live: HashSet<Entity> = HashSet::new();
+        let live: HashSet<EmitterKey> = HashSet::new();
         assert_eq!(
             reconciled_draw_count(drained, 64, &live),
             0,
@@ -1473,7 +1668,7 @@ mod tests {
     #[test]
     fn live_emitter_keeps_its_uploaded_count() {
         // An emitter that uploaded instances this frame keeps its fresh count.
-        let live_e = Entity::new(2, 0);
+        let live_e = EmitterKey::three_d(Entity::new(2, 0));
         let mut live = HashSet::new();
         live.insert(live_e);
         assert_eq!(reconciled_draw_count(live_e, 32, &live), 32);
@@ -1483,12 +1678,25 @@ mod tests {
     fn despawned_emitter_cache_entry_is_dropped() {
         // An emitter whose entity despawned / lost its component is no longer
         // in `existing`, so its cache entry is dropped (buffer freed, no leak).
-        let gone = Entity::new(3, 0);
-        let existing: HashSet<Entity> = HashSet::new();
+        let gone = EmitterKey::three_d(Entity::new(3, 0));
+        let existing: HashSet<EmitterKey> = HashSet::new();
         assert!(
             !keep_cache_entry(gone, &existing),
             "a despawned emitter's cache entry must be dropped"
         );
+    }
+
+    #[test]
+    fn emitter_cache_key_separates_2d_and_3d_components_on_same_entity() {
+        let entity = Entity::new(4, 0);
+        let key_3d = EmitterKey::three_d(entity);
+        let key_2d = EmitterKey::two_d(entity);
+        assert_ne!(key_3d, key_2d);
+
+        let mut existing = HashSet::new();
+        existing.insert(key_2d);
+        assert!(!keep_cache_entry(key_3d, &existing));
+        assert!(keep_cache_entry(key_2d, &existing));
     }
 
     #[test]
