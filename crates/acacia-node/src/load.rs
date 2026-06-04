@@ -26,7 +26,7 @@ const MIN_QUAT_LENGTH_SQUARED: f32 = 1.0e-12;
 
 /// Extract the node UUID from a TOML string without fully parsing or loading it.
 pub fn peek_node_id(toml_str: &str) -> Result<Uuid, NodeError> {
-    let node_file: NodeFile = toml::from_str(toml_str)?;
+    let node_file = parse_node_file(toml_str)?;
     Ok(node_file.header.id)
 }
 
@@ -235,6 +235,13 @@ fn detect_transform_conflicts(toml_str: &str) -> Result<(), NodeError> {
     Ok(())
 }
 
+/// Parse a node TOML document with the same shape validation used by the
+/// runtime loader.
+pub fn parse_node_file(toml_str: &str) -> Result<NodeFile, NodeError> {
+    detect_transform_conflicts(toml_str)?;
+    Ok(toml::from_str(toml_str)?)
+}
+
 /// What dimension does a node have? Used by [`validate_dimensional_hierarchy`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum NodeDim {
@@ -368,11 +375,7 @@ pub fn load_node(
     registry: &NodeComponentRegistry,
     toml_str: &str,
 ) -> Result<NodeLoadResult, NodeError> {
-    // Pre-parse pass: reject files that explicitly declare both
-    // `[node.transform_3d]` and `[node.transform_2d]` on the same node.
-    detect_transform_conflicts(toml_str)?;
-
-    let node_file: NodeFile = toml::from_str(toml_str)?;
+    let node_file = parse_node_file(toml_str)?;
 
     // Validate UUID uniqueness within the file before spawning anything.
     validate_unique_node_ids(&node_file.nodes)?;
@@ -613,7 +616,7 @@ fn instantiate_node_asset_internal(
     root_transform: Option<LocalTransform3D>,
     source_path: Option<&str>,
 ) -> Result<NodeInstantiationResult, NodeError> {
-    let node_file: NodeFile = toml::from_str(toml_str)?;
+    let node_file = parse_node_file(toml_str)?;
     instantiate_node_file_internal(world, registry, node_file, root_transform, source_path)
 }
 

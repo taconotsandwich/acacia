@@ -1,6 +1,5 @@
 using System.Numerics;
 using System.ComponentModel;
-using System.Text;
 using System.Threading;
 
 namespace Acacia.Engine;
@@ -51,17 +50,22 @@ public sealed class Node : IEquatable<Node>
     {
         get
         {
-            if (!IsAlive) return string.Empty;
+            EnsureAlive();
             unsafe
             {
-                Span<byte> buf = stackalloc byte[256];
-                int result;
-                fixed (byte* ptr = buf)
+                int required = NativeMethods.acacia_entity_get_name(Inner, IntPtr.Zero, 0);
+                if (required == 0)
+                    return string.Empty;
+
+                int length = required < 0 ? -required : required;
+                byte[] bytes = new byte[length];
+                fixed (byte* ptr = bytes)
                 {
-                    result = NativeMethods.acacia_entity_get_name(Inner, (IntPtr)ptr, buf.Length);
+                    int written = NativeMethods.acacia_entity_get_name(Inner, (IntPtr)ptr, bytes.Length);
+                    if (written < 0 || written > bytes.Length)
+                        throw new InvalidOperationException("Native node name buffer contract was violated.");
+                    return RuntimeReferenceGuards.GetUtf8String(bytes.AsSpan(0, written));
                 }
-                if (result <= 0) return string.Empty;
-                return RuntimeReferenceGuards.GetUtf8String(buf[..result]);
             }
         }
         set
@@ -87,7 +91,11 @@ public sealed class Node : IEquatable<Node>
     /// <summary>Local enabled state.</summary>
     public bool Enabled
     {
-        get => IsAlive && NativeMethods.acacia_entity_get_active(Inner) != 0;
+        get
+        {
+            EnsureAlive();
+            return NativeMethods.acacia_entity_get_active(Inner) != 0;
+        }
         set
         {
             EnsureAlive();
@@ -98,12 +106,23 @@ public sealed class Node : IEquatable<Node>
     }
 
     /// <summary>Effective enabled state after parent inheritance.</summary>
-    public bool EnabledInTree => IsAlive && NativeMethods.acacia_entity_get_active_in_hierarchy(Inner) != 0;
+    public bool EnabledInTree
+    {
+        get
+        {
+            EnsureAlive();
+            return NativeMethods.acacia_entity_get_active_in_hierarchy(Inner) != 0;
+        }
+    }
 
     /// <summary>Filtering layer for renderer/physics systems.</summary>
     public int Layer
     {
-        get => IsAlive ? NativeMethods.acacia_entity_get_layer(Inner) : 0;
+        get
+        {
+            EnsureAlive();
+            return NativeMethods.acacia_entity_get_layer(Inner);
+        }
         set
         {
             EnsureAlive();
@@ -124,22 +143,29 @@ public sealed class Node : IEquatable<Node>
     {
         get
         {
-            if (!IsAlive) return null;
+            EnsureAlive();
             var parent = NativeMethods.acacia_entity_get_parent(Inner);
             return TryFromEntity(parent);
         }
     }
 
     /// <summary>The number of direct children.</summary>
-    public int ChildCount => IsAlive ? NativeMethods.acacia_entity_get_child_count(Inner) : 0;
+    public int ChildCount
+    {
+        get
+        {
+            EnsureAlive();
+            int count = NativeMethods.acacia_entity_get_child_count(Inner);
+            if (count < 0)
+                throw new InvalidOperationException("Native node child count must be non-negative.");
+            return count;
+        }
+    }
 
     public IReadOnlyList<Node> Children
     {
         get
         {
-            if (!IsAlive)
-                return Array.Empty<Node>();
-
             int count = ChildCount;
             var children = new Node[count];
             for (int i = 0; i < count; i++)

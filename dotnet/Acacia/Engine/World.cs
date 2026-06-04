@@ -1,4 +1,3 @@
-using System.Text;
 using System.Threading;
 
 namespace Acacia.Engine;
@@ -36,6 +35,7 @@ public static class World
     /// <summary>Spawn a node asset into the current world.</summary>
     public static Node Spawn(AssetRef<NodeAsset> asset, SpawnOptions options = default)
     {
+        RuntimeReferenceGuards.RequireAssetId(asset.Id, nameof(asset));
         using var loaded = Assets.Load(asset);
         return loaded.Asset.Spawn(options);
     }
@@ -46,6 +46,7 @@ public static class World
         SpawnOptions options = default,
         CancellationToken ct = default)
     {
+        RuntimeReferenceGuards.RequireAssetId(asset.Id, nameof(asset));
         options.Parent?.EnsureAlive();
 
         var continuation = new DeferredValueContinuation<Node>(() => Spawn(asset, options));
@@ -68,6 +69,31 @@ public static class World
     {
         ArgumentNullException.ThrowIfNull(asset);
         return asset.SpawnAsync(options, ct);
+    }
+
+    /// <summary>Create a blank live node in the current world.</summary>
+    public static Node CreateNode(SpawnOptions options = default)
+    {
+        if (options.WorldPose is { } worldPose)
+            RuntimeReferenceGuards.RequireNodePose(worldPose, nameof(options.WorldPose));
+        options.Parent?.EnsureAlive();
+
+        Entity entity = NativeMethods.acacia_node_create();
+        if (entity.Bits == 0)
+            throw new InvalidOperationException(NativeErrors.Describe("Node creation failed."));
+
+        var node = new Node(entity);
+        ApplySpawnOptions(node, options);
+        return node;
+    }
+
+    /// <summary>Create a blank live node with an editor/display name.</summary>
+    public static Node CreateNode(string name, SpawnOptions options = default)
+    {
+        RuntimeReferenceGuards.RequireName(name, nameof(name));
+        Node node = CreateNode(options);
+        node.Name = name;
+        return node;
     }
 
     /// <summary>Resolve a live node by stable id.</summary>
@@ -157,5 +183,18 @@ public static class World
                 nodes[i] = new Node(entities[i]);
             return nodes;
         }
+    }
+
+    internal static void ApplySpawnOptions(Node node, SpawnOptions options)
+    {
+        if (options.WorldPose is { } pose)
+            node.Transform3D.SetWorldPose(pose);
+
+        if (options.Parent != null)
+            node.Reparent(
+                options.Parent,
+                options.KeepWorldPose || options.WorldPose.HasValue
+                    ? ReparentMode.KeepWorldPose
+                    : ReparentMode.KeepLocalPose);
     }
 }

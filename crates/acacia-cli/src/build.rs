@@ -5,7 +5,6 @@ use acacia_core::AssetId;
 use acacia_import::ImporterRegistry;
 use acacia_loader::catalog::{CatalogEntry, Compression, GroupDescriptor, GroupId};
 use acacia_loader::BinaryCatalog;
-use acacia_node::NodeFile;
 
 use crate::error::CliError;
 use crate::manifest::ProjectManifest;
@@ -242,9 +241,19 @@ fn step_merge_package_assets(ctx: &BuildContext) -> Result<(), CliError> {
     let mut total_merged = 0;
 
     for (name, dir) in &ctx.package_dirs {
+        let manifest = acacia_pkg::manifest::PackageManifest::load(dir)
+            .map_err(|e| CliError::Other(e.to_string()))?;
+
         // Load the package's asset registry.
         let pkg_registry = acacia_pkg::asset_merge::load_package_registry(dir)
             .map_err(|e| CliError::Other(e.to_string()))?;
+        if pkg_registry.all_entries().is_empty()
+            && (!manifest.exports.assets.is_empty() || !manifest.exports.scenes.is_empty())
+        {
+            return Err(CliError::Other(format!(
+                "package '{name}' declares asset or scene exports but has no assets.registry entries"
+            )));
+        }
 
         // Validate cross-boundary asset references in the package's node files.
         let scenes_dir = dir.join("prefabs");
@@ -253,7 +262,7 @@ fn step_merge_package_assets(ctx: &BuildContext) -> Result<(), CliError> {
             for entry in walk_files(&scenes_dir)? {
                 if entry.extension().and_then(|e| e.to_str()) == Some("acacia") {
                     let content = std::fs::read_to_string(&entry)?;
-                    let tree_file: NodeFile = toml::from_str(&content).map_err(|e| {
+                    let tree_file = acacia_node::parse_node_file(&content).map_err(|e| {
                         CliError::Other(format!("failed to parse {}: {e}", entry.display()))
                     })?;
                     for node in &tree_file.nodes {
@@ -323,7 +332,7 @@ fn step_pack_nodes(ctx: &BuildContext) -> Result<(), CliError> {
     for entry in walk_files(&trees_dir)? {
         if entry.extension().and_then(|e| e.to_str()) == Some("acacia") {
             let content = std::fs::read_to_string(&entry)?;
-            let tree_file: NodeFile = toml::from_str(&content).map_err(|e| {
+            let tree_file = acacia_node::parse_node_file(&content).map_err(|e| {
                 CliError::Other(format!("failed to parse {}: {e}", entry.display()))
             })?;
             let relative = entry.strip_prefix(&trees_dir).unwrap_or(&entry);
@@ -332,14 +341,9 @@ fn step_pack_nodes(ctx: &BuildContext) -> Result<(), CliError> {
             if let Some(parent) = out_path.parent() {
                 std::fs::create_dir_all(parent)?;
             }
-            // ACND v1 binary cannot represent `[node.transform_2d]` (per
-            // `acacia_node::binary::write_binary`). Fall back to writing the
-            // source TOML bytes into the `.bin` slot; the runtime loader
-            // detects the TOML prefix and re-parses accordingly.
-            match acacia_node::binary::write_binary(&tree_file) {
-                Ok(bin) => std::fs::write(&out_path, &bin)?,
-                Err(_) => std::fs::write(&out_path, content.as_bytes())?,
-            }
+            let bin = acacia_node::binary::write_binary(&tree_file)
+                .map_err(|e| CliError::Other(format!("failed to pack {}: {e}", entry.display())))?;
+            std::fs::write(&out_path, &bin)?;
             count += 1;
         }
     }
@@ -699,11 +703,14 @@ fn default_persistence_integrity() -> String {
 const GROUP_MAGIC: [u8; 4] = *b"AGRP";
 const GROUP_VERSION: u32 = 1;
 
-fn parse_compression(s: &str) -> Compression {
-    match s.to_lowercase().as_str() {
-        "none" => Compression::None,
-        "zstd" => Compression::Zstd,
-        _ => Compression::Lz4,
+fn parse_compression(group_name: &str, s: &str) -> Result<Compression, CliError> {
+    match s.trim().to_lowercase().as_str() {
+        "" | "lz4" => Ok(Compression::Lz4),
+        "none" => Ok(Compression::None),
+        "zstd" => Ok(Compression::Zstd),
+        other => Err(CliError::Other(format!(
+            "content group '{group_name}' has invalid compression '{other}'; expected 'lz4', 'zstd', 'none', or empty for the default"
+        ))),
     }
 }
 
@@ -717,13 +724,31 @@ fn type_name_from_path(path: &str) -> &str {
         "wav" | "ogg" | "mp3" | "flac" => "AudioClip",
         "acmorph" | "morph" => "MorphTargetData",
         "acacia" => "Node",
-        // `.acaciadata` carries its type in a `type = "..."` header, not
-        // the extension. Fall through to `TextAsset` here — the registry
-        // entry written by `copy_importer.rs` reads the header and
-        // overrides this best-guess.
-        "acaciadata" | "txt" | "json" | "toml" | "yaml" => "TextAsset",
+        "txt" | "json" | "toml" | "yaml" => "TextAsset",
         _ => "BinaryAsset",
     }
+}
+
+fn type_name_for_registry_entry(path: &str, explicit: Option<&str>) -> Result<String, CliError> {
+    if let Some(type_name) = explicit {
+        if type_name.trim().is_empty() {
+            return Err(CliError::Other(format!(
+                "asset '{path}' has an empty registry type_name"
+            )));
+        }
+        return Ok(type_name.to_string());
+    }
+    if path
+        .split_once('#')
+        .map(|(path, _)| path)
+        .unwrap_or(path)
+        .ends_with(".acaciadata")
+    {
+        return Err(CliError::Other(format!(
+            "asset '{path}' is .acaciadata but has no registry type_name"
+        )));
+    }
+    Ok(type_name_from_path(path).to_string())
 }
 
 /// Index of cache files by [`AssetId`]. Built with one `read_dir` per
@@ -909,7 +934,7 @@ fn step_pack_content_groups(ctx: &BuildContext) -> Result<(), CliError> {
 
     for group_name in &sorted_group_names {
         let config = &content_groups[*group_name];
-        let compression = parse_compression(&config.compression);
+        let compression = parse_compression(group_name.as_str(), &config.compression)?;
         let group_id = GroupId(next_group_id);
         next_group_id += 1;
 
@@ -928,22 +953,20 @@ fn step_pack_content_groups(ctx: &BuildContext) -> Result<(), CliError> {
         // Read imported bytes for each asset.
         let mut assets: Vec<(AssetId, String, String, Vec<u8>)> = Vec::new();
         for asset_id in &group_asset_ids {
-            if let Some(cache_file) = cache_index.lookup(*asset_id) {
-                let data = std::fs::read(&cache_file)?;
-                let (source_path, type_name) = registry
-                    .lookup(*asset_id)
-                    .map(|e| {
-                        (
-                            e.path.clone(),
-                            e.type_name
-                                .clone()
-                                .unwrap_or_else(|| type_name_from_path(&e.path).to_string()),
-                        )
-                    })
-                    .unwrap_or_default();
-                assets.push((*asset_id, source_path, type_name, data));
-                assigned.insert(*asset_id);
-            }
+            let Some(cache_file) = cache_index.lookup(*asset_id) else {
+                return Err(CliError::Other(format!(
+                    "content group '{group_name}' references asset {asset_id} but no imported cache file exists"
+                )));
+            };
+            let entry = registry.lookup(*asset_id).ok_or_else(|| {
+                CliError::Other(format!(
+                    "content group '{group_name}' references asset {asset_id} but assets.registry has no matching entry"
+                ))
+            })?;
+            let data = std::fs::read(&cache_file)?;
+            let type_name = type_name_for_registry_entry(&entry.path, entry.type_name.as_deref())?;
+            assets.push((*asset_id, entry.path.clone(), type_name, data));
+            assigned.insert(*asset_id);
         }
 
         if assets.is_empty() {
@@ -984,10 +1007,7 @@ fn step_pack_content_groups(ctx: &BuildContext) -> Result<(), CliError> {
         }
         if let Some(cache_file) = cache_index.lookup(entry.id) {
             let data = std::fs::read(&cache_file)?;
-            let type_name = entry
-                .type_name
-                .clone()
-                .unwrap_or_else(|| type_name_from_path(&entry.path).to_string());
+            let type_name = type_name_for_registry_entry(&entry.path, entry.type_name.as_deref())?;
             default_assets.push((entry.id, entry.path.clone(), type_name, data));
         }
     }
@@ -1140,10 +1160,12 @@ fn step_compile_csharp(ctx: &BuildContext) -> Result<PathBuf, CliError> {
             continue;
         }
 
-        let scripts = acacia_pkg::csharp::collect_package_scripts(dir, patterns);
+        let scripts = acacia_pkg::csharp::collect_package_scripts(dir, patterns)
+            .map_err(|e| CliError::Other(e.to_string()))?;
         if scripts.is_empty() {
-            eprintln!("  package '{name}': no C# scripts found, skipping");
-            continue;
+            return Err(CliError::Other(format!(
+                "package '{name}' declares script exports but no C# scripts matched"
+            )));
         }
 
         let assembly_name = acacia_pkg::csharp::package_assembly_name(name);
@@ -1157,11 +1179,10 @@ fn step_compile_csharp(ctx: &BuildContext) -> Result<PathBuf, CliError> {
         let pkg_csproj = find_csproj(&dotnet_dir);
 
         let Some(pkg_csproj) = pkg_csproj else {
-            eprintln!(
-                "  package '{name}': no .csproj found in {}, skipping",
+            return Err(CliError::Other(format!(
+                "package '{name}' declares script exports but no .csproj was found in {}",
                 dotnet_dir.display()
-            );
-            continue;
+            )));
         };
 
         if !ctx.profile.uses_nativeaot() {
@@ -2294,6 +2315,103 @@ max_hp = 50
     }
 
     #[test]
+    fn pack_2d_tree_round_trip_as_acnd() {
+        let dir = tempfile::tempdir().unwrap();
+        let project_dir = dir.path();
+
+        std::fs::create_dir_all(project_dir.join("assets/scenes")).unwrap();
+        std::fs::write(
+            project_dir.join("acacia.toml"),
+            r#"
+[project]
+name = "test"
+[engine]
+version = "0.1.0"
+"#,
+        )
+        .unwrap();
+
+        let tree_toml = r#"[node_file]
+id = "10000000-0000-0000-0000-000000000001"
+name = "two-d-tree"
+format_version = 1
+
+[[node]]
+id = "20000000-0000-0000-0000-000000000001"
+name = "camera"
+order = 0
+
+[node.transform_2d]
+position = [10.0, 20.0]
+rotation = 0.25
+scale = [1.0, 1.0]
+"#;
+        std::fs::write(project_dir.join("assets/scenes/main.acacia"), tree_toml).unwrap();
+
+        let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+        step_pack_nodes(&ctx).unwrap();
+
+        let bin_path = ctx.build_dir.join("data/scenes/main.bin");
+        let bin_data = std::fs::read(&bin_path).unwrap();
+        assert_eq!(&bin_data[0..4], b"ACND");
+        let roundtrip = acacia_node::binary::read_binary(&bin_data).unwrap();
+        let transform_2d = roundtrip.nodes[0]
+            .transform_2d
+            .as_ref()
+            .expect("2D transform should be preserved in binary");
+        assert_eq!(transform_2d.position, [10.0, 20.0]);
+        assert_eq!(transform_2d.rotation, 0.25);
+    }
+
+    #[test]
+    fn pack_tree_rejects_conflicting_transform_tables() {
+        let dir = tempfile::tempdir().unwrap();
+        let project_dir = dir.path();
+
+        std::fs::create_dir_all(project_dir.join("assets/scenes")).unwrap();
+        std::fs::write(
+            project_dir.join("acacia.toml"),
+            r#"
+[project]
+name = "test"
+[engine]
+version = "0.1.0"
+"#,
+        )
+        .unwrap();
+
+        let tree_toml = r#"[node_file]
+id = "30000000-0000-0000-0000-000000000001"
+name = "bad-tree"
+format_version = 1
+
+[[node]]
+id = "40000000-0000-0000-0000-000000000001"
+name = "bad"
+
+[node.transform_3d]
+position = [0.0, 0.0, 0.0]
+rotation = [0.0, 0.0, 0.0, 1.0]
+scale = [1.0, 1.0, 1.0]
+
+[node.transform_2d]
+position = [0.0, 0.0]
+rotation = 0.0
+scale = [1.0, 1.0]
+"#;
+        std::fs::write(project_dir.join("assets/scenes/main.acacia"), tree_toml).unwrap();
+
+        let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+        let error = step_pack_nodes(&ctx).expect_err("conflicting transforms should fail packing");
+        assert!(
+            error
+                .to_string()
+                .contains("both [node.transform_3d] and [node.transform_2d]"),
+            "unexpected error: {error}"
+        );
+    }
+
+    #[test]
     fn runtime_manifest_points_to_packed_startup_node() {
         let dir = tempfile::tempdir().unwrap();
         let project_dir = dir.path();
@@ -3161,22 +3279,140 @@ version = "0.1.0"
         assert_eq!(type_name_from_path("face.acmorph"), "MorphTargetData");
         assert_eq!(type_name_from_path("main.acacia"), "Node");
         assert_eq!(type_name_from_path("data.json"), "TextAsset");
-        // `.acaciadata` is the unified envelope; the actual type comes
-        // from the file's `type = "..."` header, which is read by
-        // copy_importer.rs. This path fallback returns TextAsset.
-        assert_eq!(type_name_from_path("project.acaciadata"), "TextAsset");
+        assert_eq!(type_name_from_path("project.acaciadata"), "BinaryAsset");
         assert_eq!(type_name_from_path("unknown.xyz"), "BinaryAsset");
     }
 
     #[test]
+    fn acaciadata_requires_registry_type_name() {
+        let err = type_name_for_registry_entry("project.acaciadata", None)
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("type_name"), "error: {err}");
+
+        assert_eq!(
+            type_name_for_registry_entry("project.acaciadata", Some("RenderSettings")).unwrap(),
+            "RenderSettings"
+        );
+    }
+
+    #[test]
     fn parse_compression_variants() {
-        assert_eq!(parse_compression("lz4"), Compression::Lz4);
-        assert_eq!(parse_compression("LZ4"), Compression::Lz4);
-        assert_eq!(parse_compression("zstd"), Compression::Zstd);
-        assert_eq!(parse_compression("Zstd"), Compression::Zstd);
-        assert_eq!(parse_compression("none"), Compression::None);
-        assert_eq!(parse_compression(""), Compression::Lz4);
-        assert_eq!(parse_compression("invalid"), Compression::Lz4);
+        assert_eq!(parse_compression("core", "lz4").unwrap(), Compression::Lz4);
+        assert_eq!(parse_compression("core", "LZ4").unwrap(), Compression::Lz4);
+        assert_eq!(
+            parse_compression("core", "zstd").unwrap(),
+            Compression::Zstd
+        );
+        assert_eq!(
+            parse_compression("core", "Zstd").unwrap(),
+            Compression::Zstd
+        );
+        assert_eq!(
+            parse_compression("core", "none").unwrap(),
+            Compression::None
+        );
+        assert_eq!(parse_compression("core", "").unwrap(), Compression::Lz4);
+        assert!(parse_compression("core", "invalid").is_err());
+    }
+
+    #[test]
+    fn pack_content_groups_rejects_invalid_compression() {
+        let dir = tempfile::tempdir().unwrap();
+        let project_dir = dir.path();
+
+        std::fs::write(
+            project_dir.join("acacia.toml"),
+            r#"
+[project]
+name = "test"
+[engine]
+version = "0.1.0"
+
+[assets.content_groups.core]
+labels = []
+compression = "brotli"
+"#,
+        )
+        .unwrap();
+
+        let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+        let err = step_pack_content_groups(&ctx).unwrap_err().to_string();
+        assert!(err.contains("invalid compression"), "error: {err}");
+    }
+
+    #[test]
+    fn pack_content_groups_rejects_labeled_asset_missing_registry_entry() {
+        let dir = tempfile::tempdir().unwrap();
+        let project_dir = dir.path();
+        let id = AssetId::new();
+
+        std::fs::write(
+            project_dir.join("acacia.toml"),
+            format!(
+                r#"
+[project]
+name = "test"
+[engine]
+version = "0.1.0"
+
+[assets.labels]
+core = ["{id}"]
+
+[assets.content_groups.core]
+labels = ["core"]
+compression = "lz4"
+"#
+            ),
+        )
+        .unwrap();
+        let cache_dir = project_dir.join(".acacia-cache");
+        std::fs::create_dir_all(&cache_dir).unwrap();
+        std::fs::write(cache_dir.join(format!("{id}.bin")), b"data").unwrap();
+
+        let ctx = BuildContext::new(project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+        let err = step_pack_content_groups(&ctx).unwrap_err().to_string();
+        assert!(err.contains("assets.registry"), "error: {err}");
+    }
+
+    #[test]
+    fn merge_package_assets_rejects_exported_assets_without_registry() {
+        let dir = tempfile::tempdir().unwrap();
+        let project_dir = dir.path().join("project");
+        let package_dir = dir.path().join("pixel-fx");
+        std::fs::create_dir_all(&project_dir).unwrap();
+        std::fs::create_dir_all(&package_dir).unwrap();
+
+        std::fs::write(
+            project_dir.join("acacia.toml"),
+            r#"
+[project]
+name = "test"
+[engine]
+version = "0.1.0"
+"#,
+        )
+        .unwrap();
+        std::fs::write(
+            package_dir.join("package.toml"),
+            r#"
+[package]
+name = "pixel-fx"
+version = "0.1.0"
+
+[exports]
+assets = ["assets/**"]
+"#,
+        )
+        .unwrap();
+
+        let mut ctx =
+            BuildContext::new(&project_dir, BuildProfile::Dev, TargetPlatform::Linux).unwrap();
+        ctx.package_dirs
+            .push(("pixel-fx".to_string(), package_dir.clone()));
+
+        let err = step_merge_package_assets(&ctx).unwrap_err().to_string();
+        assert!(err.contains("assets.registry"), "error: {err}");
     }
 
     #[test]

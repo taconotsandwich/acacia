@@ -1,5 +1,6 @@
 #nullable enable
-using System.Runtime.InteropServices;
+using System;
+using System.Numerics;
 
 namespace Acacia.Engine;
 
@@ -18,8 +19,9 @@ public sealed class Cloth3D : Component3D
         get => _stretchStiffness;
         set
         {
+            value = RuntimeReferenceGuards.RequireUnitInterval(value, nameof(value));
+            ThrowIfFailed(NativeMethods.acacia_cloth_set_stretch_stiffness(Entity.Inner, value));
             _stretchStiffness = value;
-            NativeMethods.acacia_cloth_set_stretch_stiffness(Entity.Inner, value);
         }
     }
     private float _stretchStiffness = 1.0f;
@@ -31,8 +33,9 @@ public sealed class Cloth3D : Component3D
         get => _bendStiffness;
         set
         {
+            value = RuntimeReferenceGuards.RequireUnitInterval(value, nameof(value));
+            ThrowIfFailed(NativeMethods.acacia_cloth_set_bend_stiffness(Entity.Inner, value));
             _bendStiffness = value;
-            NativeMethods.acacia_cloth_set_bend_stiffness(Entity.Inner, value);
         }
     }
     private float _bendStiffness = 0.0f;
@@ -44,23 +47,25 @@ public sealed class Cloth3D : Component3D
         get => _damping;
         set
         {
+            value = RuntimeReferenceGuards.RequireUnitInterval(value, nameof(value));
+            ThrowIfFailed(NativeMethods.acacia_cloth_set_damping(Entity.Inner, value));
             _damping = value;
-            NativeMethods.acacia_cloth_set_damping(Entity.Inner, value);
         }
     }
     private float _damping = 0.0f;
 
     /// <summary>Constant external acceleration applied to all cloth particles (wind, etc.).</summary>
-    public System.Numerics.Vector3 ExternalAcceleration
+    public Vector3 ExternalAcceleration
     {
         get => _externalAcceleration;
         set
         {
+            RuntimeReferenceGuards.RequireFinite(value, nameof(value));
+            ThrowIfFailed(NativeMethods.acacia_cloth_set_external_acceleration(Entity.Inner, value.X, value.Y, value.Z));
             _externalAcceleration = value;
-            NativeMethods.acacia_cloth_set_external_acceleration(Entity.Inner, value.X, value.Y, value.Z);
         }
     }
-    private System.Numerics.Vector3 _externalAcceleration;
+    private Vector3 _externalAcceleration;
 
     /// <summary>Whether gravity is applied. Default true.</summary>
     public bool UseGravity
@@ -68,8 +73,8 @@ public sealed class Cloth3D : Component3D
         get => _useGravity;
         set
         {
+            ThrowIfFailed(NativeMethods.acacia_cloth_set_use_gravity(Entity.Inner, value ? (byte)1 : (byte)0));
             _useGravity = value;
-            NativeMethods.acacia_cloth_set_use_gravity(Entity.Inner, value ? (byte)1 : (byte)0);
         }
     }
     private bool _useGravity = true;
@@ -81,8 +86,9 @@ public sealed class Cloth3D : Component3D
         get => _friction;
         set
         {
+            value = RuntimeReferenceGuards.RequireUnitInterval(value, nameof(value));
+            ThrowIfFailed(NativeMethods.acacia_cloth_set_friction(Entity.Inner, value));
             _friction = value;
-            NativeMethods.acacia_cloth_set_friction(Entity.Inner, value);
         }
     }
     private float _friction = 0.0f;
@@ -93,8 +99,9 @@ public sealed class Cloth3D : Component3D
         get => _selfCollisionDistance;
         set
         {
+            value = RuntimeReferenceGuards.RequireNonNegative(value, nameof(value));
+            ThrowIfFailed(NativeMethods.acacia_cloth_set_self_collision_distance(Entity.Inner, value));
             _selfCollisionDistance = value;
-            NativeMethods.acacia_cloth_set_self_collision_distance(Entity.Inner, value);
         }
     }
     private float _selfCollisionDistance = 0.0f;
@@ -105,8 +112,9 @@ public sealed class Cloth3D : Component3D
         get => _worldCollisionDistance;
         set
         {
+            value = RuntimeReferenceGuards.RequireNonNegative(value, nameof(value));
+            ThrowIfFailed(NativeMethods.acacia_cloth_set_world_collision_distance(Entity.Inner, value));
             _worldCollisionDistance = value;
-            NativeMethods.acacia_cloth_set_world_collision_distance(Entity.Inner, value);
         }
     }
     private float _worldCollisionDistance = 0.0f;
@@ -117,8 +125,10 @@ public sealed class Cloth3D : Component3D
         get => _solverFrequency;
         set
         {
+            if (value == 0)
+                throw new ArgumentOutOfRangeException(nameof(value), value, $"{nameof(value)} must be greater than zero.");
+            ThrowIfFailed(NativeMethods.acacia_cloth_set_solver_frequency(Entity.Inner, value));
             _solverFrequency = value;
-            NativeMethods.acacia_cloth_set_solver_frequency(Entity.Inner, value);
         }
     }
     private uint _solverFrequency = 10;
@@ -126,34 +136,64 @@ public sealed class Cloth3D : Component3D
     /// <summary>Set per-vertex skinning coefficients.</summary>
     public void SetCoefficients(ClothSkinningCoefficient[] coefficients)
     {
+        ArgumentNullException.ThrowIfNull(coefficients);
+        for (int i = 0; i < coefficients.Length; i++)
+        {
+            RuntimeReferenceGuards.RequireNonNegative(
+                coefficients[i].MaxDistance,
+                $"{nameof(coefficients)}[{i}].{nameof(ClothSkinningCoefficient.MaxDistance)}");
+            RuntimeReferenceGuards.RequireNonNegative(
+                coefficients[i].CollisionSphereDistance,
+                $"{nameof(coefficients)}[{i}].{nameof(ClothSkinningCoefficient.CollisionSphereDistance)}");
+        }
+
+        if (coefficients.Length == 0)
+        {
+            ThrowIfFailed(NativeMethods.acacia_cloth_set_coefficients(Entity.Inner, IntPtr.Zero, 0));
+            return;
+        }
+
         unsafe
         {
             fixed (ClothSkinningCoefficient* ptr = coefficients)
             {
-                NativeMethods.acacia_cloth_set_coefficients(Entity.Inner, (nint)ptr, coefficients.Length);
+                ThrowIfFailed(NativeMethods.acacia_cloth_set_coefficients(Entity.Inner, (nint)ptr, coefficients.Length));
             }
         }
     }
 
     /// <summary>Add a capsule collider for cloth-body collision.</summary>
     public void AddCapsuleCollider(
-        System.Numerics.Vector3 start,
-        System.Numerics.Vector3 end,
+        Vector3 start,
+        Vector3 end,
         float radius)
     {
-        NativeMethods.acacia_cloth_add_capsule_collider(
-            Entity.Inner,
-            start.X, start.Y, start.Z,
-            end.X, end.Y, end.Z,
-            radius);
+        RuntimeReferenceGuards.RequireFinite(start, nameof(start));
+        RuntimeReferenceGuards.RequireFinite(end, nameof(end));
+        radius = RuntimeReferenceGuards.RequirePositive(radius, nameof(radius));
+        ThrowIfFailed(
+            NativeMethods.acacia_cloth_add_capsule_collider(
+                Entity.Inner,
+                start.X, start.Y, start.Z,
+                end.X, end.Y, end.Z,
+                radius));
     }
 
     /// <summary>Add a sphere collider for cloth-body collision.</summary>
-    public void AddSphereCollider(System.Numerics.Vector3 center, float radius)
+    public void AddSphereCollider(Vector3 center, float radius)
     {
-        NativeMethods.acacia_cloth_add_sphere_collider(
-            Entity.Inner,
-            center.X, center.Y, center.Z,
-            radius);
+        RuntimeReferenceGuards.RequireFinite(center, nameof(center));
+        radius = RuntimeReferenceGuards.RequirePositive(radius, nameof(radius));
+        ThrowIfFailed(
+            NativeMethods.acacia_cloth_add_sphere_collider(
+                Entity.Inner,
+                center.X, center.Y, center.Z,
+                radius));
+    }
+
+    private static void ThrowIfFailed(StatusCode status)
+    {
+        if (status != StatusCode.Ok)
+            throw new InvalidOperationException(NativeErrors.Describe("Native Cloth3D call failed", status));
     }
 }

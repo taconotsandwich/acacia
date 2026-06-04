@@ -144,6 +144,10 @@ pub unsafe extern "C" fn acacia_window_set_title(ptr: *const u8, len: i32) -> St
         Ok(value) => value,
         Err(status) => return status,
     };
+    if title.trim().is_empty() {
+        set_last_error("window title must not be empty");
+        return StatusCode::InvalidArgument;
+    }
     let command_title = title.clone();
     update_state_and_queue(
         |state| state.title = title,
@@ -353,6 +357,19 @@ mod tests {
         assert_eq!(acacia_window_set_mode(255), StatusCode::InvalidArgument);
         assert_eq!(
             acacia_window_set_cursor_lock_mode(255),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            unsafe { acacia_window_set_title(std::ptr::null(), 0) },
+            StatusCode::InvalidArgument
+        );
+        let blank = b"   ";
+        assert_eq!(
+            unsafe { acacia_window_set_title(blank.as_ptr(), blank.len() as i32) },
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            unsafe { acacia_window_set_title(blank.as_ptr(), -1) },
             StatusCode::InvalidArgument
         );
     }

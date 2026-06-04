@@ -55,12 +55,22 @@ pub unsafe extern "C" fn acacia_debug_log(
     line: u32,
     context_entity: u64,
 ) {
-    let msg = read_str(msg_ptr, msg_len);
-    let category = read_str(category_ptr, category_len);
+    if !matches!(level, 0..=4) {
+        set_last_error("debug log level must be in range 0..4");
+        return;
+    }
+    let Some(msg) = read_str(msg_ptr, msg_len, "message") else {
+        return;
+    };
+    let Some(category) = read_str(category_ptr, category_len, "category") else {
+        return;
+    };
 
     // Push to the log collector if one is registered.
     if let Some(sender) = LOG_COLLECTOR_SENDER.get() {
-        let file = read_str(file_ptr, file_len);
+        let Some(file) = read_str(file_ptr, file_len, "file") else {
+            return;
+        };
         let source = if file.is_empty() {
             acacia_console::LogSource::Engine
         } else {
@@ -75,7 +85,7 @@ pub unsafe extern "C" fn acacia_debug_log(
             2 => acacia_console::LogLevel::Error,
             3 => acacia_console::LogLevel::Verbose,
             4 => acacia_console::LogLevel::Assert,
-            _ => acacia_console::LogLevel::Log,
+            _ => unreachable!("validated debug log level"),
         };
         let entry = acacia_console::LogEntry {
             id: 0,
@@ -114,18 +124,46 @@ pub unsafe extern "C" fn acacia_debug_log(
         2 => tracing::error!(category = category, "[{category}] {msg}"),
         3 => tracing::trace!(category = category, "[{category}] {msg}"),
         4 => tracing::error!(category = category, "[Assert] {msg}"),
-        _ => tracing::info!(category = category, "[{category}] {msg}"),
+        _ => unreachable!("validated debug log level"),
     }
 }
 
-/// Read a UTF-8 string from a pointer+length pair. Returns empty string for
-/// null pointers or invalid UTF-8.
-unsafe fn read_str<'a>(ptr: *const u8, len: i32) -> &'a str {
-    if ptr.is_null() || len <= 0 {
-        return "";
+/// Read a UTF-8 string from a pointer+length pair. Null with length 0 is empty.
+unsafe fn read_str<'a>(ptr: *const u8, len: i32, label: &str) -> Option<&'a str> {
+    if len < 0 {
+        set_last_error(&format!("{label} length must be non-negative"));
+        return None;
+    }
+    if ptr.is_null() {
+        if len == 0 {
+            return Some("");
+        }
+        set_last_error(&format!(
+            "{label} pointer must not be null when length is non-zero"
+        ));
+        return None;
+    }
+    if len == 0 {
+        return Some("");
     }
     let bytes = unsafe { std::slice::from_raw_parts(ptr, len as usize) };
-    std::str::from_utf8(bytes).unwrap_or("")
+    match std::str::from_utf8(bytes) {
+        Ok(value) => Some(value),
+        Err(_) => {
+            set_last_error(&format!("{label} must be valid UTF-8"));
+            None
+        }
+    }
+}
+
+fn vec3_is_finite(v: FfiVec3) -> bool {
+    v.x.is_finite() && v.y.is_finite() && v.z.is_finite()
+}
+
+fn color_is_unit(color: FfiColor) -> bool {
+    [color.r, color.g, color.b, color.a]
+        .into_iter()
+        .all(|component| component.is_finite() && (0.0..=1.0).contains(&component))
 }
 
 /// Global log collector sender, initialized when the scripting runtime starts.
@@ -176,6 +214,22 @@ pub extern "C" fn acacia_debug_draw_line(
     color: FfiColor,
     duration: f32,
 ) -> StatusCode {
+    if !vec3_is_finite(from) {
+        set_last_error("debug line start must contain only finite values");
+        return StatusCode::InvalidArgument;
+    }
+    if !vec3_is_finite(to) {
+        set_last_error("debug line end must contain only finite values");
+        return StatusCode::InvalidArgument;
+    }
+    if !color_is_unit(color) {
+        set_last_error("debug line color components must be finite and in range 0..1");
+        return StatusCode::InvalidArgument;
+    }
+    if !duration.is_finite() || duration < 0.0 {
+        set_last_error("debug line duration must be finite and non-negative");
+        return StatusCode::InvalidArgument;
+    }
     match with_world_mut(|world| {
         if world.get_resource::<DebugDrawBuffer>().is_none() {
             world.insert_resource(DebugDrawBuffer::default());
@@ -203,6 +257,7 @@ pub extern "C" fn acacia_debug_draw_line(
 mod tests {
     use acacia_ecs::world::World;
 
+    use acacia_scripting_core::error_buffer::{acacia_clear_error, acacia_get_last_error};
     use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
 
     use super::*;
@@ -241,8 +296,13 @@ mod tests {
     }
 
     #[test]
-    fn debug_log_unknown_level_defaults_to_info() {
+    fn debug_log_unknown_level_sets_last_error() {
+        acacia_clear_error();
         unsafe { log_simple(99, b"unknown level") };
+        let mut buf = [0u8; 128];
+        let len = unsafe { acacia_get_last_error(buf.as_mut_ptr(), buf.len() as i32) };
+        let error = std::str::from_utf8(&buf[..len as usize - 1]).unwrap();
+        assert!(error.contains("debug log level"), "error: {error}");
     }
 
     #[test]
@@ -424,5 +484,53 @@ mod tests {
         };
         let status = acacia_debug_draw_line(v, v, c, 0.0);
         assert_eq!(status, StatusCode::InternalError);
+    }
+
+    #[test]
+    fn draw_line_rejects_invalid_values_before_world_access() {
+        clear_world_ptr();
+        let v = FfiVec3 {
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+        };
+        let valid_color = FfiColor {
+            r: 1.0,
+            g: 1.0,
+            b: 1.0,
+            a: 1.0,
+        };
+
+        assert_eq!(
+            acacia_debug_draw_line(
+                FfiVec3 {
+                    x: f32::NAN,
+                    y: 0.0,
+                    z: 0.0,
+                },
+                v,
+                valid_color,
+                0.0,
+            ),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            acacia_debug_draw_line(
+                v,
+                v,
+                FfiColor {
+                    r: 1.01,
+                    g: 1.0,
+                    b: 1.0,
+                    a: 1.0,
+                },
+                0.0,
+            ),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            acacia_debug_draw_line(v, v, valid_color, -0.01),
+            StatusCode::InvalidArgument
+        );
     }
 }

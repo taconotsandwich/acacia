@@ -6,22 +6,59 @@ namespace Acacia.Engine;
 /// </summary>
 public static class Time
 {
+    private static float _deltaTime;
+    private static float _fixedDeltaTime = 1f / 60f;
+
     /// <summary>Time in seconds since the last frame.</summary>
-    public static float DeltaTime { get; internal set; }
+    public static float DeltaTime
+    {
+        get => _deltaTime;
+        internal set => _deltaTime = RuntimeReferenceGuards.RequireNonNegative(value, nameof(value));
+    }
 
     /// <summary>Fixed timestep for physics updates.</summary>
-    public static float FixedDeltaTime { get; internal set; }
+    public static float FixedDeltaTime
+    {
+        get => _fixedDeltaTime;
+        internal set => _fixedDeltaTime = RuntimeReferenceGuards.RequirePositive(value, nameof(value));
+    }
 
     /// <summary>Total number of frames elapsed.</summary>
     public static ulong FrameCount { get; internal set; }
 
     /// <summary>Total elapsed time in seconds since engine start.</summary>
-    public static double ElapsedTime => NativeMethods.acacia_time_get_elapsed();
+    public static double ElapsedTime
+    {
+        get
+        {
+            double value = NativeMethods.acacia_time_get_elapsed();
+            if (!double.IsFinite(value) || value < 0d)
+                throw new InvalidOperationException("Native elapsed time must be finite and non-negative.");
+            return value;
+        }
+    }
 
     /// <summary>Scale factor for time progression. 1.0 = normal speed.</summary>
     public static float TimeScale
     {
-        get => NativeMethods.acacia_time_get_scale();
-        set => NativeMethods.acacia_time_set_scale(value);
+        get => RequireNonNegativeNative(NativeMethods.acacia_time_get_scale(), "time scale");
+        set
+        {
+            value = RuntimeReferenceGuards.RequireNonNegative(value, nameof(value));
+            ThrowIfFailed(NativeMethods.acacia_time_set_scale(value), "failed to set time scale");
+        }
+    }
+
+    private static float RequireNonNegativeNative(float value, string name)
+    {
+        if (!float.IsFinite(value) || value < 0f)
+            throw new InvalidOperationException($"Native {name} must be finite and non-negative.");
+        return value;
+    }
+
+    private static void ThrowIfFailed(StatusCode status, string message)
+    {
+        if (status != StatusCode.Ok)
+            throw new InvalidOperationException(NativeErrors.Describe(message, status));
     }
 }

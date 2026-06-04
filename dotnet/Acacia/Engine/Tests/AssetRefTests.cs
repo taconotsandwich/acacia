@@ -23,6 +23,7 @@ public class AssetRefTests
     {
         Assert.False(AssetId.TryParse("", out var id));
         Assert.True(id.IsEmpty);
+        Assert.Throws<ArgumentException>(() => AssetId.From(Guid.Empty));
     }
 
     [Fact]
@@ -69,6 +70,7 @@ public class AssetRefTests
         Assert.Equal(typeof(Asset), typeof(MeshAsset).BaseType);
         Assert.Equal(id, asset.Id);
         Assert.Equal(42UL, asset.Handle);
+        Assert.Throws<ArgumentException>(() => new MeshAsset(id, handle: 0));
     }
 
     [Fact]
@@ -86,17 +88,17 @@ public class AssetRefTests
     }
 
     [Fact]
-    public void Assets_Load_EmptyNodeAssetRef_ReturnsManagedLoadedHandle()
+    public void Assets_Load_EmptyNodeAssetRef_ReturnsMissingHandle()
     {
         using var handle = Assets.Load<NodeAsset>(AssetRef<NodeAsset>.Empty);
 
         Assert.Equal(AssetRef<NodeAsset>.Empty, handle.Ref);
-        Assert.Equal(AssetState.Loaded, handle.State);
-        Assert.True(handle.IsLoaded);
+        Assert.Equal(AssetState.Missing, handle.State);
+        Assert.False(handle.IsLoaded);
         Assert.True(handle.IsDone);
-        Assert.False(handle.HasFailed);
-        Assert.Equal(1f, handle.Progress);
-        Assert.True(handle.Asset.Ref.IsEmpty);
+        Assert.True(handle.HasFailed);
+        Assert.Equal(0f, handle.Progress);
+        Assert.Equal("No asset is assigned.", handle.Error);
     }
 
     [Fact]
@@ -144,5 +146,29 @@ public class AssetRefTests
         Assert.True(handle.HasFailed);
         Assert.True(awaiter.IsCompleted);
         await Assert.ThrowsAsync<InvalidOperationException>(async () => await handle.Ready);
+    }
+
+    [Fact]
+    public void AssetHandle_RejectsInvalidSyntheticStateAndProgress()
+    {
+        using var badState = new AssetHandle<TestAsset>(
+            AssetRef<TestAsset>.From(Guid.NewGuid()),
+            handle: 0,
+            state: () => (AssetState)255);
+        Assert.Throws<InvalidOperationException>(() => badState.State);
+
+        using var badProgress = new AssetHandle<TestAsset>(
+            AssetRef<TestAsset>.From(Guid.NewGuid()),
+            handle: 0,
+            progress: () => float.NaN);
+        Assert.Throws<InvalidOperationException>(() => badProgress.Progress);
+    }
+
+    [Fact]
+    public void AssetLoadError_RejectsInvalidShape()
+    {
+        Assert.Throws<ArgumentException>(() => new AssetLoadError(AssetId.Empty, "message"));
+        Assert.Throws<ArgumentNullException>(() => new AssetLoadError(AssetId.New(), null!));
+        Assert.Throws<ArgumentException>(() => new AssetLoadError(AssetId.New(), ""));
     }
 }

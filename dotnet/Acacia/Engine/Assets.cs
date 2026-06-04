@@ -55,6 +55,9 @@ public static class Assets
 
     public static AssetHandle<T> Load<T>(AssetRef<T> asset) where T : Asset
     {
+        if (asset.IsEmpty)
+            return MissingHandle(asset, "No asset is assigned.");
+
         if (AssetSlot<T>.IsDataAsset)
             return LoadData(asset);
 
@@ -63,9 +66,6 @@ public static class Assets
 
         if (AssetSlot<T>.AssetServer != null)
             return LoadAssetServer(asset, AssetSlot<T>.AssetServer);
-
-        if (asset.IsEmpty)
-            return MissingHandle(asset, "No asset is assigned.");
 
         return new AssetHandle<T>(
             asset,
@@ -165,6 +165,17 @@ public static class Assets
             return MissingHandle(asset, "No asset is assigned.");
 
         int compatibility = GetCatalogCompatibility(asset.Id, registration.CatalogTypeName);
+        if (compatibility < 0)
+        {
+            var error = NativeErrors.Describe($"Asset catalog compatibility lookup failed for '{asset}'");
+            return new AssetHandle<T>(
+                asset,
+                handle: 0,
+                ownsHandle: false,
+                state: () => AssetState.Failed,
+                progress: () => 0f,
+                error: () => error);
+        }
         if (compatibility == 0)
         {
             var actualType = GetCatalogType(asset.Id) ?? "unknown";
@@ -227,6 +238,9 @@ public static class Assets
             int required = reader((IntPtr)idBytes, (IntPtr)ptr, bytes.Length);
             if (required < 0)
                 return null;
+            if (required != bytes.Length)
+                throw new InvalidOperationException(
+                    NativeErrors.Describe($"Asset catalog string buffer contract was violated for '{id}'."));
         }
 
         return RuntimeReferenceGuards.GetUtf8String(bytes);

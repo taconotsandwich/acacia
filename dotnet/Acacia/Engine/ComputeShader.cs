@@ -12,12 +12,16 @@ public sealed class ComputeShader : IDisposable
 {
     private ulong _handle;
     private bool _disposed;
+    private readonly bool _ownsHandle;
 
     /// <summary>
     /// Load a compute shader from WGSL source string.
     /// </summary>
     public static ComputeShader Load(string source)
     {
+        ArgumentNullException.ThrowIfNull(source);
+        if (source.Length == 0)
+            throw new ArgumentException("Compute shader source must not be empty.", nameof(source));
         var bytes = Encoding.UTF8.GetBytes(source);
         ulong handle;
         unsafe
@@ -33,10 +37,15 @@ public sealed class ComputeShader : IDisposable
         return new ComputeShader(handle);
     }
 
-    private ComputeShader(ulong handle)
+    private ComputeShader(ulong handle, bool ownsHandle = true)
     {
+        if (handle == 0)
+            throw new ArgumentException("ComputeShader handle must be non-zero.", nameof(handle));
         _handle = handle;
+        _ownsHandle = ownsHandle;
     }
+
+    internal static ComputeShader WrapBorrowed(ulong handle) => new(handle, ownsHandle: false);
 
     /// <summary>The native handle (for internal use).</summary>
     internal ulong Handle
@@ -51,29 +60,45 @@ public sealed class ComputeShader : IDisposable
     /// <summary>
     /// Find a kernel index by entry point name.
     /// </summary>
-    /// <returns>The kernel index, or -1 if not found.</returns>
     public int FindKernel(string name)
     {
+        if (TryFindKernel(name, out int index))
+            return index;
+        throw new InvalidOperationException($"Compute shader kernel '{name}' was not found.");
+    }
+
+    /// <summary>
+    /// Try to find a kernel index by entry point name.
+    /// </summary>
+    public bool TryFindKernel(string name, out int index)
+    {
         ThrowIfDisposed();
+        ValidateName(name, nameof(name));
         var bytes = Encoding.UTF8.GetBytes(name);
-        int index;
+        int foundIndex;
         unsafe
         {
             fixed (byte* ptr = bytes)
             {
                 var status = NativeMethods.acacia_compute_shader_find_kernel(
-                    _handle, (nint)ptr, bytes.Length, (nint)(&index));
+                    _handle, (nint)ptr, bytes.Length, (nint)(&foundIndex));
                 if (status != StatusCode.Ok)
-                    return -1;
+                {
+                    index = -1;
+                    return false;
+                }
             }
         }
-        return index;
+        index = foundIndex;
+        return true;
     }
 
     /// <summary>Set a scalar float uniform parameter by name.</summary>
     public void SetFloat(string name, float value)
     {
         ThrowIfDisposed();
+        ValidateName(name, nameof(name));
+        RuntimeReferenceGuards.RequireFinite(value, nameof(value));
         var bytes = Encoding.UTF8.GetBytes(name);
         unsafe
         {
@@ -90,6 +115,7 @@ public sealed class ComputeShader : IDisposable
     public void SetInt(string name, int value)
     {
         ThrowIfDisposed();
+        ValidateName(name, nameof(name));
         var bytes = Encoding.UTF8.GetBytes(name);
         unsafe
         {
@@ -106,6 +132,8 @@ public sealed class ComputeShader : IDisposable
     public void SetVector(string name, Vector4 value)
     {
         ThrowIfDisposed();
+        ValidateName(name, nameof(name));
+        RuntimeReferenceGuards.RequireFinite(value, nameof(value));
         var bytes = Encoding.UTF8.GetBytes(name);
         unsafe
         {
@@ -123,6 +151,8 @@ public sealed class ComputeShader : IDisposable
     public void SetBuffer(string name, ComputeBuffer buffer)
     {
         ThrowIfDisposed();
+        ValidateName(name, nameof(name));
+        ArgumentNullException.ThrowIfNull(buffer);
         var bytes = Encoding.UTF8.GetBytes(name);
         unsafe
         {
@@ -140,6 +170,8 @@ public sealed class ComputeShader : IDisposable
     public void SetTexture(string name, Texture2D texture)
     {
         ThrowIfDisposed();
+        ValidateName(name, nameof(name));
+        ArgumentNullException.ThrowIfNull(texture);
         var bytes = Encoding.UTF8.GetBytes(name);
         unsafe
         {
@@ -163,6 +195,14 @@ public sealed class ComputeShader : IDisposable
     public void Dispatch(int kernelIndex, int threadGroupsX, int threadGroupsY, int threadGroupsZ)
     {
         ThrowIfDisposed();
+        if (kernelIndex < 0)
+            throw new ArgumentOutOfRangeException(nameof(kernelIndex), kernelIndex, "Kernel index must be non-negative.");
+        if (threadGroupsX <= 0)
+            throw new ArgumentOutOfRangeException(nameof(threadGroupsX), threadGroupsX, "Thread group count must be positive.");
+        if (threadGroupsY <= 0)
+            throw new ArgumentOutOfRangeException(nameof(threadGroupsY), threadGroupsY, "Thread group count must be positive.");
+        if (threadGroupsZ <= 0)
+            throw new ArgumentOutOfRangeException(nameof(threadGroupsZ), threadGroupsZ, "Thread group count must be positive.");
         ThrowIfFailed(
             NativeMethods.acacia_compute_shader_dispatch(
                 _handle, kernelIndex, threadGroupsX, threadGroupsY, threadGroupsZ),
@@ -174,7 +214,9 @@ public sealed class ComputeShader : IDisposable
     {
         if (!_disposed)
         {
-            NativeMethods.acacia_compute_shader_destroy(_handle);
+            if (_ownsHandle && _handle != 0)
+                NativeMethods.acacia_compute_shader_destroy(_handle);
+            _handle = 0;
             _disposed = true;
         }
         GC.SuppressFinalize(this);
@@ -184,7 +226,8 @@ public sealed class ComputeShader : IDisposable
     {
         if (!_disposed)
         {
-            NativeMethods.acacia_compute_shader_destroy(_handle);
+            if (_ownsHandle && _handle != 0)
+                NativeMethods.acacia_compute_shader_destroy(_handle);
             _disposed = true;
         }
     }
@@ -199,5 +242,12 @@ public sealed class ComputeShader : IDisposable
     {
         if (status != StatusCode.Ok)
             throw new InvalidOperationException(NativeErrors.Describe(message, status));
+    }
+
+    private static void ValidateName(string name, string paramName)
+    {
+        ArgumentNullException.ThrowIfNull(name, paramName);
+        if (name.Length == 0)
+            throw new ArgumentException($"{paramName} must not be empty.", paramName);
     }
 }

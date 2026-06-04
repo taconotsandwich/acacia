@@ -48,8 +48,8 @@ public static class DataBridge
     {
         try
         {
-            var assetId = ParseAssetId(Marshal.PtrToStringUTF8(assetIdPtr, assetIdLen)!);
-            var toml = Marshal.PtrToStringUTF8(tomlPtr, tomlLen)!;
+            var assetId = ParseAssetId(ReadStrictUtf8(assetIdPtr, assetIdLen, nameof(assetIdPtr)));
+            var toml = ReadStrictUtf8(tomlPtr, tomlLen, nameof(tomlPtr));
             return CacheDataAsset(assetId, typeId, toml);
         }
         catch
@@ -102,7 +102,7 @@ public static class DataBridge
     {
         try
         {
-            var assetId = ParseAssetId(Marshal.PtrToStringUTF8(assetIdPtr, assetIdLen)!);
+            var assetId = ParseAssetId(ReadStrictUtf8(assetIdPtr, assetIdLen, nameof(assetIdPtr)));
             _cache.Remove(assetId);
             return 0;
         }
@@ -156,8 +156,8 @@ public static class DataBridge
     {
         try
         {
-            var assetId = ParseAssetId(Marshal.PtrToStringUTF8(assetIdPtr, assetIdLen)!);
-            var toml = Marshal.PtrToStringUTF8(tomlPtr, tomlLen)!;
+            var assetId = ParseAssetId(ReadStrictUtf8(assetIdPtr, assetIdLen, nameof(assetIdPtr)));
+            var toml = ReadStrictUtf8(tomlPtr, tomlLen, nameof(tomlPtr));
 
             return ReloadCachedDataAsset(assetId, toml);
         }
@@ -195,6 +195,15 @@ public static class DataBridge
         AssetId.Parse(value) is { IsEmpty: false } id
             ? id
             : throw new FormatException("Data asset id must not be empty.");
+
+    private static unsafe string ReadStrictUtf8(nint ptr, int len, string name)
+    {
+        if (ptr == 0)
+            throw new ArgumentNullException(name);
+        if (len < 0)
+            throw new ArgumentOutOfRangeException(name, len, $"{name} length must be non-negative.");
+        return RuntimeReferenceGuards.GetUtf8String(new ReadOnlySpan<byte>((void*)ptr, len));
+    }
 
     private static DataTypeRegistration? ResolveRegistration(ulong typeId, string typeName)
     {

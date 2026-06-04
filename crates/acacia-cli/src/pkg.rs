@@ -305,6 +305,9 @@ pub fn cmd_pkg_new(name: &str) -> Result<(), CliError> {
     }
 
     let pkg_name = dir.file_name().and_then(|n| n.to_str()).unwrap_or(name);
+    acacia_pkg::manifest::validate_package_name(pkg_name).map_err(|reason| {
+        CliError::Other(format!("invalid package name '{pkg_name}': {reason}"))
+    })?;
     let pascal_name = to_pascal_case(pkg_name);
 
     std::fs::create_dir_all(dir.join("assets"))?;
@@ -447,11 +450,53 @@ fn convert_raw_deps(
 ) -> Result<HashMap<String, PackageDependency>, CliError> {
     let mut deps = HashMap::new();
     for (name, raw_dep) in raw {
+        acacia_pkg::manifest::validate_package_name(name).map_err(|reason| {
+            CliError::Other(format!(
+                "invalid package dependency name '{name}': {reason}"
+            ))
+        })?;
+        let source_count = usize::from(raw_dep.path.is_some())
+            + usize::from(raw_dep.registry.is_some())
+            + usize::from(raw_dep.git.is_some());
+        if source_count != 1 {
+            return Err(CliError::Other(format!(
+                "dependency '{name}' must specify exactly one of `git`, `path`, or `registry`"
+            )));
+        }
+
         let dep = if let Some(path) = &raw_dep.path {
+            reject_dep_field(name, raw_dep.tag.as_deref(), "`tag`", "path dependency")?;
+            reject_dep_field(
+                name,
+                raw_dep.branch.as_deref(),
+                "`branch`",
+                "path dependency",
+            )?;
+            reject_dep_field(name, raw_dep.rev.as_deref(), "`rev`", "path dependency")?;
+            reject_dep_field(
+                name,
+                raw_dep.version.as_deref(),
+                "`version`",
+                "path dependency",
+            )?;
+            require_dep_value(name, path, "`path`")?;
             PackageDependency::Path {
                 path: PathBuf::from(path),
             }
-        } else if raw_dep.registry == Some(true) {
+        } else if let Some(registry) = raw_dep.registry {
+            if !registry {
+                return Err(CliError::Other(format!(
+                    "dependency '{name}' has `registry = false`; omit `registry` or set it to true"
+                )));
+            }
+            reject_dep_field(name, raw_dep.tag.as_deref(), "`tag`", "registry dependency")?;
+            reject_dep_field(
+                name,
+                raw_dep.branch.as_deref(),
+                "`branch`",
+                "registry dependency",
+            )?;
+            reject_dep_field(name, raw_dep.rev.as_deref(), "`rev`", "registry dependency")?;
             let version = raw_dep
                 .version
                 .as_deref()
@@ -461,19 +506,43 @@ fn convert_raw_deps(
                     ))
                 })?
                 .to_string();
+            require_dep_value(name, &version, "`version`")?;
+            semver::VersionReq::parse(&version).map_err(|e| {
+                CliError::Other(format!(
+                    "registry dependency '{name}' has invalid `version`: {e}"
+                ))
+            })?;
             PackageDependency::Registry { version }
         } else if let Some(git) = &raw_dep.git {
+            require_dep_value(name, git, "`git`")?;
+            reject_dep_field(
+                name,
+                raw_dep.version.as_deref(),
+                "`version`",
+                "git dependency",
+            )?;
+            let selector_count = usize::from(raw_dep.tag.is_some())
+                + usize::from(raw_dep.branch.is_some())
+                + usize::from(raw_dep.rev.is_some());
+            if selector_count != 1 {
+                return Err(CliError::Other(format!(
+                    "git dependency '{name}' requires exactly one of `tag`, `branch`, or `rev`"
+                )));
+            }
             if let Some(tag) = &raw_dep.tag {
+                require_dep_value(name, tag, "`tag`")?;
                 PackageDependency::GitTag {
                     git: git.clone(),
                     tag: tag.clone(),
                 }
             } else if let Some(branch) = &raw_dep.branch {
+                require_dep_value(name, branch, "`branch`")?;
                 PackageDependency::GitBranch {
                     git: git.clone(),
                     branch: branch.clone(),
                 }
             } else if let Some(rev) = &raw_dep.rev {
+                require_dep_value(name, rev, "`rev`")?;
                 PackageDependency::GitRev {
                     git: git.clone(),
                     rev: rev.clone(),
@@ -491,6 +560,29 @@ fn convert_raw_deps(
         deps.insert(name.clone(), dep);
     }
     Ok(deps)
+}
+
+fn require_dep_value(name: &str, value: &str, field: &str) -> Result<(), CliError> {
+    if value.trim().is_empty() {
+        return Err(CliError::Other(format!(
+            "dependency '{name}' {field} must not be empty"
+        )));
+    }
+    Ok(())
+}
+
+fn reject_dep_field(
+    name: &str,
+    value: Option<&str>,
+    field: &str,
+    owner: &str,
+) -> Result<(), CliError> {
+    if value.is_some() {
+        return Err(CliError::Other(format!(
+            "dependency '{name}' {owner} cannot include {field}"
+        )));
+    }
+    Ok(())
 }
 
 fn parse_engine_version(s: &str) -> Result<Version, CliError> {
@@ -588,6 +680,22 @@ version = "0.1.0"
         let manifest_str = std::fs::read_to_string(pkg_path.join("package.toml")).unwrap();
         let manifest = PackageManifest::from_toml(&manifest_str).unwrap();
         assert_eq!(manifest.package.name, "my-package");
+    }
+
+    #[test]
+    fn cmd_pkg_new_rejects_invalid_package_name() {
+        let dir = tempfile::tempdir().unwrap();
+        let pkg_path = dir.path().join("bad package");
+
+        let result = cmd_pkg_new(pkg_path.to_str().unwrap());
+        assert!(result.is_err());
+        assert!(
+            result
+                .unwrap_err()
+                .to_string()
+                .contains("invalid package name"),
+            "expected invalid package name error"
+        );
     }
 
     #[test]
@@ -726,6 +834,66 @@ dependencies = []
             err.contains("not a package") || err.contains("package.toml"),
             "error should mention missing package.toml: {err}"
         );
+    }
+
+    #[test]
+    fn convert_raw_deps_rejects_multiple_sources() {
+        let mut raw = HashMap::new();
+        raw.insert(
+            "pixel-fx".to_string(),
+            acacia_project::manifest::RawPackageDep {
+                git: Some("https://example.com/pixel-fx".to_string()),
+                tag: Some("v1.0.0".to_string()),
+                branch: None,
+                rev: None,
+                path: Some("../pixel-fx".to_string()),
+                registry: None,
+                version: None,
+            },
+        );
+
+        let err = convert_raw_deps(&raw).unwrap_err().to_string();
+        assert!(err.contains("exactly one"), "error: {err}");
+    }
+
+    #[test]
+    fn convert_raw_deps_rejects_multiple_git_selectors() {
+        let mut raw = HashMap::new();
+        raw.insert(
+            "pixel-fx".to_string(),
+            acacia_project::manifest::RawPackageDep {
+                git: Some("https://example.com/pixel-fx".to_string()),
+                tag: Some("v1.0.0".to_string()),
+                branch: Some("main".to_string()),
+                rev: None,
+                path: None,
+                registry: None,
+                version: None,
+            },
+        );
+
+        let err = convert_raw_deps(&raw).unwrap_err().to_string();
+        assert!(err.contains("exactly one"), "error: {err}");
+    }
+
+    #[test]
+    fn convert_raw_deps_rejects_invalid_registry_range() {
+        let mut raw = HashMap::new();
+        raw.insert(
+            "pixel-fx".to_string(),
+            acacia_project::manifest::RawPackageDep {
+                git: None,
+                tag: None,
+                branch: None,
+                rev: None,
+                path: None,
+                registry: Some(true),
+                version: Some("latest".to_string()),
+            },
+        );
+
+        let err = convert_raw_deps(&raw).unwrap_err().to_string();
+        assert!(err.contains("invalid `version`"), "error: {err}");
     }
 
     #[test]

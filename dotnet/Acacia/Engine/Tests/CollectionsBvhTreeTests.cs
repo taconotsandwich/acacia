@@ -48,6 +48,20 @@ public class CollectionsBvhTreeTests
             () => BvhTree<Matrix4x4>.Build(ReadOnlySpan<(Aabb, Matrix4x4)>.Empty));
     }
 
+    [Fact]
+    public void Raycast_RejectsInvalidInputsBeforeNativeCall()
+    {
+        var tree = BvhTree<int>.WrapBorrowed((IntPtr)123);
+        var results = new RayHit<int>[1];
+
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => tree.Raycast(new Vector3(float.NaN, 0f, 0f), Vector3.UnitX, 1f, results));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => tree.Raycast(Vector3.Zero, Vector3.Zero, 1f, results));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => tree.Raycast(Vector3.Zero, Vector3.UnitX, 0f, Array.Empty<RayHit<int>>()));
+    }
+
     /// <summary>End-to-end FFI round trip. Skipped when native symbols aren't hosted.</summary>
     [Fact]
     public void RoundTrip_BuildRaycastDispose()

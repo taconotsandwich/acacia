@@ -1,6 +1,8 @@
 using System.Numerics;
 using System.Runtime.CompilerServices;
 
+using Acacia.Engine;
+
 namespace Acacia.Engine.Collections;
 
 /// <summary>
@@ -14,11 +16,17 @@ namespace Acacia.Engine.Collections;
 public sealed class KdTree<T> : IDisposable where T : unmanaged
 {
     private IntPtr _handle;
+    private readonly bool _ownsHandle;
 
-    private KdTree(IntPtr handle)
+    private KdTree(IntPtr handle, bool ownsHandle)
     {
+        if (handle == IntPtr.Zero)
+            throw new ArgumentException("Handle must not be zero.", nameof(handle));
         _handle = handle;
+        _ownsHandle = ownsHandle;
     }
+
+    internal static KdTree<T> WrapBorrowed(IntPtr handle) => new(handle, ownsHandle: false);
 
     /// <summary>
     /// Build a k-d tree from a sequence of <c>(Position, Value)</c> pairs. The input is consumed
@@ -39,7 +47,7 @@ public sealed class KdTree<T> : IDisposable where T : unmanaged
                     IntPtr.Zero, IntPtr.Zero, 0);
                 if (emptyHandle == IntPtr.Zero)
                     throw new InvalidOperationException("Failed to allocate native KdTree.");
-                return new KdTree<T>(emptyHandle);
+                return new KdTree<T>(emptyHandle, ownsHandle: true);
             }
 
             // Decompose the SoA / AoS input into parallel Vec3 and ulong arrays expected by the FFI.
@@ -48,6 +56,7 @@ public sealed class KdTree<T> : IDisposable where T : unmanaged
             for (int i = 0; i < count; i++)
             {
                 Vector3 p = points[i].Position;
+                RuntimeReferenceGuards.RequireFinite(p, $"{nameof(points)}[{i}].Position");
                 positions[i] = new Vec3 { X = p.X, Y = p.Y, Z = p.Z };
                 values[i] = ValueMarshal.PackValue(points[i].Value);
             }
@@ -59,7 +68,7 @@ public sealed class KdTree<T> : IDisposable where T : unmanaged
                     (IntPtr)pPositions, (IntPtr)pValues, count);
                 if (handle == IntPtr.Zero)
                     throw new InvalidOperationException("Failed to allocate native KdTree.");
-                return new KdTree<T>(handle);
+                return new KdTree<T>(handle, ownsHandle: true);
             }
         }
     }
@@ -68,6 +77,7 @@ public sealed class KdTree<T> : IDisposable where T : unmanaged
     public NearestResult<T>? Nearest(Vector3 query)
     {
         ThrowIfDisposed();
+        RuntimeReferenceGuards.RequireFinite(query, nameof(query));
         unsafe
         {
             Vec3 ffiQuery = new() { X = query.X, Y = query.Y, Z = query.Z };
@@ -89,7 +99,10 @@ public sealed class KdTree<T> : IDisposable where T : unmanaged
     public int KNearest(Vector3 query, int k, Span<NearestResult<T>> results)
     {
         ThrowIfDisposed();
-        if (k <= 0 || results.IsEmpty) return 0;
+        RuntimeReferenceGuards.RequireFinite(query, nameof(query));
+        if (k < 0)
+            throw new ArgumentOutOfRangeException(nameof(k), k, $"{nameof(k)} must be non-negative.");
+        if (k == 0 || results.IsEmpty) return 0;
 
         unsafe
         {
@@ -113,6 +126,8 @@ public sealed class KdTree<T> : IDisposable where T : unmanaged
     public int WithinRadius(Vector3 query, float radius, Span<NearestResult<T>> results)
     {
         ThrowIfDisposed();
+        RuntimeReferenceGuards.RequireFinite(query, nameof(query));
+        radius = RuntimeReferenceGuards.RequireNonNegative(radius, nameof(radius));
         if (results.IsEmpty) return 0;
 
         unsafe
@@ -145,7 +160,8 @@ public sealed class KdTree<T> : IDisposable where T : unmanaged
     {
         if (_handle != IntPtr.Zero)
         {
-            NativeMethods.acacia_collections_kd_tree_dispose(_handle);
+            if (_ownsHandle)
+                NativeMethods.acacia_collections_kd_tree_dispose(_handle);
             _handle = IntPtr.Zero;
         }
         GC.SuppressFinalize(this);
@@ -155,7 +171,8 @@ public sealed class KdTree<T> : IDisposable where T : unmanaged
     {
         if (_handle != IntPtr.Zero)
         {
-            NativeMethods.acacia_collections_kd_tree_dispose(_handle);
+            if (_ownsHandle)
+                NativeMethods.acacia_collections_kd_tree_dispose(_handle);
             _handle = IntPtr.Zero;
         }
     }

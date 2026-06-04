@@ -5,6 +5,12 @@ pub enum PkgError {
     #[error("failed to parse package manifest at {path}: {reason}")]
     ManifestParseError { path: PathBuf, reason: String },
 
+    #[error("invalid package manifest at {path}: {reason}")]
+    InvalidManifest { path: PathBuf, reason: String },
+
+    #[error("invalid C# script export `{pattern}`: {reason}")]
+    InvalidScriptExport { pattern: String, reason: String },
+
     #[error("failed to parse lockfile: {0}")]
     LockfileParseError(String),
 

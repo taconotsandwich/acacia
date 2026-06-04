@@ -134,8 +134,13 @@ pub(crate) fn typed_asset_handle<T: acacia_core::Asset>(
 }
 
 unsafe fn copy_utf8(text: &str, out_ptr: *mut u8, out_len: i32) -> i32 {
+    if out_len < 0 {
+        set_last_error("invalid output buffer length");
+        return -1;
+    }
+
     let bytes = text.as_bytes();
-    if out_ptr.is_null() || out_len <= 0 {
+    if out_ptr.is_null() || out_len == 0 {
         return bytes.len() as i32;
     }
 
@@ -177,9 +182,13 @@ unsafe fn asset_id_from_ptr(asset_id_ptr: *const u8) -> Option<AssetId> {
     }
 
     let bytes = unsafe { std::slice::from_raw_parts(asset_id_ptr, 16) };
-    Some(AssetId::from_uuid(uuid::Uuid::from_bytes(
-        bytes.try_into().unwrap(),
-    )))
+    let uuid = uuid::Uuid::from_bytes(bytes.try_into().unwrap());
+    if uuid.is_nil() {
+        set_last_error("asset id cannot be empty");
+        return None;
+    }
+
+    Some(AssetId::from_uuid(uuid))
 }
 
 /// Load an asset by key string. Returns a handle via `out_handle`.
@@ -208,6 +217,10 @@ pub unsafe extern "C" fn acacia_asset_load(
             return StatusCode::InvalidArgument;
         }
     };
+    if key_str.trim().is_empty() {
+        set_last_error("key cannot be empty");
+        return StatusCode::InvalidArgument;
+    }
 
     match with_world(|world| {
         let server = match world.get_resource::<AssetServer>() {
@@ -249,13 +262,14 @@ pub unsafe extern "C" fn acacia_asset_load_ref(
     asset_id_ptr: *const u8,
     out_handle: *mut u64,
 ) -> StatusCode {
-    if asset_id_ptr.is_null() || out_handle.is_null() {
+    if out_handle.is_null() {
         set_last_error("invalid arguments");
         return StatusCode::InvalidArgument;
     }
 
-    let bytes = unsafe { std::slice::from_raw_parts(asset_id_ptr, 16) };
-    let id = AssetId::from_uuid(uuid::Uuid::from_bytes(bytes.try_into().unwrap()));
+    let Some(id) = (unsafe { asset_id_from_ptr(asset_id_ptr) }) else {
+        return StatusCode::InvalidArgument;
+    };
 
     match with_world(|world| {
         let server = match world.get_resource::<AssetServer>() {
@@ -301,13 +315,14 @@ pub unsafe extern "C" fn acacia_asset_type_name_ref(
     out_ptr: *mut u8,
     out_len: i32,
 ) -> i32 {
-    if asset_id_ptr.is_null() {
-        set_last_error("null asset id pointer");
+    if out_len < 0 {
+        set_last_error("invalid output buffer length");
         return -1;
     }
 
-    let bytes = unsafe { std::slice::from_raw_parts(asset_id_ptr, 16) };
-    let id = AssetId::from_uuid(uuid::Uuid::from_bytes(bytes.try_into().unwrap()));
+    let Some(id) = (unsafe { asset_id_from_ptr(asset_id_ptr) }) else {
+        return -1;
+    };
 
     match with_world(|world| {
         let server = match world.get_resource::<AssetServer>() {
@@ -353,7 +368,7 @@ pub unsafe extern "C" fn acacia_asset_type_compatible_ref(
     type_name_ptr: *const u8,
     type_name_len: i32,
 ) -> i32 {
-    if asset_id_ptr.is_null() || type_name_ptr.is_null() || type_name_len < 0 {
+    if type_name_ptr.is_null() || type_name_len < 0 {
         set_last_error("invalid arguments");
         return -1;
     }
@@ -366,13 +381,18 @@ pub unsafe extern "C" fn acacia_asset_type_compatible_ref(
             return -1;
         }
     };
+    if requested_type.trim().is_empty() {
+        set_last_error("requested asset type cannot be empty");
+        return -1;
+    }
     if requested_asset_type_aliases(requested_type).is_empty() {
         set_last_error(&format!("unknown requested asset type: {requested_type}"));
         return -1;
     }
 
-    let bytes = unsafe { std::slice::from_raw_parts(asset_id_ptr, 16) };
-    let id = AssetId::from_uuid(uuid::Uuid::from_bytes(bytes.try_into().unwrap()));
+    let Some(id) = (unsafe { asset_id_from_ptr(asset_id_ptr) }) else {
+        return -1;
+    };
 
     match with_world(|world| {
         let server = match world.get_resource::<AssetServer>() {
@@ -420,6 +440,10 @@ pub unsafe extern "C" fn acacia_asset_path_ref(
     let Some(id) = (unsafe { asset_id_from_ptr(asset_id_ptr) }) else {
         return -1;
     };
+    if out_len < 0 {
+        set_last_error("invalid output buffer length");
+        return -1;
+    }
 
     match with_world(|world| {
         let server = match world.get_resource::<AssetServer>() {
@@ -685,6 +709,10 @@ pub unsafe extern "C" fn acacia_asset_load_label(
             return StatusCode::InvalidArgument;
         }
     };
+    if label_str.trim().is_empty() {
+        set_last_error("label cannot be empty");
+        return StatusCode::InvalidArgument;
+    }
 
     match with_world(|world| {
         let server = match world.get_resource::<AssetServer>() {
@@ -712,10 +740,13 @@ pub unsafe extern "C" fn acacia_asset_load_label(
 /// Get the loading state of an asset handle.
 #[no_mangle]
 pub extern "C" fn acacia_handle_state(handle: u64) -> u8 {
-    asset_handles()
-        .get(&handle)
-        .map(|h| h.handle().state() as u8)
-        .unwrap_or(HandleState::Missing as u8)
+    match asset_handles().get(&handle) {
+        Some(h) => h.handle().state() as u8,
+        None => {
+            set_last_error("invalid asset handle");
+            u8::MAX
+        }
+    }
 }
 
 /// Get the loading progress of an asset or group handle (0.0 to 1.0).
@@ -732,7 +763,10 @@ pub extern "C" fn acacia_handle_progress(handle: u64) -> f32 {
     group_handles()
         .get(&handle)
         .map(|g| g.progress())
-        .unwrap_or(0.0)
+        .unwrap_or_else(|| {
+            set_last_error("invalid asset or group handle");
+            -1.0
+        })
 }
 
 /// Get the loading error message for an asset handle.
@@ -742,6 +776,11 @@ pub extern "C" fn acacia_handle_progress(handle: u64) -> f32 {
 /// -1 when the handle is invalid.
 #[no_mangle]
 pub unsafe extern "C" fn acacia_handle_error(handle: u64, out_ptr: *mut u8, out_len: i32) -> i32 {
+    if out_len < 0 {
+        set_last_error("invalid output buffer length");
+        return -1;
+    }
+
     let Some(asset) = asset_handles().get(&handle) else {
         set_last_error("invalid asset handle");
         return -1;
@@ -751,7 +790,7 @@ pub unsafe extern "C" fn acacia_handle_error(handle: u64, out_ptr: *mut u8, out_
         return 0;
     };
     let bytes = message.as_bytes();
-    if out_ptr.is_null() || out_len <= 0 {
+    if out_ptr.is_null() || out_len == 0 {
         return bytes.len() as i32;
     }
 
@@ -787,12 +826,17 @@ pub unsafe extern "C" fn acacia_binary_asset_bytes(
     out_ptr: *mut u8,
     out_len: i32,
 ) -> i32 {
+    if out_len < 0 {
+        set_last_error("invalid output buffer length");
+        return -1;
+    }
+
     let Some(asset) = loaded_asset::<BinaryAsset>(handle) else {
         set_last_error("handle is not a loaded BinaryAsset");
         return -1;
     };
 
-    if out_ptr.is_null() || out_len <= 0 {
+    if out_ptr.is_null() || out_len == 0 {
         return asset.bytes.len() as i32;
     }
 
@@ -1020,16 +1064,30 @@ pub unsafe extern "C" fn acacia_material_asset_base_color(
 
 #[no_mangle]
 pub extern "C" fn acacia_material_asset_metallic(handle: u64) -> f32 {
-    loaded_asset::<PbrMaterial>(handle)
-        .map(|asset| asset.metallic)
-        .unwrap_or(0.0)
+    if let Some(asset) = loaded_asset::<PbrMaterial>(handle) {
+        asset.metallic
+    } else if loaded_asset::<UnlitMaterial>(handle).is_some()
+        || loaded_asset::<LitMaterial>(handle).is_some()
+    {
+        0.0
+    } else {
+        set_last_error("handle is not a loaded MaterialAsset");
+        -1.0
+    }
 }
 
 #[no_mangle]
 pub extern "C" fn acacia_material_asset_roughness(handle: u64) -> f32 {
-    loaded_asset::<PbrMaterial>(handle)
-        .map(|asset| asset.roughness)
-        .unwrap_or(0.0)
+    if let Some(asset) = loaded_asset::<PbrMaterial>(handle) {
+        asset.roughness
+    } else if loaded_asset::<UnlitMaterial>(handle).is_some()
+        || loaded_asset::<LitMaterial>(handle).is_some()
+    {
+        0.0
+    } else {
+        set_last_error("handle is not a loaded MaterialAsset");
+        -1.0
+    }
 }
 
 #[no_mangle]
@@ -1089,7 +1147,10 @@ pub extern "C" fn acacia_group_is_complete(handle: u64) -> i32 {
     group_handles()
         .get(&handle)
         .map(|g| if g.is_complete() { 1 } else { 0 })
-        .unwrap_or(0)
+        .unwrap_or_else(|| {
+            set_last_error("invalid asset group handle");
+            -1
+        })
 }
 
 /// Check if any asset in a group has failed. Returns 1 if failed.
@@ -1098,7 +1159,10 @@ pub extern "C" fn acacia_group_has_failed(handle: u64) -> i32 {
     group_handles()
         .get(&handle)
         .map(|g| if g.has_failed() { 1 } else { 0 })
-        .unwrap_or(0)
+        .unwrap_or_else(|| {
+            set_last_error("invalid asset group handle");
+            -1
+        })
 }
 
 /// Number of assets in a group.
@@ -1107,7 +1171,10 @@ pub extern "C" fn acacia_group_total_count(handle: u64) -> i32 {
     group_handles()
         .get(&handle)
         .map(|g| g.total_count() as i32)
-        .unwrap_or(0)
+        .unwrap_or_else(|| {
+            set_last_error("invalid asset group handle");
+            -1
+        })
 }
 
 /// Number of successfully loaded assets in a group.
@@ -1116,7 +1183,10 @@ pub extern "C" fn acacia_group_loaded_count(handle: u64) -> i32 {
     group_handles()
         .get(&handle)
         .map(|g| g.loaded_count() as i32)
-        .unwrap_or(0)
+        .unwrap_or_else(|| {
+            set_last_error("invalid asset group handle");
+            -1
+        })
 }
 
 /// Number of failed assets in a group.
@@ -1125,7 +1195,10 @@ pub extern "C" fn acacia_group_failed_count(handle: u64) -> i32 {
     group_handles()
         .get(&handle)
         .map(|g| g.failed_count() as i32)
-        .unwrap_or(0)
+        .unwrap_or_else(|| {
+            set_last_error("invalid asset group handle");
+            -1
+        })
 }
 
 /// Number of detailed errors currently available for a group.
@@ -1134,7 +1207,10 @@ pub extern "C" fn acacia_group_error_count(handle: u64) -> i32 {
     group_handles()
         .get(&handle)
         .map(|g| g.errors().len() as i32)
-        .unwrap_or(0)
+        .unwrap_or_else(|| {
+            set_last_error("invalid asset group handle");
+            -1
+        })
 }
 
 /// Copy the failed asset ID for a group error into a 16-byte UUID buffer.
@@ -1176,13 +1252,18 @@ pub unsafe extern "C" fn acacia_group_error_message(
     out_ptr: *mut u8,
     out_len: i32,
 ) -> i32 {
+    if out_len < 0 {
+        set_last_error("invalid output buffer length");
+        return -1;
+    }
+
     let Some((_, message)) = group_error_at(handle, index) else {
         set_last_error("invalid group error index");
         return -1;
     };
 
     let bytes = message.as_bytes();
-    if out_ptr.is_null() || out_len <= 0 {
+    if out_ptr.is_null() || out_len == 0 {
         return bytes.len() as i32;
     }
 
@@ -1196,8 +1277,13 @@ pub unsafe extern "C" fn acacia_group_error_message(
 /// Dispose a group handle, releasing all asset references.
 #[no_mangle]
 pub extern "C" fn acacia_group_dispose(handle: u64) -> StatusCode {
-    group_handles().remove(&handle);
-    StatusCode::Ok
+    match group_handles().remove(&handle) {
+        Some(_) => StatusCode::Ok,
+        None => {
+            set_last_error("invalid asset group handle");
+            StatusCode::InvalidArgument
+        }
+    }
 }
 
 /// Preload all assets matching a label at critical priority.
@@ -1227,6 +1313,10 @@ pub unsafe extern "C" fn acacia_asset_preload(
             return StatusCode::InvalidArgument;
         }
     };
+    if label_str.trim().is_empty() {
+        set_last_error("label cannot be empty");
+        return StatusCode::InvalidArgument;
+    }
 
     match with_world(|world| {
         let server = match world.get_resource::<AssetServer>() {
@@ -1301,7 +1391,7 @@ pub unsafe extern "C" fn acacia_asset_add_catalog(
     data_ptr: *const u8,
     data_len: i32,
 ) -> StatusCode {
-    if data_ptr.is_null() || data_len < 0 {
+    if data_ptr.is_null() || data_len <= 0 {
         set_last_error("invalid arguments");
         return StatusCode::InvalidArgument;
     }
@@ -1356,6 +1446,10 @@ pub unsafe extern "C" fn acacia_asset_unload_label(label_ptr: *const u8, label_l
             return -1;
         }
     };
+    if label_str.trim().is_empty() {
+        set_last_error("label cannot be empty");
+        return -1;
+    }
 
     match with_world(|world| {
         let server = match world.get_resource::<AssetServer>() {
@@ -1464,6 +1558,14 @@ mod tests {
     }
 
     #[test]
+    fn asset_load_blank_key_returns_invalid() {
+        let key = " ";
+        let mut out: u64 = 0;
+        let status = unsafe { acacia_asset_load(key.as_ptr(), key.len() as i32, &mut out) };
+        assert_eq!(status, StatusCode::InvalidArgument);
+    }
+
+    #[test]
     fn asset_load_no_world_returns_error() {
         let key = "textures/hero.png";
         let mut out: u64 = 0;
@@ -1513,10 +1615,18 @@ mod tests {
     }
 
     #[test]
-    fn asset_load_ref_no_world_returns_error() {
+    fn asset_load_ref_empty_id_returns_invalid() {
         let bytes = [0u8; 16];
         let mut out: u64 = 0;
         let status = unsafe { acacia_asset_load_ref(bytes.as_ptr(), &mut out) };
+        assert_eq!(status, StatusCode::InvalidArgument);
+    }
+
+    #[test]
+    fn asset_load_ref_no_world_returns_error() {
+        let id = AssetId::new();
+        let mut out: u64 = 0;
+        let status = unsafe { acacia_asset_load_ref(id.uuid().as_bytes().as_ptr(), &mut out) };
         assert_eq!(status, StatusCode::InternalError);
     }
 
@@ -1537,6 +1647,20 @@ mod tests {
             acacia_asset_type_name_ref(bytes.as_ptr(), buffer.as_mut_ptr(), buffer.len() as i32)
         };
         assert_eq!(len, -1);
+    }
+
+    #[test]
+    fn asset_type_compatible_rejects_blank_requested_type() {
+        let id = AssetId::new();
+        let type_name = " ";
+        let result = unsafe {
+            acacia_asset_type_compatible_ref(
+                id.uuid().as_bytes().as_ptr(),
+                type_name.as_ptr(),
+                type_name.len() as i32,
+            )
+        };
+        assert_eq!(result, -1);
     }
 
     #[test]
@@ -1675,6 +1799,15 @@ keys = ["texts/dependency.txt"]
     }
 
     #[test]
+    fn asset_load_label_blank_returns_invalid() {
+        let label = " ";
+        let mut out: u64 = 0;
+        let status =
+            unsafe { acacia_asset_load_label(label.as_ptr(), label.len() as i32, &mut out) };
+        assert_eq!(status, StatusCode::InvalidArgument);
+    }
+
+    #[test]
     fn asset_load_label_no_world_returns_error() {
         let label = "level_1";
         let mut out: u64 = 0;
@@ -1684,15 +1817,15 @@ keys = ["texts/dependency.txt"]
     }
 
     #[test]
-    fn handle_state_invalid_returns_missing() {
+    fn handle_state_invalid_returns_invalid_sentinel() {
         let state = acacia_handle_state(99999);
-        assert_eq!(state, HandleState::Missing as u8);
+        assert_eq!(state, u8::MAX);
     }
 
     #[test]
-    fn handle_progress_invalid_returns_zero() {
+    fn handle_progress_invalid_returns_negative() {
         let progress = acacia_handle_progress(99999);
-        assert_eq!(progress, 0.0);
+        assert_eq!(progress, -1.0);
     }
 
     #[test]
@@ -1700,6 +1833,26 @@ keys = ["texts/dependency.txt"]
         let mut buffer = [0u8; 16];
         let len = unsafe { acacia_handle_error(99999, buffer.as_mut_ptr(), buffer.len() as i32) };
         assert_eq!(len, -1);
+    }
+
+    #[test]
+    fn handle_error_negative_len_returns_negative() {
+        let mut buffer = [0u8; 16];
+        let len = unsafe { acacia_handle_error(99999, buffer.as_mut_ptr(), -1) };
+        assert_eq!(len, -1);
+    }
+
+    #[test]
+    fn binary_asset_bytes_negative_len_returns_negative() {
+        let mut buffer = [0u8; 16];
+        let len = unsafe { acacia_binary_asset_bytes(99999, buffer.as_mut_ptr(), -1) };
+        assert_eq!(len, -1);
+    }
+
+    #[test]
+    fn material_asset_scalars_invalid_handle_return_negative() {
+        assert_eq!(acacia_material_asset_metallic(99999), -1.0);
+        assert_eq!(acacia_material_asset_roughness(99999), -1.0);
     }
 
     #[test]
@@ -1715,23 +1868,23 @@ keys = ["texts/dependency.txt"]
     }
 
     #[test]
-    fn group_is_complete_invalid_returns_zero() {
+    fn group_is_complete_invalid_returns_negative() {
         let complete = acacia_group_is_complete(99999);
-        assert_eq!(complete, 0);
+        assert_eq!(complete, -1);
     }
 
     #[test]
-    fn group_has_failed_invalid_returns_zero() {
+    fn group_has_failed_invalid_returns_negative() {
         let failed = acacia_group_has_failed(99999);
-        assert_eq!(failed, 0);
+        assert_eq!(failed, -1);
     }
 
     #[test]
-    fn group_counts_invalid_return_zero() {
-        assert_eq!(acacia_group_total_count(99999), 0);
-        assert_eq!(acacia_group_loaded_count(99999), 0);
-        assert_eq!(acacia_group_failed_count(99999), 0);
-        assert_eq!(acacia_group_error_count(99999), 0);
+    fn group_counts_invalid_return_negative() {
+        assert_eq!(acacia_group_total_count(99999), -1);
+        assert_eq!(acacia_group_loaded_count(99999), -1);
+        assert_eq!(acacia_group_failed_count(99999), -1);
+        assert_eq!(acacia_group_error_count(99999), -1);
     }
 
     #[test]
@@ -1743,12 +1896,15 @@ keys = ["texts/dependency.txt"]
         let len =
             unsafe { acacia_group_error_message(99999, 0, bytes.as_mut_ptr(), bytes.len() as i32) };
         assert_eq!(len, -1);
+
+        let len = unsafe { acacia_group_error_message(99999, 0, bytes.as_mut_ptr(), -1) };
+        assert_eq!(len, -1);
     }
 
     #[test]
-    fn group_dispose_invalid_ok() {
+    fn group_dispose_invalid_returns_error() {
         let status = acacia_group_dispose(99999);
-        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(status, StatusCode::InvalidArgument);
     }
 
     #[test]
@@ -1772,6 +1928,14 @@ keys = ["texts/dependency.txt"]
         let label = "level_1";
         let mut out: u64 = 0;
         let status = unsafe { acacia_asset_preload(label.as_ptr(), -1, &mut out) };
+        assert_eq!(status, StatusCode::InvalidArgument);
+    }
+
+    #[test]
+    fn preload_blank_label_returns_invalid() {
+        let label = " ";
+        let mut out: u64 = 0;
+        let status = unsafe { acacia_asset_preload(label.as_ptr(), label.len() as i32, &mut out) };
         assert_eq!(status, StatusCode::InvalidArgument);
     }
 
@@ -1810,6 +1974,13 @@ keys = ["texts/dependency.txt"]
     }
 
     #[test]
+    fn add_catalog_empty_data_returns_invalid() {
+        let data = [0u8; 1];
+        let status = unsafe { acacia_asset_add_catalog(data.as_ptr(), 0) };
+        assert_eq!(status, StatusCode::InvalidArgument);
+    }
+
+    #[test]
     fn unload_label_null_returns_negative() {
         let count = unsafe { acacia_asset_unload_label(std::ptr::null(), 0) };
         assert_eq!(count, -1);
@@ -1819,6 +1990,13 @@ keys = ["texts/dependency.txt"]
     fn unload_label_negative_len_returns_negative() {
         let label = "level_1";
         let count = unsafe { acacia_asset_unload_label(label.as_ptr(), -1) };
+        assert_eq!(count, -1);
+    }
+
+    #[test]
+    fn unload_label_blank_returns_negative() {
+        let label = " ";
+        let count = unsafe { acacia_asset_unload_label(label.as_ptr(), label.len() as i32) };
         assert_eq!(count, -1);
     }
 

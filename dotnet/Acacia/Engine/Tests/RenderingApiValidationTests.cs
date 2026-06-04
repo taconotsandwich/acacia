@@ -44,8 +44,83 @@ public class RenderingApiValidationTests
     {
         Assert.Throws<ArgumentOutOfRangeException>(
             () => new ComputeBuffer(1, 16, (ComputeBufferType)255));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => new ComputeBuffer(int.MaxValue, 2));
         GC.Collect();
         GC.WaitForPendingFinalizers();
+    }
+
+    [Fact]
+    public void ComputeBuffer_DataAccessRequiresExactElementShapeBeforeNativeCall()
+    {
+        var buffer = ComputeBuffer.WrapBorrowed(123, count: 2, stride: sizeof(int));
+
+        Assert.Equal(8, buffer.ByteLength);
+        Assert.Equal(2, buffer.Count);
+        Assert.Equal(sizeof(int), buffer.Stride);
+        Assert.Equal(ComputeBufferType.Default, buffer.Type);
+
+        Assert.Throws<ArgumentException>(() => buffer.SetData<byte>(new byte[8]));
+        Assert.Throws<ArgumentException>(() => buffer.SetData<int>(new int[1]));
+        Assert.Throws<ArgumentException>(() => buffer.GetData<int>(new int[1]));
+        Assert.Throws<ArgumentException>(() => buffer.GetData<byte>(new byte[8]));
+    }
+
+    [Fact]
+    public void ComputeShader_RejectsInvalidManagedInputsBeforeNativeCall()
+    {
+        var shader = ComputeShader.WrapBorrowed(123);
+
+        Assert.Throws<ArgumentNullException>(() => ComputeShader.Load(null!));
+        Assert.Throws<ArgumentException>(() => ComputeShader.Load(""));
+        Assert.Throws<ArgumentException>(() => shader.FindKernel(""));
+        Assert.Throws<ArgumentException>(() => shader.TryFindKernel("", out _));
+        Assert.Throws<ArgumentException>(() => shader.SetFloat("", 1f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => shader.SetFloat("value", float.NaN));
+        Assert.Throws<ArgumentOutOfRangeException>(() => shader.SetVector("value", new Vector4(0f, 1f, float.PositiveInfinity, 1f)));
+        Assert.Throws<ArgumentNullException>(() => shader.SetBuffer("buffer", null!));
+        Assert.Throws<ArgumentNullException>(() => shader.SetTexture("texture", null!));
+        Assert.Throws<ArgumentOutOfRangeException>(() => shader.Dispatch(-1, 1, 1, 1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => shader.Dispatch(0, 0, 1, 1));
+    }
+
+    [Fact]
+    public void AsyncGpuReadback_RejectsMismatchedReadbackShapeBeforeNativeCall()
+    {
+        var request = new GpuReadbackRequest(123, byteLength: 8);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => request.GetData<int>(-1));
+        Assert.Throws<ArgumentException>(() => request.GetData<int>(1));
+        Assert.Throws<ArgumentException>(() => request.GetData<int>(new int[1]));
+        Assert.Throws<ArgumentException>(() => request.GetData<byte>(new byte[7]));
+    }
+
+    [Fact]
+    public void Cloth3D_RejectsInvalidManagedInputsBeforeNativeCall()
+    {
+        var cloth = new Cloth3D(TestEntity(124));
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => cloth.StretchStiffness = -0.01f);
+        Assert.Throws<ArgumentOutOfRangeException>(() => cloth.BendStiffness = float.NaN);
+        Assert.Throws<ArgumentOutOfRangeException>(() => cloth.Damping = 1.01f);
+        Assert.Throws<ArgumentOutOfRangeException>(() => cloth.Friction = float.PositiveInfinity);
+        Assert.Throws<ArgumentOutOfRangeException>(() => cloth.SelfCollisionDistance = -0.01f);
+        Assert.Throws<ArgumentOutOfRangeException>(() => cloth.WorldCollisionDistance = float.NaN);
+        Assert.Throws<ArgumentOutOfRangeException>(() => cloth.SolverFrequency = 0);
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => cloth.ExternalAcceleration = new Vector3(0f, float.NaN, 0f));
+        Assert.Throws<ArgumentNullException>(() => cloth.SetCoefficients(null!));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => new ClothSkinningCoefficient(-0.01f, 0f));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => cloth.SetCoefficients(new[] { new ClothSkinningCoefficient { MaxDistance = 0f, CollisionSphereDistance = float.NaN } }));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => cloth.AddCapsuleCollider(Vector3.Zero, new Vector3(float.PositiveInfinity, 0f, 0f), 1f));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => cloth.AddSphereCollider(Vector3.Zero, 0f));
+
+        Assert.Equal(1.0f, cloth.StretchStiffness);
+        Assert.Equal(10u, cloth.SolverFrequency);
     }
 
     [Fact]

@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using System.Numerics;
 using System.Runtime.CompilerServices;
-using System.Text;
 
 namespace Acacia.Engine;
 
@@ -20,7 +19,7 @@ public static class Debug
         [CallerFilePath] string file = "",
         [CallerLineNumber] int line = 0)
     {
-        LogInternal(0, message?.ToString() ?? "null", category, file, (uint)line, 0);
+        LogInternal(0, message?.ToString() ?? "null", category, file, RequireNonNegativeLine(line), 0);
     }
 
     /// <summary>
@@ -33,7 +32,7 @@ public static class Debug
         [CallerFilePath] string file = "",
         [CallerLineNumber] int line = 0)
     {
-        LogInternal(1, message?.ToString() ?? "null", category, file, (uint)line, 0);
+        LogInternal(1, message?.ToString() ?? "null", category, file, RequireNonNegativeLine(line), 0);
     }
 
     /// <summary>
@@ -46,7 +45,7 @@ public static class Debug
         [CallerFilePath] string file = "",
         [CallerLineNumber] int line = 0)
     {
-        LogInternal(2, message?.ToString() ?? "null", category, file, (uint)line, 0);
+        LogInternal(2, message?.ToString() ?? "null", category, file, RequireNonNegativeLine(line), 0);
     }
 
     /// <summary>
@@ -60,7 +59,7 @@ public static class Debug
     {
         if (!condition)
         {
-            LogInternal(4, message, "Assert", file, (uint)line, 0);
+            LogInternal(4, message ?? "null", "Assert", file, RequireNonNegativeLine(line), 0);
         }
     }
 
@@ -79,6 +78,10 @@ public static class Debug
         byte level, string message, string category,
         string file, uint line, ulong contextEntity)
     {
+        RuntimeReferenceGuards.RequireName(category, nameof(category));
+        message ??= string.Empty;
+        file ??= string.Empty;
+
         if (!_nativeAvailable)
         {
             Console.Error.WriteLine($"[{category}] {message}");
@@ -87,9 +90,9 @@ public static class Debug
 
         try
         {
-            byte[] msgBytes = Encoding.UTF8.GetBytes(message);
-            byte[] catBytes = Encoding.UTF8.GetBytes(category);
-            byte[] fileBytes = Encoding.UTF8.GetBytes(file);
+            byte[] msgBytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(message);
+            byte[] catBytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(category);
+            byte[] fileBytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(file);
             fixed (byte* msgPtr = msgBytes)
             fixed (byte* catPtr = catBytes)
             fixed (byte* filePtr = fileBytes)
@@ -110,11 +113,22 @@ public static class Debug
         }
     }
 
+    private static uint RequireNonNegativeLine(int line)
+    {
+        if (line < 0)
+            throw new ArgumentOutOfRangeException(nameof(line), line, $"{nameof(line)} must be non-negative.");
+        return (uint)line;
+    }
+
     /// <summary>
     /// Draw a colored debug line for the specified duration.
     /// </summary>
     public static void DrawLine(Vector3 from, Vector3 to, Color color, float duration = 0f)
     {
+        RuntimeReferenceGuards.RequireFinite(from, nameof(from));
+        RuntimeReferenceGuards.RequireFinite(to, nameof(to));
+        RuntimeReferenceGuards.RequireFiniteUnitColor(new Vector4(color.R, color.G, color.B, color.A), nameof(color));
+        duration = RuntimeReferenceGuards.RequireNonNegative(duration, nameof(duration));
         var ffiFrom = new Vec3 { X = from.X, Y = from.Y, Z = from.Z };
         var ffiTo = new Vec3 { X = to.X, Y = to.Y, Z = to.Z };
         var ffiColor = new FfiColor { R = color.R, G = color.G, B = color.B, A = color.A };

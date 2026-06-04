@@ -10,20 +10,33 @@ var xmlPath = "";
 var outputPath = "";
 var apiDir = "";
 
-for (int i = 0; i < args.Length - 1; i++)
+try
 {
-    switch (args[i])
+    for (int i = 0; i < args.Length; i++)
     {
-        case "--dll": dllPath = args[++i]; break;
-        case "--xml": xmlPath = args[++i]; break;
-        case "--output": outputPath = args[++i]; break;
-        case "--api-dir": apiDir = args[++i]; break;
+        switch (args[i])
+        {
+            case "--dll": dllPath = RequireOptionValue(args, ref i, "--dll"); break;
+            case "--xml": xmlPath = RequireOptionValue(args, ref i, "--xml"); break;
+            case "--output": outputPath = RequireOptionValue(args, ref i, "--output"); break;
+            case "--api-dir": apiDir = RequireOptionValue(args, ref i, "--api-dir"); break;
+            default:
+                Console.Error.WriteLine($"Unknown argument: {args[i]}");
+                PrintUsage();
+                return 1;
+        }
     }
+}
+catch (ArgumentException ex)
+{
+    Console.Error.WriteLine(ex.Message);
+    PrintUsage();
+    return 1;
 }
 
 if (string.IsNullOrEmpty(dllPath) || string.IsNullOrEmpty(xmlPath) || string.IsNullOrEmpty(outputPath))
 {
-    Console.Error.WriteLine("Usage: docextract --dll <path> --xml <path> --output <path> [--api-dir <path>]");
+    PrintUsage();
     return 1;
 }
 
@@ -81,6 +94,21 @@ if (!string.IsNullOrEmpty(apiDir))
 return 0;
 
 // --- Extraction ---
+
+static string RequireOptionValue(string[] args, ref int index, string option)
+{
+    if (index + 1 >= args.Length)
+        throw new ArgumentException($"{option} requires a value.");
+    var value = args[++index];
+    if (string.IsNullOrWhiteSpace(value) || value.StartsWith("--", StringComparison.Ordinal))
+        throw new ArgumentException($"{option} requires a non-empty value.");
+    return value;
+}
+
+static void PrintUsage()
+{
+    Console.Error.WriteLine("Usage: docextract --dll <path> --xml <path> --output <path> [--api-dir <path>]");
+}
 
 TypeInfo ExtractType(Type type, Dictionary<string, DocEntry> docs)
 {

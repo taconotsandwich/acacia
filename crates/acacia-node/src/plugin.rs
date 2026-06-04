@@ -319,8 +319,7 @@ fn loaded_node_system(world: &mut World) {
             let toml_str = crate::load::read_node_file(std::path::Path::new(&node_path))?;
 
             // Parse header to get node_id for duplicate check.
-            let header: crate::file::NodeFile = toml::from_str(&toml_str)?;
-            let node_id = header.header.id;
+            let node_id = crate::load::parse_node_file(&toml_str)?.header.id;
 
             if manager.is_loaded(node_id) {
                 return Err(NodeError::DuplicateNodeId(node_id));
@@ -499,7 +498,7 @@ fn collect_asset_refs_from_value(
 
 fn node_dependency_group(world: &mut World, node_path: &str) -> Result<GroupHandle, NodeError> {
     let toml_str = crate::load::read_node_file(std::path::Path::new(node_path))?;
-    let node_file: NodeFile = toml::from_str(&toml_str)?;
+    let node_file = crate::load::parse_node_file(&toml_str)?;
     let asset_refs = {
         let registry = world.resource::<NodeComponentRegistry>();
         collect_node_asset_refs(registry, &node_file)?
@@ -567,8 +566,7 @@ fn load_node_file_from_console(world: &mut World, node_path: &str) -> Result<Str
     ensure_node_runtime(world);
 
     let toml_str = crate::load::read_node_file(std::path::Path::new(node_path))?;
-    let header: NodeFile = toml::from_str(&toml_str)?;
-    let node_id = header.header.id;
+    let node_id = crate::load::parse_node_file(&toml_str)?.header.id;
 
     if world.resource::<LoadedNodeRegistry>().is_loaded(node_id) {
         return Err(NodeError::DuplicateNodeId(node_id));

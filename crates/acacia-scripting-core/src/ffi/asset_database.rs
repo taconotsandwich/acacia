@@ -229,10 +229,9 @@ pub unsafe extern "C" fn acacia_asset_db_find(
     filter_len: i32,
     out_len: *mut i32,
 ) -> *mut u8 {
-    let filter = if filter_ptr.is_null() || filter_len <= 0 {
-        ""
-    } else {
-        std::str::from_utf8_unchecked(std::slice::from_raw_parts(filter_ptr, filter_len as usize))
+    let filter = match unsafe { read_optional_str(filter_ptr, filter_len, "filter") } {
+        Ok(value) => value,
+        Err(_) => return null_result(out_len),
     };
 
     let state = STATE.lock().unwrap_or_else(|e| e.into_inner());
@@ -265,7 +264,10 @@ pub unsafe extern "C" fn acacia_asset_db_id_to_path(
     id_len: i32,
     out_len: *mut i32,
 ) -> *mut u8 {
-    let id = unsafe_str(id_ptr, id_len);
+    let id = match unsafe { read_required_str(id_ptr, id_len, "asset id") } {
+        Ok(value) => value,
+        Err(_) => return null_result(out_len),
+    };
     let state = STATE.lock().unwrap_or_else(|e| e.into_inner());
 
     match state.entry_by_id(id) {
@@ -290,7 +292,10 @@ pub unsafe extern "C" fn acacia_asset_db_path_to_id(
     path_len: i32,
     out_len: *mut i32,
 ) -> *mut u8 {
-    let path = unsafe_str(path_ptr, path_len);
+    let path = match unsafe { read_optional_str(path_ptr, path_len, "asset path") } {
+        Ok(value) => value,
+        Err(_) => return null_result(out_len),
+    };
     let state = STATE.lock().unwrap_or_else(|e| e.into_inner());
     let Some(path) = normalize_asset_db_path(path) else {
         if !out_len.is_null() {
@@ -328,7 +333,10 @@ pub unsafe extern "C" fn acacia_asset_db_free(ptr: *mut u8, len: i32) {
 /// `path_ptr` must point to valid UTF-8 of length `path_len`.
 #[no_mangle]
 pub unsafe extern "C" fn acacia_asset_db_delete(path_ptr: *const u8, path_len: i32) -> StatusCode {
-    let path = unsafe_str(path_ptr, path_len);
+    let path = match unsafe { read_optional_str(path_ptr, path_len, "asset path") } {
+        Ok(value) => value,
+        Err(status) => return status,
+    };
     match resolve_asset_path(path) {
         Some(full_path) => {
             let result = if full_path.is_dir() {
@@ -346,7 +354,7 @@ pub unsafe extern "C" fn acacia_asset_db_delete(path_ptr: *const u8, path_len: i
         }
         None => {
             set_last_error("invalid asset path");
-            StatusCode::InternalError
+            StatusCode::InvalidArgument
         }
     }
 }
@@ -362,15 +370,23 @@ pub unsafe extern "C" fn acacia_asset_db_rename(
     new_name_ptr: *const u8,
     new_name_len: i32,
 ) -> StatusCode {
-    let old_path = unsafe_str(old_path_ptr, old_path_len);
-    let new_name = unsafe_str(new_name_ptr, new_name_len);
+    let old_path = match unsafe { read_required_str(old_path_ptr, old_path_len, "old asset path") }
+    {
+        Ok(value) => value,
+        Err(status) => return status,
+    };
+    let new_name = match unsafe { read_required_str(new_name_ptr, new_name_len, "new asset name") }
+    {
+        Ok(value) => value,
+        Err(status) => return status,
+    };
 
     match resolve_asset_path(old_path) {
         Some(full_old) => {
             if let Some(parent) = full_old.parent() {
                 let Some(new_name) = normalize_asset_file_name(new_name) else {
                     set_last_error("invalid new asset name");
-                    return StatusCode::InternalError;
+                    return StatusCode::InvalidArgument;
                 };
                 let full_new = parent.join(new_name);
                 // Verify new path is still under assets
@@ -378,7 +394,7 @@ pub unsafe extern "C" fn acacia_asset_db_rename(
                 if let Some(base) = &state.project_assets_path {
                     if !full_new.starts_with(base) {
                         set_last_error("new name escapes asset directory");
-                        return StatusCode::InternalError;
+                        return StatusCode::InvalidArgument;
                     }
                 }
                 drop(state);
@@ -391,12 +407,12 @@ pub unsafe extern "C" fn acacia_asset_db_rename(
                 }
             } else {
                 set_last_error("invalid path: no parent directory");
-                StatusCode::InternalError
+                StatusCode::InvalidArgument
             }
         }
         None => {
             set_last_error("invalid asset path");
-            StatusCode::InternalError
+            StatusCode::InvalidArgument
         }
     }
 }
@@ -412,21 +428,29 @@ pub unsafe extern "C" fn acacia_asset_db_move(
     new_path_ptr: *const u8,
     new_path_len: i32,
 ) -> StatusCode {
-    let old_path = unsafe_str(old_path_ptr, old_path_len);
-    let new_path = unsafe_str(new_path_ptr, new_path_len);
+    let old_path = match unsafe { read_required_str(old_path_ptr, old_path_len, "old asset path") }
+    {
+        Ok(value) => value,
+        Err(status) => return status,
+    };
+    let new_path = match unsafe { read_required_str(new_path_ptr, new_path_len, "new asset path") }
+    {
+        Ok(value) => value,
+        Err(status) => return status,
+    };
 
     let full_old = match resolve_asset_path(old_path) {
         Some(p) => p,
         None => {
             set_last_error("invalid source path");
-            return StatusCode::InternalError;
+            return StatusCode::InvalidArgument;
         }
     };
     let full_new = match resolve_asset_path(new_path) {
         Some(p) => p,
         None => {
             set_last_error("invalid destination path");
-            return StatusCode::InternalError;
+            return StatusCode::InvalidArgument;
         }
     };
 
@@ -450,7 +474,10 @@ pub unsafe extern "C" fn acacia_asset_db_move(
 /// `path_ptr` must point to valid UTF-8 of length `path_len`.
 #[no_mangle]
 pub unsafe extern "C" fn acacia_asset_db_import(path_ptr: *const u8, path_len: i32) -> StatusCode {
-    let path = unsafe_str(path_ptr, path_len);
+    let path = match unsafe { read_optional_str(path_ptr, path_len, "asset path") } {
+        Ok(value) => value,
+        Err(status) => return status,
+    };
     match resolve_asset_path(path) {
         Some(full_path) => match std::fs::File::options().write(true).open(&full_path) {
             Ok(f) => {
@@ -470,7 +497,7 @@ pub unsafe extern "C" fn acacia_asset_db_import(path_ptr: *const u8, path_len: i
         },
         None => {
             set_last_error("invalid asset path");
-            StatusCode::InternalError
+            StatusCode::InvalidArgument
         }
     }
 }
@@ -488,7 +515,10 @@ pub extern "C" fn acacia_asset_db_refresh() -> StatusCode {
 /// `path_ptr` must point to valid UTF-8 of length `path_len`.
 #[no_mangle]
 pub unsafe extern "C" fn acacia_asset_db_is_folder(path_ptr: *const u8, path_len: i32) -> u8 {
-    let path = unsafe_str(path_ptr, path_len);
+    let path = match unsafe { read_optional_str(path_ptr, path_len, "asset path") } {
+        Ok(value) => value,
+        Err(_) => return 0,
+    };
     match resolve_asset_path(path) {
         Some(full_path) if full_path.is_dir() => 1,
         Some(_) | None => 0,
@@ -505,7 +535,10 @@ pub unsafe extern "C" fn acacia_asset_db_create_folder(
     path_ptr: *const u8,
     path_len: i32,
 ) -> StatusCode {
-    let path = unsafe_str(path_ptr, path_len);
+    let path = match unsafe { read_required_str(path_ptr, path_len, "asset path") } {
+        Ok(value) => value,
+        Err(status) => return status,
+    };
     match resolve_asset_path(path) {
         Some(full_path) => match std::fs::create_dir_all(&full_path) {
             Ok(()) => StatusCode::Ok,
@@ -516,7 +549,7 @@ pub unsafe extern "C" fn acacia_asset_db_create_folder(
         },
         None => {
             set_last_error("invalid asset path");
-            StatusCode::InternalError
+            StatusCode::InvalidArgument
         }
     }
 }
@@ -528,7 +561,10 @@ pub unsafe extern "C" fn acacia_asset_db_create_folder(
 /// `path_ptr` must point to valid UTF-8 of length `path_len`.
 #[no_mangle]
 pub unsafe extern "C" fn acacia_asset_db_trash(path_ptr: *const u8, path_len: i32) -> StatusCode {
-    let path = unsafe_str(path_ptr, path_len);
+    let path = match unsafe { read_required_str(path_ptr, path_len, "asset path") } {
+        Ok(value) => value,
+        Err(status) => return status,
+    };
     match resolve_asset_path(path) {
         Some(full_path) => {
             let result = if full_path.is_dir() {
@@ -546,7 +582,7 @@ pub unsafe extern "C" fn acacia_asset_db_trash(path_ptr: *const u8, path_len: i3
         }
         None => {
             set_last_error("invalid asset path");
-            StatusCode::InternalError
+            StatusCode::InvalidArgument
         }
     }
 }
@@ -562,21 +598,27 @@ pub unsafe extern "C" fn acacia_asset_db_copy(
     dst_ptr: *const u8,
     dst_len: i32,
 ) -> StatusCode {
-    let src_path = unsafe_str(src_ptr, src_len);
-    let dst_path = unsafe_str(dst_ptr, dst_len);
+    let src_path = match unsafe { read_required_str(src_ptr, src_len, "source asset path") } {
+        Ok(value) => value,
+        Err(status) => return status,
+    };
+    let dst_path = match unsafe { read_required_str(dst_ptr, dst_len, "destination asset path") } {
+        Ok(value) => value,
+        Err(status) => return status,
+    };
 
     let full_src = match resolve_asset_path(src_path) {
         Some(p) => p,
         None => {
             set_last_error("invalid source path");
-            return StatusCode::InternalError;
+            return StatusCode::InvalidArgument;
         }
     };
     let full_dst = match resolve_asset_path(dst_path) {
         Some(p) => p,
         None => {
             set_last_error("invalid destination path");
-            return StatusCode::InternalError;
+            return StatusCode::InvalidArgument;
         }
     };
 
@@ -606,7 +648,10 @@ pub unsafe extern "C" fn acacia_asset_db_get_type(
     path_len: i32,
     out_len: *mut i32,
 ) -> *mut u8 {
-    let path = unsafe_str(path_ptr, path_len);
+    let path = match unsafe { read_required_str(path_ptr, path_len, "asset path") } {
+        Ok(value) => value,
+        Err(_) => return null_result(out_len),
+    };
     let ext = std::path::Path::new(path)
         .extension()
         .and_then(|e| e.to_str())
@@ -640,8 +685,14 @@ pub unsafe extern "C" fn acacia_asset_db_find_in_folders(
     filter_len: i32,
     out_len_ptr: *mut i32,
 ) -> *mut u8 {
-    let folder = unsafe_str(folder_ptr, folder_len);
-    let filter = unsafe_str(filter_ptr, filter_len);
+    let folder = match unsafe { read_optional_str(folder_ptr, folder_len, "asset folder") } {
+        Ok(value) => value,
+        Err(_) => return null_result(out_len_ptr),
+    };
+    let filter = match unsafe { read_optional_str(filter_ptr, filter_len, "asset filter") } {
+        Ok(value) => value,
+        Err(_) => return null_result(out_len_ptr),
+    };
 
     let full_folder = match resolve_asset_path(folder) {
         Some(p) => p,
@@ -713,22 +764,34 @@ pub unsafe extern "C" fn acacia_asset_db_find_filtered(
     folders_len: i32,
     out_len: *mut i32,
 ) -> *mut u8 {
-    let filter = unsafe_str(filter_ptr, filter_len);
-    let folders_json = unsafe_str(folders_ptr, folders_len);
+    let filter = match unsafe { read_optional_str(filter_ptr, filter_len, "asset filter") } {
+        Ok(value) => value,
+        Err(_) => return null_result(out_len),
+    };
+    let folders_json = match unsafe { read_required_str(folders_ptr, folders_len, "asset folders") }
+    {
+        Ok(value) => value,
+        Err(_) => return null_result(out_len),
+    };
 
     // Parse folder prefixes from JSON array
-    let folders: Vec<String> = serde_json::from_str::<Vec<String>>(folders_json)
-        .unwrap_or_default()
-        .into_iter()
-        .filter_map(|folder| normalize_asset_db_path(&folder))
-        .map(|folder| {
-            if folder.is_empty() || folder.ends_with('/') {
-                folder
-            } else {
-                format!("{folder}/")
-            }
-        })
-        .collect();
+    let folders: Vec<String> = match serde_json::from_str::<Vec<String>>(folders_json) {
+        Ok(value) => value,
+        Err(error) => {
+            set_last_error(&format!("invalid folders JSON: {error}"));
+            return null_result(out_len);
+        }
+    }
+    .into_iter()
+    .filter_map(|folder| normalize_asset_db_path(&folder))
+    .map(|folder| {
+        if folder.is_empty() || folder.ends_with('/') {
+            folder
+        } else {
+            format!("{folder}/")
+        }
+    })
+    .collect();
 
     let state = STATE.lock().unwrap_or_else(|e| e.into_inner());
     let matches: Vec<&str> = state
@@ -759,7 +822,10 @@ pub unsafe extern "C" fn acacia_asset_db_get_dependencies(
     path_len: i32,
     out_len: *mut i32,
 ) -> *mut u8 {
-    let path = unsafe_str(path_ptr, path_len);
+    let path = match unsafe { read_required_str(path_ptr, path_len, "asset path") } {
+        Ok(value) => value,
+        Err(_) => return null_result(out_len),
+    };
     let json = dependency_paths_for(path, false);
     alloc_result(&json, out_len)
 }
@@ -777,7 +843,10 @@ pub unsafe extern "C" fn acacia_asset_db_get_dependents(
     path_len: i32,
     out_len: *mut i32,
 ) -> *mut u8 {
-    let path = unsafe_str(path_ptr, path_len);
+    let path = match unsafe { read_required_str(path_ptr, path_len, "asset path") } {
+        Ok(value) => value,
+        Err(_) => return null_result(out_len),
+    };
     let json = dependency_paths_for(path, true);
     alloc_result(&json, out_len)
 }
@@ -794,7 +863,10 @@ pub unsafe extern "C" fn acacia_asset_db_get_labels(
     path_len: i32,
     out_len: *mut i32,
 ) -> *mut u8 {
-    let path = unsafe_str(path_ptr, path_len);
+    let path = match unsafe { read_required_str(path_ptr, path_len, "asset path") } {
+        Ok(value) => value,
+        Err(_) => return null_result(out_len),
+    };
     let path = normalize_asset_db_path(path).unwrap_or_default();
     let guard = LABELS.lock().unwrap_or_else(|e| e.into_inner());
     let labels = guard
@@ -819,20 +891,31 @@ pub unsafe extern "C" fn acacia_asset_db_set_labels(
     labels_ptr: *const u8,
     labels_len: i32,
 ) -> StatusCode {
-    let path = unsafe_str(path_ptr, path_len);
-    let labels_json = unsafe_str(labels_ptr, labels_len);
+    let path = match unsafe { read_required_str(path_ptr, path_len, "asset path") } {
+        Ok(value) => value,
+        Err(status) => return status,
+    };
+    let labels_json = match unsafe { read_required_str(labels_ptr, labels_len, "asset labels") } {
+        Ok(value) => value,
+        Err(status) => return status,
+    };
     let Some(path) = normalize_asset_db_path(path) else {
         set_last_error("invalid asset path");
-        return StatusCode::InternalError;
+        return StatusCode::InvalidArgument;
     };
 
-    let labels: Vec<String> = match serde_json::from_str(labels_json) {
+    let mut labels: Vec<String> = match serde_json::from_str(labels_json) {
         Ok(v) => v,
         Err(e) => {
             set_last_error(&format!("invalid labels JSON: {e}"));
             return StatusCode::InternalError;
         }
     };
+    if labels.iter().any(|label| label.trim().is_empty()) {
+        set_last_error("labels cannot contain empty entries");
+        return StatusCode::InvalidArgument;
+    }
+    normalize_strings(&mut labels);
 
     let mut guard = LABELS.lock().unwrap_or_else(|e| e.into_inner());
     let map = guard.get_or_insert_with(HashMap::new);
@@ -857,13 +940,27 @@ pub extern "C" fn acacia_asset_db_start_batch() -> StatusCode {
 /// automatically triggered.
 #[no_mangle]
 pub extern "C" fn acacia_asset_db_stop_batch() -> StatusCode {
-    let prev = BATCH_DEPTH.fetch_sub(1, Ordering::AcqRel);
-    if prev <= 1 {
-        // Clamp to 0 in case of mismatched calls.
-        BATCH_DEPTH.store(0, Ordering::Release);
-        REFRESH_REQUESTED.store(true, Ordering::Release);
+    let mut current = BATCH_DEPTH.load(Ordering::Acquire);
+    loop {
+        if current <= 0 {
+            set_last_error("asset database batch depth is already zero");
+            return StatusCode::InvalidArgument;
+        }
+        match BATCH_DEPTH.compare_exchange(
+            current,
+            current - 1,
+            Ordering::AcqRel,
+            Ordering::Acquire,
+        ) {
+            Ok(_) => {
+                if current == 1 {
+                    REFRESH_REQUESTED.store(true, Ordering::Release);
+                }
+                return StatusCode::Ok;
+            }
+            Err(next) => current = next,
+        }
     }
-    StatusCode::Ok
 }
 
 /// Get subdirectory paths under the given project-relative folder. Returns a
@@ -879,7 +976,10 @@ pub unsafe extern "C" fn acacia_asset_db_get_sub_folders(
     path_len: i32,
     out_len: *mut i32,
 ) -> *mut u8 {
-    let path = unsafe_str(path_ptr, path_len);
+    let path = match unsafe { read_optional_str(path_ptr, path_len, "asset path") } {
+        Ok(value) => value,
+        Err(_) => return null_result(out_len),
+    };
     let (full_path, base) = match resolve_asset_path_with_base(path) {
         Some(v) => v,
         None => return alloc_result("[]", out_len),
@@ -918,7 +1018,10 @@ pub unsafe extern "C" fn acacia_asset_db_list_directory(
     path_len: i32,
     out_len: *mut i32,
 ) -> *mut u8 {
-    let path = unsafe_str(path_ptr, path_len);
+    let path = match unsafe { read_optional_str(path_ptr, path_len, "asset path") } {
+        Ok(value) => value,
+        Err(_) => return null_result(out_len),
+    };
     let (full_path, base) = match resolve_asset_path_with_base(path) {
         Some(v) => v,
         None => return alloc_result("[]", out_len),
@@ -946,11 +1049,44 @@ pub unsafe extern "C" fn acacia_asset_db_list_directory(
 // Helpers
 // ---------------------------------------------------------------------------
 
-unsafe fn unsafe_str<'a>(ptr: *const u8, len: i32) -> &'a str {
-    if ptr.is_null() || len <= 0 {
-        return "";
+unsafe fn read_optional_str<'a>(
+    ptr: *const u8,
+    len: i32,
+    field: &str,
+) -> Result<&'a str, StatusCode> {
+    if len < 0 || (ptr.is_null() && len > 0) {
+        set_last_error(&format!("invalid {field} pointer or length"));
+        return Err(StatusCode::InvalidArgument);
     }
-    std::str::from_utf8_unchecked(std::slice::from_raw_parts(ptr, len as usize))
+    if ptr.is_null() || len == 0 {
+        return Ok("");
+    }
+    std::str::from_utf8(std::slice::from_raw_parts(ptr, len as usize)).map_err(|_| {
+        set_last_error(&format!("{field} is not valid UTF-8"));
+        StatusCode::InvalidArgument
+    })
+}
+
+unsafe fn read_required_str<'a>(
+    ptr: *const u8,
+    len: i32,
+    field: &str,
+) -> Result<&'a str, StatusCode> {
+    let value = unsafe { read_optional_str(ptr, len, field) }?;
+    if value.trim().is_empty() {
+        set_last_error(&format!("{field} cannot be empty"));
+        return Err(StatusCode::InvalidArgument);
+    }
+    Ok(value)
+}
+
+fn null_result(out_len: *mut i32) -> *mut u8 {
+    if !out_len.is_null() {
+        unsafe {
+            *out_len = 0;
+        }
+    }
+    std::ptr::null_mut()
 }
 
 unsafe fn alloc_result(s: &str, out_len: *mut i32) -> *mut u8 {
@@ -1269,10 +1405,24 @@ mod tests {
 
         let path = "../../../etc/passwd";
         let status = unsafe { acacia_asset_db_delete(path.as_ptr(), path.len() as i32) };
-        assert_eq!(status, StatusCode::InternalError);
+        assert_eq!(status, StatusCode::InvalidArgument);
 
         let _ = std::fs::remove_dir_all(&dir);
         update_asset_database(vec![]);
+    }
+
+    #[test]
+    fn invalid_utf8_asset_database_inputs_are_rejected() {
+        let _guard = TEST_LOCK.lock().unwrap();
+        let invalid = [0xffu8];
+        let mut len: i32 = 123;
+
+        let ptr = unsafe { acacia_asset_db_find(invalid.as_ptr(), invalid.len() as i32, &mut len) };
+        assert!(ptr.is_null());
+        assert_eq!(len, 0);
+
+        let status = unsafe { acacia_asset_db_delete(invalid.as_ptr(), invalid.len() as i32) };
+        assert_eq!(status, StatusCode::InvalidArgument);
     }
 
     #[test]
@@ -1332,6 +1482,29 @@ mod tests {
         assert!(!json.contains("\"id2\""));
         assert!(!json.contains("\"id3\""));
 
+        update_asset_database(vec![]);
+    }
+
+    #[test]
+    fn find_filtered_invalid_folders_json_returns_null() {
+        let _guard = TEST_LOCK.lock().unwrap();
+        update_asset_database(vec![("id1".into(), "textures/ground.png".into())]);
+
+        let filter = "";
+        let folders = "not json";
+        let mut len: i32 = 123;
+        let ptr = unsafe {
+            acacia_asset_db_find_filtered(
+                filter.as_ptr(),
+                filter.len() as i32,
+                folders.as_ptr(),
+                folders.len() as i32,
+                &mut len,
+            )
+        };
+
+        assert!(ptr.is_null());
+        assert_eq!(len, 0);
         update_asset_database(vec![]);
     }
 
@@ -1473,6 +1646,24 @@ dependencies = []
     }
 
     #[test]
+    fn set_labels_rejects_empty_label_entries() {
+        let _guard = TEST_LOCK.lock().unwrap();
+        let path = "textures/ground.png";
+        let labels = r#"["environment"," "]"#;
+
+        let status = unsafe {
+            acacia_asset_db_set_labels(
+                path.as_ptr(),
+                path.len() as i32,
+                labels.as_ptr(),
+                labels.len() as i32,
+            )
+        };
+
+        assert_eq!(status, StatusCode::InvalidArgument);
+    }
+
+    #[test]
     fn batch_editing_depth() {
         let _guard = TEST_LOCK.lock().unwrap();
         BATCH_DEPTH.store(0, Ordering::SeqCst);
@@ -1495,6 +1686,10 @@ dependencies = []
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(BATCH_DEPTH.load(Ordering::SeqCst), 0);
         assert!(REFRESH_REQUESTED.load(Ordering::SeqCst));
+
+        let status = acacia_asset_db_stop_batch();
+        assert_eq!(status, StatusCode::InvalidArgument);
+        assert_eq!(BATCH_DEPTH.load(Ordering::SeqCst), 0);
 
         BATCH_DEPTH.store(0, Ordering::SeqCst);
         REFRESH_REQUESTED.store(false, Ordering::SeqCst);

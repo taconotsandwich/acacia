@@ -42,9 +42,13 @@ public sealed class AssetHandle<T> : IDisposable where T : Asset
         get
         {
             EnsureNotDisposed();
-            return _state?.Invoke() ?? (Handle == 0
-                ? AssetState.Missing
-                : (AssetState)(byte)NativeMethods.acacia_handle_state(Handle));
+            return _state is { } state
+                ? AssetRuntimeGuards.RequireState(state(), "asset state")
+                : Handle == 0
+                    ? AssetState.Missing
+                    : AssetRuntimeGuards.RequireState(
+                        NativeMethods.acacia_handle_state(Handle),
+                        "native asset handle state");
         }
     }
 
@@ -53,7 +57,9 @@ public sealed class AssetHandle<T> : IDisposable where T : Asset
         get
         {
             EnsureNotDisposed();
-            return _progress?.Invoke() ?? (Handle == 0 ? 0f : NativeMethods.acacia_handle_progress(Handle));
+            return AssetRuntimeGuards.RequireProgress(
+                _progress?.Invoke() ?? (Handle == 0 ? 0f : NativeMethods.acacia_handle_progress(Handle)),
+                "asset load progress");
         }
     }
 
@@ -130,15 +136,17 @@ public sealed class AssetHandle<T> : IDisposable where T : Asset
             return null;
 
         int len = NativeMethods.acacia_handle_error(handle, IntPtr.Zero, 0);
-        if (len <= 0)
+        if (len == 0)
             return null;
+        if (len < 0)
+            throw new InvalidOperationException(NativeErrors.Describe("Asset error read failed."));
 
         byte[] bytes = new byte[len];
         fixed (byte* ptr = bytes)
         {
             int required = NativeMethods.acacia_handle_error(handle, (IntPtr)ptr, bytes.Length);
-            if (required <= 0)
-                return null;
+            if (required != bytes.Length)
+                throw new InvalidOperationException(NativeErrors.Describe("Asset error buffer contract was violated."));
         }
 
         return RuntimeReferenceGuards.GetUtf8String(bytes);
@@ -163,6 +171,8 @@ internal sealed class AssetHandleState : IDisposable
 
     internal AssetHandleState(ulong handle, Func<ulong, StatusCode>? release = null)
     {
+        if (handle == 0)
+            throw new ArgumentException("Asset handle must not be zero.", nameof(handle));
         Handle = handle;
         _release = release ?? NativeMethods.acacia_handle_release;
     }
@@ -175,6 +185,45 @@ internal sealed class AssetHandleState : IDisposable
     {
         if (Interlocked.Exchange(ref _disposed, 1) == 0 && Handle != 0)
             _release(Handle);
+    }
+}
+
+internal static class AssetRuntimeGuards
+{
+    internal static AssetState RequireState(AssetState value, string name)
+    {
+        if (!Enum.IsDefined(typeof(AssetState), value))
+            throw new InvalidOperationException($"{name} returned unknown AssetState value {value}.");
+        return value;
+    }
+
+    internal static AssetState RequireState(byte value, string name)
+    {
+        var state = (AssetState)value;
+        if (!Enum.IsDefined(typeof(AssetState), state))
+            throw new InvalidOperationException($"{name} returned unknown AssetState value {value}.");
+        return state;
+    }
+
+    internal static float RequireProgress(float value, string name)
+    {
+        if (!float.IsFinite(value) || value < 0f || value > 1f)
+            throw new InvalidOperationException($"{name} must be finite and in [0, 1].");
+        return value;
+    }
+
+    internal static int RequireCount(int value, string name)
+    {
+        if (value < 0)
+            throw new InvalidOperationException($"{name} must be non-negative.");
+        return value;
+    }
+
+    internal static int RequireBool(int value, string name)
+    {
+        if (value is not (0 or 1))
+            throw new InvalidOperationException($"{name} must be 0 or 1.");
+        return value;
     }
 }
 

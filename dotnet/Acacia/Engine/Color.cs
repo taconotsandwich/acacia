@@ -15,10 +15,10 @@ public readonly struct Color : IEquatable<Color>
     /// <summary>Creates a color from RGBA float values.</summary>
     public Color(float r, float g, float b, float a = 1f)
     {
-        R = r;
-        G = g;
-        B = b;
-        A = a;
+        R = RuntimeReferenceGuards.RequireUnitInterval(r, nameof(r));
+        G = RuntimeReferenceGuards.RequireUnitInterval(g, nameof(g));
+        B = RuntimeReferenceGuards.RequireUnitInterval(b, nameof(b));
+        A = RuntimeReferenceGuards.RequireUnitInterval(a, nameof(a));
     }
 
     /// <summary>Solid white (1, 1, 1, 1).</summary>

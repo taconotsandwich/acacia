@@ -39,6 +39,31 @@ public class CollectionsKdTreeTests
         Assert.Throws<InvalidOperationException>(() => KdTree<Matrix4x4>.Build(ReadOnlySpan<(Vector3, Matrix4x4)>.Empty));
     }
 
+    [Fact]
+    public void Build_RejectsNonFinitePointsBeforeNativeCall()
+    {
+        var points = new (Vector3 Position, int Value)[]
+        {
+            (new Vector3(0f, float.NaN, 0f), 1),
+        };
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => KdTree<int>.Build(points));
+    }
+
+    [Fact]
+    public void Queries_RejectInvalidInputsBeforeNativeCall()
+    {
+        var tree = KdTree<int>.WrapBorrowed((IntPtr)123);
+        var results = new NearestResult<int>[1];
+
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => tree.Nearest(new Vector3(float.NaN, 0f, 0f)));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => tree.KNearest(Vector3.Zero, -1, results));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => tree.WithinRadius(Vector3.Zero, float.PositiveInfinity, Array.Empty<NearestResult<int>>()));
+    }
+
     /// <summary>End-to-end FFI round trip. Skipped when native symbols aren't hosted.</summary>
     [Fact]
     public void RoundTrip_BuildNearestKNearestDispose()

@@ -13,6 +13,11 @@ public struct Bounds : IEquatable<Bounds>
 
     public Bounds(Vector3 center, Vector3 size)
     {
+        RuntimeReferenceGuards.RequireFinite(center, nameof(center));
+        RuntimeReferenceGuards.RequireFinite(size, nameof(size));
+        if (size.X < 0f || size.Y < 0f || size.Z < 0f)
+            throw new ArgumentOutOfRangeException(nameof(size), size, "Bounds size components must be non-negative.");
+
         Center = center;
         Extents = size * 0.5f;
     }
@@ -29,6 +34,8 @@ public struct Bounds : IEquatable<Bounds>
     /// <summary>Returns true if the point is inside the bounding box.</summary>
     public bool Contains(Vector3 point)
     {
+        Validate(this, nameof(Bounds));
+        RuntimeReferenceGuards.RequireFinite(point, nameof(point));
         var min = Min;
         var max = Max;
         return point.X >= min.X && point.X <= max.X
@@ -39,6 +46,8 @@ public struct Bounds : IEquatable<Bounds>
     /// <summary>Returns true if this bounding box overlaps another.</summary>
     public bool Intersects(Bounds other)
     {
+        Validate(this, nameof(Bounds));
+        Validate(other, nameof(other));
         var aMin = Min; var aMax = Max;
         var bMin = other.Min; var bMax = other.Max;
         return aMin.X <= bMax.X && aMax.X >= bMin.X
@@ -49,6 +58,8 @@ public struct Bounds : IEquatable<Bounds>
     /// <summary>Grows the bounds to include the given point.</summary>
     public void Encapsulate(Vector3 point)
     {
+        Validate(this, nameof(Bounds));
+        RuntimeReferenceGuards.RequireFinite(point, nameof(point));
         var min = Vector3.Min(Min, point);
         var max = Vector3.Max(Max, point);
         Center = (min + max) * 0.5f;
@@ -58,12 +69,21 @@ public struct Bounds : IEquatable<Bounds>
     /// <summary>Grows the bounds to include another bounding box.</summary>
     public void Encapsulate(Bounds other)
     {
+        Validate(other, nameof(other));
         Encapsulate(other.Min);
         Encapsulate(other.Max);
     }
 
     /// <summary>Expands the bounds by the given amount in each direction.</summary>
-    public void Expand(float amount) => Extents += new Vector3(amount * 0.5f);
+    public void Expand(float amount)
+    {
+        Validate(this, nameof(Bounds));
+        RuntimeReferenceGuards.RequireFinite(amount, nameof(amount));
+        var next = Extents + new Vector3(amount * 0.5f);
+        if (next.X < 0f || next.Y < 0f || next.Z < 0f)
+            throw new ArgumentOutOfRangeException(nameof(amount), amount, "Bounds expansion cannot make extents negative.");
+        Extents = next;
+    }
 
     public bool Equals(Bounds other) => Center == other.Center && Extents == other.Extents;
     public override bool Equals(object? obj) => obj is Bounds b && Equals(b);
@@ -72,4 +92,12 @@ public struct Bounds : IEquatable<Bounds>
 
     public static bool operator ==(Bounds left, Bounds right) => left.Equals(right);
     public static bool operator !=(Bounds left, Bounds right) => !left.Equals(right);
+
+    private static void Validate(Bounds bounds, string name)
+    {
+        RuntimeReferenceGuards.RequireFinite(bounds.Center, $"{name}.{nameof(Center)}");
+        RuntimeReferenceGuards.RequireFinite(bounds.Extents, $"{name}.{nameof(Extents)}");
+        if (bounds.Extents.X < 0f || bounds.Extents.Y < 0f || bounds.Extents.Z < 0f)
+            throw new ArgumentOutOfRangeException(name, bounds, $"{name} extents must be non-negative.");
+    }
 }

@@ -79,6 +79,15 @@ public class RuntimeReferenceApiValidationTests
         Assert.Throws<ArgumentException>(() => node.IsInGroup(" "));
         Assert.Throws<ArgumentOutOfRangeException>(() => node.Reparent(null, (ReparentMode)99));
         Assert.Throws<ArgumentOutOfRangeException>(() => node.DestroyAfter(TimeSpan.FromMilliseconds(-1)));
+        Assert.Throws<InvalidEntityException>(() => node.Name);
+        Assert.Throws<InvalidEntityException>(() => node.Enabled);
+        Assert.Throws<InvalidEntityException>(() => node.EnabledInTree);
+        Assert.Throws<InvalidEntityException>(() => node.Layer);
+        Assert.Throws<InvalidEntityException>(() => node.Parent);
+        Assert.Throws<InvalidEntityException>(() => node.ChildCount);
+        Assert.Throws<ArgumentException>(() => World.Spawn(AssetRef<NodeAsset>.Empty));
+        Assert.Throws<ArgumentException>(() => World.SpawnAsync(AssetRef<NodeAsset>.Empty));
+        Assert.Throws<ArgumentException>(() => World.CreateNode(""));
         Assert.Throws<ArgumentException>(() => World.GetNode(default));
         Assert.Throws<ArgumentException>(() => World.GetNode(NodePath.Self));
         Assert.False(World.TryGetNode(NodeId.Empty, out _));
@@ -111,6 +120,23 @@ public class RuntimeReferenceApiValidationTests
             new NodePose(Vector3.Zero, default, Vector3.One));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             new NodePose(Vector3.Zero, Quaternion.Identity, new Vector3(1f, float.NaN, 1f)));
+    }
+
+    [Fact]
+    public void Bounds_RejectsInvalidGeometry()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new Bounds(new Vector3(float.NaN, 0f, 0f), Vector3.One));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new Bounds(Vector3.Zero, new Vector3(1f, -1f, 1f)));
+
+        var bounds = new Bounds(Vector3.Zero, Vector3.One);
+        Assert.Throws<ArgumentOutOfRangeException>(() => bounds.Contains(new Vector3(float.NaN, 0f, 0f)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => bounds.Expand(float.NaN));
+        Assert.Throws<ArgumentOutOfRangeException>(() => bounds.Expand(-2f));
+
+        bounds.Extents = new Vector3(float.NaN, 1f, 1f);
+        Assert.Throws<ArgumentOutOfRangeException>(() => bounds.Contains(Vector3.Zero));
     }
 
     [Fact]
