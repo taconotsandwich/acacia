@@ -20,9 +20,21 @@ public readonly record struct AudioBusId(uint Value)
 /// <summary>Runtime identifier for a playing audio voice.</summary>
 public readonly record struct AudioVoiceId(uint Value)
 {
-    public bool IsEmpty => Value == uint.MaxValue;
+    public bool IsEmpty => Value == 0;
 
-    public static AudioVoiceId Empty => new(uint.MaxValue);
+    public static AudioVoiceId Empty => default;
+
+    internal uint NativeValue
+    {
+        get
+        {
+            if (IsEmpty)
+                throw new InvalidOperationException("Audio voice handle is empty.");
+            return Value - 1u;
+        }
+    }
+
+    internal static AudioVoiceId FromNative(uint value) => new(checked(value + 1u));
 }
 
 /// <summary>Playback state for a runtime audio voice.</summary>
@@ -60,10 +72,14 @@ public readonly record struct AudioFade
 
     public static AudioFade Immediate => default;
 
-    public static AudioFade Linear(float seconds) => new()
+    public static AudioFade Linear(float seconds)
     {
-        Seconds = seconds,
-    };
+        AudioGuards.RequireFade(new AudioFade { Seconds = seconds }, nameof(seconds));
+        return new AudioFade
+        {
+            Seconds = seconds,
+        };
+    }
 }
 
 /// <summary>Spatial falloff settings for a sound.</summary>
@@ -83,9 +99,6 @@ public readonly record struct AudioAttenuation
         Mode = AudioAttenuationMode.InverseSquared,
     };
 
-    internal float EffectiveMinDistance => MinDistance > 0f ? MinDistance : 1f;
-
-    internal float EffectiveMaxDistance => MaxDistance > EffectiveMinDistance ? MaxDistance : 100f;
 }
 
 /// <summary>Per-play overrides for one audio playback request.</summary>
@@ -157,6 +170,8 @@ internal struct FfiAudioPlayOptions
 
     public static FfiAudioPlayOptions From(in AudioPlayOptions options)
     {
+        AudioGuards.RequirePlayOptions(options, nameof(options));
+
         var ffi = new FfiAudioPlayOptions();
         var flags = FfiAudioPlayOptionFlags.None;
 
@@ -210,9 +225,10 @@ internal struct FfiAudioPlayOptions
 
         if (options.Attenuation is { } attenuation)
         {
+            attenuation = AudioGuards.RequireAttenuation(attenuation, nameof(options));
             flags |= FfiAudioPlayOptionFlags.Attenuation;
-            ffi.AttenuationMinDistance = attenuation.EffectiveMinDistance;
-            ffi.AttenuationMaxDistance = attenuation.EffectiveMaxDistance;
+            ffi.AttenuationMinDistance = attenuation.MinDistance;
+            ffi.AttenuationMaxDistance = attenuation.MaxDistance;
             ffi.AttenuationMode = (byte)attenuation.Mode;
         }
 

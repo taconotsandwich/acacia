@@ -27,6 +27,7 @@ public sealed class AudioSource3D : Component3D
     /// <summary>Play this component's assigned sound and return a controllable voice.</summary>
     public AudioVoice Play(in AudioPlayOptions options = default)
     {
+        AudioGuards.RequirePlayOptions(options, nameof(options));
         var merged = ApplyDefaults(options);
         unsafe
         {
@@ -101,6 +102,7 @@ public sealed class AudioSource3D : Component3D
         get => ReadData().Volume;
         set
         {
+            AudioGuards.RequireNonNegative(value, nameof(value));
             FfiAudioSource data = ReadData();
             data.Volume = value;
             WriteData(in data);
@@ -113,6 +115,7 @@ public sealed class AudioSource3D : Component3D
         get => ReadData().Pitch;
         set
         {
+            AudioGuards.RequirePositive(value, nameof(value));
             FfiAudioSource data = ReadData();
             data.Pitch = value;
             WriteData(in data);
@@ -125,6 +128,7 @@ public sealed class AudioSource3D : Component3D
         get => ReadData().Pan;
         set
         {
+            AudioGuards.RequirePan(value, nameof(value));
             FfiAudioSource data = ReadData();
             data.Pan = value;
             WriteData(in data);
@@ -158,9 +162,10 @@ public sealed class AudioSource3D : Component3D
         }
         set
         {
+            value = AudioGuards.RequireAttenuation(value, nameof(value));
             FfiAudioSource data = ReadData();
-            data.MinDistance = value.EffectiveMinDistance;
-            data.MaxDistance = value.EffectiveMaxDistance;
+            data.MinDistance = value.MinDistance;
+            data.MaxDistance = value.MaxDistance;
             data.FalloffModel = (byte)value.Mode;
             WriteData(in data);
         }
@@ -195,11 +200,13 @@ public sealed class AudioSource3D : Component3D
         StatusCode status = NativeMethods.acacia_audio_source3d_get(Entity.Inner, (nint)(&data));
         if (status != StatusCode.Ok)
             throw new InvalidOperationException(NativeErrors.Describe("Audio source 3D read failed", status));
+        AudioGuards.RequireSourceData(data, nameof(AudioSource3D));
         return data;
     }
 
     private unsafe void WriteData(in FfiAudioSource data)
     {
+        AudioGuards.RequireSourceData(data, nameof(AudioSource3D));
         FfiAudioSource mutable = data;
         StatusCode status = NativeMethods.acacia_audio_source3d_set(Entity.Inner, (nint)(&mutable));
         if (status != StatusCode.Ok)

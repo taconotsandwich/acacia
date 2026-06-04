@@ -10,6 +10,7 @@ public static class Audio
     {
         ArgumentNullException.ThrowIfNull(sound);
         EnsureUsableAsset(sound);
+        AudioGuards.RequirePlayOptions(options, nameof(options));
 
         unsafe
         {
@@ -32,6 +33,8 @@ public static class Audio
     {
         ArgumentNullException.ThrowIfNull(sound);
         EnsureUsableAsset(sound);
+        AudioGuards.RequireFinite(position, nameof(position));
+        AudioGuards.RequirePlayOptions(options, nameof(options));
 
         unsafe
         {
@@ -56,6 +59,8 @@ public static class Audio
     {
         ArgumentNullException.ThrowIfNull(sound);
         EnsureUsableAsset(sound);
+        AudioGuards.RequireFinite(position, nameof(position));
+        AudioGuards.RequirePlayOptions(options, nameof(options));
 
         unsafe
         {
@@ -80,6 +85,7 @@ public static class Audio
     {
         ArgumentNullException.ThrowIfNull(sound);
         EnsureUsableAsset(sound);
+        AudioGuards.RequirePlayOptions(options, nameof(options));
         EntityGuards.EnsureAlive(target.Inner);
         EnsureAudioSource3D(target.Inner);
         return PlayOnSource3D(target.Inner, sound, options);
@@ -90,6 +96,7 @@ public static class Audio
     {
         ArgumentNullException.ThrowIfNull(sound);
         EnsureUsableAsset(sound);
+        AudioGuards.RequirePlayOptions(options, nameof(options));
         EntityGuards.EnsureAlive(target.Inner);
         EnsureAudioSource2D(target.Inner);
         return PlayOnSource2D(target.Inner, sound, options);
@@ -98,6 +105,9 @@ public static class Audio
     /// <summary>Create a runtime 3D audio source at the world origin.</summary>
     public static AudioSource3D Spawn3D(AudioAsset sound, in AudioSpawnOptions options = default)
     {
+        ArgumentNullException.ThrowIfNull(sound);
+        EnsureUsableAsset(sound);
+        AudioGuards.RequirePlayOptions(options.Playback, nameof(options));
         var source = CreateRuntimeSource3D(sound);
         PlaySpawned(source, sound, options, destroyOwnedNode: true);
         return source;
@@ -106,6 +116,10 @@ public static class Audio
     /// <summary>Create a runtime 3D audio source at a world position.</summary>
     public static AudioSource3D SpawnAt3D(AudioAsset sound, Vector3 position, in AudioSpawnOptions options = default)
     {
+        ArgumentNullException.ThrowIfNull(sound);
+        EnsureUsableAsset(sound);
+        AudioGuards.RequireFinite(position, nameof(position));
+        AudioGuards.RequirePlayOptions(options.Playback, nameof(options));
         var source = CreateRuntimeSource3D(sound);
         source.Transform3D.WorldPosition = position;
         PlaySpawned(source, sound, options, destroyOwnedNode: true);
@@ -117,6 +131,7 @@ public static class Audio
     {
         ArgumentNullException.ThrowIfNull(sound);
         EnsureUsableAsset(sound);
+        AudioGuards.RequirePlayOptions(options.Playback, nameof(options));
         EntityGuards.EnsureAlive(target.Inner);
         EnsureAudioSource3D(target.Inner);
 
@@ -129,6 +144,9 @@ public static class Audio
     /// <summary>Create a runtime 2D audio source at the world origin.</summary>
     public static AudioSource2D Spawn2D(AudioAsset sound, in AudioSpawnOptions options = default)
     {
+        ArgumentNullException.ThrowIfNull(sound);
+        EnsureUsableAsset(sound);
+        AudioGuards.RequirePlayOptions(options.Playback, nameof(options));
         var source = CreateRuntimeSource2D(sound);
         PlaySpawned(source, sound, options, destroyOwnedNode: true);
         return source;
@@ -137,6 +155,10 @@ public static class Audio
     /// <summary>Create a runtime 2D audio source at a world position.</summary>
     public static AudioSource2D SpawnAt2D(AudioAsset sound, Vector2 position, in AudioSpawnOptions options = default)
     {
+        ArgumentNullException.ThrowIfNull(sound);
+        EnsureUsableAsset(sound);
+        AudioGuards.RequireFinite(position, nameof(position));
+        AudioGuards.RequirePlayOptions(options.Playback, nameof(options));
         var source = CreateRuntimeSource2D(sound);
         source.Transform2D.LocalPosition = position;
         PlaySpawned(source, sound, options, destroyOwnedNode: true);
@@ -148,6 +170,7 @@ public static class Audio
     {
         ArgumentNullException.ThrowIfNull(sound);
         EnsureUsableAsset(sound);
+        AudioGuards.RequirePlayOptions(options.Playback, nameof(options));
         EntityGuards.EnsureAlive(target.Inner);
         EnsureAudioSource2D(target.Inner);
 
@@ -172,9 +195,15 @@ public static class Audio
     /// <summary>Global master volume multiplier.</summary>
     public static float MasterVolume
     {
-        get => NativeMethods.acacia_audio_get_master_volume();
+        get
+        {
+            float volume = NativeMethods.acacia_audio_get_master_volume();
+            AudioGuards.RequireMasterVolume(volume, nameof(MasterVolume));
+            return volume;
+        }
         set
         {
+            AudioGuards.RequireMasterVolume(value, nameof(value));
             StatusCode status = NativeMethods.acacia_audio_set_master_volume(value);
             if (status != StatusCode.Ok)
                 throw new InvalidOperationException(NativeErrors.Describe("Audio master volume change failed", status));
@@ -184,9 +213,15 @@ public static class Audio
     /// <summary>Speed of sound in meters per second for spatial calculations.</summary>
     public static float SpeedOfSound
     {
-        get => NativeMethods.acacia_audio_get_speed_of_sound();
+        get
+        {
+            float speed = NativeMethods.acacia_audio_get_speed_of_sound();
+            AudioGuards.RequirePositive(speed, nameof(SpeedOfSound));
+            return speed;
+        }
         set
         {
+            AudioGuards.RequirePositive(value, nameof(value));
             StatusCode status = NativeMethods.acacia_audio_set_speed_of_sound(value);
             if (status != StatusCode.Ok)
                 throw new InvalidOperationException(NativeErrors.Describe("Audio speed-of-sound change failed", status));
@@ -194,7 +229,15 @@ public static class Audio
     }
 
     /// <summary>Current audio DSP clock time in seconds.</summary>
-    public static double DspTime => NativeMethods.acacia_audio_get_dsp_time();
+    public static double DspTime
+    {
+        get
+        {
+            double time = NativeMethods.acacia_audio_get_dsp_time();
+            AudioGuards.RequireNonNegative(time, nameof(DspTime));
+            return time;
+        }
+    }
 
     internal static AudioVoice PlayOnSource3D(Entity entity, AudioAsset sound, in AudioPlayOptions options)
     {
@@ -215,6 +258,7 @@ public static class Audio
         SourcePlayFn play,
         string errorPrefix)
     {
+        AudioGuards.RequirePlayOptions(options, nameof(options));
         EnsureUsableAsset(sound);
 
         unsafe
@@ -270,6 +314,7 @@ public static class Audio
         in AudioSpawnOptions options,
         bool destroyOwnedNode)
     {
+        AudioGuards.RequirePlayOptions(options.Playback, nameof(options));
         if (!options.ShouldAutoPlay)
             return;
 
@@ -284,6 +329,7 @@ public static class Audio
         in AudioSpawnOptions options,
         bool destroyOwnedNode)
     {
+        AudioGuards.RequirePlayOptions(options.Playback, nameof(options));
         if (!options.ShouldAutoPlay)
             return;
 

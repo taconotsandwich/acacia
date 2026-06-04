@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using System.Numerics;
 
 using Xunit;
 
@@ -54,6 +55,179 @@ public class AudioApiTests
     }
 
     [Fact]
+    public void FfiAudioPlayOptions_InvalidValues_ThrowBeforeNativeCall()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            FfiAudioPlayOptions.From(new AudioPlayOptions { Volume = float.NaN }));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            FfiAudioPlayOptions.From(new AudioPlayOptions { Volume = -0.01f }));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            FfiAudioPlayOptions.From(new AudioPlayOptions { Pitch = 0f }));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            FfiAudioPlayOptions.From(new AudioPlayOptions { Pan = 1.01f }));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            FfiAudioPlayOptions.From(new AudioPlayOptions { StartTime = -0.01f }));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            FfiAudioPlayOptions.From(new AudioPlayOptions { FadeIn = new AudioFade { Seconds = float.PositiveInfinity } }));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            FfiAudioPlayOptions.From(new AudioPlayOptions
+            {
+                Attenuation = new AudioAttenuation
+                {
+                    MinDistance = 0f,
+                    MaxDistance = 100f,
+                    Mode = AudioAttenuationMode.InverseSquared,
+                },
+            }));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            FfiAudioPlayOptions.From(new AudioPlayOptions
+            {
+                Attenuation = new AudioAttenuation
+                {
+                    MinDistance = 10f,
+                    MaxDistance = 10f,
+                    Mode = AudioAttenuationMode.InverseSquared,
+                },
+            }));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            FfiAudioPlayOptions.From(new AudioPlayOptions
+            {
+                Attenuation = new AudioAttenuation
+                {
+                    MinDistance = 1f,
+                    MaxDistance = 100f,
+                    Mode = (AudioAttenuationMode)255,
+                },
+            }));
+    }
+
+    [Fact]
+    public void AudioFade_RejectsInvalidDurations()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => AudioFade.Linear(-0.01f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => AudioFade.Linear(float.NaN));
+        Assert.Throws<ArgumentOutOfRangeException>(() => AudioVoice.SecondsToMilliseconds(-0.01f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => AudioVoice.SecondsToMilliseconds(float.PositiveInfinity));
+    }
+
+    [Fact]
+    public void AudioVoice_EmptyHandleOperationsThrow()
+    {
+        var voice = default(AudioVoice);
+
+        Assert.True(default(AudioVoiceId).IsEmpty);
+        Assert.True(AudioVoiceId.Empty.IsEmpty);
+        Assert.Equal(AudioPlaybackState.Invalid, voice.State);
+        Assert.False(voice.IsValid);
+        Assert.False(voice.IsPlaying);
+        Assert.Throws<InvalidOperationException>(() => voice.Stop());
+        Assert.Throws<InvalidOperationException>(() => voice.Pause());
+        Assert.Throws<InvalidOperationException>(() => voice.Resume());
+        Assert.Throws<InvalidOperationException>(() => voice.Volume);
+        Assert.Throws<InvalidOperationException>(() => voice.Volume = 0.5f);
+        Assert.Throws<InvalidOperationException>(() => voice.Pitch);
+        Assert.Throws<InvalidOperationException>(() => voice.Pitch = 1.5f);
+        Assert.Throws<InvalidOperationException>(() => voice.Pan);
+        Assert.Throws<InvalidOperationException>(() => voice.Pan = 0.25f);
+    }
+
+    [Fact]
+    public void AudioVoice_InvalidControlValuesThrowBeforeNativeCall()
+    {
+        var voice = new AudioVoice(42);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => voice.Stop(float.NaN));
+        Assert.Throws<ArgumentOutOfRangeException>(() => voice.Volume = -0.01f);
+        Assert.Throws<ArgumentOutOfRangeException>(() => voice.Pitch = 0f);
+        Assert.Throws<ArgumentOutOfRangeException>(() => voice.Pan = -1.01f);
+    }
+
+    [Fact]
+    public void AudioVoice_NativeZeroVoiceIdEncodesAsNonEmptyHandle()
+    {
+        var voice = new AudioVoice(0);
+
+        Assert.False(voice.Id.IsEmpty);
+        Assert.Equal(1u, voice.Id.Value);
+    }
+
+    [Fact]
+    public void AudioGlobalAndMixerControls_RejectInvalidValuesBeforeNativeCall()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => Audio.MasterVolume = -0.01f);
+        Assert.Throws<ArgumentOutOfRangeException>(() => Audio.MasterVolume = 1.01f);
+        Assert.Throws<ArgumentOutOfRangeException>(() => Audio.SpeedOfSound = 0f);
+        Assert.Throws<ArgumentOutOfRangeException>(() => Audio.SpeedOfSound = float.NaN);
+        Assert.Throws<ArgumentOutOfRangeException>(() => AudioMixer.MasterBus.Volume = float.PositiveInfinity);
+        Assert.Throws<ArgumentOutOfRangeException>(() => AudioMixer.MasterBus.Volume = -0.01f);
+        Assert.Throws<ArgumentOutOfRangeException>(() => AudioMixer.MasterBus.VolumeDb = float.NaN);
+    }
+
+    [Fact]
+    public void AudioSourcesAndListeners_RejectInvalidValuesBeforeNativeCall()
+    {
+        var entity = new EntityRef(new Entity { Bits = 1 });
+        var source3D = new AudioSource3D(entity);
+        var source2D = new AudioSource2D(entity);
+        var listener3D = new AudioListener3D(entity);
+        var listener2D = new AudioListener2D(entity);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => source3D.Play(new AudioPlayOptions { Volume = float.NaN }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => source2D.Play(new AudioPlayOptions { Pan = 2f }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => source3D.StopAll(-0.01f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => source2D.StopAll(float.NaN));
+        Assert.Throws<ArgumentOutOfRangeException>(() => source3D.Volume = -0.01f);
+        Assert.Throws<ArgumentOutOfRangeException>(() => source2D.Volume = float.NaN);
+        Assert.Throws<ArgumentOutOfRangeException>(() => source3D.Pitch = 0f);
+        Assert.Throws<ArgumentOutOfRangeException>(() => source2D.Pitch = float.PositiveInfinity);
+        Assert.Throws<ArgumentOutOfRangeException>(() => source3D.Pan = 1.1f);
+        Assert.Throws<ArgumentOutOfRangeException>(() => source2D.Pan = -1.1f);
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            source3D.Attenuation = new AudioAttenuation
+            {
+                MinDistance = 1f,
+                MaxDistance = 0.5f,
+                Mode = AudioAttenuationMode.Linear,
+            });
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            source2D.Attenuation = new AudioAttenuation
+            {
+                MinDistance = 1f,
+                MaxDistance = 10f,
+                Mode = (AudioAttenuationMode)255,
+            });
+        Assert.Throws<ArgumentOutOfRangeException>(() => listener3D.Volume = -0.01f);
+        Assert.Throws<ArgumentOutOfRangeException>(() => listener2D.Volume = float.NaN);
+    }
+
+    [Fact]
+    public void AudioStaticPlayback_RejectsInvalidPositionsAndOptionsBeforeNativeCall()
+    {
+        var sound = new TestAudioAsset();
+
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            Audio.Play(sound, new AudioPlayOptions { Volume = float.NaN }));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            Audio.PlayAt3D(sound, new Vector3(float.NaN, 0f, 0f)));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            Audio.PlayAt2D(sound, new Vector2(float.PositiveInfinity, 0f)));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            Audio.Spawn3D(sound, new AudioSpawnOptions
+            {
+                Playback = new AudioPlayOptions { Pitch = 0f },
+            }));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            Audio.SpawnAt3D(sound, new Vector3(0f, float.NaN, 0f)));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            Audio.Spawn2D(sound, new AudioSpawnOptions
+            {
+                Playback = new AudioPlayOptions { Pan = 2f },
+            }));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            Audio.SpawnAt2D(sound, new Vector2(0f, float.NaN)));
+    }
+
+    [Fact]
     public void FfiAudioPlayOptions_LayoutIsStable()
     {
         Assert.Equal(40, Marshal.SizeOf<FfiAudioPlayOptions>());
@@ -69,5 +243,23 @@ public class AudioApiTests
         Assert.Equal(28, Marshal.OffsetOf<FfiAudioPlayOptions>(nameof(FfiAudioPlayOptions.FadeInSeconds)).ToInt32());
         Assert.Equal(32, Marshal.OffsetOf<FfiAudioPlayOptions>(nameof(FfiAudioPlayOptions.AttenuationMinDistance)).ToInt32());
         Assert.Equal(36, Marshal.OffsetOf<FfiAudioPlayOptions>(nameof(FfiAudioPlayOptions.AttenuationMaxDistance)).ToInt32());
+    }
+
+    private sealed class TestAudioAsset : AudioAsset
+    {
+        internal TestAudioAsset()
+        {
+            Id = AssetId.FromStableName("audio:test");
+        }
+
+        internal override ulong Handle => 1;
+
+        public override double Duration => 1.0;
+
+        public override int Channels => 2;
+
+        public override int SampleRate => 48000;
+
+        public override AudioClipLoadType LoadType => AudioClipLoadType.Buffer;
     }
 }
