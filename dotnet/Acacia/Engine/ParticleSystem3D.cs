@@ -168,15 +168,6 @@ public sealed partial class ParticleSystem3D : Component3D
     public void Clear() =>
         ThrowIfFailed(NativeMethods.acacia_particle_emitter_clear(Entity.Inner));
 
-    // TODO(particles): SpawnRate, SpeedMin/Max, LifetimeMin/Max (spec section 13)
-    // are authored on the ParticleEffect ASSET in this engine, not on the
-    // emitter component. Exposing them as flat emitter properties would mutate
-    // shared asset state across every emitter referencing the same effect, so
-    // they are intentionally deferred until a per-emitter override path exists.
-    // Likewise the Time getter/setter and per-particle span/event accessors
-    // (Positions/Velocities/Ages/Lifetimes, OnParticleDeath/OnParticleCollision)
-    // require FFI surface that this commit does not add.
-
     private unsafe FfiParticleEmitter ReadData()
     {
         FfiParticleEmitter data;

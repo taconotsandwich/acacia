@@ -214,7 +214,9 @@ pub extern "C" fn acacia_audio_voice_set_pan(voice_id: u32, pan: f32) -> StatusC
 
 /// Check if a voice has finished playback.
 /// Returns 0 if still playing, 1 if finished/inactive, 2 if not found.
-/// Backward-compatible: `!= 0` still means "not playing".
+/// Callers that only need a playing/not-playing probe can treat nonzero as
+/// not playing; callers that need diagnostics can distinguish inactive from
+/// unknown voice ids.
 #[no_mangle]
 pub extern "C" fn acacia_audio_voice_is_finished(voice_id: u32) -> u8 {
     with_world(|world| {

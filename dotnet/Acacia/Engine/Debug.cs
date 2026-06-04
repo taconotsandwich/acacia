@@ -103,7 +103,7 @@ public static class Debug
                     contextEntity);
             }
         }
-        catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException)
+        catch (DllNotFoundException)
         {
             _nativeAvailable = false;
             Console.Error.WriteLine($"[{category}] {message}");

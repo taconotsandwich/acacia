@@ -18,7 +18,7 @@ internal static class NativeLibraryResolver
 
     // Cached "is the host process the acacia FFI provider?" probe.
     //
-    // We probe for `acacia_ffi_main_program_marker`, a sentinel function
+    // We probe for `acacia_ffi_main_program_marker`, a marker function
     // defined in `acacia-scripting-core` whose only job is to be probed.
     // Hosts that own the live FFI surface (the one whose WORLD_CONTEXT the
     // Rust runtime drives) must explicitly retain this symbol from their
@@ -34,7 +34,7 @@ internal static class NativeLibraryResolver
     // test never sets. Every FFI call needing the world returned
     // "Entity X is not alive."
     //
-    // The dedicated sentinel cannot be DCE'd from any host that has the
+    // The dedicated marker cannot be DCE'd from any host that has the
     // single-line retain, so the probe is now load-bearing and explicit.
     private static readonly Lazy<bool> _mainProgramHasFfi = new(() =>
     {
@@ -150,9 +150,9 @@ internal static class NativeLibraryResolver
         // W7: network FFI ships as its own cdylib (`libacacia_net.so` /
         // `acacia_net.dll` / `libacacia_net.dylib`) so dotnet-test hosts can
         // load it by name without the runtime aggregate being present.
-        // Try the file-on-disk path first; fall back to the main program
-        // handle so production-runtime hosts (which link the cdylib into the
-        // runtime binary, see `acacia-runtime/Cargo.toml`) still resolve.
+        // Try the file-on-disk path first; production-runtime hosts that link
+        // the symbols into the runtime binary resolve through the main program
+        // handle (see `acacia-runtime/Cargo.toml`).
         if (libraryName == "acacia_net")
         {
             if (NativeLibrary.TryLoad("acacia_net", typeof(NativeMethods).Assembly, searchPath, out IntPtr handle))
@@ -202,7 +202,7 @@ internal static class NativeLibraryResolver
 
         // RELEASE static linking: a plugin compiled as a staticlib is
         // force-linked into the host executable, so it is registered with the
-        // `@main` sentinel instead of a file path. Resolve it to the host
+        // `@main` token instead of a file path. Resolve it to the host
         // process, mirroring the `acacia_ffi` path above.
         if (path == "@main")
             return NativeLibrary.GetMainProgramHandle();

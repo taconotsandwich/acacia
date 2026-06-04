@@ -47,9 +47,9 @@ public enum ParticleSortMode
 /// </summary>
 /// <remarks>
 /// Authored emitter behavior (spawn rate, speed/lifetime ranges, shape,
-/// modifiers, render/sort mode, bursts) lives on this asset. Typed accessors for
-/// the loaded effect data are not yet exposed over the FFI; this type currently
-/// serves as the <see cref="AssetRef{T}"/> target for <see cref="ParticleSystem3D.Effect"/>.
+/// modifiers, render/sort mode, bursts) lives on this asset and is evaluated
+/// by the native VFX runtime. This managed type is the typed
+/// <see cref="AssetRef{T}"/> target for <see cref="ParticleSystem3D.Effect"/>.
 /// </remarks>
 public sealed class ParticleEffect : Asset
 {

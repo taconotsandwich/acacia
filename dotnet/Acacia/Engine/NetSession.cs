@@ -328,20 +328,15 @@ public sealed class NetSession : IDisposable
                         uint status = NativeMethods.acacia_net_local_client_id((IntPtr)(&raw));
                         if (status != 0)
                         {
-                            // World unavailable / net missing -- clean fallback
-                            // so managed-only tests do not throw. Do NOT cache
-                            // a sentinel here; we want the next call after a
-                            // session boot to re-probe.
+                            // Managed-only host or no active network world.
+                            // Do NOT cache this result; the next call after a
+                            // session boot must re-probe the native state.
                             NetStatus.ConsumeAndIgnoreLastError();
                             return ClientId.None;
                         }
                     }
                 }
                 catch (DllNotFoundException)
-                {
-                    return ClientId.None;
-                }
-                catch (EntryPointNotFoundException)
                 {
                     return ClientId.None;
                 }
@@ -1275,11 +1270,6 @@ public static class NetTypeRegistry
             // No native library available (typical for `dotnet test` hosts);
             // the managed registration still succeeded so OnMessage<T> /
             // Send<T> can fail-soft with a clear message later.
-        }
-        catch (EntryPointNotFoundException)
-        {
-            // Same as above, but for an aging cdylib that does not yet
-            // export every symbol the engine references.
         }
     }
 

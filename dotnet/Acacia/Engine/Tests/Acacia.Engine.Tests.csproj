@@ -39,18 +39,18 @@
   </ItemGroup>
 
   <!--
-    W7: copy the acacia-net FFI cdylib into the test output dir so
-    `[DllImport("acacia_net")]` resolves from there at test runtime.
-    Searches the workspace `target/debug/` directory and Cargo's
-    `target/debug/deps/` cdylib output; acacia-net must be built with
-    the `ffi` feature first (see
-    `crates/acacia-net/Cargo.toml`). Failure to find the cdylib is not
-    fatal: the integration tests probe `NativeAvailable` and skip
-    when the symbols cannot be loaded.
+    Build and stage the acacia-net FFI cdylib into the test output dir so
+    `[DllImport("acacia_net")]` resolves the same native ABI the C# surface
+    declares. This prevents stale dylibs elsewhere on the loader path from
+    masking missing exports.
   -->
   <PropertyGroup>
     <AcaciaWorkspaceTargetDir Condition="'$(AcaciaWorkspaceTargetDir)' == ''">$(MSBuildThisFileDirectory)../../../../target/debug</AcaciaWorkspaceTargetDir>
   </PropertyGroup>
+  <Target Name="BuildAcaciaNetCdylib" BeforeTargets="StageAcaciaNetCdylib" Condition="'$(AcaciaSkipNativeBuild)' != 'true'">
+    <Exec Command="cargo build -p acacia-net --features ffi"
+          WorkingDirectory="$(MSBuildThisFileDirectory)../../../.." />
+  </Target>
   <Target Name="StageAcaciaNetCdylib" AfterTargets="CopyFilesToOutputDirectory">
     <ItemGroup>
       <_AcaciaNetCdylibFiles Condition="Exists('$(AcaciaWorkspaceTargetDir)/libacacia_net.so')"
