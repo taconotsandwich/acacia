@@ -395,6 +395,124 @@ value = "HandJoint"
     }
 
     [Fact]
+    public void RequireComponent_CustomNamesMatchingInternalDescriptors_AreNotSpecialMapped()
+    {
+        const string userCode = """
+            using Acacia.Engine;
+
+            namespace MyGame
+            {
+                public sealed class LocalTransform3D : Component {}
+                public sealed class LocalTransform2D : Component {}
+                public sealed class GlobalTransform3D : Component {}
+                public sealed class Layers : Component {}
+                public sealed class Parent : Component {}
+                public sealed class Children : Component {}
+                public sealed class Name : Component {}
+                public sealed class GameTag : Component {}
+                public sealed class Disabled : Component {}
+                public sealed class DisabledByParent : Component {}
+                public sealed class ParticleEmitter : Component {}
+                public sealed class ParticleEmitter2D : Component {}
+                public sealed class SpriteRenderer : Component {}
+                public sealed class Tilemap : Component {}
+                public sealed class ColliderProps : Component {}
+                public sealed class ColliderProps2D : Component {}
+                public sealed class NavMeshAgent : Component {}
+                public sealed class NavMeshSurface : Component {}
+                public sealed class NavMeshObstacle : Component {}
+
+                [RequireComponent(typeof(LocalTransform3D))]
+                [RequireComponent(typeof(LocalTransform2D))]
+                [RequireComponent(typeof(GlobalTransform3D))]
+                [RequireComponent(typeof(Layers))]
+                [RequireComponent(typeof(Parent))]
+                [RequireComponent(typeof(Children))]
+                [RequireComponent(typeof(Name))]
+                [RequireComponent(typeof(GameTag))]
+                [RequireComponent(typeof(Disabled))]
+                [RequireComponent(typeof(DisabledByParent))]
+                [RequireComponent(typeof(ParticleEmitter))]
+                [RequireComponent(typeof(ParticleEmitter2D))]
+                [RequireComponent(typeof(SpriteRenderer))]
+                [RequireComponent(typeof(Tilemap))]
+                [RequireComponent(typeof(ColliderProps))]
+                [RequireComponent(typeof(ColliderProps2D))]
+                [RequireComponent(typeof(NavMeshAgent))]
+                [RequireComponent(typeof(NavMeshSurface))]
+                [RequireComponent(typeof(NavMeshObstacle))]
+                public sealed partial class RequiresCustomNames : AcaciaScript
+                {
+                }
+            }
+            """;
+
+        SyntaxTree tree = CSharpSyntaxTree.ParseText(userCode);
+        MetadataReference[] references = PlatformReferences();
+        CSharpCompilation compilation = CSharpCompilation.Create(
+            "BehaviourRegistrationGeneratorRequireComponentCustomNamesTest",
+            new[] { tree },
+            references,
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+
+        GeneratorDriver driver = CSharpGeneratorDriver.Create(
+            new[] { new BehaviourRegistrationGenerator().AsSourceGenerator() });
+        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out Compilation outputCompilation, out var diagnostics);
+
+        Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(outputCompilation.GetDiagnostics(), d => d.Severity == DiagnosticSeverity.Error);
+
+        GeneratorRunResult result = Assert.Single(driver.GetRunResult().Results);
+        string source = string.Join(
+            "\n",
+            result.GeneratedSources.Select(generated => generated.SourceText.ToString()));
+
+        string[] customNames =
+        {
+            "LocalTransform3D",
+            "LocalTransform2D",
+            "GlobalTransform3D",
+            "Layers",
+            "Parent",
+            "Children",
+            "Name",
+            "GameTag",
+            "Disabled",
+            "DisabledByParent",
+            "ParticleEmitter",
+            "ParticleEmitter2D",
+            "SpriteRenderer",
+            "Tilemap",
+            "ColliderProps",
+            "ColliderProps2D",
+            "NavMeshAgent",
+            "NavMeshSurface",
+            "NavMeshObstacle",
+        };
+
+        foreach (string name in customNames)
+            Assert.Contains($"acacia.component.{name}", source);
+
+        string[] removedMappings =
+        {
+            "acacia.core.GlobalTransform3D",
+            "acacia.core.Layers",
+            "acacia.core.Parent",
+            "acacia.core.Children",
+            "acacia.core.Name",
+            "acacia.core.GameTag",
+            "acacia.core.Disabled",
+            "acacia.core.DisabledByParent",
+            "acacia.tilemap.Tilemap",
+            "acacia.physics.ColliderProps",
+            "acacia.physics2d.ColliderProps2D",
+        };
+
+        foreach (string mapping in removedMappings)
+            Assert.DoesNotContain(mapping, source);
+    }
+
+    [Fact]
     public void PersistenceGenerator_EmitsDirectCodecsWithoutRuntimeReflection()
     {
         const string userCode = """

@@ -3069,28 +3069,10 @@ namespace Acacia.SourceGenerator
         {
             switch (name)
             {
-                case "LocalTransform3D":
                 case "Transform3D":
                     return "acacia.core.Transform3D";
-                case "LocalTransform2D":
                 case "Transform2D":
                     return "acacia.core.Transform2D";
-                case "GlobalTransform3D":
-                    return "acacia.core.GlobalTransform3D";
-                case "Layers":
-                    return "acacia.core.Layers";
-                case "Parent":
-                    return "acacia.core.Parent";
-                case "Children":
-                    return "acacia.core.Children";
-                case "Name":
-                    return "acacia.core.Name";
-                case "GameTag":
-                    return "acacia.core.GameTag";
-                case "Disabled":
-                    return "acacia.core.Disabled";
-                case "DisabledByParent":
-                    return "acacia.core.DisabledByParent";
                 case "Camera3D":
                     return "acacia.render.Camera3D";
                 case "MeshFilter3D":
@@ -3105,10 +3087,8 @@ namespace Acacia.SourceGenerator
                     return "acacia.render.Decal3D";
                 case "ParticleSystem3D":
                 case "ParticleSystemRenderer3D":
-                case "ParticleEmitter":
                     return "acacia.vfx.ParticleEmitter";
                 case "ParticleSystem2D":
-                case "ParticleEmitter2D":
                     return "acacia.vfx.ParticleEmitter2D";
                 case "DirectionalLight3D":
                     return "acacia.render.DirectionalLight3D";
@@ -3124,13 +3104,10 @@ namespace Acacia.SourceGenerator
                     return "acacia.animation.Animator3D";
                 case "Camera2D":
                     return "acacia.sprite.Camera2D";
-                case "SpriteRenderer":
                 case "SpriteRenderer2D":
                     return "acacia.sprite.SpriteRenderer2D";
                 case "Animator2D":
                     return "acacia.sprite.Animator2D";
-                case "Tilemap":
-                    return "acacia.tilemap.Tilemap";
                 case "Cloth3D":
                     return "acacia.cloth.Cloth3D";
                 case "BoxCollider3D":
@@ -3142,8 +3119,6 @@ namespace Acacia.SourceGenerator
                 case "HeightfieldCollider3D":
                 case "Collider3D":
                     return "acacia.physics.Collider3D";
-                case "ColliderProps":
-                    return "acacia.physics.ColliderProps";
                 case "Rigidbody3D":
                     return "acacia.physics.Rigidbody3D";
                 case "CharacterController3D":
@@ -3157,8 +3132,6 @@ namespace Acacia.SourceGenerator
                 case "EdgeCollider2D":
                 case "Collider2D":
                     return "acacia.physics2d.Collider2D";
-                case "ColliderProps2D":
-                    return "acacia.physics2d.ColliderProps2D";
                 case "CharacterController2D":
                     return "acacia.physics2d.CharacterController2D";
                 case "Layers2D":
@@ -3182,13 +3155,10 @@ namespace Acacia.SourceGenerator
                 case "UICanvas":
                     return "acacia.ui.Canvas";
                 case "NavMeshAgent3D":
-                case "NavMeshAgent":
                     return "acacia.navigation.NavMeshAgent";
                 case "NavMeshSurface3D":
-                case "NavMeshSurface":
                     return "acacia.navigation.NavMeshSurface";
                 case "NavMeshObstacle3D":
-                case "NavMeshObstacle":
                     return "acacia.navigation.NavMeshObstacle";
                 default:
                     if (name.Contains("://") || name.StartsWith("acacia.", StringComparison.Ordinal))
