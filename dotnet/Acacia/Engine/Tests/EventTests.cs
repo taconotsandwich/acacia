@@ -169,6 +169,15 @@ public class EventTests
     }
 
     [Fact]
+    public void SendTo_Script_RejectsNullTarget()
+    {
+        Assert.Throws<ArgumentNullException>(
+            () => Events.SendTo<TestEvent>((AcaciaScript)null!, new TestEvent { Value = 1 }));
+        Assert.Throws<ArgumentNullException>(
+            () => EventBus_TestEvent.SendTo((AcaciaScript)null!, new TestEvent { Value = 1 }));
+    }
+
+    [Fact]
     public void SendTo_Node_Dispatches_Only_To_Scripts_On_Target_Entity()
     {
         var target = AttachHandler(0x0000000100000001UL);

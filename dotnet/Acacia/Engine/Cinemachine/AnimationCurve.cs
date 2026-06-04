@@ -43,7 +43,17 @@ public sealed class AnimationCurve
         // and stays well-formed regardless of input ordering.
         var sortedTimes = (float[])times.Clone();
         var sortedValues = (float[])values.Clone();
+        for (int i = 0; i < sortedTimes.Length; i++)
+        {
+            RuntimeReferenceGuards.RequireFinite(sortedTimes[i], $"{nameof(times)}[{i}]");
+            RuntimeReferenceGuards.RequireFinite(sortedValues[i], $"{nameof(values)}[{i}]");
+        }
         Array.Sort(sortedTimes, sortedValues);
+        for (int i = 1; i < sortedTimes.Length; i++)
+        {
+            if (sortedTimes[i] <= sortedTimes[i - 1])
+                throw new ArgumentException("AnimationCurve key times must be unique.", nameof(times));
+        }
 
         Times = sortedTimes;
         Values = sortedValues;
@@ -60,6 +70,8 @@ public sealed class AnimationCurve
     /// </summary>
     public float Evaluate(float t)
     {
+        RuntimeReferenceGuards.RequireFinite(t, nameof(t));
+
         int count = Times.Length;
         if (count == 0) return 0f;
         if (count == 1) return Values[0];

@@ -11,7 +11,7 @@ public class CameraBlend2DTests
     {
         Position = new Vector2(x, 0f),
         Rotation = 0f,
-        Zoom = 1f + x,
+        Zoom = 1f,
         Background = new Vector4(0f, 0f, 0f, 1f),
     };
 

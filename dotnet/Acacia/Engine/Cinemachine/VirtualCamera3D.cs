@@ -60,7 +60,15 @@ public sealed partial class VirtualCamera3D : AcaciaScript3D, IOnEnable, IOnDisa
     /// "created earlier"). Derived from the raw entity bits, matching the spec's
     /// "lower entity index" rule.
     /// </summary>
-    public ulong EntityIndex => Entity.Inner.Bits;
+    public ulong EntityIndex
+    {
+        get
+        {
+            if (Entity.Inner.Bits == 0)
+                throw new InvalidEntityException(0, "VirtualCamera3D is not attached to an entity.");
+            return Entity.Inner.Bits;
+        }
+    }
 
     /// <inheritdoc/>
     public void OnEnable()
@@ -105,19 +113,22 @@ public sealed partial class VirtualCamera3D : AcaciaScript3D, IOnEnable, IOnDisa
     /// </summary>
     public CameraState Evaluate()
     {
-        Vector3 position = Vector3.Zero;
-        Quaternion rotation = Quaternion.Identity;
+        CinemachineGuards.RequireCameraChannel(OutputChannel, nameof(OutputChannel));
+        CinemachineGuards.RequireFieldOfViewDegrees(FieldOfView, nameof(FieldOfView));
+        RuntimeReferenceGuards.RequirePositive(NearClip, nameof(NearClip));
+        RuntimeReferenceGuards.RequirePositive(FarClip, nameof(FarClip));
+        if (FarClip <= NearClip)
+            throw new ArgumentOutOfRangeException(nameof(FarClip), FarClip, "FarClip must be greater than NearClip.");
+        RuntimeReferenceGuards.RequireFinite(Dutch, nameof(Dutch));
+        EntityGuards.EnsureAlive(Entity.Inner);
 
-        if (Transform3D is not null)
-        {
-            position = Transform3D.WorldPosition;
-            rotation = Transform3D.WorldRotation;
-        }
+        if (Transform3D is null)
+            throw new InvalidOperationException("VirtualCamera3D must be attached to a 3D transform before evaluation.");
 
         return new CameraState
         {
-            Position = position,
-            Rotation = rotation,
+            Position = Transform3D.WorldPosition,
+            Rotation = Transform3D.WorldRotation,
             FieldOfView = FieldOfView,
             NearClip = NearClip,
             FarClip = FarClip,

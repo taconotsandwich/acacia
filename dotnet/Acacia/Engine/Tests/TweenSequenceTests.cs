@@ -305,6 +305,24 @@ public class TweenSequenceTests : IDisposable
     }
 
     [Fact]
+    public void Mutators_RejectInvalidHandlesAndIntervals()
+    {
+        var seq = TweenSequence.Create();
+
+        Assert.Throws<ArgumentException>(() => seq.Append(TweenHandle.Invalid));
+        Assert.Throws<ArgumentException>(() => seq.Join(TweenHandle.Invalid));
+        Assert.Throws<ArgumentOutOfRangeException>(() => seq.AppendInterval(float.NaN));
+        Assert.Throws<ArgumentOutOfRangeException>(() => seq.AppendInterval(-0.1f));
+    }
+
+    [Fact]
+    public void Runner_RejectsInvalidDeltaTime()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => TweenSequenceRunner.Tick(float.NaN));
+        Assert.Throws<ArgumentOutOfRangeException>(() => TweenSequenceRunner.Tick(-0.1f));
+    }
+
+    [Fact]
     public void Play_FireAndForget_DeregistersAfterCompletion()
     {
         var a = MakeHandle(1);

@@ -33,6 +33,7 @@ public static class Events
 
     public static void SendTo<T>(AcaciaScript target, T value) where T : struct
     {
+        ArgumentNullException.ThrowIfNull(target);
         RegisterType<T>();
         EventBus<T>.SendTo(target, value);
     }

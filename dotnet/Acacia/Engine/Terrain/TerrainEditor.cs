@@ -46,11 +46,12 @@ public static class TerrainEditor
         float height,
         float radius = 1.0f)
     {
-        EnsureEditMode();
         Validate(terrain, position);
         ValidateRadius(radius);
         if (!float.IsFinite(height))
             throw new ArgumentException("height must be finite", nameof(height));
+        terrain.EnsureAttached();
+        EnsureEditMode();
         // Constant falloff (0.0) — an absolute setter should land the
         // same target on every vertex inside the brush.
         var status = NativeMethods.acacia_terrain_editor_set_height(
@@ -69,13 +70,14 @@ public static class TerrainEditor
         float radius,
         float falloff)
     {
-        EnsureEditMode();
         Validate(terrain, position);
         ValidateRadius(radius);
         if (!float.IsFinite(delta))
             throw new ArgumentException("delta must be finite", nameof(delta));
         if (!float.IsFinite(falloff) || falloff < 0.0f)
             throw new ArgumentException("falloff must be non-negative finite", nameof(falloff));
+        terrain.EnsureAttached();
+        EnsureEditMode();
         var status = NativeMethods.acacia_terrain_editor_add_height(
             terrain.Entity.Inner, position.X, position.Z, radius, delta, falloff);
         ThrowIfFfiFailed(status, nameof(AddHeight));
@@ -92,10 +94,11 @@ public static class TerrainEditor
         float radius,
         float strength)
     {
-        EnsureEditMode();
         Validate(terrain, position);
         ValidateRadius(radius);
         ValidateStrength(strength);
+        terrain.EnsureAttached();
+        EnsureEditMode();
         // Smooth uses the spec-default soft falloff (any non-0, non-1
         // value selects smoothstep on the Rust side).
         const float Smoothstep = 2.0f;
@@ -114,13 +117,14 @@ public static class TerrainEditor
         float radius,
         float strength)
     {
-        EnsureEditMode();
         Validate(terrain, position);
         ValidateRadius(radius);
         ValidateStrength(strength);
         if (!float.IsFinite(targetHeight))
             throw new ArgumentException(
                 "targetHeight must be finite", nameof(targetHeight));
+        terrain.EnsureAttached();
+        EnsureEditMode();
         // The FFI flatten path runs at full strength per call; map
         // the C# strength scalar by translating it through the brush
         // falloff: strength 1.0 -> constant (sharp full-strength
@@ -153,7 +157,6 @@ public static class TerrainEditor
         float strength,
         float falloff)
     {
-        EnsureEditMode();
         Validate(terrain, position);
         ValidateRadius(radius);
         ValidateStrength(strength);
@@ -172,6 +175,8 @@ public static class TerrainEditor
                 $"layerIndex {layerIndex} exceeds terrain.LayerCount ({terrain.LayerCount})");
         if (!float.IsFinite(falloff) || falloff < 0.0f)
             throw new ArgumentException("falloff must be non-negative finite", nameof(falloff));
+        terrain.EnsureAttached();
+        EnsureEditMode();
         var status = NativeMethods.acacia_terrain_editor_paint(
             terrain.Entity.Inner, position.X, position.Z, radius, layerIndex, strength, falloff);
         ThrowIfFfiFailed(status, nameof(Paint));
@@ -189,9 +194,10 @@ public static class TerrainEditor
         float radius,
         bool isHole)
     {
-        EnsureEditMode();
         Validate(terrain, position);
         ValidateRadius(radius);
+        terrain.EnsureAttached();
+        EnsureEditMode();
         var status = NativeMethods.acacia_terrain_editor_set_hole(
             terrain.Entity.Inner, position.X, position.Z, radius, isHole);
         ThrowIfFfiFailed(status, nameof(SetHole));

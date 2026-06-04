@@ -14,6 +14,7 @@ public sealed partial class Camera2D : Component2D
 
     private unsafe FfiCamera2D ReadNativeCamera()
     {
+        EntityGuards.EnsureAlive(Entity.Inner);
         FfiCamera2D data;
         ThrowIfFailed(NativeMethods.acacia_camera2d_get(Entity.Inner, (nint)(&data)), "failed to read Camera2D");
         return data;
@@ -21,14 +22,18 @@ public sealed partial class Camera2D : Component2D
 
     private unsafe void WriteNativeCamera(FfiCamera2D data)
     {
+        EntityGuards.EnsureAlive(Entity.Inner);
         ThrowIfFailed(NativeMethods.acacia_camera2d_set(Entity.Inner, (nint)(&data)), "failed to write Camera2D");
     }
 
     /// <summary>Return the entity's native Camera2D wrapper, throwing if absent.</summary>
-    public static Camera2D Of(EntityRef entity) =>
-        ComponentRegistry.TryGet<Camera2D>(entity.Inner, out var camera)
+    public static Camera2D Of(EntityRef entity)
+    {
+        EntityGuards.EnsureAlive(entity.Inner);
+        return ComponentRegistry.TryGet<Camera2D>(entity.Inner, out var camera)
             ? camera!
             : throw new InvalidOperationException("Entity does not have a Camera2D component.");
+    }
 
     /// <summary>Whether this camera participates in 2D active-camera selection.</summary>
     public override bool Enabled
@@ -67,6 +72,7 @@ public sealed partial class Camera2D : Component2D
         }
         set
         {
+            RuntimeReferenceGuards.RequireFiniteUnitColor(value, nameof(value));
             unsafe
             {
                 FfiCamera2D data = ReadNativeCamera();
@@ -94,6 +100,7 @@ public sealed partial class Camera2D : Component2D
         }
         set
         {
+            RuntimeReferenceGuards.RequirePositive(value, nameof(value));
             unsafe
             {
                 FfiCamera2D data = ReadNativeCamera();
@@ -127,6 +134,8 @@ public sealed partial class Camera2D : Component2D
     /// <summary>Project a world-space point to screen coordinates in pixels, origin top-left.</summary>
     public Vector2 WorldToScreenPoint(Vector2 worldPoint)
     {
+        RuntimeReferenceGuards.RequireFinite(worldPoint, nameof(worldPoint));
+        EntityGuards.EnsureAlive(Entity.Inner);
         unsafe
         {
             var nativeWorldPoint = new Vec2 { X = worldPoint.X, Y = worldPoint.Y };
@@ -143,6 +152,8 @@ public sealed partial class Camera2D : Component2D
     /// <summary>Unproject a screen-space pixel point, origin top-left, into world space.</summary>
     public Vector2 ScreenToWorldPoint(Vector2 screenPoint)
     {
+        RuntimeReferenceGuards.RequireFinite(screenPoint, nameof(screenPoint));
+        EntityGuards.EnsureAlive(Entity.Inner);
         unsafe
         {
             var nativeScreenPoint = new Vec2 { X = screenPoint.X, Y = screenPoint.Y };

@@ -90,12 +90,10 @@ public class CameraBrainResolveTests
     }
 
     [Fact]
-    public void Resolve_NullCandidates_ReturnsSafeStateAndNeverThrows()
+    public void Resolve_NullCandidates_Throws()
     {
         var brain = new CameraBrain();
-        var ex = Record.Exception(() => brain.Resolve(null!, 0.016f));
-        Assert.Null(ex);
-        Assert.False(brain.IsBlending);
+        Assert.Throws<ArgumentNullException>(() => brain.Resolve(null!, 0.016f));
     }
 
     // Blend continuity at interruption (P1 + Integration #2): blend A->B; at ~50%

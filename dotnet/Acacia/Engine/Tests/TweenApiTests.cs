@@ -6,6 +6,7 @@
 // side table.
 
 using Acacia.Engine.Tweening;
+using System.Numerics;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
@@ -176,5 +177,44 @@ public class TweenApiTests : IDisposable
         Assert.NotEqual(a, b);
         Assert.NotEqual(b, c);
         Assert.NotEqual(a, c);
+    }
+
+    [Fact]
+    public void TweenCreation_RejectsInvalidInputsBeforeFfi()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => Tween.Position(default, new Vector3(float.NaN, 0f, 0f), 1f));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => Tween.Position(default, Vector3.Zero, -1f));
+        Assert.Throws<InvalidEntityException>(
+            () => Tween.Position(default, Vector3.Zero, 1f));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => Tween.Rotation(default, default, 1f));
+        Assert.Throws<ArgumentException>(
+            () => Tween.Float(default, default, 1f, 1f));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => Tween.Color(default, new TweenBinding(1, 0), new Vector4(float.PositiveInfinity), 1f));
+    }
+
+    [Fact]
+    public void TweenHandleMutators_RejectInvalidInputsBeforeFfi()
+    {
+        TweenHandle handle = TweenHandle.Invalid;
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => handle.SetEase((Ease)200));
+        Assert.Throws<ArgumentOutOfRangeException>(() => handle.SetDelay(float.NaN));
+        Assert.Throws<ArgumentOutOfRangeException>(() => handle.SetLoops(-1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => handle.SetLoops(1, (LoopMode)200));
+        Assert.Throws<ArgumentOutOfRangeException>(() => handle.SetFrom(new Vector3(0f, float.NaN, 0f)));
+    }
+
+    [Fact]
+    public void TweenPluginAndMath_RejectNonFiniteInputs()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => TweenPlugin.Tick(float.NaN));
+        Assert.Throws<ArgumentOutOfRangeException>(() => TweenMath.Lerp(float.NaN, 1f, 0.5f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => TweenMath.InverseLerp(0f, 1f, float.PositiveInfinity));
+        Assert.Throws<ArgumentOutOfRangeException>(() => TweenMath.LerpUnclamped(0f, 1f, float.NaN));
+        Assert.Throws<ArgumentOutOfRangeException>(() => TweenMath.Remap(0f, 1f, 0f, float.NaN, 0.5f));
     }
 }

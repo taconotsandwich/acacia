@@ -34,6 +34,10 @@ public struct CameraState2D
     /// </summary>
     public static CameraState2D Lerp(in CameraState2D a, in CameraState2D b, float t)
     {
+        CinemachineGuards.RequireCameraState2D(a, nameof(a));
+        CinemachineGuards.RequireCameraState2D(b, nameof(b));
+        RuntimeReferenceGuards.RequireFinite(t, nameof(t));
+
         return new CameraState2D
         {
             Position = Vector2.Lerp(a.Position, b.Position, t),

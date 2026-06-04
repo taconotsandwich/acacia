@@ -61,6 +61,7 @@ public sealed class CameraBlend
     /// </summary>
     public void Snap(in CameraState state)
     {
+        CinemachineGuards.RequireCameraState(state, nameof(state));
         _from = state;
         _target = state;
         _output = state;
@@ -82,10 +83,14 @@ public sealed class CameraBlend
     /// the live mid-blend value — which is precisely what guarantees continuity at an
     /// interruption.
     /// </para>
-    /// A zero (or negative) <paramref name="duration"/> resolves to an instant cut.
+    /// A zero <paramref name="duration"/> resolves to an instant cut.
     /// </summary>
     public void SetTarget(in CameraState target, float duration, Ease ease)
     {
+        CinemachineGuards.RequireCameraState(target, nameof(target));
+        CinemachineGuards.RequireBlendDuration(duration, nameof(duration));
+        CinemachineGuards.RequireEase(ease, nameof(ease));
+
         if (!_initialized)
         {
             _duration = duration;
@@ -130,6 +135,8 @@ public sealed class CameraBlend
     /// </summary>
     public void Retarget(in CameraState target)
     {
+        CinemachineGuards.RequireCameraState(target, nameof(target));
+
         if (!_initialized)
         {
             Snap(target);
@@ -151,6 +158,8 @@ public sealed class CameraBlend
     /// </summary>
     public CameraState Advance(float dt)
     {
+        CinemachineGuards.RequireDeltaTime(dt, nameof(dt));
+
         if (!_initialized)
             return _output;
 

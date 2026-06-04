@@ -21,11 +21,18 @@ namespace Acacia.Engine.Terrain;
 /// </summary>
 public sealed record StreamingConfig
 {
+    private float _loadDistance = 1_000.0f;
+    private float _hysteresisMargin = 128.0f;
+
     /// <summary>
     /// Distance inside which an <c>Unloaded</c> tile begins loading.
     /// Defaults to <c>1000.0</c> per spec §6 "Streaming Configuration".
     /// </summary>
-    public float LoadDistance { get; init; } = 1_000.0f;
+    public float LoadDistance
+    {
+        get => _loadDistance;
+        init => _loadDistance = RuntimeReferenceGuards.RequireNonNegative(value, nameof(value));
+    }
 
     /// <summary>
     /// Extra distance past <see cref="LoadDistance"/> a tile must
@@ -34,7 +41,11 @@ public sealed record StreamingConfig
     /// when the camera sits on the boundary. Defaults to
     /// <c>128.0</c>.
     /// </summary>
-    public float HysteresisMargin { get; init; } = 128.0f;
+    public float HysteresisMargin
+    {
+        get => _hysteresisMargin;
+        init => _hysteresisMargin = RuntimeReferenceGuards.RequireNonNegative(value, nameof(value));
+    }
 
     /// <summary>
     /// Soft GPU memory budget in megabytes. The streaming system
@@ -71,8 +82,22 @@ public sealed record StreamingConfig
     /// <c>Unloaded</c>. Always
     /// <c>LoadDistance + HysteresisMargin</c>.
     /// </summary>
-    public float UnloadDistance => LoadDistance + HysteresisMargin;
+    public float UnloadDistance
+    {
+        get
+        {
+            float unloadDistance = LoadDistance + HysteresisMargin;
+            if (!float.IsFinite(unloadDistance))
+                throw new InvalidOperationException("StreamingConfig unload distance must be finite.");
+            return unloadDistance;
+        }
+    }
 
     /// <summary>The spec defaults (1 km / 128 m / 512 MB / 4 loads).</summary>
     public static StreamingConfig Default => new();
+
+    internal void Validate()
+    {
+        _ = UnloadDistance;
+    }
 }

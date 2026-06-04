@@ -35,6 +35,19 @@ public readonly record struct CameraViewport(float X, float Y, float Width, floa
         return width <= 0.0f || height <= 0.0f ? Full : new CameraViewport(x, y, width, height);
     }
 
+    internal void Validate(string name)
+    {
+        RuntimeReferenceGuards.RequireFinite((Vector4)this, name);
+        if (X < 0f || X > 1f)
+            throw new ArgumentOutOfRangeException(name, this, $"{name}.X must be in [0, 1].");
+        if (Y < 0f || Y > 1f)
+            throw new ArgumentOutOfRangeException(name, this, $"{name}.Y must be in [0, 1].");
+        if (Width <= 0f || Height <= 0f)
+            throw new ArgumentOutOfRangeException(name, this, $"{name} width and height must be greater than zero.");
+        if (X + Width > 1f || Y + Height > 1f)
+            throw new ArgumentOutOfRangeException(name, this, $"{name} must fit within the normalized render target.");
+    }
+
     public static implicit operator Vector4(CameraViewport viewport)
     {
         return new Vector4(viewport.X, viewport.Y, viewport.Width, viewport.Height);
@@ -76,6 +89,7 @@ public sealed partial class Camera3D : Component3D
 
     private unsafe FfiCamera3D ReadNativeCamera()
     {
+        EntityGuards.EnsureAlive(Entity.Inner);
         var data = DefaultCameraData;
         ThrowIfFailed(NativeMethods.acacia_camera3d_get(Entity.Inner, (nint)(&data)), "failed to read Camera3D");
         return data;
@@ -83,37 +97,72 @@ public sealed partial class Camera3D : Component3D
 
     private unsafe void WriteNativeCamera(FfiCamera3D data)
     {
+        EntityGuards.EnsureAlive(Entity.Inner);
         ThrowIfFailed(NativeMethods.acacia_camera3d_set(Entity.Inner, (nint)(&data)), "failed to write Camera3D");
     }
 
     public float Fov
     {
         get { unsafe { return ReadNativeCamera().Fov; } }
-        set { unsafe { var data = ReadNativeCamera(); data.Fov = value; WriteNativeCamera(data); } }
+        set
+        {
+            RequireFovRadians(value, nameof(value));
+            unsafe { var data = ReadNativeCamera(); data.Fov = value; WriteNativeCamera(data); }
+        }
     }
 
     public float Aspect
     {
         get { unsafe { return ReadNativeCamera().Aspect; } }
-        set { unsafe { var data = ReadNativeCamera(); data.Aspect = value; WriteNativeCamera(data); } }
+        set
+        {
+            RuntimeReferenceGuards.RequirePositive(value, nameof(value));
+            unsafe { var data = ReadNativeCamera(); data.Aspect = value; WriteNativeCamera(data); }
+        }
     }
 
     public float OrthographicSize
     {
         get { unsafe { return ReadNativeCamera().OrthographicSize; } }
-        set { unsafe { var data = ReadNativeCamera(); data.OrthographicSize = value; WriteNativeCamera(data); } }
+        set
+        {
+            RuntimeReferenceGuards.RequirePositive(value, nameof(value));
+            unsafe { var data = ReadNativeCamera(); data.OrthographicSize = value; WriteNativeCamera(data); }
+        }
     }
 
     public float Near
     {
         get { unsafe { return ReadNativeCamera().Near; } }
-        set { unsafe { var data = ReadNativeCamera(); data.Near = value; WriteNativeCamera(data); } }
+        set
+        {
+            RuntimeReferenceGuards.RequirePositive(value, nameof(value));
+            unsafe
+            {
+                var data = ReadNativeCamera();
+                if (value >= data.Far)
+                    throw new ArgumentOutOfRangeException(nameof(value), value, "Near must be less than Far.");
+                data.Near = value;
+                WriteNativeCamera(data);
+            }
+        }
     }
 
     public float Far
     {
         get { unsafe { return ReadNativeCamera().Far; } }
-        set { unsafe { var data = ReadNativeCamera(); data.Far = value; WriteNativeCamera(data); } }
+        set
+        {
+            RuntimeReferenceGuards.RequirePositive(value, nameof(value));
+            unsafe
+            {
+                var data = ReadNativeCamera();
+                if (value <= data.Near)
+                    throw new ArgumentOutOfRangeException(nameof(value), value, "Far must be greater than Near.");
+                data.Far = value;
+                WriteNativeCamera(data);
+            }
+        }
     }
 
     public int Priority
@@ -165,6 +214,7 @@ public sealed partial class Camera3D : Component3D
     {
         get
         {
+            EntityGuards.EnsureAlive(Entity.Inner);
             int count = NativeMethods.acacia_camera3d_get_overlay_count(Entity.Inner);
             if (count <= 0)
                 return Array.Empty<EntityRef>();
@@ -188,6 +238,9 @@ public sealed partial class Camera3D : Component3D
     public void SetOverlayStack(IReadOnlyList<EntityRef> overlayCameras)
     {
         ArgumentNullException.ThrowIfNull(overlayCameras);
+        EnsureAlive();
+        for (int i = 0; i < overlayCameras.Count; i++)
+            ValidateOverlayEntity(overlayCameras[i], $"overlayCameras[{i}]");
         ClearOverlayStack();
         foreach (var overlay in overlayCameras)
             AddOverlay(overlay);
@@ -197,6 +250,12 @@ public sealed partial class Camera3D : Component3D
     public void SetOverlayStack(params Camera3D[] overlayCameras)
     {
         ArgumentNullException.ThrowIfNull(overlayCameras);
+        EnsureAlive();
+        for (int i = 0; i < overlayCameras.Length; i++)
+        {
+            ArgumentNullException.ThrowIfNull(overlayCameras[i], $"overlayCameras[{i}]");
+            ValidateOverlayEntity(overlayCameras[i].Entity, $"overlayCameras[{i}].Entity");
+        }
         ClearOverlayStack();
         foreach (var overlay in overlayCameras)
             AddOverlay(overlay);
@@ -206,8 +265,8 @@ public sealed partial class Camera3D : Component3D
     public void AddOverlay(Camera3D overlayCamera)
     {
         ArgumentNullException.ThrowIfNull(overlayCamera);
-        if (overlayCamera.Entity == Entity)
-            throw new InvalidOperationException("A base camera cannot be added to its own overlay stack.");
+        EnsureAlive();
+        ValidateOverlayEntity(overlayCamera.Entity, nameof(overlayCamera));
         overlayCamera.RenderType = CameraRenderType.Overlay;
         AddOverlay(overlayCamera.Entity);
     }
@@ -215,6 +274,8 @@ public sealed partial class Camera3D : Component3D
     /// <summary>Add an overlay camera entity to this base camera's overlay stack.</summary>
     public void AddOverlay(EntityRef overlayCamera)
     {
+        EnsureAlive();
+        ValidateOverlayEntity(overlayCamera, nameof(overlayCamera));
         var status = NativeMethods.acacia_camera3d_add_overlay(Entity.Inner, overlayCamera.Inner);
         ThrowIfCameraStackError(status, "Failed to add camera overlay");
     }
@@ -223,12 +284,15 @@ public sealed partial class Camera3D : Component3D
     public void RemoveOverlay(Camera3D overlayCamera)
     {
         ArgumentNullException.ThrowIfNull(overlayCamera);
+        EnsureAlive();
         RemoveOverlay(overlayCamera.Entity);
     }
 
     /// <summary>Remove an overlay camera entity from this base camera's overlay stack.</summary>
     public void RemoveOverlay(EntityRef overlayCamera)
     {
+        EnsureAlive();
+        ValidateOverlayEntity(overlayCamera, nameof(overlayCamera));
         var status = NativeMethods.acacia_camera3d_remove_overlay(Entity.Inner, overlayCamera.Inner);
         ThrowIfCameraStackError(status, "Failed to remove camera overlay");
     }
@@ -236,6 +300,7 @@ public sealed partial class Camera3D : Component3D
     /// <summary>Clear all overlay cameras from this base camera's overlay stack.</summary>
     public void ClearOverlayStack()
     {
+        EnsureAlive();
         var status = NativeMethods.acacia_camera3d_clear_overlays(Entity.Inner);
         ThrowIfCameraStackError(status, "Failed to clear camera overlay stack");
     }
@@ -259,6 +324,7 @@ public sealed partial class Camera3D : Component3D
         }
         set
         {
+            RuntimeReferenceGuards.RequireFiniteUnitColor(value, nameof(value));
             unsafe
             {
                 var data = ReadNativeCamera();
@@ -284,6 +350,7 @@ public sealed partial class Camera3D : Component3D
         }
         set
         {
+            value.Validate(nameof(value));
             unsafe
             {
                 var data = ReadNativeCamera();
@@ -296,10 +363,18 @@ public sealed partial class Camera3D : Component3D
     /// <summary>Bitmask controlling which layers this camera renders.</summary>
     public uint CullingMask
     {
-        get => NativeMethods.acacia_camera3d_get_culling_mask(Entity.Inner);
-        set => ThrowIfFailed(
-            NativeMethods.acacia_camera3d_set_culling_mask(Entity.Inner, value),
-            "failed to set Camera3D culling mask");
+        get
+        {
+            EnsureAlive();
+            return NativeMethods.acacia_camera3d_get_culling_mask(Entity.Inner);
+        }
+        set
+        {
+            EnsureAlive();
+            ThrowIfFailed(
+                NativeMethods.acacia_camera3d_set_culling_mask(Entity.Inner, value),
+                "failed to set Camera3D culling mask");
+        }
     }
 
     /// <summary>RenderTexture target for this camera. Null renders to the frame target.</summary>
@@ -344,6 +419,10 @@ public sealed partial class Camera3D : Component3D
     /// <summary>Project a world-space point to screen coordinates.</summary>
     public System.Numerics.Vector3 WorldToScreenPoint(System.Numerics.Vector3 worldPoint, float viewportWidth, float viewportHeight)
     {
+        RuntimeReferenceGuards.RequireFinite(worldPoint, nameof(worldPoint));
+        RuntimeReferenceGuards.RequirePositive(viewportWidth, nameof(viewportWidth));
+        RuntimeReferenceGuards.RequirePositive(viewportHeight, nameof(viewportHeight));
+        EnsureAlive();
         unsafe
         {
             var _worldPoint = new Vec3 { X = worldPoint.X, Y = worldPoint.Y, Z = worldPoint.Z };
@@ -358,6 +437,10 @@ public sealed partial class Camera3D : Component3D
     /// <summary>Unproject a screen-space point to world coordinates.</summary>
     public System.Numerics.Vector3 ScreenToWorldPoint(System.Numerics.Vector3 screenPoint, float viewportWidth, float viewportHeight)
     {
+        RuntimeReferenceGuards.RequireFinite(screenPoint, nameof(screenPoint));
+        RuntimeReferenceGuards.RequirePositive(viewportWidth, nameof(viewportWidth));
+        RuntimeReferenceGuards.RequirePositive(viewportHeight, nameof(viewportHeight));
+        EnsureAlive();
         unsafe
         {
             var _screenPoint = new Vec3 { X = screenPoint.X, Y = screenPoint.Y, Z = screenPoint.Z };
@@ -373,5 +456,20 @@ public sealed partial class Camera3D : Component3D
     {
         if (status != StatusCode.Ok)
             throw new InvalidOperationException(NativeErrors.Describe(message, status));
+    }
+
+    private void EnsureAlive() => EntityGuards.EnsureAlive(Entity.Inner);
+
+    private void ValidateOverlayEntity(EntityRef overlayCamera, string name)
+    {
+        EntityGuards.EnsureAlive(overlayCamera.Inner);
+        if (overlayCamera == Entity)
+            throw new InvalidOperationException("A base camera cannot be added to its own overlay stack.");
+    }
+
+    private static void RequireFovRadians(float value, string name)
+    {
+        if (!float.IsFinite(value) || value <= 0f || value >= MathF.PI)
+            throw new ArgumentOutOfRangeException(name, value, $"{name} must be finite and in (0, PI) radians.");
     }
 }

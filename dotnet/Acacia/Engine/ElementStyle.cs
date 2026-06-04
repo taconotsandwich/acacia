@@ -1,5 +1,4 @@
 using System;
-using System.Text;
 
 namespace Acacia.Engine;
 
@@ -11,7 +10,12 @@ namespace Acacia.Engine;
 public sealed class ElementStyle
 {
     private readonly ulong _handle;
-    internal ElementStyle(ulong handle) { _handle = handle; }
+    internal ElementStyle(ulong handle)
+    {
+        if (handle == 0)
+            throw new ArgumentOutOfRangeException(nameof(handle), handle, "UI element handle must be non-zero.");
+        _handle = handle;
+    }
 
     public string? this[string property] { get => Get(property); set => Set(property, value); }
 
@@ -53,9 +57,7 @@ public sealed class ElementStyle
 
     private string? Get(string property)
     {
-        ArgumentNullException.ThrowIfNull(property);
-
-        byte[] propBytes = Encoding.UTF8.GetBytes(property);
+        byte[] propBytes = RuntimeReferenceGuards.GetUtf8Bytes(property, nameof(property));
         unsafe
         {
             nint outPtr;
@@ -69,7 +71,7 @@ public sealed class ElementStyle
                 ThrowIfFailed(status, "Failed to read UI element style");
             }
             if (outLen == 0) return null;
-            string result = Encoding.UTF8.GetString((byte*)outPtr, outLen);
+            string result = RuntimeReferenceGuards.GetUtf8String(new ReadOnlySpan<byte>((byte*)outPtr, outLen));
             NativeMethods.acacia_ui_free_string(outPtr, outLen);
             return result;
         }
@@ -77,10 +79,8 @@ public sealed class ElementStyle
 
     private void Set(string property, string? value)
     {
-        ArgumentNullException.ThrowIfNull(property);
-
-        byte[] propBytes = Encoding.UTF8.GetBytes(property);
-        byte[] valBytes = Encoding.UTF8.GetBytes(value ?? "");
+        byte[] propBytes = RuntimeReferenceGuards.GetUtf8Bytes(property, nameof(property));
+        byte[] valBytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(value ?? "");
         unsafe
         {
             fixed (byte* propPtr = propBytes)

@@ -1,6 +1,5 @@
 using System;
 using System.Numerics;
-using System.Runtime.InteropServices;
 
 namespace Acacia.Engine;
 
@@ -38,7 +37,11 @@ public sealed class UICanvas : Component
         int sortOrder = 0,
         EntityRef? targetCamera = null)
     {
+        RequireDocumentId(documentId);
         EnumGuards.ThrowIfUndefined(mode, nameof(mode));
+        if (targetCamera.HasValue)
+            EntityGuards.EnsureAlive(targetCamera.Value.Inner);
+        EntityGuards.EnsureAlive(entity.Inner);
         unsafe
         {
             FfiUiCanvas data = default;
@@ -59,8 +62,11 @@ public sealed class UICanvas : Component
     }
 
     /// <summary>Remove the UICanvas component from an entity.</summary>
-    public static void Remove(EntityRef entity) =>
+    public static void Remove(EntityRef entity)
+    {
+        EntityGuards.EnsureAlive(entity.Inner);
         ThrowIfFailed(NativeMethods.acacia_ui_canvas_remove(entity.Inner), "Failed to remove UICanvas");
+    }
 
     /// <summary>Get or set the UI document asset UUID used by this canvas.</summary>
     public Guid DocumentId
@@ -75,6 +81,7 @@ public sealed class UICanvas : Component
         }
         set
         {
+            RequireDocumentId(value);
             var data = ReadData();
             unsafe
             {
@@ -134,6 +141,8 @@ public sealed class UICanvas : Component
         }
         set
         {
+            if (value.HasValue)
+                EntityGuards.EnsureAlive(value.Value.Inner);
             var data = ReadData();
             data.TargetCamera = value.HasValue ? value.Value.Inner.Bits : 0;
             WriteData(data);
@@ -202,6 +211,7 @@ public sealed class UICanvas : Component
 
     private unsafe FfiUiCanvas ReadData()
     {
+        EntityGuards.EnsureAlive(Entity.Inner);
         FfiUiCanvas data;
         ThrowIfFailed(
             NativeMethods.acacia_ui_canvas_get(Entity.Inner, (nint)(&data)),
@@ -209,14 +219,23 @@ public sealed class UICanvas : Component
         return data;
     }
 
-    private unsafe void WriteData(FfiUiCanvas data) =>
+    private unsafe void WriteData(FfiUiCanvas data)
+    {
+        EntityGuards.EnsureAlive(Entity.Inner);
         ThrowIfFailed(
             NativeMethods.acacia_ui_canvas_set(Entity.Inner, (nint)(&data)),
             "Failed to write UICanvas");
+    }
 
     private static void ThrowIfFailed(StatusCode status, string message)
     {
         if (status != StatusCode.Ok)
             throw new InvalidOperationException(NativeErrors.Describe(message, status));
+    }
+
+    private static void RequireDocumentId(Guid documentId)
+    {
+        if (documentId == Guid.Empty)
+            throw new ArgumentException("DocumentId must not be empty.", nameof(documentId));
     }
 }

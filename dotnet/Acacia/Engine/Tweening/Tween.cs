@@ -5,7 +5,8 @@ namespace Acacia.Engine.Tweening;
 /// <summary>
 /// Static entry point for creating tweens against an entity. Returns
 /// <see cref="TweenHandle.Invalid"/> when the tween pool is exhausted or when
-/// the target entity has been despawned. Custom float and color tweens use
+/// the native tween slot is otherwise unavailable. Invalid target entities
+/// throw before the native call. Custom float and color tweens use
 /// <see cref="TweenBinding"/> to address an arbitrary field on a registered
 /// component.
 /// </summary>
@@ -13,6 +14,9 @@ public static class Tween
 {
     public static TweenHandle Position(EntityRef entity, Vector3 to, float duration)
     {
+        TweenGuards.RequireVector3(to, nameof(to));
+        TweenGuards.RequireDuration(duration, nameof(duration));
+        TweenGuards.RequireEntity(entity, nameof(entity));
         unsafe
         {
             uint index = 0;
@@ -29,6 +33,9 @@ public static class Tween
 
     public static TweenHandle Rotation(EntityRef entity, Quaternion to, float duration)
     {
+        TweenGuards.RequireQuaternion(to, nameof(to));
+        TweenGuards.RequireDuration(duration, nameof(duration));
+        TweenGuards.RequireEntity(entity, nameof(entity));
         unsafe
         {
             uint index = 0;
@@ -45,6 +52,9 @@ public static class Tween
 
     public static TweenHandle Scale(EntityRef entity, Vector3 to, float duration)
     {
+        TweenGuards.RequireVector3(to, nameof(to));
+        TweenGuards.RequireDuration(duration, nameof(duration));
+        TweenGuards.RequireEntity(entity, nameof(entity));
         unsafe
         {
             uint index = 0;
@@ -61,6 +71,9 @@ public static class Tween
 
     public static TweenHandle UniformScale(EntityRef entity, float to, float duration)
     {
+        TweenGuards.RequireFloat(to, nameof(to));
+        TweenGuards.RequireDuration(duration, nameof(duration));
+        TweenGuards.RequireEntity(entity, nameof(entity));
         unsafe
         {
             uint index = 0;
@@ -78,6 +91,10 @@ public static class Tween
     /// <summary>Tween a <c>float</c> field on a registered component to <paramref name="to"/> over <paramref name="duration"/> seconds.</summary>
     public static TweenHandle Float(EntityRef entity, TweenBinding binding, float to, float duration)
     {
+        binding.Validate(nameof(binding));
+        TweenGuards.RequireFloat(to, nameof(to));
+        TweenGuards.RequireDuration(duration, nameof(duration));
+        TweenGuards.RequireEntity(entity, nameof(entity));
         unsafe
         {
             uint index = 0;
@@ -97,6 +114,10 @@ public static class Tween
     /// <summary>Tween a <see cref="Vector4"/> color field on a registered component to <paramref name="to"/> over <paramref name="duration"/> seconds.</summary>
     public static TweenHandle Color(EntityRef entity, TweenBinding binding, Vector4 to, float duration)
     {
+        binding.Validate(nameof(binding));
+        TweenGuards.RequireVector4(to, nameof(to));
+        TweenGuards.RequireDuration(duration, nameof(duration));
+        TweenGuards.RequireEntity(entity, nameof(entity));
         unsafe
         {
             uint index = 0;
@@ -116,6 +137,7 @@ public static class Tween
     /// <summary>Kill every live tween targeting the given entity. No-op when the entity has none.</summary>
     public static void KillAll(EntityRef entity)
     {
+        TweenGuards.RequireEntity(entity, nameof(entity));
         StatusCode status = NativeMethods.acacia_tween_kill_all_for_entity(entity.Inner);
         if (status != StatusCode.Ok)
             throw new InvalidOperationException(NativeErrors.Describe("Tween.KillAll failed", status));

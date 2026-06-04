@@ -43,6 +43,7 @@ public sealed class CameraBlend2D
     /// <summary>Force the machine to a settled state with no active blend.</summary>
     public void Snap(in CameraState2D state)
     {
+        CinemachineGuards.RequireCameraState2D(state, nameof(state));
         _from = state;
         _target = state;
         _output = state;
@@ -57,6 +58,10 @@ public sealed class CameraBlend2D
     /// </summary>
     public void SetTarget(in CameraState2D target, float duration, Ease ease)
     {
+        CinemachineGuards.RequireCameraState2D(target, nameof(target));
+        CinemachineGuards.RequireBlendDuration(duration, nameof(duration));
+        CinemachineGuards.RequireEase(ease, nameof(ease));
+
         if (!_initialized)
         {
             _duration = duration;
@@ -93,6 +98,8 @@ public sealed class CameraBlend2D
     /// </summary>
     public void Retarget(in CameraState2D target)
     {
+        CinemachineGuards.RequireCameraState2D(target, nameof(target));
+
         if (!_initialized)
         {
             Snap(target);
@@ -110,6 +117,8 @@ public sealed class CameraBlend2D
     /// <summary>Advance the active blend by <paramref name="dt"/>.</summary>
     public CameraState2D Advance(float dt)
     {
+        CinemachineGuards.RequireDeltaTime(dt, nameof(dt));
+
         if (!_initialized)
             return _output;
 

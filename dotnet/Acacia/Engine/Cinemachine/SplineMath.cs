@@ -20,6 +20,12 @@ public static class SplineMath
     /// </summary>
     public static Vector3 CatmullRom(in Vector3 p0, in Vector3 p1, in Vector3 p2, in Vector3 p3, float t)
     {
+        RuntimeReferenceGuards.RequireFinite(p0, nameof(p0));
+        RuntimeReferenceGuards.RequireFinite(p1, nameof(p1));
+        RuntimeReferenceGuards.RequireFinite(p2, nameof(p2));
+        RuntimeReferenceGuards.RequireFinite(p3, nameof(p3));
+        RuntimeReferenceGuards.RequireUnitInterval(t, nameof(t));
+
         float t2 = t * t;
         float t3 = t2 * t;
 
@@ -34,18 +40,21 @@ public static class SplineMath
     /// <summary>
     /// Evaluates a Catmull-Rom path through <paramref name="points"/> at the
     /// normalized parameter <paramref name="u"/> in [0, 1], where 0 is the first
-    /// point and 1 is the last. Degenerate inputs are handled gracefully: an
-    /// empty list returns <see cref="Vector3.Zero"/>, a single point returns that
-    /// point, and <paramref name="u"/> is clamped to the path range. Endpoint
+    /// point and 1 is the last. A single point returns that point. Endpoint
     /// tangents are produced by duplicating the terminal control points.
     /// </summary>
     public static Vector3 EvaluatePath(IReadOnlyList<Vector3> points, float u)
     {
-        if (points == null || points.Count == 0) return Vector3.Zero;
+        ArgumentNullException.ThrowIfNull(points);
+        if (points.Count == 0)
+            throw new ArgumentException("Path must contain at least one point.", nameof(points));
+        RuntimeReferenceGuards.RequireUnitInterval(u, nameof(u));
+        for (int i = 0; i < points.Count; i++)
+            RuntimeReferenceGuards.RequireFinite(points[i], $"{nameof(points)}[{i}]");
+
         if (points.Count == 1) return points[0];
 
         int segmentCount = points.Count - 1;
-        u = Math.Clamp(u, 0f, 1f);
 
         // Map the global parameter onto a segment index plus a local [0, 1] t.
         float scaled = u * segmentCount;

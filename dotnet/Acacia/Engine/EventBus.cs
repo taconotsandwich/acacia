@@ -9,6 +9,7 @@ internal static class EventBus<T> where T : struct
     {
         public TargetedEvent(AcaciaScript target, T value)
         {
+            ArgumentNullException.ThrowIfNull(target);
             Target = new WeakReference<AcaciaScript>(target);
             Value = value;
         }
@@ -37,7 +38,11 @@ internal static class EventBus<T> where T : struct
 
     internal static void Send(T value) => _backBroadcast.Add(value);
 
-    internal static void SendTo(AcaciaScript target, T value) => _backTargeted.Add(new TargetedEvent(target, value));
+    internal static void SendTo(AcaciaScript target, T value)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        _backTargeted.Add(new TargetedEvent(target, value));
+    }
 
     internal static void SendTo(Node target, T value) => _backTargeted.Add(new TargetedEvent(target, value));
 

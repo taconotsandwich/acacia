@@ -28,7 +28,15 @@ public sealed partial class VirtualCamera2D : AcaciaScript2D, IOnEnable, IOnDisa
     public static IReadOnlyList<VirtualCamera2D> All => s_all;
 
     /// <summary>A stable per-entity sort key used to break priority ties.</summary>
-    public ulong EntityIndex => Entity.Inner.Bits;
+    public ulong EntityIndex
+    {
+        get
+        {
+            if (Entity.Inner.Bits == 0)
+                throw new InvalidEntityException(0, "VirtualCamera2D is not attached to an entity.");
+            return Entity.Inner.Bits;
+        }
+    }
 
     /// <inheritdoc/>
     public void OnEnable()
@@ -69,19 +77,18 @@ public sealed partial class VirtualCamera2D : AcaciaScript2D, IOnEnable, IOnDisa
     /// <summary>Compute this VCam's current 2D camera state.</summary>
     public CameraState2D Evaluate()
     {
-        Vector2 position = Vector2.Zero;
-        float rotation = 0f;
+        CinemachineGuards.RequireCameraChannel(OutputChannel, nameof(OutputChannel));
+        RuntimeReferenceGuards.RequirePositive(Zoom, nameof(Zoom));
+        RuntimeReferenceGuards.RequireFiniteUnitColor(Background, nameof(Background));
+        EntityGuards.EnsureAlive(Entity.Inner);
 
-        if (Transform2D is not null)
-        {
-            position = Transform2D.WorldPosition;
-            rotation = Transform2D.WorldRotation;
-        }
+        if (Transform2D is null)
+            throw new InvalidOperationException("VirtualCamera2D must be attached to a 2D transform before evaluation.");
 
         return new CameraState2D
         {
-            Position = position,
-            Rotation = rotation,
+            Position = Transform2D.WorldPosition,
+            Rotation = Transform2D.WorldRotation,
             Zoom = Zoom,
             Background = Background,
         };

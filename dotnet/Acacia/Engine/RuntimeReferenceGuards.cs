@@ -44,9 +44,49 @@ internal static class RuntimeReferenceGuards
         RequireFinite(pose.Scale, $"{name}.{nameof(NodePose.Scale)}");
     }
 
+    internal static float RequireFinite(float value, string name)
+    {
+        if (!float.IsFinite(value))
+            throw new ArgumentOutOfRangeException(name, value, $"{name} must be finite.");
+        return value;
+    }
+
+    internal static float RequirePositive(float value, string name)
+    {
+        if (!float.IsFinite(value) || value <= 0f)
+            throw new ArgumentOutOfRangeException(name, value, $"{name} must be finite and greater than zero.");
+        return value;
+    }
+
+    internal static float RequireNonNegative(float value, string name)
+    {
+        if (!float.IsFinite(value) || value < 0f)
+            throw new ArgumentOutOfRangeException(name, value, $"{name} must be finite and non-negative.");
+        return value;
+    }
+
+    internal static float RequireUnitInterval(float value, string name)
+    {
+        if (!float.IsFinite(value) || value < 0f || value > 1f)
+            throw new ArgumentOutOfRangeException(name, value, $"{name} must be finite and in [0, 1].");
+        return value;
+    }
+
+    internal static void RequireFinite(Vector2 value, string name)
+    {
+        if (!float.IsFinite(value.X) || !float.IsFinite(value.Y))
+            throw new ArgumentOutOfRangeException(name, value, $"{name} must contain only finite values.");
+    }
+
     internal static void RequireFinite(Vector3 value, string name)
     {
         if (!float.IsFinite(value.X) || !float.IsFinite(value.Y) || !float.IsFinite(value.Z))
+            throw new ArgumentOutOfRangeException(name, value, $"{name} must contain only finite values.");
+    }
+
+    internal static void RequireFinite(Vector4 value, string name)
+    {
+        if (!float.IsFinite(value.X) || !float.IsFinite(value.Y) || !float.IsFinite(value.Z) || !float.IsFinite(value.W))
             throw new ArgumentOutOfRangeException(name, value, $"{name} must contain only finite values.");
     }
 
@@ -55,8 +95,35 @@ internal static class RuntimeReferenceGuards
         if (!float.IsFinite(value.X) || !float.IsFinite(value.Y) || !float.IsFinite(value.Z) || !float.IsFinite(value.W))
             throw new ArgumentOutOfRangeException(name, value, $"{name} must contain only finite values.");
         float lengthSquared = value.X * value.X + value.Y * value.Y + value.Z * value.Z + value.W * value.W;
-        if (lengthSquared <= 0f)
-            throw new ArgumentOutOfRangeException(name, value, $"{name} must not be the zero quaternion.");
+        if (!float.IsFinite(lengthSquared) || lengthSquared <= 0f)
+            throw new ArgumentOutOfRangeException(name, value, $"{name} must be finite and must not be the zero quaternion.");
+    }
+
+    internal static void RequireFiniteUnitColor(Vector4 value, string name)
+    {
+        RequireFinite(value, name);
+        if (value.X < 0f || value.X > 1f ||
+            value.Y < 0f || value.Y > 1f ||
+            value.Z < 0f || value.Z > 1f ||
+            value.W < 0f || value.W > 1f)
+        {
+            throw new ArgumentOutOfRangeException(name, value, $"{name} components must be in [0, 1].");
+        }
+    }
+
+    internal static void RequirePositive(Vector2 value, string name)
+    {
+        RequireFinite(value, name);
+        if (value.X <= 0f || value.Y <= 0f)
+            throw new ArgumentOutOfRangeException(name, value, $"{name} components must be greater than zero.");
+    }
+
+    internal static void RequireNonZero(Vector3 value, string name)
+    {
+        RequireFinite(value, name);
+        float lengthSquared = value.LengthSquared();
+        if (!float.IsFinite(lengthSquared) || lengthSquared <= 0f)
+            throw new ArgumentOutOfRangeException(name, value, $"{name} must be finite and must not be the zero vector.");
     }
 
     internal static string[] RequirePathSegments(NodePath path, string name, bool allowSelf)

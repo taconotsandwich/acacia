@@ -29,6 +29,8 @@ public sealed partial class CameraBrain : AcaciaScript, ILateUpdate
     {
         public Candidate(int priority, ulong entityIndex, CameraState state)
         {
+            CinemachineGuards.RequireCandidateEntityIndex(entityIndex, nameof(entityIndex));
+            CinemachineGuards.RequireCameraState(state, nameof(state));
             Priority = priority;
             EntityIndex = entityIndex;
             State = state;
@@ -90,7 +92,10 @@ public sealed partial class CameraBrain : AcaciaScript, ILateUpdate
     /// </summary>
     public CameraState Resolve(IReadOnlyList<Candidate> candidates, float dt)
     {
-        if (candidates is null || candidates.Count == 0)
+        CinemachineGuards.RequireDeltaTime(dt, nameof(dt));
+        ArgumentNullException.ThrowIfNull(candidates);
+
+        if (candidates.Count == 0)
         {
             _hasActive = false;
             // Hold the current output; advancing keeps any in-flight blend coherent
@@ -98,10 +103,16 @@ public sealed partial class CameraBrain : AcaciaScript, ILateUpdate
             return _blend.Advance(dt);
         }
 
+        CinemachineGuards.RequireBlendDuration(DefaultBlendDuration, nameof(DefaultBlendDuration));
+        CinemachineGuards.RequireEase(DefaultBlendEase, nameof(DefaultBlendEase));
+        CinemachineGuards.RequireCameraChannel(ChannelMask, nameof(ChannelMask));
+
         Candidate winner = candidates[0];
+        ValidateCandidate(winner, 0);
         for (int i = 1; i < candidates.Count; i++)
         {
             Candidate c = candidates[i];
+            ValidateCandidate(c, i);
             if (c.Priority > winner.Priority ||
                 (c.Priority == winner.Priority && c.EntityIndex < winner.EntityIndex))
             {
@@ -124,6 +135,13 @@ public sealed partial class CameraBrain : AcaciaScript, ILateUpdate
             _blend.SetTarget(winner.State, DefaultBlendDuration, DefaultBlendEase);
 
         return _blend.Advance(dt);
+    }
+
+    private static void ValidateCandidate(in Candidate candidate, int index)
+    {
+        string name = $"{nameof(candidate)}[{index}]";
+        CinemachineGuards.RequireCandidateEntityIndex(candidate.EntityIndex, $"{name}.{nameof(Candidate.EntityIndex)}");
+        CinemachineGuards.RequireCameraState(candidate.State, $"{name}.{nameof(Candidate.State)}");
     }
 
     /// <summary>
@@ -191,6 +209,8 @@ public sealed partial class CameraBrain : AcaciaScript, ILateUpdate
     /// </summary>
     internal static Quaternion ApplyDutch(Quaternion rotation, float dutchDegrees)
     {
+        RuntimeReferenceGuards.RequireFinite(rotation, nameof(rotation));
+        RuntimeReferenceGuards.RequireFinite(dutchDegrees, nameof(dutchDegrees));
         return rotation * Quaternion.CreateFromAxisAngle(
             Vector3.UnitZ,
             -dutchDegrees * (MathF.PI / 180f));
@@ -202,5 +222,9 @@ public sealed partial class CameraBrain : AcaciaScript, ILateUpdate
     /// allocation-free so it is unit-testable without a running world.
     /// </summary>
     internal static bool ChannelMatches(CameraChannel output, CameraChannel mask)
-        => (output & mask) != 0;
+    {
+        CinemachineGuards.RequireCameraChannel(output, nameof(output));
+        CinemachineGuards.RequireCameraChannel(mask, nameof(mask));
+        return (output & mask) != 0;
+    }
 }

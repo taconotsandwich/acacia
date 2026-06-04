@@ -1,9 +1,12 @@
+using System.Numerics;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
 
 public class CameraOutputApiTests
 {
+    private static EntityRef FakeEntity(ulong bits) => new(new Entity { Bits = bits });
+
     [Fact]
     public void CameraViewport_SanitizedClampsToTarget()
     {
@@ -37,5 +40,36 @@ public class CameraOutputApiTests
     {
         Assert.Throws<ArgumentException>(() => new RenderTextureDescriptor(0, 1080));
         Assert.Throws<ArgumentException>(() => new RenderTextureDescriptor(1920, -1));
+    }
+
+    [Fact]
+    public void Camera2D_RejectsInvalidValuesBeforeFfi()
+    {
+        var camera = new Camera2D(FakeEntity(1));
+
+        Assert.Throws<InvalidEntityException>(() => Camera2D.Of(default));
+        Assert.Throws<ArgumentOutOfRangeException>(() => camera.Zoom = 0f);
+        Assert.Throws<ArgumentOutOfRangeException>(() => camera.Background = new Vector4(0f, 0f, 0f, 2f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => camera.WorldToScreenPoint(new Vector2(float.NaN, 0f)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => camera.ScreenToWorldPoint(new Vector2(0f, float.PositiveInfinity)));
+    }
+
+    [Fact]
+    public void Camera3D_RejectsInvalidValuesBeforeFfi()
+    {
+        var camera = new Camera3D(FakeEntity(2));
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => camera.Fov = 0f);
+        Assert.Throws<ArgumentOutOfRangeException>(() => camera.Fov = MathF.PI);
+        Assert.Throws<ArgumentOutOfRangeException>(() => camera.Aspect = float.NaN);
+        Assert.Throws<ArgumentOutOfRangeException>(() => camera.OrthographicSize = 0f);
+        Assert.Throws<ArgumentOutOfRangeException>(() => camera.Near = -0.1f);
+        Assert.Throws<ArgumentOutOfRangeException>(() => camera.Far = 0f);
+        Assert.Throws<ArgumentOutOfRangeException>(() => camera.ClearColor = new Vector4(-0.1f, 0f, 0f, 1f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => camera.Viewport = new CameraViewport(0f, 0f, 0f, 1f));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => camera.WorldToScreenPoint(Vector3.Zero, 0f, 100f));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => camera.ScreenToWorldPoint(new Vector3(float.NaN, 0f, 0f), 100f, 100f));
     }
 }

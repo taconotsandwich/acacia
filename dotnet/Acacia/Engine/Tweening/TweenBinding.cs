@@ -26,6 +26,8 @@ public readonly struct TweenBinding : IEquatable<TweenBinding>
 
     public TweenBinding(uint componentType, uint byteOffset)
     {
+        if (componentType == 0)
+            throw new ArgumentOutOfRangeException(nameof(componentType), componentType, "Component type id must be non-zero.");
         ComponentType = componentType;
         ByteOffset = byteOffset;
     }
@@ -92,6 +94,12 @@ public readonly struct TweenBinding : IEquatable<TweenBinding>
 
     public bool Equals(TweenBinding other)
         => ComponentType == other.ComponentType && ByteOffset == other.ByteOffset;
+
+    internal void Validate(string name)
+    {
+        if (ComponentType == 0)
+            throw new ArgumentException($"{name} must reference a registered component type.", name);
+    }
 
     public override bool Equals(object? obj) => obj is TweenBinding b && Equals(b);
     public override int GetHashCode() => HashCode.Combine(ComponentType, ByteOffset);
