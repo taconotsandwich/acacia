@@ -40,8 +40,8 @@ namespace Acacia.Engine.Tests;
 // entries for any [NetMessage] struct in the consuming project. As of
 // W7 the test csproj wires the generator as an Analyzer
 // (`OutputItemType="Analyzer"`), so the generator does run for tests;
-// `Ping` / `Pong` below remain hand-registered for backwards-compat with
-// the existing test fixture, and `Ack` (further down) demonstrates the
+// `Ping` / `Pong` below remain hand-registered for the existing test fixture,
+// and `Ack` (further down) demonstrates the
 // `[NetMessage]` path -- the generator emits `Ack_Net` automatically.
 // ---------------------------------------------------------------------------
 
@@ -570,6 +570,20 @@ public sealed class NetworkingIntegrationTests : IDisposable
     }
 
     [Fact]
+    public void Generator_EmittedDecoderRejectsTrailingBytes()
+    {
+        Ack original = new Ack { Seq = 1, Ok = 1 };
+        byte[] bytes = global::Acacia.Engine.Generated.Ack_Net.Encode(in original);
+        byte[] withTrailingByte = new byte[bytes.Length + 1];
+        bytes.CopyTo(withTrailingByte, 0);
+
+        Assert.Throws<InvalidOperationException>(() =>
+            global::Acacia.Engine.Generated.Ack_Net.Decode(withTrailingByte));
+
+        Assert.False(NetTypeRegistry.TryDecode<Ack>(withTrailingByte, out _));
+    }
+
+    [Fact]
     public void ClientId_EqualityAndSentinel()
     {
         // ClientId is the public handle exposed by NetEvent surface; its
@@ -892,9 +906,9 @@ public sealed class NetworkingIntegrationTests : IDisposable
 
     /// <summary>
     /// W8.5 fix A6: the engine ships <c>Acacia.Engine.NetMessageAttribute</c>
-    /// etc. canonically. A consumer assembly that has no local attribute
-    /// declarations should still pick up the engine ones, and the source
-    /// generator should attach by simple-name lookup.
+    /// etc. canonically. A consumer assembly should use the engine-owned
+    /// attributes, and the source generator should attach to those canonical
+    /// symbols.
     /// </summary>
     [Fact]
     public void W85_A6_EngineShipsNetworkingAttributes()

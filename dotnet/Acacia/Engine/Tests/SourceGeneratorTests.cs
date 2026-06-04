@@ -191,29 +191,19 @@ value = "HandJoint"
     {
         const string userCode = """
             using System.Collections.Generic;
-
-            namespace Acacia.Engine
-            {
-                public abstract class AcaciaScript { }
-                [System.AttributeUsage(System.AttributeTargets.Struct | System.AttributeTargets.Class)]
-                public class NetMessageAttribute : System.Attribute { }
-                [System.AttributeUsage(System.AttributeTargets.Class)]
-                public class ServerOnlyAttribute : System.Attribute { }
-                [System.AttributeUsage(System.AttributeTargets.Field)]
-                public class ReplicatedAttribute : System.Attribute { public ReplicatedAttribute(bool predict = false) {} }
-            }
+            using Acacia.Engine;
 
             namespace MyGame.Combat
             {
-                [Acacia.Engine.NetMessage]
-                public struct RequestFire
+                [NetMessage]
+                public struct RequestFire : INetMessage
                 {
                     public uint Sequence;
                     public float Damage;
                 }
 
-                [Acacia.Engine.NetMessage]
-                public struct ChatMessage
+                [NetMessage]
+                public struct ChatMessage : INetMessage
                 {
                     public string Text;
                     public List<int> Mentions;
@@ -222,13 +212,13 @@ value = "HandJoint"
 
             namespace MyGame.Player
             {
-                public class PlayerState : Acacia.Engine.AcaciaScript
+                public class PlayerState : AcaciaScript
                 {
-                    [Acacia.Engine.Replicated] public float Health;
+                    [Replicated] public float Health;
                 }
 
-                [Acacia.Engine.ServerOnly]
-                public class EnemyAI : Acacia.Engine.AcaciaScript { }
+                [ServerOnly]
+                public class EnemyAI : AcaciaScript { }
             }
             """;
 
@@ -238,12 +228,13 @@ value = "HandJoint"
             "NetworkingGeneratorTest",
             new[] { tree },
             references,
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, allowUnsafe: true));
 
         GeneratorDriver driver = CSharpGeneratorDriver.Create(new NetworkingGenerator());
         driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out Compilation outputCompilation, out var diagnostics);
 
         Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(outputCompilation.GetDiagnostics(), d => d.Severity == DiagnosticSeverity.Error);
 
         GeneratorRunResult result = Assert.Single(driver.GetRunResult().Results);
         GeneratedSourceResult generated = Assert.Single(result.GeneratedSources);
@@ -260,6 +251,7 @@ value = "HandJoint"
         Assert.Contains("internal static class ChatMessage_Net", source);
         Assert.Contains("public static byte[] Encode(in global::MyGame.Combat.RequestFire message)", source);
         Assert.Contains("public static global::MyGame.Combat.RequestFire Decode(ReadOnlySpan<byte> bytes)", source);
+        Assert.Contains("if (!r.IsExhausted)", source);
         // String encoding uses bincode-compatible WriteString (u64-LE length + UTF-8 bytes).
         Assert.Contains("w.WriteString(message.Text);", source);
         // List<int> encoding uses bincode-compatible u64-LE length prefix.
@@ -273,6 +265,56 @@ value = "HandJoint"
         // The module initializer wires registration at assembly load.
         Assert.Contains("[ModuleInitializer]", source);
         Assert.Contains("NetworkRegistration.RegisterAll()", source);
+    }
+
+    [Fact]
+    public void NetworkingGenerator_RejectsClassNetMessages()
+    {
+        const string userCode = """
+            using Acacia.Engine;
+
+            namespace MyGame.Combat
+            {
+                [NetMessage]
+                public class BadMessage : INetMessage
+                {
+                    public uint Sequence;
+                }
+            }
+            """;
+
+        GeneratorRunResult result = RunNetworkingGenerator(
+            userCode,
+            out Compilation outputCompilation,
+            out var diagnostics);
+
+        Assert.Contains(diagnostics.Concat(outputCompilation.GetDiagnostics()), d => d.Id == "ACACIA105");
+        Assert.Empty(result.GeneratedSources);
+    }
+
+    [Fact]
+    public void NetworkingGenerator_RejectsNetMessagesWithoutMarkerInterface()
+    {
+        const string userCode = """
+            using Acacia.Engine;
+
+            namespace MyGame.Combat
+            {
+                [NetMessage]
+                public struct MissingMarker
+                {
+                    public uint Sequence;
+                }
+            }
+            """;
+
+        GeneratorRunResult result = RunNetworkingGenerator(
+            userCode,
+            out Compilation outputCompilation,
+            out var diagnostics);
+
+        Assert.Contains(diagnostics.Concat(outputCompilation.GetDiagnostics()), d => d.Id == "ACACIA106");
+        Assert.Empty(result.GeneratedSources);
     }
 
     [Fact]
@@ -695,6 +737,25 @@ value = "HandJoint"
         Assert.True(r.IsExhausted);
     }
 
+    [Fact]
+    public void Bincode_RejectsInvalidWriterInputs()
+    {
+        Assert.Throws<ArgumentNullException>(WriteNullString);
+        Assert.Throws<ArgumentOutOfRangeException>(WriteNegativeSequenceLength);
+
+        static void WriteNullString()
+        {
+            BincodeWriter w = new BincodeWriter(0);
+            w.WriteString(null!);
+        }
+
+        static void WriteNegativeSequenceLength()
+        {
+            BincodeWriter w = new BincodeWriter(0);
+            w.WriteSeqLen(-1);
+        }
+    }
+
     private sealed class TestAnalyzerConfigOptionsProvider : AnalyzerConfigOptionsProvider
     {
         public TestAnalyzerConfigOptionsProvider(Dictionary<string, string> globalOptions)
@@ -751,6 +812,24 @@ value = "HandJoint"
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
 
         GeneratorDriver driver = CSharpGeneratorDriver.Create(new PersistenceGenerator());
+        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out outputCompilation, out diagnostics);
+        return Assert.Single(driver.GetRunResult().Results);
+    }
+
+    private static GeneratorRunResult RunNetworkingGenerator(
+        string userCode,
+        out Compilation outputCompilation,
+        out ImmutableArray<Diagnostic> diagnostics)
+    {
+        SyntaxTree tree = CSharpSyntaxTree.ParseText(userCode);
+        MetadataReference[] references = PlatformReferences();
+        CSharpCompilation compilation = CSharpCompilation.Create(
+            "NetworkingGeneratorDiagnosticTest",
+            new[] { tree },
+            references,
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, allowUnsafe: true));
+
+        GeneratorDriver driver = CSharpGeneratorDriver.Create(new NetworkingGenerator());
         driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out outputCompilation, out diagnostics);
         return Assert.Single(driver.GetRunResult().Results);
     }

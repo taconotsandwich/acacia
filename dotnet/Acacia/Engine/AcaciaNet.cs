@@ -96,10 +96,9 @@ public readonly struct ClientId : IEquatable<ClientId>
 
 /// <summary>
 /// Marker interface implemented by every <c>[NetMessage]</c>-attributed
-/// struct. The source generator (sibling W4c agent) injects this interface
-/// onto user types and emits the concrete <c>Encode</c>/<c>Decode</c> calls
-/// that <c>Network.Send&lt;T&gt;</c> / <c>Network.OnMessage&lt;T&gt;</c> route
-/// through.
+/// struct. The source generator validates this marker and emits the concrete
+/// <c>Encode</c>/<c>Decode</c> calls that <c>Network.Send&lt;T&gt;</c> /
+/// <c>Network.OnMessage&lt;T&gt;</c> route through.
 /// </summary>
 public interface INetMessage
 {

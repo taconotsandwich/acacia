@@ -132,11 +132,7 @@ namespace Acacia.Engine
         /// </summary>
         public void WriteString(string value)
         {
-            if (value == null)
-            {
-                WriteU64(0UL);
-                return;
-            }
+            ArgumentNullException.ThrowIfNull(value);
             int byteCount = Encoding.UTF8.GetByteCount(value);
             WriteU64((ulong)byteCount);
             EnsureCapacity(byteCount);
@@ -171,6 +167,8 @@ namespace Acacia.Engine
         /// </summary>
         public void WriteSeqLen(int length)
         {
+            if (length < 0)
+                throw new ArgumentOutOfRangeException(nameof(length), length, "Sequence length cannot be negative.");
             WriteU64((ulong)length);
         }
 

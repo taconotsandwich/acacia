@@ -1,7 +1,7 @@
 // Roslyn incremental source generator that discovers the user's networking
 // surface and emits NetworkRegistration.g.cs:
 //
-//   - [NetMessage], [ServerRpc(derive)], [ClientRpc(derive)] structs/classes:
+//   - [NetMessage], [ServerRpc(derive)], [ClientRpc(derive)] structs:
 //     generate a {Type}_Net helper with MessageTypeId (xxh3-64 of the path,
 //     matching the Rust derive in acacia-net-derive) plus Encode/Decode
 //     methods that produce/consume bincode-1.3-compatible bytes.
@@ -49,7 +49,7 @@ namespace Acacia.SourceGenerator
         private static readonly DiagnosticDescriptor UnsupportedNetFieldRule = new DiagnosticDescriptor(
             id: "ACACIA101",
             title: "Unsupported [NetMessage] field type",
-            messageFormat: "Field '{0}' on '{1}' has type '{2}' which is not supported by the bincode-compatible source generator. Use one of the primitive types (u8..u64, i8..i64, f32, f64, bool, string), an array/List of a supported type, an Option<T> of a supported type, an enum, or a nested [NetMessage] struct.",
+            messageFormat: "Field '{0}' on '{1}' has type '{2}' which is not supported by the bincode-compatible source generator. Use one of the primitive types (u8..u64, i8..i64, f32, f64, bool, string), an array/List of a supported primitive type, an Option<T> of a supported primitive type, an enum, or a System.Numerics math type (Vector2/3/4, Quaternion).",
             category: "Acacia.Networking",
             defaultSeverity: DiagnosticSeverity.Error,
             isEnabledByDefault: true);
@@ -73,14 +73,30 @@ namespace Acacia.SourceGenerator
         private static readonly DiagnosticDescriptor UnsupportedRpcParamRule = new DiagnosticDescriptor(
             id: "ACACIA104",
             title: "Unsupported [ServerRpc] / [ClientRpc] parameter type",
-            messageFormat: "Parameter '{0}' on RPC '{1}.{2}' has type '{3}' which is not supported by the bincode-compatible source generator. Use a primitive (u8..u64, i8..i64, f32, f64, bool, string), an enum, an array/List of a supported type, an Option<T>, a System.Numerics math type (Vector2/3/4, Quaternion), or a nested [NetMessage] struct.",
+            messageFormat: "Parameter '{0}' on RPC '{1}.{2}' has type '{3}' which is not supported by the bincode-compatible source generator. Use a primitive (u8..u64, i8..i64, f32, f64, bool, string), an enum, an array/List of a supported primitive type, an Option<T>, or a System.Numerics math type (Vector2/3/4, Quaternion).",
+            category: "Acacia.Networking",
+            defaultSeverity: DiagnosticSeverity.Error,
+            isEnabledByDefault: true);
+
+        private static readonly DiagnosticDescriptor NetMessageTargetRule = new DiagnosticDescriptor(
+            id: "ACACIA105",
+            title: "[NetMessage] payloads must be structs",
+            messageFormat: "Type '{0}' is marked [NetMessage] but is not a struct",
+            category: "Acacia.Networking",
+            defaultSeverity: DiagnosticSeverity.Error,
+            isEnabledByDefault: true);
+
+        private static readonly DiagnosticDescriptor NetMessageInterfaceRule = new DiagnosticDescriptor(
+            id: "ACACIA106",
+            title: "[NetMessage] structs must implement INetMessage",
+            messageFormat: "Type '{0}' is marked [NetMessage] but does not implement Acacia.Engine.INetMessage",
             category: "Acacia.Networking",
             defaultSeverity: DiagnosticSeverity.Error,
             isEnabledByDefault: true);
 
         public void Initialize(IncrementalGeneratorInitializationContext context)
         {
-            // Collect [NetMessage] / [ServerRpc] / [ClientRpc] struct & class types.
+            // Collect [NetMessage] / [ServerRpc] / [ClientRpc] struct types.
             IncrementalValuesProvider<NetMessageInfo?> messageProvider =
                 context.SyntaxProvider.CreateSyntaxProvider(
                     predicate: static (node, _) =>
@@ -114,6 +130,20 @@ namespace Acacia.SourceGenerator
                 // Report any per-message field violations.
                 foreach (NetMessageInfo message in messages)
                 {
+                    if (message.Kind == NetMessageKind.Message && !message.IsStruct)
+                    {
+                        spc.ReportDiagnostic(Diagnostic.Create(
+                            NetMessageTargetRule, message.DeclarationLocation,
+                            message.FullyQualifiedName));
+                    }
+                    if (message.Kind == NetMessageKind.Message
+                        && message.IsStruct
+                        && !message.ImplementsINetMessage)
+                    {
+                        spc.ReportDiagnostic(Diagnostic.Create(
+                            NetMessageInterfaceRule, message.DeclarationLocation,
+                            message.FullyQualifiedName));
+                    }
                     foreach (NetFieldViolation v in message.FieldViolations)
                     {
                         spc.ReportDiagnostic(Diagnostic.Create(
@@ -151,13 +181,24 @@ namespace Acacia.SourceGenerator
                 // class into *every* consumer (including ones that already
                 // referenced `Acacia.Engine`), producing CS0436 type-conflict
                 // warnings at every assembly boundary.
-                if (messages.Count == 0 && scripts.Count == 0)
+                List<NetMessageInfo> validMessages = new List<NetMessageInfo>();
+                foreach (NetMessageInfo message in messages)
+                {
+                    if (message.Kind == NetMessageKind.Message
+                        && (!message.IsStruct || !message.ImplementsINetMessage))
+                    {
+                        continue;
+                    }
+                    validMessages.Add(message);
+                }
+
+                if (validMessages.Count == 0 && scripts.Count == 0)
                 {
                     return;
                 }
                 spc.AddSource(
                     "NetworkRegistration.g.cs",
-                    SourceText.From(BuildNetworkRegistration(messages, scripts), Encoding.UTF8));
+                    SourceText.From(BuildNetworkRegistration(validMessages, scripts), Encoding.UTF8));
             });
         }
 
@@ -176,18 +217,17 @@ namespace Acacia.SourceGenerator
             NetMessageKind? kind = null;
             foreach (AttributeData attr in symbol.GetAttributes())
             {
-                string? name = attr.AttributeClass?.Name;
-                if (name == "NetMessageAttribute" || name == "NetMessage")
+                if (IsEngineAttribute(attr, "NetMessageAttribute"))
                 {
                     kind = NetMessageKind.Message;
                     break;
                 }
-                if (name == "ServerRpcAttribute" || name == "ServerRpc")
+                if (IsEngineAttribute(attr, "ServerRpcAttribute"))
                 {
-                    // ServerRpc-as-derive on a struct/class (parallels Rust's derive).
+                    // ServerRpc-as-derive on a struct (parallels Rust's derive).
                     if (decl is StructDeclarationSyntax) { kind = NetMessageKind.ServerRpcType; break; }
                 }
-                if (name == "ClientRpcAttribute" || name == "ClientRpc")
+                if (IsEngineAttribute(attr, "ClientRpcAttribute"))
                 {
                     if (decl is StructDeclarationSyntax) { kind = NetMessageKind.ClientRpcType; break; }
                 }
@@ -254,6 +294,7 @@ namespace Acacia.SourceGenerator
             }
 
             bool isStruct = decl is StructDeclarationSyntax;
+            bool implementsINetMessage = ImplementsINetMessage(symbol);
             return new NetMessageInfo(
                 fullyQualifiedName,
                 codeQualifiedName,
@@ -262,6 +303,7 @@ namespace Acacia.SourceGenerator
                 messageTypeId,
                 kind.Value,
                 isStruct,
+                implementsINetMessage,
                 fields,
                 violations,
                 decl.Identifier.GetLocation());
@@ -402,9 +444,8 @@ namespace Acacia.SourceGenerator
             bool isClientOnly = false;
             foreach (AttributeData attr in symbol.GetAttributes())
             {
-                string? n = attr.AttributeClass?.Name;
-                if (n == "ServerOnlyAttribute" || n == "ServerOnly") isServerOnly = true;
-                if (n == "ClientOnlyAttribute" || n == "ClientOnly") isClientOnly = true;
+                if (IsEngineAttribute(attr, "ServerOnlyAttribute")) isServerOnly = true;
+                if (IsEngineAttribute(attr, "ClientOnlyAttribute")) isClientOnly = true;
             }
 
             // Collect [Replicated] fields (any access modifier; field declared on this type only).
@@ -417,8 +458,7 @@ namespace Acacia.SourceGenerator
                 bool predict = false;
                 foreach (AttributeData attr in field.GetAttributes())
                 {
-                    string? n = attr.AttributeClass?.Name;
-                    if (n == "ReplicatedAttribute" || n == "Replicated")
+                    if (IsEngineAttribute(attr, "ReplicatedAttribute"))
                     {
                         isReplicated = true;
                         // Parse named argument `predict: true`.
@@ -461,9 +501,8 @@ namespace Acacia.SourceGenerator
 
                 foreach (AttributeData attr in method.GetAttributes())
                 {
-                    string? n = attr.AttributeClass?.Name;
-                    if (n == "ServerRpcAttribute" || n == "ServerRpc") { isServerRpc = true; }
-                    else if (n == "ClientRpcAttribute" || n == "ClientRpc")
+                    if (IsEngineAttribute(attr, "ServerRpcAttribute")) { isServerRpc = true; }
+                    else if (IsEngineAttribute(attr, "ClientRpcAttribute"))
                     {
                         isClientRpc = true;
                         // Parse named `target` (RpcTarget enum) -- emit verbatim.
@@ -479,8 +518,8 @@ namespace Acacia.SourceGenerator
                             rpcTargetExpr ??= FormatRpcTargetValue(attr.ConstructorArguments[0]);
                         }
                     }
-                    else if (n == "ServerAttribute" || n == "Server") { isServer = true; }
-                    else if (n == "ClientAttribute" || n == "Client") { isClient = true; }
+                    else if (IsEngineAttribute(attr, "ServerAttribute")) { isServer = true; }
+                    else if (IsEngineAttribute(attr, "ClientAttribute")) { isClient = true; }
                 }
 
                 if (isServerRpc || isClientRpc)
@@ -548,7 +587,7 @@ namespace Acacia.SourceGenerator
             }
 
             // Bail if nothing to emit for this class.
-            bool inheritsAcaciaScript = InheritsFrom(symbol, "AcaciaScript");
+            bool inheritsAcaciaScript = InheritsFromAcaciaScript(symbol);
             List<SideAttributeViolation> sideViolations = new List<SideAttributeViolation>();
             if ((isServerOnly || isClientOnly) && !inheritsAcaciaScript)
             {
@@ -612,13 +651,38 @@ namespace Acacia.SourceGenerator
             return null;
         }
 
-        private static bool InheritsFrom(INamedTypeSymbol symbol, string baseName)
+        private static bool IsEngineAttribute(AttributeData attr, string metadataName)
+        {
+            INamedTypeSymbol? attributeType = attr.AttributeClass;
+            if (attributeType == null) return false;
+            return attributeType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)
+                == "global::Acacia.Engine." + metadataName;
+        }
+
+        private static bool InheritsFromAcaciaScript(INamedTypeSymbol symbol)
         {
             INamedTypeSymbol? current = symbol.BaseType;
             while (current != null)
             {
-                if (current.Name == baseName) return true;
+                if (current.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)
+                    == "global::Acacia.Engine.AcaciaScript")
+                {
+                    return true;
+                }
                 current = current.BaseType;
+            }
+            return false;
+        }
+
+        private static bool ImplementsINetMessage(INamedTypeSymbol symbol)
+        {
+            foreach (INamedTypeSymbol iface in symbol.AllInterfaces)
+            {
+                if (iface.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)
+                    == "global::Acacia.Engine.INetMessage")
+                {
+                    return true;
+                }
             }
             return false;
         }
@@ -887,14 +951,6 @@ namespace Acacia.SourceGenerator
                     // instead of NetTypeRegistry.
                     continue;
                 }
-                if (!m.IsStruct)
-                {
-                    // INetMessage Register<T> has `where T : struct`; we cannot
-                    // register class-based [NetMessage] payloads through it. The
-                    // C# surface accepts `class` for [NetMessage] only as a
-                    // codec target; users must use struct payloads for Send<T>.
-                    continue;
-                }
                 string helperName = m.SimpleName + "_Net";
                 sb.AppendLine($"            global::Acacia.Engine.NetTypeRegistry.Register<{m.CodeQualifiedName}>(");
                 sb.AppendLine($"                global::Acacia.Engine.Generated.{helperName}.MessageTypeId,");
@@ -1125,6 +1181,8 @@ namespace Acacia.SourceGenerator
             {
                 sb.AppendLine("            " + EmitDecodeStatement("r", "result." + f.Name, f, indent: ""));
             }
+            sb.AppendLine("            if (!r.IsExhausted)");
+            sb.AppendLine($"                throw new global::System.InvalidOperationException(\"BincodeReader: trailing bytes after {Escape(m.FullyQualifiedName)}.\");");
             sb.AppendLine("            return result;");
             sb.AppendLine("        }");
             sb.AppendLine("    }");
@@ -1151,13 +1209,15 @@ namespace Acacia.SourceGenerator
                 case NetFieldKind.Bool: return $"{writer}.WriteBool({lhs});";
                 case NetFieldKind.String: return $"{writer}.WriteString({lhs});";
                 case NetFieldKind.Enum:
-                    return $"{writer}.WriteEnumDiscriminant((uint)(int){lhs});";
+                    return $"{writer}.WriteEnumDiscriminant(global::System.Convert.ToUInt32({lhs}));";
                 case NetFieldKind.Array:
                 case NetFieldKind.List:
                     {
-                        string countExpr = field.Kind == NetFieldKind.Array ? $"{lhs}?.Length ?? 0" : $"{lhs}?.Count ?? 0";
+                        string countExpr = field.Kind == NetFieldKind.Array ? $"{lhs}.Length" : $"{lhs}.Count";
                         StringBuilder b = new StringBuilder();
-                        b.Append("{ var __c = ").Append(countExpr).Append("; ")
+                        b.Append("{ if (").Append(lhs).Append(" is null) throw new global::System.InvalidOperationException(\"NetMessage field '")
+                            .Append(Escape(field.Name)).Append("' is null.\"); ")
+                            .Append("var __c = ").Append(countExpr).Append("; ")
                             .Append(writer).Append(".WriteSeqLen(__c); ")
                             .Append("if (__c > 0) for (int __i = 0; __i < __c; __i++) ")
                             .Append(EmitEncodeSimpleElement(writer, $"{lhs}[__i]", field.ElementKind!.Value))
@@ -1223,7 +1283,7 @@ namespace Acacia.SourceGenerator
                 case NetFieldKind.Bool: return $"{lhs} = {reader}.ReadBool();";
                 case NetFieldKind.String: return $"{lhs} = {reader}.ReadString();";
                 case NetFieldKind.Enum:
-                    return $"{lhs} = ({field.CodeType})(int){reader}.ReadEnumDiscriminant();";
+                    return $"{lhs} = ({field.CodeType}){reader}.ReadEnumDiscriminant();";
                 case NetFieldKind.Array:
                     {
                         StringBuilder b = new StringBuilder();
@@ -1377,6 +1437,7 @@ namespace Acacia.SourceGenerator
             public ulong MessageTypeId { get; }
             public NetMessageKind Kind { get; }
             public bool IsStruct { get; }
+            public bool ImplementsINetMessage { get; }
             public List<NetFieldInfo> Fields { get; }
             public List<NetFieldViolation> FieldViolations { get; }
             public Location DeclarationLocation { get; }
@@ -1389,6 +1450,7 @@ namespace Acacia.SourceGenerator
                 ulong messageTypeId,
                 NetMessageKind kind,
                 bool isStruct,
+                bool implementsINetMessage,
                 List<NetFieldInfo> fields,
                 List<NetFieldViolation> fieldViolations,
                 Location declLocation)
@@ -1400,6 +1462,7 @@ namespace Acacia.SourceGenerator
                 MessageTypeId = messageTypeId;
                 Kind = kind;
                 IsStruct = isStruct;
+                ImplementsINetMessage = implementsINetMessage;
                 Fields = fields;
                 FieldViolations = fieldViolations;
                 DeclarationLocation = declLocation;

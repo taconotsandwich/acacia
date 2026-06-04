@@ -1319,7 +1319,17 @@ public static class NetTypeRegistry
     {
         var entry = PerType<T>.Entry;
         if (entry?.DecodeFn is DecodeDelegate<T> typed)
-            return typed(payload, out value);
+        {
+            try
+            {
+                return typed(payload, out value);
+            }
+            catch (InvalidOperationException)
+            {
+                value = default;
+                return false;
+            }
+        }
         value = default;
         return false;
     }

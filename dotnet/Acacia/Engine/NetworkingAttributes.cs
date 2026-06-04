@@ -1,29 +1,22 @@
-// Engine-shipped networking attributes.
-//
-// Before W8.5 the engine looked these names up by simple name from the user's
-// compilation unit (see NetworkingGenerator.cs::ClassifyAttribute). Every
-// greenfield game project had to redeclare the same eight attributes locally;
-// see samples/multiplayer-demo/REPORT.md "API gap #4" for the dogfood case.
-//
-// W8.5 fix A6: ship the canonical definitions inside `Acacia.Engine` so user
-// projects no longer need them. The source generator's name-based lookup
-// (NetworkingGenerator.cs `name == "NetMessageAttribute" || name == "NetMessage"`)
-// matches the engine-shipped attribute *and* any user-shipped fallback, so
-// pre-existing samples and the test fixture continue to compile.
+// Engine-shipped networking attributes. The source generator recognizes these
+// canonical Acacia.Engine attributes; user projects should not redeclare local
+// compatibility copies.
 
 using System;
 
 namespace Acacia.Engine;
 
 /// <summary>
-/// Marks a struct (or class) as a wire-serialisable network message.
+/// Marks a struct as a wire-serialisable network message.
 /// The <c>NetworkingGenerator</c> emits a <c>{Type}_Net</c> codec class with
 /// bincode-1.3-compatible Encode / Decode helpers and a deterministic
 /// <c>MessageTypeId</c> (xxh3-64 of the namespace-qualified path).
 /// </summary>
 /// <remarks>
 /// Stable-tier per <c>the design notes</c>. Param name "Channel"
-/// is Stable.
+/// is Stable. Only struct payloads are valid for generated
+/// <c>Network.Send&lt;T&gt;</c> / <c>Network.OnMessage&lt;T&gt;</c> registration;
+/// the generator rejects class payloads with ACACIA105.
 /// </remarks>
 [AttributeUsage(AttributeTargets.Struct | AttributeTargets.Class, AllowMultiple = false, Inherited = false)]
 public sealed class NetMessageAttribute : Attribute
