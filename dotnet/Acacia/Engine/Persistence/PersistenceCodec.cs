@@ -168,46 +168,26 @@ public static class PersistenceCodec
 
     public static int DecodeInt32(FieldPayload field)
     {
-        return field.Type switch
-        {
-            PersistenceFieldType.Int32 => BitConverter.ToInt32(ReadFixed(field.Payload, 4, "Int32")),
-            PersistenceFieldType.Int64 => checked((int)BitConverter.ToInt64(ReadFixed(field.Payload, 8, "Int64"))),
-            _ => throw new InvalidDataException($"Field type {field.Type} cannot be decoded as Int32."),
-        };
+        EnsureFieldType(field, PersistenceFieldType.Int32, "Int32");
+        return BitConverter.ToInt32(ReadFixed(field.Payload, 4, "Int32"));
     }
 
     public static long DecodeInt64(FieldPayload field)
     {
-        return field.Type switch
-        {
-            PersistenceFieldType.Int32 => BitConverter.ToInt32(ReadFixed(field.Payload, 4, "Int32")),
-            PersistenceFieldType.Int64 => BitConverter.ToInt64(ReadFixed(field.Payload, 8, "Int64")),
-            _ => throw new InvalidDataException($"Field type {field.Type} cannot be decoded as Int64."),
-        };
+        EnsureFieldType(field, PersistenceFieldType.Int64, "Int64");
+        return BitConverter.ToInt64(ReadFixed(field.Payload, 8, "Int64"));
     }
 
     public static float DecodeFloat32(FieldPayload field)
     {
-        return field.Type switch
-        {
-            PersistenceFieldType.Int32 => BitConverter.ToInt32(ReadFixed(field.Payload, 4, "Int32")),
-            PersistenceFieldType.Int64 => BitConverter.ToInt64(ReadFixed(field.Payload, 8, "Int64")),
-            PersistenceFieldType.Float32 => BitConverter.ToSingle(ReadFixed(field.Payload, 4, "Float32")),
-            PersistenceFieldType.Float64 => checked((float)BitConverter.ToDouble(ReadFixed(field.Payload, 8, "Float64"))),
-            _ => throw new InvalidDataException($"Field type {field.Type} cannot be decoded as Float32."),
-        };
+        EnsureFieldType(field, PersistenceFieldType.Float32, "Float32");
+        return BitConverter.ToSingle(ReadFixed(field.Payload, 4, "Float32"));
     }
 
     public static double DecodeFloat64(FieldPayload field)
     {
-        return field.Type switch
-        {
-            PersistenceFieldType.Int32 => BitConverter.ToInt32(ReadFixed(field.Payload, 4, "Int32")),
-            PersistenceFieldType.Int64 => BitConverter.ToInt64(ReadFixed(field.Payload, 8, "Int64")),
-            PersistenceFieldType.Float32 => BitConverter.ToSingle(ReadFixed(field.Payload, 4, "Float32")),
-            PersistenceFieldType.Float64 => BitConverter.ToDouble(ReadFixed(field.Payload, 8, "Float64")),
-            _ => throw new InvalidDataException($"Field type {field.Type} cannot be decoded as Float64."),
-        };
+        EnsureFieldType(field, PersistenceFieldType.Float64, "Float64");
+        return BitConverter.ToDouble(ReadFixed(field.Payload, 8, "Float64"));
     }
 
     public static string DecodeString(FieldPayload field)

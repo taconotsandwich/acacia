@@ -114,12 +114,6 @@ public sealed class SaveMigrationContext
 
     private bool TryResolveKey(string name, out string key)
     {
-        if (_fields.ContainsKey(name))
-        {
-            key = name;
-            return true;
-        }
-
         string storageName = PersistenceCodec.StorageName(name);
         if (_fields.ContainsKey(storageName))
         {
