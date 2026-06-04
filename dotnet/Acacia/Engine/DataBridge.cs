@@ -28,10 +28,6 @@ public static class DataBridge
         var registration = new DataTypeRegistration(create, populate);
         _typesById[typeId] = registration;
         _typesByName[typeName] = registration;
-
-        var lastDot = typeName.LastIndexOf('.');
-        if (lastDot >= 0 && lastDot + 1 < typeName.Length)
-            _typesByName[typeName[(lastDot + 1)..]] = registration;
     }
 
     /// <summary>

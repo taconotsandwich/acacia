@@ -69,7 +69,7 @@ pub struct NodeData {
     pub transform_2d: Option<Transform2DData>,
     #[serde(default, skip_serializing_if = "toml::Table::is_empty")]
     pub components: toml::Table,
-    /// Per-script field values (e.g., `[node.scripts.EnemyAI]` with named fields).
+    /// Per-script field values (e.g., `[node.scripts.MyGame.EnemyAI]` with named fields).
     /// Empty table omitted from TOML output.
     #[serde(default, skip_serializing_if = "toml::Table::is_empty")]
     pub scripts: toml::Table,

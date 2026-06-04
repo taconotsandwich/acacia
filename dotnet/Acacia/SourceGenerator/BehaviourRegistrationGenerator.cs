@@ -1765,17 +1765,9 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("            switch (name)");
             sb.AppendLine("            {");
 
-            HashSet<string> emittedSimpleNames = new HashSet<string>(StringComparer.Ordinal);
             foreach (BehaviourInfo b in behaviours)
             {
                 sb.AppendLine($"                case {JsonString(b.FullyQualifiedName)}:");
-                string simpleName = GetSimpleName(b.FullyQualifiedName);
-                if (simpleName != b.FullyQualifiedName
-                    && emittedSimpleNames.Add(simpleName)
-                    && behaviours.Count(other => GetSimpleName(other.FullyQualifiedName) == simpleName) == 1)
-                {
-                    sb.AppendLine($"                case {JsonString(simpleName)}:");
-                }
                 sb.AppendLine($"                    id = 0x{b.TypeId:X16}UL;");
                 sb.AppendLine($"                    callbackMask = 0x{b.CallbackMask:X2};");
                 sb.AppendLine($"                    instance = new {b.CodeQualifiedName}();");

@@ -81,17 +81,6 @@ public static class ScriptRuntime
         var factory = new ManagedScriptFactory(typeId, name, callbackMask, create);
         s_factoriesById[typeId] = factory;
         s_factoriesByName[name] = factory;
-
-        int lastDot = name.LastIndexOf('.');
-        if (lastDot >= 0 && lastDot + 1 < name.Length)
-        {
-            var simpleName = name[(lastDot + 1)..];
-            if (!s_factoriesByName.TryGetValue(simpleName, out var existing) ||
-                existing.TypeId == typeId)
-            {
-                s_factoriesByName[simpleName] = factory;
-            }
-        }
     }
 
     public static void RegisterManagedScriptFactory<T>(
