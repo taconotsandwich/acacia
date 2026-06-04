@@ -32,6 +32,28 @@ public class PhysicsApiTests
     }
 
     [Fact]
+    public void PhysicsQuery2D_Defaults_To_All_Layers_And_Global_Trigger_Mode()
+    {
+        var query = default(PhysicsQuery2D);
+
+        Assert.Null(query.Layers);
+        Assert.Equal(uint.MaxValue, query.LayerMaskValue);
+        Assert.Equal(QueryTriggerMode.UseGlobal, query.Triggers);
+        Assert.Null(query.Ignore);
+    }
+
+    [Fact]
+    public void PhysicsQuery2D_Uses_Explicit_Layer_Mask_Value()
+    {
+        var query = new PhysicsQuery2D(
+            (LayerMask)0x0000_0008u,
+            QueryTriggerMode.Ignore);
+
+        Assert.Equal(0x0000_0008u, query.LayerMaskValue);
+        Assert.Equal(QueryTriggerMode.Ignore, query.Triggers);
+    }
+
+    [Fact]
     public void Physics3D_Raycast_Overloads_Expose_PhysicsQuery3D()
     {
         AssertPublicStaticMethod(
@@ -74,6 +96,52 @@ public class PhysicsApiTests
     }
 
     [Fact]
+    public void Physics2D_Raycast_Overloads_Expose_PhysicsQuery2D()
+    {
+        AssertPublicStaticMethod(
+            typeof(Physics2D),
+            nameof(Physics2D.Raycast),
+            typeof(bool),
+            typeof(Vector2),
+            typeof(Vector2),
+            typeof(PhysicsHit2D).MakeByRefType(),
+            typeof(float),
+            typeof(PhysicsQuery2D));
+
+        AssertPublicStaticMethod(
+            typeof(Physics2D),
+            nameof(Physics2D.Raycast),
+            typeof(bool),
+            typeof(uint),
+            typeof(Vector2),
+            typeof(Vector2),
+            typeof(PhysicsHit2D).MakeByRefType(),
+            typeof(float),
+            typeof(PhysicsQuery2D));
+
+        AssertPublicStaticMethod(
+            typeof(Physics2D),
+            nameof(Physics2D.Raycast),
+            typeof(int),
+            typeof(Vector2),
+            typeof(Vector2),
+            typeof(Span<PhysicsHit2D>),
+            typeof(float),
+            typeof(PhysicsQuery2D));
+
+        AssertPublicStaticMethod(
+            typeof(Physics2D),
+            nameof(Physics2D.Raycast),
+            typeof(int),
+            typeof(uint),
+            typeof(Vector2),
+            typeof(Vector2),
+            typeof(Span<PhysicsHit2D>),
+            typeof(float),
+            typeof(PhysicsQuery2D));
+    }
+
+    [Fact]
     public void Physics3D_Overlap_And_Check_Overloads_Expose_PhysicsQuery3D()
     {
         AssertPublicStaticMethod(
@@ -101,6 +169,69 @@ public class PhysicsApiTests
             typeof(Vector3),
             typeof(float),
             typeof(PhysicsQuery3D));
+    }
+
+    [Fact]
+    public void Physics2D_Overlap_And_Check_Overloads_Expose_PhysicsQuery2D()
+    {
+        AssertPublicStaticMethod(
+            typeof(Physics2D),
+            nameof(Physics2D.OverlapCircle),
+            typeof(PhysicsOverlap2D[]),
+            typeof(Vector2),
+            typeof(float),
+            typeof(PhysicsQuery2D));
+
+        AssertPublicStaticMethod(
+            typeof(Physics2D),
+            nameof(Physics2D.OverlapCircle),
+            typeof(int),
+            typeof(Vector2),
+            typeof(float),
+            typeof(Span<PhysicsOverlap2D>),
+            typeof(PhysicsQuery2D));
+
+        AssertPublicStaticMethod(
+            typeof(Physics2D),
+            nameof(Physics2D.OverlapBox),
+            typeof(int),
+            typeof(Vector2),
+            typeof(Vector2),
+            typeof(Span<PhysicsOverlap2D>),
+            typeof(float),
+            typeof(PhysicsQuery2D));
+
+        AssertPublicStaticMethod(
+            typeof(Physics2D),
+            nameof(Physics2D.PointInside),
+            typeof(int),
+            typeof(Vector2),
+            typeof(Span<PhysicsOverlap2D>),
+            typeof(PhysicsQuery2D));
+
+        AssertPublicStaticMethod(
+            typeof(Physics2D),
+            nameof(Physics2D.CheckCircle),
+            typeof(bool),
+            typeof(Vector2),
+            typeof(float),
+            typeof(PhysicsQuery2D));
+
+        AssertPublicStaticMethod(
+            typeof(Physics2D),
+            nameof(Physics2D.CheckBox),
+            typeof(bool),
+            typeof(Vector2),
+            typeof(Vector2),
+            typeof(float),
+            typeof(PhysicsQuery2D));
+
+        AssertPublicStaticMethod(
+            typeof(Physics2D),
+            nameof(Physics2D.CheckPoint),
+            typeof(bool),
+            typeof(Vector2),
+            typeof(PhysicsQuery2D));
     }
 
     [Fact]
