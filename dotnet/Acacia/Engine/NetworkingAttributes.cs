@@ -15,10 +15,9 @@ namespace Acacia.Engine;
 /// <remarks>
 /// Stable-tier per <c>the design notes</c>. Param name "Channel"
 /// is Stable. Only struct payloads are valid for generated
-/// <c>Network.Send&lt;T&gt;</c> / <c>Network.OnMessage&lt;T&gt;</c> registration;
-/// the generator rejects class payloads with ACACIA105.
+/// <c>Network.Send&lt;T&gt;</c> / <c>Network.OnMessage&lt;T&gt;</c> registration.
 /// </remarks>
-[AttributeUsage(AttributeTargets.Struct | AttributeTargets.Class, AllowMultiple = false, Inherited = false)]
+[AttributeUsage(AttributeTargets.Struct, AllowMultiple = false, Inherited = false)]
 public sealed class NetMessageAttribute : Attribute
 {
     /// <summary>

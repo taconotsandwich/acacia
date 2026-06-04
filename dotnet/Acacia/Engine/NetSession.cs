@@ -388,8 +388,8 @@ public sealed class NetSession : IDisposable
                     BroadcastBytes(typeId, channel, buffer, written);
                     break;
                 case SendTarget.AllExceptOwner:
-                    BroadcastExceptOwner(typeId, channel, buffer, written);
-                    break;
+                    throw new InvalidOperationException(
+                        "SendTarget.AllExceptOwner requires an ownership context and cannot be used from the static message API.");
                 case SendTarget.Single:
                     throw new ArgumentException(
                         "SendTarget.Single requires the overload that takes a ClientId.",
@@ -403,6 +403,11 @@ public sealed class NetSession : IDisposable
             ArrayPool<byte>.Shared.Return(buffer);
         }
     }
+
+    /// <summary>Send a typed message to a target group using the message type's default channel.</summary>
+    public void Send<T>(in T message, SendTarget target)
+        where T : struct, INetMessage
+        => Send(in message, target, NetTypeRegistry.GetChannel<T>());
 
     /// <summary>Send a typed message to a single connection.</summary>
     public void Send<T>(in T message, ClientId targetClient, ChannelKind channel)
@@ -422,6 +427,11 @@ public sealed class NetSession : IDisposable
         }
     }
 
+    /// <summary>Send a typed message to a single connection using the message type's default channel.</summary>
+    public void Send<T>(in T message, ClientId targetClient)
+        where T : struct, INetMessage
+        => Send(in message, targetClient, NetTypeRegistry.GetChannel<T>());
+
     /// <summary>Broadcast a typed message to every connected peer.</summary>
     public void Broadcast<T>(in T message, ChannelKind channel)
         where T : struct, INetMessage
@@ -439,6 +449,11 @@ public sealed class NetSession : IDisposable
             ArrayPool<byte>.Shared.Return(buffer);
         }
     }
+
+    /// <summary>Broadcast a typed message using the message type's default channel.</summary>
+    public void Broadcast<T>(in T message)
+        where T : struct, INetMessage
+        => Broadcast(in message, NetTypeRegistry.GetChannel<T>());
 
     // -----------------------------------------------------------------------
     // Typed subscribe.
@@ -691,17 +706,6 @@ public sealed class NetSession : IDisposable
                 NetStatus.ThrowIfError(status, "acacia_net_broadcast_bytes");
             }
         }
-    }
-
-    private void BroadcastExceptOwner(ulong typeId, ChannelKind channel, byte[] payload, int len)
-    {
-        // Without per-entity ownership context the cleanest "all except
-        // owner" is the same as broadcast minus the local owner connection.
-        // The source-generator emits the call from a context that already
-        // knows which client owns the originating entity; for the static
-        // facade we fall back to broadcast, which matches the spec's
-        // server-side default ("server broadcasts to every client").
-        BroadcastBytes(typeId, channel, payload, len);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

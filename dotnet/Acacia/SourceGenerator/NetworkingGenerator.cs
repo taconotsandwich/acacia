@@ -215,11 +215,13 @@ namespace Acacia.SourceGenerator
                 return null;
 
             NetMessageKind? kind = null;
+            byte defaultChannel = 0;
             foreach (AttributeData attr in symbol.GetAttributes())
             {
                 if (IsEngineAttribute(attr, "NetMessageAttribute"))
                 {
                     kind = NetMessageKind.Message;
+                    defaultChannel = GetChannelKindByte(attr);
                     break;
                 }
                 if (IsEngineAttribute(attr, "ServerRpcAttribute"))
@@ -304,6 +306,7 @@ namespace Acacia.SourceGenerator
                 kind.Value,
                 isStruct,
                 implementsINetMessage,
+                defaultChannel,
                 fields,
                 violations,
                 decl.Identifier.GetLocation());
@@ -687,6 +690,18 @@ namespace Acacia.SourceGenerator
             return false;
         }
 
+        private static byte GetChannelKindByte(AttributeData attr)
+        {
+            foreach (KeyValuePair<string, TypedConstant> kv in attr.NamedArguments)
+            {
+                if (kv.Key == "Channel" && kv.Value.Value != null)
+                {
+                    return Convert.ToByte(kv.Value.Value);
+                }
+            }
+            return 0;
+        }
+
         // -----------------------------------------------------------------
         // NetworkRegistration.g.cs emitter
         // -----------------------------------------------------------------
@@ -837,7 +852,7 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("        {");
             foreach (NetMessageInfo m in messages)
             {
-                byte channel = 0; // ReliableOrdered default
+                byte channel = m.DefaultChannel;
                 byte kind = m.Kind switch
                 {
                     NetMessageKind.Message => (byte)0,
@@ -954,7 +969,7 @@ namespace Acacia.SourceGenerator
                 string helperName = m.SimpleName + "_Net";
                 sb.AppendLine($"            global::Acacia.Engine.NetTypeRegistry.Register<{m.CodeQualifiedName}>(");
                 sb.AppendLine($"                global::Acacia.Engine.Generated.{helperName}.MessageTypeId,");
-                sb.AppendLine($"                global::Acacia.Engine.ChannelKind.ReliableOrdered,");
+                sb.AppendLine($"                (global::Acacia.Engine.ChannelKind){m.DefaultChannel},");
                 sb.AppendLine($"                static (in {m.CodeQualifiedName} value, global::System.Span<byte> destination) =>");
                 sb.AppendLine($"                {{");
                 sb.AppendLine($"                    byte[] bytes = global::Acacia.Engine.Generated.{helperName}.Encode(in value);");
@@ -1001,7 +1016,7 @@ namespace Acacia.SourceGenerator
                 sb.AppendLine($"        /// <summary>");
                 sb.AppendLine($"        /// Encode + transmit <see cref=\"{m.FullyQualifiedName}\"/> via the raw-bytes FFI path.");
                 sb.AppendLine($"        /// </summary>");
-                sb.AppendLine($"        public static unsafe uint Send(ulong connection, in {m.CodeQualifiedName} message, byte channel = 0)");
+                sb.AppendLine($"        public static unsafe uint Send(ulong connection, in {m.CodeQualifiedName} message, byte channel = {m.DefaultChannel})");
                 sb.AppendLine("        {");
                 sb.AppendLine($"            byte[] bytes = global::Acacia.Engine.Generated.{helperName}.Encode(in message);");
                 sb.AppendLine("            fixed (byte* p = bytes)");
@@ -1011,7 +1026,7 @@ namespace Acacia.SourceGenerator
                 sb.AppendLine("        }");
                 sb.AppendLine();
                 sb.AppendLine($"        /// <summary>Broadcast <see cref=\"{m.FullyQualifiedName}\"/> to all peers.</summary>");
-                sb.AppendLine($"        public static unsafe uint Broadcast(in {m.CodeQualifiedName} message, byte channel = 0)");
+                sb.AppendLine($"        public static unsafe uint Broadcast(in {m.CodeQualifiedName} message, byte channel = {m.DefaultChannel})");
                 sb.AppendLine("        {");
                 sb.AppendLine($"            byte[] bytes = global::Acacia.Engine.Generated.{helperName}.Encode(in message);");
                 sb.AppendLine("            fixed (byte* p = bytes)");
@@ -1438,6 +1453,7 @@ namespace Acacia.SourceGenerator
             public NetMessageKind Kind { get; }
             public bool IsStruct { get; }
             public bool ImplementsINetMessage { get; }
+            public byte DefaultChannel { get; }
             public List<NetFieldInfo> Fields { get; }
             public List<NetFieldViolation> FieldViolations { get; }
             public Location DeclarationLocation { get; }
@@ -1451,6 +1467,7 @@ namespace Acacia.SourceGenerator
                 NetMessageKind kind,
                 bool isStruct,
                 bool implementsINetMessage,
+                byte defaultChannel,
                 List<NetFieldInfo> fields,
                 List<NetFieldViolation> fieldViolations,
                 Location declLocation)
@@ -1463,6 +1480,7 @@ namespace Acacia.SourceGenerator
                 Kind = kind;
                 IsStruct = isStruct;
                 ImplementsINetMessage = implementsINetMessage;
+                DefaultChannel = defaultChannel;
                 Fields = fields;
                 FieldViolations = fieldViolations;
                 DeclarationLocation = declLocation;

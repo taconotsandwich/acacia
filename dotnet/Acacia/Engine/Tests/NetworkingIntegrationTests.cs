@@ -109,6 +109,12 @@ public struct ChatLine : INetMessage
     public string Text;
 }
 
+[NetMessage(Channel = ChannelKind.Unreliable)]
+public struct UnreliableNotice : INetMessage
+{
+    public uint Seq;
+}
+
 public sealed class RpcRoutingFixture : AcaciaScript
 {
     [ClientRpc(RpcTarget.Owner)]
@@ -524,6 +530,18 @@ public sealed class NetworkingIntegrationTests : IDisposable
     }
 
     [Fact]
+    public void StateMachine_AllExceptOwnerRequiresOwnershipContext()
+    {
+        using NetSession session = NetSession.Create();
+        var ping = new Ping { Seq = 1 };
+
+        Assert.Throws<InvalidOperationException>(() =>
+            session.Send(in ping, SendTarget.AllExceptOwner));
+        Assert.Throws<InvalidOperationException>(() =>
+            session.Send(in ping, SendTarget.AllExceptOwner, ChannelKind.ReliableOrdered));
+    }
+
+    [Fact]
     public void StateMachine_DisposedSession_ThrowsOnUse()
     {
         NetSession session = NetSession.Create();
@@ -798,6 +816,17 @@ public sealed class NetworkingIntegrationTests : IDisposable
         Assert.Equal(expected, id);
     }
 
+    [Fact]
+    public void Generator_UsesNetMessageDefaultChannel()
+    {
+        _ = global::Acacia.Engine.Generated.NetworkRegistration.Messages;
+
+        Assert.Equal(ChannelKind.Unreliable, NetTypeRegistry.GetChannel<UnreliableNotice>());
+        var entry = global::Acacia.Engine.Generated.NetworkRegistration.Messages
+            .Single(item => item.TypeFullName == "Acacia.Engine.Tests.UnreliableNotice");
+        Assert.Equal((byte)ChannelKind.Unreliable, entry.DefaultChannel);
+    }
+
     /// <summary>
     /// W8.5 fix A1: a generic Send through `Network` against a fully-
     /// generator-managed type must not throw the "type not registered"
@@ -931,6 +960,12 @@ public sealed class NetworkingIntegrationTests : IDisposable
             Type? t = engineAssembly.GetType("Acacia.Engine." + name);
             Assert.True(t != null, $"engine should ship Acacia.Engine.{name}");
         }
+
+        var usage = (AttributeUsageAttribute?)Attribute.GetCustomAttribute(
+            typeof(NetMessageAttribute),
+            typeof(AttributeUsageAttribute));
+        Assert.NotNull(usage);
+        Assert.Equal(AttributeTargets.Struct, usage.ValidOn);
     }
 
     /// <summary>

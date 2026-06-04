@@ -195,7 +195,7 @@ value = "HandJoint"
 
             namespace MyGame.Combat
             {
-                [NetMessage]
+                [NetMessage(Channel = ChannelKind.Unreliable)]
                 public struct RequestFire : INetMessage
                 {
                     public uint Sequence;
@@ -247,6 +247,8 @@ value = "HandJoint"
 
         Assert.Contains($"public const ulong MessageTypeId = 0x{requestFireHash:X16}UL;", source);
         Assert.Contains($"public const ulong MessageTypeId = 0x{chatMessageHash:X16}UL;", source);
+        Assert.Contains($"new MessageEntry(0x{requestFireHash:X16}UL, \"MyGame.Combat::RequestFire\", \"MyGame.Combat.RequestFire\", 2, 0),", source);
+        Assert.Contains("(global::Acacia.Engine.ChannelKind)2,", source);
         Assert.Contains("internal static class RequestFire_Net", source);
         Assert.Contains("internal static class ChatMessage_Net", source);
         Assert.Contains("public static byte[] Encode(in global::MyGame.Combat.RequestFire message)", source);
