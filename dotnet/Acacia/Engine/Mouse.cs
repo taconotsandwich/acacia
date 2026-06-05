@@ -1,5 +1,4 @@
 using System.Numerics;
-using System.Text;
 
 namespace Acacia.Engine;
 
@@ -22,7 +21,7 @@ public readonly struct MouseDevice
 
     private static unsafe bool ReadButton(MouseButton button, Func<IntPtr, int, byte> query)
     {
-        byte[] bytes = Encoding.UTF8.GetBytes(InputControlPath.Mouse(button));
+        byte[] bytes = InputGuards.StrictUtf8.GetBytes(InputControlPath.Mouse(button));
         fixed (byte* ptr = bytes)
         {
             byte value = query((IntPtr)ptr, bytes.Length);

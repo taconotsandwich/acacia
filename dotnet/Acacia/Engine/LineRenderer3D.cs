@@ -22,7 +22,7 @@ public sealed class LineRenderer3D : Renderer3D
             {
                 byte enabled;
                 ThrowIfFailed(NativeMethods.acacia_line_renderer3d_get_enabled(Entity.Inner, (nint)(&enabled)));
-                return enabled != 0;
+                return ReadBoolByte(enabled, nameof(Enabled));
             }
         }
         set => ThrowIfFailed(NativeMethods.acacia_line_renderer3d_set_enabled(Entity.Inner, value ? (byte)1 : (byte)0));
@@ -44,6 +44,7 @@ public sealed class LineRenderer3D : Renderer3D
     {
         if (index < 0)
             throw new ArgumentOutOfRangeException(nameof(index), index, "Point index cannot be negative.");
+        RuntimeReferenceGuards.RequireFinite(position, nameof(position));
         ThrowIfFailed(NativeMethods.acacia_line_renderer3d_set_position(Entity.Inner, index, position.X, position.Y, position.Z));
     }
 
@@ -54,7 +55,9 @@ public sealed class LineRenderer3D : Renderer3D
             throw new ArgumentOutOfRangeException(nameof(index), index, "Point index cannot be negative.");
         float x, y, z;
         ThrowIfFailed(NativeMethods.acacia_line_renderer3d_get_position(Entity.Inner, index, (nint)(&x), (nint)(&y), (nint)(&z)));
-        return new Vector3(x, y, z);
+        var position = new Vector3(x, y, z);
+        RuntimeReferenceGuards.RequireFinite(position, nameof(position));
+        return position;
     }
 
     /// <summary>Replace all points at once from a span of Vector3.</summary>
@@ -65,6 +68,8 @@ public sealed class LineRenderer3D : Renderer3D
             ThrowIfFailed(NativeMethods.acacia_line_renderer3d_set_point_count(Entity.Inner, 0));
             return;
         }
+        for (int i = 0; i < positions.Length; i++)
+            RuntimeReferenceGuards.RequireFinite(positions[i], $"positions[{i}]");
 
         // Vector3 is 12 bytes (3 floats), compatible with the expected layout.
         fixed (Vector3* ptr = positions)
@@ -164,6 +169,14 @@ public sealed class LineRenderer3D : Renderer3D
         if (status != StatusCode.Ok)
             throw new InvalidOperationException(NativeErrors.Describe("Native LineRenderer3D call failed", status));
     }
+
+    private static bool ReadBoolByte(byte value, string propertyName) => value switch
+    {
+        0 => false,
+        1 => true,
+        _ => throw new InvalidOperationException(
+            NativeErrors.Describe($"Native LineRenderer3D {propertyName} read returned invalid bool byte", StatusCode.InternalError)),
+    };
 }
 
 /// <summary>Controls how the ribbon mesh is oriented relative to the camera.</summary>

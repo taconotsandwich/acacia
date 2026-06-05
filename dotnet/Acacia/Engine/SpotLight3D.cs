@@ -76,7 +76,7 @@ public sealed class SpotLight3D : Component3D
 
     public override bool Enabled
     {
-        get { unsafe { return ReadData().Enabled != 0; } }
+        get { unsafe { return RuntimeReferenceGuards.ReadBoolByte(ReadData().Enabled, nameof(Enabled)); } }
         set { unsafe { FfiLight data = ReadData(); data.Enabled = value ? (byte)1 : (byte)0; WriteData(data); } }
     }
 

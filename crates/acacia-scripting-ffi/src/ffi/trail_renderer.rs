@@ -6,6 +6,35 @@ use acacia_scripting_core::StatusCode;
 
 use acacia_line::TrailRendererData;
 
+fn bool_from_u8(value: u8, name: &str) -> Result<bool, StatusCode> {
+    match value {
+        0 => Ok(false),
+        1 => Ok(true),
+        _ => {
+            set_last_error(&format!("{name} must be 0 or 1"));
+            Err(StatusCode::InvalidArgument)
+        }
+    }
+}
+
+fn require_finite_nonnegative(value: f32, name: &str) -> Result<f32, StatusCode> {
+    if value.is_finite() && value >= 0.0 {
+        Ok(value)
+    } else {
+        set_last_error(&format!("{name} must be finite and non-negative"));
+        Err(StatusCode::InvalidArgument)
+    }
+}
+
+fn require_unit(value: f32, name: &str) -> Result<f32, StatusCode> {
+    if value.is_finite() && (0.0..=1.0).contains(&value) {
+        Ok(value)
+    } else {
+        set_last_error(&format!("{name} must be finite and in [0, 1]"));
+        Err(StatusCode::InvalidArgument)
+    }
+}
+
 /// Helper: access the TrailRendererData on a live entity, mutably.
 fn with_trail_renderer_mut<F>(entity: FfiEntity, f: F) -> StatusCode
 where
@@ -104,16 +133,24 @@ pub extern "C" fn acacia_trail_renderer3d_set_enabled(
     entity: FfiEntity,
     enabled: u8,
 ) -> StatusCode {
+    let enabled = match bool_from_u8(enabled, "enabled") {
+        Ok(value) => value,
+        Err(status) => return status,
+    };
     with_trail_renderer_mut(entity, move |tr| {
-        tr.enabled = enabled != 0;
+        tr.enabled = enabled;
         StatusCode::Ok
     })
 }
 
 #[no_mangle]
 pub extern "C" fn acacia_trail_renderer3d_set_time(entity: FfiEntity, time: f32) -> StatusCode {
+    let time = match require_finite_nonnegative(time, "time") {
+        Ok(value) => value,
+        Err(status) => return status,
+    };
     with_trail_renderer_mut(entity, move |tr| {
-        tr.time = time.max(0.0);
+        tr.time = time;
         StatusCode::Ok
     })
 }
@@ -123,8 +160,12 @@ pub extern "C" fn acacia_trail_renderer3d_set_min_vertex_distance(
     entity: FfiEntity,
     dist: f32,
 ) -> StatusCode {
+    let dist = match require_finite_nonnegative(dist, "min_vertex_distance") {
+        Ok(value) => value,
+        Err(status) => return status,
+    };
     with_trail_renderer_mut(entity, move |tr| {
-        tr.min_vertex_distance = dist.max(0.0);
+        tr.min_vertex_distance = dist;
         StatusCode::Ok
     })
 }
@@ -134,6 +175,10 @@ pub extern "C" fn acacia_trail_renderer3d_set_start_width(
     entity: FfiEntity,
     width: f32,
 ) -> StatusCode {
+    let width = match require_finite_nonnegative(width, "start_width") {
+        Ok(value) => value,
+        Err(status) => return status,
+    };
     with_trail_renderer_mut(entity, move |tr| {
         tr.start_width = width;
         StatusCode::Ok
@@ -145,6 +190,10 @@ pub extern "C" fn acacia_trail_renderer3d_set_end_width(
     entity: FfiEntity,
     width: f32,
 ) -> StatusCode {
+    let width = match require_finite_nonnegative(width, "end_width") {
+        Ok(value) => value,
+        Err(status) => return status,
+    };
     with_trail_renderer_mut(entity, move |tr| {
         tr.end_width = width;
         StatusCode::Ok
@@ -159,6 +208,22 @@ pub extern "C" fn acacia_trail_renderer3d_set_start_color(
     b: f32,
     a: f32,
 ) -> StatusCode {
+    let r = match require_unit(r, "start_color.r") {
+        Ok(value) => value,
+        Err(status) => return status,
+    };
+    let g = match require_unit(g, "start_color.g") {
+        Ok(value) => value,
+        Err(status) => return status,
+    };
+    let b = match require_unit(b, "start_color.b") {
+        Ok(value) => value,
+        Err(status) => return status,
+    };
+    let a = match require_unit(a, "start_color.a") {
+        Ok(value) => value,
+        Err(status) => return status,
+    };
     with_trail_renderer_mut(entity, move |tr| {
         tr.start_color = [r, g, b, a];
         StatusCode::Ok
@@ -173,6 +238,22 @@ pub extern "C" fn acacia_trail_renderer3d_set_end_color(
     b: f32,
     a: f32,
 ) -> StatusCode {
+    let r = match require_unit(r, "end_color.r") {
+        Ok(value) => value,
+        Err(status) => return status,
+    };
+    let g = match require_unit(g, "end_color.g") {
+        Ok(value) => value,
+        Err(status) => return status,
+    };
+    let b = match require_unit(b, "end_color.b") {
+        Ok(value) => value,
+        Err(status) => return status,
+    };
+    let a = match require_unit(a, "end_color.a") {
+        Ok(value) => value,
+        Err(status) => return status,
+    };
     with_trail_renderer_mut(entity, move |tr| {
         tr.end_color = [r, g, b, a];
         StatusCode::Ok
@@ -184,8 +265,12 @@ pub extern "C" fn acacia_trail_renderer3d_set_autodestruct(
     entity: FfiEntity,
     autodestruct: u8,
 ) -> StatusCode {
+    let autodestruct = match bool_from_u8(autodestruct, "autodestruct") {
+        Ok(value) => value,
+        Err(status) => return status,
+    };
     with_trail_renderer_mut(entity, move |tr| {
-        tr.autodestruct = autodestruct != 0;
+        tr.autodestruct = autodestruct;
         StatusCode::Ok
     })
 }
@@ -195,8 +280,12 @@ pub extern "C" fn acacia_trail_renderer3d_set_emitting(
     entity: FfiEntity,
     emitting: u8,
 ) -> StatusCode {
+    let emitting = match bool_from_u8(emitting, "emitting") {
+        Ok(value) => value,
+        Err(status) => return status,
+    };
     with_trail_renderer_mut(entity, move |tr| {
-        tr.emitting = emitting != 0;
+        tr.emitting = emitting;
         StatusCode::Ok
     })
 }
@@ -241,6 +330,14 @@ mod tests {
 
         let status = acacia_trail_renderer3d_set_time(entity, 3.0);
         assert_eq!(status, StatusCode::Ok);
+        assert_eq!(
+            acacia_trail_renderer3d_set_time(entity, -0.1),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            acacia_trail_renderer3d_set_time(entity, f32::NAN),
+            StatusCode::InvalidArgument
+        );
 
         clear_world_ptr();
     }
@@ -252,6 +349,10 @@ mod tests {
 
         let status = acacia_trail_renderer3d_set_min_vertex_distance(entity, 0.5);
         assert_eq!(status, StatusCode::Ok);
+        assert_eq!(
+            acacia_trail_renderer3d_set_min_vertex_distance(entity, -0.1),
+            StatusCode::InvalidArgument
+        );
 
         clear_world_ptr();
     }
@@ -277,6 +378,22 @@ mod tests {
             acacia_trail_renderer3d_set_end_color(entity, 0.0, 1.0, 0.0, 0.5),
             StatusCode::Ok
         );
+        assert_eq!(
+            acacia_trail_renderer3d_set_start_width(entity, -1.0),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            acacia_trail_renderer3d_set_end_width(entity, f32::INFINITY),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            acacia_trail_renderer3d_set_start_color(entity, 1.1, 0.0, 0.0, 1.0),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            acacia_trail_renderer3d_set_end_color(entity, 0.0, 1.0, f32::NAN, 0.5),
+            StatusCode::InvalidArgument
+        );
 
         clear_world_ptr();
     }
@@ -288,6 +405,10 @@ mod tests {
 
         let status = acacia_trail_renderer3d_set_autodestruct(entity, 1);
         assert_eq!(status, StatusCode::Ok);
+        assert_eq!(
+            acacia_trail_renderer3d_set_autodestruct(entity, 2),
+            StatusCode::InvalidArgument
+        );
 
         clear_world_ptr();
     }
@@ -299,6 +420,10 @@ mod tests {
 
         let status = acacia_trail_renderer3d_set_emitting(entity, 0);
         assert_eq!(status, StatusCode::Ok);
+        assert_eq!(
+            acacia_trail_renderer3d_set_emitting(entity, 2),
+            StatusCode::InvalidArgument
+        );
         let e = acacia_core::Entity::from(entity);
         assert!(
             !world
@@ -325,6 +450,10 @@ mod tests {
         assert_eq!(
             acacia_trail_renderer3d_set_enabled(entity, 0),
             StatusCode::Ok
+        );
+        assert_eq!(
+            acacia_trail_renderer3d_set_enabled(entity, 2),
+            StatusCode::InvalidArgument
         );
         assert!(!world.get_component::<TrailRendererData>(e).unwrap().enabled);
 

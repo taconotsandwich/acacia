@@ -141,6 +141,15 @@ internal static class RuntimeReferenceGuards
         return value.Split('/');
     }
 
+    internal static bool ReadBoolByte(byte value, string name)
+    {
+        if (value is 0)
+            return false;
+        if (value is 1)
+            return true;
+        throw new InvalidOperationException($"{name} returned invalid native boolean value {value}.");
+    }
+
     internal static void RequirePathText(string? value, string name)
     {
         RequireName(value, name);

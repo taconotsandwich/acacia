@@ -30,6 +30,14 @@ fn require_positive(value: f32, name: &str) -> Result<(), StatusCode> {
     Ok(())
 }
 
+fn require_bool_byte(value: u8, name: &str) -> Result<(), StatusCode> {
+    if value <= 1 {
+        Ok(())
+    } else {
+        invalid_light2d(&format!("{name} must be 0 or 1"))
+    }
+}
+
 pub(crate) fn validate_light2d(data: &FfiLight2D) -> Result<(), StatusCode> {
     match data.light_type {
         FfiLight2DType::POINT | FfiLight2DType::DIRECTIONAL | FfiLight2DType::AMBIENT => {}
@@ -40,6 +48,7 @@ pub(crate) fn validate_light2d(data: &FfiLight2D) -> Result<(), StatusCode> {
     require_unit(data.color_g, "2D light color green")?;
     require_unit(data.color_b, "2D light color blue")?;
     require_non_negative(data.intensity, "2D light intensity")?;
+    require_bool_byte(data.enabled, "2D light enabled")?;
 
     if data.light_type == FfiLight2DType::POINT {
         require_positive(data.radius, "2D point light radius")?;
@@ -644,6 +653,13 @@ mod tests {
         );
 
         light.light_type = FfiLight2DType::POINT;
+        light.enabled = 2;
+        assert_eq!(
+            unsafe { acacia_light2d_set(entity, &light as *const FfiLight2D) },
+            StatusCode::InvalidArgument
+        );
+
+        light.enabled = 1;
         light.color_g = 2.0;
         assert_eq!(
             unsafe { acacia_light2d_set(entity, &light as *const FfiLight2D) },

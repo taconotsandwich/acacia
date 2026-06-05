@@ -14,6 +14,8 @@ use acacia_render::{
     SkinnedMeshRenderer,
 };
 
+const FFI_ERROR_I32: i32 = i32::MIN;
+
 /// FFI-safe mesh filter component.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -87,6 +89,21 @@ pub(crate) fn write_mesh_renderer(
     data: &FfiMeshRenderer,
 ) {
     world.add_component(entity, MeshRenderer::from(*data));
+}
+
+fn require_bool_byte(value: u8, name: &str) -> Result<(), StatusCode> {
+    if value <= 1 {
+        Ok(())
+    } else {
+        set_last_error(&format!("{name} must be 0 or 1"));
+        Err(StatusCode::InvalidArgument)
+    }
+}
+
+fn validate_mesh_renderer(data: &FfiMeshRenderer) -> Result<(), StatusCode> {
+    require_bool_byte(data.enabled, "enabled")?;
+    require_bool_byte(data.casts_shadows, "casts_shadows")?;
+    Ok(())
 }
 
 fn ffi_from_pending_mesh_renderer(
@@ -237,8 +254,8 @@ fn set_blend_shape_weight_on_world(
     if let Err(status) = require_blend_shape_entity(world, entity) {
         return status;
     }
-    if !weight.is_finite() {
-        set_last_error("blend shape weight must be finite");
+    if !weight.is_finite() || !(0.0..=1.0).contains(&weight) {
+        set_last_error("blend shape weight must be finite and in [0, 1]");
         return StatusCode::InvalidArgument;
     }
     if let Some(weights) = world.get_component_mut::<MorphWeights>(entity) {
@@ -284,6 +301,15 @@ impl From<FfiDecal> for Decal {
             channels: DecalChannels::from_bits(ffi.channels),
         }
     }
+}
+
+fn validate_decal(data: &FfiDecal) -> Result<(), StatusCode> {
+    require_bool_byte(data.enabled, "enabled")?;
+    if data.channels & !DecalChannels::ALL.bits() != 0 {
+        set_last_error("channels contains unsupported DecalChannels bits");
+        return Err(StatusCode::InvalidArgument);
+    }
+    Ok(())
 }
 
 pub(crate) fn write_decal(
@@ -344,11 +370,24 @@ impl From<FfiBillboardRenderer> for BillboardRenderer {
         BillboardRenderer {
             material: MaterialId(AssetId::from_uuid(uuid::Uuid::from_bytes(ffi.material))),
             enabled: ffi.enabled != 0,
-            size: glam::Vec2::new(ffi.size_x.max(0.0), ffi.size_y.max(0.0)),
+            size: glam::Vec2::new(ffi.size_x, ffi.size_y),
             sort_layer: ffi.sort_layer,
             sort_order: ffi.sort_order,
         }
     }
+}
+
+fn validate_billboard_renderer(data: &FfiBillboardRenderer) -> Result<(), StatusCode> {
+    require_bool_byte(data.enabled, "enabled")?;
+    if !data.size_x.is_finite() || data.size_x < 0.0 {
+        set_last_error("size_x must be finite and non-negative");
+        return Err(StatusCode::InvalidArgument);
+    }
+    if !data.size_y.is_finite() || data.size_y < 0.0 {
+        set_last_error("size_y must be finite and non-negative");
+        return Err(StatusCode::InvalidArgument);
+    }
+    Ok(())
 }
 
 pub(crate) fn write_billboard_renderer(
@@ -449,6 +488,9 @@ pub unsafe extern "C" fn acacia_mesh_renderer_set(
     }
 
     let ffi_mr = unsafe { *data };
+    if let Err(status) = validate_mesh_renderer(&ffi_mr) {
+        return status;
+    }
 
     if acacia_scripting_core::script_commands::is_deferred() {
         return match with_world(|world| {
@@ -867,13 +909,13 @@ pub unsafe extern "C" fn acacia_skinned_mesh_renderer_get_blend_shape_name(
 ) -> i32 {
     if out_len < 0 {
         set_last_error("negative blend shape name buffer length");
-        return 0;
+        return FFI_ERROR_I32;
     }
     match with_world_mut(|world| {
         let e = acacia_core::Entity::from(entity);
         let morphs = match loaded_morph_targets(world, e) {
             Ok(morphs) => morphs,
-            Err(_) => return 0,
+            Err(_) => return FFI_ERROR_I32,
         };
         let Some(target) = morphs.targets.get(index as usize) else {
             return 0;
@@ -883,7 +925,7 @@ pub unsafe extern "C" fn acacia_skinned_mesh_renderer_get_blend_shape_name(
         Some(len) => len,
         None => {
             set_last_error("no world pointer set");
-            0
+            FFI_ERROR_I32
         }
     }
 }
@@ -1147,6 +1189,9 @@ pub unsafe extern "C" fn acacia_decal_set(entity: FfiEntity, data: *const FfiDec
     }
 
     let ffi_decal = unsafe { *data };
+    if let Err(status) = validate_decal(&ffi_decal) {
+        return status;
+    }
 
     if acacia_scripting_core::script_commands::is_deferred() {
         return match with_world(|world| {
@@ -1252,6 +1297,9 @@ pub unsafe extern "C" fn acacia_billboard_renderer_set(
     }
 
     let ffi_renderer = unsafe { *data };
+    if let Err(status) = validate_billboard_renderer(&ffi_renderer) {
+        return status;
+    }
 
     if acacia_scripting_core::script_commands::is_deferred() {
         return match with_world(|world| {
@@ -1418,6 +1466,39 @@ mod tests {
         };
         let status = unsafe { acacia_mesh_renderer_get(entity, &mut out as *mut FfiMeshRenderer) };
         assert_eq!(status, StatusCode::ComponentNotFound);
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn mesh_renderer_set_rejects_invalid_bool_bytes() {
+        let mut world = setup_world();
+        set_world_ptr(&mut world as *mut World);
+
+        let entity = acacia_entity_create();
+        let invalid_enabled = FfiMeshRenderer {
+            material: *uuid::Uuid::new_v4().as_bytes(),
+            sort_order: 0,
+            enabled: 2,
+            sort_layer: 0,
+            casts_shadows: 1,
+        };
+        let invalid_shadows = FfiMeshRenderer {
+            material: *uuid::Uuid::new_v4().as_bytes(),
+            sort_order: 0,
+            enabled: 1,
+            sort_layer: 0,
+            casts_shadows: 2,
+        };
+
+        assert_eq!(
+            unsafe { acacia_mesh_renderer_set(entity, &invalid_enabled as *const FfiMeshRenderer) },
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            unsafe { acacia_mesh_renderer_set(entity, &invalid_shadows as *const FfiMeshRenderer) },
+            StatusCode::InvalidArgument
+        );
 
         clear_world_ptr();
     }
@@ -1616,6 +1697,45 @@ mod tests {
     }
 
     #[test]
+    fn skinned_mesh_renderer_rejects_invalid_blend_shape_weights() {
+        let mut world = setup_world();
+        set_world_ptr(&mut world as *mut World);
+
+        let entity = acacia_entity_create();
+        let native_entity = acacia_core::Entity::from(entity);
+        let morph_id = AssetId::new();
+        world.add_component(native_entity, SkinnedMeshRenderer::default());
+        world.add_component(
+            native_entity,
+            MorphTargetRef {
+                morphs: Handle::<MorphTargetData>::new(morph_id),
+            },
+        );
+
+        let name = b"mouthSmileLeft";
+        let status = unsafe {
+            acacia_skinned_mesh_renderer_set_blend_shape_weight(
+                entity,
+                name.as_ptr(),
+                name.len() as i32,
+                1.1,
+            )
+        };
+        assert_eq!(status, StatusCode::InvalidArgument);
+        let status = unsafe {
+            acacia_skinned_mesh_renderer_set_blend_shape_weight(
+                entity,
+                name.as_ptr(),
+                name.len() as i32,
+                f32::NAN,
+            )
+        };
+        assert_eq!(status, StatusCode::InvalidArgument);
+
+        clear_world_ptr();
+    }
+
+    #[test]
     fn skinned_mesh_renderer_blend_shape_index_queries_loaded_targets() {
         let mut world = setup_world();
         set_world_ptr(&mut world as *mut World);
@@ -1655,6 +1775,17 @@ mod tests {
             acacia_skinned_mesh_renderer_get_blend_shape_name(entity, 1, std::ptr::null_mut(), 0)
         };
         assert_eq!(required, -5);
+        assert_eq!(
+            unsafe {
+                acacia_skinned_mesh_renderer_get_blend_shape_name(
+                    entity,
+                    4,
+                    std::ptr::null_mut(),
+                    0,
+                )
+            },
+            0
+        );
         let mut name_buf = [0u8; 8];
         let written = unsafe {
             acacia_skinned_mesh_renderer_get_blend_shape_name(
@@ -1691,6 +1822,27 @@ mod tests {
         };
         assert_eq!(status, StatusCode::Ok);
         assert!((weight - 0.4).abs() < 1e-5);
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn skinned_mesh_renderer_blend_shape_name_errors_use_error_sentinel() {
+        let mut world = setup_world();
+        set_world_ptr(&mut world as *mut World);
+
+        let entity = acacia_entity_create();
+        assert_eq!(
+            unsafe {
+                acacia_skinned_mesh_renderer_get_blend_shape_name(
+                    entity,
+                    0,
+                    std::ptr::null_mut(),
+                    0,
+                )
+            },
+            FFI_ERROR_I32
+        );
 
         clear_world_ptr();
     }
@@ -1735,6 +1887,34 @@ mod tests {
     }
 
     #[test]
+    fn decal_set_rejects_invalid_bool_and_channels() {
+        let mut world = setup_world();
+        set_world_ptr(&mut world as *mut World);
+
+        let entity = acacia_entity_create();
+        let mut decal = FfiDecal {
+            material: *uuid::Uuid::new_v4().as_bytes(),
+            enabled: 2,
+            priority: 0,
+            layer_mask: u32::MAX,
+            channels: DecalChannels::ALBEDO.bits(),
+        };
+        assert_eq!(
+            unsafe { acacia_decal_set(entity, &decal as *const FfiDecal) },
+            StatusCode::InvalidArgument
+        );
+
+        decal.enabled = 1;
+        decal.channels = DecalChannels::ALL.bits() | 0b1000;
+        assert_eq!(
+            unsafe { acacia_decal_set(entity, &decal as *const FfiDecal) },
+            StatusCode::InvalidArgument
+        );
+
+        clear_world_ptr();
+    }
+
+    #[test]
     fn billboard_renderer_round_trip() {
         let mut world = setup_world();
         set_world_ptr(&mut world as *mut World);
@@ -1772,6 +1952,47 @@ mod tests {
         assert_eq!(out.sort_order, 9);
         assert_eq!(out.enabled, 1);
         assert_eq!(out.sort_layer, 4);
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn billboard_renderer_set_rejects_invalid_bool_and_size() {
+        let mut world = setup_world();
+        set_world_ptr(&mut world as *mut World);
+
+        let entity = acacia_entity_create();
+        let mut billboard = FfiBillboardRenderer {
+            material: *uuid::Uuid::new_v4().as_bytes(),
+            size_x: 1.0,
+            size_y: 1.0,
+            sort_order: 0,
+            enabled: 9,
+            sort_layer: 0,
+        };
+        assert_eq!(
+            unsafe {
+                acacia_billboard_renderer_set(entity, &billboard as *const FfiBillboardRenderer)
+            },
+            StatusCode::InvalidArgument
+        );
+
+        billboard.enabled = 1;
+        billboard.size_x = -1.0;
+        assert_eq!(
+            unsafe {
+                acacia_billboard_renderer_set(entity, &billboard as *const FfiBillboardRenderer)
+            },
+            StatusCode::InvalidArgument
+        );
+
+        billboard.size_x = f32::NAN;
+        assert_eq!(
+            unsafe {
+                acacia_billboard_renderer_set(entity, &billboard as *const FfiBillboardRenderer)
+            },
+            StatusCode::InvalidArgument
+        );
 
         clear_world_ptr();
     }

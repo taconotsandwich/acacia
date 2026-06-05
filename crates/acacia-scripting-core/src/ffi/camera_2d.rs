@@ -66,6 +66,36 @@ fn ffi_from_layout(l: Camera2DLayout) -> FfiCamera2D {
     }
 }
 
+fn invalid_camera_2d(message: &str) -> StatusCode {
+    set_last_error(message);
+    StatusCode::InvalidArgument
+}
+
+fn require_unit(value: f32, name: &str) -> Result<(), StatusCode> {
+    if value.is_finite() && (0.0..=1.0).contains(&value) {
+        Ok(())
+    } else {
+        set_last_error(&format!("{name} must be finite and in [0, 1]"));
+        Err(StatusCode::InvalidArgument)
+    }
+}
+
+fn validate_camera_2d(data: &FfiCamera2D) -> Result<(), StatusCode> {
+    if !data.zoom.is_finite() || data.zoom <= 0.0 {
+        return Err(invalid_camera_2d(
+            "Camera2D zoom must be finite and greater than zero",
+        ));
+    }
+    require_unit(data.background_color_r, "Camera2D background red")?;
+    require_unit(data.background_color_g, "Camera2D background green")?;
+    require_unit(data.background_color_b, "Camera2D background blue")?;
+    require_unit(data.background_color_a, "Camera2D background alpha")?;
+    if data.enabled > 1 {
+        return Err(invalid_camera_2d("Camera2D enabled must be 0 or 1"));
+    }
+    Ok(())
+}
+
 fn layout_from_ffi(f: FfiCamera2D) -> Camera2DLayout {
     Camera2DLayout {
         zoom: f.zoom,
@@ -226,6 +256,9 @@ pub unsafe extern "C" fn acacia_camera2d_set(
         return StatusCode::InvalidArgument;
     }
     let ffi_cam = unsafe { *data };
+    if let Err(status) = validate_camera_2d(&ffi_cam) {
+        return status;
+    }
     let layout = layout_from_ffi(ffi_cam);
 
     // Deferred dispatch: validate against the live world, record the whole-
@@ -466,6 +499,26 @@ mod tests {
         *world
             .get_component::<TestCamera2D>(acacia_core::Entity::from(entity))
             .unwrap()
+    }
+
+    #[test]
+    fn camera_2d_set_rejects_invalid_ffi_values() {
+        let (mut world, entity) = setup();
+        set_world_ptr(&mut world as *mut World);
+
+        let mut cam = camera(1.0, 0);
+        cam.zoom = 0.0;
+        assert_eq!(set_cam(entity, cam), StatusCode::InvalidArgument);
+
+        cam = camera(1.0, 0);
+        cam.background_color_a = f32::NAN;
+        assert_eq!(set_cam(entity, cam), StatusCode::InvalidArgument);
+
+        cam = camera(1.0, 0);
+        cam.enabled = 2;
+        assert_eq!(set_cam(entity, cam), StatusCode::InvalidArgument);
+
+        clear_world_ptr();
     }
 
     /// Read-your-writes: in deferred mode, `acacia_camera2d_set` then

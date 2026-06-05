@@ -43,8 +43,26 @@ fn backend_to_u8(backend: ParticleBackend) -> u8 {
 
 fn backend_from_u8(value: u8) -> ParticleBackend {
     match value {
+        0 => ParticleBackend::Cpu,
         1 => ParticleBackend::Gpu,
-        _ => ParticleBackend::Cpu,
+        _ => panic!("FfiParticleEmitter.backend must be 0 or 1"),
+    }
+}
+
+fn validate_particle_emitter(data: &FfiParticleEmitter) -> Result<(), StatusCode> {
+    match data.backend {
+        0 | 1 => {}
+        _ => {
+            set_last_error("backend must be 0 or 1");
+            return Err(StatusCode::InvalidArgument);
+        }
+    }
+    match data.auto_play {
+        0 | 1 => Ok(()),
+        _ => {
+            set_last_error("auto_play must be 0 or 1");
+            Err(StatusCode::InvalidArgument)
+        }
     }
 }
 
@@ -206,13 +224,17 @@ pub unsafe extern "C" fn acacia_particle_emitter_set(
         return StatusCode::InvalidArgument;
     }
 
+    let ffi = unsafe { *data };
+    if let Err(status) = validate_particle_emitter(&ffi) {
+        return status;
+    }
+
     match with_world_mut(|world| {
         let e = acacia_core::Entity::from(entity);
         if !world.is_alive(e) {
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        let ffi = unsafe { *data };
         // Update authored fields in place when the emitter already exists so the
         // live simulation state survives; otherwise insert a fresh component.
         if let Some(emitter) = world.get_component_mut::<ParticleEmitter>(e) {
@@ -244,13 +266,17 @@ pub unsafe extern "C" fn acacia_particle_emitter_2d_set(
         return StatusCode::InvalidArgument;
     }
 
+    let ffi = unsafe { *data };
+    if let Err(status) = validate_particle_emitter(&ffi) {
+        return status;
+    }
+
     match with_world_mut(|world| {
         let e = acacia_core::Entity::from(entity);
         if !world.is_alive(e) {
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        let ffi = unsafe { *data };
         if let Some(emitter) = world.get_component_mut::<ParticleEmitter2D>(e) {
             ffi.apply_to_2d(emitter);
         } else {
@@ -769,6 +795,38 @@ mod tests {
             // Pending emission survived the authored-field update.
             assert_eq!(emitter.pending_emit(), 3);
         });
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn set_rejects_invalid_backend_and_auto_play() {
+        let mut world = setup_world();
+        set_world_ptr(&mut world as *mut World);
+
+        let entity = acacia_entity_create();
+        let mut emitter = empty_ffi();
+        emitter.backend = 2;
+        assert_eq!(
+            unsafe { acacia_particle_emitter_set(entity, &emitter as *const FfiParticleEmitter) },
+            StatusCode::InvalidArgument
+        );
+
+        emitter.backend = 0;
+        emitter.auto_play = 2;
+        assert_eq!(
+            unsafe { acacia_particle_emitter_set(entity, &emitter as *const FfiParticleEmitter) },
+            StatusCode::InvalidArgument
+        );
+
+        emitter.auto_play = 0;
+        emitter.backend = 9;
+        assert_eq!(
+            unsafe {
+                acacia_particle_emitter_2d_set(entity, &emitter as *const FfiParticleEmitter)
+            },
+            StatusCode::InvalidArgument
+        );
 
         clear_world_ptr();
     }

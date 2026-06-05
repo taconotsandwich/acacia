@@ -21,7 +21,7 @@ public sealed class SpriteRenderer2D : Renderer2D
     /// <summary>Horizontal flip.</summary>
     public bool FlipX
     {
-        get => NativeMethods.acacia_sprite_renderer2d_get_flip_x(Entity.Inner) != 0;
+        get => ReadBool(NativeMethods.acacia_sprite_renderer2d_get_flip_x(Entity.Inner), nameof(FlipX));
         set => ThrowIfFailed(NativeMethods.acacia_sprite_renderer2d_set_flip_x(
             Entity.Inner,
             (byte)(value ? 1 : 0)));
@@ -30,7 +30,7 @@ public sealed class SpriteRenderer2D : Renderer2D
     /// <summary>Vertical flip.</summary>
     public bool FlipY
     {
-        get => NativeMethods.acacia_sprite_renderer2d_get_flip_y(Entity.Inner) != 0;
+        get => ReadBool(NativeMethods.acacia_sprite_renderer2d_get_flip_y(Entity.Inner), nameof(FlipY));
         set => ThrowIfFailed(NativeMethods.acacia_sprite_renderer2d_set_flip_y(
             Entity.Inner,
             (byte)(value ? 1 : 0)));
@@ -43,7 +43,7 @@ public sealed class SpriteRenderer2D : Renderer2D
     /// </remarks>
     public bool Visible
     {
-        get => NativeMethods.acacia_sprite_renderer2d_get_visible(Entity.Inner) != 0;
+        get => ReadBool(NativeMethods.acacia_sprite_renderer2d_get_visible(Entity.Inner), nameof(Visible));
         set => ThrowIfFailed(NativeMethods.acacia_sprite_renderer2d_set_visible(
             Entity.Inner,
             (byte)(value ? 1 : 0)));
@@ -52,10 +52,22 @@ public sealed class SpriteRenderer2D : Renderer2D
     /// <summary>Sorting order within the same layer.</summary>
     public int SortingOrder
     {
-        get => NativeMethods.acacia_sprite_renderer2d_get_sorting_order(Entity.Inner);
-        set => ThrowIfFailed(NativeMethods.acacia_sprite_renderer2d_set_sorting_order(
-            Entity.Inner,
-            value));
+        get
+        {
+            int value = NativeMethods.acacia_sprite_renderer2d_get_sorting_order(Entity.Inner);
+            if (value == int.MinValue)
+                throw new InvalidOperationException(
+                    NativeErrors.Describe("Native SpriteRenderer2D sorting order read failed", StatusCode.InternalError));
+            return value;
+        }
+        set
+        {
+            if (value < short.MinValue || value > short.MaxValue)
+                throw new ArgumentOutOfRangeException(nameof(value), value, "SortingOrder must fit in a signed 16-bit integer.");
+            ThrowIfFailed(NativeMethods.acacia_sprite_renderer2d_set_sorting_order(
+                Entity.Inner,
+                value));
+        }
     }
 
     /// <summary>The displayed <see cref="Sprite"/> asset.</summary>
@@ -78,6 +90,7 @@ public sealed class SpriteRenderer2D : Renderer2D
         }
         set
         {
+            RuntimeReferenceGuards.RequireAssetId(value.Id, nameof(value));
             byte* idBytes = stackalloc byte[16];
             UuidConvert.ToBigEndian(value.Id.Value, idBytes);
             StatusCode status = NativeMethods.acacia_sprite_renderer2d_set_sprite(
@@ -92,4 +105,12 @@ public sealed class SpriteRenderer2D : Renderer2D
             throw new InvalidOperationException(
                 NativeErrors.Describe("Native SpriteRenderer2D call failed", status));
     }
+
+    private static bool ReadBool(byte value, string propertyName) => value switch
+    {
+        0 => false,
+        1 => true,
+        _ => throw new InvalidOperationException(
+            NativeErrors.Describe($"Native SpriteRenderer2D {propertyName} read failed", StatusCode.InternalError)),
+    };
 }

@@ -6,7 +6,7 @@ public sealed partial class MeshRenderer3D : Renderer3D
 
     public override bool Enabled
     {
-        get => ReadData().Enabled != 0;
+        get => ReadBoolByte(ReadData().Enabled, nameof(Enabled));
         set
         {
             FfiMeshRenderer data = ReadData();
@@ -62,7 +62,7 @@ public sealed partial class MeshRenderer3D : Renderer3D
     /// <summary>Whether this renderer participates in shadow-map passes.</summary>
     public bool CastShadows
     {
-        get => ReadData().CastsShadows != 0;
+        get => ReadBoolByte(ReadData().CastsShadows, nameof(CastShadows));
         set
         {
             FfiMeshRenderer data = ReadData();
@@ -113,6 +113,14 @@ public sealed partial class MeshRenderer3D : Renderer3D
     private static void ThrowIfFailed(StatusCode status)
     {
         if (status != StatusCode.Ok)
-            throw new InvalidOperationException($"Native MeshRenderer3D call failed with status {status}.");
+            throw new InvalidOperationException(NativeErrors.Describe("Native MeshRenderer3D call failed", status));
     }
+
+    private static bool ReadBoolByte(byte value, string propertyName) => value switch
+    {
+        0 => false,
+        1 => true,
+        _ => throw new InvalidOperationException(
+            NativeErrors.Describe($"Native MeshRenderer3D {propertyName} read returned invalid bool byte", StatusCode.InternalError)),
+    };
 }

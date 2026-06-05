@@ -22,7 +22,7 @@ public sealed partial class Decal3D : Component3D
 
     public override bool Enabled
     {
-        get => ReadData().Enabled != 0;
+        get => ReadBoolByte(ReadData().Enabled, nameof(Enabled));
         set
         {
             FfiDecal data = ReadData();
@@ -37,6 +37,7 @@ public sealed partial class Decal3D : Component3D
         get => AssetRef<MaterialAsset>.From(ReadData().Material.ToGuid());
         set
         {
+            RuntimeReferenceGuards.RequireAssetId(value.Id, nameof(value));
             FfiDecal data = ReadData();
             data.Material = FfiAssetRef.FromGuid(value.Id.Value);
             WriteData(data);
@@ -70,7 +71,13 @@ public sealed partial class Decal3D : Component3D
     /// <summary>GBuffer channels modified by this decal.</summary>
     public DecalChannels Channels
     {
-        get => (DecalChannels)ReadData().Channels;
+        get
+        {
+            var channels = (DecalChannels)ReadData().Channels;
+            if ((channels & ~DecalChannels.All) != 0)
+                throw new InvalidOperationException("Native Decal3D returned unsupported channel flags.");
+            return channels;
+        }
         set
         {
             if ((value & ~DecalChannels.All) != 0)
@@ -96,6 +103,14 @@ public sealed partial class Decal3D : Component3D
     private static void ThrowIfFailed(StatusCode status)
     {
         if (status != StatusCode.Ok)
-            throw new InvalidOperationException($"Native Decal3D call failed with status {status}.");
+            throw new InvalidOperationException(NativeErrors.Describe("Native Decal3D call failed", status));
     }
+
+    private static bool ReadBoolByte(byte value, string propertyName) => value switch
+    {
+        0 => false,
+        1 => true,
+        _ => throw new InvalidOperationException(
+            NativeErrors.Describe($"Native Decal3D {propertyName} read returned invalid bool byte", StatusCode.InternalError)),
+    };
 }

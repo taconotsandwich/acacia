@@ -1,7 +1,6 @@
 #nullable enable
 using System;
 using System.Numerics;
-using System.Text;
 
 namespace Acacia.Engine;
 
@@ -22,7 +21,7 @@ public sealed class ComputeShader : IDisposable
         ArgumentNullException.ThrowIfNull(source);
         if (source.Length == 0)
             throw new ArgumentException("Compute shader source must not be empty.", nameof(source));
-        var bytes = Encoding.UTF8.GetBytes(source);
+        var bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(source);
         ulong handle;
         unsafe
         {
@@ -73,8 +72,7 @@ public sealed class ComputeShader : IDisposable
     public bool TryFindKernel(string name, out int index)
     {
         ThrowIfDisposed();
-        ValidateName(name, nameof(name));
-        var bytes = Encoding.UTF8.GetBytes(name);
+        var bytes = GetNameBytes(name, nameof(name));
         int foundIndex;
         unsafe
         {
@@ -82,11 +80,12 @@ public sealed class ComputeShader : IDisposable
             {
                 var status = NativeMethods.acacia_compute_shader_find_kernel(
                     _handle, (nint)ptr, bytes.Length, (nint)(&foundIndex));
-                if (status != StatusCode.Ok)
+                if (status == StatusCode.InvalidArgument)
                 {
                     index = -1;
                     return false;
                 }
+                ThrowIfFailed(status, "failed to find compute shader kernel");
             }
         }
         index = foundIndex;
@@ -97,9 +96,8 @@ public sealed class ComputeShader : IDisposable
     public void SetFloat(string name, float value)
     {
         ThrowIfDisposed();
-        ValidateName(name, nameof(name));
+        var bytes = GetNameBytes(name, nameof(name));
         RuntimeReferenceGuards.RequireFinite(value, nameof(value));
-        var bytes = Encoding.UTF8.GetBytes(name);
         unsafe
         {
             fixed (byte* ptr = bytes)
@@ -115,8 +113,7 @@ public sealed class ComputeShader : IDisposable
     public void SetInt(string name, int value)
     {
         ThrowIfDisposed();
-        ValidateName(name, nameof(name));
-        var bytes = Encoding.UTF8.GetBytes(name);
+        var bytes = GetNameBytes(name, nameof(name));
         unsafe
         {
             fixed (byte* ptr = bytes)
@@ -132,9 +129,8 @@ public sealed class ComputeShader : IDisposable
     public void SetVector(string name, Vector4 value)
     {
         ThrowIfDisposed();
-        ValidateName(name, nameof(name));
+        var bytes = GetNameBytes(name, nameof(name));
         RuntimeReferenceGuards.RequireFinite(value, nameof(value));
-        var bytes = Encoding.UTF8.GetBytes(name);
         unsafe
         {
             fixed (byte* ptr = bytes)
@@ -151,9 +147,8 @@ public sealed class ComputeShader : IDisposable
     public void SetBuffer(string name, ComputeBuffer buffer)
     {
         ThrowIfDisposed();
-        ValidateName(name, nameof(name));
+        var bytes = GetNameBytes(name, nameof(name));
         ArgumentNullException.ThrowIfNull(buffer);
-        var bytes = Encoding.UTF8.GetBytes(name);
         unsafe
         {
             fixed (byte* ptr = bytes)
@@ -170,9 +165,8 @@ public sealed class ComputeShader : IDisposable
     public void SetTexture(string name, Texture2D texture)
     {
         ThrowIfDisposed();
-        ValidateName(name, nameof(name));
+        var bytes = GetNameBytes(name, nameof(name));
         ArgumentNullException.ThrowIfNull(texture);
-        var bytes = Encoding.UTF8.GetBytes(name);
         unsafe
         {
             fixed (byte* ptr = bytes)
@@ -244,10 +238,6 @@ public sealed class ComputeShader : IDisposable
             throw new InvalidOperationException(NativeErrors.Describe(message, status));
     }
 
-    private static void ValidateName(string name, string paramName)
-    {
-        ArgumentNullException.ThrowIfNull(name, paramName);
-        if (name.Length == 0)
-            throw new ArgumentException($"{paramName} must not be empty.", paramName);
-    }
+    private static byte[] GetNameBytes(string name, string paramName) =>
+        RuntimeReferenceGuards.GetUtf8Bytes(name, paramName);
 }

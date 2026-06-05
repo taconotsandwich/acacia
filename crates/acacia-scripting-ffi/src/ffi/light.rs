@@ -29,6 +29,14 @@ fn require_positive(value: f32, name: &str) -> Result<(), StatusCode> {
     Ok(())
 }
 
+fn require_bool_byte(value: u8, name: &str) -> Result<(), StatusCode> {
+    if value <= 1 {
+        Ok(())
+    } else {
+        invalid_light(&format!("{name} must be 0 or 1"))
+    }
+}
+
 fn require_spot_angle(value: f32, name: &str) -> Result<(), StatusCode> {
     if !value.is_finite() || value < 0.0 || value > std::f32::consts::PI {
         return invalid_light(&format!(
@@ -48,6 +56,7 @@ pub(crate) fn validate_light(data: &FfiLight) -> Result<(), StatusCode> {
     require_unit(data.color_g, "light color green")?;
     require_unit(data.color_b, "light color blue")?;
     require_non_negative(data.intensity, "light intensity")?;
+    require_bool_byte(data.enabled, "light enabled")?;
 
     if data.light_type == FfiLightType::POINT || data.light_type == FfiLightType::SPOT {
         require_positive(data.range, "light range")?;
@@ -411,6 +420,13 @@ mod tests {
         );
 
         light.light_type = FfiLightType::POINT;
+        light.enabled = 2;
+        assert_eq!(
+            unsafe { acacia_light_set(entity, &light as *const FfiLight) },
+            StatusCode::InvalidArgument
+        );
+
+        light.enabled = 1;
         light.color_r = f32::NAN;
         assert_eq!(
             unsafe { acacia_light_set(entity, &light as *const FfiLight) },

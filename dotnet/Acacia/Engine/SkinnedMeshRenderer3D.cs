@@ -1,6 +1,5 @@
 using System.Numerics;
 using System.Runtime.InteropServices;
-using System.Text;
 
 namespace Acacia.Engine;
 
@@ -45,7 +44,7 @@ public sealed partial class SkinnedMeshRenderer3D : Renderer3D
 
     public override bool Enabled
     {
-        get => ReadRendererData().Enabled != 0;
+        get => ReadBoolByte(ReadRendererData().Enabled, nameof(Enabled));
         set
         {
             FfiMeshRenderer data = ReadRendererData();
@@ -99,7 +98,7 @@ public sealed partial class SkinnedMeshRenderer3D : Renderer3D
     /// <summary>Whether this renderer participates in shadow-map passes.</summary>
     public bool CastShadows
     {
-        get => ReadRendererData().CastsShadows != 0;
+        get => ReadBoolByte(ReadRendererData().CastsShadows, nameof(CastShadows));
         set
         {
             FfiMeshRenderer data = ReadRendererData();
@@ -159,10 +158,13 @@ public sealed partial class SkinnedMeshRenderer3D : Renderer3D
             checked((uint)index),
             nint.Zero,
             0);
+        if (required == int.MinValue)
+            throw new InvalidOperationException(
+                NativeErrors.Describe("Native SkinnedMeshRenderer3D blend shape name read failed", StatusCode.InternalError));
         if (required == 0)
             return null;
 
-        int length = required < 0 ? -required : required;
+        int length = required < 0 ? checked(-required) : required;
         byte[] bytes = new byte[length];
         unsafe
         {
@@ -173,7 +175,13 @@ public sealed partial class SkinnedMeshRenderer3D : Renderer3D
                     checked((uint)index),
                     (nint)ptr,
                     bytes.Length);
-                return written > 0 ? Encoding.UTF8.GetString(bytes, 0, written) : null;
+                if (written == int.MinValue)
+                    throw new InvalidOperationException(
+                        NativeErrors.Describe("Native SkinnedMeshRenderer3D blend shape name read failed", StatusCode.InternalError));
+                if (written != bytes.Length)
+                    throw new InvalidOperationException(
+                        NativeErrors.Describe("Native SkinnedMeshRenderer3D blend shape name buffer contract was violated", StatusCode.InternalError));
+                return RuntimeReferenceGuards.GetUtf8String(bytes);
             }
         }
     }
@@ -200,6 +208,7 @@ public sealed partial class SkinnedMeshRenderer3D : Renderer3D
     /// <summary>Sets a named blend shape weight. Acacia weights are normalized: 0 disables the target, 1 applies the full target.</summary>
     public void SetBlendShapeWeight(string name, float weight)
     {
+        RuntimeReferenceGuards.RequireUnitInterval(weight, nameof(weight));
         byte[] bytes = EncodeBlendShapeName(name);
         unsafe
         {
@@ -229,7 +238,7 @@ public sealed partial class SkinnedMeshRenderer3D : Renderer3D
                     bytes.Length,
                     (nint)(&weight)));
             }
-            return weight;
+            return RuntimeReferenceGuards.RequireUnitInterval(weight, nameof(weight));
         }
     }
 
@@ -237,6 +246,7 @@ public sealed partial class SkinnedMeshRenderer3D : Renderer3D
     public void SetBlendShapeWeight(int index, float weight)
     {
         RequireBlendShapeIndex(index);
+        RuntimeReferenceGuards.RequireUnitInterval(weight, nameof(weight));
         ThrowIfFailed(NativeMethods.acacia_skinned_mesh_renderer_set_blend_shape_weight_index(
             Entity.Inner,
             checked((uint)index),
@@ -254,7 +264,7 @@ public sealed partial class SkinnedMeshRenderer3D : Renderer3D
                 Entity.Inner,
                 checked((uint)index),
                 (nint)(&weight)));
-            return weight;
+            return RuntimeReferenceGuards.RequireUnitInterval(weight, nameof(weight));
         }
     }
 
@@ -276,7 +286,10 @@ public sealed partial class SkinnedMeshRenderer3D : Renderer3D
     {
         float[] matrixData = new float[checked(skinMatrices.Length * 16)];
         for (int i = 0; i < skinMatrices.Length; i++)
+        {
+            RequireFinite(skinMatrices[i], $"skinMatrices[{i}]");
             WriteMatrixFields(skinMatrices[i], matrixData.AsSpan(i * 16, 16));
+        }
 
         unsafe
         {
@@ -299,7 +312,10 @@ public sealed partial class SkinnedMeshRenderer3D : Renderer3D
     {
         FfiSkinInfluence[] ffiInfluences = new FfiSkinInfluence[influences.Length];
         for (int i = 0; i < influences.Length; i++)
+        {
+            RequireSkinInfluence(influences[i], $"influences[{i}]");
             ffiInfluences[i] = ToFfi(influences[i]);
+        }
 
         unsafe
         {
@@ -369,15 +385,44 @@ public sealed partial class SkinnedMeshRenderer3D : Renderer3D
 
     private static byte[] EncodeBlendShapeName(string name)
     {
-        ArgumentNullException.ThrowIfNull(name);
-        if (name.Length == 0)
-            throw new ArgumentException("Blend shape name cannot be empty.", nameof(name));
-        return Encoding.UTF8.GetBytes(name);
+        return RuntimeReferenceGuards.GetUtf8Bytes(name, nameof(name));
     }
 
     private static void ThrowIfFailed(StatusCode status)
     {
         if (status != StatusCode.Ok)
-            throw new InvalidOperationException($"Native SkinnedMeshRenderer3D call failed with status {status}.");
+            throw new InvalidOperationException(NativeErrors.Describe("Native SkinnedMeshRenderer3D call failed", status));
+    }
+
+    private static bool ReadBoolByte(byte value, string propertyName) => value switch
+    {
+        0 => false,
+        1 => true,
+        _ => throw new InvalidOperationException(
+            NativeErrors.Describe($"Native SkinnedMeshRenderer3D {propertyName} read returned invalid bool byte", StatusCode.InternalError)),
+    };
+
+    private static void RequireFinite(Matrix4x4 matrix, string name)
+    {
+        ReadOnlySpan<float> values =
+        [
+            matrix.M11, matrix.M12, matrix.M13, matrix.M14,
+            matrix.M21, matrix.M22, matrix.M23, matrix.M24,
+            matrix.M31, matrix.M32, matrix.M33, matrix.M34,
+            matrix.M41, matrix.M42, matrix.M43, matrix.M44,
+        ];
+        for (int i = 0; i < values.Length; i++)
+        {
+            if (!float.IsFinite(values[i]))
+                throw new ArgumentOutOfRangeException(name, matrix, $"{name} must contain only finite values.");
+        }
+    }
+
+    private static void RequireSkinInfluence(SkinInfluence influence, string name)
+    {
+        RuntimeReferenceGuards.RequireUnitInterval(influence.Weight0, $"{name}.{nameof(SkinInfluence.Weight0)}");
+        RuntimeReferenceGuards.RequireUnitInterval(influence.Weight1, $"{name}.{nameof(SkinInfluence.Weight1)}");
+        RuntimeReferenceGuards.RequireUnitInterval(influence.Weight2, $"{name}.{nameof(SkinInfluence.Weight2)}");
+        RuntimeReferenceGuards.RequireUnitInterval(influence.Weight3, $"{name}.{nameof(SkinInfluence.Weight3)}");
     }
 }

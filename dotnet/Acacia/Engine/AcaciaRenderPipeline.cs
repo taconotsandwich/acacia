@@ -2009,7 +2009,7 @@ public static class AcaciaRenderPipeline
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(configToml);
 
-        var bytes = Encoding.UTF8.GetBytes(configToml);
+        var bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(configToml);
         unsafe
         {
             fixed (byte* ptr = bytes)
@@ -2036,7 +2036,9 @@ public static class AcaciaRenderPipeline
         if (id == null || name == null)
             return null;
 
-        var enabled = NativeMethods.acacia_render_pipeline_get_feature_enabled(index) != 0;
+        var enabled = RuntimeReferenceGuards.ReadBoolByte(
+            NativeMethods.acacia_render_pipeline_get_feature_enabled(index),
+            nameof(AcaciaRenderPipelineFeatureInfo.Enabled));
         return new AcaciaRenderPipelineFeatureInfo(index, new AcaciaRenderFeatureId(id), name, enabled);
     }
 
@@ -2058,7 +2060,7 @@ public static class AcaciaRenderPipeline
         if (id.IsEmpty)
             throw new ArgumentException("Render feature ID cannot be empty.", nameof(id));
 
-        var bytes = Encoding.UTF8.GetBytes(id.Value);
+        var bytes = RuntimeReferenceGuards.GetUtf8Bytes(id.Value, nameof(id));
         unsafe
         {
             fixed (byte* ptr = bytes)
@@ -2092,7 +2094,7 @@ public static class AcaciaRenderPipeline
                 int written = reader(index, (IntPtr)ptr, bytes.Length);
                 if (written <= 0)
                     return null;
-                return Encoding.UTF8.GetString(bytes, 0, written);
+                return RuntimeReferenceGuards.GetUtf8String(bytes.AsSpan(0, written));
             }
         }
     }

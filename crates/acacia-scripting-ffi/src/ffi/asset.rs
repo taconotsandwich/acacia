@@ -75,6 +75,8 @@ impl FfiAssetHandle {
 
 static ASSET_HANDLES: OnceLock<DashMap<u64, Arc<FfiAssetHandle>>> = OnceLock::new();
 static GROUP_HANDLES: OnceLock<DashMap<u64, GroupHandle>> = OnceLock::new();
+const FFI_CATALOG_NOT_FOUND: i32 = -1;
+const FFI_ERROR_I32: i32 = i32::MIN;
 
 pub(crate) fn asset_handles() -> &'static DashMap<u64, Arc<FfiAssetHandle>> {
     ASSET_HANDLES.get_or_init(DashMap::new)
@@ -151,28 +153,37 @@ unsafe fn copy_utf8(text: &str, out_ptr: *mut u8, out_len: i32) -> i32 {
     bytes.len() as i32
 }
 
-fn requested_asset_type_aliases(type_name: &str) -> &'static [&'static str] {
+fn requested_catalog_type_names(type_name: &str) -> &'static [&'static str] {
     match type_name {
         "BinaryAsset" => &["BinaryAsset"],
         "TextAsset" => &["TextAsset"],
-        "MeshAsset" => &["Mesh"],
-        "TextureAsset" => &["Texture", "Image"],
-        "ShaderAsset" => &["Shader"],
-        "MaterialAsset" => &["Material", "UnlitMaterial", "LitMaterial", "PbrMaterial"],
-        "AudioClipAsset" => &["AudioClip", "Audio"],
+        "Mesh" => &["Mesh"],
+        "Texture" => &["Texture"],
+        "Shader" => &["Shader"],
+        "Material" => &[
+            "Material",
+            "UnlitMaterial",
+            "LitMaterial",
+            "PbrMaterial",
+            "StylizedMaterial",
+            "acacia.material.unlit",
+            "acacia.material.pbr",
+            "acacia.material.stylized",
+        ],
+        "AudioClip" => &["AudioClip"],
         "AnimationClip3D" => &["AnimationClip3D"],
-        "AnimationClip3D2D" => &["AnimationClip3D2D"],
-        "MontageAsset" => &["Montage", "MontageAsset"],
-        "NodeAsset" => &["Node", "NodeAsset"],
+        "Montage" => &["Montage"],
         "TextureAtlas" => &["TextureAtlas"],
         "Sprite" => &["Sprite"],
+        "AnimationClip2D" => &["AnimationClip2D"],
         _ => &[],
     }
 }
 
 fn catalog_type_matches_request(catalog_type: &str, requested_type: &str) -> bool {
-    let aliases = requested_asset_type_aliases(requested_type);
-    aliases.iter().any(|alias| *alias == catalog_type)
+    requested_catalog_type_names(requested_type)
+        .iter()
+        .any(|name| *name == catalog_type)
 }
 
 unsafe fn asset_id_from_ptr(asset_id_ptr: *const u8) -> Option<AssetId> {
@@ -303,8 +314,8 @@ pub unsafe extern "C" fn acacia_asset_load_ref(
 /// Get the catalog type name for an asset ID.
 ///
 /// Returns the required UTF-8 byte length. If `out_ptr` is null or `out_len`
-/// is zero, no bytes are written. Returns -1 when the asset ID cannot be
-/// resolved.
+/// is zero, no bytes are written. Returns -1 when the asset ID is not in the
+/// catalog, or `i32::MIN` when the call itself fails.
 ///
 /// # Safety
 ///
@@ -317,11 +328,11 @@ pub unsafe extern "C" fn acacia_asset_type_name_ref(
 ) -> i32 {
     if out_len < 0 {
         set_last_error("invalid output buffer length");
-        return -1;
+        return FFI_ERROR_I32;
     }
 
     let Some(id) = (unsafe { asset_id_from_ptr(asset_id_ptr) }) else {
-        return -1;
+        return FFI_ERROR_I32;
     };
 
     match with_world(|world| {
@@ -329,13 +340,13 @@ pub unsafe extern "C" fn acacia_asset_type_name_ref(
             Some(s) => s,
             None => {
                 set_last_error("AssetServer not found");
-                return -1;
+                return FFI_ERROR_I32;
             }
         };
 
         let Some(type_name) = server.type_name_for_id(id) else {
             set_last_error(&format!("asset id not found: {id}"));
-            return -1;
+            return FFI_CATALOG_NOT_FOUND;
         };
 
         let bytes = type_name.as_bytes();
@@ -348,15 +359,15 @@ pub unsafe extern "C" fn acacia_asset_type_name_ref(
         Some(len) => len,
         None => {
             set_last_error("no world pointer set");
-            -1
+            FFI_ERROR_I32
         }
     }
 }
 
 /// Check whether an asset ID's catalog type is compatible with a C# asset wrapper type.
 ///
-/// Returns 1 for compatible, 0 for incompatible, and -1 when the asset ID or
-/// requested type cannot be resolved.
+/// Returns 1 for compatible, 0 for incompatible, and -1 when the asset ID,
+/// requested type, or runtime context cannot be resolved.
 ///
 /// # Safety
 ///
@@ -385,13 +396,13 @@ pub unsafe extern "C" fn acacia_asset_type_compatible_ref(
         set_last_error("requested asset type cannot be empty");
         return -1;
     }
-    if requested_asset_type_aliases(requested_type).is_empty() {
+    if requested_catalog_type_names(requested_type).is_empty() {
         set_last_error(&format!("unknown requested asset type: {requested_type}"));
         return -1;
     }
 
     let Some(id) = (unsafe { asset_id_from_ptr(asset_id_ptr) }) else {
-        return -1;
+        return FFI_ERROR_I32;
     };
 
     match with_world(|world| {
@@ -425,8 +436,8 @@ pub unsafe extern "C" fn acacia_asset_type_compatible_ref(
 /// Get the first catalog path/key for an asset ID.
 ///
 /// Returns the required UTF-8 byte length. If `out_ptr` is null or `out_len`
-/// is zero, no bytes are written. Returns -1 when the asset ID cannot be
-/// resolved.
+/// is zero, no bytes are written. Returns -1 when the asset ID is not in the
+/// catalog, or `i32::MIN` when the call itself fails.
 ///
 /// # Safety
 ///
@@ -438,11 +449,11 @@ pub unsafe extern "C" fn acacia_asset_path_ref(
     out_len: i32,
 ) -> i32 {
     let Some(id) = (unsafe { asset_id_from_ptr(asset_id_ptr) }) else {
-        return -1;
+        return FFI_ERROR_I32;
     };
     if out_len < 0 {
         set_last_error("invalid output buffer length");
-        return -1;
+        return FFI_ERROR_I32;
     }
 
     match with_world(|world| {
@@ -450,13 +461,13 @@ pub unsafe extern "C" fn acacia_asset_path_ref(
             Some(s) => s,
             None => {
                 set_last_error("AssetServer not found");
-                return -1;
+                return FFI_ERROR_I32;
             }
         };
 
         let Some(path) = server.id_to_path(id) else {
             set_last_error(&format!("asset id not found: {id}"));
-            return -1;
+            return FFI_CATALOG_NOT_FOUND;
         };
 
         unsafe { copy_utf8(&path, out_ptr, out_len) }
@@ -464,7 +475,7 @@ pub unsafe extern "C" fn acacia_asset_path_ref(
         Some(len) => len,
         None => {
             set_last_error("no world pointer set");
-            -1
+            FFI_ERROR_I32
         }
     }
 }
@@ -477,7 +488,7 @@ pub unsafe extern "C" fn acacia_asset_path_ref(
 #[no_mangle]
 pub unsafe extern "C" fn acacia_asset_dependency_count_ref(asset_id_ptr: *const u8) -> i32 {
     let Some(id) = (unsafe { asset_id_from_ptr(asset_id_ptr) }) else {
-        return -1;
+        return FFI_ERROR_I32;
     };
 
     match with_world(|world| {
@@ -485,7 +496,7 @@ pub unsafe extern "C" fn acacia_asset_dependency_count_ref(asset_id_ptr: *const 
             Some(s) => s,
             None => {
                 set_last_error("AssetServer not found");
-                return -1;
+                return FFI_ERROR_I32;
             }
         };
 
@@ -494,7 +505,7 @@ pub unsafe extern "C" fn acacia_asset_dependency_count_ref(asset_id_ptr: *const 
         Some(count) => count,
         None => {
             set_last_error("no world pointer set");
-            -1
+            FFI_ERROR_I32
         }
     }
 }
@@ -559,7 +570,7 @@ pub unsafe extern "C" fn acacia_asset_dependency_ref(
 #[no_mangle]
 pub unsafe extern "C" fn acacia_asset_dependent_count_ref(asset_id_ptr: *const u8) -> i32 {
     let Some(id) = (unsafe { asset_id_from_ptr(asset_id_ptr) }) else {
-        return -1;
+        return FFI_ERROR_I32;
     };
 
     match with_world(|world| {
@@ -567,7 +578,7 @@ pub unsafe extern "C" fn acacia_asset_dependent_count_ref(asset_id_ptr: *const u
             Some(s) => s,
             None => {
                 set_last_error("AssetServer not found");
-                return -1;
+                return FFI_ERROR_I32;
             }
         };
 
@@ -576,7 +587,7 @@ pub unsafe extern "C" fn acacia_asset_dependent_count_ref(asset_id_ptr: *const u
         Some(count) => count,
         None => {
             set_last_error("no world pointer set");
-            -1
+            FFI_ERROR_I32
         }
     }
 }
@@ -1636,7 +1647,7 @@ mod tests {
         let len = unsafe {
             acacia_asset_type_name_ref(std::ptr::null(), buffer.as_mut_ptr(), buffer.len() as i32)
         };
-        assert_eq!(len, -1);
+        assert_eq!(len, i32::MIN);
     }
 
     #[test]
@@ -1646,7 +1657,7 @@ mod tests {
         let len = unsafe {
             acacia_asset_type_name_ref(bytes.as_ptr(), buffer.as_mut_ptr(), buffer.len() as i32)
         };
-        assert_eq!(len, -1);
+        assert_eq!(len, i32::MIN);
     }
 
     #[test]

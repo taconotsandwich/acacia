@@ -42,7 +42,7 @@ public sealed partial class Camera2D : Component2D
         {
             unsafe
             {
-                return ReadNativeCamera().Enabled != 0;
+                return RuntimeReferenceGuards.ReadBoolByte(ReadNativeCamera().Enabled, nameof(Enabled));
             }
         }
         set

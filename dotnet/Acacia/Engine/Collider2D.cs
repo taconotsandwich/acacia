@@ -28,37 +28,93 @@ public abstract partial class Collider2D : Component2D
     /// <summary>The shape type of this collider (Circle, Box, Capsule, Polygon, Edge).</summary>
     public Collider2DShapeType ShapeType
     {
-        get { unsafe { byte t; NativeMethods.acacia_collider_2d_get_type(Entity.Inner, (nint)(&t)); return (Collider2DShapeType)t; } }
+        get
+        {
+            unsafe
+            {
+                byte t;
+                PhysicsGuards.ThrowIfFailed(
+                    NativeMethods.acacia_collider_2d_get_type(Entity.Inner, (nint)(&t)),
+                    "Failed to read Collider2D.ShapeType");
+                var shape = (Collider2DShapeType)t;
+                EnumGuards.ThrowIfUndefined(shape, nameof(ShapeType));
+                return shape;
+            }
+        }
     }
 
     /// <summary>Local-space offset of the collider relative to the entity's transform.</summary>
     public Vector2 Offset
     {
-        get { unsafe { FfiColliderProps2D data; NativeMethods.acacia_collider_props_2d_get(Entity.Inner, (nint)(&data)); return new Vector2(data.Offset.X, data.Offset.Y); } }
-        set { value = PhysicsGuards.RequireFinite(value, nameof(value)); unsafe { FfiColliderProps2D data; NativeMethods.acacia_collider_props_2d_get(Entity.Inner, (nint)(&data)); data.Offset = new Vec2 { X = value.X, Y = value.Y }; NativeMethods.acacia_collider_props_2d_set(Entity.Inner, (nint)(&data)); } }
+        get
+        {
+            FfiColliderProps2D data = ReadProps();
+            var value = new Vector2(data.Offset.X, data.Offset.Y);
+            return PhysicsGuards.RequireFinite(value, nameof(Offset));
+        }
+        set
+        {
+            value = PhysicsGuards.RequireFinite(value, nameof(value));
+            FfiColliderProps2D data = ReadProps();
+            data.Offset = new Vec2 { X = value.X, Y = value.Y };
+            WriteProps(data);
+        }
     }
 
     /// <summary>Volumetric density used to derive mass when no explicit override is set.</summary>
     [Range(0.01f, 100f)]
     public float Density
     {
-        get { unsafe { FfiColliderProps2D data; NativeMethods.acacia_collider_props_2d_get(Entity.Inner, (nint)(&data)); return data.Density; } }
-        set { value = PhysicsGuards.RequirePositive(value, nameof(value)); unsafe { FfiColliderProps2D data; NativeMethods.acacia_collider_props_2d_get(Entity.Inner, (nint)(&data)); data.Density = value; NativeMethods.acacia_collider_props_2d_set(Entity.Inner, (nint)(&data)); } }
+        get => PhysicsGuards.RequirePositive(ReadProps().Density, nameof(Density));
+        set
+        {
+            value = PhysicsGuards.RequirePositive(value, nameof(value));
+            FfiColliderProps2D data = ReadProps();
+            data.Density = value;
+            WriteProps(data);
+        }
     }
 
     /// <summary>Contact-skin radius applied to the collider for stable contact.</summary>
     [Range(0f, 0.1f)]
     public float ContactSkin
     {
-        get { unsafe { FfiColliderProps2D data; NativeMethods.acacia_collider_props_2d_get(Entity.Inner, (nint)(&data)); return data.ContactSkin; } }
-        set { value = PhysicsGuards.RequireNonNegative(value, nameof(value)); unsafe { FfiColliderProps2D data; NativeMethods.acacia_collider_props_2d_get(Entity.Inner, (nint)(&data)); data.ContactSkin = value; NativeMethods.acacia_collider_props_2d_set(Entity.Inner, (nint)(&data)); } }
+        get => PhysicsGuards.RequireNonNegative(ReadProps().ContactSkin, nameof(ContactSkin));
+        set
+        {
+            value = PhysicsGuards.RequireNonNegative(value, nameof(value));
+            FfiColliderProps2D data = ReadProps();
+            data.ContactSkin = value;
+            WriteProps(data);
+        }
     }
 
     /// <summary>Whether this collider is a (non-blocking) trigger / sensor.</summary>
     public bool IsTrigger
     {
-        get { unsafe { FfiColliderProps2D data; NativeMethods.acacia_collider_props_2d_get(Entity.Inner, (nint)(&data)); return data.IsTrigger != 0; } }
-        set { unsafe { FfiColliderProps2D data; NativeMethods.acacia_collider_props_2d_get(Entity.Inner, (nint)(&data)); data.IsTrigger = value ? (byte)1 : (byte)0; NativeMethods.acacia_collider_props_2d_set(Entity.Inner, (nint)(&data)); } }
+        get => PhysicsGuards.ReadBoolByte(ReadProps().IsTrigger, nameof(IsTrigger));
+        set
+        {
+            FfiColliderProps2D data = ReadProps();
+            data.IsTrigger = value ? (byte)1 : (byte)0;
+            WriteProps(data);
+        }
+    }
+
+    private unsafe FfiColliderProps2D ReadProps()
+    {
+        FfiColliderProps2D data;
+        PhysicsGuards.ThrowIfFailed(
+            NativeMethods.acacia_collider_props_2d_get(Entity.Inner, (nint)(&data)),
+            "Failed to read Collider2D properties");
+        return data;
+    }
+
+    private unsafe void WriteProps(FfiColliderProps2D data)
+    {
+        PhysicsGuards.ThrowIfFailed(
+            NativeMethods.acacia_collider_props_2d_set(Entity.Inner, (nint)(&data)),
+            "Failed to write Collider2D properties");
     }
 }
 
@@ -76,9 +132,10 @@ public sealed partial class CircleCollider2D : Collider2D
             unsafe
             {
                 FfiCircleCollider2D data;
-                if (NativeMethods.acacia_circle_collider_2d_get(Entity.Inner, (nint)(&data)) == StatusCode.Ok)
-                    return data.Radius;
-                return 0f;
+                PhysicsGuards.ThrowIfFailed(
+                    NativeMethods.acacia_circle_collider_2d_get(Entity.Inner, (nint)(&data)),
+                    "Failed to read CircleCollider2D");
+                return PhysicsGuards.RequirePositive(data.Radius, nameof(Radius));
             }
         }
         set
@@ -87,7 +144,9 @@ public sealed partial class CircleCollider2D : Collider2D
             unsafe
             {
                 var data = new FfiCircleCollider2D { Radius = value };
-                NativeMethods.acacia_circle_collider_2d_set(Entity.Inner, (nint)(&data));
+                PhysicsGuards.ThrowIfFailed(
+                    NativeMethods.acacia_circle_collider_2d_set(Entity.Inner, (nint)(&data)),
+                    "Failed to write CircleCollider2D");
             }
         }
     }
@@ -106,9 +165,11 @@ public sealed partial class BoxCollider2D : Collider2D
             unsafe
             {
                 FfiBoxCollider2D data;
-                if (NativeMethods.acacia_box_collider_2d_get(Entity.Inner, (nint)(&data)) == StatusCode.Ok)
-                    return new Vector2(data.HalfExtents.X, data.HalfExtents.Y);
-                return default;
+                PhysicsGuards.ThrowIfFailed(
+                    NativeMethods.acacia_box_collider_2d_get(Entity.Inner, (nint)(&data)),
+                    "Failed to read BoxCollider2D");
+                var value = new Vector2(data.HalfExtents.X, data.HalfExtents.Y);
+                return PhysicsGuards.RequirePositive(value, nameof(HalfExtents));
             }
         }
         set
@@ -117,7 +178,9 @@ public sealed partial class BoxCollider2D : Collider2D
             unsafe
             {
                 var data = new FfiBoxCollider2D { HalfExtents = new Vec2 { X = value.X, Y = value.Y } };
-                NativeMethods.acacia_box_collider_2d_set(Entity.Inner, (nint)(&data));
+                PhysicsGuards.ThrowIfFailed(
+                    NativeMethods.acacia_box_collider_2d_set(Entity.Inner, (nint)(&data)),
+                    "Failed to write BoxCollider2D");
             }
         }
     }
@@ -144,9 +207,10 @@ public sealed partial class CapsuleCollider2D : Collider2D
             unsafe
             {
                 FfiCapsuleCollider2D data;
-                if (NativeMethods.acacia_capsule_collider_2d_get(Entity.Inner, (nint)(&data)) == StatusCode.Ok)
-                    return data.HalfHeight;
-                return 0f;
+                PhysicsGuards.ThrowIfFailed(
+                    NativeMethods.acacia_capsule_collider_2d_get(Entity.Inner, (nint)(&data)),
+                    "Failed to read CapsuleCollider2D");
+                return PhysicsGuards.RequireNonNegative(data.HalfHeight, nameof(HalfHeight));
             }
         }
         set
@@ -155,9 +219,13 @@ public sealed partial class CapsuleCollider2D : Collider2D
             unsafe
             {
                 FfiCapsuleCollider2D data;
-                NativeMethods.acacia_capsule_collider_2d_get(Entity.Inner, (nint)(&data));
+                PhysicsGuards.ThrowIfFailed(
+                    NativeMethods.acacia_capsule_collider_2d_get(Entity.Inner, (nint)(&data)),
+                    "Failed to read CapsuleCollider2D");
                 data.HalfHeight = value;
-                NativeMethods.acacia_capsule_collider_2d_set(Entity.Inner, (nint)(&data));
+                PhysicsGuards.ThrowIfFailed(
+                    NativeMethods.acacia_capsule_collider_2d_set(Entity.Inner, (nint)(&data)),
+                    "Failed to write CapsuleCollider2D");
             }
         }
     }
@@ -171,9 +239,10 @@ public sealed partial class CapsuleCollider2D : Collider2D
             unsafe
             {
                 FfiCapsuleCollider2D data;
-                if (NativeMethods.acacia_capsule_collider_2d_get(Entity.Inner, (nint)(&data)) == StatusCode.Ok)
-                    return data.Radius;
-                return 0f;
+                PhysicsGuards.ThrowIfFailed(
+                    NativeMethods.acacia_capsule_collider_2d_get(Entity.Inner, (nint)(&data)),
+                    "Failed to read CapsuleCollider2D");
+                return PhysicsGuards.RequirePositive(data.Radius, nameof(Radius));
             }
         }
         set
@@ -182,9 +251,13 @@ public sealed partial class CapsuleCollider2D : Collider2D
             unsafe
             {
                 FfiCapsuleCollider2D data;
-                NativeMethods.acacia_capsule_collider_2d_get(Entity.Inner, (nint)(&data));
+                PhysicsGuards.ThrowIfFailed(
+                    NativeMethods.acacia_capsule_collider_2d_get(Entity.Inner, (nint)(&data)),
+                    "Failed to read CapsuleCollider2D");
                 data.Radius = value;
-                NativeMethods.acacia_capsule_collider_2d_set(Entity.Inner, (nint)(&data));
+                PhysicsGuards.ThrowIfFailed(
+                    NativeMethods.acacia_capsule_collider_2d_set(Entity.Inner, (nint)(&data)),
+                    "Failed to write CapsuleCollider2D");
             }
         }
     }
@@ -203,7 +276,11 @@ public sealed partial class PolygonCollider2D : Collider2D
             unsafe
             {
                 int count = 0;
-                NativeMethods.acacia_polygon_collider_2d_get_vertex_count(Entity.Inner, (nint)(&count));
+                PhysicsGuards.ThrowIfFailed(
+                    NativeMethods.acacia_polygon_collider_2d_get_vertex_count(Entity.Inner, (nint)(&count)),
+                    "Failed to read PolygonCollider2D.VertexCount");
+                if (count < 0)
+                    throw new InvalidOperationException($"{nameof(VertexCount)} returned invalid negative count {count}.");
                 return count;
             }
         }
@@ -224,12 +301,17 @@ public sealed partial class PolygonCollider2D : Collider2D
                 written = NativeMethods.acacia_polygon_collider_2d_get_vertices(Entity.Inner, (nint)buf, count);
             }
         }
-        if (written <= 0)
+        if (written < 0)
+            throw new InvalidOperationException(NativeErrors.Describe("Failed to read PolygonCollider2D vertices", StatusCode.InvalidArgument));
+        if (written == 0)
             return Array.Empty<Vector2>();
+        if (written > count)
+            throw new InvalidOperationException($"PolygonCollider2D returned {written} vertices for reported count {count}.");
         var result = new Vector2[written];
         for (int i = 0; i < written; i++)
         {
             result[i] = new Vector2(floats[i * 2], floats[i * 2 + 1]);
+            PhysicsGuards.RequireFinite(result[i], $"{nameof(GetVertices)}[{i}]");
         }
         return result;
     }
@@ -241,7 +323,9 @@ public sealed partial class PolygonCollider2D : Collider2D
             throw new ArgumentNullException(nameof(vertices));
         if (vertices.Length == 0)
         {
-            NativeMethods.acacia_polygon_collider_2d_set(Entity.Inner, IntPtr.Zero, 0);
+            PhysicsGuards.ThrowIfFailed(
+                NativeMethods.acacia_polygon_collider_2d_set(Entity.Inner, IntPtr.Zero, 0),
+                "Failed to clear PolygonCollider2D vertices");
             return;
         }
         var floats = new float[vertices.Length * 2];
@@ -253,7 +337,9 @@ public sealed partial class PolygonCollider2D : Collider2D
         }
         fixed (float* buf = floats)
         {
-            NativeMethods.acacia_polygon_collider_2d_set(Entity.Inner, (nint)buf, vertices.Length);
+            PhysicsGuards.ThrowIfFailed(
+                NativeMethods.acacia_polygon_collider_2d_set(Entity.Inner, (nint)buf, vertices.Length),
+                "Failed to write PolygonCollider2D vertices");
         }
     }
 }
@@ -271,9 +357,11 @@ public sealed partial class EdgeCollider2D : Collider2D
             unsafe
             {
                 FfiEdgeCollider2D data;
-                if (NativeMethods.acacia_edge_collider_2d_get(Entity.Inner, (nint)(&data)) == StatusCode.Ok)
-                    return new Vector2(data.A.X, data.A.Y);
-                return default;
+                PhysicsGuards.ThrowIfFailed(
+                    NativeMethods.acacia_edge_collider_2d_get(Entity.Inner, (nint)(&data)),
+                    "Failed to read EdgeCollider2D");
+                var value = new Vector2(data.A.X, data.A.Y);
+                return PhysicsGuards.RequireFinite(value, nameof(A));
             }
         }
         set
@@ -282,9 +370,13 @@ public sealed partial class EdgeCollider2D : Collider2D
             unsafe
             {
                 FfiEdgeCollider2D data;
-                NativeMethods.acacia_edge_collider_2d_get(Entity.Inner, (nint)(&data));
+                PhysicsGuards.ThrowIfFailed(
+                    NativeMethods.acacia_edge_collider_2d_get(Entity.Inner, (nint)(&data)),
+                    "Failed to read EdgeCollider2D");
                 data.A = new Vec2 { X = value.X, Y = value.Y };
-                NativeMethods.acacia_edge_collider_2d_set(Entity.Inner, (nint)(&data));
+                PhysicsGuards.ThrowIfFailed(
+                    NativeMethods.acacia_edge_collider_2d_set(Entity.Inner, (nint)(&data)),
+                    "Failed to write EdgeCollider2D");
             }
         }
     }
@@ -297,9 +389,11 @@ public sealed partial class EdgeCollider2D : Collider2D
             unsafe
             {
                 FfiEdgeCollider2D data;
-                if (NativeMethods.acacia_edge_collider_2d_get(Entity.Inner, (nint)(&data)) == StatusCode.Ok)
-                    return new Vector2(data.B.X, data.B.Y);
-                return default;
+                PhysicsGuards.ThrowIfFailed(
+                    NativeMethods.acacia_edge_collider_2d_get(Entity.Inner, (nint)(&data)),
+                    "Failed to read EdgeCollider2D");
+                var value = new Vector2(data.B.X, data.B.Y);
+                return PhysicsGuards.RequireFinite(value, nameof(B));
             }
         }
         set
@@ -308,9 +402,13 @@ public sealed partial class EdgeCollider2D : Collider2D
             unsafe
             {
                 FfiEdgeCollider2D data;
-                NativeMethods.acacia_edge_collider_2d_get(Entity.Inner, (nint)(&data));
+                PhysicsGuards.ThrowIfFailed(
+                    NativeMethods.acacia_edge_collider_2d_get(Entity.Inner, (nint)(&data)),
+                    "Failed to read EdgeCollider2D");
                 data.B = new Vec2 { X = value.X, Y = value.Y };
-                NativeMethods.acacia_edge_collider_2d_set(Entity.Inner, (nint)(&data));
+                PhysicsGuards.ThrowIfFailed(
+                    NativeMethods.acacia_edge_collider_2d_set(Entity.Inner, (nint)(&data)),
+                    "Failed to write EdgeCollider2D");
             }
         }
     }

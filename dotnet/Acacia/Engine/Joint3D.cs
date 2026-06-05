@@ -10,42 +10,108 @@ public abstract class Joint3D : Component3D
     /// <summary>The entity connected to this joint.</summary>
     public EntityRef ConnectedBody
     {
-        get { unsafe { FfiJoint data; NativeMethods.acacia_joint_get(Entity.Inner, (nint)(&data)); return new EntityRef(new Entity { Bits = data.ConnectedEntity }); } }
-        set { unsafe { FfiJoint data; NativeMethods.acacia_joint_get(Entity.Inner, (nint)(&data)); data.ConnectedEntity = value.Inner.Bits; NativeMethods.acacia_joint_set(Entity.Inner, (nint)(&data)); } }
+        get => new(new Entity { Bits = ReadJoint().ConnectedEntity });
+        set
+        {
+            FfiJoint data = ReadJoint();
+            data.ConnectedEntity = value.Inner.Bits;
+            WriteJoint(data);
+        }
     }
 
     /// <summary>The anchor point on the local body in local space.</summary>
     public Vector3 AnchorA
     {
-        get { unsafe { FfiJoint data; NativeMethods.acacia_joint_get(Entity.Inner, (nint)(&data)); return new Vector3(data.AnchorAX, data.AnchorAY, data.AnchorAZ); } }
-        set { unsafe { FfiJoint data; NativeMethods.acacia_joint_get(Entity.Inner, (nint)(&data)); data.AnchorAX = value.X; data.AnchorAY = value.Y; data.AnchorAZ = value.Z; NativeMethods.acacia_joint_set(Entity.Inner, (nint)(&data)); } }
+        get
+        {
+            FfiJoint data = ReadJoint();
+            var value = new Vector3(data.AnchorAX, data.AnchorAY, data.AnchorAZ);
+            PhysicsGuards.RequireFinite(value, nameof(AnchorA));
+            return value;
+        }
+        set
+        {
+            value = PhysicsGuards.RequireFinite(value, nameof(value));
+            FfiJoint data = ReadJoint();
+            data.AnchorAX = value.X;
+            data.AnchorAY = value.Y;
+            data.AnchorAZ = value.Z;
+            WriteJoint(data);
+        }
     }
 
     /// <summary>The anchor point on the connected body in local space.</summary>
     public Vector3 AnchorB
     {
-        get { unsafe { FfiJoint data; NativeMethods.acacia_joint_get(Entity.Inner, (nint)(&data)); return new Vector3(data.AnchorBX, data.AnchorBY, data.AnchorBZ); } }
-        set { unsafe { FfiJoint data; NativeMethods.acacia_joint_get(Entity.Inner, (nint)(&data)); data.AnchorBX = value.X; data.AnchorBY = value.Y; data.AnchorBZ = value.Z; NativeMethods.acacia_joint_set(Entity.Inner, (nint)(&data)); } }
+        get
+        {
+            FfiJoint data = ReadJoint();
+            var value = new Vector3(data.AnchorBX, data.AnchorBY, data.AnchorBZ);
+            PhysicsGuards.RequireFinite(value, nameof(AnchorB));
+            return value;
+        }
+        set
+        {
+            value = PhysicsGuards.RequireFinite(value, nameof(value));
+            FfiJoint data = ReadJoint();
+            data.AnchorBX = value.X;
+            data.AnchorBY = value.Y;
+            data.AnchorBZ = value.Z;
+            WriteJoint(data);
+        }
     }
 
     /// <summary>The force threshold at which this joint breaks. float.MaxValue means unbreakable.</summary>
     public float BreakForce
     {
-        get { unsafe { FfiJoint data; NativeMethods.acacia_joint_get(Entity.Inner, (nint)(&data)); return data.BreakForce; } }
-        set { unsafe { FfiJoint data; NativeMethods.acacia_joint_get(Entity.Inner, (nint)(&data)); data.BreakForce = value; NativeMethods.acacia_joint_set(Entity.Inner, (nint)(&data)); } }
+        get => PhysicsGuards.RequireNonNegative(ReadJoint().BreakForce, nameof(BreakForce));
+        set
+        {
+            value = PhysicsGuards.RequireNonNegative(value, nameof(value));
+            FfiJoint data = ReadJoint();
+            data.BreakForce = value;
+            WriteJoint(data);
+        }
     }
 
     /// <summary>The torque threshold at which this joint breaks. float.MaxValue means unbreakable.</summary>
     public float BreakTorque
     {
-        get { unsafe { FfiJoint data; NativeMethods.acacia_joint_get(Entity.Inner, (nint)(&data)); return data.BreakTorque; } }
-        set { unsafe { FfiJoint data; NativeMethods.acacia_joint_get(Entity.Inner, (nint)(&data)); data.BreakTorque = value; NativeMethods.acacia_joint_set(Entity.Inner, (nint)(&data)); } }
+        get => PhysicsGuards.RequireNonNegative(ReadJoint().BreakTorque, nameof(BreakTorque));
+        set
+        {
+            value = PhysicsGuards.RequireNonNegative(value, nameof(value));
+            FfiJoint data = ReadJoint();
+            data.BreakTorque = value;
+            WriteJoint(data);
+        }
     }
 
     /// <summary>Whether connected bodies should collide with each other.</summary>
     public bool CollideConnected
     {
-        get { unsafe { FfiJoint data; NativeMethods.acacia_joint_get(Entity.Inner, (nint)(&data)); return data.EnableCollision != 0; } }
-        set { unsafe { FfiJoint data; NativeMethods.acacia_joint_get(Entity.Inner, (nint)(&data)); data.EnableCollision = value ? (byte)1 : (byte)0; NativeMethods.acacia_joint_set(Entity.Inner, (nint)(&data)); } }
+        get => PhysicsGuards.ReadBoolByte(ReadJoint().EnableCollision, nameof(CollideConnected));
+        set
+        {
+            FfiJoint data = ReadJoint();
+            data.EnableCollision = value ? (byte)1 : (byte)0;
+            WriteJoint(data);
+        }
+    }
+
+    private unsafe FfiJoint ReadJoint()
+    {
+        FfiJoint data;
+        PhysicsGuards.ThrowIfFailed(
+            NativeMethods.acacia_joint_get(Entity.Inner, (nint)(&data)),
+            "Failed to read Joint3D");
+        return data;
+    }
+
+    private unsafe void WriteJoint(FfiJoint data)
+    {
+        PhysicsGuards.ThrowIfFailed(
+            NativeMethods.acacia_joint_set(Entity.Inner, (nint)(&data)),
+            "Failed to write Joint3D");
     }
 }

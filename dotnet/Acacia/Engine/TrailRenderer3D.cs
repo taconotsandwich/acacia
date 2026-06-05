@@ -20,7 +20,7 @@ public sealed class TrailRenderer3D : Renderer3D
             {
                 byte enabled;
                 ThrowIfFailed(NativeMethods.acacia_trail_renderer3d_get_enabled(Entity.Inner, (nint)(&enabled)));
-                return enabled != 0;
+                return ReadBoolByte(enabled, nameof(Enabled));
             }
         }
         set => ThrowIfFailed(NativeMethods.acacia_trail_renderer3d_set_enabled(Entity.Inner, value ? (byte)1 : (byte)0));
@@ -101,4 +101,12 @@ public sealed class TrailRenderer3D : Renderer3D
         if (status != StatusCode.Ok)
             throw new InvalidOperationException(NativeErrors.Describe("Native TrailRenderer3D call failed", status));
     }
+
+    private static bool ReadBoolByte(byte value, string propertyName) => value switch
+    {
+        0 => false,
+        1 => true,
+        _ => throw new InvalidOperationException(
+            NativeErrors.Describe($"Native TrailRenderer3D {propertyName} read returned invalid bool byte", StatusCode.InternalError)),
+    };
 }

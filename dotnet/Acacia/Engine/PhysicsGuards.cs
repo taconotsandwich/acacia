@@ -6,6 +6,21 @@ namespace Acacia.Engine;
 
 internal static class PhysicsGuards
 {
+    internal static void ThrowIfFailed(StatusCode status, string context)
+    {
+        if (status != StatusCode.Ok)
+            throw new InvalidOperationException(NativeErrors.Describe(context, status));
+    }
+
+    internal static bool ReadBoolByte(byte value, string name)
+    {
+        if (value is 0)
+            return false;
+        if (value is 1)
+            return true;
+        throw new InvalidOperationException($"{name} returned invalid native boolean value {value}.");
+    }
+
     internal static float RequireNonNegative(float value, string name) =>
         RuntimeReferenceGuards.RequireNonNegative(value, name);
 
@@ -60,6 +75,12 @@ internal static class PhysicsGuards
         if (value.X <= 0f || value.Y <= 0f || value.Z <= 0f)
             throw new ArgumentOutOfRangeException(name, value, $"{name} components must be greater than zero.");
         return value;
+    }
+
+    internal static void RequireFinite(ReadOnlySpan<float> values, string name)
+    {
+        for (int i = 0; i < values.Length; i++)
+            RuntimeReferenceGuards.RequireFinite(values[i], $"{name}[{i}]");
     }
 
     internal static float NormalizeMaxDistance(float value, string name)

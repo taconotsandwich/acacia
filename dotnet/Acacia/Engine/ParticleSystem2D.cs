@@ -22,6 +22,7 @@ public sealed partial class ParticleSystem2D : Component2D
         get => AssetRef<ParticleEffect>.From(ReadData().Effect.ToGuid());
         set
         {
+            RuntimeReferenceGuards.RequireAssetId(value.Id, nameof(value));
             FfiParticleEmitter data = ReadData();
             data.Effect = FfiAssetRef.FromGuid(value.Id.Value);
             WriteData(data);
@@ -31,7 +32,12 @@ public sealed partial class ParticleSystem2D : Component2D
     /// <summary>The CPU vs GPU simulation backend for this emitter.</summary>
     public ParticleBackend Backend
     {
-        get => (ParticleBackend)ReadData().Backend;
+        get
+        {
+            var backend = (ParticleBackend)ReadData().Backend;
+            EnumGuards.ThrowIfUndefined(backend, nameof(Backend));
+            return backend;
+        }
         set
         {
             EnumGuards.ThrowIfUndefined(value, nameof(value));
@@ -55,13 +61,18 @@ public sealed partial class ParticleSystem2D : Component2D
 
     /// <summary>Per-emitter cap on simultaneously live particles.</summary>
     /// <remarks>
-    /// The native cap is an unsigned 32-bit value; the getter saturates at
-    /// <see cref="int.MaxValue"/> so a cap above that range reads as the largest
-    /// positive <see cref="int"/> rather than overflowing to a negative number.
+    /// The native cap is an unsigned 32-bit value; values above
+    /// <see cref="int.MaxValue"/> are invalid for the managed API.
     /// </remarks>
     public int MaxParticles
     {
-        get => (int)Math.Min(ReadData().MaxParticles, (uint)int.MaxValue);
+        get
+        {
+            uint count = ReadData().MaxParticles;
+            if (count > int.MaxValue)
+                throw new InvalidOperationException("Native ParticleEmitter2D returned a MaxParticles value outside the managed range.");
+            return (int)count;
+        }
         set
         {
             if (value < 0)
@@ -75,7 +86,7 @@ public sealed partial class ParticleSystem2D : Component2D
     /// <summary>Whether the emitter begins playing when first spawned.</summary>
     public bool AutoPlay
     {
-        get => ReadData().AutoPlay != 0;
+        get => ReadBoolByte(ReadData().AutoPlay, nameof(AutoPlay));
         set
         {
             FfiParticleEmitter data = ReadData();
@@ -115,15 +126,15 @@ public sealed partial class ParticleSystem2D : Component2D
             {
                 byte playing;
                 ThrowIfFailed(NativeMethods.acacia_particle_emitter_2d_is_playing(Entity.Inner, (nint)(&playing)));
-                return playing != 0;
+                return ReadBoolByte(playing, nameof(IsPlaying));
             }
         }
     }
 
     /// <summary>The live particle count (CPU backend).</summary>
     /// <remarks>
-    /// The native count is an unsigned 32-bit value; the getter saturates at
-    /// <see cref="int.MaxValue"/> rather than overflowing to a negative number.
+    /// The native count is an unsigned 32-bit value; values above
+    /// <see cref="int.MaxValue"/> are invalid for the managed API.
     /// </remarks>
     public int ParticleCount
     {
@@ -133,7 +144,9 @@ public sealed partial class ParticleSystem2D : Component2D
             {
                 uint count;
                 ThrowIfFailed(NativeMethods.acacia_particle_emitter_2d_get_particle_count(Entity.Inner, (nint)(&count)));
-                return (int)Math.Min(count, (uint)int.MaxValue);
+                if (count > int.MaxValue)
+                    throw new InvalidOperationException("Native ParticleEmitter2D returned a ParticleCount value outside the managed range.");
+                return (int)count;
             }
         }
     }
@@ -183,6 +196,14 @@ public sealed partial class ParticleSystem2D : Component2D
     private static void ThrowIfFailed(StatusCode status)
     {
         if (status != StatusCode.Ok)
-            throw new InvalidOperationException($"Native ParticleEmitter2D call failed with status {status}.");
+            throw new InvalidOperationException(NativeErrors.Describe("Native ParticleEmitter2D call failed", status));
     }
+
+    private static bool ReadBoolByte(byte value, string propertyName) => value switch
+    {
+        0 => false,
+        1 => true,
+        _ => throw new InvalidOperationException(
+            NativeErrors.Describe($"Native ParticleEmitter2D {propertyName} read returned invalid bool byte", StatusCode.InternalError)),
+    };
 }

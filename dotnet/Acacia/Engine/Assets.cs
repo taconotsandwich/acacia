@@ -1,5 +1,3 @@
-using System.Text;
-
 namespace Acacia.Engine;
 
 /// <summary>Provides static methods for loading and managing assets.</summary>
@@ -11,13 +9,13 @@ public static class Assets
         RegisterLoader(new NodeAssetLoader());
         RegisterAssetServerAsset<BinaryAsset>("BinaryAsset", static (id, handle) => new BinaryAsset(id, handle));
         RegisterAssetServerAsset<TextAsset>("TextAsset", static (id, handle) => new TextAsset(id, handle));
-        RegisterAssetServerAsset<MeshAsset>("MeshAsset", static (id, handle) => new MeshAsset(id, handle));
-        RegisterAssetServerAsset<TextureAsset>("TextureAsset", static (id, handle) => new TextureAsset(id, handle));
-        RegisterAssetServerAsset<ShaderAsset>("ShaderAsset", static (id, handle) => new ShaderAsset(id, handle));
-        RegisterAssetServerAsset<MaterialAsset>("MaterialAsset", static (id, handle) => new MaterialAsset(id, handle));
-        RegisterAssetServerAsset<AudioClipAsset>("AudioClipAsset", static (id, handle) => new AudioClipAsset(id, handle));
+        RegisterAssetServerAsset<MeshAsset>("Mesh", static (id, handle) => new MeshAsset(id, handle));
+        RegisterAssetServerAsset<TextureAsset>("Texture", static (id, handle) => new TextureAsset(id, handle));
+        RegisterAssetServerAsset<ShaderAsset>("Shader", static (id, handle) => new ShaderAsset(id, handle));
+        RegisterAssetServerAsset<MaterialAsset>("Material", static (id, handle) => new MaterialAsset(id, handle));
+        RegisterAssetServerAsset<AudioClipAsset>("AudioClip", static (id, handle) => new AudioClipAsset(id, handle));
         RegisterAssetServerAsset<AnimationClip3D>("AnimationClip3D", static (id, handle) => new AnimationClip3D(id, handle));
-        RegisterAssetServerAsset<MontageAsset>("MontageAsset", static (id, handle) => new MontageAsset(id, handle));
+        RegisterAssetServerAsset<MontageAsset>("Montage", static (id, handle) => new MontageAsset(id, handle));
         RegisterAssetServerAsset<TextureAtlas>("TextureAtlas", static (id, handle) => new TextureAtlas(id, handle));
         RegisterAssetServerAsset<Sprite>("Sprite", static (id, handle) => new Sprite(id, handle));
         RegisterAssetServerAsset<AnimationClip2D>("AnimationClip2D", static (id, handle) => new AnimationClip2D(id, handle));
@@ -41,6 +39,7 @@ public static class Assets
     [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     public static void RegisterDataAssetType<T>(string catalogTypeName) where T : Asset
     {
+        RuntimeReferenceGuards.RequireName(catalogTypeName, nameof(catalogTypeName));
         AssetSlot<T>.IsDataAsset = true;
         AssetSlot<T>.CatalogTypeName = catalogTypeName;
     }
@@ -49,6 +48,8 @@ public static class Assets
         string catalogTypeName,
         Func<AssetId, ulong, T> factory) where T : Asset
     {
+        RuntimeReferenceGuards.RequireName(catalogTypeName, nameof(catalogTypeName));
+        ArgumentNullException.ThrowIfNull(factory);
         AssetSlot<T>.AssetServer = new AssetServerAssetRegistration<T>(catalogTypeName, factory);
         AssetSlot<T>.CatalogTypeName = catalogTypeName;
     }
@@ -97,9 +98,7 @@ public static class Assets
 
     /// <summary>Return true when the catalog asset can be loaded as the requested asset wrapper type.</summary>
     public static bool IsCompatible<T>(AssetRef<T> asset) where T : Asset =>
-        !asset.IsEmpty &&
-        AssetSlot<T>.CatalogTypeName != null &&
-        GetCatalogCompatibility(asset.Id, AssetSlot<T>.CatalogTypeName) == 1;
+        IsCompatibleCore(asset, AssetSlot<T>.CatalogTypeName);
 
     /// <summary>Return the first catalog path or key for an asset ID, or null when it cannot be resolved.</summary>
     public static string? GetPath(AssetId id) =>
@@ -227,8 +226,11 @@ public static class Assets
         UuidConvert.ToBigEndian(id.Value, idBytes);
 
         int len = reader((IntPtr)idBytes, IntPtr.Zero, 0);
-        if (len < 0)
+        if (len == -1)
             return null;
+        if (len < 0)
+            throw new InvalidOperationException(
+                NativeErrors.Describe($"Asset catalog string lookup failed for '{id}'."));
         if (len == 0)
             return string.Empty;
 
@@ -236,8 +238,11 @@ public static class Assets
         fixed (byte* ptr = bytes)
         {
             int required = reader((IntPtr)idBytes, (IntPtr)ptr, bytes.Length);
-            if (required < 0)
+            if (required == -1)
                 return null;
+            if (required < 0)
+                throw new InvalidOperationException(
+                    NativeErrors.Describe($"Asset catalog string lookup failed for '{id}'."));
             if (required != bytes.Length)
                 throw new InvalidOperationException(
                     NativeErrors.Describe($"Asset catalog string buffer contract was violated for '{id}'."));
@@ -259,7 +264,10 @@ public static class Assets
         UuidConvert.ToBigEndian(id.Value, idBytes);
 
         int count = countReader((IntPtr)idBytes);
-        if (count <= 0)
+        if (count < 0)
+            throw new InvalidOperationException(
+                NativeErrors.Describe($"Asset catalog ID count lookup failed for '{id}'."));
+        if (count == 0)
             return Array.Empty<AssetId>();
 
         AssetId[] ids = new AssetId[count];
@@ -278,6 +286,8 @@ public static class Assets
 
     private static unsafe int GetCatalogCompatibility(AssetId id, string typeName)
     {
+        RuntimeReferenceGuards.RequireName(typeName, nameof(typeName));
+
         byte* idBytes = stackalloc byte[16];
         UuidConvert.ToBigEndian(id.Value, idBytes);
 
@@ -289,6 +299,18 @@ public static class Assets
                 (IntPtr)typePtr,
                 typeBytes.Length);
         }
+    }
+
+    private static bool IsCompatibleCore<T>(AssetRef<T> asset, string? catalogTypeName) where T : Asset
+    {
+        if (asset.IsEmpty || catalogTypeName is null)
+            return false;
+
+        int compatibility = GetCatalogCompatibility(asset.Id, catalogTypeName);
+        if (compatibility < 0)
+            throw new InvalidOperationException(
+                NativeErrors.Describe($"Asset catalog compatibility lookup failed for '{asset}'."));
+        return compatibility == 1;
     }
 
     private static unsafe AssetHandle<T> LoadData<T>(AssetRef<T> asset) where T : Asset
@@ -356,7 +378,7 @@ public static class Assets
                 (IntPtr)ptr, bytes.Length, (IntPtr)(&handle));
             if (status != StatusCode.Ok)
                 throw new InvalidOperationException(
-                    $"Asset load label failed for '{label}': {status}");
+                    NativeErrors.Describe($"Asset load label failed for '{label}'", status));
         }
         return new AssetGroupHandle(handle);
     }
@@ -375,7 +397,7 @@ public static class Assets
                 (IntPtr)ptr, bytes.Length, (IntPtr)(&handle));
             if (status != StatusCode.Ok)
                 throw new InvalidOperationException(
-                    $"Asset preload failed for '{label}': {status}");
+                    NativeErrors.Describe($"Asset preload failed for '{label}'", status));
         }
         return new AssetGroupHandle(handle);
     }
@@ -390,7 +412,7 @@ public static class Assets
             groupId, (IntPtr)(&handle));
         if (status != StatusCode.Ok)
             throw new InvalidOperationException(
-                $"Asset load group failed for group {groupId}: {status}");
+                NativeErrors.Describe($"Asset load group failed for group {groupId}", status));
         return new AssetGroupHandle(handle);
     }
 
@@ -409,7 +431,7 @@ public static class Assets
                 (IntPtr)ptr, data.Length);
             if (status != StatusCode.Ok)
                 throw new InvalidOperationException(
-                    $"Add catalog failed: {status}");
+                    NativeErrors.Describe("Add catalog failed", status));
         }
     }
 
@@ -427,7 +449,7 @@ public static class Assets
                 (IntPtr)ptr, bytes.Length);
             if (count < 0)
                 throw new InvalidOperationException(
-                    $"Unload label failed for '{label}'");
+                    NativeErrors.Describe($"Unload label failed for '{label}'"));
             return count;
         }
     }

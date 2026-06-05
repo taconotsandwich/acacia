@@ -96,6 +96,14 @@ fn require_unit(value: f32, name: &str) -> Result<f32, StatusCode> {
     Ok(value)
 }
 
+fn require_bool_byte(value: u8, name: &str) -> Result<bool, StatusCode> {
+    match value {
+        0 => Ok(false),
+        1 => Ok(true),
+        _ => invalid_camera(&format!("{name} must be 0 or 1")),
+    }
+}
+
 fn render_type_from_ffi(
     render_type: FfiCameraRenderType,
 ) -> Result<acacia_render::CameraRenderType, StatusCode> {
@@ -260,11 +268,12 @@ pub(crate) fn camera_from_ffi(ffi: FfiCamera3D) -> Result<acacia_render::Camera3
     if viewport_y + viewport_height > 1.0 {
         return invalid_camera("camera viewport y plus height must be <= 1");
     }
+    let enabled = require_bool_byte(ffi.enabled, "camera enabled")?;
 
     Ok(acacia_render::Camera3D {
         projection,
         priority: ffi.priority,
-        enabled: ffi.enabled != 0,
+        enabled,
         clear_mode,
         render_type,
         clear_color,
@@ -1123,6 +1132,13 @@ mod tests {
         cam = FfiCamera3D::default();
         cam.viewport_x = 0.75;
         cam.viewport_width = 0.5;
+        assert_eq!(
+            unsafe { acacia_camera3d_set(entity, &cam as *const FfiCamera3D) },
+            StatusCode::InvalidArgument
+        );
+
+        cam = FfiCamera3D::default();
+        cam.enabled = 2;
         assert_eq!(
             unsafe { acacia_camera3d_set(entity, &cam as *const FfiCamera3D) },
             StatusCode::InvalidArgument

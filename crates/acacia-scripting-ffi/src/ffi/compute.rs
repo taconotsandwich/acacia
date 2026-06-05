@@ -345,6 +345,10 @@ pub unsafe extern "C" fn acacia_compute_shader_set_float(
             return StatusCode::InvalidArgument;
         }
     };
+    if !value.is_finite() {
+        set_last_error("float parameter value must be finite");
+        return StatusCode::InvalidArgument;
+    }
 
     match with_world_mut(|world| {
         let reg = world.resource_mut::<ComputeShaderRegistry>();
@@ -392,7 +396,6 @@ pub unsafe extern "C" fn acacia_compute_shader_set_int(
             return StatusCode::InvalidArgument;
         }
     };
-
     match with_world_mut(|world| {
         let reg = world.resource_mut::<ComputeShaderRegistry>();
         let h: Handle<ComputeShaderEntry> = unsafe { Handle::from_bits(handle) };
@@ -442,6 +445,10 @@ pub unsafe extern "C" fn acacia_compute_shader_set_vector(
             return StatusCode::InvalidArgument;
         }
     };
+    if !x.is_finite() || !y.is_finite() || !z.is_finite() || !w.is_finite() {
+        set_last_error("vector parameter value must be finite");
+        return StatusCode::InvalidArgument;
+    }
 
     match with_world_mut(|world| {
         let reg = world.resource_mut::<ComputeShaderRegistry>();
@@ -1118,6 +1125,29 @@ mod tests {
 
         assert_eq!(status, StatusCode::InvalidArgument);
         assert_eq!(handle, 0);
+    }
+
+    #[test]
+    fn compute_shader_uniform_setters_reject_non_finite_values() {
+        let name = b"value";
+
+        let status = unsafe {
+            acacia_compute_shader_set_float(123, name.as_ptr(), name.len() as i32, f32::NAN)
+        };
+        assert_eq!(status, StatusCode::InvalidArgument);
+
+        let status = unsafe {
+            acacia_compute_shader_set_vector(
+                123,
+                name.as_ptr(),
+                name.len() as i32,
+                0.0,
+                f32::INFINITY,
+                0.0,
+                1.0,
+            )
+        };
+        assert_eq!(status, StatusCode::InvalidArgument);
     }
 
     #[test]

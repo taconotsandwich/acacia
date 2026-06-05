@@ -74,7 +74,9 @@ public class RenderingApiValidationTests
         Assert.Throws<ArgumentNullException>(() => ComputeShader.Load(null!));
         Assert.Throws<ArgumentException>(() => ComputeShader.Load(""));
         Assert.Throws<ArgumentException>(() => shader.FindKernel(""));
+        Assert.Throws<ArgumentException>(() => shader.FindKernel(" "));
         Assert.Throws<ArgumentException>(() => shader.TryFindKernel("", out _));
+        Assert.Throws<ArgumentException>(() => shader.SetInt(" ", 1));
         Assert.Throws<ArgumentException>(() => shader.SetFloat("", 1f));
         Assert.Throws<ArgumentOutOfRangeException>(() => shader.SetFloat("value", float.NaN));
         Assert.Throws<ArgumentOutOfRangeException>(() => shader.SetVector("value", new Vector4(0f, 1f, float.PositiveInfinity, 1f)));
@@ -221,6 +223,8 @@ public class RenderingApiValidationTests
 
         Assert.Throws<ArgumentOutOfRangeException>(() => line.PointCount = -1);
         Assert.Throws<ArgumentOutOfRangeException>(() => line.SetPosition(-1, Vector3.Zero));
+        Assert.Throws<ArgumentOutOfRangeException>(() => line.SetPosition(0, new Vector3(float.NaN, 0f, 0f)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => line.SetPositions(new[] { new Vector3(0f, float.PositiveInfinity, 0f) }));
         Assert.Throws<ArgumentOutOfRangeException>(() => line.GetPosition(-1));
         Assert.Throws<ArgumentOutOfRangeException>(() => line.StartWidth = float.NaN);
         Assert.Throws<ArgumentOutOfRangeException>(() => line.EndWidth = -0.01f);
@@ -257,6 +261,8 @@ public class RenderingApiValidationTests
     {
         var decal = new Decal3D(TestEntity(50));
 
+        Assert.Throws<ArgumentException>(
+            () => decal.Material = AssetRef<MaterialAsset>.Empty);
         Assert.Throws<ArgumentOutOfRangeException>(
             () => decal.Channels = (DecalChannels)8);
     }
@@ -268,6 +274,8 @@ public class RenderingApiValidationTests
 
         Assert.Throws<ArgumentOutOfRangeException>(
             () => particles.Backend = (ParticleBackend)255);
+        Assert.Throws<ArgumentException>(
+            () => particles.Effect = AssetRef<ParticleEffect>.Empty);
         Assert.Throws<ArgumentOutOfRangeException>(
             () => particles.MaxParticles = -1);
         Assert.Throws<ArgumentOutOfRangeException>(
@@ -282,6 +290,8 @@ public class RenderingApiValidationTests
 
         Assert.Throws<ArgumentOutOfRangeException>(
             () => particles.Backend = (ParticleBackend)255);
+        Assert.Throws<ArgumentException>(
+            () => particles.Effect = AssetRef<ParticleEffect>.Empty);
         Assert.Throws<ArgumentOutOfRangeException>(
             () => particles.MaxParticles = -1);
         Assert.Throws<ArgumentOutOfRangeException>(
@@ -309,6 +319,34 @@ public class RenderingApiValidationTests
             () => Window.Main.CursorLockMode = (CursorLockMode)255);
         Assert.Throws<ArgumentOutOfRangeException>(
             () => Cursor.SetCursor(null, Vector2.Zero, (CursorMode)255));
+    }
+
+    [Fact]
+    public void SpriteRenderer2D_RejectsEmptySpriteBeforeNativeCall()
+    {
+        var renderer = new SpriteRenderer2D(TestEntity(80));
+
+        Assert.Throws<ArgumentException>(
+            () => renderer.Sprite = AssetRef<Sprite>.Empty);
+    }
+
+    [Fact]
+    public void SkinnedMeshRenderer3D_RejectsInvalidSkinAndBlendShapeInputsBeforeNativeCall()
+    {
+        var renderer = new SkinnedMeshRenderer3D(TestEntity(90));
+
+        Assert.Throws<ArgumentException>(() => renderer.FindBlendShape(" "));
+        Assert.Throws<ArgumentOutOfRangeException>(() => renderer.GetBlendShapeName(-1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => renderer.SetBlendShapeWeight("smile", -0.01f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => renderer.SetBlendShapeWeight(-1, 0f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => renderer.GetBlendShapeWeight(-1));
+
+        var invalidMatrix = Matrix4x4.Identity;
+        invalidMatrix.M33 = float.NaN;
+        Assert.Throws<ArgumentOutOfRangeException>(() => renderer.SetSkinMatrices(new[] { invalidMatrix }));
+
+        var invalidInfluence = new SkinInfluence(0, 1, 2, 3, 1.0f, 0.0f, 0.0f, 1.1f);
+        Assert.Throws<ArgumentOutOfRangeException>(() => renderer.SetSkinInfluences(new[] { invalidInfluence }));
     }
 
     private static EntityRef TestEntity(ulong bits) =>

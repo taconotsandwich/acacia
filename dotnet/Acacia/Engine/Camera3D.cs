@@ -173,7 +173,7 @@ public sealed partial class Camera3D : Component3D
 
     public override bool Enabled
     {
-        get { unsafe { return ReadNativeCamera().Enabled != 0; } }
+        get { unsafe { return RuntimeReferenceGuards.ReadBoolByte(ReadNativeCamera().Enabled, nameof(Enabled)); } }
         set { unsafe { var data = ReadNativeCamera(); data.Enabled = value ? (byte)1 : (byte)0; WriteNativeCamera(data); } }
     }
 
@@ -363,11 +363,7 @@ public sealed partial class Camera3D : Component3D
     /// <summary>Bitmask controlling which layers this camera renders.</summary>
     public uint CullingMask
     {
-        get
-        {
-            EnsureAlive();
-            return NativeMethods.acacia_camera3d_get_culling_mask(Entity.Inner);
-        }
+        get { unsafe { return ReadNativeCamera().CullingMask; } }
         set
         {
             EnsureAlive();

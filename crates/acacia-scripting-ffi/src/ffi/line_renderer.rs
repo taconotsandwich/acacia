@@ -8,6 +8,44 @@ use acacia_line::{LineAlignment, LineRendererData, TextureMode};
 
 const LINE_POINTS_KEY: &str = "acacia.line_renderer.points";
 
+fn bool_from_u8(value: u8, name: &str) -> Result<bool, StatusCode> {
+    match value {
+        0 => Ok(false),
+        1 => Ok(true),
+        _ => {
+            set_last_error(&format!("{name} must be 0 or 1"));
+            Err(StatusCode::InvalidArgument)
+        }
+    }
+}
+
+fn require_finite_vec3(value: glam::Vec3, name: &str) -> Result<glam::Vec3, StatusCode> {
+    if value.is_finite() {
+        Ok(value)
+    } else {
+        set_last_error(&format!("{name} must contain only finite values"));
+        Err(StatusCode::InvalidArgument)
+    }
+}
+
+fn require_finite_nonnegative(value: f32, name: &str) -> Result<f32, StatusCode> {
+    if value.is_finite() && value >= 0.0 {
+        Ok(value)
+    } else {
+        set_last_error(&format!("{name} must be finite and non-negative"));
+        Err(StatusCode::InvalidArgument)
+    }
+}
+
+fn require_unit(value: f32, name: &str) -> Result<f32, StatusCode> {
+    if value.is_finite() && (0.0..=1.0).contains(&value) {
+        Ok(value)
+    } else {
+        set_last_error(&format!("{name} must be finite and in [0, 1]"));
+        Err(StatusCode::InvalidArgument)
+    }
+}
+
 fn encode_vec3_list(points: &[glam::Vec3]) -> Vec<u8> {
     let mut bytes = Vec::with_capacity(points.len() * 3 * std::mem::size_of::<f32>());
     for point in points {
@@ -130,8 +168,12 @@ pub unsafe extern "C" fn acacia_line_renderer3d_get_enabled(
 
 #[no_mangle]
 pub extern "C" fn acacia_line_renderer3d_set_enabled(entity: FfiEntity, enabled: u8) -> StatusCode {
+    let enabled = match bool_from_u8(enabled, "enabled") {
+        Ok(value) => value,
+        Err(status) => return status,
+    };
     with_line_renderer_mut(entity, move |lr| {
-        lr.enabled = enabled != 0;
+        lr.enabled = enabled;
         StatusCode::Ok
     })
 }
@@ -141,7 +183,11 @@ pub extern "C" fn acacia_line_renderer3d_set_point_count(
     entity: FfiEntity,
     count: i32,
 ) -> StatusCode {
-    let count = count.max(0) as usize;
+    if count < 0 {
+        set_last_error("point count cannot be negative");
+        return StatusCode::InvalidArgument;
+    }
+    let count = count as usize;
     if script_commands::is_deferred() {
         return match with_world(|world| {
             let e = acacia_core::Entity::from(entity);
@@ -185,6 +231,10 @@ pub extern "C" fn acacia_line_renderer3d_set_position(
     y: f32,
     z: f32,
 ) -> StatusCode {
+    let position = match require_finite_vec3(glam::Vec3::new(x, y, z), "position") {
+        Ok(value) => value,
+        Err(status) => return status,
+    };
     if script_commands::is_deferred() {
         if index < 0 {
             set_last_error("index out of bounds");
@@ -206,7 +256,6 @@ pub extern "C" fn acacia_line_renderer3d_set_position(
                 set_last_error("index out of bounds");
                 return StatusCode::InvalidArgument;
             }
-            let position = glam::Vec3::new(x, y, z);
             points[index] = position;
             script_commands::overlay_record_bytes(e, LINE_POINTS_KEY, encode_vec3_list(&points));
             script_commands::push_world_command(move |world| {
@@ -229,7 +278,7 @@ pub extern "C" fn acacia_line_renderer3d_set_position(
             set_last_error("index out of bounds");
             return StatusCode::InvalidArgument;
         }
-        lr.set_position(index as usize, glam::Vec3::new(x, y, z));
+        lr.set_position(index as usize, position);
         StatusCode::Ok
     })
 }
@@ -315,16 +364,29 @@ pub unsafe extern "C" fn acacia_line_renderer3d_set_positions(
     ptr: *const f32,
     count: i32,
 ) -> StatusCode {
-    if ptr.is_null() {
+    if count < 0 {
+        set_last_error("position count cannot be negative");
+        return StatusCode::InvalidArgument;
+    }
+    if ptr.is_null() && count > 0 {
         set_last_error("null pointer argument");
         return StatusCode::InvalidArgument;
     }
-    let count = count.max(0) as usize;
-    let slice = unsafe { std::slice::from_raw_parts(ptr, count * 3) };
+    let count = count as usize;
+    let slice = if count == 0 {
+        &[][..]
+    } else {
+        unsafe { std::slice::from_raw_parts(ptr, count * 3) }
+    };
     let positions: Vec<glam::Vec3> = slice
         .chunks_exact(3)
         .map(|c| glam::Vec3::new(c[0], c[1], c[2]))
         .collect();
+    for (index, position) in positions.iter().copied().enumerate() {
+        if let Err(status) = require_finite_vec3(position, &format!("positions[{index}]")) {
+            return status;
+        }
+    }
 
     if script_commands::is_deferred() {
         return match with_world(|world| {
@@ -364,6 +426,10 @@ pub extern "C" fn acacia_line_renderer3d_set_start_width(
     entity: FfiEntity,
     width: f32,
 ) -> StatusCode {
+    let width = match require_finite_nonnegative(width, "start_width") {
+        Ok(value) => value,
+        Err(status) => return status,
+    };
     with_line_renderer_mut(entity, move |lr| {
         lr.start_width = width;
         lr.dirty = true;
@@ -376,6 +442,10 @@ pub extern "C" fn acacia_line_renderer3d_set_end_width(
     entity: FfiEntity,
     width: f32,
 ) -> StatusCode {
+    let width = match require_finite_nonnegative(width, "end_width") {
+        Ok(value) => value,
+        Err(status) => return status,
+    };
     with_line_renderer_mut(entity, move |lr| {
         lr.end_width = width;
         lr.dirty = true;
@@ -391,6 +461,22 @@ pub extern "C" fn acacia_line_renderer3d_set_start_color(
     b: f32,
     a: f32,
 ) -> StatusCode {
+    let r = match require_unit(r, "start_color.r") {
+        Ok(value) => value,
+        Err(status) => return status,
+    };
+    let g = match require_unit(g, "start_color.g") {
+        Ok(value) => value,
+        Err(status) => return status,
+    };
+    let b = match require_unit(b, "start_color.b") {
+        Ok(value) => value,
+        Err(status) => return status,
+    };
+    let a = match require_unit(a, "start_color.a") {
+        Ok(value) => value,
+        Err(status) => return status,
+    };
     with_line_renderer_mut(entity, move |lr| {
         lr.start_color = [r, g, b, a];
         lr.dirty = true;
@@ -406,6 +492,22 @@ pub extern "C" fn acacia_line_renderer3d_set_end_color(
     b: f32,
     a: f32,
 ) -> StatusCode {
+    let r = match require_unit(r, "end_color.r") {
+        Ok(value) => value,
+        Err(status) => return status,
+    };
+    let g = match require_unit(g, "end_color.g") {
+        Ok(value) => value,
+        Err(status) => return status,
+    };
+    let b = match require_unit(b, "end_color.b") {
+        Ok(value) => value,
+        Err(status) => return status,
+    };
+    let a = match require_unit(a, "end_color.a") {
+        Ok(value) => value,
+        Err(status) => return status,
+    };
     with_line_renderer_mut(entity, move |lr| {
         lr.end_color = [r, g, b, a];
         lr.dirty = true;
@@ -418,8 +520,13 @@ pub extern "C" fn acacia_line_renderer3d_set_corner_vertices(
     entity: FfiEntity,
     count: i32,
 ) -> StatusCode {
+    if count < 0 {
+        set_last_error("corner vertex count cannot be negative");
+        return StatusCode::InvalidArgument;
+    }
+    let count = count as u32;
     with_line_renderer_mut(entity, move |lr| {
-        lr.corner_vertices = count.max(0) as u32;
+        lr.corner_vertices = count;
         lr.dirty = true;
         StatusCode::Ok
     })
@@ -430,8 +537,13 @@ pub extern "C" fn acacia_line_renderer3d_set_end_cap_vertices(
     entity: FfiEntity,
     count: i32,
 ) -> StatusCode {
+    if count < 0 {
+        set_last_error("end cap vertex count cannot be negative");
+        return StatusCode::InvalidArgument;
+    }
+    let count = count as u32;
     with_line_renderer_mut(entity, move |lr| {
-        lr.end_cap_vertices = count.max(0) as u32;
+        lr.end_cap_vertices = count;
         lr.dirty = true;
         StatusCode::Ok
     })
@@ -442,8 +554,12 @@ pub extern "C" fn acacia_line_renderer3d_set_use_world_space(
     entity: FfiEntity,
     use_world: u8,
 ) -> StatusCode {
+    let use_world = match bool_from_u8(use_world, "use_world_space") {
+        Ok(value) => value,
+        Err(status) => return status,
+    };
     with_line_renderer_mut(entity, move |lr| {
-        lr.use_world_space = use_world != 0;
+        lr.use_world_space = use_world;
         lr.dirty = true;
         StatusCode::Ok
     })

@@ -1,5 +1,3 @@
-using System.Text;
-
 namespace Acacia.Engine;
 
 internal static class NativeErrors
@@ -33,7 +31,7 @@ internal static class NativeErrors
             if (len <= 0)
                 return null;
 
-            return Encoding.UTF8.GetString(buffer[..Math.Min(len, buffer.Length)]);
+            return RuntimeReferenceGuards.StrictUtf8.GetString(buffer[..Math.Min(len, buffer.Length)]);
         }
     }
 }

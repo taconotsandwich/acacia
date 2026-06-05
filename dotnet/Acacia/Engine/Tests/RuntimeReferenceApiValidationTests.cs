@@ -97,6 +97,8 @@ public class RuntimeReferenceApiValidationTests
     [Fact]
     public void Assets_GroupAndCatalogApis_RejectInvalidInputsBeforeNativeCall()
     {
+        Assert.Throws<ArgumentNullException>(() => Assets.RegisterDataAssetType<TestAsset>(null!));
+        Assert.Throws<ArgumentException>(() => Assets.RegisterDataAssetType<TestAsset>(" "));
         Assert.Throws<ArgumentException>(() => Assets.GetCatalogType(AssetId.Empty));
         Assert.Throws<ArgumentException>(() => Assets.GetPath(AssetId.Empty));
         Assert.Throws<ArgumentException>(() => Assets.GetDependencies(AssetId.Empty));
@@ -107,6 +109,19 @@ public class RuntimeReferenceApiValidationTests
         Assert.Throws<ArgumentException>(() => Assets.UnloadLabel(" "));
         Assert.Throws<ArgumentNullException>(() => Assets.AddCatalog(null!));
         Assert.Throws<ArgumentException>(() => Assets.AddCatalog(Array.Empty<byte>()));
+    }
+
+    [Fact]
+    public void LayerMask_RejectsInvalidInputsBeforeNativeCall()
+    {
+        Assert.Throws<ArgumentNullException>(() => LayerMask.NameToLayer(null!));
+        Assert.Throws<ArgumentException>(() => LayerMask.NameToLayer(" "));
+        Assert.Throws<ArgumentOutOfRangeException>(() => LayerMask.LayerToName(-1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => LayerMask.LayerToName(32));
+        Assert.Throws<ArgumentOutOfRangeException>(() => LayerMask.GetMask(-1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => LayerMask.GetMask(32));
+        Assert.Throws<ArgumentNullException>(() => LayerMask.GetMask(null!));
+        Assert.Throws<ArgumentException>(() => LayerMask.GetMask(" "));
     }
 
     [Fact]

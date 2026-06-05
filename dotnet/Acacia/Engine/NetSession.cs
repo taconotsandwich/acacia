@@ -15,7 +15,6 @@ using System.Net;
 using System.Net.Sockets;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
-using System.Text;
 using System.Threading;
 
 namespace Acacia.Engine;
@@ -130,7 +129,7 @@ public sealed class NetSession : IDisposable
             }
             else
             {
-                byte[] utf8 = Encoding.UTF8.GetBytes(listenAddress);
+                byte[] utf8 = RuntimeReferenceGuards.GetUtf8Bytes(listenAddress, nameof(listenAddress));
                 fixed (byte* ptr = utf8)
                 {
                     status = NativeMethods.acacia_net_standalone_create(
@@ -609,7 +608,7 @@ public sealed class NetSession : IDisposable
 
     private void CallListen(string address)
     {
-        byte[] utf8 = Encoding.UTF8.GetBytes(address);
+        byte[] utf8 = RuntimeReferenceGuards.GetUtf8Bytes(address, nameof(address));
         unsafe
         {
             fixed (byte* ptr = utf8)
@@ -622,7 +621,7 @@ public sealed class NetSession : IDisposable
 
     private void CallConnect(string address, out ClientId conn)
     {
-        byte[] utf8 = Encoding.UTF8.GetBytes(address);
+        byte[] utf8 = RuntimeReferenceGuards.GetUtf8Bytes(address, nameof(address));
         unsafe
         {
             ulong outConn = 0;
@@ -1160,7 +1159,7 @@ internal static class NetStatus
             }
             NativeMethods.acacia_clear_error();
             if (len <= 0) return null;
-            return Encoding.UTF8.GetString(buffer[..Math.Min(len, buffer.Length)]);
+            return RuntimeReferenceGuards.GetUtf8String(buffer[..Math.Min(len, buffer.Length)]);
         }
     }
 
