@@ -956,6 +956,13 @@ impl EditorState {
     /// console so an agent observes runtime output alongside editor messages.
     pub fn push_console_entry(&mut self, entry: ConsoleEntry) {
         self.console_entries.push(entry);
+        // Bound the console so a long session (or a chatty engine log stream
+        // forwarded here) cannot grow it without limit; keep the most recent.
+        const MAX_CONSOLE_ENTRIES: usize = 2000;
+        if self.console_entries.len() > MAX_CONSOLE_ENTRIES {
+            let excess = self.console_entries.len() - MAX_CONSOLE_ENTRIES;
+            self.console_entries.drain(0..excess);
+        }
     }
 
     pub fn create_scene_node(&mut self) {

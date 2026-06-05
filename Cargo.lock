@@ -360,6 +360,7 @@ dependencies = [
  "acacia-api-desc",
  "acacia-app",
  "acacia-audio",
+ "acacia-console",
  "acacia-core",
  "acacia-ecs",
  "acacia-editor",
@@ -380,6 +381,7 @@ dependencies = [
  "slint-build",
  "toml 0.8.23",
  "tracing",
+ "tracing-subscriber",
 ]
 
 [[package]]
