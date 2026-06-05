@@ -373,6 +373,7 @@ dependencies = [
  "acacia-profiler",
  "acacia-render",
  "acacia-scene-preview",
+ "base64 0.22.1",
  "glam 0.30.10",
  "image 0.25.10",
  "rfd",
