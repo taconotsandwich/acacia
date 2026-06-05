@@ -38,6 +38,7 @@ members = [
     "crates/acacia-runtime",
     "crates/acacia-editor",
     "crates/acacia-editor-manifest",
+    "crates/acacia-editor-mcp",
     "crates/acacia-editor-runtime",
     "crates/acacia-ui-style",
     "crates/acacia-ui-layout",
