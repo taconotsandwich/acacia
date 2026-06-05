@@ -5,8 +5,9 @@ use std::{
 };
 
 use acacia_editor::host::{EditorHost, EditorHostRequest, EditorHostResponse, EditorHostValue};
+use acacia_editor::protocol::{dispatch_session_line, json_to_host_value, response_to_json};
 use clap::Subcommand;
-use serde_json::{json, Map, Value};
+use serde_json::Value;
 
 use crate::error::CliError;
 
@@ -134,76 +135,12 @@ fn run_session(
         if request.is_empty() {
             continue;
         }
-        let response = process_session_line(host, request);
-        let encoded = serde_json::to_string(&response)
-            .unwrap_or_else(|err| session_error_json(&format!("failed to encode response: {err}")));
-        output.write_all(encoded.as_bytes())?;
+        let outcome = dispatch_session_line(host, request);
+        output.write_all(outcome.json.as_bytes())?;
         output.write_all(b"\n")?;
         output.flush()?;
     }
     Ok(())
-}
-
-/// Parse one ordinary-JSON request line, dispatch it, and return the response as
-/// a `serde_json::Value`. Parse errors become an error response value rather
-/// than propagating, so the caller can keep the session alive.
-fn process_session_line(host: &mut EditorHost, line: &str) -> Value {
-    let request = match build_session_request(line) {
-        Ok(request) => request,
-        Err(message) => return session_error_value(&message),
-    };
-    response_to_json(host.dispatch(request))
-}
-
-fn build_session_request(line: &str) -> Result<EditorHostRequest, String> {
-    let parsed = serde_json::from_str::<Value>(line)
-        .map_err(|err| format!("invalid request JSON: {err}"))?;
-    let Value::Object(mut fields) = parsed else {
-        return Err("request must be a JSON object".to_string());
-    };
-
-    let api = match fields.remove("api") {
-        Some(Value::String(api)) => api,
-        Some(_) => return Err("request \"api\" must be a string".to_string()),
-        None => return Err("request is missing required \"api\" field".to_string()),
-    };
-
-    let command = match fields.get("command") {
-        Some(Value::Bool(command)) => *command,
-        Some(_) => return Err("request \"command\" must be a boolean".to_string()),
-        None => false,
-    };
-
-    let mut request = if command {
-        EditorHostRequest::command(api)
-    } else {
-        EditorHostRequest::value(api)
-    };
-    request.arguments = match fields.remove("arguments") {
-        Some(Value::Object(arguments)) => arguments
-            .into_iter()
-            .map(|(key, value)| (key, json_to_host_value(value)))
-            .collect(),
-        Some(Value::Null) | None => BTreeMap::new(),
-        Some(_) => return Err("request \"arguments\" must be a JSON object".to_string()),
-    };
-    Ok(request)
-}
-
-fn session_error_value(message: &str) -> Value {
-    json!({
-        "value": Value::Null,
-        "error": json!({ "kind": "InvalidArguments", "message": message }),
-        "message": "",
-        "refreshHints": [],
-    })
-}
-
-fn session_error_json(message: &str) -> String {
-    serde_json::to_string(&session_error_value(message)).unwrap_or_else(|_| {
-        r#"{"value":null,"error":{"kind":"HostFailure","message":"session encode failure"},"message":"","refreshHints":[]}"#
-            .to_string()
-    })
 }
 
 fn parse_arguments(args: &str) -> Result<BTreeMap<String, EditorHostValue>, CliError> {
@@ -219,64 +156,6 @@ fn parse_arguments(args: &str) -> Result<BTreeMap<String, EditorHostValue>, CliE
         .into_iter()
         .map(|(key, value)| (key, json_to_host_value(value)))
         .collect())
-}
-
-fn json_to_host_value(value: Value) -> EditorHostValue {
-    match value {
-        Value::Null => EditorHostValue::Null,
-        Value::Bool(value) => EditorHostValue::Bool(value),
-        Value::Number(value) => {
-            if let Some(value) = value.as_u64() {
-                EditorHostValue::U64(value)
-            } else if let Some(value) = value.as_i64() {
-                EditorHostValue::I64(value)
-            } else {
-                EditorHostValue::F64(value.as_f64().unwrap_or_default())
-            }
-        }
-        Value::String(value) => EditorHostValue::String(value),
-        Value::Array(values) => {
-            EditorHostValue::List(values.into_iter().map(json_to_host_value).collect())
-        }
-        Value::Object(fields) => EditorHostValue::Object(
-            fields
-                .into_iter()
-                .map(|(key, value)| (key, json_to_host_value(value)))
-                .collect(),
-        ),
-    }
-}
-
-fn response_to_json(response: EditorHostResponse) -> Value {
-    json!({
-        "value": response.value.map(host_value_to_json).unwrap_or(Value::Null),
-        "error": response.error.map(|error| json!({
-            "kind": format!("{:?}", error.kind),
-            "message": error.message,
-        })),
-        "message": response.message,
-        "refreshHints": response.refresh_hints,
-    })
-}
-
-fn host_value_to_json(value: EditorHostValue) -> Value {
-    match value {
-        EditorHostValue::Null => Value::Null,
-        EditorHostValue::Bool(value) => Value::Bool(value),
-        EditorHostValue::I64(value) => json!(value),
-        EditorHostValue::U64(value) => json!(value),
-        EditorHostValue::F64(value) => json!(value),
-        EditorHostValue::String(value) => Value::String(value),
-        EditorHostValue::List(values) => {
-            Value::Array(values.into_iter().map(host_value_to_json).collect())
-        }
-        EditorHostValue::Object(fields) => Value::Object(
-            fields
-                .into_iter()
-                .map(|(key, value)| (key, host_value_to_json(value)))
-                .collect::<Map<_, _>>(),
-        ),
-    }
 }
 
 fn fail_if_error(action: &str, response: &EditorHostResponse) -> Result<(), CliError> {
@@ -399,24 +278,6 @@ mod tests {
         assert_eq!(responses[1]["error"]["kind"], "InvalidArguments");
         // A valid request after bad lines is still served.
         assert!(responses[2]["error"].is_null());
-    }
-
-    #[test]
-    fn build_session_request_rejects_bad_shapes() {
-        assert!(build_session_request("[]").is_err());
-        assert!(build_session_request(r#"{"api":42}"#).is_err());
-        assert!(build_session_request(r#"{"arguments":{}}"#).is_err());
-        assert!(build_session_request(r#"{"api":"X","arguments":[]}"#).is_err());
-
-        let request =
-            build_session_request(r#"{"api":"X","arguments":{"name":"n"},"command":true}"#)
-                .unwrap();
-        assert_eq!(request.api, "X");
-        assert!(!request.expects_result);
-        assert_eq!(
-            request.arguments.get("name"),
-            Some(&EditorHostValue::String("n".to_string()))
-        );
     }
 
     /// End-to-end proof that the CLI host injection (Workstream D) surfaces the
