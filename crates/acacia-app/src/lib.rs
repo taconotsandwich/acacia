@@ -12,6 +12,7 @@ pub mod time;
 use acacia_ecs::{Phase, ResMut, Resource};
 
 pub use app::App;
+pub use app::TickPanic;
 #[cfg(feature = "console")]
 pub use console_plugin::ConsolePlugin;
 pub use layer_settings::LayerSettings;

@@ -334,6 +334,21 @@ impl App {
         self.schedule.run_once(&mut self.world);
     }
 
+    /// Run one frame like [`update`](Self::update), but catch a panic from any
+    /// system (e.g. a panicking script) so a host loop can recover instead of
+    /// aborting the process. On a caught panic the world is left as the unwind
+    /// left it; callers should stop driving this `App` (play mode: exit the
+    /// session; viewport: skip the frame) rather than assume a clean state.
+    /// The scripting layer's `DeferredDispatchGuard` already drains its command
+    /// queues during the unwind, so the deferred-command state stays consistent.
+    pub fn update_guarded(&mut self) -> Result<(), TickPanic> {
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.update())).map_err(
+            |payload| TickPanic {
+                message: panic_message(payload),
+            },
+        )
+    }
+
     /// Initialize the schedule and run exactly one frame.
     ///
     /// Windowed/editor runtimes should drive their own loop and call
@@ -376,6 +391,34 @@ impl Default for App {
     }
 }
 
+/// Error returned by [`App::update_guarded`] when a system panicked during the
+/// tick. Carries the panic payload's message for logging.
+#[derive(Debug, Clone)]
+pub struct TickPanic {
+    pub message: String,
+}
+
+impl std::fmt::Display for TickPanic {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "engine tick panicked: {}", self.message)
+    }
+}
+
+impl std::error::Error for TickPanic {}
+
+/// Best-effort extraction of a human-readable message from a panic payload.
+/// Rust's `panic!`/`unwrap`/`expect` produce `&'static str` or `String`
+/// payloads; anything else falls back to a fixed label.
+fn panic_message(payload: Box<dyn std::any::Any + Send>) -> String {
+    if let Some(s) = payload.downcast_ref::<&'static str>() {
+        (*s).to_string()
+    } else if let Some(s) = payload.downcast_ref::<String>() {
+        s.clone()
+    } else {
+        "panic with non-string payload".to_string()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use acacia_ecs::{system::param::ResMut, Event, Phase, Resource};
@@ -415,6 +458,40 @@ mod tests {
         app.add_system(Phase::Update, increment);
         app.update();
 
+        assert_eq!(app.world.resource::<Counter>().value, 1);
+    }
+
+    #[test]
+    fn update_guarded_catches_panic_without_aborting() {
+        fn boom(_c: ResMut<Counter>) {
+            panic!("kaboom in a system");
+        }
+
+        let mut app = App::new();
+        app.add_resource(Counter { value: 0 });
+        app.add_system(Phase::Update, boom);
+
+        // First tick: the panic is caught and its message surfaced.
+        let err = app
+            .update_guarded()
+            .expect_err("a panicking system must yield Err");
+        assert!(err.message.contains("kaboom"), "got: {}", err.message);
+
+        // The guard keeps catching on subsequent ticks instead of aborting the
+        // process (the same `boom` system panics again).
+        assert!(app.update_guarded().is_err());
+    }
+
+    #[test]
+    fn update_guarded_returns_ok_for_clean_tick() {
+        fn increment(mut c: ResMut<Counter>) {
+            c.value += 1;
+        }
+
+        let mut app = App::new();
+        app.add_resource(Counter { value: 0 });
+        app.add_system(Phase::Update, increment);
+        app.update_guarded().expect("a clean tick returns Ok");
         assert_eq!(app.world.resource::<Counter>().value, 1);
     }
 

@@ -283,15 +283,28 @@ impl PlayModeBackend for RuntimePlayBackend {
     }
 
     fn step(&mut self, frames: u32) -> Result<PlayStepResult, PlayError> {
-        let session = self.session.as_mut().ok_or(PlayError::NotActive)?;
         for _ in 0..frames {
+            let session = self.session.as_mut().ok_or(PlayError::NotActive)?;
             // Stamp the frame number so captured logs carry it, then tick.
             if session.scripting.is_some() {
                 set_current_frame(session.frame + 1);
             }
-            session.app.update();
+            let frame_no = session.frame + 1;
+            // Guard the tick: a panicking script must not abort the editor.
+            if let Err(panic) = session.app.update_guarded() {
+                // Tear the session down so `is_active()` becomes false and the
+                // host stops driving a world left mid-unwind, then surface the
+                // panic text to the caller (the host turns it into a non-crashing
+                // error response).
+                self.session = None;
+                return Err(PlayError::backend(format!(
+                    "script panic on frame {frame_no}: {}",
+                    panic.message
+                )));
+            }
             session.frame += 1;
         }
+        let session = self.session.as_mut().ok_or(PlayError::NotActive)?;
         let logs = drain_session_logs(session);
         Ok(PlayStepResult {
             frame: session.frame,
@@ -782,6 +795,45 @@ mod tests {
         );
         // Sanity: the deterministic value is an actual fall, not the start.
         assert!(first < 10.0);
+    }
+
+    #[test]
+    fn panic_in_step_is_caught_and_ends_session() {
+        use acacia_ecs::system::param::ResMut;
+        use acacia_ecs::{Phase, Resource};
+
+        struct PanicMarker;
+        impl Resource for PanicMarker {}
+        fn boom_system(_m: ResMut<PanicMarker>) {
+            panic!("script went boom");
+        }
+
+        let scene = falling_body_scene(10.0);
+        let mut backend = RuntimePlayBackend::new();
+        backend.enter(&scene, Path::new(".")).unwrap();
+        assert!(backend.is_active());
+
+        // Inject a panicking system into the live session's app, then step. The
+        // Layer-1 guard must catch it rather than abort the test process.
+        {
+            let session = backend
+                .session
+                .as_mut()
+                .expect("session active after enter");
+            session.app.add_resource(PanicMarker);
+            session.app.add_system(Phase::Update, boom_system);
+        }
+
+        let err = backend
+            .step(1)
+            .expect_err("a panicking tick must yield Err, not abort");
+        assert!(
+            matches!(err, PlayError::Backend(_)),
+            "expected a Backend error carrying the panic, got {err:?}"
+        );
+
+        // The session is torn down so the editor stops driving a poisoned world.
+        assert!(!backend.is_active());
     }
 
     #[test]
