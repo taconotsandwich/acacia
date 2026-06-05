@@ -2,7 +2,7 @@ using System.Numerics;
 
 namespace Acacia.Engine;
 
-/// <summary>Which simulation backend a <see cref="ParticleSystem"/> uses.</summary>
+/// <summary>Which simulation backend a <see cref="ParticleSystem3D"/> uses.</summary>
 public enum ParticleBackend : byte
 {
     /// <summary>Modifiers run in Rust on the CPU; the instance buffer is uploaded each frame.</summary>
@@ -43,23 +43,19 @@ public enum ParticleSortMode
 
 /// <summary>
 /// The backend-agnostic particle effect asset (<c>.acaciavfx</c>) referenced by
-/// a <see cref="ParticleSystem"/>.
+/// a <see cref="ParticleSystem3D"/>.
 /// </summary>
 /// <remarks>
 /// Authored emitter behavior (spawn rate, speed/lifetime ranges, shape,
-/// modifiers, render/sort mode, bursts) lives on this asset. Typed accessors for
-/// the loaded effect data are not yet exposed over the FFI; this type currently
-/// serves as the <see cref="AssetRef{T}"/> target for <see cref="ParticleSystem.Effect"/>.
+/// modifiers, render/sort mode, bursts) lives on this asset and is evaluated
+/// by the native VFX runtime. This managed type is the typed
+/// <see cref="AssetRef{T}"/> target for <see cref="ParticleSystem3D.Effect"/>.
 /// </remarks>
 public sealed class ParticleEffect : Asset
 {
 }
 
 /// <summary>Emitted when a particle reaches the end of its lifetime and is removed.</summary>
-/// <remarks>
-/// Event delivery to managed scripts is not wired in this build; the type is
-/// defined to match the particle spec section 13 surface.
-/// </remarks>
 public readonly struct ParticleDeathEvent
 {
     /// <summary>World-space position of the particle at death.</summary>
@@ -82,9 +78,8 @@ public readonly struct ParticleDeathEvent
 
 /// <summary>Emitted when a particle penetrates a collider.</summary>
 /// <remarks>
-/// Event delivery to managed scripts is not wired in this build; the type is
-/// defined to match the particle spec section 13 surface. <see cref="CollidedNode"/>
-/// is <c>null</c> when the hit cannot be attributed to a specific node.
+/// <see cref="CollidedNode"/> is <c>null</c> when the hit cannot be attributed
+/// to a specific node.
 /// </remarks>
 public readonly struct ParticleCollisionEvent
 {

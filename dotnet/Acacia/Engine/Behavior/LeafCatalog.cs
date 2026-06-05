@@ -22,7 +22,7 @@ public enum LeafKind
 public readonly record struct LeafRequirement(string Name, LeafKind Kind);
 
 /// <summary>
-/// A design-time description of a single behavior-graph leaf. The <see cref="LeafBindingGenerator"/>
+/// A design-time description of a single behavior-graph leaf. The <c>LeafBindingGenerator</c>
 /// emits one entry per attributed method into a per-class <c>LeafCatalog</c>, feeding the editor
 /// palette and the Phase-3 descriptor validator without any reflection.
 /// </summary>
@@ -36,6 +36,9 @@ public readonly struct LeafCatalogEntry
     /// <param name="tooltip">The optional editor tooltip.</param>
     public LeafCatalogEntry(string name, LeafKind kind, string signature, string? category, string? tooltip)
     {
+        BehaviorGuards.RequireName(name, nameof(name));
+        BehaviorGuards.RequireLeafKind(kind, nameof(kind));
+        BehaviorGuards.RequireName(signature, nameof(signature));
         Name = name;
         Kind = kind;
         Signature = signature;

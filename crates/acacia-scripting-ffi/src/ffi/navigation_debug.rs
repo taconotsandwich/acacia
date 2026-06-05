@@ -65,14 +65,27 @@ pub extern "C" fn acacia_nav_debug_set_flags(flags: u32) -> StatusCode {
 }
 
 #[no_mangle]
-pub extern "C" fn acacia_nav_debug_get_flags() -> u32 {
-    with_world(|world| {
-        world
-            .get_resource::<NavDebugConfig>()
-            .map(|c| c.flags.bits())
-    })
-    .flatten()
-    .unwrap_or(0)
+pub unsafe extern "C" fn acacia_nav_debug_get_flags(out_flags: *mut u32) -> StatusCode {
+    if out_flags.is_null() {
+        set_last_error("out_flags must not be null");
+        return StatusCode::InvalidArgument;
+    }
+    match with_world(|world| match world.get_resource::<NavDebugConfig>() {
+        Some(config) => {
+            unsafe { *out_flags = config.flags.bits() };
+            StatusCode::Ok
+        }
+        None => {
+            set_last_error("NavDebugConfig resource not found");
+            StatusCode::InternalError
+        }
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
 }
 
 #[no_mangle]
@@ -100,14 +113,27 @@ pub extern "C" fn acacia_nav_debug_set_overlay_alpha(alpha: f32) -> StatusCode {
 }
 
 #[no_mangle]
-pub extern "C" fn acacia_nav_debug_get_overlay_alpha() -> f32 {
-    with_world(|world| {
-        world
-            .get_resource::<NavDebugConfig>()
-            .map(|c| c.overlay_alpha)
-    })
-    .flatten()
-    .unwrap_or(0.0)
+pub unsafe extern "C" fn acacia_nav_debug_get_overlay_alpha(out_alpha: *mut f32) -> StatusCode {
+    if out_alpha.is_null() {
+        set_last_error("out_alpha must not be null");
+        return StatusCode::InvalidArgument;
+    }
+    match with_world(|world| match world.get_resource::<NavDebugConfig>() {
+        Some(config) => {
+            unsafe { *out_alpha = config.overlay_alpha };
+            StatusCode::Ok
+        }
+        None => {
+            set_last_error("NavDebugConfig resource not found");
+            StatusCode::InternalError
+        }
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
 }
 
 /// Copy the loaded navmesh agent type ids into the caller's buffer.
@@ -133,11 +159,11 @@ pub unsafe extern "C" fn acacia_nav_debug_loaded_agent_types(
         Some(Some(ids)) => ids,
         Some(None) => {
             set_last_error("NavigationWorld resource not found");
-            return -1;
+            return -3;
         }
         None => {
             set_last_error("no world pointer set");
-            return -1;
+            return -3;
         }
     };
     let total = ids.len() as u32;
@@ -175,7 +201,11 @@ pub unsafe extern "C" fn acacia_nav_debug_get_stats(
             .and_then(|nav| nav.navmesh_stats(agent_type_id))
     }) {
         Some(Some(stats)) => stats,
-        _ => return 0,
+        Some(None) => return 0,
+        None => {
+            set_last_error("no world pointer set");
+            return 255;
+        }
     };
     unsafe {
         *out_stats = FfiNavMeshStats {
@@ -270,7 +300,10 @@ mod tests {
         let bits = (NavDebugFlags::WALKABLE_POLYGONS | NavDebugFlags::AGENT_PATHS).bits();
         let status = acacia_nav_debug_set_flags(bits);
         assert_eq!(status, StatusCode::Ok);
-        assert_eq!(acacia_nav_debug_get_flags(), bits);
+        let mut out = 0u32;
+        let status = unsafe { acacia_nav_debug_get_flags(&mut out as *mut u32) };
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(out, bits);
 
         clear_world_ptr();
     }
@@ -281,10 +314,15 @@ mod tests {
         set_world_ptr(&mut world as *mut World);
 
         assert_eq!(acacia_nav_debug_set_overlay_alpha(2.0), StatusCode::Ok);
-        assert!((acacia_nav_debug_get_overlay_alpha() - 1.0).abs() < 1e-5);
+        let mut alpha = 0.0f32;
+        let status = unsafe { acacia_nav_debug_get_overlay_alpha(&mut alpha as *mut f32) };
+        assert_eq!(status, StatusCode::Ok);
+        assert!((alpha - 1.0).abs() < 1e-5);
 
         assert_eq!(acacia_nav_debug_set_overlay_alpha(-1.0), StatusCode::Ok);
-        assert!((acacia_nav_debug_get_overlay_alpha() - 0.0).abs() < 1e-5);
+        let status = unsafe { acacia_nav_debug_get_overlay_alpha(&mut alpha as *mut f32) };
+        assert_eq!(status, StatusCode::Ok);
+        assert!((alpha - 0.0).abs() < 1e-5);
 
         clear_world_ptr();
     }

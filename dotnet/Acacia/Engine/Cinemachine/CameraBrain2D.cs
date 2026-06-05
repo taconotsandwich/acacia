@@ -15,6 +15,8 @@ public sealed partial class CameraBrain2D : AcaciaScript2D, ILateUpdate
     {
         public Candidate(int priority, ulong entityIndex, CameraState2D state)
         {
+            CinemachineGuards.RequireCandidateEntityIndex(entityIndex, nameof(entityIndex));
+            CinemachineGuards.RequireCameraState2D(state, nameof(state));
             Priority = priority;
             EntityIndex = entityIndex;
             State = state;
@@ -36,7 +38,10 @@ public sealed partial class CameraBrain2D : AcaciaScript2D, ILateUpdate
     /// <summary>Default easing curve applied to blends.</summary>
     public Ease DefaultBlendEase = Ease.InOutQuad;
 
-    private readonly BlendStateMachine2D _blend = new();
+    /// <summary>Channel(s) this brain listens to. Only vcams whose OutputChannel overlaps are considered. Default preserves single-brain behavior.</summary>
+    public CameraChannel ChannelMask = CameraChannel.Default;
+
+    private readonly CameraBlend2D _blend = new();
     private ulong _activeEntityIndex;
     private bool _hasActive;
 
@@ -55,16 +60,25 @@ public sealed partial class CameraBrain2D : AcaciaScript2D, ILateUpdate
     /// <summary>Resolve and blend the winning 2D candidate.</summary>
     public CameraState2D Resolve(IReadOnlyList<Candidate> candidates, float dt)
     {
-        if (candidates is null || candidates.Count == 0)
+        CinemachineGuards.RequireDeltaTime(dt, nameof(dt));
+        ArgumentNullException.ThrowIfNull(candidates);
+
+        if (candidates.Count == 0)
         {
             _hasActive = false;
             return _blend.Advance(dt);
         }
 
+        CinemachineGuards.RequireBlendDuration(DefaultBlendDuration, nameof(DefaultBlendDuration));
+        CinemachineGuards.RequireEase(DefaultBlendEase, nameof(DefaultBlendEase));
+        CinemachineGuards.RequireCameraChannel(ChannelMask, nameof(ChannelMask));
+
         Candidate winner = candidates[0];
+        ValidateCandidate(winner, 0);
         for (int i = 1; i < candidates.Count; i++)
         {
             Candidate c = candidates[i];
+            ValidateCandidate(c, i);
             if (c.Priority > winner.Priority ||
                 (c.Priority == winner.Priority && c.EntityIndex < winner.EntityIndex))
             {
@@ -89,6 +103,13 @@ public sealed partial class CameraBrain2D : AcaciaScript2D, ILateUpdate
         return _blend.Advance(dt);
     }
 
+    private static void ValidateCandidate(in Candidate candidate, int index)
+    {
+        string name = $"{nameof(candidate)}[{index}]";
+        CinemachineGuards.RequireCandidateEntityIndex(candidate.EntityIndex, $"{name}.{nameof(Candidate.EntityIndex)}");
+        CinemachineGuards.RequireCameraState2D(candidate.State, $"{name}.{nameof(Candidate.State)}");
+    }
+
     /// <summary>Gather enabled 2D VCams, resolve, and write this entity's Camera2D.</summary>
     public void LateUpdate()
     {
@@ -104,7 +125,9 @@ public sealed partial class CameraBrain2D : AcaciaScript2D, ILateUpdate
             VirtualCamera2D vcam = vcams[i];
             if (!vcam.Enabled)
                 continue;
-            candidates.Add(new Candidate(vcam.Priority, vcam.EntityIndex, vcam.Evaluate(dt)));
+            if (!ChannelMatches(vcam.OutputChannel, ChannelMask))
+                continue;
+            candidates.Add(new Candidate(vcam.Priority, vcam.EntityIndex, vcam.Evaluate()));
         }
 
         if (candidates.Count == 0)
@@ -122,5 +145,17 @@ public sealed partial class CameraBrain2D : AcaciaScript2D, ILateUpdate
             camera.Zoom = state.Zoom;
             camera.Background = state.Background;
         }
+    }
+
+    /// <summary>
+    /// Returns true when <paramref name="output"/> and <paramref name="mask"/> share at
+    /// least one bit — i.e. the vcam's channel is listened to by this brain. Pure and
+    /// allocation-free so it is unit-testable without a running world.
+    /// </summary>
+    internal static bool ChannelMatches(CameraChannel output, CameraChannel mask)
+    {
+        CinemachineGuards.RequireCameraChannel(output, nameof(output));
+        CinemachineGuards.RequireCameraChannel(mask, nameof(mask));
+        return (output & mask) != 0;
     }
 }

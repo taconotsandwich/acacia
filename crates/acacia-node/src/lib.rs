@@ -17,7 +17,7 @@ pub use instance::{NodeAsset, NodeAssetLoader};
 pub use lazy::{LazyNodeFile, NodeSkeleton};
 pub use load::{
     instantiate_node_asset, instantiate_node_asset_with_sources, instantiate_node_file,
-    instantiate_node_file_with_sources, load_node, peek_node_id, read_node_file,
+    instantiate_node_file_with_sources, load_node, parse_node_file, peek_node_id, read_node_file,
     NodeInstantiationResult, NodeLoadResult,
 };
 pub use merge::{three_way_merge, MergeResult};

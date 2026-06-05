@@ -40,8 +40,21 @@ public sealed class TransitionDescriptor
         string? guard = null,
         LayerStatus? onStatus = null)
     {
-        From = from ?? throw new ArgumentNullException(nameof(from));
-        To = to ?? throw new ArgumentNullException(nameof(to));
+        BehaviorGuards.RequireName(from, nameof(from));
+        BehaviorGuards.RequireName(to, nameof(to));
+        BehaviorGuards.RequireDuration(delay, nameof(delay));
+        BehaviorGuards.RequireOptionalName(condition, nameof(condition));
+        BehaviorGuards.RequireOptionalName(guard, nameof(guard));
+        BehaviorGuards.RequireLayerStatus(onStatus, nameof(onStatus));
+        if (onStatus is not null && (condition is not null || guard is not null || delay != 0f))
+        {
+            throw new ArgumentException(
+                "Body-status transitions must not also declare condition, guard, or delay fields.",
+                nameof(onStatus));
+        }
+
+        From = from;
+        To = to;
         Priority = priority;
         Delay = delay;
         Condition = condition;
@@ -92,10 +105,13 @@ public sealed class StateDescriptor
         string? body = null,
         LayerStatus? terminal = null)
     {
-        Name = name ?? throw new ArgumentNullException(nameof(name));
-        OnEnter = onEnter ?? EmptyNames;
-        OnUpdate = onUpdate ?? EmptyNames;
-        OnExit = onExit ?? EmptyNames;
+        BehaviorGuards.RequireName(name, nameof(name));
+        BehaviorGuards.RequireOptionalName(body, nameof(body));
+        BehaviorGuards.RequireLayerStatus(terminal, nameof(terminal));
+        Name = name;
+        OnEnter = BehaviorGuards.CopyNameList(onEnter, nameof(onEnter));
+        OnUpdate = BehaviorGuards.CopyNameList(onUpdate, nameof(onUpdate));
+        OnExit = BehaviorGuards.CopyNameList(onExit, nameof(onExit));
         Body = body;
         Terminal = terminal;
     }
@@ -134,11 +150,19 @@ public sealed class RegionDescriptor
         IReadOnlyList<TransitionDescriptor>? transitions = null,
         BtNode? root = null)
     {
-        Name = name ?? throw new ArgumentNullException(nameof(name));
+        BehaviorGuards.RequireName(name, nameof(name));
+        BehaviorGuards.RequireRegionKind(kind, nameof(kind));
+        BehaviorGuards.RequireOptionalName(initialState, nameof(initialState));
         Kind = kind;
+        if (kind == RegionKind.Fsm && root is not null)
+            throw new ArgumentException("FSM regions must not carry a behavior-tree root.", nameof(root));
+        if (kind == RegionKind.BehaviorTree && (initialState is not null || states is not null || transitions is not null))
+            throw new ArgumentException("Behavior-tree regions must not carry FSM state or transition descriptors.", nameof(kind));
+
+        Name = name;
         InitialState = initialState;
-        States = states ?? EmptyStates;
-        Transitions = transitions ?? EmptyTransitions;
+        States = BehaviorGuards.CopyList(states, nameof(states));
+        Transitions = BehaviorGuards.CopyList(transitions, nameof(transitions));
         Root = root;
     }
 
@@ -175,11 +199,13 @@ public sealed class BehaviorGraphDescriptor
     /// <exception cref="ArgumentException">No region matches <paramref name="rootRegion"/>, or region names collide.</exception>
     public BehaviorGraphDescriptor(string rootRegion, IReadOnlyList<RegionDescriptor> regions)
     {
-        RootRegion = rootRegion ?? throw new ArgumentNullException(nameof(rootRegion));
-        Regions = regions ?? throw new ArgumentNullException(nameof(regions));
+        BehaviorGuards.RequireName(rootRegion, nameof(rootRegion));
+        ArgumentNullException.ThrowIfNull(regions);
+        RootRegion = rootRegion;
+        Regions = BehaviorGuards.CopyList(regions, nameof(regions));
 
         _regionsByName = new Dictionary<string, RegionDescriptor>(StringComparer.Ordinal);
-        foreach (var region in regions)
+        foreach (var region in Regions)
         {
             if (_regionsByName.ContainsKey(region.Name))
             {
@@ -193,6 +219,8 @@ public sealed class BehaviorGraphDescriptor
         {
             throw new ArgumentException($"Root region '{rootRegion}' is not declared.", nameof(rootRegion));
         }
+
+        BehaviorGraphShapeValidator.Validate(this);
     }
 
     /// <summary>Gets the name of the root region.</summary>

@@ -45,6 +45,7 @@ public sealed class TweenSequence
     public TweenSequence Append(TweenHandle handle)
     {
         ThrowIfPlaying();
+        TweenGuards.RequireHandle(handle, nameof(handle));
         _entries.Add(new SequenceEntry(handle, SequenceMode.Sequential, 0f));
         return this;
     }
@@ -53,8 +54,7 @@ public sealed class TweenSequence
     public TweenSequence AppendInterval(float seconds)
     {
         ThrowIfPlaying();
-        if (seconds < 0f)
-            throw new ArgumentOutOfRangeException(nameof(seconds), seconds, "Interval must be non-negative.");
+        TweenGuards.RequireDelay(seconds, nameof(seconds));
         _entries.Add(new SequenceEntry(TweenHandle.Invalid, SequenceMode.Interval, seconds));
         return this;
     }
@@ -63,6 +63,7 @@ public sealed class TweenSequence
     public TweenSequence Join(TweenHandle handle)
     {
         ThrowIfPlaying();
+        TweenGuards.RequireHandle(handle, nameof(handle));
         _entries.Add(new SequenceEntry(handle, SequenceMode.Parallel, 0f));
         return this;
     }
@@ -205,6 +206,8 @@ public sealed class TweenSequence
 
         internal void Tick(float deltaTime)
         {
+            TweenGuards.RequireDeltaTime(deltaTime, nameof(deltaTime));
+
             if (_completed)
                 return;
 
@@ -357,6 +360,8 @@ public static class TweenSequenceRunner
     /// </summary>
     public static void Tick(float deltaTime)
     {
+        TweenGuards.RequireDeltaTime(deltaTime, nameof(deltaTime));
+
         if (_playbacks.Count == 0)
             return;
 

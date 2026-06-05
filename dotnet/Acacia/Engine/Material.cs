@@ -122,6 +122,7 @@ public abstract class Material
         }
         set
         {
+            EnumGuards.ThrowIfUndefined(value, nameof(value));
             ThrowIfFailed(NativeMethods.acacia_material_set_alpha_mode(IdLo, IdHi, (byte)value, AlphaCutoff));
         }
     }
@@ -243,7 +244,7 @@ public abstract class Material
     internal static void ThrowIfFailed(StatusCode status)
     {
         if (status != StatusCode.Ok)
-            throw new InvalidOperationException($"Native material call failed with status {status}.");
+            throw new InvalidOperationException(NativeErrors.Describe("Native material call failed", status));
     }
 
     private sealed class MaterialHandle : Material

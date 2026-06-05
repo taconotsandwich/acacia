@@ -345,6 +345,10 @@ pub unsafe extern "C" fn acacia_compute_shader_set_float(
             return StatusCode::InvalidArgument;
         }
     };
+    if !value.is_finite() {
+        set_last_error("float parameter value must be finite");
+        return StatusCode::InvalidArgument;
+    }
 
     match with_world_mut(|world| {
         let reg = world.resource_mut::<ComputeShaderRegistry>();
@@ -392,7 +396,6 @@ pub unsafe extern "C" fn acacia_compute_shader_set_int(
             return StatusCode::InvalidArgument;
         }
     };
-
     match with_world_mut(|world| {
         let reg = world.resource_mut::<ComputeShaderRegistry>();
         let h: Handle<ComputeShaderEntry> = unsafe { Handle::from_bits(handle) };
@@ -442,6 +445,10 @@ pub unsafe extern "C" fn acacia_compute_shader_set_vector(
             return StatusCode::InvalidArgument;
         }
     };
+    if !x.is_finite() || !y.is_finite() || !z.is_finite() || !w.is_finite() {
+        set_last_error("vector parameter value must be finite");
+        return StatusCode::InvalidArgument;
+    }
 
     match with_world_mut(|world| {
         let reg = world.resource_mut::<ComputeShaderRegistry>();
@@ -879,46 +886,44 @@ pub unsafe extern "C" fn acacia_readback_request_buffer(
 
     match with_world_mut(|world| {
         let buf_h: Handle<ComputeBufferEntry> = unsafe { Handle::from_bits(buffer_handle) };
+        if world
+            .resource::<ComputeBufferRegistry>()
+            .get(buf_h)
+            .is_none()
+        {
+            set_last_error("invalid compute buffer handle");
+            return StatusCode::InvalidArgument;
+        }
         let mut gpu_resources = RemovedComputeBufferGpuResources::take(world, true);
-        let handle = if let (Some(gpu), Some(buffer_store)) = (
+        let (Some(gpu), Some(buffer_store)) = (
             gpu_resources.gpu.as_ref(),
             gpu_resources.buffer_store.as_mut(),
-        ) {
-            let (gpu_buffer, size) = {
-                let buf_reg = world.resource_mut::<ComputeBufferRegistry>();
-                let Some(size) = buf_reg.get(buf_h).map(|entry| entry.data.len() as u64) else {
-                    set_last_error("invalid compute buffer handle");
-                    return StatusCode::InvalidArgument;
-                };
-                let Some(gpu_buffer) = buf_reg.ensure_gpu_buffer(buf_h, gpu, buffer_store) else {
-                    set_last_error("invalid compute buffer handle");
-                    return StatusCode::InvalidArgument;
-                };
-                (gpu_buffer, size)
-            };
-            let source = match buffer_store.get(gpu_buffer) {
-                Ok(source) => source,
-                Err(err) => {
-                    set_last_error(&format!("invalid GPU buffer handle: {err}"));
-                    return StatusCode::InternalError;
-                }
-            };
-            world
-                .resource_mut::<ReadbackRegistry>()
-                .request_gpu_buffer(gpu, source, size)
-        } else {
-            let buf_reg = world.resource::<ComputeBufferRegistry>();
-            let data = match buf_reg.get_data(buf_h) {
-                Some(d) => d.to_vec(),
-                None => {
-                    set_last_error("invalid compute buffer handle");
-                    return StatusCode::InvalidArgument;
-                }
-            };
-            world
-                .resource_mut::<ReadbackRegistry>()
-                .request_buffer(&data)
+        ) else {
+            set_last_error("GPU readback requires GpuDevice and BufferStore resources");
+            return StatusCode::InternalError;
         };
+        let (gpu_buffer, size) = {
+            let buf_reg = world.resource_mut::<ComputeBufferRegistry>();
+            let Some(size) = buf_reg.get(buf_h).map(|entry| entry.data.len() as u64) else {
+                set_last_error("invalid compute buffer handle");
+                return StatusCode::InvalidArgument;
+            };
+            let Some(gpu_buffer) = buf_reg.ensure_gpu_buffer(buf_h, gpu, buffer_store) else {
+                set_last_error("invalid compute buffer handle");
+                return StatusCode::InvalidArgument;
+            };
+            (gpu_buffer, size)
+        };
+        let source = match buffer_store.get(gpu_buffer) {
+            Ok(source) => source,
+            Err(err) => {
+                set_last_error(&format!("invalid GPU buffer handle: {err}"));
+                return StatusCode::InternalError;
+            }
+        };
+        let handle = world
+            .resource_mut::<ReadbackRegistry>()
+            .request_gpu_buffer(gpu, source, size);
         unsafe { *out_handle = handle.to_bits() };
         StatusCode::Ok
     }) {
@@ -1123,7 +1128,30 @@ mod tests {
     }
 
     #[test]
-    fn readback_ffi_cpu_fallback_lifecycle() {
+    fn compute_shader_uniform_setters_reject_non_finite_values() {
+        let name = b"value";
+
+        let status = unsafe {
+            acacia_compute_shader_set_float(123, name.as_ptr(), name.len() as i32, f32::NAN)
+        };
+        assert_eq!(status, StatusCode::InvalidArgument);
+
+        let status = unsafe {
+            acacia_compute_shader_set_vector(
+                123,
+                name.as_ptr(),
+                name.len() as i32,
+                0.0,
+                f32::INFINITY,
+                0.0,
+                1.0,
+            )
+        };
+        assert_eq!(status, StatusCode::InvalidArgument);
+    }
+
+    #[test]
+    fn readback_ffi_requires_gpu_resources() {
         let mut world = setup_world();
         let _guard = WorldPtrTestGuard::new(&mut world);
         let mut buffer_handle = 0_u64;
@@ -1141,26 +1169,8 @@ mod tests {
         let status = unsafe {
             acacia_readback_request_buffer(buffer_handle, &mut readback_handle as *mut u64)
         };
-        assert_eq!(status, StatusCode::Ok);
-        assert_ne!(readback_handle, 0);
-
-        let mut readback_status = u8::MAX;
-        let status =
-            unsafe { acacia_readback_poll(readback_handle, &mut readback_status as *mut u8) };
-        assert_eq!(status, StatusCode::Ok);
-        assert_eq!(readback_status, ReadbackStatus::Done as u8);
-
-        let mut output = [0_u8; 4];
-        let status = unsafe {
-            acacia_readback_get_data(readback_handle, output.as_mut_ptr(), output.len() as i32)
-        };
-        assert_eq!(status, StatusCode::Ok);
-        assert_eq!(output, source);
-
-        assert_eq!(acacia_readback_release(readback_handle), StatusCode::Ok);
-        let status =
-            unsafe { acacia_readback_poll(readback_handle, &mut readback_status as *mut u8) };
-        assert_eq!(status, StatusCode::InvalidArgument);
+        assert_eq!(status, StatusCode::InternalError);
+        assert_eq!(readback_handle, 0);
     }
 
     #[test]

@@ -7,29 +7,53 @@ public sealed class GamepadDevice
 {
     private readonly int _index;
 
-    internal GamepadDevice(int index) => _index = index;
+    internal GamepadDevice(int index)
+    {
+        if (index < 0)
+            throw new ArgumentOutOfRangeException(nameof(index), index, "Gamepad index must be non-negative.");
+        _index = index;
+    }
 
     /// <summary>Whether this gamepad is currently connected.</summary>
-    public bool IsConnected => NativeMethods.acacia_input_gamepad_is_connected(_index) != 0;
+    public bool IsConnected => ReadNativeBool(
+        NativeMethods.acacia_input_gamepad_is_connected(RequireIndexInRange()),
+        nameof(IsConnected));
 
     /// <summary>The human-readable name reported by the gamepad driver.</summary>
     public string Name
     {
         get
         {
-            var buf = new byte[256];
-            int len;
+            int len = NativeMethods.acacia_input_gamepad_name(RequireIndexInRange(), IntPtr.Zero, 0);
+            if (len < 0)
+                throw new InvalidOperationException("Gamepad name read failed.");
+            if (len == 0)
+                return string.Empty;
+
+            var buf = new byte[len];
             unsafe
             {
                 fixed (byte* ptr = buf)
-                    len = NativeMethods.acacia_input_gamepad_name(_index, (IntPtr)ptr, buf.Length);
+                {
+                    int required = NativeMethods.acacia_input_gamepad_name(_index, (IntPtr)ptr, buf.Length);
+                    if (required != buf.Length)
+                        throw new InvalidOperationException("Gamepad name read failed.");
+                }
             }
-            return len > 0 ? Encoding.UTF8.GetString(buf, 0, len) : string.Empty;
+            return InputGuards.StrictUtf8.GetString(buf);
         }
     }
 
     /// <summary>The detected model of this gamepad (e.g., Xbox, PlayStation, generic).</summary>
-    public GamepadModel Model => NativeMethods.acacia_input_gamepad_model(_index);
+    public GamepadModel Model
+    {
+        get
+        {
+            GamepadModel model = NativeMethods.acacia_input_gamepad_model(RequireIndexInRange());
+            InputGuards.RequireGamepadModel(model, nameof(Model));
+            return model;
+        }
+    }
 
     public bool StartedThisFrame(GamepadButton button) =>
         ReadButton(button, NativeMethods.acacia_input_gamepad_is_down);
@@ -49,14 +73,36 @@ public sealed class GamepadDevice
     {
         byte[] bytes = Encoding.UTF8.GetBytes(InputControlPath.Gamepad(button));
         fixed (byte* ptr = bytes)
-            return query(_index, (IntPtr)ptr, bytes.Length) != 0;
+        {
+            byte value = query(RequireIndexInRange(), (IntPtr)ptr, bytes.Length);
+            InputGuards.RequireBoolByte(value, nameof(value));
+            return value != 0;
+        }
     }
 
     private unsafe float ReadAxis(string axis)
     {
         byte[] bytes = Encoding.UTF8.GetBytes(axis);
         fixed (byte* ptr = bytes)
-            return NativeMethods.acacia_input_gamepad_axis(_index, (IntPtr)ptr, bytes.Length);
+        {
+            float value = NativeMethods.acacia_input_gamepad_axis(RequireIndexInRange(), (IntPtr)ptr, bytes.Length);
+            InputGuards.RequireFinite(value, nameof(value));
+            return value;
+        }
+    }
+
+    private int RequireIndexInRange()
+    {
+        int count = Gamepads.Count;
+        if (_index >= count)
+            throw new InvalidOperationException($"Gamepad index {_index} is not connected.");
+        return _index;
+    }
+
+    private static bool ReadNativeBool(byte value, string name)
+    {
+        InputGuards.RequireBoolByte(value, name);
+        return value != 0;
     }
 }
 
@@ -64,7 +110,16 @@ public sealed class GamepadDevice
 public static class Gamepads
 {
     /// <summary>The number of gamepads currently recognized by the input system.</summary>
-    public static int Count => NativeMethods.acacia_input_gamepad_count();
+    public static int Count
+    {
+        get
+        {
+            int count = NativeMethods.acacia_input_gamepad_count();
+            if (count < 0)
+                throw new InvalidOperationException("Gamepad count read failed.");
+            return count;
+        }
+    }
 
     public static IReadOnlyList<GamepadDevice> All
     {
@@ -78,7 +133,14 @@ public static class Gamepads
     }
 
     /// <summary>Returns a handle to the gamepad at the given index.</summary>
-    public static GamepadDevice Get(int index) => new GamepadDevice(index);
+    public static GamepadDevice Get(int index)
+    {
+        if (index < 0)
+            throw new ArgumentOutOfRangeException(nameof(index), index, "Gamepad index must be non-negative.");
+        if (index >= Count)
+            throw new ArgumentOutOfRangeException(nameof(index), index, "Gamepad index must be less than Count.");
+        return new GamepadDevice(index);
+    }
 }
 
 public enum GamepadButton

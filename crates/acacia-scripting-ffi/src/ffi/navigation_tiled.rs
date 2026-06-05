@@ -33,6 +33,17 @@ use glam::Vec3;
 const ERROR_INVALID_ARG: i32 = -2;
 const ERROR_INVALID_HANDLE: i32 = -4;
 const TRUNCATED: i32 = -1;
+const FFI_FALSE: u8 = 0;
+const FFI_TRUE: u8 = 1;
+const FFI_ERROR: u8 = 255;
+
+fn ffi_bool(value: bool) -> u8 {
+    if value {
+        FFI_TRUE
+    } else {
+        FFI_FALSE
+    }
+}
 
 struct TiledEntry {
     /// The owning tiled navmesh. Tile load/unload mutations go through
@@ -143,20 +154,24 @@ pub unsafe extern "C" fn acacia_tiled_nav_load_tile_from_bytes(
     coord.x
 }
 
-/// Unload the tile at `(x, z)` from the tiled navmesh. Returns true if the
-/// tile was loaded and is now removed; false if it was not present or the
+/// Unload the tile at `(x, z)` from the tiled navmesh. Returns 1 if the tile
+/// was loaded and is now removed, 0 if it was not present, and 255 if the
 /// handle is invalid.
 #[no_mangle]
-pub extern "C" fn acacia_tiled_nav_unload_tile(handle: u64, x: i32, z: i32) -> bool {
+pub extern "C" fn acacia_tiled_nav_unload_tile(handle: u64, x: i32, z: i32) -> u8 {
     if handle == 0 {
-        return false;
+        set_last_error("tiled navmesh handle must not be zero");
+        return FFI_ERROR;
     }
     let reg = lock_registry();
     let entry = match reg.entries.get(&handle) {
         Some(e) => e,
-        None => return false,
+        None => {
+            set_last_error("tiled navmesh handle not found");
+            return FFI_ERROR;
+        }
     };
-    entry.tiled.unload_tile(TileCoord::new(x, z))
+    ffi_bool(entry.tiled.unload_tile(TileCoord::new(x, z)))
 }
 
 /// Compute a cross-tile path. Mirrors the contract of
@@ -231,10 +246,10 @@ pub unsafe extern "C" fn acacia_tiled_nav_find_path(
 /// Returns `true` on success, `false` if the handle is invalid or no
 /// `NavigationWorld` resource is available in the world.
 #[no_mangle]
-pub extern "C" fn acacia_nav_world_register_tiled(agent_type_id: u32, tiled_handle: u64) -> bool {
+pub extern "C" fn acacia_nav_world_register_tiled(agent_type_id: u32, tiled_handle: u64) -> u8 {
     if tiled_handle == 0 {
         set_last_error("tiled_handle must not be zero");
-        return false;
+        return FFI_ERROR;
     }
     let tiled = {
         let reg = lock_registry();
@@ -242,24 +257,24 @@ pub extern "C" fn acacia_nav_world_register_tiled(agent_type_id: u32, tiled_hand
             Some(e) => e.tiled.clone(),
             None => {
                 set_last_error("tiled navmesh handle not found in registry");
-                return false;
+                return FFI_ERROR;
             }
         }
     };
     match with_world_mut(|world| match world.get_resource_mut::<NavigationWorld>() {
         Some(nav) => {
             nav.register_tiled_navmesh(agent_type_id, tiled);
-            true
+            FFI_TRUE
         }
         None => {
             set_last_error("NavigationWorld resource not found");
-            false
+            FFI_ERROR
         }
     }) {
         Some(ok) => ok,
         None => {
             set_last_error("no world pointer set");
-            false
+            FFI_ERROR
         }
     }
 }
@@ -269,18 +284,18 @@ pub extern "C" fn acacia_nav_world_register_tiled(agent_type_id: u32, tiled_hand
 /// removed, `false` if no tiled navmesh was registered for that agent type
 /// or no `NavigationWorld` is available.
 #[no_mangle]
-pub extern "C" fn acacia_nav_world_unregister_tiled(agent_type_id: u32) -> bool {
+pub extern "C" fn acacia_nav_world_unregister_tiled(agent_type_id: u32) -> u8 {
     match with_world_mut(|world| match world.get_resource_mut::<NavigationWorld>() {
-        Some(nav) => nav.unregister_tiled_navmesh(agent_type_id).is_some(),
+        Some(nav) => ffi_bool(nav.unregister_tiled_navmesh(agent_type_id).is_some()),
         None => {
             set_last_error("NavigationWorld resource not found");
-            false
+            FFI_ERROR
         }
     }) {
         Some(removed) => removed,
         None => {
             set_last_error("no world pointer set");
-            false
+            FFI_ERROR
         }
     }
 }
@@ -711,7 +726,7 @@ mod tests {
     fn unload_missing_tile_returns_false() {
         let h = acacia_tiled_nav_create(10.0, 0);
         let removed = acacia_tiled_nav_unload_tile(h, 7, 7);
-        assert!(!removed);
+        assert_eq!(removed, FFI_FALSE);
         acacia_tiled_nav_destroy(h);
     }
 
@@ -839,7 +854,7 @@ mod tests {
         assert!(length > 0.0);
 
         let unloaded = acacia_tiled_nav_unload_tile(h, 0, 0);
-        assert!(unloaded);
+        assert_eq!(unloaded, FFI_TRUE);
         acacia_tiled_nav_destroy(h);
     }
 
@@ -927,14 +942,14 @@ mod tests {
     fn nav_world_register_rejects_zero_handle() {
         // Calling without a world pointer also fails, but we expect the
         // handle-zero check to short-circuit before the world lookup.
-        assert!(!acacia_nav_world_register_tiled(0, 0));
+        assert_eq!(acacia_nav_world_register_tiled(0, 0), FFI_ERROR);
     }
 
     #[test]
     fn nav_world_unregister_without_world_returns_false() {
         use acacia_scripting_core::ffi::world_ptr::clear_world_ptr;
         clear_world_ptr();
-        assert!(!acacia_nav_world_unregister_tiled(42));
+        assert_eq!(acacia_nav_world_unregister_tiled(42), FFI_ERROR);
     }
 
     /// End-to-end smoke: create a tiled mesh through the FFI, register it
@@ -952,7 +967,7 @@ mod tests {
         world.insert_resource(NavigationWorld::new());
         set_world_ptr(&mut world as *mut World);
 
-        assert!(acacia_nav_world_register_tiled(0, h));
+        assert_eq!(acacia_nav_world_register_tiled(0, h), FFI_TRUE);
         {
             let nav = world.get_resource::<NavigationWorld>().unwrap();
             assert!(
@@ -961,11 +976,11 @@ mod tests {
             );
         }
         // Re-registration under the same id overwrites and still returns true.
-        assert!(acacia_nav_world_register_tiled(0, h));
+        assert_eq!(acacia_nav_world_register_tiled(0, h), FFI_TRUE);
         // Unregistering returns true once.
-        assert!(acacia_nav_world_unregister_tiled(0));
+        assert_eq!(acacia_nav_world_unregister_tiled(0), FFI_TRUE);
         // Second unregister is a no-op (no entry to remove).
-        assert!(!acacia_nav_world_unregister_tiled(0));
+        assert_eq!(acacia_nav_world_unregister_tiled(0), FFI_FALSE);
 
         clear_world_ptr();
         acacia_tiled_nav_destroy(h);
@@ -981,7 +996,7 @@ mod tests {
         set_world_ptr(&mut world as *mut World);
 
         // Handle u64::MAX is almost certainly not in the registry.
-        assert!(!acacia_nav_world_register_tiled(0, u64::MAX));
+        assert_eq!(acacia_nav_world_register_tiled(0, u64::MAX), FFI_ERROR);
 
         clear_world_ptr();
     }

@@ -1,5 +1,3 @@
-using System.Text;
-
 namespace Acacia.Engine;
 
 /// <summary>
@@ -17,7 +15,8 @@ public static class Profiler
     /// <param name="name">Name of the scope shown in the profiler UI.</param>
     public static unsafe void BeginScope(string name)
     {
-        byte[] bytes = Encoding.UTF8.GetBytes(name);
+        RuntimeReferenceGuards.RequireName(name, nameof(name));
+        byte[] bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(name);
         fixed (byte* ptr = bytes)
         {
             var status = NativeMethods.acacia_profiler_begin_scope((IntPtr)ptr, (uint)bytes.Length);

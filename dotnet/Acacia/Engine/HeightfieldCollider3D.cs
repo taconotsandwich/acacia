@@ -8,26 +8,33 @@ public sealed partial class HeightfieldCollider3D : Collider3D
 
     public unsafe void SetHeightfield(float[,] heights, Vector3 scale)
     {
-        if (heights == null)
-            return;
+        ArgumentNullException.ThrowIfNull(heights);
+        scale = PhysicsGuards.RequirePositive(scale, nameof(scale));
 
         int rows = heights.GetLength(0);
         int cols = heights.GetLength(1);
+        if (rows == 0 || cols == 0)
+            throw new ArgumentException($"{nameof(heights)} must have non-zero dimensions.", nameof(heights));
         float[] flat = new float[rows * cols];
         for (int r = 0; r < rows; r++)
             for (int c = 0; c < cols; c++)
+            {
+                RuntimeReferenceGuards.RequireFinite(heights[r, c], $"{nameof(heights)}[{r},{c}]");
                 flat[r * cols + c] = heights[r, c];
+            }
 
         fixed (float* ptr = flat)
         {
-            NativeMethods.acacia_heightfield_collider_set(
-                Entity.Inner,
-                (IntPtr)ptr,
-                rows,
-                cols,
-                scale.X,
-                scale.Y,
-                scale.Z);
+            PhysicsGuards.ThrowIfFailed(
+                NativeMethods.acacia_heightfield_collider_set(
+                    Entity.Inner,
+                    (IntPtr)ptr,
+                    rows,
+                    cols,
+                    scale.X,
+                    scale.Y,
+                    scale.Z),
+                "Failed to set HeightfieldCollider3D data");
         }
     }
 }

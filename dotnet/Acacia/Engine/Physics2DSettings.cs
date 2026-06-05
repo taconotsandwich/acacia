@@ -36,9 +36,9 @@ public class Physics2DSettings : AcaciaData
     /// <summary>Default restitution (bounciness) for new 2D physics materials.</summary>
     public float default_restitution = 0.0f;
 
-    /// <summary>Combine rule for friction when two materials collide (e.g. "average", "min", "max").</summary>
-    public string friction_combine = "average";
+    /// <summary>Combine rule for friction when two materials collide.</summary>
+    public CombineMode friction_combine = CombineMode.Average;
 
-    /// <summary>Combine rule for restitution when two materials collide (e.g. "average", "min", "max").</summary>
-    public string restitution_combine = "average";
+    /// <summary>Combine rule for restitution when two materials collide.</summary>
+    public CombineMode restitution_combine = CombineMode.Average;
 }

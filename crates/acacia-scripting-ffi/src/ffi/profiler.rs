@@ -1,30 +1,48 @@
 use std::panic;
 
+use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::StatusCode;
 
-/// Read a UTF-8 string from a pointer+length pair. Returns empty string for
-/// null pointers or invalid UTF-8.
-unsafe fn read_str<'a>(ptr: *const u8, len: u32) -> &'a str {
-    if ptr.is_null() || len == 0 {
-        return "";
+/// Read a required UTF-8 name from a pointer+length pair.
+unsafe fn read_required_str<'a>(ptr: *const u8, len: u32) -> Result<&'a str, StatusCode> {
+    if ptr.is_null() {
+        set_last_error("profiler scope name pointer must not be null");
+        return Err(StatusCode::InvalidArgument);
+    }
+    if len == 0 {
+        set_last_error("profiler scope name must not be empty");
+        return Err(StatusCode::InvalidArgument);
     }
     let bytes = unsafe { std::slice::from_raw_parts(ptr, len as usize) };
-    std::str::from_utf8(bytes).unwrap_or("")
+    let name = match std::str::from_utf8(bytes) {
+        Ok(value) => value,
+        Err(_) => {
+            set_last_error("profiler scope name must be valid UTF-8");
+            return Err(StatusCode::InvalidArgument);
+        }
+    };
+    if name.trim().is_empty() {
+        set_last_error("profiler scope name must not be empty");
+        return Err(StatusCode::InvalidArgument);
+    }
+    Ok(name)
 }
 
 /// Begin a named profiling scope from C#.
 ///
 /// # Safety
 ///
-/// `name_ptr` must point to `name_len` valid UTF-8 bytes, or be null with
-/// length 0.
+/// `name_ptr` must point to `name_len` valid UTF-8 bytes.
 #[no_mangle]
 pub unsafe extern "C" fn acacia_profiler_begin_scope(
     name_ptr: *const u8,
     name_len: u32,
 ) -> StatusCode {
     let result = panic::catch_unwind(|| {
-        let name = unsafe { read_str(name_ptr, name_len) };
+        let name = match unsafe { read_required_str(name_ptr, name_len) } {
+            Ok(name) => name,
+            Err(status) => return status,
+        };
         acacia_profiler::begin(name);
         StatusCode::Ok
     });
@@ -62,21 +80,22 @@ mod tests {
     }
 
     #[test]
-    fn begin_scope_null_ptr_returns_ok() {
+    fn begin_scope_null_ptr_returns_invalid() {
         let status = unsafe { acacia_profiler_begin_scope(std::ptr::null(), 0) };
-        assert_eq!(status, StatusCode::Ok);
-
-        // Clean up the empty-named scope.
-        acacia_profiler_end_scope();
+        assert_eq!(status, StatusCode::InvalidArgument);
     }
 
     #[test]
-    fn begin_scope_invalid_utf8_returns_ok() {
+    fn begin_scope_empty_name_returns_invalid() {
+        let status = unsafe { acacia_profiler_begin_scope(b"".as_ptr(), 0) };
+        assert_eq!(status, StatusCode::InvalidArgument);
+    }
+
+    #[test]
+    fn begin_scope_invalid_utf8_returns_invalid() {
         let bad = [0xFF, 0xFE, 0xFD];
         let status = unsafe { acacia_profiler_begin_scope(bad.as_ptr(), bad.len() as u32) };
-        assert_eq!(status, StatusCode::Ok);
-
-        acacia_profiler_end_scope();
+        assert_eq!(status, StatusCode::InvalidArgument);
     }
 
     #[test]

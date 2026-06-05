@@ -1,8 +1,15 @@
 use acacia_ecs::tags::LayerNames;
-use acacia_scripting_core::ffi::access::read_resource_or_default;
+use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_scripting_core::ffi::access::read_world;
 
 fn with_layer_names<T>(f: impl FnOnce(&LayerNames) -> T) -> Option<T> {
-    read_resource_or_default::<LayerNames, T>(f)
+    read_world(|world| {
+        if let Some(names) = world.get_resource::<LayerNames>() {
+            f(names)
+        } else {
+            f(&LayerNames::default())
+        }
+    })
 }
 
 /// Look up a layer index by name.
@@ -23,7 +30,12 @@ pub unsafe extern "C" fn acacia_layer_get_by_name(name_ptr: *const u8, name_len:
     else {
         return -1;
     };
-    with_layer_names(|names| names.index_of(name).map(i32::from).unwrap_or(-1)).unwrap_or(-1)
+    with_layer_names(|names| names.index_of(name).map(i32::from).unwrap_or(-1)).unwrap_or_else(
+        || {
+            set_last_error("no world pointer set");
+            -2
+        },
+    )
 }
 
 /// Get the name of a layer by index.
@@ -53,7 +65,10 @@ pub unsafe extern "C" fn acacia_layer_get_name(layer: i32, out_buf: *mut u8, buf
         }
         bytes.len() as i32
     })
-    .unwrap_or(0)
+    .unwrap_or_else(|| {
+        set_last_error("no world pointer set");
+        i32::MIN
+    })
 }
 
 #[cfg(test)]

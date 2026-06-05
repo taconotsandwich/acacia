@@ -16,12 +16,23 @@ public enum Phase : byte
 /// </summary>
 public static class Acacia
 {
+    private static Phase _currentPhase;
+
     /// <summary>The ECS phase currently being executed by the script dispatcher.</summary>
-    public static Phase CurrentPhase { get; internal set; }
+    public static Phase CurrentPhase
+    {
+        get => _currentPhase;
+        internal set
+        {
+            EnumGuards.ThrowIfUndefined(value, nameof(value));
+            _currentPhase = value;
+        }
+    }
 
     /// <summary>Wait for a specified duration in seconds (using Time.DeltaTime accumulation).</summary>
     public static AcaciaAwaitable Seconds(float seconds, CancellationToken ct = default)
     {
+        seconds = RuntimeReferenceGuards.RequireNonNegative(seconds, nameof(seconds));
         var cont = new TimeContinuation(seconds);
         ContinuationScheduler.Add(cont.CreatePending(ct));
         return new AcaciaAwaitable(cont);
@@ -46,6 +57,7 @@ public static class Acacia
     /// <summary>Wait until a predicate returns true.</summary>
     public static AcaciaAwaitable Until(Func<bool> predicate, CancellationToken ct = default)
     {
+        ArgumentNullException.ThrowIfNull(predicate);
         var cont = new PredicateContinuation(predicate);
         ContinuationScheduler.Add(cont.CreatePending(ct));
         return new AcaciaAwaitable(cont);
@@ -54,6 +66,7 @@ public static class Acacia
     /// <summary>Wait while a predicate remains true (resumes when it becomes false).</summary>
     public static AcaciaAwaitable While(Func<bool> predicate, CancellationToken ct = default)
     {
+        ArgumentNullException.ThrowIfNull(predicate);
         return Until(() => !predicate(), ct);
     }
 
@@ -74,6 +87,7 @@ internal sealed class TimeContinuation : IContinuation
 
     public TimeContinuation(float duration)
     {
+        duration = RuntimeReferenceGuards.RequireNonNegative(duration, nameof(duration));
         _duration = duration;
         _elapsed = 0f;
     }
@@ -100,6 +114,8 @@ internal sealed class FrameSkipContinuation : IContinuation
 
     public FrameSkipContinuation(int frames)
     {
+        if (frames < 0)
+            throw new ArgumentOutOfRangeException(nameof(frames), frames, "Frame count must be non-negative.");
         _remaining = frames;
     }
 
@@ -125,6 +141,7 @@ internal sealed class PredicateContinuation : IContinuation
 
     public PredicateContinuation(Func<bool> predicate)
     {
+        ArgumentNullException.ThrowIfNull(predicate);
         _predicate = predicate;
     }
 
@@ -147,6 +164,7 @@ internal sealed class PhaseSignalContinuation : IContinuation
 
     public PhaseSignalContinuation(Phase targetPhase)
     {
+        EnumGuards.ThrowIfUndefined(targetPhase, nameof(targetPhase));
         _targetPhase = targetPhase;
         _armed = false;
     }

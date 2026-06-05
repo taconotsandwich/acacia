@@ -37,6 +37,7 @@ use uuid::Uuid;
 
 use crate::data::TerrainData;
 use crate::layer::TerrainLayer;
+use crate::physics::HOLE_SENTINEL_HEIGHT;
 use crate::stored::{
     StoredDirectoryTerrainData, StoredDirectoryTerrainLayer, StoredPhysicsSection,
     StoredTerrainData, StoredTerrainHeader, StoredTerrainLayer,
@@ -319,9 +320,14 @@ fn validate_header(header: &StoredTerrainHeader) -> Result<(), AssetError> {
             "height_range must be finite, got [{min_h}, {max_h}]",
         )));
     }
-    if min_h > max_h {
+    if min_h >= max_h {
         return Err(fail(format!(
-            "height_range min must be <= max, got [{min_h}, {max_h}]",
+            "height_range min must be < max, got [{min_h}, {max_h}]",
+        )));
+    }
+    if min_h == HOLE_SENTINEL_HEIGHT {
+        return Err(fail(format!(
+            "height_range min must not equal the terrain hole sentinel ({HOLE_SENTINEL_HEIGHT})",
         )));
     }
     Ok(())
@@ -787,6 +793,23 @@ mod tests {
         })
         .expect_err("inverted height_range must fail");
         assert!(matches!(err, AssetError::Deserialize(_)));
+    }
+
+    #[test]
+    fn loader_rejects_equal_or_sentinel_height_range() {
+        for bad_range in [[10.0_f32, 10.0_f32], [HOLE_SENTINEL_HEIGHT, 1.0_f32]] {
+            let mut header = header_fixture();
+            header.height_range = bad_range;
+            let result = load(&StoredTerrainData {
+                terrain: header,
+                layers: Vec::new(),
+                physics: physics_fixture(),
+            });
+            assert!(
+                matches!(result, Err(AssetError::Deserialize(_))),
+                "loader accepted height_range={bad_range:?}: {result:?}",
+            );
+        }
     }
 
     #[test]

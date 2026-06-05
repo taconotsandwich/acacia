@@ -132,7 +132,20 @@ rust_probe = "world.get_component::<acacia_sprite::SpriteRenderer2D>(entity).is_
 [[managed_components]]
 id = 31
 name = "ParticleEmitter"
-csharp_type = "ParticleSystem"
+csharp_type = "ParticleSystem3D"
+rust_probe = "world.get_component::<acacia_vfx::emitter::ParticleEmitter>(entity).is_some()"
+
+[[managed_components]]
+id = 59
+name = "ParticleEmitter2D"
+csharp_type = "ParticleSystem2D"
+rust_probe = "world.get_component::<acacia_vfx::emitter::ParticleEmitter2D>(entity).is_some()"
+
+[[managed_components]]
+id = 60
+name = "ParticleSystemRenderer3D"
+csharp_type = "ParticleSystemRenderer3D"
+csharp_bases = ["Renderer", "Renderer3D"]
 rust_probe = "world.get_component::<acacia_vfx::emitter::ParticleEmitter>(entity).is_some()"
 
 [[managed_components]]
@@ -366,17 +379,17 @@ rust_probe = "world.get_component::<acacia_audio::AudioListener2D>(entity).is_so
 [[managed_components]]
 id = 56
 name = "NavMeshAgent"
-csharp_type = "NavMeshAgent"
+csharp_type = "NavMeshAgent3D"
 rust_probe = "world.get_component::<acacia_navigation::NavMeshAgent>(entity).is_some()"
 
 [[managed_components]]
 id = 57
 name = "NavMeshSurface"
-csharp_type = "NavMeshSurface"
+csharp_type = "NavMeshSurface3D"
 rust_probe = "world.get_component::<acacia_navigation::NavMeshSurface>(entity).is_some()"
 
 [[managed_components]]
 id = 58
 name = "NavMeshObstacle"
-csharp_type = "NavMeshObstacle"
+csharp_type = "NavMeshObstacle3D"
 rust_probe = "world.get_component::<acacia_navigation::NavMeshObstacle>(entity).is_some()"

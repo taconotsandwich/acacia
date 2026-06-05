@@ -14,6 +14,7 @@ use std::ffi::c_void;
 use acacia_collections::{
     Aabb, BvhHandle, BvhTree, KdTree, SpatialHandle, SpatialMap, SpatialMapConfig,
 };
+use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiAabb, FfiBvhHandle, FfiNearestResult, FfiRayHit, FfiSpatialHandle};
 use glam::Vec3;
 
@@ -23,6 +24,34 @@ use glam::Vec3;
 
 fn aabb_from_ffi(a: FfiAabb) -> Aabb {
     Aabb::from_min_max(a.min, a.max)
+}
+
+fn vec3_is_finite(v: Vec3) -> bool {
+    v.x.is_finite() && v.y.is_finite() && v.z.is_finite()
+}
+
+fn vec3_is_nonzero(v: Vec3) -> bool {
+    v.x != 0.0 || v.y != 0.0 || v.z != 0.0
+}
+
+fn validate_aabb(a: FfiAabb) -> bool {
+    if !vec3_is_finite(a.min) || !vec3_is_finite(a.max) {
+        set_last_error("AABB bounds must contain only finite values");
+        return false;
+    }
+    if a.min.x > a.max.x || a.min.y > a.max.y || a.min.z > a.max.z {
+        set_last_error("AABB min must be <= max componentwise");
+        return false;
+    }
+    true
+}
+
+fn validate_non_negative_radius(radius: f32) -> bool {
+    if !radius.is_finite() || radius < 0.0 {
+        set_last_error("radius must be finite and non-negative");
+        return false;
+    }
+    true
 }
 
 fn spatial_handle_from_ffi(h: FfiSpatialHandle) -> SpatialHandle {
@@ -56,6 +85,13 @@ pub extern "C" fn acacia_collections_spatial_map_new(
     max_leaf_elements: u32,
     max_depth: u32,
 ) -> *mut c_void {
+    if !validate_aabb(bounds) {
+        return std::ptr::null_mut();
+    }
+    if max_leaf_elements == 0 {
+        set_last_error("max leaf elements must be positive");
+        return std::ptr::null_mut();
+    }
     let config = SpatialMapConfig {
         bounds: aabb_from_ffi(bounds),
         max_leaf_elements,
@@ -98,6 +134,9 @@ pub unsafe extern "C" fn acacia_collections_spatial_map_insert(
     out_handle: *mut FfiSpatialHandle,
 ) -> bool {
     if map.is_null() || out_handle.is_null() {
+        return false;
+    }
+    if !validate_aabb(aabb) {
         return false;
     }
     // Safety: caller guarantees `map` is a live `SpatialMap<u64>` pointer.
@@ -150,6 +189,9 @@ pub unsafe extern "C" fn acacia_collections_spatial_map_update(
     new_aabb: FfiAabb,
 ) {
     if map.is_null() {
+        return;
+    }
+    if !validate_aabb(new_aabb) {
         return;
     }
     // Safety: caller guarantees `map` is a live `SpatialMap<u64>` pointer.
@@ -222,6 +264,9 @@ pub unsafe extern "C" fn acacia_collections_spatial_map_query_aabb(
     if map.is_null() || out_buf.is_null() || buf_len <= 0 {
         return 0;
     }
+    if !validate_aabb(query) {
+        return 0;
+    }
     // Safety: caller guarantees `map` is a live `SpatialMap<u64>` pointer.
     let map = &*map.cast::<SpatialMap<u64>>();
     // Safety: caller guarantees `out_buf` has at least `buf_len` writable
@@ -255,6 +300,13 @@ pub unsafe extern "C" fn acacia_collections_spatial_map_query_sphere(
     buf_len: i32,
 ) -> i32 {
     if map.is_null() || out_buf.is_null() || buf_len <= 0 {
+        return 0;
+    }
+    if !vec3_is_finite(center) {
+        set_last_error("sphere center must contain only finite values");
+        return 0;
+    }
+    if !validate_non_negative_radius(radius) {
         return 0;
     }
     // Safety: caller guarantees `map` is a live `SpatialMap<u64>` pointer.
@@ -312,6 +364,10 @@ pub unsafe extern "C" fn acacia_collections_kd_tree_build(
     } else {
         std::slice::from_raw_parts(values, len)
     };
+    if pts.iter().any(|p| !vec3_is_finite(*p)) {
+        set_last_error("kd-tree points must contain only finite values");
+        return std::ptr::null_mut();
+    }
     let iter = pts.iter().zip(vals.iter()).map(|(p, v)| (*p, *v));
     let tree: Box<KdTree<u64>> = Box::new(KdTree::build(iter));
     Box::into_raw(tree).cast::<c_void>()
@@ -365,6 +421,10 @@ pub unsafe extern "C" fn acacia_collections_kd_tree_nearest(
     if tree.is_null() || out_result.is_null() {
         return false;
     }
+    if !vec3_is_finite(query) {
+        set_last_error("kd-tree query must contain only finite values");
+        return false;
+    }
     // Safety: caller guarantees `tree` is a live `KdTree<u64>` pointer.
     let tree = &*tree.cast::<KdTree<u64>>();
     match tree.nearest(query) {
@@ -398,6 +458,13 @@ pub unsafe extern "C" fn acacia_collections_kd_tree_k_nearest(
     buf_len: i32,
 ) -> i32 {
     if tree.is_null() || out_buf.is_null() || buf_len <= 0 || k <= 0 {
+        if k < 0 {
+            set_last_error("k must be non-negative");
+        }
+        return 0;
+    }
+    if !vec3_is_finite(query) {
+        set_last_error("kd-tree query must contain only finite values");
         return 0;
     }
     // Safety: caller guarantees `tree` is a live `KdTree<u64>` pointer.
@@ -435,6 +502,13 @@ pub unsafe extern "C" fn acacia_collections_kd_tree_within_radius(
     buf_len: i32,
 ) -> i32 {
     if tree.is_null() || out_buf.is_null() || buf_len <= 0 {
+        return 0;
+    }
+    if !vec3_is_finite(query) {
+        set_last_error("kd-tree query must contain only finite values");
+        return 0;
+    }
+    if !validate_non_negative_radius(radius) {
         return 0;
     }
     // Safety: caller guarantees `tree` is a live `KdTree<u64>` pointer.
@@ -495,6 +569,9 @@ pub unsafe extern "C" fn acacia_collections_bvh_tree_build(
     } else {
         std::slice::from_raw_parts(values, len)
     };
+    if aabbs_slice.iter().any(|a| !validate_aabb(*a)) {
+        return std::ptr::null_mut();
+    }
     let iter = aabbs_slice
         .iter()
         .zip(values_slice.iter())
@@ -552,6 +629,9 @@ pub unsafe extern "C" fn acacia_collections_bvh_tree_insert(
     if tree.is_null() || out_handle.is_null() {
         return false;
     }
+    if !validate_aabb(aabb) {
+        return false;
+    }
     // Safety: caller guarantees `tree` is a live `BvhTree<u64>` pointer.
     let tree = &mut *tree.cast::<BvhTree<u64>>();
     let handle = tree.insert(aabb_from_ffi(aabb), value);
@@ -602,6 +682,9 @@ pub unsafe extern "C" fn acacia_collections_bvh_tree_update(
     new_aabb: FfiAabb,
 ) {
     if tree.is_null() {
+        return;
+    }
+    if !validate_aabb(new_aabb) {
         return;
     }
     // Safety: caller guarantees `tree` is a live `BvhTree<u64>` pointer.
@@ -657,6 +740,9 @@ pub unsafe extern "C" fn acacia_collections_bvh_tree_query_aabb(
     if tree.is_null() || out_buf.is_null() || buf_len <= 0 {
         return 0;
     }
+    if !validate_aabb(query) {
+        return 0;
+    }
     // Safety: caller guarantees `tree` is a live `BvhTree<u64>` pointer.
     let tree = &*tree.cast::<BvhTree<u64>>();
     // Safety: caller guarantees `out_buf` has at least `buf_len` writable
@@ -690,6 +776,18 @@ pub unsafe extern "C" fn acacia_collections_bvh_tree_raycast(
     buf_len: i32,
 ) -> i32 {
     if tree.is_null() || out_buf.is_null() || buf_len <= 0 {
+        return 0;
+    }
+    if !vec3_is_finite(origin) {
+        set_last_error("ray origin must contain only finite values");
+        return 0;
+    }
+    if !vec3_is_finite(direction) || !vec3_is_nonzero(direction) {
+        set_last_error("ray direction must be finite and non-zero");
+        return 0;
+    }
+    if !max_distance.is_finite() || max_distance <= 0.0 {
+        set_last_error("max distance must be finite and positive");
         return 0;
     }
     // Safety: caller guarantees `tree` is a live `BvhTree<u64>` pointer.
@@ -759,6 +857,104 @@ mod tests {
         unsafe {
             let tree = acacia_collections_kd_tree_build(std::ptr::null(), std::ptr::null(), -1);
             assert!(tree.is_null());
+        }
+    }
+
+    #[test]
+    fn collections_ffi_rejects_invalid_geometry_before_deref() {
+        let fake = std::ptr::NonNull::<std::ffi::c_void>::dangling().as_ptr();
+        let invalid_aabb = ffi_aabb(Vec3::new(f32::NAN, 0.0, 0.0), Vec3::ONE);
+        let inverted_aabb = ffi_aabb(Vec3::splat(2.0), Vec3::ONE);
+
+        assert!(acacia_collections_spatial_map_new(invalid_aabb, 4, 3).is_null());
+        assert!(acacia_collections_spatial_map_new(unit_aabb_at(Vec3::ZERO), 0, 3).is_null());
+
+        unsafe {
+            let mut spatial_handle = FfiSpatialHandle {
+                index: 0,
+                generation: 0,
+            };
+            assert!(!acacia_collections_spatial_map_insert(
+                fake,
+                inverted_aabb,
+                42,
+                &mut spatial_handle,
+            ));
+
+            let mut values = [0u64; 1];
+            assert_eq!(
+                acacia_collections_spatial_map_query_sphere(
+                    fake,
+                    Vec3::new(f32::INFINITY, 0.0, 0.0),
+                    1.0,
+                    values.as_mut_ptr(),
+                    values.len() as i32,
+                ),
+                0
+            );
+            assert_eq!(
+                acacia_collections_spatial_map_query_sphere(
+                    fake,
+                    Vec3::ZERO,
+                    f32::NAN,
+                    values.as_mut_ptr(),
+                    values.len() as i32,
+                ),
+                0
+            );
+
+            let points = [Vec3::new(0.0, f32::NAN, 0.0)];
+            let values_in = [1u64];
+            assert!(
+                acacia_collections_kd_tree_build(points.as_ptr(), values_in.as_ptr(), 1).is_null()
+            );
+
+            let mut nearest = FfiNearestResult {
+                value: 0,
+                position: Vec3::ZERO,
+                distance_sq: 0.0,
+            };
+            assert!(!acacia_collections_kd_tree_nearest(
+                fake,
+                Vec3::new(0.0, 0.0, f32::NAN),
+                &mut nearest,
+            ));
+            assert_eq!(
+                acacia_collections_kd_tree_k_nearest(fake, Vec3::ZERO, -1, &mut nearest, 1,),
+                0
+            );
+
+            let aabbs = [invalid_aabb];
+            assert!(
+                acacia_collections_bvh_tree_build(aabbs.as_ptr(), values_in.as_ptr(), 1).is_null()
+            );
+
+            let mut bvh_handle = FfiBvhHandle {
+                index: 0,
+                generation: 0,
+            };
+            assert!(!acacia_collections_bvh_tree_insert(
+                fake,
+                invalid_aabb,
+                7,
+                &mut bvh_handle,
+            ));
+
+            let mut hits = [FfiRayHit {
+                value: 0,
+                distance: 0.0,
+            }];
+            assert_eq!(
+                acacia_collections_bvh_tree_raycast(
+                    fake,
+                    Vec3::ZERO,
+                    Vec3::ZERO,
+                    1.0,
+                    hits.as_mut_ptr(),
+                    hits.len() as i32,
+                ),
+                0
+            );
         }
     }
 

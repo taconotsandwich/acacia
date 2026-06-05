@@ -78,6 +78,21 @@ public class CollectionsSpatialMapTests
     }
 
     [Fact]
+    public void Aabb_RejectsInvalidGeometry()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => Aabb.FromMinMax(new Vector3(float.NaN, 0f, 0f), Vector3.One));
+        Assert.Throws<ArgumentException>(
+            () => Aabb.FromMinMax(new Vector3(2f, 0f, 0f), Vector3.One));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => Aabb.FromCenterHalfExtents(Vector3.Zero, new Vector3(1f, -0.01f, 1f)));
+
+        var unit = Aabb.FromMinMax(Vector3.Zero, Vector3.One);
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => unit.Contains(new Vector3(0f, float.PositiveInfinity, 0f)));
+    }
+
+    [Fact]
     public void Aabb_Contains_InclusiveOfFaces()
     {
         var unit = Aabb.FromMinMax(Vector3.Zero, Vector3.One);
@@ -120,6 +135,7 @@ public class CollectionsSpatialMapTests
     {
         Aabb b = Aabb.FromMinMax(Vector3.Zero, Vector3.One);
         Assert.Throws<ArgumentOutOfRangeException>(() => new SpatialMap<long>(b, maxLeafElements: -1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new SpatialMap<long>(b, maxLeafElements: 0));
         Assert.Throws<ArgumentOutOfRangeException>(() => new SpatialMap<long>(b, maxDepth: -1));
     }
 
@@ -129,6 +145,18 @@ public class CollectionsSpatialMapTests
         Aabb b = Aabb.FromMinMax(Vector3.Zero, Vector3.One);
         // Vector3 is 12 bytes, exceeding the 8-byte u64 budget.
         Assert.Throws<InvalidOperationException>(() => new SpatialMap<Vector3>(b));
+    }
+
+    [Fact]
+    public void QuerySphere_RejectsInvalidInputsBeforeNativeCall()
+    {
+        var map = SpatialMap<int>.WrapBorrowed((IntPtr)123);
+        int[] results = new int[1];
+
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => map.QuerySphere(new Vector3(float.NaN, 0f, 0f), 1f, results));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => map.QuerySphere(Vector3.Zero, -0.01f, Array.Empty<int>()));
     }
 
     [Fact]

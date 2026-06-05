@@ -356,11 +356,24 @@ pub unsafe extern "C" fn acacia_data_reload(
 
         if is_input_asset {
             let body = strip_type_line(&toml);
-            if let Ok(config) = InputConfig::from_asset_toml(&body) {
-                if let Some(input) = world.get_resource_mut::<InputResource>() {
-                    if let Ok((map_set, _acc, _cap)) = config.build(&mut input.interner) {
-                        input.merge_maps(map_set);
-                    }
+            let config = match InputConfig::from_asset_toml(&body) {
+                Ok(config) => config,
+                Err(e) => {
+                    set_last_error(&format!("input config parse failed: {e}"));
+                    return StatusCode::InternalError;
+                }
+            };
+            if world.get_resource::<InputResource>().is_none() {
+                world.insert_resource(InputResource::new());
+            }
+            let input = world.resource_mut::<InputResource>();
+            match config.build(&mut input.interner) {
+                Ok((map_set, _acc, _cap)) => {
+                    input.merge_maps(map_set);
+                }
+                Err(e) => {
+                    set_last_error(&format!("input config build failed: {e}"));
+                    return StatusCode::InternalError;
                 }
             }
         }

@@ -12,8 +12,8 @@
 // `Entity` is set by the scene loader when this component is
 // instantiated against a real entity. Scripts that construct a
 // `Terrain` standalone (rare; for tests or editor scratch work)
-// will see the sampling queries short-circuit to the OOB sentinel
-// because `Entity.Inner` is the dangling default.
+// get an InvalidEntityException from sampling and editor APIs
+// instead of silently querying a dangling entity.
 #nullable enable
 using System;
 using System.Numerics;
@@ -55,8 +55,7 @@ public sealed class Terrain
     /// The ECS entity this Terrain component is attached to. Set by
     /// the scene loader when the component is materialised against
     /// a real entity. A standalone-constructed Terrain (rare) has
-    /// the dangling default and all sampling queries return the
-    /// OOB sentinel.
+    /// the dangling default and sampling queries throw before FFI.
     /// </summary>
     public EntityRef Entity { get; internal set; }
 
@@ -69,7 +68,16 @@ public sealed class Terrain
     public TerrainData? TerrainData
     {
         get => _terrainData;
-        set => _terrainData = value;
+        set
+        {
+            if (value is not null)
+            {
+                value.Validate();
+                if (_collisionResolution > 0 && _collisionResolution > value.HeightmapResolution)
+                    throw new ArgumentOutOfRangeException(nameof(value), "CollisionResolution must not exceed the terrain heightmap resolution.");
+            }
+            _terrainData = value;
+        }
     }
 
     /// <summary>Cached from the loaded <see cref="TerrainData"/>.</summary>
@@ -100,7 +108,12 @@ public sealed class Terrain
     public int ClipmapLevels
     {
         get => _clipmapLevels;
-        set => _clipmapLevels = Math.Clamp(value, 1, 16);
+        set
+        {
+            if (value < 1 || value > 16)
+                throw new ArgumentOutOfRangeException(nameof(value), value, "ClipmapLevels must be in [1, 16].");
+            _clipmapLevels = value;
+        }
     }
 
     /// <summary>
@@ -110,7 +123,12 @@ public sealed class Terrain
     public int ClipmapBaseResolution
     {
         get => _clipmapBaseResolution;
-        set => _clipmapBaseResolution = Math.Max(1, value);
+        set
+        {
+            if (value < 1)
+                throw new ArgumentOutOfRangeException(nameof(value), value, "ClipmapBaseResolution must be positive.");
+            _clipmapBaseResolution = value;
+        }
     }
 
     /// <summary>
@@ -130,22 +148,18 @@ public sealed class Terrain
     ///     <c>[8, HeightmapResolution]</c>.</description></item>
     /// </list>
     ///
-    /// Out-of-envelope values are clamped silently (mirroring
-    /// <see cref="ClipmapBaseResolution"/>) so a misconfigured script
-    /// never panics the engine:
-    /// <list type="bullet">
-    ///   <item><description>negative -> <c>0</c> (auto)</description></item>
-    ///   <item><description><c>1..7</c> -> <c>8</c> (floor)</description></item>
-    ///   <item><description>non-power-of-2 -> next-lower power of 2
-    ///     in the envelope</description></item>
-    ///   <item><description>over <see cref="HeightmapResolution"/>
-    ///     (when known) -> <see cref="HeightmapResolution"/></description></item>
-    /// </list>
+    /// Out-of-envelope values throw at the API boundary so a
+    /// misconfigured script cannot silently build a different
+    /// collider resolution than requested.
     /// </summary>
     public int CollisionResolution
     {
         get => _collisionResolution;
-        set => _collisionResolution = ClampCollisionResolution(value);
+        set
+        {
+            ValidateCollisionResolution(value);
+            _collisionResolution = value;
+        }
     }
 
     /// <summary>
@@ -163,7 +177,7 @@ public sealed class Terrain
     /// populate the mirror; scripts that mutate this field at runtime
     /// would diverge from the underlying asset.
     ///
-    /// Values written through the internal setter are clamped to
+    /// Values written through the internal setter must be in
     /// <c>[0.0, 10.0]</c>; Rapier accepts arbitrary non-negative
     /// floats but a value above ~10.0 effectively pins the collider
     /// and almost certainly indicates an authoring mistake.
@@ -171,7 +185,12 @@ public sealed class Terrain
     public float Friction
     {
         get => _friction;
-        internal set => _friction = Math.Clamp(value, 0.0f, 10.0f);
+        internal set
+        {
+            if (!float.IsFinite(value) || value < 0.0f || value > 10.0f)
+                throw new ArgumentOutOfRangeException(nameof(value), value, "Friction must be finite and in [0, 10].");
+            _friction = value;
+        }
     }
 
     /// <summary>
@@ -182,12 +201,12 @@ public sealed class Terrain
     ///
     /// <remarks>
     /// READ-ONLY from C# scripts; see <see cref="Friction"/> for the
-    /// rationale. Values are clamped to <c>[0.0, 1.0]</c>.
+    /// rationale. Values must be in <c>[0.0, 1.0]</c>.
     /// </remarks>
     public float Restitution
     {
         get => _restitution;
-        internal set => _restitution = Math.Clamp(value, 0.0f, 1.0f);
+        internal set => _restitution = RuntimeReferenceGuards.RequireUnitInterval(value, nameof(value));
     }
 
     /// <summary>
@@ -227,39 +246,22 @@ public sealed class Terrain
         internal set => _collisionGroupFilter = value;
     }
 
-    private int ClampCollisionResolution(int requested)
+    private void ValidateCollisionResolution(int requested)
     {
-        if (requested <= 0)
-        {
-            // Negative or zero -> "auto" sentinel. The Rust side
-            // resolves this to `HeightmapResolution / 2`.
-            return 0;
-        }
-        // Floor to the spec's minimum useful collider resolution.
+        if (requested == 0)
+            return;
+        if (requested < 0)
+            throw new ArgumentOutOfRangeException(nameof(requested), requested, "CollisionResolution must be 0 or a positive power of two.");
+
         const int Min = 8;
         if (requested < Min)
-        {
-            return Min;
-        }
-        // Round DOWN to the nearest power of 2. A non-power-of-2
-        // value would still build a heightfield on the Rust side,
-        // but the spec is explicit about the power-of-2 envelope so
-        // we normalise here at the API boundary.
-        int pow2 = 1;
-        while (pow2 * 2 <= requested)
-        {
-            pow2 *= 2;
-        }
-        // Cap at the heightmap resolution (when known) so the
-        // collider never oversamples the source data. We only have
-        // the cached value once `TerrainData` is loaded; before
-        // then, defer the clamp to the Rust side.
+            throw new ArgumentOutOfRangeException(nameof(requested), requested, $"CollisionResolution must be 0 or at least {Min}.");
+        if ((requested & (requested - 1)) != 0)
+            throw new ArgumentException("CollisionResolution must be a power of two.", nameof(requested));
+
         int heightmapRes = HeightmapResolution;
-        if (heightmapRes > 0 && pow2 > heightmapRes)
-        {
-            return heightmapRes;
-        }
-        return pow2;
+        if (heightmapRes > 0 && requested > heightmapRes)
+            throw new ArgumentOutOfRangeException(nameof(requested), requested, "CollisionResolution must not exceed HeightmapResolution.");
     }
 
     /// <summary>
@@ -270,7 +272,12 @@ public sealed class Terrain
     public StreamingConfig StreamingConfig
     {
         get => _streamingConfig;
-        set => _streamingConfig = value ?? StreamingConfig.Default;
+        set
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            value.Validate();
+            _streamingConfig = value;
+        }
     }
 
     /// <summary>
@@ -283,9 +290,11 @@ public sealed class Terrain
     /// </exception>
     public TerrainData GetTerrainDataOrThrow()
     {
-        return _terrainData
+        TerrainData data = _terrainData
             ?? throw new InvalidOperationException(
                 "Terrain.TerrainData has not been assigned");
+        data.Validate();
+        return data;
     }
 
     // --- Queries (FFI-backed) -------------------------------------------
@@ -293,74 +302,165 @@ public sealed class Terrain
     /// <summary>
     /// Sample the terrain height at a world-space XZ position
     /// (the Y component is ignored). Returns the bilinear-interpolated
-    /// height in metres, or <see cref="float.MinValue"/> if the
-    /// position is outside the terrain bounds, on a hole vertex, or
-    /// on a tile that has not been streamed in yet (matches the
-    /// Rapier heightfield sentinel).
+    /// height in metres.
+    ///
+    /// Throws when the position is outside terrain bounds, on a hole
+    /// vertex, or on a tile that has not been streamed in yet. Use
+    /// <see cref="TrySampleHeight"/> for the non-throwing probe.
     /// </summary>
     public float SampleHeight(Vector3 worldPosition)
     {
-        return NativeMethods.acacia_terrain_sample_height(
-            Entity.Inner, worldPosition.X, worldPosition.Z);
+        if (!TrySampleHeight(worldPosition, out float height))
+            throw new InvalidOperationException("Terrain.SampleHeight failed: no terrain height at the requested position.");
+        return height;
+    }
+
+    /// <summary>
+    /// Try to sample the terrain height at a world-space XZ position.
+    /// Returns <c>false</c> for out-of-bounds positions, hole vertices,
+    /// or not-yet-streamed tiles.
+    /// </summary>
+    public bool TrySampleHeight(Vector3 worldPosition, out float height)
+    {
+        ValidateQueryPosition(worldPosition);
+        EnsureAttached();
+        TerrainData data = GetTerrainDataOrThrow();
+        height = 0.0f;
+        float sampled = 0.0f;
+        StatusCode status;
+        unsafe
+        {
+            status = NativeMethods.acacia_terrain_try_sample_height(
+                Entity.Inner, worldPosition.X, worldPosition.Z, (nint)(&sampled));
+        }
+        if (status == StatusCode.Ok)
+        {
+            height = RequireTerrainHeight(sampled, data, nameof(TrySampleHeight));
+            return true;
+        }
+        if (status == StatusCode.InvalidArgument)
+            return false;
+        throw new InvalidOperationException(NativeErrors.Describe("Terrain.TrySampleHeight failed", status));
     }
 
     /// <summary>
     /// Sample the terrain surface normal at a world-space XZ
-    /// position. Returns the interpolated normal vector
-    /// (<see cref="Vector3.UnitY"/> on holes or out-of-bounds).
+    /// position. Use <see cref="TrySampleNormal"/> for the
+    /// non-throwing probe.
     /// </summary>
-    public unsafe Vector3 SampleNormal(Vector3 worldPosition)
+    public Vector3 SampleNormal(Vector3 worldPosition)
     {
+        if (!TrySampleNormal(worldPosition, out Vector3 normal))
+            throw new InvalidOperationException("Terrain.SampleNormal failed: no terrain height at the requested position.");
+        return normal;
+    }
+
+    /// <summary>
+    /// Try to sample the terrain surface normal at a world-space XZ
+    /// position. Returns <c>false</c> when there is no terrain height
+    /// at that position.
+    /// </summary>
+    public bool TrySampleNormal(Vector3 worldPosition, out Vector3 normal)
+    {
+        if (!TrySampleHeight(worldPosition, out _))
+        {
+            normal = default;
+            return false;
+        }
         float nx = 0.0f, ny = 1.0f, nz = 0.0f;
-        NativeMethods.acacia_terrain_sample_normal(
-            Entity.Inner, worldPosition.X, worldPosition.Z,
-            (nint)(&nx), (nint)(&ny), (nint)(&nz));
-        return new Vector3(nx, ny, nz);
+        StatusCode status;
+        unsafe
+        {
+            status = NativeMethods.acacia_terrain_sample_normal(
+                Entity.Inner, worldPosition.X, worldPosition.Z,
+                (nint)(&nx), (nint)(&ny), (nint)(&nz));
+        }
+        ThrowIfTerrainFailed(status, nameof(TrySampleNormal));
+        normal = new Vector3(nx, ny, nz);
+        RequireTerrainNormal(normal, nameof(TrySampleNormal));
+        return true;
     }
 
     /// <summary>
     /// Sample splatmap weights at a world-space XZ position.
     /// Returns an array of per-layer weights in `[0, 1]` with length
     /// equal to <see cref="LayerCount"/>. Returns an empty array
-    /// when the terrain has no layers, when the entity is dead, or
-    /// when the underlying data has not loaded.
+    /// when the terrain has no layers. Use <see cref="TrySampleSplat"/>
+    /// for the non-throwing probe.
     /// </summary>
-    public unsafe float[] SampleSplat(Vector3 worldPosition)
+    public float[] SampleSplat(Vector3 worldPosition)
     {
-        // Probe to learn how many layers actually exist on the
-        // running terrain entity — the cached LayerCount may be
-        // stale during streaming, and querying the FFI is the
-        // authoritative source.
-        int count = NativeMethods.acacia_terrain_sample_splat(
-            Entity.Inner, worldPosition.X, worldPosition.Z, 0, 0);
-        if (count <= 0)
-        {
-            return Array.Empty<float>();
-        }
-        var weights = new float[count];
-        fixed (float* ptr = weights)
-        {
-            int written = NativeMethods.acacia_terrain_sample_splat(
-                Entity.Inner, worldPosition.X, worldPosition.Z,
-                (nint)ptr, count);
-            if (written < 0)
-            {
-                return Array.Empty<float>();
-            }
-        }
+        if (!TrySampleSplat(worldPosition, out float[] weights))
+            throw new InvalidOperationException("Terrain.SampleSplat failed: no terrain height at the requested position.");
         return weights;
     }
 
     /// <summary>
+    /// Try to sample splatmap weights at a world-space XZ position.
+    /// Returns <c>false</c> when there is no terrain height at that
+    /// position.
+    /// </summary>
+    public bool TrySampleSplat(Vector3 worldPosition, out float[] weights)
+    {
+        if (!TrySampleHeight(worldPosition, out _))
+        {
+            weights = Array.Empty<float>();
+            return false;
+        }
+        // Probe to learn how many layers actually exist on the
+        // running terrain entity — the cached LayerCount may be
+        // stale during streaming, and querying the FFI is the
+        // authoritative source.
+        int count;
+        unsafe
+        {
+            count = NativeMethods.acacia_terrain_sample_splat(
+                Entity.Inner, worldPosition.X, worldPosition.Z, 0, 0);
+        }
+        if (count < 0)
+            throw new InvalidOperationException("Terrain.TrySampleSplat failed.");
+        if (count > MaxLayers)
+            throw new InvalidOperationException($"Terrain.TrySampleSplat returned {count} weights, exceeds maximum of {MaxLayers}.");
+        if (count == 0)
+        {
+            weights = Array.Empty<float>();
+            return true;
+        }
+        weights = new float[count];
+        unsafe
+        {
+            fixed (float* ptr = weights)
+            {
+                int written = NativeMethods.acacia_terrain_sample_splat(
+                    Entity.Inner, worldPosition.X, worldPosition.Z,
+                    (nint)ptr, count);
+                if (written < 0)
+                    throw new InvalidOperationException("Terrain.TrySampleSplat failed.");
+                if (written != count)
+                    throw new InvalidOperationException($"Terrain.TrySampleSplat wrote {written} weights, expected {count}.");
+            }
+        }
+        ValidateSplatWeights(weights);
+        return true;
+    }
+
+    /// <summary>
     /// Check whether a world-space XZ position falls on a terrain
-    /// hole. Returns <c>false</c> for OOB / dead entity / unloaded
-    /// data — use <see cref="SampleHeight"/> returning
-    /// <see cref="float.MinValue"/> to detect the OOB case.
+    /// hole. Returns <c>false</c> for solid terrain and throws for
+    /// native error states.
     /// </summary>
     public bool IsHole(Vector3 worldPosition)
     {
-        return NativeMethods.acacia_terrain_is_hole(
-            Entity.Inner, worldPosition.X, worldPosition.Z) == 1;
+        ValidateQueryPosition(worldPosition);
+        EnsureAttached();
+        int result = NativeMethods.acacia_terrain_is_hole(
+            Entity.Inner, worldPosition.X, worldPosition.Z);
+        return result switch
+        {
+            0 => false,
+            1 => true,
+            _ => throw new InvalidOperationException("Terrain.IsHole failed."),
+        };
     }
 
     /// <summary>
@@ -375,6 +475,12 @@ public sealed class Terrain
         out Vector3 hitPoint,
         out Vector3 hitNormal)
     {
+        RuntimeReferenceGuards.RequireFinite(origin, nameof(origin));
+        RuntimeReferenceGuards.RequireNonZero(direction, nameof(direction));
+        RuntimeReferenceGuards.RequirePositive(maxDistance, nameof(maxDistance));
+        EnsureAttached();
+        TerrainData data = GetTerrainDataOrThrow();
+
         float hx = 0.0f, hy = 0.0f, hz = 0.0f;
         float nx = 0.0f, ny = 1.0f, nz = 0.0f;
         float dist = 0.0f;
@@ -383,9 +489,7 @@ public sealed class Terrain
         // For a 256m tile at 1025 verts that's ~0.25m — fine for
         // character physics; AI / long-range queries may want a
         // larger value via a direct FFI call.
-        float stepSize = (TileWorldSize > 0.0f && HeightmapResolution > 1)
-            ? TileWorldSize / (float)(HeightmapResolution - 1)
-            : 0.5f;
+        float stepSize = data.TileWorldSize / (float)(data.HeightmapResolution - 1);
         int result = NativeMethods.acacia_terrain_raycast(
             Entity.Inner,
             origin.X, origin.Y, origin.Z,
@@ -394,8 +498,57 @@ public sealed class Terrain
             (nint)(&hx), (nint)(&hy), (nint)(&hz),
             (nint)(&nx), (nint)(&ny), (nint)(&nz),
             (nint)(&dist));
+        if (result == 0)
+        {
+            hitPoint = default;
+            hitNormal = default;
+            return false;
+        }
+        if (result != 1)
+            throw new InvalidOperationException("Terrain.Raycast failed.");
+
         hitPoint = new Vector3(hx, hy, hz);
         hitNormal = new Vector3(nx, ny, nz);
-        return result == 1;
+        RuntimeReferenceGuards.RequireFinite(hitPoint, nameof(hitPoint));
+        RequireTerrainNormal(hitNormal, nameof(hitNormal));
+        RequireTerrainHeight(hitPoint.Y, data, nameof(hitPoint));
+        RuntimeReferenceGuards.RequireNonNegative(dist, nameof(dist));
+        if (dist > maxDistance)
+            throw new InvalidOperationException("Terrain.Raycast returned a hit beyond maxDistance.");
+        return true;
+    }
+
+    internal void EnsureAttached() => EntityGuards.EnsureAlive(Entity.Inner);
+
+    private static void ValidateQueryPosition(Vector3 worldPosition) =>
+        RuntimeReferenceGuards.RequireFinite(worldPosition, nameof(worldPosition));
+
+    private static float RequireTerrainHeight(float height, TerrainData data, string name)
+    {
+        RuntimeReferenceGuards.RequireFinite(height, name);
+        if (height < data.MinHeight || height > data.MaxHeight)
+            throw new InvalidOperationException($"{name} returned height outside TerrainData height range.");
+        return height;
+    }
+
+    private static void RequireTerrainNormal(Vector3 normal, string name)
+    {
+        RuntimeReferenceGuards.RequireNonZero(normal, name);
+    }
+
+    private static void ValidateSplatWeights(float[] weights)
+    {
+        for (int i = 0; i < weights.Length; i++)
+        {
+            float weight = weights[i];
+            if (!float.IsFinite(weight) || weight < 0.0f || weight > 1.0f)
+                throw new InvalidOperationException($"Terrain.TrySampleSplat returned invalid weight at index {i}.");
+        }
+    }
+
+    private static void ThrowIfTerrainFailed(StatusCode status, string method)
+    {
+        if (status != StatusCode.Ok)
+            throw new InvalidOperationException($"Terrain.{method} failed: {status}.");
     }
 }

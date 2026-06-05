@@ -1,6 +1,8 @@
 using System.Numerics;
 using System.Runtime.CompilerServices;
 
+using Acacia.Engine;
+
 namespace Acacia.Engine.Collections;
 
 /// <summary>
@@ -14,11 +16,17 @@ namespace Acacia.Engine.Collections;
 public sealed class BvhTree<T> : IDisposable where T : unmanaged
 {
     private IntPtr _handle;
+    private readonly bool _ownsHandle;
 
-    private BvhTree(IntPtr handle)
+    private BvhTree(IntPtr handle, bool ownsHandle)
     {
+        if (handle == IntPtr.Zero)
+            throw new ArgumentException("Handle must not be zero.", nameof(handle));
         _handle = handle;
+        _ownsHandle = ownsHandle;
     }
+
+    internal static BvhTree<T> WrapBorrowed(IntPtr handle) => new(handle, ownsHandle: false);
 
     /// <summary>
     /// Build a BVH from a sequence of <c>(Bounds, Value)</c> pairs. Empty inputs produce an empty tree.
@@ -37,7 +45,7 @@ public sealed class BvhTree<T> : IDisposable where T : unmanaged
                     IntPtr.Zero, IntPtr.Zero, 0);
                 if (emptyHandle == IntPtr.Zero)
                     throw new InvalidOperationException("Failed to allocate native BvhTree.");
-                return new BvhTree<T>(emptyHandle);
+                return new BvhTree<T>(emptyHandle, ownsHandle: true);
             }
 
             Span<FfiAabb> aabbs = count <= 32 ? stackalloc FfiAabb[count] : new FfiAabb[count];
@@ -55,7 +63,7 @@ public sealed class BvhTree<T> : IDisposable where T : unmanaged
                     (IntPtr)pAabbs, (IntPtr)pValues, count);
                 if (handle == IntPtr.Zero)
                     throw new InvalidOperationException("Failed to allocate native BvhTree.");
-                return new BvhTree<T>(handle);
+                return new BvhTree<T>(handle, ownsHandle: true);
             }
         }
     }
@@ -122,6 +130,9 @@ public sealed class BvhTree<T> : IDisposable where T : unmanaged
     public int Raycast(Vector3 origin, Vector3 direction, float maxDistance, Span<RayHit<T>> results)
     {
         ThrowIfDisposed();
+        RuntimeReferenceGuards.RequireFinite(origin, nameof(origin));
+        RuntimeReferenceGuards.RequireNonZero(direction, nameof(direction));
+        maxDistance = RuntimeReferenceGuards.RequirePositive(maxDistance, nameof(maxDistance));
         if (results.IsEmpty) return 0;
 
         unsafe
@@ -170,7 +181,8 @@ public sealed class BvhTree<T> : IDisposable where T : unmanaged
     {
         if (_handle != IntPtr.Zero)
         {
-            NativeMethods.acacia_collections_bvh_tree_dispose(_handle);
+            if (_ownsHandle)
+                NativeMethods.acacia_collections_bvh_tree_dispose(_handle);
             _handle = IntPtr.Zero;
         }
         GC.SuppressFinalize(this);
@@ -180,7 +192,8 @@ public sealed class BvhTree<T> : IDisposable where T : unmanaged
     {
         if (_handle != IntPtr.Zero)
         {
-            NativeMethods.acacia_collections_bvh_tree_dispose(_handle);
+            if (_ownsHandle)
+                NativeMethods.acacia_collections_bvh_tree_dispose(_handle);
             _handle = IntPtr.Zero;
         }
     }

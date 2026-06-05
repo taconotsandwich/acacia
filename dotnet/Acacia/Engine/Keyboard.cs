@@ -11,7 +11,7 @@ public static class Keyboard
 /// <summary>A keyboard device handle.</summary>
 public readonly struct KeyboardDevice
 {
-    public bool IsAvailable => NativeMethods.acacia_input_has_keyboard() != 0;
+    public bool IsAvailable => ReadNativeBool(NativeMethods.acacia_input_has_keyboard(), nameof(IsAvailable));
 
     public bool StartedThisFrame(Key key) => ReadKey(key, NativeMethods.acacia_input_keyboard_is_down);
 
@@ -23,7 +23,17 @@ public readonly struct KeyboardDevice
     {
         byte[] bytes = Encoding.UTF8.GetBytes(InputControlPath.Keyboard(key));
         fixed (byte* ptr = bytes)
-            return query((IntPtr)ptr, bytes.Length) != 0;
+        {
+            byte value = query((IntPtr)ptr, bytes.Length);
+            InputGuards.RequireBoolByte(value, nameof(value));
+            return value != 0;
+        }
+    }
+
+    private static bool ReadNativeBool(byte value, string name)
+    {
+        InputGuards.RequireBoolByte(value, name);
+        return value != 0;
     }
 }
 

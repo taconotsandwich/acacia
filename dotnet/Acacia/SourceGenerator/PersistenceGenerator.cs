@@ -371,7 +371,6 @@ namespace Acacia.SourceGenerator
                 foreach (FieldModel field in model.Fields)
                 {
                     sb.AppendLine($"                case \"{field.Name}\":");
-                    sb.AppendLine($"                case \"{field.StorageName}\":");
                     sb.AppendLine($"                    target.{field.Name} = defaults.{field.Name};");
                     sb.AppendLine("                    return;");
                 }

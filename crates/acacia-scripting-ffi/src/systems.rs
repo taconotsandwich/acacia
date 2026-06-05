@@ -217,7 +217,7 @@ pub fn dispatch_late_update(world: &mut World, delta_time: f32) {
 }
 
 // ---------------------------------------------------------------------------
-// Composed dispatch functions (backward-compatible public API)
+// Composed dispatch entry points
 // ---------------------------------------------------------------------------
 
 /// Run the script update dispatch with exclusive World access.

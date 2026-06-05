@@ -1,6 +1,7 @@
 use acacia_ecs::World;
 use acacia_physics::queries::{PhysicsQueryFilter, QueryShape, QueryTriggerMode};
 use acacia_physics::{PhysicsConfig, PhysicsHit, PhysicsWorld};
+use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::{FfiBool, FfiEntity, FfiQuat, FfiVec3, StatusCode};
 use glam::{Quat, Vec3};
@@ -27,28 +28,92 @@ pub struct FfiRaycastHit {
     pub entity: u64,
 }
 
-fn trigger_mode_from_ffi(value: u8) -> QueryTriggerMode {
+fn invalid_query<T>(message: &str) -> Result<T, StatusCode> {
+    set_last_error(message);
+    Err(StatusCode::InvalidArgument)
+}
+
+fn vec3_from_ffi_checked(value: FfiVec3, name: &str) -> Result<Vec3, StatusCode> {
+    if !value.x.is_finite() || !value.y.is_finite() || !value.z.is_finite() {
+        return invalid_query(&format!("{name} must contain only finite values"));
+    }
+    Ok(Vec3::new(value.x, value.y, value.z))
+}
+
+fn nonzero_vec3_from_ffi_checked(value: FfiVec3, name: &str) -> Result<Vec3, StatusCode> {
+    let value = vec3_from_ffi_checked(value, name)?;
+    let length_squared = value.length_squared();
+    if !length_squared.is_finite() || length_squared <= 0.0 {
+        return invalid_query(&format!("{name} must not be the zero vector"));
+    }
+    Ok(value)
+}
+
+fn quat_from_ffi_checked(value: FfiQuat, name: &str) -> Result<Quat, StatusCode> {
+    if !value.x.is_finite() || !value.y.is_finite() || !value.z.is_finite() || !value.w.is_finite()
+    {
+        return invalid_query(&format!("{name} must contain only finite values"));
+    }
+    let length_squared =
+        value.x * value.x + value.y * value.y + value.z * value.z + value.w * value.w;
+    if !length_squared.is_finite() || length_squared <= 0.0 {
+        return invalid_query(&format!("{name} must not be the zero quaternion"));
+    }
+    Ok(Quat::from_xyzw(value.x, value.y, value.z, value.w))
+}
+
+fn require_positive(value: f32, name: &str) -> Result<f32, StatusCode> {
+    if !value.is_finite() || value <= 0.0 {
+        return invalid_query(&format!("{name} must be finite and greater than zero"));
+    }
+    Ok(value)
+}
+
+fn require_non_negative(value: f32, name: &str) -> Result<f32, StatusCode> {
+    if !value.is_finite() || value < 0.0 {
+        return invalid_query(&format!("{name} must be finite and non-negative"));
+    }
+    Ok(value)
+}
+
+fn require_positive_vec3(value: FfiVec3, name: &str) -> Result<Vec3, StatusCode> {
+    let value = vec3_from_ffi_checked(value, name)?;
+    if value.x <= 0.0 || value.y <= 0.0 || value.z <= 0.0 {
+        return invalid_query(&format!("{name} components must be greater than zero"));
+    }
+    Ok(value)
+}
+
+fn trigger_mode_from_ffi(value: u8) -> Result<QueryTriggerMode, StatusCode> {
     match value {
-        1 => QueryTriggerMode::Ignore,
-        2 => QueryTriggerMode::Collide,
-        3 => QueryTriggerMode::Only,
-        _ => QueryTriggerMode::UseGlobal,
+        0 => Ok(QueryTriggerMode::UseGlobal),
+        1 => Ok(QueryTriggerMode::Ignore),
+        2 => Ok(QueryTriggerMode::Collide),
+        3 => Ok(QueryTriggerMode::Only),
+        _ => invalid_query("invalid QueryTriggerMode"),
     }
 }
 
-fn physics_query_filter(world: &World, query: FfiPhysicsQuery) -> PhysicsQueryFilter {
+fn validate_query(query: FfiPhysicsQuery) -> Result<(), StatusCode> {
+    trigger_mode_from_ffi(query.trigger_mode).map(|_| ())
+}
+
+fn physics_query_filter(
+    world: &World,
+    query: FfiPhysicsQuery,
+) -> Result<PhysicsQueryFilter, StatusCode> {
     let queries_hit_triggers = world
         .get_resource::<PhysicsConfig>()
         .map(|config| config.queries_hit_triggers)
         .unwrap_or(true);
 
-    PhysicsQueryFilter {
+    Ok(PhysicsQueryFilter {
         layer_mask: query.layer_mask,
-        trigger_mode: trigger_mode_from_ffi(query.trigger_mode),
+        trigger_mode: trigger_mode_from_ffi(query.trigger_mode)?,
         hit_backfaces: query.hit_backfaces != 0,
         ignore_entity: (query.has_ignore != 0).then(|| FfiEntity(query.ignore_entity).into()),
     }
-    .resolve_global_triggers(queries_hit_triggers)
+    .resolve_global_triggers(queries_hit_triggers))
 }
 
 fn write_hit(out_hit: *mut FfiRaycastHit, hit: PhysicsHit) {
@@ -132,9 +197,13 @@ pub unsafe extern "C" fn acacia_physics_get_gravity(out_gravity: *mut FfiVec3) -
 /// Set the current physics gravity vector.
 #[no_mangle]
 pub extern "C" fn acacia_physics_set_gravity(gravity: FfiVec3) -> StatusCode {
+    let gravity = match vec3_from_ffi_checked(gravity, "gravity") {
+        Ok(value) => value,
+        Err(status) => return status,
+    };
     match with_world_mut(|world| {
         if let Some(config) = world.get_resource_mut::<PhysicsConfig>() {
-            config.gravity = gravity.into();
+            config.gravity = gravity;
             StatusCode::Ok
         } else {
             StatusCode::InternalError
@@ -165,14 +234,30 @@ pub unsafe extern "C" fn acacia_physics_raycast(
         return FfiBool::FALSE;
     }
 
+    let origin = match vec3_from_ffi_checked(origin, "ray origin") {
+        Ok(value) => value,
+        Err(_) => return FfiBool::FALSE,
+    };
+    let direction = match nonzero_vec3_from_ffi_checked(direction, "ray direction") {
+        Ok(value) => value,
+        Err(_) => return FfiBool::FALSE,
+    };
+    let max_dist = match require_non_negative(max_dist, "max distance") {
+        Ok(value) => value,
+        Err(_) => return FfiBool::FALSE,
+    };
+    if validate_query(query).is_err() {
+        return FfiBool::FALSE;
+    }
+
     let result = with_world(|world| {
-        let query = physics_query_filter(world, query);
-        world.get_resource::<PhysicsWorld>()?.raycast_query(
-            origin.into(),
-            direction.into(),
-            max_dist,
-            query,
-        )
+        let query = match physics_query_filter(world, query) {
+            Ok(value) => value,
+            Err(_) => return None,
+        };
+        world
+            .get_resource::<PhysicsWorld>()?
+            .raycast_query(origin, direction, max_dist, query)
     });
 
     if let Some(Some(hit)) = result {
@@ -201,15 +286,34 @@ pub unsafe extern "C" fn acacia_physics_raycast_all(
     out_buf: *mut FfiRaycastHit,
     buf_len: i32,
 ) -> i32 {
+    let origin = match vec3_from_ffi_checked(origin, "ray origin") {
+        Ok(value) => value,
+        Err(_) => return 0,
+    };
+    let direction = match nonzero_vec3_from_ffi_checked(direction, "ray direction") {
+        Ok(value) => value,
+        Err(_) => return 0,
+    };
+    let max_dist = match require_non_negative(max_dist, "max distance") {
+        Ok(value) => value,
+        Err(_) => return 0,
+    };
+    if validate_query(query).is_err() {
+        return 0;
+    }
+
     if out_buf.is_null() || buf_len <= 0 {
         return 0;
     }
 
     let hits = with_world(|world| {
-        let query = physics_query_filter(world, query);
+        let query = match physics_query_filter(world, query) {
+            Ok(value) => value,
+            Err(_) => return None,
+        };
         world
             .get_resource::<PhysicsWorld>()
-            .map(|pw| pw.raycast_all_query(origin.into(), direction.into(), max_dist, query))
+            .map(|pw| pw.raycast_all_query(origin, direction, max_dist, query))
     });
 
     match hits {
@@ -235,15 +339,30 @@ pub unsafe extern "C" fn acacia_physics_overlap_sphere(
     out_buf: *mut FfiEntity,
     buf_len: i32,
 ) -> i32 {
+    let center = match vec3_from_ffi_checked(center, "sphere center") {
+        Ok(value) => value,
+        Err(_) => return 0,
+    };
+    let radius = match require_positive(radius, "sphere radius") {
+        Ok(value) => value,
+        Err(_) => return 0,
+    };
+    if validate_query(query).is_err() {
+        return 0;
+    }
+
     if out_buf.is_null() || buf_len <= 0 {
         return 0;
     }
 
     let hits = with_world(|world| {
-        let query = physics_query_filter(world, query);
+        let query = match physics_query_filter(world, query) {
+            Ok(value) => value,
+            Err(_) => return None,
+        };
         world
             .get_resource::<PhysicsWorld>()
-            .map(|pw| pw.overlap_sphere_query(center.into(), radius, query))
+            .map(|pw| pw.overlap_sphere_query(center, radius, query))
     });
 
     match hits {
@@ -273,14 +392,37 @@ pub unsafe extern "C" fn acacia_physics_spherecast(
         return FfiBool::FALSE;
     }
 
+    let origin = match vec3_from_ffi_checked(origin, "spherecast origin") {
+        Ok(value) => value,
+        Err(_) => return FfiBool::FALSE,
+    };
+    let radius = match require_positive(radius, "spherecast radius") {
+        Ok(value) => value,
+        Err(_) => return FfiBool::FALSE,
+    };
+    let direction = match nonzero_vec3_from_ffi_checked(direction, "spherecast direction") {
+        Ok(value) => value,
+        Err(_) => return FfiBool::FALSE,
+    };
+    let max_dist = match require_non_negative(max_dist, "max distance") {
+        Ok(value) => value,
+        Err(_) => return FfiBool::FALSE,
+    };
+    if validate_query(query).is_err() {
+        return FfiBool::FALSE;
+    }
+
     let shape = QueryShape::Sphere { radius };
     let result = with_world(|world| {
-        let query = physics_query_filter(world, query);
+        let query = match physics_query_filter(world, query) {
+            Ok(value) => value,
+            Err(_) => return None,
+        };
         world.get_resource::<PhysicsWorld>()?.shapecast_query(
             &shape,
-            origin.into(),
+            origin,
             Quat::IDENTITY,
-            direction.into(),
+            direction,
             max_dist,
             query,
         )
@@ -316,19 +458,39 @@ pub unsafe extern "C" fn acacia_physics_boxcast(
         return FfiBool::FALSE;
     }
 
-    let shape = QueryShape::Box {
-        half_extents: half_extents.into(),
+    let center = match vec3_from_ffi_checked(center, "boxcast center") {
+        Ok(value) => value,
+        Err(_) => return FfiBool::FALSE,
     };
+    let half_extents = match require_positive_vec3(half_extents, "boxcast half extents") {
+        Ok(value) => value,
+        Err(_) => return FfiBool::FALSE,
+    };
+    let rotation = match quat_from_ffi_checked(rotation, "boxcast rotation") {
+        Ok(value) => value,
+        Err(_) => return FfiBool::FALSE,
+    };
+    let direction = match nonzero_vec3_from_ffi_checked(direction, "boxcast direction") {
+        Ok(value) => value,
+        Err(_) => return FfiBool::FALSE,
+    };
+    let max_dist = match require_non_negative(max_dist, "max distance") {
+        Ok(value) => value,
+        Err(_) => return FfiBool::FALSE,
+    };
+    if validate_query(query).is_err() {
+        return FfiBool::FALSE;
+    }
+
+    let shape = QueryShape::Box { half_extents };
     let result = with_world(|world| {
-        let query = physics_query_filter(world, query);
-        world.get_resource::<PhysicsWorld>()?.shapecast_query(
-            &shape,
-            center.into(),
-            rotation.into(),
-            direction.into(),
-            max_dist,
-            query,
-        )
+        let query = match physics_query_filter(world, query) {
+            Ok(value) => value,
+            Err(_) => return None,
+        };
+        world
+            .get_resource::<PhysicsWorld>()?
+            .shapecast_query(&shape, center, rotation, direction, max_dist, query)
     });
 
     if let Some(Some(hit)) = result {
@@ -361,21 +523,40 @@ pub unsafe extern "C" fn acacia_physics_capsulecast(
         return FfiBool::FALSE;
     }
 
+    if vec3_from_ffi_checked(point_a, "capsule point A").is_err()
+        || vec3_from_ffi_checked(point_b, "capsule point B").is_err()
+    {
+        return FfiBool::FALSE;
+    }
+    let radius = match require_positive(radius, "capsule radius") {
+        Ok(value) => value,
+        Err(_) => return FfiBool::FALSE,
+    };
+    let direction = match nonzero_vec3_from_ffi_checked(direction, "capsulecast direction") {
+        Ok(value) => value,
+        Err(_) => return FfiBool::FALSE,
+    };
+    let max_dist = match require_non_negative(max_dist, "max distance") {
+        Ok(value) => value,
+        Err(_) => return FfiBool::FALSE,
+    };
+    if validate_query(query).is_err() {
+        return FfiBool::FALSE;
+    }
+
     let (center, half_height, rotation) = capsule_pose(point_a, point_b);
     let shape = QueryShape::Capsule {
         half_height,
         radius,
     };
     let result = with_world(|world| {
-        let query = physics_query_filter(world, query);
-        world.get_resource::<PhysicsWorld>()?.shapecast_query(
-            &shape,
-            center,
-            rotation,
-            direction.into(),
-            max_dist,
-            query,
-        )
+        let query = match physics_query_filter(world, query) {
+            Ok(value) => value,
+            Err(_) => return None,
+        };
+        world
+            .get_resource::<PhysicsWorld>()?
+            .shapecast_query(&shape, center, rotation, direction, max_dist, query)
     });
 
     if let Some(Some(hit)) = result {
@@ -404,15 +585,34 @@ pub unsafe extern "C" fn acacia_physics_overlap_box(
     out_buf: *mut FfiEntity,
     buf_len: i32,
 ) -> i32 {
+    let center = match vec3_from_ffi_checked(center, "box center") {
+        Ok(value) => value,
+        Err(_) => return 0,
+    };
+    let half_extents = match require_positive_vec3(half_extents, "box half extents") {
+        Ok(value) => value,
+        Err(_) => return 0,
+    };
+    let rotation = match quat_from_ffi_checked(rotation, "box rotation") {
+        Ok(value) => value,
+        Err(_) => return 0,
+    };
+    if validate_query(query).is_err() {
+        return 0;
+    }
+
     if out_buf.is_null() || buf_len <= 0 {
         return 0;
     }
 
     let hits = with_world(|world| {
-        let query = physics_query_filter(world, query);
-        world.get_resource::<PhysicsWorld>().map(|pw| {
-            pw.overlap_box_query(center.into(), half_extents.into(), rotation.into(), query)
-        })
+        let query = match physics_query_filter(world, query) {
+            Ok(value) => value,
+            Err(_) => return None,
+        };
+        world
+            .get_resource::<PhysicsWorld>()
+            .map(|pw| pw.overlap_box_query(center, half_extents, rotation, query))
     });
 
     match hits {
@@ -440,13 +640,29 @@ pub unsafe extern "C" fn acacia_physics_overlap_capsule(
     out_buf: *mut FfiEntity,
     buf_len: i32,
 ) -> i32 {
+    if vec3_from_ffi_checked(point_a, "capsule point A").is_err()
+        || vec3_from_ffi_checked(point_b, "capsule point B").is_err()
+    {
+        return 0;
+    }
+    let radius = match require_positive(radius, "capsule radius") {
+        Ok(value) => value,
+        Err(_) => return 0,
+    };
+    if validate_query(query).is_err() {
+        return 0;
+    }
+
     if out_buf.is_null() || buf_len <= 0 {
         return 0;
     }
 
     let (center, half_height, rotation) = capsule_pose(point_a, point_b);
     let hits = with_world(|world| {
-        let query = physics_query_filter(world, query);
+        let query = match physics_query_filter(world, query) {
+            Ok(value) => value,
+            Err(_) => return None,
+        };
         world
             .get_resource::<PhysicsWorld>()
             .map(|pw| pw.overlap_capsule_query(center, half_height, radius, rotation, query))
@@ -493,6 +709,18 @@ mod tests {
         }
     }
 
+    fn last_error() -> String {
+        let mut buf = vec![0u8; 256];
+        let len = unsafe {
+            acacia_scripting_core::error_buffer::acacia_get_last_error(
+                buf.as_mut_ptr(),
+                buf.len() as i32,
+            )
+        };
+        assert!(len > 0);
+        String::from_utf8(buf[..len as usize - 1].to_vec()).unwrap()
+    }
+
     #[test]
     fn raycast_without_physics_world_returns_false() {
         let mut hit = FfiRaycastHit {
@@ -512,6 +740,50 @@ mod tests {
             acacia_physics_raycast(origin(), direction(), 100.0, query(), std::ptr::null_mut())
         };
         assert_eq!(result, FfiBool::FALSE);
+    }
+
+    #[test]
+    fn invalid_query_values_set_last_error_and_return_empty() {
+        let mut hit = FfiRaycastHit {
+            point: origin(),
+            normal: origin(),
+            distance: 0.0,
+            entity: 0,
+        };
+
+        acacia_scripting_core::error_buffer::acacia_clear_error();
+        let mut invalid_query = query();
+        invalid_query.trigger_mode = 255;
+        let result = unsafe {
+            acacia_physics_raycast(origin(), direction(), 100.0, invalid_query, &mut hit)
+        };
+        assert_eq!(result, FfiBool::FALSE);
+        assert!(last_error().contains("invalid QueryTriggerMode"));
+
+        acacia_scripting_core::error_buffer::acacia_clear_error();
+        let result = unsafe {
+            acacia_physics_spherecast(origin(), 0.0, direction(), 100.0, query(), &mut hit)
+        };
+        assert_eq!(result, FfiBool::FALSE);
+        assert!(last_error().contains("spherecast radius"));
+
+        acacia_scripting_core::error_buffer::acacia_clear_error();
+        let count = unsafe {
+            acacia_physics_overlap_box(
+                origin(),
+                FfiVec3 {
+                    x: 1.0,
+                    y: f32::NAN,
+                    z: 1.0,
+                },
+                rotation(),
+                query(),
+                std::ptr::null_mut(),
+                0,
+            )
+        };
+        assert_eq!(count, 0);
+        assert!(last_error().contains("box half extents"));
     }
 
     #[test]

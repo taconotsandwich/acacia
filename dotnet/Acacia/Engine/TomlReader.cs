@@ -12,7 +12,9 @@ public static class TomlReader
     /// <summary>Parses a flat TOML string into a type name and field dictionary.</summary>
     public static (string typeName, Dictionary<string, object> fields) Parse(string toml)
     {
-        var fields = new Dictionary<string, object>();
+        ArgumentNullException.ThrowIfNull(toml);
+
+        var fields = new Dictionary<string, object>(StringComparer.Ordinal);
         string? typeName = null;
 
         foreach (var rawLine in toml.Split('\n'))
@@ -27,14 +29,19 @@ public static class TomlReader
 
             var key = line[..eqIndex].Trim();
             var value = line[(eqIndex + 1)..].Trim();
+            RequireKey(key);
 
             if (key == "type")
             {
+                if (typeName is not null)
+                    throw new FormatException("TOML contains duplicate 'type' keys.");
                 typeName = ParseString(value);
+                RuntimeReferenceGuards.RequireName(typeName, nameof(typeName));
                 continue;
             }
 
-            fields[key] = ParseValue(value);
+            if (!fields.TryAdd(key, ParseValue(value)))
+                throw new FormatException($"TOML contains duplicate key '{key}'.");
         }
 
         if (typeName == null)
@@ -74,7 +81,11 @@ public static class TomlReader
         {
             var ch = value[i];
             if (ch == '"')
+            {
+                if (value[(i + 1)..].Trim().Length != 0)
+                    throw new FormatException($"Unexpected characters after string: {value}");
                 return sb.ToString();
+            }
 
             if (ch == '\\')
             {
@@ -107,7 +118,11 @@ public static class TomlReader
         if (value.Contains('.') || value.Contains('e') || value.Contains('E'))
         {
             if (double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var d))
+            {
+                if (!double.IsFinite(d))
+                    throw new FormatException($"Invalid non-finite float: {value}");
                 return d;
+            }
 
             throw new FormatException($"Invalid float: {value}");
         }
@@ -129,11 +144,12 @@ public static class TomlReader
         if (inner.Length == 0)
             return items;
 
-        foreach (var element in inner.Split(','))
+        foreach (var element in SplitArrayElements(inner))
         {
             var trimmed = element.Trim();
-            if (trimmed.Length > 0)
-                items.Add(ParseValue(trimmed));
+            if (trimmed.Length == 0)
+                throw new FormatException($"Malformed array element in: {value}");
+            items.Add(ParseValue(trimmed));
         }
 
         return items;
@@ -142,81 +158,170 @@ public static class TomlReader
     /// <summary>Converts a parsed TOML array to a <see cref="System.Numerics.Vector2"/>.</summary>
     public static System.Numerics.Vector2 ToVector2(object value)
     {
-        var list = (List<object>)value;
-        return new System.Numerics.Vector2(
-            Convert.ToSingle(list[0]),
-            Convert.ToSingle(list[1]));
+        var list = RequireArray(value, 2, nameof(ToVector2));
+        var result = new System.Numerics.Vector2(
+            ToFiniteSingle(list[0], "x"),
+            ToFiniteSingle(list[1], "y"));
+        RuntimeReferenceGuards.RequireFinite(result, nameof(ToVector2));
+        return result;
     }
 
     /// <summary>Converts a parsed TOML array to a <see cref="System.Numerics.Vector3"/>.</summary>
     public static System.Numerics.Vector3 ToVector3(object value)
     {
-        var list = (List<object>)value;
-        return new System.Numerics.Vector3(
-            Convert.ToSingle(list[0]),
-            Convert.ToSingle(list[1]),
-            Convert.ToSingle(list[2]));
+        var list = RequireArray(value, 3, nameof(ToVector3));
+        var result = new System.Numerics.Vector3(
+            ToFiniteSingle(list[0], "x"),
+            ToFiniteSingle(list[1], "y"),
+            ToFiniteSingle(list[2], "z"));
+        RuntimeReferenceGuards.RequireFinite(result, nameof(ToVector3));
+        return result;
     }
 
     /// <summary>Converts a parsed TOML array to a <see cref="System.Numerics.Vector4"/>.</summary>
     public static System.Numerics.Vector4 ToVector4(object value)
     {
-        var list = (List<object>)value;
-        return new System.Numerics.Vector4(
-            Convert.ToSingle(list[0]),
-            Convert.ToSingle(list[1]),
-            Convert.ToSingle(list[2]),
-            Convert.ToSingle(list[3]));
+        var list = RequireArray(value, 4, nameof(ToVector4));
+        var result = new System.Numerics.Vector4(
+            ToFiniteSingle(list[0], "x"),
+            ToFiniteSingle(list[1], "y"),
+            ToFiniteSingle(list[2], "z"),
+            ToFiniteSingle(list[3], "w"));
+        RuntimeReferenceGuards.RequireFinite(result, nameof(ToVector4));
+        return result;
     }
 
     /// <summary>Converts a parsed TOML array to a <see cref="System.Numerics.Quaternion"/>.</summary>
     public static System.Numerics.Quaternion ToQuaternion(object value)
     {
-        var list = (List<object>)value;
-        return new System.Numerics.Quaternion(
-            Convert.ToSingle(list[0]),
-            Convert.ToSingle(list[1]),
-            Convert.ToSingle(list[2]),
-            Convert.ToSingle(list[3]));
+        var list = RequireArray(value, 4, nameof(ToQuaternion));
+        var result = new System.Numerics.Quaternion(
+            ToFiniteSingle(list[0], "x"),
+            ToFiniteSingle(list[1], "y"),
+            ToFiniteSingle(list[2], "z"),
+            ToFiniteSingle(list[3], "w"));
+        RuntimeReferenceGuards.RequireFinite(result, nameof(ToQuaternion));
+        return result;
     }
 
     /// <summary>Converts a parsed TOML array to a <c>long[]</c>.</summary>
     public static long[] ToLongArray(object value)
     {
-        var list = (List<object>)value;
+        var list = RequireArray(value, expectedCount: null, nameof(ToLongArray));
         var result = new long[list.Count];
         for (int i = 0; i < list.Count; i++)
-            result[i] = Convert.ToInt64(list[i]);
+            result[i] = ToInt64Strict(list[i], i.ToString(CultureInfo.InvariantCulture));
         return result;
     }
 
     /// <summary>Converts a parsed TOML array to an <c>int[]</c>.</summary>
     public static int[] ToIntArray(object value)
     {
-        var list = (List<object>)value;
+        var list = RequireArray(value, expectedCount: null, nameof(ToIntArray));
         var result = new int[list.Count];
         for (int i = 0; i < list.Count; i++)
-            result[i] = Convert.ToInt32(list[i]);
+            result[i] = checked((int)ToInt64Strict(list[i], i.ToString(CultureInfo.InvariantCulture)));
         return result;
     }
 
     /// <summary>Converts a parsed TOML array to a <c>float[]</c>.</summary>
     public static float[] ToFloatArray(object value)
     {
-        var list = (List<object>)value;
+        var list = RequireArray(value, expectedCount: null, nameof(ToFloatArray));
         var result = new float[list.Count];
         for (int i = 0; i < list.Count; i++)
-            result[i] = Convert.ToSingle(list[i]);
+            result[i] = ToFiniteSingle(list[i], i.ToString(CultureInfo.InvariantCulture));
         return result;
     }
 
     /// <summary>Converts a parsed TOML array to a <c>string[]</c>.</summary>
     public static string[] ToStringArray(object value)
     {
-        var list = (List<object>)value;
+        var list = RequireArray(value, expectedCount: null, nameof(ToStringArray));
         var result = new string[list.Count];
         for (int i = 0; i < list.Count; i++)
-            result[i] = Convert.ToString(list[i]) ?? "";
+        {
+            if (list[i] is not string text)
+                throw new FormatException($"Array item {i} must be a string.");
+            result[i] = text;
+        }
+        return result;
+    }
+
+    private static void RequireKey(string key)
+    {
+        RuntimeReferenceGuards.RequireName(key, nameof(key));
+        if (key.AsSpan().IndexOfAny('\0', '/', '\\') >= 0)
+            throw new FormatException($"Invalid TOML key: {key}");
+    }
+
+    private static IEnumerable<string> SplitArrayElements(string inner)
+    {
+        int start = 0;
+        bool inString = false;
+        bool escaped = false;
+        for (int i = 0; i < inner.Length; i++)
+        {
+            char ch = inner[i];
+            if (inString)
+            {
+                if (escaped)
+                {
+                    escaped = false;
+                    continue;
+                }
+                if (ch == '\\')
+                {
+                    escaped = true;
+                    continue;
+                }
+                if (ch == '"')
+                    inString = false;
+                continue;
+            }
+
+            if (ch == '"')
+            {
+                inString = true;
+                continue;
+            }
+            if (ch != ',')
+                continue;
+
+            yield return inner[start..i];
+            start = i + 1;
+        }
+
+        if (inString)
+            throw new FormatException($"Unterminated string in array: {inner}");
+        yield return inner[start..];
+    }
+
+    private static List<object> RequireArray(object value, int? expectedCount, string name)
+    {
+        if (value is not List<object> list)
+            throw new FormatException($"{name} expected a TOML array.");
+        if (expectedCount.HasValue && list.Count != expectedCount.Value)
+            throw new FormatException($"{name} expected {expectedCount.Value} elements, got {list.Count}.");
+        return list;
+    }
+
+    private static long ToInt64Strict(object value, string label)
+    {
+        if (value is long number)
+            return number;
+        throw new FormatException($"Array item {label} must be an integer.");
+    }
+
+    private static float ToFiniteSingle(object value, string label)
+    {
+        float result = value switch
+        {
+            long integer => integer,
+            double number => checked((float)number),
+            _ => throw new FormatException($"Array item {label} must be numeric."),
+        };
+        RuntimeReferenceGuards.RequireFinite(result, label);
         return result;
     }
 }

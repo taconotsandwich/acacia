@@ -1,11 +1,20 @@
 use acacia_app::{CursorLockMode, FullscreenMode};
 use acacia_scripting_core::error_buffer::set_last_error;
-use acacia_scripting_core::ffi::access::{read_resource_or_default, write_world as with_world_mut};
+use acacia_scripting_core::ffi::access::{read_world, write_world as with_world_mut};
 use acacia_scripting_core::StatusCode;
 use acacia_window::{WindowCommand, WindowCommands, WindowState};
 
-fn with_window_state<T, F: Fn(&WindowState) -> T>(f: F) -> T {
-    read_resource_or_default::<WindowState, T>(&f).unwrap_or_else(|| f(&WindowState::default()))
+const FFI_ERROR_BOOL: u8 = 255;
+const FFI_ERROR_ENUM: u8 = 255;
+
+fn with_window_state<T, F: Fn(&WindowState) -> T>(f: F) -> Option<T> {
+    read_world(|world| {
+        if let Some(state) = world.get_resource::<WindowState>() {
+            f(state)
+        } else {
+            f(&WindowState::default())
+        }
+    })
 }
 
 fn update_state_and_queue(
@@ -64,6 +73,17 @@ fn cursor_lock_from_u8(mode: u8) -> Option<CursorLockMode> {
     }
 }
 
+fn bool_from_u8(value: u8, name: &str) -> Result<bool, StatusCode> {
+    match value {
+        0 => Ok(false),
+        1 => Ok(true),
+        _ => {
+            set_last_error(&format!("{name} must be 0 or 1"));
+            Err(StatusCode::InvalidArgument)
+        }
+    }
+}
+
 unsafe fn read_string(ptr: *const u8, len: i32) -> Result<String, StatusCode> {
     if len < 0 || (ptr.is_null() && len > 0) {
         set_last_error("invalid string pointer");
@@ -105,12 +125,12 @@ unsafe fn write_string(value: &str, out_buf: *mut u8, buf_len: i32) -> i32 {
 
 #[no_mangle]
 pub extern "C" fn acacia_window_get_width() -> i32 {
-    with_window_state(|state| state.width.min(i32::MAX as u32) as i32)
+    with_window_state(|state| state.width.min(i32::MAX as u32) as i32).unwrap_or(0)
 }
 
 #[no_mangle]
 pub extern "C" fn acacia_window_get_height() -> i32 {
-    with_window_state(|state| state.height.min(i32::MAX as u32) as i32)
+    with_window_state(|state| state.height.min(i32::MAX as u32) as i32).unwrap_or(0)
 }
 
 #[no_mangle]
@@ -134,7 +154,10 @@ pub extern "C" fn acacia_window_set_size(width: i32, height: i32) -> StatusCode 
 
 #[no_mangle]
 pub unsafe extern "C" fn acacia_window_get_title(out_buf: *mut u8, buf_len: i32) -> i32 {
-    let title = with_window_state(|state| state.title.clone());
+    let Some(title) = with_window_state(|state| state.title.clone()) else {
+        set_last_error("no world pointer set");
+        return i32::MIN;
+    };
     unsafe { write_string(&title, out_buf, buf_len) }
 }
 
@@ -144,6 +167,10 @@ pub unsafe extern "C" fn acacia_window_set_title(ptr: *const u8, len: i32) -> St
         Ok(value) => value,
         Err(status) => return status,
     };
+    if title.trim().is_empty() {
+        set_last_error("window title must not be empty");
+        return StatusCode::InvalidArgument;
+    }
     let command_title = title.clone();
     update_state_and_queue(
         |state| state.title = title,
@@ -153,32 +180,32 @@ pub unsafe extern "C" fn acacia_window_set_title(ptr: *const u8, len: i32) -> St
 
 #[no_mangle]
 pub extern "C" fn acacia_window_get_scale_factor() -> f64 {
-    with_window_state(|state| state.scale_factor)
+    with_window_state(|state| state.scale_factor).unwrap_or(f64::NAN)
 }
 
 #[no_mangle]
 pub extern "C" fn acacia_window_is_focused() -> u8 {
-    with_window_state(|state| u8::from(state.focused))
+    with_window_state(|state| u8::from(state.focused)).unwrap_or(FFI_ERROR_BOOL)
 }
 
 #[no_mangle]
 pub extern "C" fn acacia_window_is_minimized() -> u8 {
-    with_window_state(|state| u8::from(state.minimized))
+    with_window_state(|state| u8::from(state.minimized)).unwrap_or(FFI_ERROR_BOOL)
 }
 
 #[no_mangle]
 pub extern "C" fn acacia_window_is_close_requested() -> u8 {
-    with_window_state(|state| u8::from(state.close_requested))
+    with_window_state(|state| u8::from(state.close_requested)).unwrap_or(FFI_ERROR_BOOL)
 }
 
 #[no_mangle]
 pub extern "C" fn acacia_window_is_resized_this_frame() -> u8 {
-    with_window_state(|state| u8::from(state.resized))
+    with_window_state(|state| u8::from(state.resized)).unwrap_or(FFI_ERROR_BOOL)
 }
 
 #[no_mangle]
 pub extern "C" fn acacia_window_get_mode() -> u8 {
-    with_window_state(|state| fullscreen_to_u8(state.fullscreen))
+    with_window_state(|state| fullscreen_to_u8(state.fullscreen)).unwrap_or(FFI_ERROR_ENUM)
 }
 
 #[no_mangle]
@@ -196,12 +223,15 @@ pub extern "C" fn acacia_window_set_mode(mode: u8) -> StatusCode {
 
 #[no_mangle]
 pub extern "C" fn acacia_window_is_resizable() -> u8 {
-    with_window_state(|state| u8::from(state.resizable))
+    with_window_state(|state| u8::from(state.resizable)).unwrap_or(FFI_ERROR_BOOL)
 }
 
 #[no_mangle]
 pub extern "C" fn acacia_window_set_resizable(resizable: u8) -> StatusCode {
-    let resizable = resizable != 0;
+    let resizable = match bool_from_u8(resizable, "resizable") {
+        Ok(value) => value,
+        Err(status) => return status,
+    };
     update_state_and_queue(
         |state| state.resizable = resizable,
         WindowCommand::SetResizable(resizable),
@@ -210,23 +240,29 @@ pub extern "C" fn acacia_window_set_resizable(resizable: u8) -> StatusCode {
 
 #[no_mangle]
 pub extern "C" fn acacia_window_is_vsync_enabled() -> u8 {
-    with_window_state(|state| u8::from(state.vsync))
+    with_window_state(|state| u8::from(state.vsync)).unwrap_or(FFI_ERROR_BOOL)
 }
 
 #[no_mangle]
 pub extern "C" fn acacia_window_set_vsync(vsync: u8) -> StatusCode {
-    let vsync = vsync != 0;
+    let vsync = match bool_from_u8(vsync, "vsync") {
+        Ok(value) => value,
+        Err(status) => return status,
+    };
     update_state_and_queue(|state| state.vsync = vsync, WindowCommand::SetVsync(vsync))
 }
 
 #[no_mangle]
 pub extern "C" fn acacia_window_is_cursor_visible() -> u8 {
-    with_window_state(|state| u8::from(state.cursor_visible))
+    with_window_state(|state| u8::from(state.cursor_visible)).unwrap_or(FFI_ERROR_BOOL)
 }
 
 #[no_mangle]
 pub extern "C" fn acacia_window_set_cursor_visible(visible: u8) -> StatusCode {
-    let visible = visible != 0;
+    let visible = match bool_from_u8(visible, "cursor visible") {
+        Ok(value) => value,
+        Err(status) => return status,
+    };
     update_state_and_queue(
         |state| state.cursor_visible = visible,
         WindowCommand::SetCursorVisible(visible),
@@ -235,7 +271,7 @@ pub extern "C" fn acacia_window_set_cursor_visible(visible: u8) -> StatusCode {
 
 #[no_mangle]
 pub extern "C" fn acacia_window_get_cursor_lock_mode() -> u8 {
-    with_window_state(|state| cursor_lock_to_u8(state.cursor_grab))
+    with_window_state(|state| cursor_lock_to_u8(state.cursor_grab)).unwrap_or(FFI_ERROR_ENUM)
 }
 
 #[no_mangle]
@@ -353,6 +389,19 @@ mod tests {
         assert_eq!(acacia_window_set_mode(255), StatusCode::InvalidArgument);
         assert_eq!(
             acacia_window_set_cursor_lock_mode(255),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            unsafe { acacia_window_set_title(std::ptr::null(), 0) },
+            StatusCode::InvalidArgument
+        );
+        let blank = b"   ";
+        assert_eq!(
+            unsafe { acacia_window_set_title(blank.as_ptr(), blank.len() as i32) },
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            unsafe { acacia_window_set_title(blank.as_ptr(), -1) },
             StatusCode::InvalidArgument
         );
     }

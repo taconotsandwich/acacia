@@ -15,7 +15,6 @@ using System.Net;
 using System.Net.Sockets;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
-using System.Text;
 using System.Threading;
 
 namespace Acacia.Engine;
@@ -66,6 +65,7 @@ public sealed class NetSession : IDisposable
     // entries via `OnMessage<T>` at startup; subscribers fire in registration
     // order each tick.
     private readonly Dictionary<ulong, RawInbox> _inboxes = new();
+    private readonly HashSet<ulong> _registeredSendTypes = new();
 
     /// <summary>Raised once per accepted remote peer.</summary>
     public event Action<ClientId>? ClientConnected;
@@ -129,7 +129,7 @@ public sealed class NetSession : IDisposable
             }
             else
             {
-                byte[] utf8 = Encoding.UTF8.GetBytes(listenAddress);
+                byte[] utf8 = RuntimeReferenceGuards.GetUtf8Bytes(listenAddress, nameof(listenAddress));
                 fixed (byte* ptr = utf8)
                 {
                     status = NativeMethods.acacia_net_standalone_create(
@@ -321,29 +321,10 @@ public sealed class NetSession : IDisposable
                 if (snapshot >= 0) return new ClientId((ulong)snapshot);
 
                 ulong raw = 0;
-                try
+                unsafe
                 {
-                    unsafe
-                    {
-                        uint status = NativeMethods.acacia_net_local_client_id((IntPtr)(&raw));
-                        if (status != 0)
-                        {
-                            // World unavailable / net missing -- clean fallback
-                            // so managed-only tests do not throw. Do NOT cache
-                            // a sentinel here; we want the next call after a
-                            // session boot to re-probe.
-                            NetStatus.ConsumeAndIgnoreLastError();
-                            return ClientId.None;
-                        }
-                    }
-                }
-                catch (DllNotFoundException)
-                {
-                    return ClientId.None;
-                }
-                catch (EntryPointNotFoundException)
-                {
-                    return ClientId.None;
+                    uint status = NativeMethods.acacia_net_local_client_id((IntPtr)(&raw));
+                    NetStatus.ThrowIfError(status, "acacia_net_local_client_id");
                 }
                 Interlocked.Exchange(ref _cachedLocalClientId, (long)raw);
                 return new ClientId(raw);
@@ -382,14 +363,16 @@ public sealed class NetSession : IDisposable
             switch (target)
             {
                 case SendTarget.Server:
+                    EnsureSendRegistered(typeId, channel);
                     SendBytesToServer(typeId, channel, buffer, written);
                     break;
                 case SendTarget.All:
+                    EnsureSendRegistered(typeId, channel);
                     BroadcastBytes(typeId, channel, buffer, written);
                     break;
                 case SendTarget.AllExceptOwner:
-                    BroadcastExceptOwner(typeId, channel, buffer, written);
-                    break;
+                    throw new InvalidOperationException(
+                        "SendTarget.AllExceptOwner requires an ownership context and cannot be used from the static message API.");
                 case SendTarget.Single:
                     throw new ArgumentException(
                         "SendTarget.Single requires the overload that takes a ClientId.",
@@ -404,12 +387,18 @@ public sealed class NetSession : IDisposable
         }
     }
 
+    /// <summary>Send a typed message to a target group using the message type's default channel.</summary>
+    public void Send<T>(in T message, SendTarget target)
+        where T : struct, INetMessage
+        => Send(in message, target, NetTypeRegistry.GetChannel<T>());
+
     /// <summary>Send a typed message to a single connection.</summary>
     public void Send<T>(in T message, ClientId targetClient, ChannelKind channel)
         where T : struct, INetMessage
     {
         ThrowIfDisposed();
         ulong typeId = NetTypeRegistry.GetTypeId<T>();
+        EnsureSendRegistered(typeId, channel);
         byte[] buffer = ArrayPool<byte>.Shared.Rent(NetTypeRegistry.EncodeBufferHint<T>());
         try
         {
@@ -422,12 +411,18 @@ public sealed class NetSession : IDisposable
         }
     }
 
+    /// <summary>Send a typed message to a single connection using the message type's default channel.</summary>
+    public void Send<T>(in T message, ClientId targetClient)
+        where T : struct, INetMessage
+        => Send(in message, targetClient, NetTypeRegistry.GetChannel<T>());
+
     /// <summary>Broadcast a typed message to every connected peer.</summary>
     public void Broadcast<T>(in T message, ChannelKind channel)
         where T : struct, INetMessage
     {
         ThrowIfDisposed();
         ulong typeId = NetTypeRegistry.GetTypeId<T>();
+        EnsureSendRegistered(typeId, channel);
         byte[] buffer = ArrayPool<byte>.Shared.Rent(NetTypeRegistry.EncodeBufferHint<T>());
         try
         {
@@ -439,6 +434,11 @@ public sealed class NetSession : IDisposable
             ArrayPool<byte>.Shared.Return(buffer);
         }
     }
+
+    /// <summary>Broadcast a typed message using the message type's default channel.</summary>
+    public void Broadcast<T>(in T message)
+        where T : struct, INetMessage
+        => Broadcast(in message, NetTypeRegistry.GetChannel<T>());
 
     // -----------------------------------------------------------------------
     // Typed subscribe.
@@ -608,7 +608,7 @@ public sealed class NetSession : IDisposable
 
     private void CallListen(string address)
     {
-        byte[] utf8 = Encoding.UTF8.GetBytes(address);
+        byte[] utf8 = RuntimeReferenceGuards.GetUtf8Bytes(address, nameof(address));
         unsafe
         {
             fixed (byte* ptr = utf8)
@@ -621,7 +621,7 @@ public sealed class NetSession : IDisposable
 
     private void CallConnect(string address, out ClientId conn)
     {
-        byte[] utf8 = Encoding.UTF8.GetBytes(address);
+        byte[] utf8 = RuntimeReferenceGuards.GetUtf8Bytes(address, nameof(address));
         unsafe
         {
             ulong outConn = 0;
@@ -693,15 +693,24 @@ public sealed class NetSession : IDisposable
         }
     }
 
-    private void BroadcastExceptOwner(ulong typeId, ChannelKind channel, byte[] payload, int len)
+    private void EnsureSendRegistered(ulong typeId, ChannelKind channel)
     {
-        // Without per-entity ownership context the cleanest "all except
-        // owner" is the same as broadcast minus the local owner connection.
-        // The source-generator emits the call from a context that already
-        // knows which client owns the originating entity; for the static
-        // facade we fall back to broadcast, which matches the spec's
-        // server-side default ("server broadcasts to every client").
-        BroadcastBytes(typeId, channel, payload, len);
+        lock (_registeredSendTypes)
+        {
+            if (_registeredSendTypes.Contains(typeId))
+                return;
+
+            uint status = NativeMethods.acacia_net_register_send(typeId, (byte)channel);
+            if (status == (uint)NetError.Conflict)
+            {
+                NetStatus.ConsumeAndIgnoreLastError();
+                _registeredSendTypes.Add(typeId);
+                return;
+            }
+
+            NetStatus.ThrowIfError(status, "acacia_net_register_send");
+            _registeredSendTypes.Add(typeId);
+        }
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -1150,7 +1159,7 @@ internal static class NetStatus
             }
             NativeMethods.acacia_clear_error();
             if (len <= 0) return null;
-            return Encoding.UTF8.GetString(buffer[..Math.Min(len, buffer.Length)]);
+            return RuntimeReferenceGuards.GetUtf8String(buffer[..Math.Min(len, buffer.Length)]);
         }
     }
 
@@ -1249,34 +1258,9 @@ public static class NetTypeRegistry
         }
         PerType<T>.Entry = entry;
 
-        // Mirror the registration on the Rust side so the inbox materialises
-        // and the type id <-> channel binding is recorded.
-        //
-        // W8.5 fix A1: this path now runs from a generator-emitted module
-        // initializer in *every* consuming assembly — including bare
-        // `dotnet test` hosts where the native `acacia_net` cdylib is not
-        // resolvable. Swallow the loader exceptions so module-initialization
-        // does not break the entire assembly's type system.
-        try
-        {
-            uint sendStatus = NativeMethods.acacia_net_register_send(typeId, (byte)channel);
-            // Idempotent on the Rust side; only fail loudly for non-Conflict.
-            if (sendStatus != 0 && sendStatus != (uint)NetError.Conflict)
-            {
-                NetStatus.ConsumeAndIgnoreLastError();
-            }
-        }
-        catch (DllNotFoundException)
-        {
-            // No native library available (typical for `dotnet test` hosts);
-            // the managed registration still succeeded so OnMessage<T> /
-            // Send<T> can fail-soft with a clear message later.
-        }
-        catch (EntryPointNotFoundException)
-        {
-            // Same as above, but for an aging cdylib that does not yet
-            // export every symbol the engine references.
-        }
+        // Native send registration requires an active runtime/world pointer,
+        // so it is performed by NetSession at send time rather than from this
+        // generator-driven module initializer path.
     }
 
     public static ulong GetTypeId<T>() where T : struct, INetMessage
@@ -1319,7 +1303,17 @@ public static class NetTypeRegistry
     {
         var entry = PerType<T>.Entry;
         if (entry?.DecodeFn is DecodeDelegate<T> typed)
-            return typed(payload, out value);
+        {
+            try
+            {
+                return typed(payload, out value);
+            }
+            catch (InvalidOperationException)
+            {
+                value = default;
+                return false;
+            }
+        }
         value = default;
         return false;
     }

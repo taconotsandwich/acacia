@@ -13,6 +13,13 @@ public class CollectionsRingBufferTests
     }
 
     [Fact]
+    public void Constructor_InvalidOverflowPolicy_Throws()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => new RingBuffer<int>(4, (OverflowPolicy)255));
+    }
+
+    [Fact]
     public void Empty_NewBuffer_HasCorrectState()
     {
         var rb = new RingBuffer<int>(4);

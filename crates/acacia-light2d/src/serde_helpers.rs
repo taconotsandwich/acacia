@@ -27,3 +27,17 @@ pub fn float_field(
         .or_else(|| value.as_integer().map(|i| i as f32))
         .ok_or_else(|| field_error(component, name, "must be a float"))
 }
+
+pub fn bool_field(
+    component: &str,
+    table: &toml::map::Map<String, toml::Value>,
+    name: &str,
+    default: bool,
+) -> Result<bool, NodeError> {
+    let Some(value) = table.get(name) else {
+        return Ok(default);
+    };
+    value
+        .as_bool()
+        .ok_or_else(|| field_error(component, name, "must be a bool"))
+}

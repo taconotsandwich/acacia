@@ -37,6 +37,7 @@ public sealed class RenderTexture : IDisposable
     {
         if (width <= 0 || height <= 0)
             throw new ArgumentException("RenderTexture dimensions must be positive.");
+        EnumGuards.ThrowIfUndefined(format, nameof(format));
 
         ulong handle;
         unsafe
@@ -44,7 +45,7 @@ public sealed class RenderTexture : IDisposable
             var status = NativeMethods.acacia_render_texture_create(
                 (uint)width, (uint)height, (byte)format, (nint)(&handle));
             if (status != StatusCode.Ok)
-                throw new InvalidOperationException($"Failed to create RenderTexture: {status}");
+                throw new InvalidOperationException(NativeErrors.Describe("failed to create RenderTexture", status));
         }
         _handle = handle;
         _ownsHandle = true;
@@ -122,7 +123,12 @@ public sealed class RenderTexture : IDisposable
         {
             ThrowIfDisposed();
             uint w;
-            unsafe { NativeMethods.acacia_render_texture_get_width(_handle, (nint)(&w)); }
+            unsafe
+            {
+                ThrowIfFailed(
+                    NativeMethods.acacia_render_texture_get_width(_handle, (nint)(&w)),
+                    "failed to read RenderTexture width");
+            }
             return (int)w;
         }
     }
@@ -134,7 +140,12 @@ public sealed class RenderTexture : IDisposable
         {
             ThrowIfDisposed();
             uint h;
-            unsafe { NativeMethods.acacia_render_texture_get_height(_handle, (nint)(&h)); }
+            unsafe
+            {
+                ThrowIfFailed(
+                    NativeMethods.acacia_render_texture_get_height(_handle, (nint)(&h)),
+                    "failed to read RenderTexture height");
+            }
             return (int)h;
         }
     }
@@ -169,6 +180,12 @@ public sealed class RenderTexture : IDisposable
         if (_disposed)
             throw new ObjectDisposedException(nameof(RenderTexture));
     }
+
+    private static void ThrowIfFailed(StatusCode status, string message)
+    {
+        if (status != StatusCode.Ok)
+            throw new InvalidOperationException(NativeErrors.Describe(message, status));
+    }
 }
 
 public readonly record struct RenderTextureDescriptor
@@ -177,6 +194,7 @@ public readonly record struct RenderTextureDescriptor
     {
         if (width <= 0 || height <= 0)
             throw new ArgumentException("RenderTexture dimensions must be positive.");
+        EnumGuards.ThrowIfUndefined(format, nameof(format));
 
         Width = width;
         Height = height;

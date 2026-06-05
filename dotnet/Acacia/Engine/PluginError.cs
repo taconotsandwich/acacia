@@ -28,7 +28,11 @@ public static class PluginError
         {
             var getter = (delegate* unmanaged[Cdecl]<IntPtr>)fn;
             IntPtr strPtr = getter();
-            return strPtr == IntPtr.Zero ? null : Marshal.PtrToStringUTF8(strPtr);
+            if (strPtr == IntPtr.Zero)
+                return null;
+
+            string? message = Marshal.PtrToStringUTF8(strPtr);
+            return string.IsNullOrEmpty(message) ? null : message;
         }
     }
 

@@ -236,6 +236,9 @@ fn collect_decal_render_items(world: &World) -> Vec<DecalRenderItem> {
         let Some(decal) = world.get_component::<Decal>(entity) else {
             continue;
         };
+        if !decal.enabled {
+            continue;
+        }
         if decal.layer_mask == 0 {
             continue;
         }
@@ -548,6 +551,7 @@ mod tests {
             low,
             Decal {
                 material: AssetId::new(),
+                enabled: true,
                 priority: 20,
                 layer_mask: u32::MAX,
                 channels: DecalChannels::ALBEDO,
@@ -560,6 +564,7 @@ mod tests {
             high,
             Decal {
                 material: AssetId::new(),
+                enabled: true,
                 priority: 10,
                 layer_mask: u32::MAX,
                 channels: DecalChannels::ALBEDO,
@@ -572,6 +577,7 @@ mod tests {
             also_high,
             Decal {
                 material: AssetId::new(),
+                enabled: true,
                 priority: 10,
                 layer_mask: u32::MAX,
                 channels: DecalChannels::NORMAL,
@@ -606,9 +612,32 @@ mod tests {
             entity,
             Decal {
                 material: AssetId::new(),
+                enabled: true,
                 priority: 0,
                 layer_mask: u32::MAX,
                 channels: DecalChannels::NONE,
+            },
+        );
+
+        assert!(collect_decal_render_items(&world).is_empty());
+    }
+
+    #[test]
+    fn collect_decal_render_items_skips_disabled_decals() {
+        let mut world = World::new();
+        world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+        world.register_component::<Decal>("Decal3D");
+
+        let entity = world.spawn();
+        world.add_component(entity, GlobalTransform3D::identity());
+        world.add_component(
+            entity,
+            Decal {
+                material: AssetId::new(),
+                enabled: false,
+                priority: 0,
+                layer_mask: u32::MAX,
+                channels: DecalChannels::ALBEDO,
             },
         );
 
@@ -629,6 +658,7 @@ mod tests {
             rejected,
             Decal {
                 material: AssetId::new(),
+                enabled: true,
                 priority: 0,
                 layer_mask: 0b0100,
                 channels: DecalChannels::ALBEDO,
@@ -642,6 +672,7 @@ mod tests {
             accepted,
             Decal {
                 material: AssetId::new(),
+                enabled: true,
                 priority: 0,
                 layer_mask: 0b0100,
                 channels: DecalChannels::ALBEDO,

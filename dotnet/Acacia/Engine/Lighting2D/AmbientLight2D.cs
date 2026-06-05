@@ -1,4 +1,6 @@
 #nullable enable
+using Acacia.Engine;
+
 namespace Acacia.Engine.Lighting2D;
 
 /// <summary>
@@ -16,45 +18,55 @@ public sealed class AmbientLight2D : Component2D
 {
     internal AmbientLight2D(EntityRef entity) { Entity = entity; Transform2D = Transform2D.For(entity.Inner); }
 
+    private unsafe FfiLight2D ReadData()
+    {
+        FfiLight2D data;
+        ThrowIfFailed(NativeMethodsLight2D.acacia_light2d_get(Entity.Inner, (nint)(&data)));
+        return data;
+    }
+
+    private unsafe void WriteData(FfiLight2D data)
+    {
+        ThrowIfFailed(NativeMethodsLight2D.acacia_light2d_set(Entity.Inner, (nint)(&data)));
+    }
+
+    public override bool Enabled
+    {
+        get { unsafe { return RuntimeReferenceGuards.ReadBoolByte(ReadData().Enabled, nameof(Enabled)); } }
+        set { unsafe { FfiLight2D data = ReadData(); data.Enabled = value ? (byte)1 : (byte)0; WriteData(data); } }
+    }
+
     /// <summary>Light color red channel (linear RGB, 0-1).</summary>
     public float ColorR
     {
-        get { unsafe { FfiLight2D data; NativeMethodsLight2D.acacia_light2d_get(Entity.Inner, (nint)(&data)); return data.ColorR; } }
-        set { unsafe { FfiLight2D data = DefaultAmbient(); NativeMethodsLight2D.acacia_light2d_get(Entity.Inner, (nint)(&data)); data.ColorR = value; NativeMethodsLight2D.acacia_light2d_set(Entity.Inner, (nint)(&data)); } }
+        get { unsafe { return ReadData().ColorR; } }
+        set { value = RuntimeReferenceGuards.RequireUnitInterval(value, nameof(value)); unsafe { FfiLight2D data = ReadData(); data.ColorR = value; WriteData(data); } }
     }
 
     /// <summary>Light color green channel (linear RGB, 0-1).</summary>
     public float ColorG
     {
-        get { unsafe { FfiLight2D data; NativeMethodsLight2D.acacia_light2d_get(Entity.Inner, (nint)(&data)); return data.ColorG; } }
-        set { unsafe { FfiLight2D data = DefaultAmbient(); NativeMethodsLight2D.acacia_light2d_get(Entity.Inner, (nint)(&data)); data.ColorG = value; NativeMethodsLight2D.acacia_light2d_set(Entity.Inner, (nint)(&data)); } }
+        get { unsafe { return ReadData().ColorG; } }
+        set { value = RuntimeReferenceGuards.RequireUnitInterval(value, nameof(value)); unsafe { FfiLight2D data = ReadData(); data.ColorG = value; WriteData(data); } }
     }
 
     /// <summary>Light color blue channel (linear RGB, 0-1).</summary>
     public float ColorB
     {
-        get { unsafe { FfiLight2D data; NativeMethodsLight2D.acacia_light2d_get(Entity.Inner, (nint)(&data)); return data.ColorB; } }
-        set { unsafe { FfiLight2D data = DefaultAmbient(); NativeMethodsLight2D.acacia_light2d_get(Entity.Inner, (nint)(&data)); data.ColorB = value; NativeMethodsLight2D.acacia_light2d_set(Entity.Inner, (nint)(&data)); } }
+        get { unsafe { return ReadData().ColorB; } }
+        set { value = RuntimeReferenceGuards.RequireUnitInterval(value, nameof(value)); unsafe { FfiLight2D data = ReadData(); data.ColorB = value; WriteData(data); } }
     }
 
     /// <summary>Linear intensity multiplier.</summary>
     public float Intensity
     {
-        get { unsafe { FfiLight2D data; NativeMethodsLight2D.acacia_light2d_get(Entity.Inner, (nint)(&data)); return data.Intensity; } }
-        set { unsafe { FfiLight2D data = DefaultAmbient(); NativeMethodsLight2D.acacia_light2d_get(Entity.Inner, (nint)(&data)); data.Intensity = value; NativeMethodsLight2D.acacia_light2d_set(Entity.Inner, (nint)(&data)); } }
+        get { unsafe { return ReadData().Intensity; } }
+        set { value = RuntimeReferenceGuards.RequireNonNegative(value, nameof(value)); unsafe { FfiLight2D data = ReadData(); data.Intensity = value; WriteData(data); } }
     }
 
-    private static FfiLight2D DefaultAmbient() => new FfiLight2D
+    private static void ThrowIfFailed(StatusCode status)
     {
-        LightType = Light2DType.Ambient,
-        ColorR = 1.0f,
-        ColorG = 1.0f,
-        ColorB = 1.0f,
-        Intensity = 1.0f,
-        Radius = 0.0f,
-        Falloff = 0.0f,
-        DirectionX = 0.0f,
-        DirectionY = 0.0f,
-        Enabled = 1,
-    };
+        if (status != StatusCode.Ok)
+            throw new InvalidOperationException(NativeErrors.Describe("Native AmbientLight2D call failed", status));
+    }
 }

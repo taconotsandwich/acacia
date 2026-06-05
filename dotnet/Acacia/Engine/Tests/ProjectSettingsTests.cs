@@ -8,7 +8,7 @@ public class ProjectSettingsTests
     public void Get_ReturnsDefaults_WhenNotLoaded()
     {
         DataBridge.ClearCache();
-        var physics = ProjectSettings.Get<PhysicsSettings>();
+        var physics = ProjectSettings.Get<Physics3DSettings>();
         Assert.Equal(AssetId.FromStableName("settings://physics"), physics.Id);
         Assert.Equal(0.016666f, physics.fixed_timestep, 5);
         Assert.Equal(4, physics.velocity_iterations);
@@ -37,9 +37,9 @@ public class ProjectSettingsTests
     }
 
     [Fact]
-    public void PhysicsSettings_DefaultValues()
+    public void Physics3DSettings_DefaultValues()
     {
-        var s = new PhysicsSettings();
+        var s = new Physics3DSettings();
         Assert.Equal(new System.Numerics.Vector3(0f, -9.81f, 0f), s.gravity);
         Assert.Equal(0.016666f, s.fixed_timestep, 5);
         Assert.Equal(4, s.velocity_iterations);
@@ -50,8 +50,8 @@ public class ProjectSettingsTests
         Assert.Equal(2.0f, s.sleep_time_threshold);
         Assert.Equal(0.5f, s.default_friction);
         Assert.Equal(0.0f, s.default_restitution);
-        Assert.Equal("average", s.friction_combine);
-        Assert.Equal("average", s.restitution_combine);
+        Assert.Equal(CombineMode.Average, s.friction_combine);
+        Assert.Equal(CombineMode.Average, s.restitution_combine);
     }
 
     [Fact]
@@ -60,6 +60,29 @@ public class ProjectSettingsTests
         var s = new Physics2DSettings();
         Assert.Equal(new System.Numerics.Vector2(0f, -9.81f), s.gravity);
         Assert.Equal(0.1f, s.sleep_linear_threshold);
+        Assert.Equal(CombineMode.Average, s.friction_combine);
+        Assert.Equal(CombineMode.Average, s.restitution_combine);
+    }
+
+    [Fact]
+    public void PhysicsSettings_LoadTypedCombineModes()
+    {
+        DataBridge.ClearCache();
+
+        LoadDataAsset(
+            "settings://physics",
+            "type = \"Physics3DSettings\"\nfriction_combine = 2\nrestitution_combine = 3");
+        LoadDataAsset(
+            "settings://physics2d",
+            "type = \"Physics2DSettings\"\nfriction_combine = 1\nrestitution_combine = 2");
+
+        var physics3d = ProjectSettings.Get<Physics3DSettings>();
+        var physics2d = ProjectSettings.Get<Physics2DSettings>();
+
+        Assert.Equal(CombineMode.Maximum, physics3d.friction_combine);
+        Assert.Equal(CombineMode.Multiply, physics3d.restitution_combine);
+        Assert.Equal(CombineMode.Minimum, physics2d.friction_combine);
+        Assert.Equal(CombineMode.Maximum, physics2d.restitution_combine);
     }
 
     [Fact]
@@ -832,6 +855,9 @@ public class ProjectSettingsTests
 
     private static void LoadDataAsset(string id, string toml)
     {
-        Assert.Equal(0, DataBridge.CacheDataAsset(id, toml));
+        var assetId = id.StartsWith("settings://", StringComparison.Ordinal)
+            ? AssetId.FromStableName(id)
+            : AssetId.Parse(id);
+        Assert.Equal(0, DataBridge.CacheDataAsset(assetId, toml));
     }
 }

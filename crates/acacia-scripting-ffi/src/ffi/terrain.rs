@@ -10,15 +10,9 @@
 //! terrain root entity (the one carrying the
 //! [`acacia_terrain::Terrain`] component). The FFI walks the
 //! entity's children (each with a [`acacia_terrain::TerrainTile`]
-//! component) and assembles a `tile_lookup` closure for the spec's
-//! [`acacia_terrain::sample_terrain_height_world_xz`] free function.
-//!
-//! When the terrain is missing, dead, or has no loaded
-//! `TerrainData`, sample queries return
-//! [`acacia_terrain::physics::HOLE_SENTINEL_HEIGHT`] (`f32::MIN`) so
-//! C# scripts can branch on `result == float.MinValue` as the
-//! "out of bounds / not yet loaded" signal — consistent with the
-//! Rapier heightfield sentinel.
+//! component) and assembles `tile_lookup` closures for status-returning
+//! terrain queries. Height sampling never exposes the terrain collider's
+//! internal hole sentinel over the C# API.
 //!
 //! ## Authoring (write-side) FFI
 //!
@@ -58,46 +52,61 @@ use acacia_terrain::authoring::{
     SmoothTool, TerrainBrush, TerrainTool,
 };
 use acacia_terrain::{
-    is_hole_at_world_xz, raycast_terrain, sample_normal_world_xz, sample_splat_world_xz,
-    sample_terrain_height_world_xz, HoleMask, Terrain, TerrainTile, TexelRect, TileSampleData,
-    TileSplatSample, TileState, HOLE_SENTINEL_HEIGHT, MAX_LAYERS,
+    is_hole_at_world_xz, raycast_terrain, try_sample_normal_world_xz, try_sample_splat_world_xz,
+    try_sample_terrain_height_world_xz, HoleMask, Terrain, TerrainTile, TexelRect, TileSampleData,
+    TileSplatSample, TileState, MAX_LAYERS,
 };
 use glam::{UVec2, Vec3};
 
-/// Sample the terrain height at a world-space `(x, z)` position.
+/// Try to sample the terrain height at a world-space `(x, z)`
+/// position, writing the result to `out_height` on success.
 ///
-/// Returns [`HOLE_SENTINEL_HEIGHT`] (`f32::MIN`) when the position
-/// is outside the terrain bounds, the parent terrain entity is
-/// dead, no [`Terrain`] component exists, the
-/// `TerrainData` handle is not loaded, or the requested tile is
-/// not currently `Active` (e.g. streamed out).
+/// Returns:
+/// - `Ok` when a finite height was written.
+/// - `InvalidArgument` when the query has no terrain height
+///   (out-of-bounds, hole vertex, unloaded tile/data, invalid
+///   coordinates, or null out pointer).
+/// - `EntityDead` when the entity is dead.
+/// - `ComponentNotFound` when the entity has no `Terrain` component.
+/// - `InternalError` when no world pointer is installed.
+///
+/// # Safety
+///
+/// `out_height` must point to one writable `f32`.
 #[no_mangle]
-pub extern "C" fn acacia_terrain_sample_height(
+pub unsafe extern "C" fn acacia_terrain_try_sample_height(
     entity: FfiEntity,
     world_x: f32,
     world_z: f32,
-) -> f32 {
+    out_height: *mut f32,
+) -> StatusCode {
+    if out_height.is_null() {
+        set_last_error("null out_height pointer");
+        return StatusCode::InvalidArgument;
+    }
+    if !world_x.is_finite() || !world_z.is_finite() {
+        set_last_error("terrain sample position must be finite");
+        return StatusCode::InvalidArgument;
+    }
+
     with_world(|world| {
         let e = acacia_core::Entity::from(entity);
         if !world.is_alive(e) {
-            return HOLE_SENTINEL_HEIGHT;
+            set_last_error("terrain entity is dead");
+            return StatusCode::EntityDead;
         }
         let Some(terrain) = world.get_component::<Terrain>(e).cloned() else {
-            return HOLE_SENTINEL_HEIGHT;
+            set_last_error("entity has no Terrain component");
+            return StatusCode::ComponentNotFound;
         };
         let Some(terrain_data) = terrain.terrain_data.get() else {
-            return HOLE_SENTINEL_HEIGHT;
+            set_last_error("Terrain.terrain_data handle is not loaded");
+            return StatusCode::InvalidArgument;
         };
-        // Build a coord -> (loaded tile data + format) map for the
-        // active children. This is O(children) per call; for a
-        // typical 2x2 to 8x8 grid this is well under a microsecond.
         let active_tiles = collect_active_tile_data(world, e);
-        // Translate from world space into the terrain's local
-        // coordinate frame so a terrain placed anywhere on the
-        // world plane samples correctly.
         let local_x = world_x - terrain.world_origin_xz.x;
         let local_z = world_z - terrain.world_origin_xz.y;
-        sample_terrain_height_world_xz(
+        let Some(height) = try_sample_terrain_height_world_xz(
             terrain.grid_size,
             terrain.tile_world_size,
             terrain_data.height_range,
@@ -111,9 +120,19 @@ pub extern "C" fn acacia_terrain_sample_height(
                     resolution: terrain_data.heightmap_resolution,
                 })
             },
-        )
+        ) else {
+            set_last_error("terrain height is unavailable at the requested position");
+            return StatusCode::InvalidArgument;
+        };
+        unsafe {
+            *out_height = height;
+        }
+        StatusCode::Ok
     })
-    .unwrap_or(HOLE_SENTINEL_HEIGHT)
+    .unwrap_or_else(|| {
+        set_last_error("no world pointer set");
+        StatusCode::InternalError
+    })
 }
 
 /// Returns `1` if the world-space `(x, z)` position falls on a
@@ -165,9 +184,8 @@ pub extern "C" fn acacia_terrain_is_hole(entity: FfiEntity, world_x: f32, world_
 
 /// Sample the terrain surface normal at a world-space `(x, z)`
 /// position, writing the three components into the provided out-
-/// pointers. Returns [`StatusCode::Ok`] on success. On any error
-/// the out-pointers are filled with `(0, 1, 0)` (the spec's flat-
-/// ground fallback) and a non-`Ok` status is returned.
+/// pointers. Returns [`StatusCode::Ok`] on success and a non-`Ok`
+/// status when there is no terrain height at the requested position.
 ///
 /// # Safety
 ///
@@ -185,21 +203,28 @@ pub unsafe extern "C" fn acacia_terrain_sample_normal(
         set_last_error("null out_nx/ny/nz pointer");
         return StatusCode::InvalidArgument;
     }
-    let normal = with_world(|world| {
+    if !world_x.is_finite() || !world_z.is_finite() {
+        set_last_error("terrain normal position must be finite");
+        return StatusCode::InvalidArgument;
+    }
+    with_world(|world| {
         let e = acacia_core::Entity::from(entity);
         if !world.is_alive(e) {
-            return glam::Vec3::Y;
+            set_last_error("terrain entity is dead");
+            return StatusCode::EntityDead;
         }
         let Some(terrain) = world.get_component::<Terrain>(e).cloned() else {
-            return glam::Vec3::Y;
+            set_last_error("entity has no Terrain component");
+            return StatusCode::ComponentNotFound;
         };
         let Some(terrain_data) = terrain.terrain_data.get() else {
-            return glam::Vec3::Y;
+            set_last_error("Terrain.terrain_data handle is not loaded");
+            return StatusCode::InvalidArgument;
         };
         let active_tiles = collect_active_tile_data(world, e);
         let local_x = world_x - terrain.world_origin_xz.x;
         let local_z = world_z - terrain.world_origin_xz.y;
-        sample_normal_world_xz(
+        if try_sample_terrain_height_world_xz(
             terrain.grid_size,
             terrain.tile_world_size,
             terrain_data.height_range,
@@ -214,14 +239,40 @@ pub unsafe extern "C" fn acacia_terrain_sample_normal(
                 })
             },
         )
+        .is_none()
+        {
+            set_last_error("terrain normal is unavailable at the requested position");
+            return StatusCode::InvalidArgument;
+        }
+        let Some(normal) = try_sample_normal_world_xz(
+            terrain.grid_size,
+            terrain.tile_world_size,
+            terrain_data.height_range,
+            (local_x, local_z),
+            |coord| {
+                let tile = active_tiles.iter().find(|(c, _)| *c == coord)?;
+                Some(TileSampleData {
+                    heightmap: &tile.1.heightmap,
+                    format: terrain_data.heightmap_format,
+                    hole_mask: Some(&tile.1.hole_mask),
+                    resolution: terrain_data.heightmap_resolution,
+                })
+            },
+        ) else {
+            set_last_error("terrain normal is unavailable at the requested position");
+            return StatusCode::InvalidArgument;
+        };
+        unsafe {
+            *out_nx = normal.x;
+            *out_ny = normal.y;
+            *out_nz = normal.z;
+        }
+        StatusCode::Ok
     })
-    .unwrap_or(glam::Vec3::Y);
-    unsafe {
-        *out_nx = normal.x;
-        *out_ny = normal.y;
-        *out_nz = normal.z;
-    }
-    StatusCode::Ok
+    .unwrap_or_else(|| {
+        set_last_error("no world pointer set");
+        StatusCode::InternalError
+    })
 }
 
 /// Sample the per-layer splatmap weights at a world `(x, z)`
@@ -248,25 +299,53 @@ pub unsafe extern "C" fn acacia_terrain_sample_splat(
         set_last_error("null out_weights buffer or negative max_weights");
         return -1;
     }
+    if !world_x.is_finite() || !world_z.is_finite() {
+        set_last_error("terrain splat position must be finite");
+        return -1;
+    }
     // Returns `(weights, layer_count)` so the caller can size its
     // output to the terrain's actual layer count rather than the
     // worst-case 16-element padding.
-    let result = with_world(|world| -> ([f32; 16], i32) {
+    let result = with_world(|world| -> Result<([f32; 16], i32), i32> {
         let e = acacia_core::Entity::from(entity);
         if !world.is_alive(e) {
-            return ([0.0_f32; 16], 0);
+            set_last_error("terrain entity is dead");
+            return Err(-1);
         }
         let Some(terrain) = world.get_component::<Terrain>(e).cloned() else {
-            return ([0.0_f32; 16], 0);
+            set_last_error("entity has no Terrain component");
+            return Err(-1);
         };
         let Some(terrain_data) = terrain.terrain_data.get() else {
-            return ([0.0_f32; 16], 0);
+            set_last_error("Terrain.terrain_data handle is not loaded");
+            return Err(-1);
         };
         let layer_count = terrain_data.layers.len().min(16) as i32;
+        let height_tiles = collect_active_tile_data(world, e);
         let active_tiles = collect_active_tile_data_with_splat(world, e);
         let local_x = world_x - terrain.world_origin_xz.x;
         let local_z = world_z - terrain.world_origin_xz.y;
-        let weights = sample_splat_world_xz(
+        if try_sample_terrain_height_world_xz(
+            terrain.grid_size,
+            terrain.tile_world_size,
+            terrain_data.height_range,
+            (local_x, local_z),
+            |coord| {
+                let tile = height_tiles.iter().find(|(c, _)| *c == coord)?;
+                Some(TileSampleData {
+                    heightmap: &tile.1.heightmap,
+                    format: terrain_data.heightmap_format,
+                    hole_mask: Some(&tile.1.hole_mask),
+                    resolution: terrain_data.heightmap_resolution,
+                })
+            },
+        )
+        .is_none()
+        {
+            set_last_error("terrain splat is unavailable at the requested position");
+            return Err(-1);
+        }
+        let Some(weights) = try_sample_splat_world_xz(
             terrain.grid_size,
             terrain.tile_world_size,
             (local_x, local_z),
@@ -277,11 +356,19 @@ pub unsafe extern "C" fn acacia_terrain_sample_splat(
                     resolution: tile.1.resolution,
                 })
             },
-        );
-        (weights, layer_count)
+        ) else {
+            set_last_error("terrain splat is unavailable at the requested position");
+            return Err(-1);
+        };
+        Ok((weights, layer_count))
     })
-    .unwrap_or(([0.0_f32; 16], 0));
-    let (weights, layer_count) = result;
+    .unwrap_or_else(|| {
+        set_last_error("no world pointer set");
+        Err(-1)
+    });
+    let Ok((weights, layer_count)) = result else {
+        return -1;
+    };
     if max_weights == 0 {
         return layer_count;
     }
@@ -1060,7 +1147,7 @@ struct TileEditCandidate {
 /// Walk the terrain's children, collecting every `Active` tile's
 /// loaded `(coord, TerrainTileData)`. Used internally by the sample
 /// queries; the closure they pass to
-/// [`sample_terrain_height_world_xz`] looks the requested coord up
+/// [`try_sample_terrain_height_world_xz`] looks the requested coord up
 /// in this list.
 fn collect_active_tile_data(
     world: &acacia_ecs::world::World,
@@ -1088,7 +1175,7 @@ fn collect_active_tile_data(
         // Clone the heightmap into the cached entry. Borrowing the
         // asset's heap data would force a lifetime tied to the
         // handle's read guard, which doesn't compose with the
-        // closure pattern `sample_terrain_height_world_xz` expects.
+        // closure pattern `try_sample_terrain_height_world_xz` expects.
         out.push((
             tile.coord,
             ActiveTileSample {
@@ -1244,26 +1331,44 @@ mod tests {
         }
     }
 
+    fn sample_height_value(
+        entity: FfiEntity,
+        world_x: f32,
+        world_z: f32,
+    ) -> Result<f32, StatusCode> {
+        let mut height = f32::NAN;
+        let status =
+            unsafe { acacia_terrain_try_sample_height(entity, world_x, world_z, &mut height) };
+        match status {
+            StatusCode::Ok => Ok(height),
+            other => Err(other),
+        }
+    }
+
     #[test]
-    fn sample_height_returns_sentinel_for_dead_entity() {
+    fn sample_height_returns_error_for_dead_entity() {
         let mut world = World::new();
         register_components(&mut world);
         // Use an obviously-invalid entity (raw bits = 0).
         let _guard = ScopedWorld::new(&mut world);
         let entity = FfiEntity::from(Entity::new(99_999, 1));
-        let result = acacia_terrain_sample_height(entity, 0.0, 0.0);
-        assert_eq!(result, HOLE_SENTINEL_HEIGHT);
+        assert_eq!(
+            sample_height_value(entity, 0.0, 0.0),
+            Err(StatusCode::EntityDead),
+        );
     }
 
     #[test]
-    fn sample_height_returns_sentinel_without_terrain_component() {
+    fn sample_height_returns_error_without_terrain_component() {
         let mut world = World::new();
         register_components(&mut world);
         let bare_entity = world.spawn();
         let _guard = ScopedWorld::new(&mut world);
         let entity = FfiEntity::from(bare_entity);
-        let result = acacia_terrain_sample_height(entity, 0.0, 0.0);
-        assert_eq!(result, HOLE_SENTINEL_HEIGHT);
+        assert_eq!(
+            sample_height_value(entity, 0.0, 0.0),
+            Err(StatusCode::ComponentNotFound),
+        );
     }
 
     #[test]
@@ -1274,7 +1379,7 @@ mod tests {
         spawn_active_tile(&mut world, terrain_entity);
         let _guard = ScopedWorld::new(&mut world);
         let entity = FfiEntity::from(terrain_entity);
-        let result = acacia_terrain_sample_height(entity, 2.0, 2.0);
+        let result = sample_height_value(entity, 2.0, 2.0).unwrap();
         // The flat-tile fixture has every texel at value 32_768 /
         // 65_535 ~= 0.5. With height_range (0, 100) the world
         // height is ~50. Allow a few centimetres of bilinear
@@ -1283,7 +1388,7 @@ mod tests {
     }
 
     #[test]
-    fn sample_height_out_of_bounds_returns_sentinel() {
+    fn sample_height_out_of_bounds_returns_error() {
         let mut world = World::new();
         register_components(&mut world);
         let terrain_entity = spawn_terrain(&mut world);
@@ -1291,8 +1396,56 @@ mod tests {
         let _guard = ScopedWorld::new(&mut world);
         let entity = FfiEntity::from(terrain_entity);
         // X past the grid's 4-metre extent.
-        let result = acacia_terrain_sample_height(entity, 999.0, 0.0);
-        assert_eq!(result, HOLE_SENTINEL_HEIGHT);
+        assert_eq!(
+            sample_height_value(entity, 999.0, 0.0),
+            Err(StatusCode::InvalidArgument),
+        );
+    }
+
+    #[test]
+    fn try_sample_height_returns_status_without_sentinel() {
+        let mut world = World::new();
+        register_components(&mut world);
+        let terrain_entity = spawn_terrain(&mut world);
+        spawn_active_tile(&mut world, terrain_entity);
+        let _guard = ScopedWorld::new(&mut world);
+        let entity = FfiEntity::from(terrain_entity);
+        let mut height = -1.0_f32;
+
+        let status = unsafe { acacia_terrain_try_sample_height(entity, 2.0, 2.0, &mut height) };
+        assert_eq!(status, StatusCode::Ok);
+        assert!(
+            (height - 50.0).abs() < 0.1,
+            "expected explicit height ~50, got {height}",
+        );
+
+        let status = unsafe { acacia_terrain_try_sample_height(entity, 999.0, 0.0, &mut height) };
+        assert_eq!(status, StatusCode::InvalidArgument);
+        assert!(
+            (height - 50.0).abs() < 0.1,
+            "failed probe must not overwrite the previous explicit height: {height}",
+        );
+    }
+
+    #[test]
+    fn try_sample_height_rejects_invalid_native_shape() {
+        let mut world = World::new();
+        register_components(&mut world);
+        let bare_entity = world.spawn();
+        let _guard = ScopedWorld::new(&mut world);
+        let entity = FfiEntity::from(bare_entity);
+        let mut height = 0.0_f32;
+
+        let status = unsafe { acacia_terrain_try_sample_height(entity, 0.0, 0.0, &mut height) };
+        assert_eq!(status, StatusCode::ComponentNotFound);
+
+        let status =
+            unsafe { acacia_terrain_try_sample_height(entity, f32::NAN, 0.0, &mut height) };
+        assert_eq!(status, StatusCode::InvalidArgument);
+
+        let status =
+            unsafe { acacia_terrain_try_sample_height(entity, 0.0, 0.0, std::ptr::null_mut()) };
+        assert_eq!(status, StatusCode::InvalidArgument);
     }
 
     #[test]
@@ -1377,15 +1530,17 @@ mod tests {
         let entity = FfiEntity::from(terrain_entity);
         // In-bounds at world (102, 52) -> terrain-local (2, 2) ->
         // midpoint of the flat tile.
-        let in_bounds = acacia_terrain_sample_height(entity, 102.0, 52.0);
+        let in_bounds = sample_height_value(entity, 102.0, 52.0).unwrap();
         assert!(
             (in_bounds - 50.0).abs() < 0.1,
             "expected ~50, got {in_bounds}",
         );
         // Out-of-bounds at world (2, 2) -> terrain-local (-98, -48) ->
-        // sentinel because the sampler rejects negative local coords.
-        let out_of_bounds = acacia_terrain_sample_height(entity, 2.0, 2.0);
-        assert_eq!(out_of_bounds, HOLE_SENTINEL_HEIGHT);
+        // invalid because the sampler rejects negative local coords.
+        assert_eq!(
+            sample_height_value(entity, 2.0, 2.0),
+            Err(StatusCode::InvalidArgument),
+        );
     }
 
     #[test]
@@ -1439,7 +1594,7 @@ mod tests {
     }
 
     #[test]
-    fn sample_normal_writes_up_on_error() {
+    fn sample_normal_returns_error_without_fallback_for_invalid_probe() {
         let mut world = World::new();
         register_components(&mut world);
         let bare = world.spawn();
@@ -1448,7 +1603,7 @@ mod tests {
         let mut nx = 99.0_f32;
         let mut ny = 99.0_f32;
         let mut nz = 99.0_f32;
-        let _status = unsafe {
+        let status = unsafe {
             acacia_terrain_sample_normal(
                 entity,
                 0.0,
@@ -1458,9 +1613,8 @@ mod tests {
                 &mut nz as *mut f32,
             )
         };
-        // Even on error the out pointers should carry the
-        // fallback up vector so callers don't read stale data.
-        assert_eq!(ny, 1.0);
+        assert_eq!(status, StatusCode::ComponentNotFound);
+        assert_eq!((nx, ny, nz), (99.0, 99.0, 99.0));
     }
 
     #[test]
@@ -1471,10 +1625,27 @@ mod tests {
         let mut world = World::new();
         register_components(&mut world);
         let terrain_entity = spawn_terrain(&mut world);
+        spawn_active_tile(&mut world, terrain_entity);
         let _guard = ScopedWorld::new(&mut world);
         let entity = FfiEntity::from(terrain_entity);
-        let n = unsafe { acacia_terrain_sample_splat(entity, 0.0, 0.0, std::ptr::null_mut(), 0) };
+        let n = unsafe { acacia_terrain_sample_splat(entity, 2.0, 2.0, std::ptr::null_mut(), 0) };
         assert_eq!(n, 0);
+    }
+
+    #[test]
+    fn sample_splat_returns_error_for_invalid_probe() {
+        let mut world = World::new();
+        register_components(&mut world);
+        let terrain_entity = spawn_terrain(&mut world);
+        spawn_active_tile(&mut world, terrain_entity);
+        let _guard = ScopedWorld::new(&mut world);
+        let entity = FfiEntity::from(terrain_entity);
+        let mut buf = [0.5_f32; 16];
+        let n = unsafe { acacia_terrain_sample_splat(entity, 999.0, 0.0, buf.as_mut_ptr(), 16) };
+        assert_eq!(n, -1);
+        for w in buf {
+            assert_eq!(w, 0.5);
+        }
     }
 
     #[test]
@@ -1734,12 +1905,12 @@ mod tests {
         let _guard = ScopedWorld::new(&mut world);
         let entity = FfiEntity::from(terrain_entity);
         // Sample first — should be midpoint (~50).
-        let before = acacia_terrain_sample_height(entity, 32.0, 32.0);
+        let before = sample_height_value(entity, 32.0, 32.0).unwrap();
         assert!((before - 50.0).abs() < 0.1, "baseline midpoint: {before}");
         // Drive the centre toward 10.0 with a wide brush.
         let status = acacia_terrain_editor_set_height(entity, 32.0, 32.0, 32.0, 10.0, 0.0);
         assert_eq!(status, StatusCode::Ok);
-        let after = acacia_terrain_sample_height(entity, 32.0, 32.0);
+        let after = sample_height_value(entity, 32.0, 32.0).unwrap();
         assert!(
             after < before - 10.0,
             "set_height should drive centre down: before={before}, after={after}",
@@ -1758,7 +1929,7 @@ mod tests {
         let _guard = ScopedWorld::new(&mut world);
         let entity = FfiEntity::from(terrain_entity);
 
-        let before = acacia_terrain_sample_height(entity, 132.0, 82.0);
+        let before = sample_height_value(entity, 132.0, 82.0).unwrap();
         assert!(
             (before - 50.0).abs() < 0.1,
             "baseline midpoint at world-origin offset: {before}",
@@ -1767,13 +1938,15 @@ mod tests {
         let status = acacia_terrain_editor_set_height(entity, 132.0, 82.0, 32.0, 10.0, 0.0);
         assert_eq!(status, StatusCode::Ok);
 
-        let after = acacia_terrain_sample_height(entity, 132.0, 82.0);
+        let after = sample_height_value(entity, 132.0, 82.0).unwrap();
         assert!(
             (after - 10.0).abs() < 1.5,
             "set_height should edit the world-offset terrain centre: {after}",
         );
-        let old_origin_probe = acacia_terrain_sample_height(entity, 32.0, 32.0);
-        assert_eq!(old_origin_probe, HOLE_SENTINEL_HEIGHT);
+        assert_eq!(
+            sample_height_value(entity, 32.0, 32.0),
+            Err(StatusCode::InvalidArgument),
+        );
     }
 
     /// Two AddHeight strokes of equal sign should produce a strictly
@@ -1786,17 +1959,17 @@ mod tests {
         let (terrain_entity, _) = spawn_editor_terrain(&mut world);
         let _guard = ScopedWorld::new(&mut world);
         let entity = FfiEntity::from(terrain_entity);
-        let baseline = acacia_terrain_sample_height(entity, 32.0, 32.0);
+        let baseline = sample_height_value(entity, 32.0, 32.0).unwrap();
         let status = acacia_terrain_editor_add_height(entity, 32.0, 32.0, 32.0, 5.0, 0.0);
         assert_eq!(status, StatusCode::Ok);
-        let after_one = acacia_terrain_sample_height(entity, 32.0, 32.0);
+        let after_one = sample_height_value(entity, 32.0, 32.0).unwrap();
         assert!(
             after_one > baseline + 4.0,
             "first add should raise ~5m: baseline={baseline}, after_one={after_one}",
         );
         let status = acacia_terrain_editor_add_height(entity, 32.0, 32.0, 32.0, 5.0, 0.0);
         assert_eq!(status, StatusCode::Ok);
-        let after_two = acacia_terrain_sample_height(entity, 32.0, 32.0);
+        let after_two = sample_height_value(entity, 32.0, 32.0).unwrap();
         assert!(
             after_two > after_one + 4.0,
             "second add should accumulate ~5m more: after_one={after_one}, after_two={after_two}",

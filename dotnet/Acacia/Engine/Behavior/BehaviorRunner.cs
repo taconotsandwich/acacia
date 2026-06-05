@@ -81,7 +81,9 @@ public sealed class BehaviorRunner
     /// <param name="dt">The elapsed time, in seconds, since the previous tick.</param>
     public void Tick(float dt)
     {
+        BehaviorGuards.RequireDeltaTime(dt, nameof(dt));
         Status = _rootRuntime.Tick(dt);
+        BehaviorGuards.RequireLayerStatus(Status, nameof(Status));
     }
 
     /// <summary>Forces the root FSM region to the specified state, bypassing transition conditions.</summary>
@@ -95,8 +97,8 @@ public sealed class BehaviorRunner
     /// <exception cref="ArgumentException">The region is unknown, is not an FSM, or the state is not registered.</exception>
     public void ForceState(string region, string state)
     {
-        ArgumentNullException.ThrowIfNull(region);
-        ArgumentNullException.ThrowIfNull(state);
+        BehaviorGuards.RequireName(region, nameof(region));
+        BehaviorGuards.RequireName(state, nameof(state));
 
         var target = FindFsmRegion(_rootRuntime, region)
             ?? throw new ArgumentException($"No active FSM region named '{region}'.", nameof(region));
@@ -117,20 +119,12 @@ public sealed class BehaviorRunner
     /// </summary>
     /// <param name="descriptor">The replacement descriptor.</param>
     /// <param name="preserveState">Whether to preserve the root FSM region's current state if the new graph defines it.</param>
-    /// <returns><see langword="true"/> if the swap succeeded; <see langword="false"/> if the new graph is invalid (the old graph is retained).</returns>
+    /// <returns><see langword="true"/> when the swap succeeds.</returns>
+    /// <exception cref="ArgumentException">The replacement graph is invalid for this runner's leaf table.</exception>
     public bool SwapGraph(BehaviorGraphDescriptor descriptor, bool preserveState = false)
     {
         ArgumentNullException.ThrowIfNull(descriptor);
-
-        try
-        {
-            Validate(descriptor, _leaves);
-        }
-        catch (ArgumentException)
-        {
-            // Invalid replacement: keep the old graph running.
-            return false;
-        }
+        Validate(descriptor, _leaves);
 
         var previousRootState = (_rootRuntime as FsmRegionRuntime)?.CurrentState;
 
@@ -558,8 +552,7 @@ public sealed class BehaviorRunner
             var transition = entry.Descriptor;
 
             if (transition.Condition is not null
-                && Runner._leaves.TryGetCondition(transition.Condition, out var condition)
-                && !condition())
+                && !Runner.RequireCondition(transition.Condition)())
             {
                 entry.Timer = 0f;
                 return false;
@@ -576,8 +569,7 @@ public sealed class BehaviorRunner
             }
 
             if (transition.Guard is not null
-                && Runner._leaves.TryGetCondition(transition.Guard, out var guard)
-                && !guard())
+                && !Runner.RequireCondition(transition.Guard)())
             {
                 entry.Timer = 0f;
                 return false;
@@ -588,6 +580,7 @@ public sealed class BehaviorRunner
 
         public void ForceState(string state)
         {
+            BehaviorGuards.RequireName(state, nameof(state));
             if (!_states.ContainsKey(state))
             {
                 throw new ArgumentException($"State '{state}' is not registered in region '{RegionName}'.", nameof(state));
@@ -659,10 +652,7 @@ public sealed class BehaviorRunner
         {
             for (var i = 0; i < actions.Count; i++)
             {
-                if (Runner._leaves.TryGetAction(actions[i], out var action))
-                {
-                    action();
-                }
+                Runner.RequireAction(actions[i])();
             }
         }
 
@@ -1166,7 +1156,7 @@ public sealed class BehaviorRunner
 
         public override LayerStatus Tick(float dt)
         {
-            var passes = !Runner._leaves.TryGetCondition(Node.LeafName!, out var condition) || condition();
+            var passes = Runner.RequireCondition(Node.LeafName!)();
             if (!passes)
             {
                 // Reactive abort: if the child is mid-run, tear it down per the abort policy.
@@ -1183,8 +1173,7 @@ public sealed class BehaviorRunner
 
         public override bool ShouldAbortLowerPriority() =>
             Node.AbortPolicy is AbortPolicy.LowerPriority or AbortPolicy.Both
-            && Runner._leaves.TryGetCondition(Node.LeafName!, out var condition)
-            && condition();
+            && Runner.RequireCondition(Node.LeafName!)();
     }
 
     private sealed class WaitRuntime : BtNodeRuntime
@@ -1233,11 +1222,7 @@ public sealed class BehaviorRunner
             var justEntered = !IsActive;
             IsActive = true;
 
-            if (!Runner._leaves.TryGetTask(Node.LeafName!, out var task))
-            {
-                IsActive = false;
-                return LastStatus = LayerStatus.Failure;
-            }
+            var task = Runner.RequireTask(Node.LeafName!);
 
             // Expose LeafJustEntered/active-leaf identity for the duration of the task call.
             var prevName = Runner._activeLeafName;
@@ -1247,6 +1232,7 @@ public sealed class BehaviorRunner
             try
             {
                 var status = task();
+                BehaviorGuards.RequireLayerStatus(status, Node.LeafName!);
                 if (status != LayerStatus.Running)
                 {
                     IsActive = false;
@@ -1283,7 +1269,7 @@ public sealed class BehaviorRunner
 
         public override LayerStatus Tick(float dt)
         {
-            var value = Runner._leaves.TryGetCondition(Node.LeafName!, out var condition) && condition();
+            var value = Runner.RequireCondition(Node.LeafName!)();
             return LastStatus = value ? LayerStatus.Success : LayerStatus.Failure;
         }
 
@@ -1327,5 +1313,26 @@ public sealed class BehaviorRunner
                 IsActive = false;
             }
         }
+    }
+
+    private Func<bool> RequireCondition(string name)
+    {
+        if (_leaves.TryGetCondition(name, out var condition))
+            return condition;
+        throw new InvalidOperationException($"Behavior graph references missing condition '{name}'.");
+    }
+
+    private Func<LayerStatus> RequireTask(string name)
+    {
+        if (_leaves.TryGetTask(name, out var task))
+            return task;
+        throw new InvalidOperationException($"Behavior graph references missing task '{name}'.");
+    }
+
+    private Action RequireAction(string name)
+    {
+        if (_leaves.TryGetAction(name, out var action))
+            return action;
+        throw new InvalidOperationException($"Behavior graph references missing action '{name}'.");
     }
 }

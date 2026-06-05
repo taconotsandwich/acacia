@@ -375,6 +375,7 @@ typedef struct acacia_decal {
     int32_t priority;
     uint32_t layer_mask;
     uint8_t channels;
+    uint8_t enabled;
 } acacia_decal;
 
 typedef struct acacia_billboard_renderer {
@@ -579,6 +580,7 @@ typedef struct acacia_camera2_d {
     float background_color_b;
     float background_color_a;
     int32_t priority;
+    uint8_t enabled;
 } acacia_camera2_d;
 
 typedef struct acacia_component_type_id {
@@ -997,6 +999,8 @@ acacia_status_code acacia_collision_matrix_2d_enable(uint8_t layer_a, uint8_t la
 acacia_status_code acacia_collision_matrix_2d_disable(uint8_t layer_a, uint8_t layer_b);
 acacia_status_code acacia_light_get(acacia_entity entity, acacia_light* out);
 acacia_status_code acacia_light_set(acacia_entity entity, const acacia_light* data);
+acacia_status_code acacia_line_renderer3d_get_enabled(acacia_entity entity, uint8_t* out);
+acacia_status_code acacia_line_renderer3d_set_enabled(acacia_entity entity, uint8_t value);
 acacia_status_code acacia_line_renderer3d_set_point_count(acacia_entity entity, int32_t count);
 acacia_status_code acacia_line_renderer3d_set_position(acacia_entity entity, int32_t index, float x, float y, float z);
 acacia_status_code acacia_line_renderer3d_get_position(acacia_entity entity, int32_t index, float* out_x, float* out_y, float* out_z);
@@ -1184,6 +1188,16 @@ acacia_status_code acacia_particle_emitter_emit(acacia_entity entity, uint32_t c
 acacia_status_code acacia_particle_emitter_clear(acacia_entity entity);
 acacia_status_code acacia_particle_emitter_is_playing(acacia_entity entity, uint8_t* out_playing);
 acacia_status_code acacia_particle_emitter_get_particle_count(acacia_entity entity, uint32_t* out_count);
+acacia_status_code acacia_particle_emitter_2d_get(acacia_entity entity, acacia_particle_emitter* out);
+acacia_status_code acacia_particle_emitter_2d_set(acacia_entity entity, const acacia_particle_emitter* data);
+acacia_status_code acacia_particle_emitter_2d_play(acacia_entity entity);
+acacia_status_code acacia_particle_emitter_2d_pause(acacia_entity entity);
+acacia_status_code acacia_particle_emitter_2d_stop(acacia_entity entity);
+acacia_status_code acacia_particle_emitter_2d_restart(acacia_entity entity);
+acacia_status_code acacia_particle_emitter_2d_emit(acacia_entity entity, uint32_t count);
+acacia_status_code acacia_particle_emitter_2d_clear(acacia_entity entity);
+acacia_status_code acacia_particle_emitter_2d_is_playing(acacia_entity entity, uint8_t* out_playing);
+acacia_status_code acacia_particle_emitter_2d_get_particle_count(acacia_entity entity, uint32_t* out_count);
 acacia_status_code acacia_options_load(uint32_t type_id, uint8_t* out_buf, uint32_t buf_len, uint32_t* out_written);
 acacia_status_code acacia_options_save(uint32_t type_id, const uint8_t* data, uint32_t data_len);
 acacia_status_code acacia_options_reset(uint32_t type_id);
@@ -1292,6 +1306,8 @@ acacia_status_code acacia_graphics_blit(uint64_t src, uint64_t dst);
 double acacia_time_get_elapsed(void);
 float acacia_time_get_scale(void);
 acacia_status_code acacia_time_set_scale(float scale);
+acacia_status_code acacia_trail_renderer3d_get_enabled(acacia_entity entity, uint8_t* out);
+acacia_status_code acacia_trail_renderer3d_set_enabled(acacia_entity entity, uint8_t value);
 acacia_status_code acacia_trail_renderer3d_set_time(acacia_entity entity, float time);
 acacia_status_code acacia_trail_renderer3d_set_min_vertex_distance(acacia_entity entity, float distance);
 acacia_status_code acacia_trail_renderer3d_set_start_width(acacia_entity entity, float width);

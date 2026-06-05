@@ -40,6 +40,7 @@ public static class TweenPlugin
     /// </summary>
     public static void Tick(float deltaSeconds)
     {
+        TweenGuards.RequireDeltaTime(deltaSeconds, nameof(deltaSeconds));
         DrainCompletions();
         TweenSequenceRunner.Tick(deltaSeconds);
     }

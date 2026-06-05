@@ -33,6 +33,7 @@ pub const DEFAULT_PIXELS_PER_UNIT: f32 = 100.0;
 /// - `background_color = [0, 0, 0, 1]` (opaque black)
 /// - `priority = 0` (active camera selected by highest priority; ties broken
 ///   by entity index)
+/// - `enabled = true`
 ///
 /// `#[repr(C)]` is required because `acacia-scripting-core::ffi::camera_2d`
 /// reinterprets pointers to this struct as `Camera2DLayout` for the FFI
@@ -44,6 +45,7 @@ pub struct Camera2D {
     pub zoom: f32,
     pub background_color: [f32; 4],
     pub priority: i32,
+    pub enabled: bool,
 }
 
 // Layout contract for `acacia-scripting-core`'s `Camera2DLayout` mirror. Both
@@ -52,10 +54,11 @@ pub struct Camera2D {
 // (we hit that bug already — the win-state recolor read garbage values).
 // Keep this in sync with the mirror struct on the scripting side.
 const _: () = {
-    assert!(std::mem::size_of::<Camera2D>() == 24);
+    assert!(std::mem::size_of::<Camera2D>() == 28);
     assert!(std::mem::offset_of!(Camera2D, zoom) == 0);
     assert!(std::mem::offset_of!(Camera2D, background_color) == 4);
     assert!(std::mem::offset_of!(Camera2D, priority) == 20);
+    assert!(std::mem::offset_of!(Camera2D, enabled) == 24);
 };
 
 impl Default for Camera2D {
@@ -64,6 +67,7 @@ impl Default for Camera2D {
             zoom: DEFAULT_ZOOM,
             background_color: [0.0, 0.0, 0.0, 1.0],
             priority: 0,
+            enabled: true,
         }
     }
 }
@@ -158,6 +162,7 @@ pub fn sync_camera2d_projection_system(world: &mut acacia_ecs::world::World) {
             far: DEFAULT_FAR,
         };
         camera.priority = cam2d.priority;
+        camera.enabled = cam2d.enabled;
         camera.clear_color = cam2d.background_color;
         // Camera2D background_color is meant to paint the whole frame; force
         // SolidColor mode so the 3D pipeline's default Skybox clear doesn't
@@ -256,6 +261,9 @@ pub fn active_camera2d_background(world: &acacia_ecs::world::World) -> Option<[f
             let Some(cam) = world.get_component::<Camera2D>(entity).copied() else {
                 continue;
             };
+            if !cam.enabled {
+                continue;
+            }
             if best
                 .as_ref()
                 .map(|c| cam.priority > c.priority)
@@ -319,6 +327,7 @@ mod tests {
         assert_eq!(c.zoom, 1.0);
         assert_eq!(c.background_color, [0.0, 0.0, 0.0, 1.0]);
         assert_eq!(c.priority, 0);
+        assert!(c.enabled);
     }
 
     #[test]

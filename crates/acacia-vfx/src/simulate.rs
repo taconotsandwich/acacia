@@ -34,6 +34,11 @@ use acacia_app::Time;
 use acacia_core::AssetId;
 use acacia_ecs::{EventWriter, GlobalTransform2D, GlobalTransform3D, Query, Res, ResMut};
 use acacia_loader::{AssetServer, HandleState};
+use acacia_physics::queries::{PhysicsQueryFilter, QueryTriggerMode};
+use acacia_physics::PhysicsWorld;
+use acacia_physics2d::{
+    PhysicsQuery2D, PhysicsWorld2D, PhysicsWorlds2D, QueryTriggerMode2D, World2DId,
+};
 use glam::{Vec2, Vec3};
 
 use crate::budget::{should_simulate_while_culled, VfxBudget};
@@ -41,7 +46,7 @@ use crate::buffer::{ParticleBuffer, ParticleVec};
 use crate::curve::Lerp;
 use crate::effect::ParticleEffect;
 use crate::emitter::{EmitterState, ParticleBackend, ParticleEmitter, ParticleEmitter2D};
-use crate::events::ParticleDeathEvent;
+use crate::events::{CollisionProvider, ParticleCollisionEvent, ParticleDeathEvent};
 use crate::kill::{kill_expired, kill_expired_with_events};
 use crate::lod::lod_spawn_scale;
 use crate::modifier::{Modifier, ModifierContext};
@@ -86,6 +91,13 @@ pub struct SimulateState<'a, V: ParticleVec + Lerp> {
     /// [`EventWriter`](acacia_ecs::EventWriter). `None` (the common case) keeps
     /// the allocation-free kill path.
     pub death_events: Option<&'a mut Vec<ParticleDeathEvent>>,
+    /// Drain target for [`ParticleCollisionEvent`]s captured this step.
+    ///
+    /// `Some` only when the effect's
+    /// [`EventConfig::collision`](crate::events::EventConfig::collision) is set
+    /// and the ECS system supplied a provider. `None` keeps the integration
+    /// loop free of collision raycasts.
+    pub collision_events: Option<&'a mut Vec<ParticleCollisionEvent>>,
 }
 
 /// Per-emitter immutable inputs for one simulate step.
@@ -125,6 +137,69 @@ where
     /// clamped so the combined live count across emitters never exceeds the
     /// budget; existing particles are never killed to make room.
     pub budget: Option<&'a mut VfxBudget>,
+    /// Per-particle swept collision query provider, used only when the effect
+    /// opts into collision events.
+    pub collision_provider: Option<&'a dyn CollisionProvider>,
+}
+
+struct PhysicsCollisionProvider3D<'a> {
+    world: &'a PhysicsWorld,
+}
+
+impl CollisionProvider for PhysicsCollisionProvider3D<'_> {
+    fn raycast(&self, prev: Vec3, curr: Vec3, layers: u32) -> Option<ParticleCollisionEvent> {
+        let delta = curr - prev;
+        let max_distance = delta.length();
+        if max_distance <= 1.0e-6 || !max_distance.is_finite() {
+            return None;
+        }
+        let hit = self.world.raycast_query(
+            prev,
+            delta,
+            max_distance,
+            PhysicsQueryFilter {
+                layer_mask: layers,
+                trigger_mode: QueryTriggerMode::Collide,
+                hit_backfaces: false,
+                ignore_entity: None,
+            },
+        )?;
+        Some(ParticleCollisionEvent {
+            position: hit.point,
+            normal: hit.normal,
+            collided: Some(hit.entity),
+        })
+    }
+}
+
+struct PhysicsCollisionProvider2D<'a> {
+    world: &'a PhysicsWorld2D,
+}
+
+impl CollisionProvider for PhysicsCollisionProvider2D<'_> {
+    fn raycast(&self, prev: Vec3, curr: Vec3, layers: u32) -> Option<ParticleCollisionEvent> {
+        let origin = prev.truncate();
+        let delta = curr.truncate() - origin;
+        let max_distance = delta.length();
+        if max_distance <= 1.0e-6 || !max_distance.is_finite() {
+            return None;
+        }
+        let hit = self.world.raycast(
+            origin,
+            delta / max_distance,
+            max_distance,
+            PhysicsQuery2D {
+                layers: Some(layers),
+                trigger_mode: QueryTriggerMode2D::Collide,
+                ignore: None,
+            },
+        )?;
+        Some(ParticleCollisionEvent {
+            position: hit.point.extend(0.0),
+            normal: hit.normal.extend(0.0),
+            collided: Some(hit.entity),
+        })
+    }
 }
 
 /// Advance one emitter by `dt`, returning early for non-simulating emitters.
@@ -350,11 +425,29 @@ pub fn simulate_emitter<V, S, R>(
 
     // 7. Integrate position with the post-modifier velocity (semi-implicit
     //    Euler, matching the modifier crate's gravity test expectations).
+    //    When collision events are enabled, raycast the swept segment from the
+    //    previous to current particle position and record hits.
     let count = state.particles.count() as usize;
+    let mut collision_events = state.collision_events;
+    let collision_provider = if inputs.effect.events.collision {
+        inputs.collision_provider
+    } else {
+        None
+    };
     for i in 0..count {
         let v = state.particles.velocities()[i];
-        let p = state.particles.positions()[i];
-        state.particles.positions_mut()[i] = p + v * dt;
+        let prev = state.particles.positions()[i];
+        let curr = prev + v * dt;
+        state.particles.positions_mut()[i] = curr;
+        if let (Some(provider), Some(out)) = (collision_provider, collision_events.as_deref_mut()) {
+            if let Some(event) = provider.raycast(
+                prev.to_vec3(),
+                curr.to_vec3(),
+                inputs.effect.events.collision_layers,
+            ) {
+                out.push(event);
+            }
+        }
     }
 
     // 8. Kill expired particles. When death events are enabled, capture each
@@ -527,14 +620,19 @@ pub fn particle_simulate_3d(
     mut emitters: Query<'_, (&'static mut ParticleEmitter, &'static GlobalTransform3D)>,
     time: Option<Res<'_, Time>>,
     server: Option<Res<'_, AssetServer>>,
+    physics: Option<Res<'_, PhysicsWorld>>,
     mut budget: Option<ResMut<'_, VfxBudget>>,
     mut mesh_cache: ResMut<'_, crate::shape::MeshSampleDataCache>,
     mut death_writer: EventWriter<'_, ParticleDeathEvent>,
+    mut collision_writer: EventWriter<'_, ParticleCollisionEvent>,
 ) {
     let dt = time.map_or(0.0, |time| time.delta_secs());
     let Some(server) = server else {
         return;
     };
+    let collision_provider = physics
+        .as_ref()
+        .map(|world| PhysicsCollisionProvider3D { world: &**world });
     for (emitter, transform) in emitters.iter_mut() {
         let Some(effect) = resolve_effect(&server, emitter.effect.id()) else {
             continue;
@@ -553,7 +651,7 @@ pub fn particle_simulate_3d(
         };
         // Visibility/distance wiring is a render-integration TODO (see above):
         // always visible, no LOD distance, for now.
-        emitter.simulate_step_with(
+        emitter.simulate_step_with_collision(
             &effect,
             dt,
             transform.position,
@@ -562,10 +660,18 @@ pub fn particle_simulate_3d(
             true,
             budget.as_deref_mut(),
             mesh_data,
+            collision_provider
+                .as_ref()
+                .map(|provider| provider as &dyn CollisionProvider),
         );
         if effect.events.death {
             for event in emitter.take_death_events() {
                 death_writer.send(event);
+            }
+        }
+        if effect.events.collision {
+            for event in emitter.take_collision_events() {
+                collision_writer.send(event);
             }
         }
     }
@@ -580,19 +686,23 @@ pub fn particle_simulate_2d(
     mut emitters: Query<'_, (&'static mut ParticleEmitter2D, &'static GlobalTransform2D)>,
     time: Option<Res<'_, Time>>,
     server: Option<Res<'_, AssetServer>>,
+    physics: Option<Res<'_, PhysicsWorlds2D>>,
     mut budget: Option<ResMut<'_, VfxBudget>>,
     mut death_writer: EventWriter<'_, ParticleDeathEvent>,
+    mut collision_writer: EventWriter<'_, ParticleCollisionEvent>,
 ) {
     let dt = time.map_or(0.0, |time| time.delta_secs());
     let Some(server) = server else {
         return;
     };
+    let collision_world = physics.as_ref().and_then(|worlds| worlds.get(World2DId(0)));
+    let collision_provider = collision_world.map(|world| PhysicsCollisionProvider2D { world });
     for (emitter, transform) in emitters.iter_mut() {
         let Some(effect) = resolve_effect(&server, emitter.effect.id()) else {
             continue;
         };
         let (sin, cos) = transform.rotation.sin_cos();
-        emitter.simulate_step_with(
+        emitter.simulate_step_with_collision(
             &effect,
             dt,
             transform.position,
@@ -602,10 +712,18 @@ pub fn particle_simulate_2d(
             budget.as_deref_mut(),
             // 2D emitters have no mesh-surface shape, so no mesh data is needed.
             None,
+            collision_provider
+                .as_ref()
+                .map(|provider| provider as &dyn CollisionProvider),
         );
         if effect.events.death {
             for event in emitter.take_death_events() {
                 death_writer.send(event);
+            }
+        }
+        if effect.events.collision {
+            for event in emitter.take_collision_events() {
+                collision_writer.send(event);
             }
         }
     }
@@ -616,7 +734,7 @@ mod tests {
     use super::*;
     use crate::effect::{Burst, EmitterShapeDesc, ModifierDesc};
     use crate::emitter::ParticleEmitter;
-    use acacia_core::AssetId;
+    use acacia_core::{AssetId, Entity};
     use acacia_loader::Handle;
 
     /// Step the helper directly via the emitter's `simulate_step` (no World).
@@ -1205,6 +1323,90 @@ mod tests {
             assert!(emitter.death_events().is_empty());
         }
         assert_eq!(emitter.particle_count(), 0);
+    }
+
+    // -----------------------------------------------------------------------
+    // Collision events
+    // -----------------------------------------------------------------------
+
+    struct AlwaysHitProvider;
+
+    impl CollisionProvider for AlwaysHitProvider {
+        fn raycast(&self, prev: Vec3, curr: Vec3, layers: u32) -> Option<ParticleCollisionEvent> {
+            assert_eq!(layers, 0xA5A5);
+            Some(ParticleCollisionEvent {
+                position: curr,
+                normal: (prev - curr).normalize_or_zero(),
+                collided: Some(Entity::new(42, 1)),
+            })
+        }
+    }
+
+    #[test]
+    fn collision_events_are_captured_when_enabled_and_provider_hits() {
+        let mut effect = point_effect(0.0, 10.0);
+        effect.speed_range = (1.0, 1.0);
+        effect.events.collision = true;
+        effect.events.collision_layers = 0xA5A5;
+        effect.bursts = vec![Burst {
+            time: 0.0,
+            count: 1,
+            cycles: 0,
+            interval: 0.0,
+        }];
+
+        let mut emitter = ParticleEmitter::new(Handle::new(AssetId::new()));
+        emitter.max_particles = 10;
+        let provider = AlwaysHitProvider;
+        emitter.simulate_step_with_collision(
+            &effect,
+            0.1,
+            Vec3::ZERO,
+            |v| v,
+            None,
+            true,
+            None,
+            None,
+            Some(&provider),
+        );
+
+        let events = emitter.collision_events();
+        assert_eq!(events.len(), 1);
+        assert_eq!(events[0].collided, Some(Entity::new(42, 1)));
+
+        let drained = emitter.take_collision_events();
+        assert_eq!(drained.len(), 1);
+        assert!(emitter.collision_events().is_empty());
+    }
+
+    #[test]
+    fn collision_events_not_captured_when_disabled() {
+        let mut effect = point_effect(0.0, 10.0);
+        effect.speed_range = (1.0, 1.0);
+        effect.bursts = vec![Burst {
+            time: 0.0,
+            count: 1,
+            cycles: 0,
+            interval: 0.0,
+        }];
+        assert!(!effect.events.collision);
+
+        let mut emitter = ParticleEmitter::new(Handle::new(AssetId::new()));
+        emitter.max_particles = 10;
+        let provider = AlwaysHitProvider;
+        emitter.simulate_step_with_collision(
+            &effect,
+            0.1,
+            Vec3::ZERO,
+            |v| v,
+            None,
+            true,
+            None,
+            None,
+            Some(&provider),
+        );
+
+        assert!(emitter.collision_events().is_empty());
     }
 
     // -----------------------------------------------------------------------

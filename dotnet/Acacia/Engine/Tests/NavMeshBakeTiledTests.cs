@@ -62,6 +62,43 @@ public class NavMeshBakeTiledTests
     }
 
     [Fact]
+    public void BakeTiled_InvalidVerticesAndIndices_ThrowBeforeNativeCall()
+    {
+        var verts = new[] { Vector3.Zero, Vector3.UnitX, Vector3.UnitZ };
+        var badVertex = new[] { Vector3.Zero, new Vector3(float.NaN, 0f, 0f), Vector3.UnitZ };
+
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            NavMesh.BakeTiled(badVertex, new uint[] { 0, 1, 2 }, NavMesh.DefaultBakeSettings, 32f));
+        Assert.Throws<ArgumentException>(() =>
+            NavMesh.BakeTiled(verts, new uint[] { 0, 1 }, NavMesh.DefaultBakeSettings, 32f));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            NavMesh.BakeTiled(verts, new uint[] { 0, 1, 99 }, NavMesh.DefaultBakeSettings, 32f));
+    }
+
+    [Fact]
+    public void BakeTiled_InvalidSettings_ThrowBeforeNativeCall()
+    {
+        var verts = new[] { Vector3.Zero, Vector3.UnitX, Vector3.UnitZ };
+        var inds = new uint[] { 0, 1, 2 };
+
+        var badCellSize = NavMesh.DefaultBakeSettings;
+        badCellSize.CellSize = 0f;
+        Assert.Throws<ArgumentOutOfRangeException>(() => NavMesh.BakeTiled(verts, inds, badCellSize, 32f));
+
+        var badCellHeight = NavMesh.DefaultBakeSettings;
+        badCellHeight.CellHeight = float.NaN;
+        Assert.Throws<ArgumentOutOfRangeException>(() => NavMesh.BakeTiled(verts, inds, badCellHeight, 32f));
+
+        var badVertsPerPoly = NavMesh.DefaultBakeSettings;
+        badVertsPerPoly.MaxVertsPerPoly = 7;
+        Assert.Throws<ArgumentOutOfRangeException>(() => NavMesh.BakeTiled(verts, inds, badVertsPerPoly, 32f));
+
+        var badTwoSided = NavMesh.DefaultBakeSettings;
+        badTwoSided.TwoSidedSurfaces = 2;
+        Assert.Throws<ArgumentOutOfRangeException>(() => NavMesh.BakeTiled(verts, inds, badTwoSided, 32f));
+    }
+
+    [Fact]
     public void DefaultBakeSettings_HasExpectedShape()
     {
         var s = NavMesh.DefaultBakeSettings;

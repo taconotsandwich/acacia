@@ -27,12 +27,13 @@ public readonly struct TweenHandle : IEquatable<TweenHandle>
             byte active = 0;
             StatusCode status = NativeMethods.acacia_tween_is_active(Index, Generation, (IntPtr)(&active));
             ThrowIfFatal(status, "Tween IsActive failed");
-            return active != 0;
+            return ReadBoolByte(active, nameof(IsActive));
         }
     }
 
     public TweenHandle SetEase(Ease ease)
     {
+        TweenGuards.RequireEase(ease, nameof(ease));
         StatusCode status = NativeMethods.acacia_tween_set_ease(Index, Generation, (byte)ease);
         ThrowIfFatal(status, "Tween SetEase failed");
         return this;
@@ -40,6 +41,7 @@ public readonly struct TweenHandle : IEquatable<TweenHandle>
 
     public TweenHandle SetDelay(float delay)
     {
+        TweenGuards.RequireDelay(delay, nameof(delay));
         StatusCode status = NativeMethods.acacia_tween_set_delay(Index, Generation, delay);
         ThrowIfFatal(status, "Tween SetDelay failed");
         return this;
@@ -47,6 +49,9 @@ public readonly struct TweenHandle : IEquatable<TweenHandle>
 
     public TweenHandle SetLoops(int count, LoopMode mode = LoopMode.Loop)
     {
+        if (count < 0)
+            throw new ArgumentOutOfRangeException(nameof(count), count, "Loop count must be non-negative.");
+        TweenGuards.RequireLoopMode(mode, nameof(mode));
         StatusCode status = NativeMethods.acacia_tween_set_loops(
             Index, Generation, (uint)count, (byte)mode);
         ThrowIfFatal(status, "Tween SetLoops failed");
@@ -55,6 +60,7 @@ public readonly struct TweenHandle : IEquatable<TweenHandle>
 
     public TweenHandle SetFrom(Vector3 from)
     {
+        TweenGuards.RequireVector3(from, nameof(from));
         StatusCode status = NativeMethods.acacia_tween_set_from(
             Index, Generation, from.X, from.Y, from.Z, 0f);
         ThrowIfFatal(status, "Tween SetFrom failed");
@@ -116,5 +122,12 @@ public readonly struct TweenHandle : IEquatable<TweenHandle>
         // codes signal programmer bugs and surface as exceptions.
         if (status == StatusCode.InvalidHandle) return;
         throw new InvalidOperationException(NativeErrors.Describe(message, status));
+    }
+
+    private static bool ReadBoolByte(byte value, string name)
+    {
+        if (value > 1)
+            throw new InvalidOperationException($"{name} returned invalid boolean byte {value}.");
+        return value != 0;
     }
 }

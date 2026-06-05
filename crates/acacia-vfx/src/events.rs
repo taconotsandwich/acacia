@@ -5,12 +5,9 @@
 //! - [`ParticleDeathEvent`] — emitted when a particle reaches the end of its
 //!   lifetime (`age >= lifetime`) and is removed. Carries the dying particle's
 //!   last position, velocity, and (total) lifetime.
-//! - [`ParticleCollisionEvent`] — emitted when a particle penetrates a collider.
-//!   Carries the contact position, surface normal, and the collided entity (if
-//!   known). Full per-particle raycasting against the physics world is a later
-//!   unit; this crate defines the data path and a stub
-//!   ([`CollisionProvider`]) so the simulate step can be fed collisions once a
-//!   provider exists.
+//! - [`ParticleCollisionEvent`] — emitted when a particle's swept segment hits a
+//!   collider. Carries the contact position, surface normal, and the collided
+//!   entity (if known).
 //!
 //! Both events store their vectors as [`Vec3`]. Emitters are dimension-specific
 //! (3D `Vec3` / 2D `Vec2`); the 2D simulate path promotes its `Vec2` data to
@@ -29,13 +26,15 @@
 //! ## Publishing
 //!
 //! The generic simulate core cannot name the concrete `Event` type for both
-//! dimensions, so captured death events are drained into a per-emitter
-//! `Vec<ParticleDeathEvent>` runtime field (see
-//! [`ParticleEmitter::take_death_events`](crate::emitter::ParticleEmitter::take_death_events)).
+//! dimensions, so captured events are drained into per-emitter runtime buffers
+//! (see
+//! [`ParticleEmitter::take_death_events`](crate::emitter::ParticleEmitter::take_death_events)
+//! and
+//! [`ParticleEmitter::take_collision_events`](crate::emitter::ParticleEmitter::take_collision_events)).
 //! The ECS systems ([`particle_simulate_3d`](crate::simulate::particle_simulate_3d) /
 //! [`particle_simulate_2d`](crate::simulate::particle_simulate_2d)) then forward
-//! that buffer into an [`EventWriter<ParticleDeathEvent>`](acacia_ecs::EventWriter),
-//! so both the in-place buffer and the engine event bus see the same events.
+//! those buffers into event writers, so both the in-place buffers and the engine
+//! event bus see the same events.
 
 use acacia_core::Entity;
 use acacia_ecs::Event;
@@ -108,14 +107,9 @@ impl EventConfig {
 
 /// A source of per-particle collisions for the simulate step.
 ///
-/// Implemented by a future physics-bridge unit; this crate only defines the
-/// trait so the data path exists. A provider is handed a particle's previous
-/// and current position (a swept segment) plus the configured layer mask and
-/// returns a [`ParticleCollisionEvent`] when the segment hits a collider.
-///
-/// The default [`NoCollisions`] provider always returns `None`, so enabling
-/// [`EventConfig::collision`] without supplying a real provider is inert (the
-/// documented stub behavior).
+/// A provider is handed a particle's previous and current position (a swept
+/// segment) plus the configured layer mask and returns a
+/// [`ParticleCollisionEvent`] when the segment hits a collider.
 pub trait CollisionProvider {
     /// Test the swept segment `prev -> curr` against the physics world.
     ///
@@ -126,9 +120,8 @@ pub trait CollisionProvider {
 
 /// The no-op [`CollisionProvider`]: never reports a collision.
 ///
-/// Used as the default when collision events are enabled but no physics bridge
-/// has supplied a real provider yet. Keeps the collision data path compiled and
-/// testable without depending on `acacia-physics` from this crate.
+/// Used by unit tests and by callers that explicitly want collision-free
+/// simulation.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct NoCollisions;
 

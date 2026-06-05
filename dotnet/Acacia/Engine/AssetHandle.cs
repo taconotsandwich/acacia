@@ -10,6 +10,7 @@ public sealed class AssetHandle<T> : IDisposable where T : Asset
     private readonly Func<AssetState>? _state;
     private readonly Func<float>? _progress;
     private readonly Func<string?>? _error;
+    private bool _disposed;
 
     internal AssetHandle(
         AssetRef<T> asset,
@@ -34,13 +35,33 @@ public sealed class AssetHandle<T> : IDisposable where T : Asset
 
     internal ulong RawHandle => _handle?.Handle ?? 0;
 
-    internal ulong Handle => _handle is { IsDisposed: false } handle ? handle.Handle : 0;
+    internal ulong Handle => !_disposed && _handle is { IsDisposed: false } handle ? handle.Handle : 0;
 
-    public AssetState State => _state?.Invoke() ?? (Handle == 0
-        ? AssetState.Missing
-        : (AssetState)(byte)NativeMethods.acacia_handle_state(Handle));
+    public AssetState State
+    {
+        get
+        {
+            EnsureNotDisposed();
+            return _state is { } state
+                ? AssetRuntimeGuards.RequireState(state(), "asset state")
+                : Handle == 0
+                    ? AssetState.Missing
+                    : AssetRuntimeGuards.RequireState(
+                        NativeMethods.acacia_handle_state(Handle),
+                        "native asset handle state");
+        }
+    }
 
-    public float Progress => _progress?.Invoke() ?? (Handle == 0 ? 0f : NativeMethods.acacia_handle_progress(Handle));
+    public float Progress
+    {
+        get
+        {
+            EnsureNotDisposed();
+            return AssetRuntimeGuards.RequireProgress(
+                _progress?.Invoke() ?? (Handle == 0 ? 0f : NativeMethods.acacia_handle_progress(Handle)),
+                "asset load progress");
+        }
+    }
 
     public bool IsLoaded => State == AssetState.Loaded;
 
@@ -48,12 +69,20 @@ public sealed class AssetHandle<T> : IDisposable where T : Asset
 
     public bool HasFailed => State is AssetState.Failed or AssetState.Missing;
 
-    public string? Error => _error?.Invoke() ?? GetNativeError();
+    public string? Error
+    {
+        get
+        {
+            EnsureNotDisposed();
+            return _error?.Invoke() ?? GetNativeError();
+        }
+    }
 
     public T Asset
     {
         get
         {
+            EnsureNotDisposed();
             if (_value == null)
                 throw new InvalidOperationException($"Asset '{Ref}' has no managed instance.");
             return _value;
@@ -64,6 +93,7 @@ public sealed class AssetHandle<T> : IDisposable where T : Asset
     {
         get
         {
+            EnsureNotDisposed();
             if (IsDone)
                 return new AcaciaAwaitable<T>(
                     new CompletedFuncValueContinuation<T>(GetReadyResult));
@@ -76,10 +106,14 @@ public sealed class AssetHandle<T> : IDisposable where T : Asset
 
     public void Dispose()
     {
+        if (_disposed)
+            return;
+
         if (_value is IDisposable disposable)
             disposable.Dispose();
         if (_ownsHandle)
             _handle?.Dispose();
+        _disposed = true;
     }
 
     private T GetReadyResult()
@@ -102,18 +136,26 @@ public sealed class AssetHandle<T> : IDisposable where T : Asset
             return null;
 
         int len = NativeMethods.acacia_handle_error(handle, IntPtr.Zero, 0);
-        if (len <= 0)
+        if (len == 0)
             return null;
+        if (len < 0)
+            throw new InvalidOperationException(NativeErrors.Describe("Asset error read failed."));
 
         byte[] bytes = new byte[len];
         fixed (byte* ptr = bytes)
         {
             int required = NativeMethods.acacia_handle_error(handle, (IntPtr)ptr, bytes.Length);
-            if (required <= 0)
-                return null;
+            if (required != bytes.Length)
+                throw new InvalidOperationException(NativeErrors.Describe("Asset error buffer contract was violated."));
         }
 
-        return System.Text.Encoding.UTF8.GetString(bytes);
+        return RuntimeReferenceGuards.GetUtf8String(bytes);
+    }
+
+    private void EnsureNotDisposed()
+    {
+        if (_disposed)
+            throw new ObjectDisposedException(nameof(AssetHandle<T>));
     }
 
     private static bool IsTerminal(AssetState state) => state is
@@ -129,6 +171,8 @@ internal sealed class AssetHandleState : IDisposable
 
     internal AssetHandleState(ulong handle, Func<ulong, StatusCode>? release = null)
     {
+        if (handle == 0)
+            throw new ArgumentException("Asset handle must not be zero.", nameof(handle));
         Handle = handle;
         _release = release ?? NativeMethods.acacia_handle_release;
     }
@@ -141,6 +185,45 @@ internal sealed class AssetHandleState : IDisposable
     {
         if (Interlocked.Exchange(ref _disposed, 1) == 0 && Handle != 0)
             _release(Handle);
+    }
+}
+
+internal static class AssetRuntimeGuards
+{
+    internal static AssetState RequireState(AssetState value, string name)
+    {
+        if (!Enum.IsDefined(typeof(AssetState), value))
+            throw new InvalidOperationException($"{name} returned unknown AssetState value {value}.");
+        return value;
+    }
+
+    internal static AssetState RequireState(byte value, string name)
+    {
+        var state = (AssetState)value;
+        if (!Enum.IsDefined(typeof(AssetState), state))
+            throw new InvalidOperationException($"{name} returned unknown AssetState value {value}.");
+        return state;
+    }
+
+    internal static float RequireProgress(float value, string name)
+    {
+        if (!float.IsFinite(value) || value < 0f || value > 1f)
+            throw new InvalidOperationException($"{name} must be finite and in [0, 1].");
+        return value;
+    }
+
+    internal static int RequireCount(int value, string name)
+    {
+        if (value < 0)
+            throw new InvalidOperationException($"{name} must be non-negative.");
+        return value;
+    }
+
+    internal static int RequireBool(int value, string name)
+    {
+        if (value is not (0 or 1))
+            throw new InvalidOperationException($"{name} must be 0 or 1.");
+        return value;
     }
 }
 

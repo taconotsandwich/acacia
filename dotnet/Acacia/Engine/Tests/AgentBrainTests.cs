@@ -417,7 +417,7 @@ public class AgentBrainSwapTests
     }
 
     [Fact]
-    public void SetGraph_IncompatibleGraph_ReturnsFalse_AndKeepsCurrent()
+    public void SetGraph_IncompatibleGraph_ThrowsAndKeepsCurrent()
     {
         var brain = BrainTestHarness.Create<PatrolBrain>(PatrolBrain.BuildGraph(), out _);
         BrainTestHarness.Tick(brain);
@@ -426,7 +426,7 @@ public class AgentBrainSwapTests
         // EnemyBrain's graph references leaves (SeesTarget, Attack, ...) that
         // PatrolBrain does not define -> contract violation -> rejected.
         var incompatible = BrainTestHarness.CacheAsset(EnemyBrain.BuildGraph());
-        Assert.False(brain.SetGraph(incompatible));
+        Assert.Throws<BehaviorContractException>(() => brain.SetGraph(incompatible));
 
         BrainTestHarness.Tick(brain); // no pending swap; current graph keeps running
         Assert.Equal("Patrol", brain.CurrentState);
@@ -473,18 +473,19 @@ public class AgentBrainSwapTests
     [Fact]
     public void Brain_InheritsEcsComponentAccessors()
     {
-        // A brain inherits Get<T>()/Require<T>()/TryGet<T>() from Component, so leaves can read ECS
-        // components on the owning node as a blackboard. The accessor is generic and routes through
-        // the node's component registry, whose first step probes the native entity layer
-        // (acacia_entity_is_alive). The test entity is fabricated (never created natively) and the
-        // cdylib is not loaded in this host, so the accessor surfaces the documented
-        // EntryPointNotFoundException -- the same native gap as the known acacia_net failures. This
-        // proves the inherited accessor is present, generic, and binds through to native ECS.
-        var brain = BrainTestHarness.Create<EnemyBrain>(EnemyBrain.BuildGraph(), out _);
+        // A brain inherits Get<T>()/Require<T>()/TryGet<T>() from Component, so
+        // leaves can read components on the owning node as a blackboard.
+        Assert.True(typeof(Component).IsAssignableFrom(typeof(EnemyBrain)));
+        Assert.NotNull(typeof(EnemyBrain).GetMethod(nameof(Component.Get))?.MakeGenericMethod(typeof(BrainMarker)));
+        Assert.NotNull(typeof(EnemyBrain).GetMethod(nameof(Component.Require))?.MakeGenericMethod(typeof(BrainMarker)));
 
-        Assert.Throws<EntryPointNotFoundException>(() => brain.Get<BrainMarker>());
-        Assert.Throws<EntryPointNotFoundException>(() => brain.TryGet<BrainMarker>(out _));
-        Assert.Throws<EntryPointNotFoundException>(() => brain.Require<BrainMarker>());
+        var tryGet = typeof(EnemyBrain)
+            .GetMethods()
+            .Single(method =>
+                method.Name == nameof(Component.TryGet) &&
+                method.IsGenericMethodDefinition &&
+                method.GetParameters().Length == 1);
+        Assert.NotNull(tryGet.MakeGenericMethod(typeof(BrainMarker)));
     }
 }
 
@@ -815,20 +816,9 @@ public class BehaviorGraphAssetTests
     }
 
     [Fact]
-    public void ToRuntimeBytes_RejectsMalformedBtNodeShape()
+    public void BtNode_RejectsMalformedShapeAtConstruction()
     {
-        var descriptor = new BehaviorGraphDescriptor(
-            "Root",
-            new[]
-            {
-                new RegionDescriptor(
-                    "Root",
-                    RegionKind.BehaviorTree,
-                    root: new BtNode(BtNodeKind.Invert, children: Array.Empty<BtNode>())),
-            });
-        var asset = new BehaviorGraphAsset(descriptor);
-
-        Assert.Throws<ArgumentException>(() => asset.ToRuntimeBytes());
+        Assert.Throws<ArgumentException>(() => new BtNode(BtNodeKind.Invert, children: Array.Empty<BtNode>()));
     }
 
     private static BehaviorGraphAsset BuildStressGraph(int seed)

@@ -169,6 +169,15 @@ public class EventTests
     }
 
     [Fact]
+    public void SendTo_Script_RejectsNullTarget()
+    {
+        Assert.Throws<ArgumentNullException>(
+            () => Events.SendTo<TestEvent>((AcaciaScript)null!, new TestEvent { Value = 1 }));
+        Assert.Throws<ArgumentNullException>(
+            () => EventBus_TestEvent.SendTo((AcaciaScript)null!, new TestEvent { Value = 1 }));
+    }
+
+    [Fact]
     public void SendTo_Node_Dispatches_Only_To_Scripts_On_Target_Entity()
     {
         var target = AttachHandler(0x0000000100000001UL);
@@ -195,6 +204,15 @@ public class EventTests
         EventBus_TestEvent.SwapAndDispatch();
 
         Assert.Equal(0, target.Count);
+    }
+
+    [Fact]
+    public void SendTo_Node_RejectsEmptyInternalTarget()
+    {
+        var targetNode = new Node(default);
+
+        Assert.Throws<InvalidEntityException>(() =>
+            EventBus_TestEvent.SendTo(targetNode, new TestEvent { Value = 11 }));
     }
 
     [Fact]
@@ -239,6 +257,50 @@ public class EventTests
         Assert.Equal(2, span.Length);
         Assert.Equal(5, span[0].Value);
         Assert.Equal(8, span[1].Value);
+    }
+
+    [Fact]
+    public void ParticleDeathEvents_Dispatch_From_Native_Buffer()
+    {
+        ParticleEventDispatcher.DispatchNativeDeaths(stackalloc FfiParticleDeathEvent[]
+        {
+            new()
+            {
+                Position = new Vec3 { X = 1f, Y = 2f, Z = 3f },
+                Velocity = new Vec3 { X = 4f, Y = 5f, Z = 6f },
+                Lifetime = 0.25f,
+            },
+        });
+
+        Swap();
+
+        var events = Read<ParticleDeathEvent>();
+        Assert.Equal(1, events.Count);
+        Assert.Equal(new System.Numerics.Vector3(1f, 2f, 3f), events[0].Position);
+        Assert.Equal(new System.Numerics.Vector3(4f, 5f, 6f), events[0].Velocity);
+        Assert.Equal(0.25f, events[0].Lifetime);
+    }
+
+    [Fact]
+    public void ParticleCollisionEvents_Dispatch_From_Native_Buffer()
+    {
+        ParticleEventDispatcher.DispatchNativeCollisions(stackalloc FfiParticleCollisionEvent[]
+        {
+            new()
+            {
+                Position = new Vec3 { X = 1f, Y = 2f, Z = 3f },
+                Normal = new Vec3 { X = 0f, Y = 1f, Z = 0f },
+                CollidedEntity = new Entity { Bits = 0 },
+            },
+        });
+
+        Swap();
+
+        var events = Read<ParticleCollisionEvent>();
+        Assert.Equal(1, events.Count);
+        Assert.Equal(new System.Numerics.Vector3(1f, 2f, 3f), events[0].Position);
+        Assert.Equal(new System.Numerics.Vector3(0f, 1f, 0f), events[0].Normal);
+        Assert.Null(events[0].CollidedNode);
     }
 
     [Fact]

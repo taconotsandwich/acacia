@@ -33,7 +33,7 @@ public sealed partial class Rigidbody2D : Component2D
     public float GravityScale
     {
         get { unsafe { FfiRigidbody2D data; NativeMethods.acacia_rigidbody2d_get(Entity.Inner, (nint)(&data)); return data.GravityScale; } }
-        set { unsafe { FfiRigidbody2D data; NativeMethods.acacia_rigidbody2d_get(Entity.Inner, (nint)(&data)); data.GravityScale = value; NativeMethods.acacia_rigidbody2d_set(Entity.Inner, (nint)(&data)); } }
+        set { value = PhysicsGuards.RequireNonNegative(value, nameof(value)); unsafe { FfiRigidbody2D data; NativeMethods.acacia_rigidbody2d_get(Entity.Inner, (nint)(&data)); data.GravityScale = value; NativeMethods.acacia_rigidbody2d_set(Entity.Inner, (nint)(&data)); } }
     }
 
     /// <summary>Linear damping coefficient.</summary>
@@ -41,7 +41,7 @@ public sealed partial class Rigidbody2D : Component2D
     public float LinearDamping
     {
         get { unsafe { FfiRigidbody2D data; NativeMethods.acacia_rigidbody2d_get(Entity.Inner, (nint)(&data)); return data.LinearDamping; } }
-        set { unsafe { FfiRigidbody2D data; NativeMethods.acacia_rigidbody2d_get(Entity.Inner, (nint)(&data)); data.LinearDamping = value; NativeMethods.acacia_rigidbody2d_set(Entity.Inner, (nint)(&data)); } }
+        set { value = PhysicsGuards.RequireNonNegative(value, nameof(value)); unsafe { FfiRigidbody2D data; NativeMethods.acacia_rigidbody2d_get(Entity.Inner, (nint)(&data)); data.LinearDamping = value; NativeMethods.acacia_rigidbody2d_set(Entity.Inner, (nint)(&data)); } }
     }
 
     /// <summary>Angular damping coefficient (scalar in 2D).</summary>
@@ -49,7 +49,7 @@ public sealed partial class Rigidbody2D : Component2D
     public float AngularDamping
     {
         get { unsafe { FfiRigidbody2D data; NativeMethods.acacia_rigidbody2d_get(Entity.Inner, (nint)(&data)); return data.AngularDamping; } }
-        set { unsafe { FfiRigidbody2D data; NativeMethods.acacia_rigidbody2d_get(Entity.Inner, (nint)(&data)); data.AngularDamping = value; NativeMethods.acacia_rigidbody2d_set(Entity.Inner, (nint)(&data)); } }
+        set { value = PhysicsGuards.RequireNonNegative(value, nameof(value)); unsafe { FfiRigidbody2D data; NativeMethods.acacia_rigidbody2d_get(Entity.Inner, (nint)(&data)); data.AngularDamping = value; NativeMethods.acacia_rigidbody2d_set(Entity.Inner, (nint)(&data)); } }
     }
 
     /// <summary>Optional explicit mass override. <c>null</c> means mass is computed from colliders.</summary>
@@ -61,12 +61,23 @@ public sealed partial class Rigidbody2D : Component2D
         }
         set
         {
+            float? checkedMassOverride = value is { } massOverride
+                ? PhysicsGuards.RequirePositive(massOverride, nameof(value))
+                : null;
             unsafe
             {
                 FfiRigidbody2D data;
                 NativeMethods.acacia_rigidbody2d_get(Entity.Inner, (nint)(&data));
-                if (value == null) { data.HasMassOverride = 0; data.MassOverride = 0f; }
-                else { data.HasMassOverride = 1; data.MassOverride = value.Value; }
+                if (checkedMassOverride is { } mass)
+                {
+                    data.HasMassOverride = 1;
+                    data.MassOverride = mass;
+                }
+                else
+                {
+                    data.HasMassOverride = 0;
+                    data.MassOverride = 0f;
+                }
                 NativeMethods.acacia_rigidbody2d_set(Entity.Inner, (nint)(&data));
             }
         }
@@ -90,14 +101,13 @@ public sealed partial class Rigidbody2D : Component2D
     public BodyType BodyType
     {
         get { unsafe { FfiRigidbody2D data; NativeMethods.acacia_rigidbody2d_get(Entity.Inner, (nint)(&data)); return data.BodyType; } }
-        set { unsafe { FfiRigidbody2D data; NativeMethods.acacia_rigidbody2d_get(Entity.Inner, (nint)(&data)); data.BodyType = value; NativeMethods.acacia_rigidbody2d_set(Entity.Inner, (nint)(&data)); } }
+        set { value = PhysicsGuards.RequireBodyType(value, nameof(value)); unsafe { FfiRigidbody2D data; NativeMethods.acacia_rigidbody2d_get(Entity.Inner, (nint)(&data)); data.BodyType = value; NativeMethods.acacia_rigidbody2d_set(Entity.Inner, (nint)(&data)); } }
     }
 
     /// <summary>
-    /// Continuous collision detection flag. Field is round-tripped through the
-    /// FFI but is not yet wired to rapier; CCD runtime behavior ships later.
+    /// Continuous collision detection flag for fast-moving dynamic bodies.
     /// </summary>
-    [Tooltip("Continuous collision detection (reserved; not yet wired)")]
+    [Tooltip("Continuous collision detection")]
     public bool CcdEnabled
     {
         get { unsafe { FfiRigidbody2D data; NativeMethods.acacia_rigidbody2d_get(Entity.Inner, (nint)(&data)); return data.CcdEnabled != 0; } }
@@ -118,7 +128,7 @@ public sealed partial class Rigidbody2D : Component2D
     public Interpolation2D Interpolation
     {
         get { unsafe { FfiRigidbody2D data; NativeMethods.acacia_rigidbody2d_get(Entity.Inner, (nint)(&data)); return (Interpolation2D)data.Interpolation; } }
-        set { unsafe { FfiRigidbody2D data; NativeMethods.acacia_rigidbody2d_get(Entity.Inner, (nint)(&data)); data.Interpolation = (byte)value; NativeMethods.acacia_rigidbody2d_set(Entity.Inner, (nint)(&data)); } }
+        set { value = PhysicsGuards.RequireInterpolation2D(value, nameof(value)); unsafe { FfiRigidbody2D data; NativeMethods.acacia_rigidbody2d_get(Entity.Inner, (nint)(&data)); data.Interpolation = (byte)value; NativeMethods.acacia_rigidbody2d_set(Entity.Inner, (nint)(&data)); } }
     }
 
     /// <summary>Linear velocity of the rigid body, read live from the rapier body.</summary>
@@ -136,6 +146,7 @@ public sealed partial class Rigidbody2D : Component2D
         }
         set
         {
+            value = PhysicsGuards.RequireFinite(value, nameof(value));
             unsafe
             {
                 var v = new Vec2 { X = value.X, Y = value.Y };
@@ -152,12 +163,13 @@ public sealed partial class Rigidbody2D : Component2D
         {
             unsafe { float v; NativeMethods.acacia_rigidbody2d_get_angular_velocity(Entity.Inner, (nint)(&v)); return v; }
         }
-        set => NativeMethods.acacia_rigidbody2d_set_angular_velocity(Entity.Inner, value);
+        set => NativeMethods.acacia_rigidbody2d_set_angular_velocity(Entity.Inner, PhysicsGuards.RequireFinite(value, nameof(value)));
     }
 
     /// <summary>Queue a continuous force for the next physics step.</summary>
     public void AddForce(Vector2 force)
     {
+        force = PhysicsGuards.RequireFinite(force, nameof(force));
         unsafe
         {
             var f = new Vec2 { X = force.X, Y = force.Y };
@@ -168,6 +180,8 @@ public sealed partial class Rigidbody2D : Component2D
     /// <summary>Queue a force using the specified mode.</summary>
     public void AddForce(Vector2 force, ForceMode2D mode)
     {
+        force = PhysicsGuards.RequireFinite(force, nameof(force));
+        mode = PhysicsGuards.RequireForceMode2D(mode, nameof(mode));
         unsafe
         {
             var f = new Vec2 { X = force.X, Y = force.Y };
@@ -178,6 +192,7 @@ public sealed partial class Rigidbody2D : Component2D
     /// <summary>Queue an instant impulse for the next physics step.</summary>
     public void AddImpulse(Vector2 impulse)
     {
+        impulse = PhysicsGuards.RequireFinite(impulse, nameof(impulse));
         unsafe
         {
             var i = new Vec2 { X = impulse.X, Y = impulse.Y };
@@ -187,11 +202,11 @@ public sealed partial class Rigidbody2D : Component2D
 
     /// <summary>Queue a continuous torque (scalar) for the next physics step.</summary>
     public void AddTorque(float torque) =>
-        NativeMethods.acacia_rigidbody2d_apply_torque(Entity.Inner, torque);
+        NativeMethods.acacia_rigidbody2d_apply_torque(Entity.Inner, PhysicsGuards.RequireFinite(torque, nameof(torque)));
 
     /// <summary>Queue an instant torque impulse (scalar) for the next physics step.</summary>
     public void AddTorqueImpulse(float impulse) =>
-        NativeMethods.acacia_rigidbody2d_apply_torque_impulse(Entity.Inner, impulse);
+        NativeMethods.acacia_rigidbody2d_apply_torque_impulse(Entity.Inner, PhysicsGuards.RequireFinite(impulse, nameof(impulse)));
 
     /// <summary>Wake up a sleeping body so it participates in physics again.</summary>
     public void WakeUp() => NativeMethods.acacia_rigidbody2d_wake_up(Entity.Inner);

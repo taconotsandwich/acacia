@@ -6,13 +6,41 @@ public sealed partial class ConeCollider3D : Collider3D
 
     public float HalfHeight
     {
-        get { unsafe { FfiConeCollider data; NativeMethods.acacia_cone_collider_get(Entity.Inner, (nint)(&data)); return data.HalfHeight; } }
-        set { unsafe { FfiConeCollider data; NativeMethods.acacia_cone_collider_get(Entity.Inner, (nint)(&data)); data.HalfHeight = value; NativeMethods.acacia_cone_collider_set(Entity.Inner, (nint)(&data)); } }
+        get => PhysicsGuards.RequirePositive(ReadCone().HalfHeight, nameof(HalfHeight));
+        set
+        {
+            value = PhysicsGuards.RequirePositive(value, nameof(value));
+            FfiConeCollider data = ReadCone();
+            data.HalfHeight = value;
+            WriteCone(data);
+        }
     }
 
     public float Radius
     {
-        get { unsafe { FfiConeCollider data; NativeMethods.acacia_cone_collider_get(Entity.Inner, (nint)(&data)); return data.Radius; } }
-        set { unsafe { FfiConeCollider data; NativeMethods.acacia_cone_collider_get(Entity.Inner, (nint)(&data)); data.Radius = value; NativeMethods.acacia_cone_collider_set(Entity.Inner, (nint)(&data)); } }
+        get => PhysicsGuards.RequirePositive(ReadCone().Radius, nameof(Radius));
+        set
+        {
+            value = PhysicsGuards.RequirePositive(value, nameof(value));
+            FfiConeCollider data = ReadCone();
+            data.Radius = value;
+            WriteCone(data);
+        }
+    }
+
+    private unsafe FfiConeCollider ReadCone()
+    {
+        FfiConeCollider data;
+        PhysicsGuards.ThrowIfFailed(
+            NativeMethods.acacia_cone_collider_get(Entity.Inner, (nint)(&data)),
+            "Failed to read ConeCollider3D");
+        return data;
+    }
+
+    private unsafe void WriteCone(FfiConeCollider data)
+    {
+        PhysicsGuards.ThrowIfFailed(
+            NativeMethods.acacia_cone_collider_set(Entity.Inner, (nint)(&data)),
+            "Failed to write ConeCollider3D");
     }
 }

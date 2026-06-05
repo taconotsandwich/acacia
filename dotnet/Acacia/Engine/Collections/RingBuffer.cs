@@ -20,6 +20,7 @@ public sealed class RingBuffer<T>
     {
         if (capacity <= 0)
             throw new ArgumentOutOfRangeException(nameof(capacity), capacity, "Capacity must be positive.");
+        global::Acacia.Engine.EnumGuards.ThrowIfUndefined(policy, nameof(policy));
 
         _storage = new T[capacity];
         _policy = policy;

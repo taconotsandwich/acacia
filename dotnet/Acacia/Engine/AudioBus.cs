@@ -11,9 +11,15 @@ public sealed class AudioBus : IEquatable<AudioBus>
     /// <summary>Linear bus volume, where 1.0 is unity gain.</summary>
     public float Volume
     {
-        get => NativeMethods.acacia_audio_mixer_get_bus_volume(Id.Value);
+        get
+        {
+            float volume = NativeMethods.acacia_audio_mixer_get_bus_volume(Id.Value);
+            AudioGuards.RequireNonNegative(volume, nameof(Volume));
+            return volume;
+        }
         set
         {
+            AudioGuards.RequireNonNegative(value, nameof(value));
             StatusCode status = NativeMethods.acacia_audio_mixer_set_bus_volume(Id.Value, value);
             if (status != StatusCode.Ok)
                 throw new InvalidOperationException(NativeErrors.Describe("Audio bus volume change failed", status));
@@ -30,7 +36,7 @@ public sealed class AudioBus : IEquatable<AudioBus>
     /// <summary>Whether this bus is muted.</summary>
     public bool Muted
     {
-        get => NativeMethods.acacia_audio_mixer_get_bus_muted(Id.Value) != 0;
+        get => AudioGuards.ReadBoolByte(NativeMethods.acacia_audio_mixer_get_bus_muted(Id.Value), nameof(Muted));
         set
         {
             StatusCode status = NativeMethods.acacia_audio_mixer_set_bus_muted(Id.Value, value ? (byte)1 : (byte)0);
@@ -42,7 +48,7 @@ public sealed class AudioBus : IEquatable<AudioBus>
     /// <summary>Whether playback routed through this bus is paused.</summary>
     public bool Paused
     {
-        get => NativeMethods.acacia_audio_mixer_get_bus_paused(Id.Value) != 0;
+        get => AudioGuards.ReadBoolByte(NativeMethods.acacia_audio_mixer_get_bus_paused(Id.Value), nameof(Paused));
         set
         {
             StatusCode status = NativeMethods.acacia_audio_mixer_set_bus_paused(Id.Value, value ? (byte)1 : (byte)0);
@@ -64,5 +70,14 @@ public sealed class AudioBus : IEquatable<AudioBus>
 
     private static float LinearToDb(float value) => value <= 0.0001f ? -80f : 20f * MathF.Log10(value);
 
-    private static float DbToLinear(float value) => value <= -80f ? 0f : MathF.Pow(10f, value / 20f);
+    private static float DbToLinear(float value)
+    {
+        AudioGuards.RequireFinite(value, nameof(value));
+        if (value <= -80f)
+            return 0f;
+
+        float linear = MathF.Pow(10f, value / 20f);
+        AudioGuards.RequireNonNegative(linear, nameof(value));
+        return linear;
+    }
 }

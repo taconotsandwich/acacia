@@ -1,6 +1,6 @@
-use std::collections::HashMap;
 use std::path::PathBuf;
 
+use semver::VersionReq;
 use serde::{Deserialize, Deserializer, Serialize};
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -38,72 +38,119 @@ impl<'de> Deserialize<'de> for PackageDependency {
     where
         D: Deserializer<'de>,
     {
-        let table: HashMap<String, toml::Value> = HashMap::deserialize(deserializer)?;
+        #[derive(Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct RawDependency {
+            git: Option<String>,
+            tag: Option<String>,
+            branch: Option<String>,
+            rev: Option<String>,
+            path: Option<String>,
+            registry: Option<bool>,
+            version: Option<String>,
+        }
 
-        if let Some(path_val) = table.get("path") {
-            let path = path_val
-                .as_str()
-                .ok_or_else(|| serde::de::Error::custom("`path` must be a string"))?;
+        let raw = RawDependency::deserialize(deserializer)?;
+        let source_count = usize::from(raw.path.is_some())
+            + usize::from(raw.registry.is_some())
+            + usize::from(raw.git.is_some());
+        if source_count != 1 {
+            return Err(serde::de::Error::custom(
+                "dependency must specify exactly one of `git`, `path`, or `registry`",
+            ));
+        }
+
+        if let Some(path) = raw.path {
+            reject_present(&raw.tag, "`tag`", "path dependency")?;
+            reject_present(&raw.branch, "`branch`", "path dependency")?;
+            reject_present(&raw.rev, "`rev`", "path dependency")?;
+            reject_present(&raw.version, "`version`", "path dependency")?;
+            require_non_blank(&path, "`path`")?;
             return Ok(PackageDependency::Path {
                 path: PathBuf::from(path),
             });
         }
 
-        if let Some(toml::Value::Boolean(true)) = table.get("registry") {
-            let version = table
-                .get("version")
-                .and_then(|v| v.as_str())
-                .ok_or_else(|| {
-                    serde::de::Error::custom("registry dependency requires `version` field")
-                })?;
+        if let Some(registry) = raw.registry {
+            if !registry {
+                return Err(serde::de::Error::custom(
+                    "`registry` must be true when present",
+                ));
+            }
+            reject_present(&raw.tag, "`tag`", "registry dependency")?;
+            reject_present(&raw.branch, "`branch`", "registry dependency")?;
+            reject_present(&raw.rev, "`rev`", "registry dependency")?;
+            let version = raw.version.ok_or_else(|| {
+                serde::de::Error::custom("registry dependency requires `version` field")
+            })?;
+            require_non_blank(&version, "`version`")?;
+            VersionReq::parse(&version).map_err(|e| {
+                serde::de::Error::custom(format!("invalid registry `version`: {e}"))
+            })?;
             return Ok(PackageDependency::Registry {
                 version: version.to_string(),
             });
         }
 
-        if let Some(git_val) = table.get("git") {
-            let git = git_val
-                .as_str()
-                .ok_or_else(|| serde::de::Error::custom("`git` must be a string"))?
-                .to_string();
+        if let Some(git) = raw.git {
+            reject_present(&raw.version, "`version`", "git dependency")?;
+            require_non_blank(&git, "`git`")?;
+            let selector_count = usize::from(raw.tag.is_some())
+                + usize::from(raw.branch.is_some())
+                + usize::from(raw.rev.is_some());
+            if selector_count != 1 {
+                return Err(serde::de::Error::custom(
+                    "git dependency requires exactly one of `tag`, `branch`, or `rev`",
+                ));
+            }
 
-            if let Some(tag_val) = table.get("tag") {
-                let tag = tag_val
-                    .as_str()
-                    .ok_or_else(|| serde::de::Error::custom("`tag` must be a string"))?;
+            if let Some(tag) = raw.tag {
+                require_non_blank(&tag, "`tag`")?;
                 return Ok(PackageDependency::GitTag {
                     git,
                     tag: tag.to_string(),
                 });
             }
-            if let Some(branch_val) = table.get("branch") {
-                let branch = branch_val
-                    .as_str()
-                    .ok_or_else(|| serde::de::Error::custom("`branch` must be a string"))?;
+            if let Some(branch) = raw.branch {
+                require_non_blank(&branch, "`branch`")?;
                 return Ok(PackageDependency::GitBranch {
                     git,
                     branch: branch.to_string(),
                 });
             }
-            if let Some(rev_val) = table.get("rev") {
-                let rev = rev_val
-                    .as_str()
-                    .ok_or_else(|| serde::de::Error::custom("`rev` must be a string"))?;
+            if let Some(rev) = raw.rev {
+                require_non_blank(&rev, "`rev`")?;
                 return Ok(PackageDependency::GitRev {
                     git,
                     rev: rev.to_string(),
                 });
             }
-
-            return Err(serde::de::Error::custom(
-                "git dependency requires `tag`, `branch`, or `rev`",
-            ));
         }
 
         Err(serde::de::Error::custom(
-            "dependency must specify `git`, `path`, or `registry`",
+            "dependency must specify exactly one of `git`, `path`, or `registry`",
         ))
     }
+}
+
+fn require_non_blank<E>(value: &str, field: &str) -> Result<(), E>
+where
+    E: serde::de::Error,
+{
+    if value.trim().is_empty() {
+        return Err(E::custom(format!("{field} must not be empty")));
+    }
+    Ok(())
+}
+
+fn reject_present<E>(value: &Option<String>, field: &str, owner: &str) -> Result<(), E>
+where
+    E: serde::de::Error,
+{
+    if value.is_some() {
+        return Err(E::custom(format!("{owner} cannot include {field}")));
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -113,6 +160,7 @@ mod tests {
     fn parse_dep(toml_str: &str) -> PackageDependency {
         #[derive(Deserialize)]
         struct Wrapper {
+            #[allow(dead_code)]
             dep: PackageDependency,
         }
         let w: Wrapper = toml::from_str(toml_str).expect("parse failed");
@@ -152,6 +200,46 @@ mod tests {
         assert!(
             matches!(dep, PackageDependency::Registry { ref version } if version == ">=1.0.0, <2.0.0")
         );
+    }
+
+    #[test]
+    fn rejects_multiple_dependency_sources() {
+        #[derive(Deserialize)]
+        struct Wrapper {
+            #[allow(dead_code)]
+            dep: PackageDependency,
+        }
+
+        let result = toml::from_str::<Wrapper>(
+            r#"dep = { path = "../pixel-fx", git = "https://example.com/repo", tag = "v1" }"#,
+        );
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn rejects_multiple_git_selectors() {
+        #[derive(Deserialize)]
+        struct Wrapper {
+            #[allow(dead_code)]
+            dep: PackageDependency,
+        }
+
+        let result = toml::from_str::<Wrapper>(
+            r#"dep = { git = "https://example.com/repo", tag = "v1", branch = "main" }"#,
+        );
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn rejects_blank_dependency_values() {
+        #[derive(Deserialize)]
+        struct Wrapper {
+            #[allow(dead_code)]
+            dep: PackageDependency,
+        }
+
+        let result = toml::from_str::<Wrapper>(r#"dep = { registry = true, version = " " }"#);
+        assert!(result.is_err());
     }
 
     #[test]

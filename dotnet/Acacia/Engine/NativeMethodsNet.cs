@@ -10,9 +10,9 @@
 // Splitting the net library out of the main `acacia_ffi` runtime makes
 // the FFI loadable from `dotnet test` hosts and from any process that
 // is not the runtime binary -- the same convention C# `[DllImport]`
-// names use for every other native dep. The resolver in
-// `NativeLibraryResolver.cs` falls back to the main-program handle
-// when the cdylib is not on the search path.
+// names use for every other native dep. Production runtime hosts can also
+// resolve these symbols from the main-program handle through
+// `NativeLibraryResolver.cs`.
 
 using System.Runtime.InteropServices;
 
@@ -63,8 +63,8 @@ internal static partial class NativeMethods
     // (Windows) / `libacacia_net.dylib` (macOS). Separate from
     // `BindgenLibName = "acacia_ffi"` (the runtime aggregate) because the
     // network ABI ships in its own cdylib so dotnet-test hosts can load
-    // it without dragging in the full runtime. See
-    // `NativeLibraryResolver.cs` for the resolver fallback.
+    // it without dragging in the full runtime. Production runtime hosts can
+    // still resolve the same symbols from the main-program handle.
     private const string NetLibName = "acacia_net";
 
     // -----------------------------------------------------------------------

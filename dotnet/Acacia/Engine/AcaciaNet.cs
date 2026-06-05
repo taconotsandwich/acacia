@@ -96,10 +96,9 @@ public readonly struct ClientId : IEquatable<ClientId>
 
 /// <summary>
 /// Marker interface implemented by every <c>[NetMessage]</c>-attributed
-/// struct. The source generator (sibling W4c agent) injects this interface
-/// onto user types and emits the concrete <c>Encode</c>/<c>Decode</c> calls
-/// that <c>Network.Send&lt;T&gt;</c> / <c>Network.OnMessage&lt;T&gt;</c> route
-/// through.
+/// struct. The source generator validates this marker and emits the concrete
+/// <c>Encode</c>/<c>Decode</c> calls that <c>Network.Send&lt;T&gt;</c> /
+/// <c>Network.OnMessage&lt;T&gt;</c> route through.
 /// </summary>
 public interface INetMessage
 {
@@ -126,7 +125,7 @@ public static class Network
     public static void StartClient(string address) => SessionManager.Default.StartClient(address);
 
     /// <summary>Start as host (server + local client). Convenience for single-process play.</summary>
-    public static void StartHost() => SessionManager.Default.StartHost();
+    public static void StartHost(ushort port = 7777) => SessionManager.Default.StartHost(port);
 
     /// <summary>Stop the active session, disconnecting all peers.</summary>
     public static void Stop() => SessionManager.Default.Stop();
@@ -169,15 +168,30 @@ public static class Network
         where T : struct, INetMessage
         => SessionManager.Default.Send(in message, target, channel);
 
+    /// <summary>Send a typed message to a target group using the message type's default channel.</summary>
+    public static void Send<T>(in T message, SendTarget target)
+        where T : struct, INetMessage
+        => SessionManager.Default.Send(in message, target);
+
     /// <summary>Send a typed message to a single connection.</summary>
     public static void Send<T>(in T message, ClientId targetClient, ChannelKind channel)
         where T : struct, INetMessage
         => SessionManager.Default.Send(in message, targetClient, channel);
 
+    /// <summary>Send a typed message to a single connection using the message type's default channel.</summary>
+    public static void Send<T>(in T message, ClientId targetClient)
+        where T : struct, INetMessage
+        => SessionManager.Default.Send(in message, targetClient);
+
     /// <summary>Broadcast a typed message to every connected peer.</summary>
     public static void Broadcast<T>(in T message, ChannelKind channel)
         where T : struct, INetMessage
         => SessionManager.Default.Broadcast(in message, channel);
+
+    /// <summary>Broadcast a typed message using the message type's default channel.</summary>
+    public static void Broadcast<T>(in T message)
+        where T : struct, INetMessage
+        => SessionManager.Default.Broadcast(in message);
 
     /// <summary>
     /// Subscribe a handler for messages of type <typeparamref name="T"/>.

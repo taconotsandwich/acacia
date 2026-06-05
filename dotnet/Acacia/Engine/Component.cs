@@ -16,7 +16,14 @@ public abstract class Component
     public EntityRef Entity { get; internal set; }
 
     /// <summary>The node this component is attached to.</summary>
-    public Node Node => new(Entity.Inner);
+    public Node Node
+    {
+        get
+        {
+            EntityGuards.EnsureAlive(Entity.Inner);
+            return new Node(Entity.Inner);
+        }
+    }
 
     /// <summary>Whether the owning node still exists.</summary>
     public bool IsAlive => Entity.IsAlive;

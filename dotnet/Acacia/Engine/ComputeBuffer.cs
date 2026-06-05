@@ -1,6 +1,6 @@
 #nullable enable
 using System;
-using System.Runtime.InteropServices;
+using System.Runtime.CompilerServices;
 
 namespace Acacia.Engine;
 
@@ -24,6 +24,11 @@ public sealed class ComputeBuffer : IDisposable
 {
     private ulong _handle;
     private bool _disposed;
+    private readonly bool _ownsHandle;
+    private readonly int _count;
+    private readonly int _stride;
+    private readonly int _byteLength;
+    private readonly ComputeBufferType _type;
 
     /// <summary>
     /// Create a new compute buffer with the given element count, stride, and type.
@@ -37,6 +42,16 @@ public sealed class ComputeBuffer : IDisposable
             throw new ArgumentException("Count must be positive.", nameof(count));
         if (stride <= 0)
             throw new ArgumentException("Stride must be positive.", nameof(stride));
+        EnumGuards.ThrowIfUndefined(type, nameof(type));
+        int byteLength;
+        try
+        {
+            byteLength = checked(count * stride);
+        }
+        catch (OverflowException)
+        {
+            throw new ArgumentOutOfRangeException(nameof(count), count, "Count * stride must fit in Int32.");
+        }
 
         ulong handle;
         unsafe
@@ -44,13 +59,46 @@ public sealed class ComputeBuffer : IDisposable
             var status = NativeMethods.acacia_compute_buffer_create(
                 count, stride, (int)type, (nint)(&handle));
             if (status != StatusCode.Ok)
-                throw new InvalidOperationException($"Failed to create ComputeBuffer: {status}");
+                throw new InvalidOperationException(NativeErrors.Describe("failed to create ComputeBuffer", status));
         }
         _handle = handle;
+        _ownsHandle = true;
+        _count = count;
+        _stride = stride;
+        _byteLength = byteLength;
+        _type = type;
     }
 
+    private ComputeBuffer(ulong handle, int count, int stride, ComputeBufferType type, bool ownsHandle)
+    {
+        if (handle == 0)
+            throw new ArgumentException("ComputeBuffer handle must be non-zero.", nameof(handle));
+        if (count <= 0)
+            throw new ArgumentException("Count must be positive.", nameof(count));
+        if (stride <= 0)
+            throw new ArgumentException("Stride must be positive.", nameof(stride));
+        EnumGuards.ThrowIfUndefined(type, nameof(type));
+
+        _handle = handle;
+        _ownsHandle = ownsHandle;
+        _count = count;
+        _stride = stride;
+        _byteLength = checked(count * stride);
+        _type = type;
+    }
+
+    internal static ComputeBuffer WrapBorrowed(ulong handle, int count, int stride, ComputeBufferType type = ComputeBufferType.Default) =>
+        new(handle, count, stride, type, ownsHandle: false);
+
     /// <summary>The native handle (for internal use).</summary>
-    internal ulong Handle => _handle;
+    internal ulong Handle
+    {
+        get
+        {
+            ThrowIfDisposed();
+            return _handle;
+        }
+    }
 
     /// <summary>Number of elements in the buffer.</summary>
     public int Count
@@ -58,9 +106,7 @@ public sealed class ComputeBuffer : IDisposable
         get
         {
             ThrowIfDisposed();
-            int count;
-            unsafe { NativeMethods.acacia_compute_buffer_get_count(_handle, (nint)(&count)); }
-            return count;
+            return _count;
         }
     }
 
@@ -70,9 +116,27 @@ public sealed class ComputeBuffer : IDisposable
         get
         {
             ThrowIfDisposed();
-            int stride;
-            unsafe { NativeMethods.acacia_compute_buffer_get_stride(_handle, (nint)(&stride)); }
-            return stride;
+            return _stride;
+        }
+    }
+
+    /// <summary>Total buffer size in bytes.</summary>
+    public int ByteLength
+    {
+        get
+        {
+            ThrowIfDisposed();
+            return _byteLength;
+        }
+    }
+
+    /// <summary>Native compute buffer usage type.</summary>
+    public ComputeBufferType Type
+    {
+        get
+        {
+            ThrowIfDisposed();
+            return _type;
         }
     }
 
@@ -84,15 +148,15 @@ public sealed class ComputeBuffer : IDisposable
     public void SetData<T>(ReadOnlySpan<T> data) where T : unmanaged
     {
         ThrowIfDisposed();
+        ValidateSpanShape<T>(data.Length, nameof(data));
         unsafe
         {
-            int byteLen = data.Length * sizeof(T);
             fixed (T* ptr = data)
             {
                 var status = NativeMethods.acacia_compute_buffer_set_data(
-                    _handle, (nint)ptr, byteLen);
+                    _handle, (nint)ptr, _byteLength);
                 if (status != StatusCode.Ok)
-                    throw new InvalidOperationException($"SetData failed: {status}");
+                    throw new InvalidOperationException(NativeErrors.Describe("failed to upload ComputeBuffer data", status));
             }
         }
     }
@@ -103,15 +167,15 @@ public sealed class ComputeBuffer : IDisposable
     public void GetData<T>(Span<T> data) where T : unmanaged
     {
         ThrowIfDisposed();
+        ValidateSpanShape<T>(data.Length, nameof(data));
         unsafe
         {
-            int byteLen = data.Length * sizeof(T);
             fixed (T* ptr = data)
             {
                 var status = NativeMethods.acacia_compute_buffer_get_data(
-                    _handle, (nint)ptr, byteLen);
+                    _handle, (nint)ptr, _byteLength);
                 if (status != StatusCode.Ok)
-                    throw new InvalidOperationException($"GetData failed: {status}");
+                    throw new InvalidOperationException(NativeErrors.Describe("failed to download ComputeBuffer data", status));
             }
         }
     }
@@ -121,7 +185,11 @@ public sealed class ComputeBuffer : IDisposable
     {
         if (!_disposed)
         {
-            NativeMethods.acacia_compute_buffer_destroy(_handle);
+            if (_ownsHandle && _handle != 0)
+            {
+                NativeMethods.acacia_compute_buffer_destroy(_handle);
+            }
+            _handle = 0;
             _disposed = true;
         }
         GC.SuppressFinalize(this);
@@ -131,7 +199,8 @@ public sealed class ComputeBuffer : IDisposable
     {
         if (!_disposed)
         {
-            NativeMethods.acacia_compute_buffer_destroy(_handle);
+            if (_ownsHandle && _handle != 0)
+                NativeMethods.acacia_compute_buffer_destroy(_handle);
             _disposed = true;
         }
     }
@@ -140,5 +209,20 @@ public sealed class ComputeBuffer : IDisposable
     {
         if (_disposed)
             throw new ObjectDisposedException(nameof(ComputeBuffer));
+    }
+
+    private static void ThrowIfFailed(StatusCode status, string message)
+    {
+        if (status != StatusCode.Ok)
+            throw new InvalidOperationException(NativeErrors.Describe(message, status));
+    }
+
+    private void ValidateSpanShape<T>(int elementCount, string paramName) where T : unmanaged
+    {
+        int elementSize = Unsafe.SizeOf<T>();
+        if (elementSize != _stride)
+            throw new ArgumentException($"Element size must equal buffer stride {_stride}, got {elementSize}.", paramName);
+        if (elementCount != _count)
+            throw new ArgumentException($"Span length must equal buffer count {_count}, got {elementCount}.", paramName);
     }
 }

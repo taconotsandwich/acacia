@@ -3,6 +3,30 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::StatusCode;
 
+fn validate_non_negative_finite(value: f32, name: &str) -> Result<(), StatusCode> {
+    if !value.is_finite() || value < 0.0 {
+        set_last_error(&format!("{name} must be non-negative and finite"));
+        return Err(StatusCode::InvalidArgument);
+    }
+    Ok(())
+}
+
+fn validate_positive_finite(value: f32, name: &str) -> Result<(), StatusCode> {
+    if !value.is_finite() || value <= 0.0 {
+        set_last_error(&format!("{name} must be positive and finite"));
+        return Err(StatusCode::InvalidArgument);
+    }
+    Ok(())
+}
+
+fn validate_pan(value: f32) -> Result<(), StatusCode> {
+    if !value.is_finite() || !(-1.0..=1.0).contains(&value) {
+        set_last_error("pan must be finite and in the range -1..=1");
+        return Err(StatusCode::InvalidArgument);
+    }
+    Ok(())
+}
+
 /// Stop a voice with optional fade-out.
 #[no_mangle]
 pub extern "C" fn acacia_audio_voice_stop(voice_id: u32, fade_ms: u32) -> StatusCode {
@@ -112,6 +136,9 @@ pub extern "C" fn acacia_audio_voice_resume(voice_id: u32) -> StatusCode {
 /// Set voice volume.
 #[no_mangle]
 pub extern "C" fn acacia_audio_voice_set_volume(voice_id: u32, volume: f32) -> StatusCode {
+    if let Err(status) = validate_non_negative_finite(volume, "voice volume") {
+        return status;
+    }
     match with_world_mut(|world| {
         let state = world.resource_mut::<AudioState>();
         if state
@@ -147,6 +174,9 @@ pub extern "C" fn acacia_audio_voice_set_volume(voice_id: u32, volume: f32) -> S
 /// Set voice pitch multiplier.
 #[no_mangle]
 pub extern "C" fn acacia_audio_voice_set_pitch(voice_id: u32, pitch: f32) -> StatusCode {
+    if let Err(status) = validate_positive_finite(pitch, "voice pitch") {
+        return status;
+    }
     match with_world_mut(|world| {
         let state = world.resource_mut::<AudioState>();
         if state
@@ -181,6 +211,9 @@ pub extern "C" fn acacia_audio_voice_set_pitch(voice_id: u32, pitch: f32) -> Sta
 /// Set voice stereo pan.
 #[no_mangle]
 pub extern "C" fn acacia_audio_voice_set_pan(voice_id: u32, pan: f32) -> StatusCode {
+    if let Err(status) = validate_pan(pan) {
+        return status;
+    }
     match with_world_mut(|world| {
         let state = world.resource_mut::<AudioState>();
         if state
@@ -214,7 +247,9 @@ pub extern "C" fn acacia_audio_voice_set_pan(voice_id: u32, pan: f32) -> StatusC
 
 /// Check if a voice has finished playback.
 /// Returns 0 if still playing, 1 if finished/inactive, 2 if not found.
-/// Backward-compatible: `!= 0` still means "not playing".
+/// Callers that only need a playing/not-playing probe can treat nonzero as
+/// not playing; callers that need diagnostics can distinguish inactive from
+/// unknown voice ids.
 #[no_mangle]
 pub extern "C" fn acacia_audio_voice_is_finished(voice_id: u32) -> u8 {
     with_world(|world| {
@@ -234,10 +269,10 @@ pub extern "C" fn acacia_audio_voice_is_finished(voice_id: u32) -> u8 {
     .unwrap_or(2)
 }
 
-/// Get voice volume. Returns 0.0 if voice not found or no world pointer.
+/// Get voice volume. Returns NaN if voice not found or no world pointer.
 #[no_mangle]
 pub extern "C" fn acacia_audio_voice_get_volume(voice_id: u32) -> f32 {
-    with_world(|world| {
+    match with_world(|world| {
         let state = world.resource::<AudioState>();
         state
             .voice_pool
@@ -245,15 +280,23 @@ pub extern "C" fn acacia_audio_voice_get_volume(voice_id: u32) -> f32 {
             .iter()
             .find(|v| v.id == VoiceId(voice_id))
             .map(|v| v.volume)
-            .unwrap_or(0.0)
-    })
-    .unwrap_or(0.0)
+    }) {
+        Some(Some(volume)) => volume,
+        Some(None) => {
+            set_last_error("audio voice not found");
+            f32::NAN
+        }
+        None => {
+            set_last_error("no world pointer set");
+            f32::NAN
+        }
+    }
 }
 
-/// Get voice pitch multiplier. Returns 1.0 if voice not found or no world pointer.
+/// Get voice pitch multiplier. Returns NaN if voice not found or no world pointer.
 #[no_mangle]
 pub extern "C" fn acacia_audio_voice_get_pitch(voice_id: u32) -> f32 {
-    with_world(|world| {
+    match with_world(|world| {
         let state = world.resource::<AudioState>();
         state
             .voice_pool
@@ -261,15 +304,23 @@ pub extern "C" fn acacia_audio_voice_get_pitch(voice_id: u32) -> f32 {
             .iter()
             .find(|v| v.id == VoiceId(voice_id))
             .map(|v| v.pitch)
-            .unwrap_or(1.0)
-    })
-    .unwrap_or(1.0)
+    }) {
+        Some(Some(pitch)) => pitch,
+        Some(None) => {
+            set_last_error("audio voice not found");
+            f32::NAN
+        }
+        None => {
+            set_last_error("no world pointer set");
+            f32::NAN
+        }
+    }
 }
 
-/// Get voice stereo pan. Returns 0.0 if voice not found or no world pointer.
+/// Get voice stereo pan. Returns NaN if voice not found or no world pointer.
 #[no_mangle]
 pub extern "C" fn acacia_audio_voice_get_pan(voice_id: u32) -> f32 {
-    with_world(|world| {
+    match with_world(|world| {
         let state = world.resource::<AudioState>();
         state
             .voice_pool
@@ -277,9 +328,17 @@ pub extern "C" fn acacia_audio_voice_get_pan(voice_id: u32) -> f32 {
             .iter()
             .find(|v| v.id == VoiceId(voice_id))
             .map(|v| v.pan)
-            .unwrap_or(0.0)
-    })
-    .unwrap_or(0.0)
+    }) {
+        Some(Some(pan)) => pan,
+        Some(None) => {
+            set_last_error("audio voice not found");
+            f32::NAN
+        }
+        None => {
+            set_last_error("no world pointer set");
+            f32::NAN
+        }
+    }
 }
 
 /// Get voice playback state.
@@ -484,10 +543,10 @@ mod tests {
     }
 
     #[test]
-    fn voice_get_volume_not_found_returns_zero() {
+    fn voice_get_volume_not_found_returns_nan() {
         let (mut world, _rx) = setup_world();
         set_world_ptr(&mut world as *mut World);
-        assert!((acacia_audio_voice_get_volume(999)).abs() < f32::EPSILON);
+        assert!(acacia_audio_voice_get_volume(999).is_nan());
         clear_world_ptr();
     }
 

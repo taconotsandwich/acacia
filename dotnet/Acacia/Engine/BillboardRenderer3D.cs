@@ -9,7 +9,7 @@ public sealed partial class BillboardRenderer3D : Renderer3D
 
     public override bool Enabled
     {
-        get => ReadData().Enabled != 0;
+        get => ReadBoolByte(ReadData().Enabled, nameof(Enabled));
         set
         {
             FfiBillboardRenderer data = ReadData();
@@ -42,13 +42,19 @@ public sealed partial class BillboardRenderer3D : Renderer3D
         get
         {
             FfiBillboardRenderer data = ReadData();
-            return new Vector2(data.SizeX, data.SizeY);
+            var size = new Vector2(data.SizeX, data.SizeY);
+            RuntimeReferenceGuards.RequireFinite(size, nameof(Size));
+            if (size.X < 0.0f || size.Y < 0.0f)
+                throw new InvalidOperationException("Billboard size must be non-negative.");
+            return size;
         }
         set
         {
+            if (!float.IsFinite(value.X) || !float.IsFinite(value.Y) || value.X < 0.0f || value.Y < 0.0f)
+                throw new ArgumentOutOfRangeException(nameof(value), value, "Billboard size must be finite and non-negative.");
             FfiBillboardRenderer data = ReadData();
-            data.SizeX = MathF.Max(0f, value.X);
-            data.SizeY = MathF.Max(0f, value.Y);
+            data.SizeX = value.X;
+            data.SizeY = value.Y;
             WriteData(data);
         }
     }
@@ -92,6 +98,14 @@ public sealed partial class BillboardRenderer3D : Renderer3D
     private static void ThrowIfFailed(StatusCode status)
     {
         if (status != StatusCode.Ok)
-            throw new InvalidOperationException($"Native BillboardRenderer3D call failed with status {status}.");
+            throw new InvalidOperationException(NativeErrors.Describe("Native BillboardRenderer3D call failed", status));
     }
+
+    private static bool ReadBoolByte(byte value, string propertyName) => value switch
+    {
+        0 => false,
+        1 => true,
+        _ => throw new InvalidOperationException(
+            NativeErrors.Describe($"Native BillboardRenderer3D {propertyName} read returned invalid bool byte", StatusCode.InternalError)),
+    };
 }

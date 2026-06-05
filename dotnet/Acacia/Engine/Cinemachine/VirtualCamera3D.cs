@@ -6,7 +6,7 @@ namespace Acacia.Engine.Cinemachine;
 /// <summary>
 /// A lightweight camera that declares intent ("be here, look this way, with this
 /// lens") without owning any camera hardware. A single <see cref="CameraBrain"/>
-/// on the real camera entity resolves which <see cref="VirtualCamera"/> is live and
+/// on the real camera entity resolves which <see cref="VirtualCamera3D"/> is live and
 /// blends between them.
 /// <para>
 /// For Commit 2 the evaluation is a straight passthrough: the world pose comes from
@@ -16,21 +16,23 @@ namespace Acacia.Engine.Cinemachine;
 /// <para>
 /// Enabled instances register themselves in a process-wide list via
 /// <see cref="IOnEnable"/>/<see cref="IOnDisable"/> so the brain can enumerate
-/// candidates without scanning the world.
+/// candidates without scanning the world. <see cref="IOnDestroy"/> also deregisters,
+/// so a VCam destroyed while still enabled does not leak a stale entry in
+/// <see cref="All"/>.
 /// </para>
 /// </summary>
-public sealed partial class VirtualCamera : AcaciaScript3D, IOnEnable, IOnDisable
+public sealed partial class VirtualCamera3D : AcaciaScript3D, IOnEnable, IOnDisable, IOnDestroy
 {
-    private static readonly List<VirtualCamera> s_all = new();
+    private static readonly List<VirtualCamera3D> s_all = new();
     private static readonly object s_lock = new();
 
     // -- Identity --
 
-    /// <summary>Tag used by blend-table matching (later commit). Free-form string.</summary>
-    public string Tag = string.Empty;
-
     /// <summary>Higher priority wins. Ties broken by lowest entity index.</summary>
     public int Priority;
+
+    /// <summary>Channel(s) this vcam broadcasts on. A brain considers it when its ChannelMask overlaps.</summary>
+    public CameraChannel OutputChannel = CameraChannel.Default;
 
     // -- Lens --
 
@@ -51,14 +53,22 @@ public sealed partial class VirtualCamera : AcaciaScript3D, IOnEnable, IOnDisabl
     /// this each frame to gather blend candidates. Exposed read-only; membership is
     /// managed by the lifecycle callbacks.
     /// </summary>
-    public static IReadOnlyList<VirtualCamera> All => s_all;
+    public static IReadOnlyList<VirtualCamera3D> All => s_all;
 
     /// <summary>
     /// A stable per-entity sort key used to break priority ties (lower wins,
     /// "created earlier"). Derived from the raw entity bits, matching the spec's
     /// "lower entity index" rule.
     /// </summary>
-    public ulong EntityIndex => Entity.Inner.Bits;
+    public ulong EntityIndex
+    {
+        get
+        {
+            if (Entity.Inner.Bits == 0)
+                throw new InvalidEntityException(0, "VirtualCamera3D is not attached to an entity.");
+            return Entity.Inner.Bits;
+        }
+    }
 
     /// <inheritdoc/>
     public void OnEnable()
@@ -73,6 +83,23 @@ public sealed partial class VirtualCamera : AcaciaScript3D, IOnEnable, IOnDisabl
     /// <inheritdoc/>
     public void OnDisable()
     {
+        Deregister();
+    }
+
+    /// <inheritdoc/>
+    public void OnDestroy()
+    {
+        // A VCam can be destroyed while still enabled (OnDisable is not guaranteed to
+        // run first), so deregister here too to avoid leaking a stale entry in All.
+        Deregister();
+    }
+
+    /// <summary>
+    /// Remove this VCam from the process-wide registry. Idempotent: removing when
+    /// already absent is safe and a no-op.
+    /// </summary>
+    private void Deregister()
+    {
         lock (s_lock)
         {
             s_all.Remove(this);
@@ -81,34 +108,31 @@ public sealed partial class VirtualCamera : AcaciaScript3D, IOnEnable, IOnDisabl
 
     /// <summary>
     /// Compute this VCam's camera state. For Commit 2 this is a passthrough of the
-    /// entity's world pose and the configured lens; <see cref="CameraState.RawPosition"/>
-    /// and <see cref="CameraState.RawRotation"/> mirror the damped values because no
-    /// damping is applied yet. <paramref name="dt"/> is accepted for forward
-    /// compatibility with damped modes and is unused here.
+    /// entity's world pose and the configured lens. The Body/Aim/Noise pipeline
+    /// arrives in later commits.
     /// </summary>
-    public CameraState Evaluate(float dt)
+    public CameraState Evaluate()
     {
-        Vector3 position = Vector3.Zero;
-        Quaternion rotation = Quaternion.Identity;
+        CinemachineGuards.RequireCameraChannel(OutputChannel, nameof(OutputChannel));
+        CinemachineGuards.RequireFieldOfViewDegrees(FieldOfView, nameof(FieldOfView));
+        RuntimeReferenceGuards.RequirePositive(NearClip, nameof(NearClip));
+        RuntimeReferenceGuards.RequirePositive(FarClip, nameof(FarClip));
+        if (FarClip <= NearClip)
+            throw new ArgumentOutOfRangeException(nameof(FarClip), FarClip, "FarClip must be greater than NearClip.");
+        RuntimeReferenceGuards.RequireFinite(Dutch, nameof(Dutch));
+        EntityGuards.EnsureAlive(Entity.Inner);
 
-        if (Transform3D is not null)
-        {
-            position = Transform3D.WorldPosition;
-            rotation = Transform3D.WorldRotation;
-        }
+        if (Transform3D is null)
+            throw new InvalidOperationException("VirtualCamera3D must be attached to a 3D transform before evaluation.");
 
         return new CameraState
         {
-            Position = position,
-            Rotation = rotation,
+            Position = Transform3D.WorldPosition,
+            Rotation = Transform3D.WorldRotation,
             FieldOfView = FieldOfView,
             NearClip = NearClip,
             FarClip = FarClip,
             Dutch = Dutch,
-            PositionDamping = Vector3.Zero,
-            RotationDamping = Vector3.Zero,
-            RawPosition = position,
-            RawRotation = rotation,
         };
     }
 

@@ -802,6 +802,14 @@ pub unsafe extern "C" fn acacia_render_pipeline_set_feature_enabled(
         set_last_error("invalid id pointer or length");
         return StatusCode::InvalidArgument;
     }
+    let enabled = match enabled {
+        0 => false,
+        1 => true,
+        _ => {
+            set_last_error("enabled must be 0 or 1");
+            return StatusCode::InvalidArgument;
+        }
+    };
     let id_str =
         match std::str::from_utf8(unsafe { std::slice::from_raw_parts(id_ptr, id_len as usize) }) {
             Ok(s) => s,
@@ -813,7 +821,7 @@ pub unsafe extern "C" fn acacia_render_pipeline_set_feature_enabled(
     match with_world_mut(|world| {
         let changed = world
             .resource_mut::<RenderPipeline>()
-            .set_feature_enabled(id_str, enabled != 0);
+            .set_feature_enabled(id_str, enabled);
         if changed {
             StatusCode::Ok
         } else {
@@ -1049,6 +1057,10 @@ mod tests {
             unsafe { acacia_render_pipeline_set_feature_enabled(id.as_ptr(), id.len() as i32, 1) };
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(acacia_render_pipeline_get_feature_enabled(0), 1);
+
+        let status =
+            unsafe { acacia_render_pipeline_set_feature_enabled(id.as_ptr(), id.len() as i32, 2) };
+        assert_eq!(status, StatusCode::InvalidArgument);
 
         clear_world_ptr();
     }

@@ -287,7 +287,9 @@ static class FieldScanner
         using var w = new BinaryWriter(ms, Encoding.UTF8, leaveOpen: true);
 
         w.Write("ACSF"u8);
-        w.Write((ushort)1);
+        // Format version 2: adds the node/component-ref field tag (18). Must match
+        // acacia_scripting_core::field_map::VERSION; the loader rejects mismatches.
+        w.Write((ushort)2);
         w.Write((ushort)types.Count);
 
         foreach (var type in types)

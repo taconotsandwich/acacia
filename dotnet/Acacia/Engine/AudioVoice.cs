@@ -3,7 +3,7 @@ namespace Acacia.Engine;
 /// <summary>Lightweight handle to one runtime audio voice.</summary>
 public readonly struct AudioVoice : IEquatable<AudioVoice>
 {
-    internal AudioVoice(uint voiceId) => Id = new AudioVoiceId(voiceId);
+    internal AudioVoice(uint voiceId) => Id = AudioVoiceId.FromNative(voiceId);
 
     /// <summary>Runtime voice identifier.</summary>
     public AudioVoiceId Id { get; }
@@ -15,18 +15,25 @@ public readonly struct AudioVoice : IEquatable<AudioVoice>
     public bool IsPlaying => State is AudioPlaybackState.Playing or AudioPlaybackState.Virtualized;
 
     /// <summary>Current playback state.</summary>
-    public AudioPlaybackState State => Id.IsEmpty
-        ? AudioPlaybackState.Invalid
-        : (AudioPlaybackState)NativeMethods.acacia_audio_voice_get_state(Id.Value);
+    public AudioPlaybackState State
+    {
+        get
+        {
+            if (Id.IsEmpty)
+                return AudioPlaybackState.Invalid;
+
+            var state = (AudioPlaybackState)NativeMethods.acacia_audio_voice_get_state(Id.NativeValue);
+            EnumGuards.ThrowIfUndefined(state, nameof(State));
+            return state;
+        }
+    }
 
     /// <summary>Stop this voice, optionally fading out over the given duration in seconds.</summary>
     public void Stop(float fadeSeconds = 0f)
     {
-        if (Id.IsEmpty)
-            return;
-
         uint fadeMs = SecondsToMilliseconds(fadeSeconds);
-        StatusCode status = NativeMethods.acacia_audio_voice_stop(Id.Value, fadeMs);
+        ThrowIfInvalid();
+        StatusCode status = NativeMethods.acacia_audio_voice_stop(Id.NativeValue, fadeMs);
         if (status != StatusCode.Ok)
             throw new InvalidOperationException(NativeErrors.Describe("Audio voice stop failed", status));
     }
@@ -34,10 +41,8 @@ public readonly struct AudioVoice : IEquatable<AudioVoice>
     /// <summary>Pause this voice.</summary>
     public void Pause()
     {
-        if (Id.IsEmpty)
-            return;
-
-        StatusCode status = NativeMethods.acacia_audio_voice_pause(Id.Value);
+        ThrowIfInvalid();
+        StatusCode status = NativeMethods.acacia_audio_voice_pause(Id.NativeValue);
         if (status != StatusCode.Ok)
             throw new InvalidOperationException(NativeErrors.Describe("Audio voice pause failed", status));
     }
@@ -45,10 +50,8 @@ public readonly struct AudioVoice : IEquatable<AudioVoice>
     /// <summary>Resume this voice after a pause.</summary>
     public void Resume()
     {
-        if (Id.IsEmpty)
-            return;
-
-        StatusCode status = NativeMethods.acacia_audio_voice_resume(Id.Value);
+        ThrowIfInvalid();
+        StatusCode status = NativeMethods.acacia_audio_voice_resume(Id.NativeValue);
         if (status != StatusCode.Ok)
             throw new InvalidOperationException(NativeErrors.Describe("Audio voice resume failed", status));
     }
@@ -56,13 +59,18 @@ public readonly struct AudioVoice : IEquatable<AudioVoice>
     /// <summary>Per-voice linear volume override.</summary>
     public float Volume
     {
-        get => Id.IsEmpty ? 0f : NativeMethods.acacia_audio_voice_get_volume(Id.Value);
+        get
+        {
+            ThrowIfInvalid();
+            float volume = NativeMethods.acacia_audio_voice_get_volume(Id.NativeValue);
+            AudioGuards.RequireNonNegative(volume, nameof(Volume));
+            return volume;
+        }
         set
         {
-            if (Id.IsEmpty)
-                return;
-
-            StatusCode status = NativeMethods.acacia_audio_voice_set_volume(Id.Value, value);
+            AudioGuards.RequireNonNegative(value, nameof(value));
+            ThrowIfInvalid();
+            StatusCode status = NativeMethods.acacia_audio_voice_set_volume(Id.NativeValue, value);
             if (status != StatusCode.Ok)
                 throw new InvalidOperationException(NativeErrors.Describe("Audio voice volume change failed", status));
         }
@@ -71,13 +79,18 @@ public readonly struct AudioVoice : IEquatable<AudioVoice>
     /// <summary>Per-voice pitch multiplier.</summary>
     public float Pitch
     {
-        get => Id.IsEmpty ? 1f : NativeMethods.acacia_audio_voice_get_pitch(Id.Value);
+        get
+        {
+            ThrowIfInvalid();
+            float pitch = NativeMethods.acacia_audio_voice_get_pitch(Id.NativeValue);
+            AudioGuards.RequirePositive(pitch, nameof(Pitch));
+            return pitch;
+        }
         set
         {
-            if (Id.IsEmpty)
-                return;
-
-            StatusCode status = NativeMethods.acacia_audio_voice_set_pitch(Id.Value, value);
+            AudioGuards.RequirePositive(value, nameof(value));
+            ThrowIfInvalid();
+            StatusCode status = NativeMethods.acacia_audio_voice_set_pitch(Id.NativeValue, value);
             if (status != StatusCode.Ok)
                 throw new InvalidOperationException(NativeErrors.Describe("Audio voice pitch change failed", status));
         }
@@ -86,13 +99,18 @@ public readonly struct AudioVoice : IEquatable<AudioVoice>
     /// <summary>Per-voice stereo pan, from -1.0 left to 1.0 right.</summary>
     public float Pan
     {
-        get => Id.IsEmpty ? 0f : NativeMethods.acacia_audio_voice_get_pan(Id.Value);
+        get
+        {
+            ThrowIfInvalid();
+            float pan = NativeMethods.acacia_audio_voice_get_pan(Id.NativeValue);
+            AudioGuards.RequirePan(pan, nameof(Pan));
+            return pan;
+        }
         set
         {
-            if (Id.IsEmpty)
-                return;
-
-            StatusCode status = NativeMethods.acacia_audio_voice_set_pan(Id.Value, value);
+            AudioGuards.RequirePan(value, nameof(value));
+            ThrowIfInvalid();
+            StatusCode status = NativeMethods.acacia_audio_voice_set_pan(Id.NativeValue, value);
             if (status != StatusCode.Ok)
                 throw new InvalidOperationException(NativeErrors.Describe("Audio voice pan change failed", status));
         }
@@ -109,5 +127,13 @@ public readonly struct AudioVoice : IEquatable<AudioVoice>
     public static bool operator !=(AudioVoice left, AudioVoice right) => !left.Equals(right);
 
     internal static uint SecondsToMilliseconds(float seconds) =>
-        seconds <= 0f ? 0u : (uint)MathF.Round(seconds * 1000f);
+        AudioGuards.SecondsToMilliseconds(seconds, nameof(seconds));
+
+    private void ThrowIfInvalid()
+    {
+        if (Id.IsEmpty)
+            throw new InvalidOperationException("Audio voice handle is empty.");
+        if (State == AudioPlaybackState.Invalid)
+            throw new InvalidOperationException("Audio voice handle is not valid.");
+    }
 }

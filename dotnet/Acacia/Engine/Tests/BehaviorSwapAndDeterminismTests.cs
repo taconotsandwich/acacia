@@ -118,7 +118,7 @@ public class BehaviorSwapAndDeterminismTests
     }
 
     [Fact]
-    public void SwapGraph_IncompatibleLeafNames_ReturnsFalse_KeepsOldGraph()
+    public void SwapGraph_IncompatibleLeafNames_ThrowsAndKeepsOldGraph()
     {
         var leaves = new LeafTable();
         leaves.Condition("Known", () => true);
@@ -140,7 +140,7 @@ public class BehaviorSwapAndDeterminismTests
         f2.State("Active");
         f2.Transition("Idle", "Active", condition: "Unknown");
 
-        Assert.False(runner.SwapGraph(b2.Build()));
+        Assert.Throws<System.ArgumentException>(() => runner.SwapGraph(b2.Build()));
 
         // Old graph still runs: forcing the old "Active" state still works.
         runner.ForceState("Active");

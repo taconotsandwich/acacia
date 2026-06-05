@@ -3,7 +3,7 @@ using Acacia.Engine.Tweening;
 namespace Acacia.Engine.Cinemachine;
 
 /// <summary>
-/// A pure, engine-free two-slot blend state machine driving a single
+/// A pure, engine-free two-slot blend interpolator driving a single
 /// <see cref="CameraState"/> output. It is in one of two phases:
 /// <list type="bullet">
 ///   <item><b>Idle</b> — a single target state is passed through unchanged.</item>
@@ -17,7 +17,7 @@ namespace Acacia.Engine.Cinemachine;
 /// pops. This type has no dependency on the ECS, the App, or any FFI and is
 /// validated directly by unit tests.
 /// </summary>
-public sealed class BlendStateMachine
+public sealed class CameraBlend
 {
     private CameraState _from = CameraState.Default;
     private CameraState _target = CameraState.Default;
@@ -61,6 +61,7 @@ public sealed class BlendStateMachine
     /// </summary>
     public void Snap(in CameraState state)
     {
+        CinemachineGuards.RequireCameraState(state, nameof(state));
         _from = state;
         _target = state;
         _output = state;
@@ -82,10 +83,14 @@ public sealed class BlendStateMachine
     /// the live mid-blend value — which is precisely what guarantees continuity at an
     /// interruption.
     /// </para>
-    /// A zero (or negative) <paramref name="duration"/> resolves to an instant cut.
+    /// A zero <paramref name="duration"/> resolves to an instant cut.
     /// </summary>
     public void SetTarget(in CameraState target, float duration, Ease ease)
     {
+        CinemachineGuards.RequireCameraState(target, nameof(target));
+        CinemachineGuards.RequireBlendDuration(duration, nameof(duration));
+        CinemachineGuards.RequireEase(ease, nameof(ease));
+
         if (!_initialized)
         {
             _duration = duration;
@@ -130,6 +135,8 @@ public sealed class BlendStateMachine
     /// </summary>
     public void Retarget(in CameraState target)
     {
+        CinemachineGuards.RequireCameraState(target, nameof(target));
+
         if (!_initialized)
         {
             Snap(target);
@@ -151,6 +158,8 @@ public sealed class BlendStateMachine
     /// </summary>
     public CameraState Advance(float dt)
     {
+        CinemachineGuards.RequireDeltaTime(dt, nameof(dt));
+
         if (!_initialized)
             return _output;
 

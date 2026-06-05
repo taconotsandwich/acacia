@@ -1141,7 +1141,7 @@ mod tests {
     use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
     use acacia_scripting_core::field_map::{
         dynamic_binary_to_toml, DynamicFieldEntry, DynamicFieldKind, FieldBlobEntry, FieldEntry,
-        DYNAMIC_TAG_STRING,
+        DYNAMIC_TAG_STRING, VERSION,
     };
     use std::fs::File;
     use std::io::Write;
@@ -1185,7 +1185,7 @@ mod tests {
     fn build_field_map_bin(entries: &[FieldBlobEntry]) -> Vec<u8> {
         let mut data = Vec::new();
         data.extend_from_slice(b"ACSF");
-        data.extend_from_slice(&1u16.to_le_bytes());
+        data.extend_from_slice(&VERSION.to_le_bytes());
         data.extend_from_slice(&(entries.len() as u16).to_le_bytes());
 
         for entry in entries {

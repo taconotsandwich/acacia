@@ -1,0 +1,102 @@
+using System.Numerics;
+using Acacia.Engine.Cinemachine;
+using Acacia.Engine.Tweening;
+using Xunit;
+
+namespace Acacia.Engine.Tests.Cinemachine;
+
+public class CinemachineApiValidationTests
+{
+    private static CameraState Valid3D => CameraState.Default;
+
+    private static CameraState2D Valid2D => CameraState2D.Default;
+
+    [Fact]
+    public void CameraState_LerpRejectsInvalidStateAndT()
+    {
+        CameraState invalidRotation = Valid3D;
+        invalidRotation.Rotation = default;
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => CameraState.Lerp(invalidRotation, Valid3D, 0.5f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => CameraState.Lerp(Valid3D, Valid3D, float.NaN));
+    }
+
+    [Fact]
+    public void CameraState2D_LerpRejectsInvalidStateAndT()
+    {
+        CameraState2D invalidZoom = Valid2D;
+        invalidZoom.Zoom = 0f;
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => CameraState2D.Lerp(invalidZoom, Valid2D, 0.5f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => CameraState2D.Lerp(Valid2D, Valid2D, float.PositiveInfinity));
+    }
+
+    [Fact]
+    public void CameraBlend_RejectsInvalidDurationEaseAndDelta()
+    {
+        var blend = new CameraBlend();
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => blend.SetTarget(Valid3D, -0.1f, Ease.Linear));
+        Assert.Throws<ArgumentOutOfRangeException>(() => blend.SetTarget(Valid3D, 0.1f, (Ease)200));
+        Assert.Throws<ArgumentOutOfRangeException>(() => blend.Advance(float.NaN));
+    }
+
+    [Fact]
+    public void CameraBlend2D_RejectsInvalidDurationEaseAndDelta()
+    {
+        var blend = new CameraBlend2D();
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => blend.SetTarget(Valid2D, -0.1f, Ease.Linear));
+        Assert.Throws<ArgumentOutOfRangeException>(() => blend.SetTarget(Valid2D, 0.1f, (Ease)200));
+        Assert.Throws<ArgumentOutOfRangeException>(() => blend.Advance(-0.1f));
+    }
+
+    [Fact]
+    public void EaseEvaluator_RejectsUndefinedEaseAndNonFiniteT()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => EaseEvaluator.Evaluate((Ease)200, 0.5f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => EaseEvaluator.Evaluate(Ease.Linear, float.NaN));
+    }
+
+    [Fact]
+    public void CameraBrain_RejectsInvalidCandidatesAndChannels()
+    {
+        var brain = new CameraBrain();
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => new CameraBrain.Candidate(1, 0UL, Valid3D));
+        Assert.Throws<ArgumentNullException>(() => brain.Resolve(null!, 0.016f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => brain.Resolve(Array.Empty<CameraBrain.Candidate>(), -0.1f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => CameraBrain.ChannelMatches((CameraChannel)0, CameraChannel.Default));
+        Assert.Throws<ArgumentOutOfRangeException>(() => CameraBrain.ChannelMatches(CameraChannel.Default, (CameraChannel)(1u << 31)));
+    }
+
+    [Fact]
+    public void CameraBrain2D_RejectsInvalidCandidatesAndChannels()
+    {
+        var brain = new CameraBrain2D();
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => new CameraBrain2D.Candidate(1, 0UL, Valid2D));
+        Assert.Throws<ArgumentNullException>(() => brain.Resolve(null!, 0.016f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => brain.Resolve(Array.Empty<CameraBrain2D.Candidate>(), float.PositiveInfinity));
+        Assert.Throws<ArgumentOutOfRangeException>(() => CameraBrain2D.ChannelMatches((CameraChannel)0, CameraChannel.Default));
+    }
+
+    [Fact]
+    public void AnimationCurve_RejectsNonFiniteAndDuplicateKeys()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => new AnimationCurve(new[] { float.NaN }, new[] { 1f }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new AnimationCurve(new[] { 0f }, new[] { float.PositiveInfinity }));
+        Assert.Throws<ArgumentException>(() => new AnimationCurve(new[] { 0f, 0f }, new[] { 1f, 2f }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new AnimationCurve().Evaluate(float.NaN));
+    }
+
+    [Fact]
+    public void VirtualCameraEvaluate_RejectsInvalidFieldStateBeforeEntityLookup()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => new VirtualCamera3D { FieldOfView = 0f }.Evaluate());
+        Assert.Throws<ArgumentOutOfRangeException>(() => new VirtualCamera3D { OutputChannel = (CameraChannel)0 }.Evaluate());
+        Assert.Throws<ArgumentOutOfRangeException>(() => new VirtualCamera2D { Zoom = 0f }.Evaluate());
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => new VirtualCamera2D { Background = new Vector4(0f, 0f, 0f, 2f) }.Evaluate());
+    }
+}

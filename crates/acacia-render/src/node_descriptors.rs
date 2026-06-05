@@ -1,8 +1,11 @@
+use std::sync::Arc;
+
 use acacia_api_desc as desc;
-use acacia_core::ComponentTypeId;
+use acacia_core::{AssetId, ComponentTypeId};
 use acacia_node::{NodeComponentDescriptor, NodeComponentRegistry, NodeError};
 
 use crate::components::{BillboardRenderer, SkinnedMeshRenderer};
+use crate::decal::{Decal, DecalChannels};
 use crate::light::{DirectionalLight, PointLight, SpotLight};
 
 pub fn register_skinned_mesh_renderer_descriptor(registry: &mut NodeComponentRegistry) {
@@ -54,6 +57,113 @@ pub fn register_billboard_renderer_descriptor(registry: &mut NodeComponentRegist
             ],
         ),
     );
+}
+
+pub fn register_decal_descriptor(registry: &mut NodeComponentRegistry) {
+    let schema_name: &'static str = "Decal3D";
+    let type_id = ComponentTypeId::of::<Decal>();
+
+    let serialize_fn: acacia_node::SerializeFn = Arc::new(|world, entity| {
+        let decal = world.get_component::<Decal>(entity)?;
+        let mut table = toml::map::Map::new();
+        table.insert(
+            "material".to_string(),
+            toml::Value::String(decal.material.to_string()),
+        );
+        table.insert("enabled".to_string(), toml::Value::Boolean(decal.enabled));
+        table.insert(
+            "priority".to_string(),
+            toml::Value::Integer(decal.priority as i64),
+        );
+        table.insert(
+            "layer_mask".to_string(),
+            toml::Value::Integer(decal.layer_mask as i64),
+        );
+        table.insert(
+            "channels".to_string(),
+            toml::Value::Integer(decal.channels.bits() as i64),
+        );
+        Some(toml::Value::Table(table))
+    });
+
+    let deserialize_fn: acacia_node::DeserializeFn = Arc::new(move |world, entity, value| {
+        let table = value
+            .as_table()
+            .ok_or_else(|| NodeError::ComponentDeserialize {
+                component: schema_name.to_string(),
+                message: "expected TOML table".to_string(),
+            })?;
+
+        let material = parse_asset_id_field(schema_name, table, "material", AssetId::NIL)?;
+        let enabled = bool_field(schema_name, table, "enabled", true)?;
+        let priority = integer_field(
+            schema_name,
+            table,
+            "priority",
+            0,
+            i32::MIN as i64,
+            i32::MAX as i64,
+        )? as i32;
+        let layer_mask = integer_field(
+            schema_name,
+            table,
+            "layer_mask",
+            u32::MAX as i64,
+            0,
+            u32::MAX as i64,
+        )? as u32;
+        let channels = integer_field(schema_name, table, "channels", 7, 0, u8::MAX as i64)? as u8;
+
+        world.add_component(
+            entity,
+            Decal {
+                material,
+                enabled,
+                priority,
+                layer_mask,
+                channels: DecalChannels::from_bits(channels),
+            },
+        );
+        Ok(())
+    });
+
+    let mut default_table = toml::map::Map::new();
+    default_table.insert(
+        "material".to_string(),
+        toml::Value::String(AssetId::NIL.to_string()),
+    );
+    default_table.insert("enabled".to_string(), toml::Value::Boolean(true));
+    default_table.insert("priority".to_string(), toml::Value::Integer(0));
+    default_table.insert(
+        "layer_mask".to_string(),
+        toml::Value::Integer(u32::MAX as i64),
+    );
+    default_table.insert(
+        "channels".to_string(),
+        toml::Value::Integer(DecalChannels::ALL.bits() as i64),
+    );
+    let default_fn: Option<acacia_node::DefaultFn> =
+        Some(Arc::new(move || toml::Value::Table(default_table.clone())));
+
+    registry.register_custom(NodeComponentDescriptor::with_component_descriptor(
+        schema_name,
+        render_descriptor(
+            "Decal3D",
+            "Decal",
+            vec![
+                asset_ref_field("material", "Material"),
+                field("enabled", "Enabled", desc::FieldType::Bool),
+                field("priority", "Priority", desc::FieldType::I32),
+                field("layer_mask", "Layer Mask", desc::FieldType::U32),
+                field("channels", "Channels", desc::FieldType::U32),
+            ],
+        ),
+        type_id,
+        serialize_fn,
+        deserialize_fn,
+        default_fn,
+        Vec::new(),
+    ));
 }
 
 pub fn register_directional_light_descriptor(registry: &mut NodeComponentRegistry) {
@@ -135,4 +245,124 @@ fn asset_ref_field(name: &'static str, display_name: &'static str) -> desc::Fiel
         display_name,
         desc::FieldType::AssetRef { asset_type: None },
     )
+}
+
+fn parse_asset_id_field(
+    component: &'static str,
+    table: &toml::map::Map<String, toml::Value>,
+    name: &str,
+    default: AssetId,
+) -> Result<AssetId, NodeError> {
+    let Some(value) = table.get(name) else {
+        return Ok(default);
+    };
+    let Some(text) = value.as_str() else {
+        return Err(NodeError::ComponentDeserialize {
+            component: component.to_string(),
+            message: format!("field '{name}' must be an asset id string"),
+        });
+    };
+    text.parse::<AssetId>()
+        .map_err(|err| NodeError::ComponentDeserialize {
+            component: component.to_string(),
+            message: format!("field '{name}' must be a valid asset id: {err}"),
+        })
+}
+
+fn bool_field(
+    component: &'static str,
+    table: &toml::map::Map<String, toml::Value>,
+    name: &str,
+    default: bool,
+) -> Result<bool, NodeError> {
+    let Some(value) = table.get(name) else {
+        return Ok(default);
+    };
+    value
+        .as_bool()
+        .ok_or_else(|| NodeError::ComponentDeserialize {
+            component: component.to_string(),
+            message: format!("field '{name}' must be a bool"),
+        })
+}
+
+fn integer_field(
+    component: &'static str,
+    table: &toml::map::Map<String, toml::Value>,
+    name: &str,
+    default: i64,
+    min: i64,
+    max: i64,
+) -> Result<i64, NodeError> {
+    let Some(value) = table.get(name) else {
+        return Ok(default);
+    };
+    let Some(value) = value.as_integer() else {
+        return Err(NodeError::ComponentDeserialize {
+            component: component.to_string(),
+            message: format!("field '{name}' must be an integer"),
+        });
+    };
+    if value < min || value > max {
+        return Err(NodeError::ComponentDeserialize {
+            component: component.to_string(),
+            message: format!("field '{name}' must be in range {min}..={max}"),
+        });
+    }
+    Ok(value)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use acacia_ecs::World;
+
+    #[test]
+    fn decal_descriptor_round_trips_runtime_component() {
+        let mut world = World::new();
+        world.register_component::<Decal>("Decal3D");
+        let mut registry = NodeComponentRegistry::new();
+        register_decal_descriptor(&mut registry);
+
+        let material = AssetId::new();
+        let entity = world.spawn();
+        let descriptor = registry.get_by_name("Decal3D").unwrap();
+        let mut table = toml::map::Map::new();
+        table.insert("material".into(), toml::Value::String(material.to_string()));
+        table.insert("priority".into(), toml::Value::Integer(3));
+        table.insert("layer_mask".into(), toml::Value::Integer(0b101));
+        table.insert("channels".into(), toml::Value::Integer(0b011));
+
+        (descriptor.deserialize_fn)(&mut world, entity, &toml::Value::Table(table)).unwrap();
+
+        let decal = world.get_component::<Decal>(entity).unwrap();
+        assert_eq!(decal.material, material);
+        assert_eq!(decal.priority, 3);
+        assert_eq!(decal.layer_mask, 0b101);
+        assert_eq!(
+            decal.channels,
+            DecalChannels::ALBEDO | DecalChannels::NORMAL
+        );
+
+        let serialized = (descriptor.serialize_fn)(&world, entity).unwrap();
+        let serialized = serialized.as_table().unwrap();
+        let material_text = material.to_string();
+        assert_eq!(
+            serialized.get("material").and_then(toml::Value::as_str),
+            Some(material_text.as_str())
+        );
+        assert_eq!(
+            serialized.get("channels").and_then(toml::Value::as_integer),
+            Some(0b011)
+        );
+    }
+
+    #[test]
+    fn decal_descriptor_uses_render_descriptor_key() {
+        let mut registry = NodeComponentRegistry::new();
+        register_decal_descriptor(&mut registry);
+
+        let key = desc::DescriptorKey::new("acacia.render.Decal3D").unwrap();
+        assert!(registry.get_by_descriptor_key(&key).is_some());
+    }
 }

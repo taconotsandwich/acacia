@@ -1,5 +1,3 @@
-using System.Text;
-
 namespace Acacia.Engine;
 
 /// <summary>
@@ -56,11 +54,8 @@ public sealed class TextureAtlas : Asset
             {
                 byte* idBytes = stackalloc byte[16];
                 StatusCode status = NativeMethods.acacia_texture_atlas_image_id(Handle, (IntPtr)idBytes);
-                if (status == StatusCode.InvalidArgument)
-                {
-                    // Distinguish "no image" from "not loaded" via the last error.
+                if (status == StatusCode.ComponentNotFound)
                     return null;
-                }
                 if (status != StatusCode.Ok)
                     throw new InvalidOperationException(
                         NativeErrors.Describe("TextureAtlas is not loaded", status));
@@ -73,8 +68,7 @@ public sealed class TextureAtlas : Asset
     /// <paramref name="name"/>; returns <c>null</c> if not present.</summary>
     public unsafe AssetRef<Sprite>? TryGetByName(string name)
     {
-        ArgumentNullException.ThrowIfNull(name);
-        byte[] nameBytes = Encoding.UTF8.GetBytes(name);
+        byte[] nameBytes = RuntimeReferenceGuards.GetUtf8Bytes(name, nameof(name));
         byte* idBytes = stackalloc byte[16];
         StatusCode status;
         fixed (byte* namePtr = nameBytes)
@@ -128,21 +122,19 @@ public sealed class TextureAtlas : Asset
                 throw new InvalidOperationException(
                     NativeErrors.Describe($"TextureAtlas name read failed at {i}"));
             if (len == 0)
-            {
-                names[i] = string.Empty;
-                continue;
-            }
+                throw new InvalidOperationException(
+                    NativeErrors.Describe($"TextureAtlas sprite name at {i} must not be empty."));
 
             byte[] buffer = new byte[len];
             fixed (byte* ptr = buffer)
             {
                 int copied = NativeMethods.acacia_texture_atlas_sprite_name_at(
                     Handle, i, (IntPtr)ptr, buffer.Length);
-                if (copied < 0)
+                if (copied != buffer.Length)
                     throw new InvalidOperationException(
                         NativeErrors.Describe($"TextureAtlas name read failed at {i}"));
             }
-            names[i] = Encoding.UTF8.GetString(buffer);
+            names[i] = RuntimeReferenceGuards.GetUtf8String(buffer);
         }
         return names;
     }

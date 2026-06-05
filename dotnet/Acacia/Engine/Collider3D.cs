@@ -27,58 +27,139 @@ public abstract partial class Collider3D : Component3D
     /// <summary>The shape type of this collider (Box, Sphere, Capsule, etc.).</summary>
     public ColliderShapeType ShapeType
     {
-        get { unsafe { byte t; NativeMethods.acacia_collider_get_type(Entity.Inner, (nint)(&t)); return (ColliderShapeType)t; } }
+        get
+        {
+            unsafe
+            {
+                byte t;
+                PhysicsGuards.ThrowIfFailed(
+                    NativeMethods.acacia_collider_get_type(Entity.Inner, (nint)(&t)),
+                    "Failed to read Collider3D.ShapeType");
+                var shape = (ColliderShapeType)t;
+                EnumGuards.ThrowIfUndefined(shape, nameof(ShapeType));
+                return shape;
+            }
+        }
     }
 
     public System.Numerics.Vector3 Offset
     {
-        get { unsafe { ColliderProps data; NativeMethods.acacia_collider_props_get(Entity.Inner, (nint)(&data)); return new System.Numerics.Vector3(data.Offset.X, data.Offset.Y, data.Offset.Z); } }
-        set { unsafe { ColliderProps data; NativeMethods.acacia_collider_props_get(Entity.Inner, (nint)(&data)); data.Offset = new Vec3 { X = value.X, Y = value.Y, Z = value.Z }; NativeMethods.acacia_collider_props_set(Entity.Inner, (nint)(&data)); } }
+        get
+        {
+            ColliderProps data = ReadProps();
+            var value = new System.Numerics.Vector3(data.Offset.X, data.Offset.Y, data.Offset.Z);
+            PhysicsGuards.RequireFinite(value, nameof(Offset));
+            return value;
+        }
+        set
+        {
+            value = PhysicsGuards.RequireFinite(value, nameof(value));
+            ColliderProps data = ReadProps();
+            data.Offset = new Vec3 { X = value.X, Y = value.Y, Z = value.Z };
+            WriteProps(data);
+        }
     }
 
     [Range(0f, 1f)]
     public float Friction
     {
-        get { unsafe { ColliderProps data; NativeMethods.acacia_collider_props_get(Entity.Inner, (nint)(&data)); return data.Friction; } }
-        set { unsafe { ColliderProps data; NativeMethods.acacia_collider_props_get(Entity.Inner, (nint)(&data)); data.Friction = value; NativeMethods.acacia_collider_props_set(Entity.Inner, (nint)(&data)); } }
+        get => RuntimeReferenceGuards.RequireUnitInterval(ReadProps().Friction, nameof(Friction));
+        set
+        {
+            value = RuntimeReferenceGuards.RequireUnitInterval(value, nameof(value));
+            ColliderProps data = ReadProps();
+            data.Friction = value;
+            WriteProps(data);
+        }
     }
 
     [Range(0f, 1f)]
     public float Restitution
     {
-        get { unsafe { ColliderProps data; NativeMethods.acacia_collider_props_get(Entity.Inner, (nint)(&data)); return data.Restitution; } }
-        set { unsafe { ColliderProps data; NativeMethods.acacia_collider_props_get(Entity.Inner, (nint)(&data)); data.Restitution = value; NativeMethods.acacia_collider_props_set(Entity.Inner, (nint)(&data)); } }
+        get => RuntimeReferenceGuards.RequireUnitInterval(ReadProps().Restitution, nameof(Restitution));
+        set
+        {
+            value = RuntimeReferenceGuards.RequireUnitInterval(value, nameof(value));
+            ColliderProps data = ReadProps();
+            data.Restitution = value;
+            WriteProps(data);
+        }
     }
 
     [Range(0.01f, 100f)]
     public float Density
     {
-        get { unsafe { ColliderProps data; NativeMethods.acacia_collider_props_get(Entity.Inner, (nint)(&data)); return data.Density; } }
-        set { unsafe { ColliderProps data; NativeMethods.acacia_collider_props_get(Entity.Inner, (nint)(&data)); data.Density = value; NativeMethods.acacia_collider_props_set(Entity.Inner, (nint)(&data)); } }
+        get => PhysicsGuards.RequirePositive(ReadProps().Density, nameof(Density));
+        set
+        {
+            value = PhysicsGuards.RequirePositive(value, nameof(value));
+            ColliderProps data = ReadProps();
+            data.Density = value;
+            WriteProps(data);
+        }
     }
 
     [Range(0f, 0.1f)]
     public float ContactSkin
     {
-        get { unsafe { ColliderProps data; NativeMethods.acacia_collider_props_get(Entity.Inner, (nint)(&data)); return data.ContactSkin; } }
-        set { unsafe { ColliderProps data; NativeMethods.acacia_collider_props_get(Entity.Inner, (nint)(&data)); data.ContactSkin = value; NativeMethods.acacia_collider_props_set(Entity.Inner, (nint)(&data)); } }
+        get => PhysicsGuards.RequireNonNegative(ReadProps().ContactSkin, nameof(ContactSkin));
+        set
+        {
+            value = PhysicsGuards.RequireNonNegative(value, nameof(value));
+            ColliderProps data = ReadProps();
+            data.ContactSkin = value;
+            WriteProps(data);
+        }
     }
 
     public bool IsTrigger
     {
-        get { unsafe { ColliderProps data; NativeMethods.acacia_collider_props_get(Entity.Inner, (nint)(&data)); return data.IsTrigger != 0; } }
-        set { unsafe { ColliderProps data; NativeMethods.acacia_collider_props_get(Entity.Inner, (nint)(&data)); data.IsTrigger = value ? (byte)1 : (byte)0; NativeMethods.acacia_collider_props_set(Entity.Inner, (nint)(&data)); } }
+        get => PhysicsGuards.ReadBoolByte(ReadProps().IsTrigger, nameof(IsTrigger));
+        set
+        {
+            ColliderProps data = ReadProps();
+            data.IsTrigger = value ? (byte)1 : (byte)0;
+            WriteProps(data);
+        }
     }
 
     public CombineMode FrictionCombine
     {
-        get { unsafe { ColliderProps data; NativeMethods.acacia_collider_props_get(Entity.Inner, (nint)(&data)); return (CombineMode)data.FrictionCombine; } }
-        set { unsafe { ColliderProps data; NativeMethods.acacia_collider_props_get(Entity.Inner, (nint)(&data)); data.FrictionCombine = (byte)value; NativeMethods.acacia_collider_props_set(Entity.Inner, (nint)(&data)); } }
+        get => PhysicsGuards.RequireCombineMode((CombineMode)ReadProps().FrictionCombine, nameof(FrictionCombine));
+        set
+        {
+            value = PhysicsGuards.RequireCombineMode(value, nameof(value));
+            ColliderProps data = ReadProps();
+            data.FrictionCombine = (byte)value;
+            WriteProps(data);
+        }
     }
 
     public CombineMode RestitutionCombine
     {
-        get { unsafe { ColliderProps data; NativeMethods.acacia_collider_props_get(Entity.Inner, (nint)(&data)); return (CombineMode)data.RestitutionCombine; } }
-        set { unsafe { ColliderProps data; NativeMethods.acacia_collider_props_get(Entity.Inner, (nint)(&data)); data.RestitutionCombine = (byte)value; NativeMethods.acacia_collider_props_set(Entity.Inner, (nint)(&data)); } }
+        get => PhysicsGuards.RequireCombineMode((CombineMode)ReadProps().RestitutionCombine, nameof(RestitutionCombine));
+        set
+        {
+            value = PhysicsGuards.RequireCombineMode(value, nameof(value));
+            ColliderProps data = ReadProps();
+            data.RestitutionCombine = (byte)value;
+            WriteProps(data);
+        }
+    }
+
+    private unsafe ColliderProps ReadProps()
+    {
+        ColliderProps data;
+        PhysicsGuards.ThrowIfFailed(
+            NativeMethods.acacia_collider_props_get(Entity.Inner, (nint)(&data)),
+            "Failed to read Collider3D properties");
+        return data;
+    }
+
+    private unsafe void WriteProps(ColliderProps data)
+    {
+        PhysicsGuards.ThrowIfFailed(
+            NativeMethods.acacia_collider_props_set(Entity.Inner, (nint)(&data)),
+            "Failed to write Collider3D properties");
     }
 }

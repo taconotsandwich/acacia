@@ -37,7 +37,7 @@ public static class ScriptSerializer
     public static byte[] SerializeAll()
     {
         using var ms = new MemoryStream();
-        using var writer = new BinaryWriter(ms, Encoding.UTF8);
+        using var writer = new BinaryWriter(ms, RuntimeReferenceGuards.StrictUtf8);
 
         var snapshot = TrackedInstances.ToArray();
 
@@ -72,16 +72,25 @@ public static class ScriptSerializer
             return;
 
         using var ms = new MemoryStream(data.ToArray());
-        using var reader = new BinaryReader(ms, Encoding.UTF8);
+        using var reader = new BinaryReader(ms, RuntimeReferenceGuards.StrictUtf8);
 
         int count = reader.ReadInt32();
+        if (count < 0)
+            throw new InvalidDataException("Script reload snapshot has a negative instance count.");
         if (count == 0)
+        {
+            if (ms.Position != ms.Length)
+                throw new InvalidDataException("Script reload snapshot contains trailing bytes.");
             return;
+        }
 
         EnsureGeneratedSerializerRegistered();
 
         for (int i = 0; i < count; i++)
             DeserializeInstance(reader);
+
+        if (ms.Position != ms.Length)
+            throw new InvalidDataException("Script reload snapshot contains trailing bytes.");
     }
 
     /// <summary>Complete the reload cycle by clearing tracked instances.</summary>
@@ -93,7 +102,10 @@ public static class ScriptSerializer
     private static void DeserializeInstance(BinaryReader reader)
     {
         var typeName = reader.ReadString();
+        RuntimeReferenceGuards.RequireName(typeName, nameof(typeName));
         int fieldCount = reader.ReadInt32();
+        if (fieldCount < 0)
+            throw new InvalidDataException($"Script reload snapshot for '{typeName}' has a negative field count.");
 
         AcaciaScript? target = null;
         foreach (var wr in TrackedInstances)
@@ -118,10 +130,17 @@ public static class ScriptSerializer
     {
         for (int i = 0; i < fieldCount; i++)
         {
-            reader.ReadString();
+            var fieldName = reader.ReadString();
+            RuntimeReferenceGuards.RequireName(fieldName, nameof(fieldName));
             int len = reader.ReadInt32();
-            if (len > 0)
-                reader.ReadBytes(len);
+            if (len < 0)
+                throw new InvalidDataException($"Script reload field '{fieldName}' has a negative payload length.");
+            if (len == 0)
+                continue;
+
+            byte[] bytes = reader.ReadBytes(len);
+            if (bytes.Length != len)
+                throw new InvalidDataException($"Script reload field '{fieldName}' ended before its payload was complete.");
         }
     }
 

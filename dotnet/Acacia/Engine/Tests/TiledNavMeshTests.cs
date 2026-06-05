@@ -41,6 +41,12 @@ public class TiledNavMeshTests
         Assert.Throws<ArgumentOutOfRangeException>(() => new TiledNavMesh(float.NaN, 0u));
     }
 
+    [Fact]
+    public void Constructor_WithInfiniteTileSize_Throws()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => new TiledNavMesh(float.PositiveInfinity, 0u));
+    }
+
     // ---------------------------------------------------------------------
     // Public surface
     // ---------------------------------------------------------------------
@@ -298,6 +304,8 @@ public class TiledNavMeshTests
             mesh.SetStreamingPolicy(Vector3.Zero, float.NaN, 4));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             mesh.SetStreamingPolicy(Vector3.Zero, 1f, -1));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            mesh.SetStreamingPolicy(new Vector3(float.NaN, 0f, 0f), 1f, 4));
     }
 
     [Fact]
@@ -329,6 +337,8 @@ public class TiledNavMeshTests
 
         using var mesh = new TiledNavMesh(10f, 0u);
         Assert.Throws<ArgumentNullException>(() => mesh.SetFilesystemSource(null!));
+        Assert.Throws<ArgumentException>(() => mesh.SetFilesystemSource(""));
+        Assert.Throws<ArgumentException>(() => mesh.SetFilesystemSource("   "));
     }
 
     [Fact]
@@ -374,6 +384,9 @@ public class TiledNavMeshTests
         var nanMult = new TileRetryPolicy(1u, 100u, float.NaN, 5000u);
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             mesh.SetStreamingPolicy(Vector3.Zero, 1f, 4, nanMult));
+        var badMaxBackoff = new TileRetryPolicy(1u, 100u, 2.0f, 50u);
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            mesh.SetStreamingPolicy(Vector3.Zero, 1f, 4, badMaxBackoff));
     }
 
     [Fact]

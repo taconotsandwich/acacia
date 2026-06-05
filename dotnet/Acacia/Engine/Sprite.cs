@@ -39,7 +39,7 @@ public sealed class Sprite : Asset
         get
         {
             float value = NativeMethods.acacia_sprite_pixels_per_unit(Handle);
-            if (value < 0f)
+            if (!float.IsFinite(value) || value <= 0f)
                 throw new InvalidOperationException("Sprite is not loaded.");
             return value;
         }

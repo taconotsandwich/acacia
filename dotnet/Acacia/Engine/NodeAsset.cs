@@ -6,23 +6,21 @@ namespace Acacia.Engine;
 /// <summary>A loaded node asset. Loading does not create live nodes.</summary>
 public sealed class NodeAsset : Asset, IDisposable
 {
-    private readonly bool _isEmptyAsset;
     private readonly bool _ownsHandle;
     private ulong _handle;
     private bool _disposed;
 
     internal NodeAsset(ulong handle)
-        : this(AssetRef<NodeAsset>.Empty, handle, isEmptyAsset: false, ownsHandle: true)
+        : this(AssetRef<NodeAsset>.Empty, handle, ownsHandle: true)
     {
         _disposed = handle == 0;
     }
 
-    private NodeAsset(AssetRef<NodeAsset> asset, ulong handle, bool isEmptyAsset, bool ownsHandle)
+    private NodeAsset(AssetRef<NodeAsset> asset, ulong handle, bool ownsHandle)
     {
         Ref = asset;
         Id = asset.Id;
         _handle = handle;
-        _isEmptyAsset = isEmptyAsset;
         _ownsHandle = ownsHandle;
     }
 
@@ -37,7 +35,7 @@ public sealed class NodeAsset : Asset, IDisposable
     internal static unsafe NodeAsset Load(AssetRef<NodeAsset> asset, bool ownsHandle)
     {
         if (asset.IsEmpty)
-            return new NodeAsset(asset, handle: 0, isEmptyAsset: true, ownsHandle: false);
+            throw new ArgumentException("Node asset reference must not be empty.", nameof(asset));
 
         byte* id = stackalloc byte[16];
         UuidConvert.ToBigEndian(asset.Id.Value, id);
@@ -46,25 +44,31 @@ public sealed class NodeAsset : Asset, IDisposable
         if (handle == 0)
             throw new InvalidOperationException(
                 NativeErrors.Describe($"Node asset load failed for '{asset}'"));
-        return new NodeAsset(asset, handle, isEmptyAsset: false, ownsHandle);
+        return new NodeAsset(asset, handle, ownsHandle);
     }
 
     public AssetState State => _handle == 0
-        ? (_isEmptyAsset ? AssetState.Loaded : AssetState.Missing)
-        : (AssetState)(byte)NativeMethods.acacia_handle_state(_handle);
+        ? AssetState.Missing
+        : AssetRuntimeGuards.RequireState(
+            NativeMethods.acacia_handle_state(_handle),
+            "native node asset handle state");
 
     public float Progress => _handle == 0
-        ? (_isEmptyAsset ? 1f : 0f)
-        : NativeMethods.acacia_handle_progress(_handle);
+        ? 0f
+        : AssetRuntimeGuards.RequireProgress(
+            NativeMethods.acacia_handle_progress(_handle),
+            "node asset load progress");
 
     /// <summary>Spawn this loaded asset into the current world.</summary>
     public Node Spawn(SpawnOptions options = default)
     {
         EnsureNotDisposed();
+        if (options.WorldPose is { } worldPose)
+            RuntimeReferenceGuards.RequireNodePose(worldPose, nameof(options.WorldPose));
         options.Parent?.EnsureAlive();
 
-        var node = _isEmptyAsset ? SpawnEmptyNode() : SpawnLoadedAsset(options.WorldPose);
-        ApplySpawnOptions(node, options);
+        var node = SpawnLoadedAsset(options.WorldPose);
+        World.ApplySpawnOptions(node, options);
         return node;
     }
 
@@ -101,27 +105,6 @@ public sealed class NodeAsset : Asset, IDisposable
         if (entity.Bits == 0)
             throw new InvalidOperationException(NativeErrors.Describe("Node asset spawn failed."));
         return new Node(entity);
-    }
-
-    private static Node SpawnEmptyNode()
-    {
-        var entity = NativeMethods.acacia_node_create();
-        if (entity.Bits == 0)
-            throw new InvalidOperationException(NativeErrors.Describe("Empty node spawn failed."));
-        return new Node(entity);
-    }
-
-    private static void ApplySpawnOptions(Node node, SpawnOptions options)
-    {
-        if (options.WorldPose is { } pose)
-            node.Transform3D.SetWorldPose(pose);
-
-        if (options.Parent != null)
-            node.Reparent(
-                options.Parent,
-                options.KeepWorldPose || options.WorldPose.HasValue
-                    ? ReparentMode.KeepWorldPose
-                    : ReparentMode.KeepLocalPose);
     }
 
     private void EnsureNotDisposed()

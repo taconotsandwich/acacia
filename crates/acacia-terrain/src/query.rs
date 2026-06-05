@@ -11,15 +11,12 @@
 //!   blob at any normalised UV in `[0, 1]`. Works for both
 //!   [`HeightmapFormat::R16Unorm`] (mapped through `height_range`) and
 //!   [`HeightmapFormat::R32Float`] (raw).
-//! - [`sample_height_with_holes`]: same as [`sample_height_bilinear`]
-//!   but returns [`HOLE_SENTINEL_HEIGHT`] when any of the four
-//!   bilinear corners is flagged in the supplied [`HoleMask`]. Mirrors
-//!   the Rapier collider sentinel so a hole reports the same height
-//!   to physics queries and gameplay sampling.
-//! - [`sample_terrain_height_world_xz`]: terrain-level entry point. A
-//!   world-space `(x, z)` outside the `grid_size` footprint returns
-//!   [`HOLE_SENTINEL_HEIGHT`]; inside the footprint, the caller
-//!   supplies the per-tile heightmap (look-up is up to the runtime).
+//! - [`try_sample_height_with_holes`]: same as [`sample_height_bilinear`]
+//!   but returns `None` when any of the four bilinear corners is flagged
+//!   in the supplied [`HoleMask`].
+//! - [`try_sample_terrain_height_world_xz`]: terrain-level entry point.
+//!   Queries outside the footprint, over holes, against unloaded tiles,
+//!   or against invalid metadata return `None`.
 //! - [`sample_normal_central_difference`]: surface normal computed
 //!   from a heightmap's central-difference gradient at a vertex.
 //!
@@ -28,10 +25,10 @@
 //! - "Heightmap interpolation is within bounds" — for any UV in `[0,
 //!   1]` and any `height_range`, the returned value is clamped to
 //!   `[min_height, max_height]`. Tested via proptest.
-//! - "Tile out-of-bounds query returns `float.MinValue`" — covered by
-//!   [`sample_terrain_height_world_xz`]'s OOB branch.
-//! - "`SampleHeight` returns `float.MinValue` at a hole vertex" —
-//!   covered by [`sample_height_with_holes`].
+//! - "Tile out-of-bounds query has no height" — covered by
+//!   [`try_sample_terrain_height_world_xz`]'s OOB branch.
+//! - "`SampleHeight` has no height at a hole vertex" — covered by
+//!   [`try_sample_height_with_holes`].
 
 use glam::{UVec2, Vec3};
 
@@ -119,39 +116,35 @@ pub fn sample_height_nearest(
     read_texel(heightmap, format, resolution, cx, cy, height_range)
 }
 
-/// Hole-aware variant of [`sample_height_bilinear`]. Returns
-/// [`HOLE_SENTINEL_HEIGHT`] (`f32::MIN`) when any of the four bilinear
-/// corner vertices is flagged as a hole, matching the sentinel used
-/// by the Rapier heightfield collider (see
-/// [`crate::physics::HOLE_SENTINEL_HEIGHT`]). This makes physics and
-/// gameplay sampling agree on what "no surface here" means.
+/// Hole-aware variant of [`sample_height_bilinear`]. Returns `None`
+/// when any of the four bilinear corner vertices is flagged as a hole.
 ///
 /// When `hole_mask` is `None`, this delegates to
 /// [`sample_height_bilinear`]. When the mask's resolution does not
-/// match `resolution`, the function returns
-/// [`HOLE_SENTINEL_HEIGHT`] rather than risk an
-/// out-of-bounds index — the loader validates mask/heightmap
-/// resolution agreement so this branch is only reached on a
-/// programmer error.
-///
-/// Per spec §15 Phase Gate: `SampleHeight` at a hole vertex returns
-/// `f32::MIN`.
-pub fn sample_height_with_holes(
+/// match `resolution`, the function returns `None` rather than risk
+/// an out-of-bounds index.
+pub fn try_sample_height_with_holes(
     heightmap: &[u8],
     format: HeightmapFormat,
     resolution: u32,
     height_range: (f32, f32),
     uv: (f32, f32),
     hole_mask: Option<&HoleMask>,
-) -> f32 {
+) -> Option<f32> {
     let Some(mask) = hole_mask else {
-        return sample_height_bilinear(heightmap, format, resolution, height_range, uv);
+        return Some(sample_height_bilinear(
+            heightmap,
+            format,
+            resolution,
+            height_range,
+            uv,
+        ));
     };
     if mask.resolution() != resolution {
-        return HOLE_SENTINEL_HEIGHT;
+        return None;
     }
     if resolution == 0 {
-        return HOLE_SENTINEL_HEIGHT;
+        return None;
     }
 
     let (u, v) = (uv.0.clamp(0.0, 1.0), uv.1.clamp(0.0, 1.0));
@@ -172,56 +165,26 @@ pub fn sample_height_with_holes(
         mask.is_hole(x, y)
             .expect("hole-mask index is bounded by resolution")
     };
-    // Returning the sentinel when ANY of the four bilinear corners
-    // is a hole is intentional: it makes the bilinear filter never
-    // produce a finite height "near" a hole, so gameplay queries
-    // (raycasts, character probes) cannot accidentally walk onto a
-    // missing surface via interpolation. Mirrors the spec's
-    // per-vertex hole semantics conservatively.
+    // Any corner hole makes the filtered sample unavailable so
+    // gameplay queries cannot interpolate onto a missing surface.
     let any_hole = probe(x0, y0) || probe(x1, y0) || probe(x0, y1) || probe(x1, y1);
     if any_hole {
-        return HOLE_SENTINEL_HEIGHT;
+        return None;
     }
 
-    sample_height_bilinear(heightmap, format, resolution, height_range, uv)
+    Some(sample_height_bilinear(
+        heightmap,
+        format,
+        resolution,
+        height_range,
+        uv,
+    ))
 }
 
-/// Terrain-level sampling entry point. Returns the bilinearly
-/// interpolated height at a world-space `(x, z)` position, accounting
-/// for hole vertices and queries that fall outside the terrain's
-/// `grid_size` footprint.
-///
-/// `tile_lookup` is invoked at most once with the tile grid
-/// coordinate the query lands on; it should return the tile's
-/// heightmap bytes, hole mask, heightmap format, and resolution.
-/// Returning `None` from the closure (tile not yet streamed in,
-/// for example) produces [`HOLE_SENTINEL_HEIGHT`].
-///
-/// Per spec §15 Phase Gate "Tile out-of-bounds query": a world
-/// position outside the grid returns `f32::MIN` instead of panicking
-/// on an index-out-of-bounds access.
-///
-/// # Boundary semantics
-///
-/// The terrain footprint is the half-open rectangle
-/// `[0, grid_size.x * tile_world_size) × [0, grid_size.y * tile_world_size)`.
-/// A query exactly on the upper edge (e.g.
-/// `x == grid_size.x as f32 * tile_world_size`) is treated as
-/// out-of-bounds and returns [`HOLE_SENTINEL_HEIGHT`]. Callers that
-/// want the last vertex of the last tile should query a position
-/// strictly inside the rectangle.
-///
-/// # Invalid inputs
-///
-/// Returns [`HOLE_SENTINEL_HEIGHT`] without invoking `tile_lookup`
-/// when any of these hold:
-///
-/// - `tile_world_size` is non-finite or `<= 0`.
-/// - `grid_size.x == 0` or `grid_size.y == 0`.
-/// - `world_xz` contains a non-finite component.
-/// - `world_xz.0 < 0` or `world_xz.1 < 0`.
-/// - `height_range` has a non-finite component or `min > max`.
-pub fn sample_terrain_height_world_xz<'a, F>(
+/// Internal bridge for systems that must feed Rapier/editor drawing with
+/// the same sentinel-backed height convention used by terrain colliders.
+/// Release-facing query APIs use [`try_sample_terrain_height_world_xz`].
+pub(crate) fn sample_terrain_height_world_xz<'a, F>(
     grid_size: UVec2,
     tile_world_size: f32,
     height_range: (f32, f32),
@@ -231,38 +194,63 @@ pub fn sample_terrain_height_world_xz<'a, F>(
 where
     F: FnOnce(UVec2) -> Option<TileSampleData<'a>>,
 {
+    try_sample_terrain_height_world_xz(
+        grid_size,
+        tile_world_size,
+        height_range,
+        world_xz,
+        tile_lookup,
+    )
+    .unwrap_or(HOLE_SENTINEL_HEIGHT)
+}
+
+/// Terrain-level height sampling entry point. Returns `None` for
+/// out-of-bounds positions, unloaded tiles, hole vertices, and invalid
+/// terrain metadata.
+pub fn try_sample_terrain_height_world_xz<'a, F>(
+    grid_size: UVec2,
+    tile_world_size: f32,
+    height_range: (f32, f32),
+    world_xz: (f32, f32),
+    tile_lookup: F,
+) -> Option<f32>
+where
+    F: FnOnce(UVec2) -> Option<TileSampleData<'a>>,
+{
     if !tile_world_size.is_finite() || tile_world_size <= 0.0 {
-        return HOLE_SENTINEL_HEIGHT;
+        return None;
     }
     if grid_size.x == 0 || grid_size.y == 0 {
-        return HOLE_SENTINEL_HEIGHT;
-    }
-    let (x, z) = world_xz;
-    if !x.is_finite() || !z.is_finite() {
-        return HOLE_SENTINEL_HEIGHT;
-    }
-    if x < 0.0 || z < 0.0 {
-        return HOLE_SENTINEL_HEIGHT;
+        return None;
     }
     if !height_range.0.is_finite() || !height_range.1.is_finite() || height_range.0 > height_range.1
     {
-        return HOLE_SENTINEL_HEIGHT;
+        return None;
+    }
+    let (x, z) = world_xz;
+    if !x.is_finite() || !z.is_finite() {
+        return None;
+    }
+    if x < 0.0 || z < 0.0 {
+        return None;
+    }
+    if !height_range.0.is_finite() || !height_range.1.is_finite() || height_range.0 > height_range.1
+    {
+        return None;
     }
     let tile_x = (x / tile_world_size).floor() as i64;
     let tile_y = (z / tile_world_size).floor() as i64;
     if tile_x < 0 || tile_y < 0 || tile_x >= grid_size.x as i64 || tile_y >= grid_size.y as i64 {
-        return HOLE_SENTINEL_HEIGHT;
+        return None;
     }
     let coord = UVec2::new(tile_x as u32, tile_y as u32);
-    let Some(tile) = tile_lookup(coord) else {
-        return HOLE_SENTINEL_HEIGHT;
-    };
+    let tile = tile_lookup(coord)?;
     // Compute UV inside the tile from the world offset.
     let local_x = x - (coord.x as f32) * tile_world_size;
     let local_z = z - (coord.y as f32) * tile_world_size;
     let u = (local_x / tile_world_size).clamp(0.0, 1.0);
     let v = (local_z / tile_world_size).clamp(0.0, 1.0);
-    sample_height_with_holes(
+    try_sample_height_with_holes(
         tile.heightmap,
         tile.format,
         tile.resolution,
@@ -273,10 +261,10 @@ where
 }
 
 /// Borrowed view onto a tile's height-sampling inputs, returned by
-/// the `tile_lookup` closure of [`sample_terrain_height_world_xz`].
+/// the `tile_lookup` closure of [`try_sample_terrain_height_world_xz`].
 ///
 /// `format` is carried in the struct (rather than as a separate
-/// argument on [`sample_terrain_height_world_xz`]) so callers cannot
+/// argument on [`try_sample_terrain_height_world_xz`]) so callers cannot
 /// accidentally hand the sampler a format that disagrees with the
 /// tile bytes — the loader reports both together and they must stay
 /// in sync.
@@ -296,17 +284,67 @@ pub struct TileSampleData<'a> {
 
 /// Terrain-level normal sampling. Returns the surface normal at a
 /// world-space `(x, z)` position. Mirrors
-/// [`sample_terrain_height_world_xz`]: takes a `tile_lookup` closure
+/// [`try_sample_terrain_height_world_xz`]: takes a `tile_lookup` closure
 /// that returns the tile's heightmap + format + resolution, looks up
 /// the texel nearest to the queried position, and calls
 /// [`sample_normal_central_difference`] for the gradient.
-///
-/// Returns [`glam::Vec3::Y`] (the spec's "flat ground" fallback)
-/// for any query that falls outside the terrain footprint, lands on
-/// a tile that has not been streamed in, or otherwise hits an
-/// invalid-input branch — matching the C# `Terrain.SampleNormal`
-/// contract that surfaces a usable up vector even at the boundary.
-pub fn sample_normal_world_xz<'a, F>(
+pub fn try_sample_normal_world_xz<'a, F>(
+    grid_size: UVec2,
+    tile_world_size: f32,
+    height_range: (f32, f32),
+    world_xz: (f32, f32),
+    tile_lookup: F,
+) -> Option<Vec3>
+where
+    F: FnOnce(UVec2) -> Option<TileSampleData<'a>>,
+{
+    if !tile_world_size.is_finite() || tile_world_size <= 0.0 {
+        return None;
+    }
+    if grid_size.x == 0 || grid_size.y == 0 {
+        return None;
+    }
+    let (x, z) = world_xz;
+    if !x.is_finite() || !z.is_finite() || x < 0.0 || z < 0.0 {
+        return None;
+    }
+    let tile_x = (x / tile_world_size).floor() as i64;
+    let tile_y = (z / tile_world_size).floor() as i64;
+    if tile_x < 0 || tile_y < 0 || tile_x >= grid_size.x as i64 || tile_y >= grid_size.y as i64 {
+        return None;
+    }
+    let coord = UVec2::new(tile_x as u32, tile_y as u32);
+    let tile = tile_lookup(coord)?;
+    if tile.resolution == 0 {
+        return None;
+    }
+    let local_x = x - (coord.x as f32) * tile_world_size;
+    let local_z = z - (coord.y as f32) * tile_world_size;
+    let u = (local_x / tile_world_size).clamp(0.0, 1.0);
+    let v = (local_z / tile_world_size).clamp(0.0, 1.0);
+    try_sample_height_with_holes(
+        tile.heightmap,
+        tile.format,
+        tile.resolution,
+        height_range,
+        (u, v),
+        tile.hole_mask,
+    )?;
+    let max_index = (tile.resolution - 1) as f32;
+    let tx = (u * max_index).round() as u32;
+    let ty = (v * max_index).round() as u32;
+    Some(sample_normal_central_difference(
+        tile.heightmap,
+        tile.format,
+        tile.resolution,
+        height_range,
+        tile_world_size,
+        tx.min(tile.resolution - 1),
+        ty.min(tile.resolution - 1),
+    ))
+}
+
+pub(crate) fn sample_normal_world_xz<'a, F>(
     grid_size: UVec2,
     tile_world_size: f32,
     height_range: (f32, f32),
@@ -316,44 +354,14 @@ pub fn sample_normal_world_xz<'a, F>(
 where
     F: FnOnce(UVec2) -> Option<TileSampleData<'a>>,
 {
-    if !tile_world_size.is_finite() || tile_world_size <= 0.0 {
-        return Vec3::Y;
-    }
-    if grid_size.x == 0 || grid_size.y == 0 {
-        return Vec3::Y;
-    }
-    let (x, z) = world_xz;
-    if !x.is_finite() || !z.is_finite() || x < 0.0 || z < 0.0 {
-        return Vec3::Y;
-    }
-    let tile_x = (x / tile_world_size).floor() as i64;
-    let tile_y = (z / tile_world_size).floor() as i64;
-    if tile_x < 0 || tile_y < 0 || tile_x >= grid_size.x as i64 || tile_y >= grid_size.y as i64 {
-        return Vec3::Y;
-    }
-    let coord = UVec2::new(tile_x as u32, tile_y as u32);
-    let Some(tile) = tile_lookup(coord) else {
-        return Vec3::Y;
-    };
-    if tile.resolution == 0 {
-        return Vec3::Y;
-    }
-    let local_x = x - (coord.x as f32) * tile_world_size;
-    let local_z = z - (coord.y as f32) * tile_world_size;
-    let u = (local_x / tile_world_size).clamp(0.0, 1.0);
-    let v = (local_z / tile_world_size).clamp(0.0, 1.0);
-    let max_index = (tile.resolution - 1) as f32;
-    let tx = (u * max_index).round() as u32;
-    let ty = (v * max_index).round() as u32;
-    sample_normal_central_difference(
-        tile.heightmap,
-        tile.format,
-        tile.resolution,
-        height_range,
+    try_sample_normal_world_xz(
+        grid_size,
         tile_world_size,
-        tx.min(tile.resolution - 1),
-        ty.min(tile.resolution - 1),
+        height_range,
+        world_xz,
+        tile_lookup,
     )
+    .unwrap_or(Vec3::Y)
 }
 
 /// Terrain-level hole probe. Returns:
@@ -363,11 +371,11 @@ where
 /// - `None` if the query is outside the terrain footprint, the
 ///   tile is not loaded, or any invalid-input branch fires.
 ///
-/// Unlike [`sample_height_with_holes`], this query does not collapse
+/// Unlike [`try_sample_height_with_holes`], this query does not collapse
 /// "near a hole" into "is a hole" — it only checks the *nearest*
 /// vertex. Use it for the C# `Terrain.IsHole` contract where a
 /// gameplay script needs an unambiguous hole/solid/OOB tri-state
-/// instead of `sample_height_world_xz`'s sentinel.
+/// instead of height sampling's no-height result.
 pub fn is_hole_at_world_xz<'a, F>(
     grid_size: UVec2,
     tile_world_size: f32,
@@ -418,40 +426,40 @@ where
 /// `tile_splatmap_lookup` returns a slice of splatmap chunk bytes
 /// (one chunk = 4 layer weights packed RGBA) plus the splatmap
 /// resolution; callers (typically the FFI) collect this from
-/// [`crate::TerrainTileData::splatmaps`]. Returns
-/// `[0.0; MAX_LAYERS]` for any OOB / unloaded / invalid input.
-pub fn sample_splat_world_xz<'a, F>(
+/// [`crate::TerrainTileData::splatmaps`].
+pub fn try_sample_splat_world_xz<'a, F>(
     grid_size: UVec2,
     tile_world_size: f32,
     world_xz: (f32, f32),
     tile_splatmap_lookup: F,
-) -> [f32; 16]
+) -> Option<[f32; 16]>
 where
     F: FnOnce(UVec2) -> Option<TileSplatSample<'a>>,
 {
     let zero = [0.0_f32; 16];
     if !tile_world_size.is_finite() || tile_world_size <= 0.0 {
-        return zero;
+        return None;
     }
     if grid_size.x == 0 || grid_size.y == 0 {
-        return zero;
+        return None;
     }
     let (x, z) = world_xz;
     if !x.is_finite() || !z.is_finite() || x < 0.0 || z < 0.0 {
-        return zero;
+        return None;
     }
     let tile_x = (x / tile_world_size).floor() as i64;
     let tile_y = (z / tile_world_size).floor() as i64;
     if tile_x < 0 || tile_y < 0 || tile_x >= grid_size.x as i64 || tile_y >= grid_size.y as i64 {
-        return zero;
+        return None;
     }
     let coord = UVec2::new(tile_x as u32, tile_y as u32);
-    let Some(splat) = tile_splatmap_lookup(coord) else {
-        return zero;
-    };
+    let splat = tile_splatmap_lookup(coord)?;
     let resolution = splat.resolution;
-    if resolution == 0 || splat.chunks.is_empty() {
-        return zero;
+    if resolution == 0 {
+        return None;
+    }
+    if splat.chunks.is_empty() {
+        return Some(zero);
     }
     let local_x = x - (coord.x as f32) * tile_world_size;
     let local_z = z - (coord.y as f32) * tile_world_size;
@@ -465,20 +473,18 @@ where
     let mut out = zero;
     for (chunk_idx, chunk) in splat.chunks.iter().enumerate().take(4) {
         if byte_offset + 4 > chunk.len() {
-            // Defensive: malformed splatmap; treat the chunk as
-            // all zeros rather than indexing past its end.
-            continue;
+            return None;
         }
         let base = chunk_idx * 4;
         for channel in 0..4 {
             out[base + channel] = (chunk[byte_offset + channel] as f32) / 255.0;
         }
     }
-    out
+    Some(out)
 }
 
 /// Per-tile splatmap view passed back from the `tile_splatmap_lookup`
-/// closure in [`sample_splat_world_xz`]. The chunks borrow directly
+/// closure in [`try_sample_splat_world_xz`]. The chunks borrow directly
 /// from [`crate::data::TerrainTileData::splatmaps`] (a
 /// `Vec<Vec<u8>>`), so callers can pass `&tile.splatmaps[..]`
 /// without copying.
@@ -956,24 +962,25 @@ mod tests {
             (-50.0, 500.0),
             (0.42, 0.13),
         );
-        let with_mask = sample_height_with_holes(
+        let with_mask = try_sample_height_with_holes(
             &map,
             HeightmapFormat::R16Unorm,
             8,
             (-50.0, 500.0),
             (0.42, 0.13),
             None,
-        );
+        )
+        .unwrap();
         assert!((plain - with_mask).abs() < 1e-4);
     }
 
     #[test]
-    fn sample_returns_sentinel_when_a_corner_is_hole() {
+    fn sample_returns_none_when_a_corner_is_hole() {
         let map = build_r16_heightmap(8, 32768);
         let mut mask = HoleMask::new(8);
         // Punch a hole at (2, 2); UV (2/7, 2/7) lands exactly on it.
         mask.set_hole(2, 2, true).unwrap();
-        let h = sample_height_with_holes(
+        let h = try_sample_height_with_holes(
             &map,
             HeightmapFormat::R16Unorm,
             8,
@@ -981,7 +988,7 @@ mod tests {
             (2.0 / 7.0, 2.0 / 7.0),
             Some(&mask),
         );
-        assert_eq!(h, HOLE_SENTINEL_HEIGHT);
+        assert_eq!(h, None);
     }
 
     #[test]
@@ -990,21 +997,22 @@ mod tests {
         let mut mask = HoleMask::new(8);
         // Punch a hole far away from the sampled cell.
         mask.set_hole(7, 7, true).unwrap();
-        let h = sample_height_with_holes(
+        let h = try_sample_height_with_holes(
             &map,
             HeightmapFormat::R16Unorm,
             8,
             (-50.0, 500.0),
             (0.25, 0.25),
             Some(&mask),
-        );
+        )
+        .unwrap();
         assert!(h.is_finite());
         assert!(h > -50.0 && h < 500.0);
     }
 
     #[test]
-    fn sample_returns_sentinel_when_2_of_4_corners_are_holes() {
-        // Pins the "any-corner-is-hole -> sentinel" rule for the mixed
+    fn sample_returns_none_when_2_of_4_corners_are_holes() {
+        // Pins the "any-corner-is-hole -> no height" rule for the mixed
         // case the spec is silent on. The bilinear filter would
         // otherwise interpolate a finite height between two
         // non-hole corners, which would let gameplay queries walk
@@ -1015,7 +1023,7 @@ mod tests {
         // (1,1), (2,1), (1,2), (2,2). Punch two of them.
         mask.set_hole(1, 1, true).unwrap();
         mask.set_hole(2, 2, true).unwrap();
-        let h = sample_height_with_holes(
+        let h = try_sample_height_with_holes(
             &map,
             HeightmapFormat::R16Unorm,
             8,
@@ -1023,15 +1031,15 @@ mod tests {
             (1.5 / 7.0, 1.5 / 7.0),
             Some(&mask),
         );
-        assert_eq!(h, HOLE_SENTINEL_HEIGHT);
+        assert_eq!(h, None);
     }
 
     #[test]
-    fn sample_returns_sentinel_when_mask_resolution_mismatches() {
+    fn sample_returns_none_when_mask_resolution_mismatches() {
         let map = build_r16_heightmap(8, 32768);
         // 4-vertex mask, but heightmap is 8-resolution.
         let mask = HoleMask::new(4);
-        let h = sample_height_with_holes(
+        let h = try_sample_height_with_holes(
             &map,
             HeightmapFormat::R16Unorm,
             8,
@@ -1039,7 +1047,7 @@ mod tests {
             (0.5, 0.5),
             Some(&mask),
         );
-        assert_eq!(h, HOLE_SENTINEL_HEIGHT);
+        assert_eq!(h, None);
     }
 
     // ------------------------------------------------------------------
@@ -1051,54 +1059,54 @@ mod tests {
     }
 
     #[test]
-    fn world_xz_outside_grid_returns_sentinel() {
+    fn world_xz_outside_grid_returns_none() {
         // 2x2 grid of 256m tiles. World position (-100, -100) is below
-        // the grid origin and must return the sentinel rather than
-        // panicking on the negative-coord branch.
-        let h = sample_terrain_height_world_xz(
+        // the grid origin and must return no height rather than panicking
+        // on the negative-coord branch.
+        let h = try_sample_terrain_height_world_xz(
             UVec2::new(2, 2),
             256.0,
             (-50.0, 500.0),
             (-100.0, -100.0),
             noop_lookup,
         );
-        assert_eq!(h, HOLE_SENTINEL_HEIGHT);
+        assert_eq!(h, None);
     }
 
     #[test]
-    fn world_xz_past_grid_max_returns_sentinel() {
-        let h = sample_terrain_height_world_xz(
+    fn world_xz_past_grid_max_returns_none() {
+        let h = try_sample_terrain_height_world_xz(
             UVec2::new(2, 2),
             256.0,
             (-50.0, 500.0),
             (10_000.0, 10_000.0),
             noop_lookup,
         );
-        assert_eq!(h, HOLE_SENTINEL_HEIGHT);
+        assert_eq!(h, None);
     }
 
     #[test]
     fn world_xz_exactly_on_upper_edge_is_treated_as_oob() {
         // Spec: the terrain footprint is half-open [0, grid * size).
         // x = grid.x * tile_world_size lands exactly on the upper
-        // edge and must return the sentinel rather than panicking on
-        // an out-of-grid index.
-        let h = sample_terrain_height_world_xz(
+        // edge and must return no height rather than panicking on an
+        // out-of-grid index.
+        let h = try_sample_terrain_height_world_xz(
             UVec2::new(2, 2),
             256.0,
             (-50.0, 500.0),
             (512.0, 0.0), // 2 * 256 == upper edge in x
             noop_lookup,
         );
-        assert_eq!(h, HOLE_SENTINEL_HEIGHT);
-        let h = sample_terrain_height_world_xz(
+        assert_eq!(h, None);
+        let h = try_sample_terrain_height_world_xz(
             UVec2::new(2, 2),
             256.0,
             (-50.0, 500.0),
             (0.0, 512.0),
             noop_lookup,
         );
-        assert_eq!(h, HOLE_SENTINEL_HEIGHT);
+        assert_eq!(h, None);
     }
 
     #[test]
@@ -1107,7 +1115,7 @@ mod tests {
         // (grid.x - 1, grid.y - 1) and consult `tile_lookup`.
         let map = build_r16_heightmap(8, u16::MAX);
         let mut visited = false;
-        let h = sample_terrain_height_world_xz(
+        let h = try_sample_terrain_height_world_xz(
             UVec2::new(2, 2),
             256.0,
             (-50.0, 500.0),
@@ -1124,36 +1132,36 @@ mod tests {
             },
         );
         assert!(visited, "tile_lookup must run for in-bounds query");
-        assert!((h - 500.0).abs() < 0.01);
+        assert!((h.unwrap() - 500.0).abs() < 0.01);
     }
 
     #[test]
-    fn world_xz_with_non_finite_inputs_returns_sentinel() {
-        let h = sample_terrain_height_world_xz(
+    fn world_xz_with_non_finite_inputs_returns_none() {
+        let h = try_sample_terrain_height_world_xz(
             UVec2::new(2, 2),
             256.0,
             (-50.0, 500.0),
             (f32::NAN, 0.0),
             noop_lookup,
         );
-        assert_eq!(h, HOLE_SENTINEL_HEIGHT);
-        let h = sample_terrain_height_world_xz(
+        assert_eq!(h, None);
+        let h = try_sample_terrain_height_world_xz(
             UVec2::new(2, 2),
             f32::INFINITY,
             (-50.0, 500.0),
             (0.0, 0.0),
             noop_lookup,
         );
-        assert_eq!(h, HOLE_SENTINEL_HEIGHT);
+        assert_eq!(h, None);
     }
 
     #[test]
-    fn world_xz_with_invalid_height_range_returns_sentinel() {
-        // Inverted range -> sentinel. Without the validation guard
+    fn world_xz_with_invalid_height_range_returns_none() {
+        // Inverted range -> no height. Without the validation guard
         // the downstream clamp produces NaN, which would corrupt
         // gameplay queries silently.
         let map = build_r16_heightmap(8, u16::MAX);
-        let h = sample_terrain_height_world_xz(
+        let h = try_sample_terrain_height_world_xz(
             UVec2::new(2, 2),
             256.0,
             (500.0, -50.0), // min > max
@@ -1167,9 +1175,9 @@ mod tests {
                 })
             },
         );
-        assert_eq!(h, HOLE_SENTINEL_HEIGHT);
-        // Non-finite range -> sentinel.
-        let h = sample_terrain_height_world_xz(
+        assert_eq!(h, None);
+        // Non-finite range -> no height.
+        let h = try_sample_terrain_height_world_xz(
             UVec2::new(2, 2),
             256.0,
             (f32::NAN, 500.0),
@@ -1183,25 +1191,25 @@ mod tests {
                 })
             },
         );
-        assert_eq!(h, HOLE_SENTINEL_HEIGHT);
+        assert_eq!(h, None);
     }
 
     #[test]
-    fn world_xz_with_zero_grid_returns_sentinel() {
-        let h = sample_terrain_height_world_xz(
+    fn world_xz_with_zero_grid_returns_none() {
+        let h = try_sample_terrain_height_world_xz(
             UVec2::new(0, 0),
             256.0,
             (-50.0, 500.0),
             (50.0, 50.0),
             noop_lookup,
         );
-        assert_eq!(h, HOLE_SENTINEL_HEIGHT);
+        assert_eq!(h, None);
     }
 
     #[test]
     fn world_xz_inside_grid_returns_tile_sample() {
         let map = build_r16_heightmap(8, u16::MAX);
-        let h = sample_terrain_height_world_xz(
+        let h = try_sample_terrain_height_world_xz(
             UVec2::new(2, 2),
             256.0,
             (-50.0, 500.0),
@@ -1218,11 +1226,11 @@ mod tests {
             },
         );
         // u16::MAX everywhere -> max_height.
-        assert!((h - 500.0).abs() < 0.01);
+        assert!((h.unwrap() - 500.0).abs() < 0.01);
     }
 
     #[test]
-    fn world_xz_tile_with_hole_at_sample_returns_sentinel() {
+    fn world_xz_tile_with_hole_at_sample_returns_none() {
         let map = build_r16_heightmap(8, u16::MAX);
         let mut mask = HoleMask::new(8);
         // Punch every vertex.
@@ -1231,7 +1239,7 @@ mod tests {
                 mask.set_hole(x, y, true).unwrap();
             }
         }
-        let h = sample_terrain_height_world_xz(
+        let h = try_sample_terrain_height_world_xz(
             UVec2::new(2, 2),
             256.0,
             (-50.0, 500.0),
@@ -1246,19 +1254,19 @@ mod tests {
                 })
             },
         );
-        assert_eq!(h, HOLE_SENTINEL_HEIGHT);
+        assert_eq!(h, None);
     }
 
     #[test]
-    fn world_xz_with_unloaded_tile_returns_sentinel() {
-        let h = sample_terrain_height_world_xz(
+    fn world_xz_with_unloaded_tile_returns_none() {
+        let h = try_sample_terrain_height_world_xz(
             UVec2::new(2, 2),
             256.0,
             (-50.0, 500.0),
             (128.0, 128.0),
             noop_lookup, // Closure returns None -> tile not streamed.
         );
-        assert_eq!(h, HOLE_SENTINEL_HEIGHT);
+        assert_eq!(h, None);
     }
 
     // ------------------------------------------------------------------
@@ -1320,22 +1328,48 @@ mod tests {
         let resolution = 4;
         let heightmap = build_r16_heightmap(resolution, 0x8000);
         let mask = HoleMask::new(resolution);
-        let n = sample_normal_world_xz(UVec2::new(1, 1), 10.0, (0.0, 10.0), (5.0, 5.0), |_coord| {
-            Some(TileSampleData {
-                heightmap: &heightmap,
-                format: HeightmapFormat::R16Unorm,
-                hole_mask: Some(&mask),
-                resolution,
+        let n =
+            try_sample_normal_world_xz(UVec2::new(1, 1), 10.0, (0.0, 10.0), (5.0, 5.0), |_coord| {
+                Some(TileSampleData {
+                    heightmap: &heightmap,
+                    format: HeightmapFormat::R16Unorm,
+                    hole_mask: Some(&mask),
+                    resolution,
+                })
             })
-        });
+            .unwrap();
         // Flat surface -> normal points straight up.
         assert!((n - Vec3::Y).length() < 1e-3, "got {n:?}");
     }
 
     #[test]
-    fn sample_normal_world_xz_out_of_bounds_falls_back_to_up() {
-        let n = sample_normal_world_xz(UVec2::new(1, 1), 10.0, (0.0, 10.0), (999.0, 0.0), |_| None);
-        assert_eq!(n, Vec3::Y);
+    fn sample_normal_world_xz_out_of_bounds_returns_none() {
+        let n =
+            try_sample_normal_world_xz(UVec2::new(1, 1), 10.0, (0.0, 10.0), (999.0, 0.0), |_| None);
+        assert_eq!(n, None);
+    }
+
+    #[test]
+    fn sample_normal_world_xz_over_hole_returns_none() {
+        let resolution = 4;
+        let heightmap = build_r16_heightmap(resolution, 0x8000);
+        let mut mask = HoleMask::new(resolution);
+        mask.set_hole(2, 2, true).unwrap();
+        let n = try_sample_normal_world_xz(
+            UVec2::new(1, 1),
+            10.0,
+            (0.0, 10.0),
+            (2.0 / 3.0 * 10.0, 2.0 / 3.0 * 10.0),
+            |_coord| {
+                Some(TileSampleData {
+                    heightmap: &heightmap,
+                    format: HeightmapFormat::R16Unorm,
+                    hole_mask: Some(&mask),
+                    resolution,
+                })
+            },
+        );
+        assert_eq!(n, None);
     }
 
     #[test]
@@ -1387,7 +1421,7 @@ mod tests {
     }
 
     #[test]
-    fn sample_splat_world_xz_reads_rgba_channels() {
+    fn try_sample_splat_world_xz_reads_rgba_channels() {
         // 4x4 splatmap, every texel = (40, 80, 120, 160) which
         // normalises to (~0.157, ~0.314, ~0.470, ~0.627).
         let resolution: u32 = 4;
@@ -1398,12 +1432,13 @@ mod tests {
             }
             bytes
         }];
-        let weights = sample_splat_world_xz(UVec2::new(1, 1), 10.0, (5.0, 5.0), |_| {
+        let weights = try_sample_splat_world_xz(UVec2::new(1, 1), 10.0, (5.0, 5.0), |_| {
             Some(TileSplatSample {
                 chunks: &chunks,
                 resolution,
             })
-        });
+        })
+        .unwrap();
         assert!((weights[0] - 40.0 / 255.0).abs() < 1e-3);
         assert!((weights[1] - 80.0 / 255.0).abs() < 1e-3);
         assert!((weights[2] - 120.0 / 255.0).abs() < 1e-3);
@@ -1415,7 +1450,7 @@ mod tests {
     }
 
     #[test]
-    fn sample_splat_world_xz_handles_multiple_chunks() {
+    fn try_sample_splat_world_xz_handles_multiple_chunks() {
         // 4x4 splatmap, two chunks. Chunk 0 -> all (50, 0, 0, 0);
         // chunk 1 -> all (0, 0, 0, 200). Expect channel 0 = 50/255,
         // channels 1..6 = 0, channel 7 = 200/255, rest = 0.
@@ -1436,12 +1471,13 @@ mod tests {
                 b
             },
         ];
-        let weights = sample_splat_world_xz(UVec2::new(1, 1), 10.0, (5.0, 5.0), |_| {
+        let weights = try_sample_splat_world_xz(UVec2::new(1, 1), 10.0, (5.0, 5.0), |_| {
             Some(TileSplatSample {
                 chunks: &chunks,
                 resolution,
             })
-        });
+        })
+        .unwrap();
         assert!((weights[0] - 50.0 / 255.0).abs() < 1e-3);
         for w in weights.iter().skip(1).take(6) {
             assert_eq!(*w, 0.0);
@@ -1453,9 +1489,21 @@ mod tests {
     }
 
     #[test]
-    fn sample_splat_world_xz_out_of_bounds_returns_all_zeros() {
-        let weights = sample_splat_world_xz(UVec2::new(1, 1), 10.0, (999.0, 0.0), |_| None);
-        assert_eq!(weights, [0.0_f32; 16]);
+    fn try_sample_splat_world_xz_out_of_bounds_returns_none() {
+        let weights = try_sample_splat_world_xz(UVec2::new(1, 1), 10.0, (999.0, 0.0), |_| None);
+        assert_eq!(weights, None);
+    }
+
+    #[test]
+    fn try_sample_splat_world_xz_rejects_short_chunk() {
+        let chunks = vec![vec![0_u8; 3]];
+        let weights = try_sample_splat_world_xz(UVec2::new(1, 1), 10.0, (0.0, 0.0), |_| {
+            Some(TileSplatSample {
+                chunks: &chunks,
+                resolution: 1,
+            })
+        });
+        assert_eq!(weights, None);
     }
 
     // -----------------------------------------------------------------

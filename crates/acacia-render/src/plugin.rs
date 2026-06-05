@@ -22,9 +22,9 @@ use crate::lod::{lod_bridge_system, lod_select_system, LodConfig, LodCrossfade, 
 use crate::mesh_filter_serde::register_mesh_filter_descriptor;
 use crate::mesh_renderer_serde::register_mesh_renderer_descriptor;
 use crate::node_descriptors::{
-    register_billboard_renderer_descriptor, register_directional_light_descriptor,
-    register_point_light_descriptor, register_skinned_mesh_renderer_descriptor,
-    register_spot_light_descriptor,
+    register_billboard_renderer_descriptor, register_decal_descriptor,
+    register_directional_light_descriptor, register_point_light_descriptor,
+    register_skinned_mesh_renderer_descriptor, register_spot_light_descriptor,
 };
 use crate::systems::frustum_cull_system;
 use crate::systems::sync_referenced_mesh_assets;
@@ -77,6 +77,7 @@ impl Plugin for RenderGraphPlugin {
             register_mesh_renderer_descriptor(registry);
             register_billboard_renderer_descriptor(registry);
             register_skinned_mesh_renderer_descriptor(registry);
+            register_decal_descriptor(registry);
             register_directional_light_descriptor(registry);
             register_point_light_descriptor(registry);
             register_spot_light_descriptor(registry);

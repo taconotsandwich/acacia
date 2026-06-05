@@ -29,6 +29,7 @@ public class ComponentDiscoveryTests
         [SerializeField] private int _serializedPrivate = 99;
         private int _plainPrivate = 0;
     }
+
 #pragma warning restore CS0414
 
     private static ComponentTypeInfo? FindType(string name)
@@ -121,6 +122,42 @@ public class ComponentDiscoveryTests
         var info = FindType(nameof(InspectorTestComponent));
         Assert.NotNull(info);
         Assert.False(HasField(info, nameof(InspectorTestComponent.PropertyField)));
+    }
+
+    [Fact]
+    public void Discovery_Includes_ParticleSystemRenderer3D()
+    {
+        var info = FindType(nameof(ParticleSystemRenderer3D));
+        Assert.NotNull(info);
+        Assert.Equal(nameof(Renderer3D), info.BaseClass);
+    }
+
+    [Fact]
+    public void RenderingComponents_Declare_Enabled_When_Publicly_Exposed()
+    {
+        Type[] enabledTypes =
+        {
+            typeof(SpriteRenderer2D),
+            typeof(LineRenderer3D),
+            typeof(TrailRenderer3D),
+            typeof(MeshRenderer3D),
+            typeof(SkinnedMeshRenderer3D),
+            typeof(BillboardRenderer3D),
+            typeof(ParticleSystemRenderer3D),
+            typeof(Decal3D),
+            typeof(global::Acacia.Engine.Lighting2D.PointLight2D),
+            typeof(global::Acacia.Engine.Lighting2D.DirectionalLight2D),
+            typeof(global::Acacia.Engine.Lighting2D.AmbientLight2D),
+            typeof(Camera2D),
+            typeof(Camera3D),
+        };
+
+        foreach (var type in enabledTypes)
+        {
+            var enabled = type.GetProperty(nameof(Component.Enabled));
+            Assert.NotNull(enabled);
+            Assert.Equal(type, enabled.DeclaringType);
+        }
     }
 
     [Fact]

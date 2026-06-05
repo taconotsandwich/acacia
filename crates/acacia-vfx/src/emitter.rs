@@ -181,6 +181,12 @@ macro_rules! define_emitter {
             /// (the ECS system forwards them to an `EventWriter`).
             #[serde(skip)]
             death_events: Vec<crate::events::ParticleDeathEvent>,
+            /// Collision events captured during the most recent simulate step
+            /// (runtime-only). Populated only when the effect enables collision
+            /// events and the simulate system has a collision provider; drained
+            /// by [`take_collision_events`](Self::take_collision_events).
+            #[serde(skip)]
+            collision_events: Vec<crate::events::ParticleCollisionEvent>,
         }
 
         impl Default for $name {
@@ -226,6 +232,7 @@ macro_rules! define_emitter {
                     pending_emit: 0,
                     last_world_pos: None,
                     death_events: Vec::new(),
+                    collision_events: Vec::new(),
                 }
             }
 
@@ -419,17 +426,61 @@ macro_rules! define_emitter {
             where
                 R: Fn($vec) -> $vec,
             {
+                self.simulate_step_with_collision(
+                    effect,
+                    dt,
+                    world_pos,
+                    rotate,
+                    distance,
+                    visible,
+                    budget,
+                    mesh,
+                    None,
+                );
+            }
+
+            /// Advance this emitter's simulation by `dt`, with optional event
+            /// collision provider wiring.
+            ///
+            /// This is the ECS-facing entry point. It keeps the public
+            /// [`simulate_step_with`](Self::simulate_step_with) signature
+            /// stable for tests and direct callers while allowing the engine
+            /// systems to feed physics-backed collision queries when
+            /// [`EventConfig::collision`](crate::events::EventConfig::collision)
+            /// is enabled.
+            #[allow(clippy::too_many_arguments)]
+            pub fn simulate_step_with_collision<R>(
+                &mut self,
+                effect: &ParticleEffect,
+                dt: f32,
+                world_pos: $vec,
+                rotate: R,
+                distance: Option<f32>,
+                visible: bool,
+                budget: Option<&mut crate::budget::VfxBudget>,
+                mesh: Option<&crate::shape::MeshSampleData>,
+                collision_provider: Option<&dyn crate::events::CollisionProvider>,
+            )
+            where
+                R: Fn($vec) -> $vec,
+            {
                 let shape = effect.shape.$shape_method();
                 let modifiers = effect.$modifiers_method();
                 let sample = $sampler(shape, mesh);
 
-                // Only allocate/collect death events when the effect opts in.
+                // Clear every step so these buffers describe the most recent
+                // simulation only; keep collection opt-in to avoid hot-path work.
+                self.death_events.clear();
+                self.collision_events.clear();
                 let want_death = effect.events.death;
-                if want_death {
-                    self.death_events.clear();
-                }
                 let death_events = if want_death {
                     Some(&mut self.death_events)
+                } else {
+                    None
+                };
+                let want_collision = effect.events.collision && collision_provider.is_some();
+                let collision_events = if want_collision {
+                    Some(&mut self.collision_events)
                 } else {
                     None
                 };
@@ -441,6 +492,7 @@ macro_rules! define_emitter {
                     pending_emit: &mut self.pending_emit,
                     last_world_pos: &mut self.last_world_pos,
                     death_events,
+                    collision_events,
                 };
                 let inputs = crate::simulate::EmitterInputs {
                     effect,
@@ -455,6 +507,7 @@ macro_rules! define_emitter {
                     distance,
                     visible,
                     budget,
+                    collision_provider,
                 };
                 crate::simulate::simulate_emitter(state, inputs, dt);
             }
@@ -473,6 +526,19 @@ macro_rules! define_emitter {
             /// after simulation.
             pub fn take_death_events(&mut self) -> Vec<crate::events::ParticleDeathEvent> {
                 std::mem::take(&mut self.death_events)
+            }
+
+            /// Read the collision events captured by the most recent simulate
+            /// step (empty unless the effect enables collision events and a
+            /// provider reports hits).
+            pub fn collision_events(&self) -> &[crate::events::ParticleCollisionEvent] {
+                &self.collision_events
+            }
+
+            /// Take (drain) the collision events captured by the most recent
+            /// simulate step, leaving the internal buffer empty.
+            pub fn take_collision_events(&mut self) -> Vec<crate::events::ParticleCollisionEvent> {
+                std::mem::take(&mut self.collision_events)
             }
 
             /// Advance the **GPU** emitter's CPU-side bookkeeping by `dt` and

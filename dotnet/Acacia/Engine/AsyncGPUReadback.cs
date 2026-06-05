@@ -1,6 +1,6 @@
 #nullable enable
 using System;
-using System.Runtime.InteropServices;
+using System.Runtime.CompilerServices;
 
 namespace Acacia.Engine;
 
@@ -14,15 +14,17 @@ public static class AsyncGPUReadback
     /// </summary>
     public static GpuReadbackRequest Request(ComputeBuffer src)
     {
+        ArgumentNullException.ThrowIfNull(src);
+        int byteLength = src.ByteLength;
         ulong handle;
         unsafe
         {
             var status = NativeMethods.acacia_readback_request_buffer(
                 src.Handle, (nint)(&handle));
             if (status != StatusCode.Ok)
-                throw new InvalidOperationException($"Failed to request readback: {status}");
+                throw new InvalidOperationException(NativeErrors.Describe("failed to request GPU readback", status));
         }
-        return new GpuReadbackRequest(handle);
+        return new GpuReadbackRequest(handle, byteLength, ownsHandle: true);
     }
 }
 
@@ -33,10 +35,18 @@ public sealed class GpuReadbackRequest : IDisposable
 {
     private ulong _handle;
     private bool _released;
+    private readonly bool _ownsHandle;
+    private readonly int _byteLength;
 
-    internal GpuReadbackRequest(ulong handle)
+    internal GpuReadbackRequest(ulong handle, int byteLength, bool ownsHandle = false)
     {
+        if (handle == 0)
+            throw new ArgumentException("Readback handle must be non-zero.", nameof(handle));
+        if (byteLength < 0)
+            throw new ArgumentOutOfRangeException(nameof(byteLength), byteLength, "Readback byte length must be non-negative.");
         _handle = handle;
+        _ownsHandle = ownsHandle;
+        _byteLength = byteLength;
     }
 
     /// <summary>Whether the readback has completed successfully.</summary>
@@ -45,12 +55,7 @@ public sealed class GpuReadbackRequest : IDisposable
         get
         {
             if (_released) return false;
-            byte status;
-            unsafe
-            {
-                NativeMethods.acacia_readback_poll(_handle, (nint)(&status));
-            }
-            return status == 1; // ReadbackStatus::Done
+            return PollStatus() == 1; // ReadbackStatus::Done
         }
     }
 
@@ -60,12 +65,7 @@ public sealed class GpuReadbackRequest : IDisposable
         get
         {
             if (_released) return false;
-            byte status;
-            unsafe
-            {
-                NativeMethods.acacia_readback_poll(_handle, (nint)(&status));
-            }
-            return status == 2; // ReadbackStatus::Error
+            return PollStatus() == 2; // ReadbackStatus::Error
         }
     }
 
@@ -76,6 +76,9 @@ public sealed class GpuReadbackRequest : IDisposable
     {
         if (_released)
             throw new ObjectDisposedException(nameof(GpuReadbackRequest));
+        if (count < 0)
+            throw new ArgumentOutOfRangeException(nameof(count), count, "Readback element count must be non-negative.");
+        ValidateSpanShape<T>(count, nameof(count));
         if (!Done)
             throw new InvalidOperationException("Readback is not done yet.");
 
@@ -91,15 +94,17 @@ public sealed class GpuReadbackRequest : IDisposable
     {
         if (_released)
             throw new ObjectDisposedException(nameof(GpuReadbackRequest));
+        ValidateSpanShape<T>(dest.Length, nameof(dest));
         if (!Done)
             throw new InvalidOperationException("Readback is not done yet.");
 
         unsafe
         {
-            int byteLen = dest.Length * sizeof(T);
             fixed (T* ptr = dest)
             {
-                NativeMethods.acacia_readback_get_data(_handle, (nint)ptr, byteLen);
+                ThrowIfFailed(
+                    NativeMethods.acacia_readback_get_data(_handle, (nint)ptr, _byteLength),
+                    "failed to read GPU readback data");
             }
         }
     }
@@ -109,7 +114,9 @@ public sealed class GpuReadbackRequest : IDisposable
     {
         if (!_released)
         {
-            NativeMethods.acacia_readback_release(_handle);
+            if (_ownsHandle && _handle != 0)
+                NativeMethods.acacia_readback_release(_handle);
+            _handle = 0;
             _released = true;
         }
     }
@@ -123,5 +130,36 @@ public sealed class GpuReadbackRequest : IDisposable
     ~GpuReadbackRequest()
     {
         Release();
+    }
+
+    private unsafe byte PollStatus()
+    {
+        byte status;
+        ThrowIfFailed(
+            NativeMethods.acacia_readback_poll(_handle, (nint)(&status)),
+            "failed to poll GPU readback");
+        return status;
+    }
+
+    private static void ThrowIfFailed(StatusCode status, string message)
+    {
+        if (status != StatusCode.Ok)
+            throw new InvalidOperationException(NativeErrors.Describe(message, status));
+    }
+
+    private void ValidateSpanShape<T>(int elementCount, string paramName) where T : unmanaged
+    {
+        int byteLength;
+        try
+        {
+            byteLength = checked(elementCount * Unsafe.SizeOf<T>());
+        }
+        catch (OverflowException)
+        {
+            throw new ArgumentOutOfRangeException(paramName, elementCount, "Readback byte count must fit in Int32.");
+        }
+
+        if (byteLength != _byteLength)
+            throw new ArgumentException($"Readback destination must be exactly {_byteLength} bytes, got {byteLength}.", paramName);
     }
 }

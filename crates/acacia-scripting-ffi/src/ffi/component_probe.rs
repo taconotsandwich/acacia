@@ -174,11 +174,14 @@ mod tests {
 
     const COMPONENT_CATEGORY: u32 = 0;
     const COLLIDER_2D_CATEGORY: u32 = 1;
+    const RENDERER_3D_CATEGORY: u32 = 7;
+    const PARTICLE_EMITTER_KIND: u32 = 31;
     const TRANSFORM_3D_KIND: u32 = 33;
     const CAMERA_2D_KIND: u32 = 34;
     const RIGIDBODY_2D_KIND: u32 = 35;
     const CIRCLE_COLLIDER_2D_KIND: u32 = 43;
     const TRANSFORM_2D_KIND: u32 = 53;
+    const PARTICLE_SYSTEM_RENDERER_3D_KIND: u32 = 60;
 
     #[test]
     fn generated_probe_splits_transform_3d_and_transform_2d() {
@@ -269,6 +272,32 @@ mod tests {
         assert_eq!(
             managed_component_first(&world, collider, COLLIDER_2D_CATEGORY),
             Some(CIRCLE_COLLIDER_2D_KIND)
+        );
+    }
+
+    #[test]
+    fn generated_probe_exposes_particle_renderer_facade() {
+        let mut world = World::new();
+        world.register_component::<acacia_vfx::emitter::ParticleEmitter>("ParticleEmitter");
+
+        let entity = world.spawn();
+        world.add_component(entity, acacia_vfx::emitter::ParticleEmitter::default());
+
+        assert_eq!(
+            managed_component_exists(&world, entity, PARTICLE_EMITTER_KIND),
+            Some(true)
+        );
+        assert_eq!(
+            managed_component_exists(&world, entity, PARTICLE_SYSTEM_RENDERER_3D_KIND),
+            Some(true)
+        );
+        assert_eq!(
+            managed_component_count(&world, entity, RENDERER_3D_CATEGORY),
+            Some(1)
+        );
+        assert_eq!(
+            managed_component_first(&world, entity, RENDERER_3D_CATEGORY),
+            Some(PARTICLE_SYSTEM_RENDERER_3D_KIND)
         );
     }
 }

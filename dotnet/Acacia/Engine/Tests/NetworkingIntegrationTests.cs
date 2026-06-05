@@ -40,8 +40,8 @@ namespace Acacia.Engine.Tests;
 // entries for any [NetMessage] struct in the consuming project. As of
 // W7 the test csproj wires the generator as an Analyzer
 // (`OutputItemType="Analyzer"`), so the generator does run for tests;
-// `Ping` / `Pong` below remain hand-registered for backwards-compat with
-// the existing test fixture, and `Ack` (further down) demonstrates the
+// `Ping` / `Pong` below remain hand-registered for the existing test fixture,
+// and `Ack` (further down) demonstrates the
 // `[NetMessage]` path -- the generator emits `Ack_Net` automatically.
 // ---------------------------------------------------------------------------
 
@@ -107,6 +107,12 @@ public struct ChatLine : INetMessage
 {
     public string Sender;
     public string Text;
+}
+
+[NetMessage(Channel = ChannelKind.Unreliable)]
+public struct UnreliableNotice : INetMessage
+{
+    public uint Seq;
 }
 
 public sealed class RpcRoutingFixture : AcaciaScript
@@ -524,6 +530,18 @@ public sealed class NetworkingIntegrationTests : IDisposable
     }
 
     [Fact]
+    public void StateMachine_AllExceptOwnerRequiresOwnershipContext()
+    {
+        using NetSession session = NetSession.Create();
+        var ping = new Ping { Seq = 1 };
+
+        Assert.Throws<InvalidOperationException>(() =>
+            session.Send(in ping, SendTarget.AllExceptOwner));
+        Assert.Throws<InvalidOperationException>(() =>
+            session.Send(in ping, SendTarget.AllExceptOwner, ChannelKind.ReliableOrdered));
+    }
+
+    [Fact]
     public void StateMachine_DisposedSession_ThrowsOnUse()
     {
         NetSession session = NetSession.Create();
@@ -567,6 +585,20 @@ public sealed class NetworkingIntegrationTests : IDisposable
         // C# proves the generator did not silently drift the path.
         ulong expected = XxHash3.HashUtf8("Acacia.Engine.Tests::Ack");
         Assert.Equal(global::Acacia.Engine.Generated.Ack_Net.MessageTypeId, expected);
+    }
+
+    [Fact]
+    public void Generator_EmittedDecoderRejectsTrailingBytes()
+    {
+        Ack original = new Ack { Seq = 1, Ok = 1 };
+        byte[] bytes = global::Acacia.Engine.Generated.Ack_Net.Encode(in original);
+        byte[] withTrailingByte = new byte[bytes.Length + 1];
+        bytes.CopyTo(withTrailingByte, 0);
+
+        Assert.Throws<InvalidOperationException>(() =>
+            global::Acacia.Engine.Generated.Ack_Net.Decode(withTrailingByte));
+
+        Assert.False(NetTypeRegistry.TryDecode<Ack>(withTrailingByte, out _));
     }
 
     [Fact]
@@ -784,6 +816,17 @@ public sealed class NetworkingIntegrationTests : IDisposable
         Assert.Equal(expected, id);
     }
 
+    [Fact]
+    public void Generator_UsesNetMessageDefaultChannel()
+    {
+        _ = global::Acacia.Engine.Generated.NetworkRegistration.Messages;
+
+        Assert.Equal(ChannelKind.Unreliable, NetTypeRegistry.GetChannel<UnreliableNotice>());
+        var entry = global::Acacia.Engine.Generated.NetworkRegistration.Messages
+            .Single(item => item.TypeFullName == "Acacia.Engine.Tests.UnreliableNotice");
+        Assert.Equal((byte)ChannelKind.Unreliable, entry.DefaultChannel);
+    }
+
     /// <summary>
     /// W8.5 fix A1: a generic Send through `Network` against a fully-
     /// generator-managed type must not throw the "type not registered"
@@ -892,9 +935,9 @@ public sealed class NetworkingIntegrationTests : IDisposable
 
     /// <summary>
     /// W8.5 fix A6: the engine ships <c>Acacia.Engine.NetMessageAttribute</c>
-    /// etc. canonically. A consumer assembly that has no local attribute
-    /// declarations should still pick up the engine ones, and the source
-    /// generator should attach by simple-name lookup.
+    /// etc. canonically. A consumer assembly should use the engine-owned
+    /// attributes, and the source generator should attach to those canonical
+    /// symbols.
     /// </summary>
     [Fact]
     public void W85_A6_EngineShipsNetworkingAttributes()
@@ -917,33 +960,34 @@ public sealed class NetworkingIntegrationTests : IDisposable
             Type? t = engineAssembly.GetType("Acacia.Engine." + name);
             Assert.True(t != null, $"engine should ship Acacia.Engine.{name}");
         }
+
+        var usage = (AttributeUsageAttribute?)Attribute.GetCustomAttribute(
+            typeof(NetMessageAttribute),
+            typeof(AttributeUsageAttribute));
+        Assert.NotNull(usage);
+        Assert.Equal(AttributeTargets.Struct, usage.ValidOn);
     }
 
     /// <summary>
     /// W8.5 fix A8: <see cref="NetworkIdentity.IsOwner"/> consults
     /// <see cref="Network.LocalClientId"/> on clients instead of always
-    /// returning false. With no active session the local id is
-    /// <see cref="ClientId.None"/>; server-owned (empty Owner) entities
-    /// still return false on the client and true on the server.
+    /// returning false. A missing native network runtime now fails fast
+    /// instead of being treated as <see cref="ClientId.None"/>.
     /// </summary>
     [Fact]
     public void W85_A8_NetworkIdentity_IsOwner_UsesLocalClientId()
     {
-        // No session active -> LocalClientId returns ClientId.None.
-        Assert.False(Network.LocalClientId.IsValid);
+        // No session active -> LocalClientId is unavailable, not a hidden
+        // ClientId.None fallback.
+        Assert.ThrowsAny<Exception>(() => Network.LocalClientId);
 
-        // Empty Owner + not-server context: IsOwner returns false.
+        // Empty Owner + missing runtime: IsOwner must not hide the missing
+        // local-client-id read as a false ownership result.
         var nid = new NetworkIdentity { Owner = ClientId.None, NetworkId = 0 };
-        Assert.False(nid.IsOwner);
+        Assert.ThrowsAny<Exception>(() => nid.IsOwner);
 
-        // Owner equals (hypothetical) local id: would return true on a
-        // client. We cannot easily fake LocalClientId from a unit test
-        // because it reads the FFI, but we can at least exercise the
-        // managed branch via reflection-free path: when Owner == None
-        // and the local id is ClientId.None and we are not the server,
-        // IsOwner must return false (no false positive).
         var nid2 = new NetworkIdentity { Owner = new ClientId(99), NetworkId = 1 };
-        Assert.False(nid2.IsOwner);
+        Assert.ThrowsAny<Exception>(() => nid2.IsOwner);
     }
 
     // -----------------------------------------------------------------------
@@ -964,25 +1008,13 @@ public sealed class NetworkingIntegrationTests : IDisposable
     /// the looser invariant and document the limitation here.</para>
     /// </summary>
     [Fact]
-    public void LocalClientId_CachedAcrossCalls_OnlyOneFfiCall()
+    public void LocalClientId_NoRuntime_ThrowsInsteadOfFallback()
     {
-        // Fresh default session: no active server/client, FFI returns
-        // ClientId.None (managed-only fallback when the world pointer is
-        // missing).
+        // Fresh default session: no active server/client and no network world
+        // must fail fast instead of fabricating ClientId.None.
         SessionManager.ResetDefault(null);
 
-        ClientId first = Network.LocalClientId;
-        for (int i = 0; i < 100; i++)
-        {
-            ClientId observed = Network.LocalClientId;
-            Assert.Equal(first, observed);
-        }
-        // The very first read populates the cache (or proves the fallback
-        // returns None without throwing). Subsequent reads must observe
-        // the same value -- a smoke-level invariant that catches "cache
-        // returns wrong stale id" and "every read throws" regressions
-        // without needing to count FFI calls.
-        Assert.Equal(ClientId.None, first);
+        Assert.ThrowsAny<Exception>(() => Network.LocalClientId);
     }
 
     /// <summary>

@@ -36,6 +36,11 @@ pub extern "C" fn acacia_time_get_scale() -> f32 {
 /// Set the time scale.
 #[no_mangle]
 pub extern "C" fn acacia_time_set_scale(scale: f32) -> StatusCode {
+    if !scale.is_finite() || scale < 0.0 {
+        set_last_error("time scale must be finite and non-negative");
+        return StatusCode::InvalidArgument;
+    }
+
     match access::write_resource::<TimeResource, _>(|time| {
         time.scale = scale;
     }) {
@@ -128,5 +133,12 @@ mod tests {
         clear_world_ptr();
         let status = acacia_time_set_scale(2.0);
         assert_eq!(status, StatusCode::InternalError);
+    }
+
+    #[test]
+    fn time_set_scale_rejects_invalid_values_before_world_access() {
+        clear_world_ptr();
+        assert_eq!(acacia_time_set_scale(f32::NAN), StatusCode::InvalidArgument);
+        assert_eq!(acacia_time_set_scale(-0.1), StatusCode::InvalidArgument);
     }
 }

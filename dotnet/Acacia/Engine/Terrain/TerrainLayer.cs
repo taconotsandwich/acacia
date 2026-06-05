@@ -21,12 +21,25 @@ namespace Acacia.Engine.Terrain;
 /// </summary>
 public sealed class TerrainLayer
 {
+    private string _name = "Layer";
+    private float _roughness = 0.5f;
+    private Vector2 _tiling = new(8.0f, 8.0f);
+    private float _heightScale = 0.5f;
+
     /// <summary>
     /// Human-readable identifier shown in the editor inspector.
     /// Does not need to be unique within a terrain but should be
     /// for clarity.
     /// </summary>
-    public string Name { get; set; } = string.Empty;
+    public string Name
+    {
+        get => _name;
+        set
+        {
+            RuntimeReferenceGuards.RequireName(value, nameof(value));
+            _name = value;
+        }
+    }
 
     /// <summary>
     /// Base colour texture sampled with the layer's <see cref="Tiling"/>
@@ -42,9 +55,13 @@ public sealed class TerrainLayer
 
     /// <summary>
     /// Default roughness applied when <see cref="RoughnessMap"/> is
-    /// <c>null</c>. Clamped to <c>[0, 1]</c>.
+    /// <c>null</c>. Must be in <c>[0, 1]</c>.
     /// </summary>
-    public float Roughness { get; set; } = 0.5f;
+    public float Roughness
+    {
+        get => _roughness;
+        set => _roughness = RuntimeReferenceGuards.RequireUnitInterval(value, nameof(value));
+    }
 
     /// <summary>
     /// Optional per-texel roughness map. When present, overrides
@@ -57,14 +74,26 @@ public sealed class TerrainLayer
     /// example <c>(2.0, 2.0)</c> means one full texture cycle every
     /// 2 metres.
     /// </summary>
-    public Vector2 Tiling { get; set; } = new(8.0f, 8.0f);
+    public Vector2 Tiling
+    {
+        get => _tiling;
+        set
+        {
+            RuntimeReferenceGuards.RequirePositive(value, nameof(value));
+            _tiling = value;
+        }
+    }
 
     /// <summary>
     /// Height bias used by the height-weighted blend, in
     /// <c>[0.0, 1.0]</c>. Higher values cause this layer to win
     /// against neighbours with equal splatmap weight.
     /// </summary>
-    public float HeightScale { get; set; } = 0.5f;
+    public float HeightScale
+    {
+        get => _heightScale;
+        set => _heightScale = RuntimeReferenceGuards.RequireUnitInterval(value, nameof(value));
+    }
 
     /// <summary>
     /// Optional per-texel height map (e.g. cracks in a rock).
@@ -80,7 +109,6 @@ public sealed class TerrainLayer
     /// </summary>
     public static TerrainLayer New(string name, Vector2 tiling)
     {
-        ArgumentNullException.ThrowIfNull(name);
         return new TerrainLayer
         {
             Name = name,

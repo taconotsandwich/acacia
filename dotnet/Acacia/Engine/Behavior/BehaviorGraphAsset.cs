@@ -48,7 +48,7 @@ public sealed class BehaviorGraphAsset : AcaciaData
     public BehaviorGraphAsset(BehaviorGraphDescriptor descriptor, string? targetBrain = null)
     {
         Descriptor = descriptor ?? throw new ArgumentNullException(nameof(descriptor));
-        _targetBrain = targetBrain;
+        TargetBrain = targetBrain;
     }
 
     /// <summary>Gets or sets the graph descriptor. Setting it recomputes <see cref="RequiredLeaves"/>.</summary>
@@ -57,6 +57,8 @@ public sealed class BehaviorGraphAsset : AcaciaData
         get => _descriptor;
         set
         {
+            if (value is not null)
+                BehaviorGraphShapeValidator.Validate(value);
             _descriptor = value;
             _requiredLeaves = value is null
                 ? Array.Empty<LeafRequirement>()
@@ -68,7 +70,11 @@ public sealed class BehaviorGraphAsset : AcaciaData
     public string? TargetBrain
     {
         get => _targetBrain;
-        set => _targetBrain = value;
+        set
+        {
+            BehaviorGuards.RequireOptionalName(value, nameof(value));
+            _targetBrain = value;
+        }
     }
 
     /// <summary>
@@ -219,7 +225,7 @@ internal static class BehaviorGraphBinary
         BehaviorGraphShapeValidator.Validate(descriptor);
 
         using var stream = new MemoryStream();
-        using var writer = new BinaryWriter(stream, Encoding.UTF8, leaveOpen: true);
+        using var writer = new BinaryWriter(stream, BehaviorGuards.StrictUtf8, leaveOpen: true);
 
         writer.Write(Magic);
         writer.Write(Version);
@@ -243,7 +249,7 @@ internal static class BehaviorGraphBinary
         try
         {
             using var stream = new MemoryStream(bytes, writable: false);
-            using var reader = new BinaryReader(stream, Encoding.UTF8, leaveOpen: true);
+            using var reader = new BinaryReader(stream, BehaviorGuards.StrictUtf8, leaveOpen: true);
 
             Span<byte> magic = stackalloc byte[Magic.Length];
             var read = reader.Read(magic);
@@ -541,7 +547,7 @@ internal static class BehaviorGraphBinary
 
     private static void WriteString(BinaryWriter writer, string value)
     {
-        var bytes = Encoding.UTF8.GetBytes(value);
+        var bytes = BehaviorGuards.StrictUtf8.GetBytes(value);
         writer.Write((uint)bytes.Length);
         writer.Write(bytes);
     }
@@ -570,7 +576,7 @@ internal static class BehaviorGraphBinary
             throw new InvalidDataException("Behavior graph blob ended mid-string.");
         }
 
-        return Encoding.UTF8.GetString(bytes);
+        return BehaviorGuards.StrictUtf8.GetString(bytes);
     }
 
     private static int ReadCount(BinaryReader reader, string label)

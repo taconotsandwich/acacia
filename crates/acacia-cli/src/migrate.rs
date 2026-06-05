@@ -18,7 +18,7 @@ const LEGACY_DATA_EXTENSIONS: &[(&str, &str)] = &[
 ];
 
 const KNOWN_SETTINGS_SECTIONS: &[(&str, &str)] = &[
-    ("physics", "PhysicsSettings"),
+    ("physics", "Physics3DSettings"),
     ("physics2d", "Physics2DSettings"),
     ("layers", "LayerSettings"),
     ("input", "InputSettings"),
@@ -269,7 +269,7 @@ layer_names = "Default,Player"
         let physics =
             std::fs::read_to_string(project_dir.join("ProjectSettings/physics.acaciadata"))
                 .unwrap();
-        assert!(physics.contains("type = \"PhysicsSettings\""));
+        assert!(physics.contains("type = \"Physics3DSettings\""));
         assert!(physics.contains("gravity"));
 
         let layers =

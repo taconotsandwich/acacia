@@ -1,11 +1,15 @@
 using System.Numerics;
-using System.Text;
 
 namespace Acacia.Engine;
 
 internal sealed class AssetServerAssetState
 {
-    internal AssetServerAssetState(ulong handle) => Handle = handle;
+    internal AssetServerAssetState(ulong handle)
+    {
+        if (handle == 0)
+            throw new ArgumentException("Asset server handle must not be zero.", nameof(handle));
+        Handle = handle;
+    }
 
     internal ulong Handle { get; }
 }
@@ -36,16 +40,39 @@ internal static class AssetServerAssetInterop
 
     internal static float RequireNonNegative(float value, string message)
     {
-        if (value < 0f)
+        if (!float.IsFinite(value) || value < 0f)
             throw new InvalidOperationException(message);
         return value;
     }
 
     internal static double RequireNonNegative(double value, string message)
     {
-        if (value < 0.0)
+        if (!double.IsFinite(value) || value < 0.0)
             throw new InvalidOperationException(message);
         return value;
+    }
+
+    internal static int RequirePositive(int value, string message)
+    {
+        if (value <= 0)
+            throw new InvalidOperationException(message);
+        return value;
+    }
+
+    internal static float RequirePositive(float value, string message)
+    {
+        if (!float.IsFinite(value) || value <= 0f)
+            throw new InvalidOperationException(message);
+        return value;
+    }
+
+    internal static TEnum RequireDefined<TEnum>(int value, string message)
+        where TEnum : struct, Enum
+    {
+        var typed = (TEnum)Enum.ToObject(typeof(TEnum), value);
+        if (!Enum.IsDefined(typeof(TEnum), typed))
+            throw new InvalidOperationException(message);
+        return typed;
     }
 
     internal static unsafe string ReadUtf8(ulong handle, AssetTextReader reader, string message)
@@ -60,11 +87,11 @@ internal static class AssetServerAssetInterop
         fixed (byte* ptr = bytes)
         {
             int required = reader(handle, (IntPtr)ptr, bytes.Length);
-            if (required < 0)
+            if (required != bytes.Length)
                 throw new InvalidOperationException(message);
         }
 
-        return Encoding.UTF8.GetString(bytes);
+        return RuntimeReferenceGuards.GetUtf8String(bytes);
     }
 }
 
@@ -96,8 +123,8 @@ public sealed class BinaryAsset : Asset
             fixed (byte* ptr = bytes)
             {
                 int required = NativeMethods.acacia_binary_asset_bytes(Handle, (IntPtr)ptr, bytes.Length);
-                if (required < 0)
-                    throw new InvalidOperationException("BinaryAsset is not loaded.");
+                if (required != bytes.Length)
+                    throw new InvalidOperationException("BinaryAsset byte buffer contract was violated.");
             }
             return bytes;
         }
@@ -159,6 +186,10 @@ public sealed class MeshAsset : Asset
 
             var min = new Vector3(values[0], values[1], values[2]);
             var max = new Vector3(values[3], values[4], values[5]);
+            RuntimeReferenceGuards.RequireFinite(min, "MeshAsset.Bounds.Min");
+            RuntimeReferenceGuards.RequireFinite(max, "MeshAsset.Bounds.Max");
+            if (min.X > max.X || min.Y > max.Y || min.Z > max.Z)
+                throw new InvalidOperationException("MeshAsset bounds min must be less than or equal to max.");
             return new Bounds((min + max) * 0.5f, max - min);
         }
     }
@@ -178,12 +209,12 @@ public sealed class TextureAsset : Asset
     internal ulong Handle => _state.Handle;
 
     /// <summary>Texture width in pixels.</summary>
-    public int Width => AssetServerAssetInterop.RequireNonNegative(
+    public int Width => AssetServerAssetInterop.RequirePositive(
         NativeMethods.acacia_texture_asset_width(Handle),
         "TextureAsset is not loaded.");
 
     /// <summary>Texture height in pixels.</summary>
-    public int Height => AssetServerAssetInterop.RequireNonNegative(
+    public int Height => AssetServerAssetInterop.RequirePositive(
         NativeMethods.acacia_texture_asset_height(Handle),
         "TextureAsset is not loaded.");
 
@@ -195,12 +226,14 @@ public sealed class TextureAsset : Asset
             int value = AssetServerAssetInterop.RequireNonNegative(
                 NativeMethods.acacia_texture_asset_format(Handle),
                 "TextureAsset is not loaded.");
-            return (TextureFormat)value;
+            return AssetServerAssetInterop.RequireDefined<TextureFormat>(
+                value,
+                "TextureAsset returned an unknown texture format.");
         }
     }
 
     /// <summary>Number of mip levels stored by this texture asset.</summary>
-    public int MipCount => AssetServerAssetInterop.RequireNonNegative(
+    public int MipCount => AssetServerAssetInterop.RequirePositive(
         NativeMethods.acacia_texture_asset_mip_count(Handle),
         "TextureAsset is not loaded.");
 }
@@ -257,10 +290,14 @@ public sealed class MaterialAsset : Asset
     }
 
     /// <summary>PBR metallic value, or 0 for material types that do not expose metallic.</summary>
-    public float Metallic => NativeMethods.acacia_material_asset_metallic(Handle);
+    public float Metallic => RuntimeReferenceGuards.RequireUnitInterval(
+        NativeMethods.acacia_material_asset_metallic(Handle),
+        nameof(Metallic));
 
     /// <summary>PBR roughness value, or 0 for material types that do not expose roughness.</summary>
-    public float Roughness => NativeMethods.acacia_material_asset_roughness(Handle);
+    public float Roughness => RuntimeReferenceGuards.RequireUnitInterval(
+        NativeMethods.acacia_material_asset_roughness(Handle),
+        nameof(Roughness));
 }
 
 /// <summary>Base class for playable audio assets loaded through the AssetServer.</summary>
@@ -296,19 +333,21 @@ public sealed class AudioClipAsset : AudioAsset
         "AudioClipAsset is not loaded.");
 
     /// <summary>Number of audio channels.</summary>
-    public override int Channels => AssetServerAssetInterop.RequireNonNegative(
+    public override int Channels => AssetServerAssetInterop.RequirePositive(
         NativeMethods.acacia_audio_clip_channels(Handle),
         "AudioClipAsset is not loaded.");
 
     /// <summary>Sample rate in Hz.</summary>
-    public override int SampleRate => AssetServerAssetInterop.RequireNonNegative(
+    public override int SampleRate => AssetServerAssetInterop.RequirePositive(
         NativeMethods.acacia_audio_clip_sample_rate(Handle),
         "AudioClipAsset is not loaded.");
 
     /// <summary>Whether the clip is buffered in memory or represented as streaming source metadata.</summary>
-    public override AudioClipLoadType LoadType => (AudioClipLoadType)AssetServerAssetInterop.RequireNonNegative(
-        NativeMethods.acacia_audio_clip_load_type(Handle),
-        "AudioClipAsset is not loaded.");
+    public override AudioClipLoadType LoadType => AssetServerAssetInterop.RequireDefined<AudioClipLoadType>(
+        AssetServerAssetInterop.RequireNonNegative(
+            NativeMethods.acacia_audio_clip_load_type(Handle),
+            "AudioClipAsset is not loaded."),
+        "AudioClipAsset returned an unknown load type.");
 }
 
 /// <summary>3D skeletal animation clip metadata loaded through the AssetServer.</summary>
@@ -330,7 +369,7 @@ public sealed class AnimationClip3D : Asset
         "AnimationClip3D is not loaded.");
 
     /// <summary>Animation sample rate in Hz.</summary>
-    public float SampleRate => AssetServerAssetInterop.RequireNonNegative(
+    public float SampleRate => AssetServerAssetInterop.RequirePositive(
         NativeMethods.acacia_animation_clip_sample_rate(Handle),
         "AnimationClip3D is not loaded.");
 

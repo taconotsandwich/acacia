@@ -98,16 +98,25 @@ public sealed class TerrainData
             throw new ArgumentException("height_range must be finite");
         if (minHeight >= maxHeight)
             throw new ArgumentException("height_range min must be strictly less than max");
+        if (minHeight == float.MinValue)
+            throw new ArgumentException("height_range min must not equal the terrain missing-height sentinel");
         if (heightmapResolution <= 0)
             throw new ArgumentException("heightmap_resolution must be positive");
         if (!IsPowerOfTwoPlusOne(heightmapResolution))
             throw new ArgumentException("heightmap_resolution must be a power of two plus one");
         if (splatmapResolution <= 0)
             throw new ArgumentException("splatmap_resolution must be positive");
+        EnumGuards.ThrowIfUndefined(heightmapFormat, nameof(heightmapFormat));
         layers ??= Array.Empty<TerrainLayer>();
         if (layers.Length > MaxLayers)
             throw new ArgumentException(
                 $"terrain has {layers.Length} layers, exceeds maximum of {MaxLayers}");
+        foreach (TerrainLayer? layer in layers)
+        {
+            if (layer is null)
+                throw new ArgumentException("terrain layers must not contain null entries", nameof(layers));
+            ValidateLayer(layer);
+        }
         return new TerrainData
         {
             GridWidth = gridWidth,
@@ -120,6 +129,43 @@ public sealed class TerrainData
             HeightmapFormat = heightmapFormat,
             Layers = layers.ToArray(),
         };
+    }
+
+    internal void Validate()
+    {
+        if (GridWidth <= 0 || GridHeight <= 0)
+            throw new ArgumentException("TerrainData grid dimensions must be positive.");
+        if (!float.IsFinite(TileWorldSize) || TileWorldSize <= 0.0f)
+            throw new ArgumentException("TerrainData TileWorldSize must be a positive finite number.");
+        if (!float.IsFinite(MinHeight) || !float.IsFinite(MaxHeight))
+            throw new ArgumentException("TerrainData height range must be finite.");
+        if (MinHeight >= MaxHeight)
+            throw new ArgumentException("TerrainData MinHeight must be strictly less than MaxHeight.");
+        if (MinHeight == float.MinValue)
+            throw new ArgumentException("TerrainData MinHeight must not equal the terrain missing-height sentinel.");
+        if (HeightmapResolution <= 0 || !IsPowerOfTwoPlusOne(HeightmapResolution))
+            throw new ArgumentException("TerrainData HeightmapResolution must be a power of two plus one.");
+        if (SplatmapResolution <= 0)
+            throw new ArgumentException("TerrainData SplatmapResolution must be positive.");
+        EnumGuards.ThrowIfUndefined(HeightmapFormat, nameof(HeightmapFormat));
+        if (Layers is null)
+            throw new ArgumentException("TerrainData Layers must not be null.", nameof(Layers));
+        if (Layers.Length > MaxLayers)
+            throw new ArgumentException($"TerrainData Layers exceeds maximum of {MaxLayers}.", nameof(Layers));
+        foreach (TerrainLayer? layer in Layers)
+        {
+            if (layer is null)
+                throw new ArgumentException("TerrainData Layers must not contain null entries.", nameof(Layers));
+            ValidateLayer(layer);
+        }
+    }
+
+    internal static void ValidateLayer(TerrainLayer layer)
+    {
+        RuntimeReferenceGuards.RequireName(layer.Name, nameof(layer.Name));
+        RuntimeReferenceGuards.RequireUnitInterval(layer.Roughness, nameof(layer.Roughness));
+        RuntimeReferenceGuards.RequirePositive(layer.Tiling, nameof(layer.Tiling));
+        RuntimeReferenceGuards.RequireUnitInterval(layer.HeightScale, nameof(layer.HeightScale));
     }
 
     private static bool IsPowerOfTwoPlusOne(int resolution)

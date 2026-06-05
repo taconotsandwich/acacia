@@ -2,6 +2,8 @@ using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
+using Acacia.Engine;
+
 namespace Acacia.Engine.Collections;
 
 /// <summary>
@@ -17,9 +19,14 @@ public readonly struct Aabb : IEquatable<Aabb>
     /// <summary>The maximum corner of the box.</summary>
     public Vector3 Max { get; }
 
-    /// <summary>Construct an AABB from min and max corners. Caller is responsible for ensuring <c>min &lt;= max</c>.</summary>
+    /// <summary>Construct an AABB from min and max corners.</summary>
     public Aabb(Vector3 min, Vector3 max)
     {
+        RuntimeReferenceGuards.RequireFinite(min, nameof(min));
+        RuntimeReferenceGuards.RequireFinite(max, nameof(max));
+        if (min.X > max.X || min.Y > max.Y || min.Z > max.Z)
+            throw new ArgumentException($"{nameof(min)} must be less than or equal to {nameof(max)} componentwise.", nameof(min));
+
         Min = min;
         Max = max;
     }
@@ -29,7 +36,14 @@ public readonly struct Aabb : IEquatable<Aabb>
 
     /// <summary>Construct an AABB centered at <paramref name="center"/> with the given symmetric half-extents.</summary>
     public static Aabb FromCenterHalfExtents(Vector3 center, Vector3 halfExtents)
-        => new(center - halfExtents, center + halfExtents);
+    {
+        RuntimeReferenceGuards.RequireFinite(center, nameof(center));
+        RuntimeReferenceGuards.RequireFinite(halfExtents, nameof(halfExtents));
+        RuntimeReferenceGuards.RequireNonNegative(halfExtents.X, nameof(halfExtents));
+        RuntimeReferenceGuards.RequireNonNegative(halfExtents.Y, nameof(halfExtents));
+        RuntimeReferenceGuards.RequireNonNegative(halfExtents.Z, nameof(halfExtents));
+        return new(center - halfExtents, center + halfExtents);
+    }
 
     /// <summary>The geometric center of the box.</summary>
     public Vector3 Center => (Min + Max) * 0.5f;
@@ -42,8 +56,11 @@ public readonly struct Aabb : IEquatable<Aabb>
 
     /// <summary>Whether <paramref name="point"/> lies inside the box (inclusive of faces).</summary>
     public bool Contains(Vector3 point)
-        => point.X >= Min.X && point.Y >= Min.Y && point.Z >= Min.Z
-        && point.X <= Max.X && point.Y <= Max.Y && point.Z <= Max.Z;
+    {
+        RuntimeReferenceGuards.RequireFinite(point, nameof(point));
+        return point.X >= Min.X && point.Y >= Min.Y && point.Z >= Min.Z
+            && point.X <= Max.X && point.Y <= Max.Y && point.Z <= Max.Z;
+    }
 
     /// <summary>Whether this box overlaps <paramref name="other"/> (inclusive of touching faces).</summary>
     public bool Intersects(Aabb other)

@@ -191,29 +191,19 @@ value = "HandJoint"
     {
         const string userCode = """
             using System.Collections.Generic;
-
-            namespace Acacia.Engine
-            {
-                public abstract class AcaciaScript { }
-                [System.AttributeUsage(System.AttributeTargets.Struct | System.AttributeTargets.Class)]
-                public class NetMessageAttribute : System.Attribute { }
-                [System.AttributeUsage(System.AttributeTargets.Class)]
-                public class ServerOnlyAttribute : System.Attribute { }
-                [System.AttributeUsage(System.AttributeTargets.Field)]
-                public class ReplicatedAttribute : System.Attribute { public ReplicatedAttribute(bool predict = false) {} }
-            }
+            using Acacia.Engine;
 
             namespace MyGame.Combat
             {
-                [Acacia.Engine.NetMessage]
-                public struct RequestFire
+                [NetMessage(Channel = ChannelKind.Unreliable)]
+                public struct RequestFire : INetMessage
                 {
                     public uint Sequence;
                     public float Damage;
                 }
 
-                [Acacia.Engine.NetMessage]
-                public struct ChatMessage
+                [NetMessage]
+                public struct ChatMessage : INetMessage
                 {
                     public string Text;
                     public List<int> Mentions;
@@ -222,13 +212,13 @@ value = "HandJoint"
 
             namespace MyGame.Player
             {
-                public class PlayerState : Acacia.Engine.AcaciaScript
+                public class PlayerState : AcaciaScript
                 {
-                    [Acacia.Engine.Replicated] public float Health;
+                    [Replicated] public float Health;
                 }
 
-                [Acacia.Engine.ServerOnly]
-                public class EnemyAI : Acacia.Engine.AcaciaScript { }
+                [ServerOnly]
+                public class EnemyAI : AcaciaScript { }
             }
             """;
 
@@ -238,12 +228,13 @@ value = "HandJoint"
             "NetworkingGeneratorTest",
             new[] { tree },
             references,
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, allowUnsafe: true));
 
         GeneratorDriver driver = CSharpGeneratorDriver.Create(new NetworkingGenerator());
         driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out Compilation outputCompilation, out var diagnostics);
 
         Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(outputCompilation.GetDiagnostics(), d => d.Severity == DiagnosticSeverity.Error);
 
         GeneratorRunResult result = Assert.Single(driver.GetRunResult().Results);
         GeneratedSourceResult generated = Assert.Single(result.GeneratedSources);
@@ -256,10 +247,13 @@ value = "HandJoint"
 
         Assert.Contains($"public const ulong MessageTypeId = 0x{requestFireHash:X16}UL;", source);
         Assert.Contains($"public const ulong MessageTypeId = 0x{chatMessageHash:X16}UL;", source);
+        Assert.Contains($"new MessageEntry(0x{requestFireHash:X16}UL, \"MyGame.Combat::RequestFire\", \"MyGame.Combat.RequestFire\", 2, 0),", source);
+        Assert.Contains("(global::Acacia.Engine.ChannelKind)2,", source);
         Assert.Contains("internal static class RequestFire_Net", source);
         Assert.Contains("internal static class ChatMessage_Net", source);
         Assert.Contains("public static byte[] Encode(in global::MyGame.Combat.RequestFire message)", source);
         Assert.Contains("public static global::MyGame.Combat.RequestFire Decode(ReadOnlySpan<byte> bytes)", source);
+        Assert.Contains("if (!r.IsExhausted)", source);
         // String encoding uses bincode-compatible WriteString (u64-LE length + UTF-8 bytes).
         Assert.Contains("w.WriteString(message.Text);", source);
         // List<int> encoding uses bincode-compatible u64-LE length prefix.
@@ -273,6 +267,56 @@ value = "HandJoint"
         // The module initializer wires registration at assembly load.
         Assert.Contains("[ModuleInitializer]", source);
         Assert.Contains("NetworkRegistration.RegisterAll()", source);
+    }
+
+    [Fact]
+    public void NetworkingGenerator_RejectsClassNetMessages()
+    {
+        const string userCode = """
+            using Acacia.Engine;
+
+            namespace MyGame.Combat
+            {
+                [NetMessage]
+                public class BadMessage : INetMessage
+                {
+                    public uint Sequence;
+                }
+            }
+            """;
+
+        GeneratorRunResult result = RunNetworkingGenerator(
+            userCode,
+            out Compilation outputCompilation,
+            out var diagnostics);
+
+        Assert.Contains(diagnostics.Concat(outputCompilation.GetDiagnostics()), d => d.Id == "ACACIA105");
+        Assert.Empty(result.GeneratedSources);
+    }
+
+    [Fact]
+    public void NetworkingGenerator_RejectsNetMessagesWithoutMarkerInterface()
+    {
+        const string userCode = """
+            using Acacia.Engine;
+
+            namespace MyGame.Combat
+            {
+                [NetMessage]
+                public struct MissingMarker
+                {
+                    public uint Sequence;
+                }
+            }
+            """;
+
+        GeneratorRunResult result = RunNetworkingGenerator(
+            userCode,
+            out Compilation outputCompilation,
+            out var diagnostics);
+
+        Assert.Contains(diagnostics.Concat(outputCompilation.GetDiagnostics()), d => d.Id == "ACACIA106");
+        Assert.Empty(result.GeneratedSources);
     }
 
     [Fact]
@@ -327,6 +371,189 @@ value = "HandJoint"
         Assert.Contains(
             "ScriptBridge.InstallPluginResolver(typeof(GeneratedRuntimeBootstrap).Assembly);",
             source);
+    }
+
+    [Fact]
+    public void BehaviourRegistrationGenerator_RequireComponent_UsesNativeDescriptorKeysForRenamedWrappers()
+    {
+        const string userCode = """
+            using Acacia.Engine;
+
+            namespace MyGame
+            {
+                [RequireComponent(typeof(ParticleSystem3D))]
+                [RequireComponent(typeof(NavMeshAgent3D))]
+                [RequireComponent(typeof(NavMeshSurface3D))]
+                [RequireComponent(typeof(NavMeshObstacle3D))]
+                [RequireComponent(typeof(BoxCollider3D))]
+                [RequireComponent(typeof(CircleCollider2D))]
+                [RequireComponent(typeof(SkinnedMeshRenderer3D))]
+                [RequireComponent(typeof(Decal3D))]
+                [RequireComponent(typeof(ParticleSystem2D))]
+                [RequireComponent(typeof(ParticleSystemRenderer3D))]
+                public sealed partial class RequiresNativeWrappers : AcaciaScript
+                {
+                }
+            }
+            """;
+
+        SyntaxTree tree = CSharpSyntaxTree.ParseText(userCode);
+        MetadataReference[] references = PlatformReferences();
+        CSharpCompilation compilation = CSharpCompilation.Create(
+            "BehaviourRegistrationGeneratorRequireComponentTest",
+            new[] { tree },
+            references,
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+
+        GeneratorDriver driver = CSharpGeneratorDriver.Create(
+            new[] { new BehaviourRegistrationGenerator().AsSourceGenerator() });
+        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out Compilation outputCompilation, out var diagnostics);
+
+        Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(outputCompilation.GetDiagnostics(), d => d.Severity == DiagnosticSeverity.Error);
+
+        GeneratorRunResult result = Assert.Single(driver.GetRunResult().Results);
+        string source = string.Join(
+            "\n",
+            result.GeneratedSources.Select(generated => generated.SourceText.ToString()));
+
+        Assert.Contains("acacia.vfx.ParticleEmitter", source);
+        Assert.Contains("acacia.navigation.NavMeshAgent", source);
+        Assert.Contains("acacia.navigation.NavMeshSurface", source);
+        Assert.Contains("acacia.navigation.NavMeshObstacle", source);
+        Assert.Contains("acacia.physics.Collider3D", source);
+        Assert.Contains("acacia.physics2d.Collider2D", source);
+        Assert.Contains("acacia.render.SkinnedMeshRenderer3D", source);
+        Assert.Contains("acacia.render.Decal3D", source);
+        Assert.Contains("acacia.vfx.ParticleEmitter2D", source);
+        Assert.DoesNotContain("acacia.render.ParticleSystem3D", source);
+        Assert.DoesNotContain("acacia.component.ParticleSystemRenderer3D", source);
+        Assert.DoesNotContain("acacia.component.NavMeshAgent3D", source);
+        Assert.DoesNotContain("acacia.component.NavMeshSurface3D", source);
+        Assert.DoesNotContain("acacia.component.NavMeshObstacle3D", source);
+        Assert.DoesNotContain("acacia.component.BoxCollider3D", source);
+        Assert.DoesNotContain("acacia.component.CircleCollider2D", source);
+        Assert.DoesNotContain("acacia.component.SkinnedMeshRenderer3D", source);
+        Assert.DoesNotContain("acacia.component.Decal3D", source);
+        Assert.DoesNotContain("acacia.component.ParticleSystem2D", source);
+    }
+
+    [Fact]
+    public void RequireComponent_CustomNamesMatchingInternalDescriptors_AreNotSpecialMapped()
+    {
+        const string userCode = """
+            using Acacia.Engine;
+
+            namespace MyGame
+            {
+                public sealed class LocalTransform3D : Component {}
+                public sealed class LocalTransform2D : Component {}
+                public sealed class GlobalTransform3D : Component {}
+                public sealed class Layers : Component {}
+                public sealed class Parent : Component {}
+                public sealed class Children : Component {}
+                public sealed class Name : Component {}
+                public sealed class GameTag : Component {}
+                public sealed class Disabled : Component {}
+                public sealed class DisabledByParent : Component {}
+                public sealed class ParticleEmitter : Component {}
+                public sealed class ParticleEmitter2D : Component {}
+                public sealed class SpriteRenderer : Component {}
+                public sealed class Tilemap : Component {}
+                public sealed class ColliderProps : Component {}
+                public sealed class ColliderProps2D : Component {}
+                public sealed class NavMeshAgent : Component {}
+                public sealed class NavMeshSurface : Component {}
+                public sealed class NavMeshObstacle : Component {}
+
+                [RequireComponent(typeof(LocalTransform3D))]
+                [RequireComponent(typeof(LocalTransform2D))]
+                [RequireComponent(typeof(GlobalTransform3D))]
+                [RequireComponent(typeof(Layers))]
+                [RequireComponent(typeof(Parent))]
+                [RequireComponent(typeof(Children))]
+                [RequireComponent(typeof(Name))]
+                [RequireComponent(typeof(GameTag))]
+                [RequireComponent(typeof(Disabled))]
+                [RequireComponent(typeof(DisabledByParent))]
+                [RequireComponent(typeof(ParticleEmitter))]
+                [RequireComponent(typeof(ParticleEmitter2D))]
+                [RequireComponent(typeof(SpriteRenderer))]
+                [RequireComponent(typeof(Tilemap))]
+                [RequireComponent(typeof(ColliderProps))]
+                [RequireComponent(typeof(ColliderProps2D))]
+                [RequireComponent(typeof(NavMeshAgent))]
+                [RequireComponent(typeof(NavMeshSurface))]
+                [RequireComponent(typeof(NavMeshObstacle))]
+                public sealed partial class RequiresCustomNames : AcaciaScript
+                {
+                }
+            }
+            """;
+
+        SyntaxTree tree = CSharpSyntaxTree.ParseText(userCode);
+        MetadataReference[] references = PlatformReferences();
+        CSharpCompilation compilation = CSharpCompilation.Create(
+            "BehaviourRegistrationGeneratorRequireComponentCustomNamesTest",
+            new[] { tree },
+            references,
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+
+        GeneratorDriver driver = CSharpGeneratorDriver.Create(
+            new[] { new BehaviourRegistrationGenerator().AsSourceGenerator() });
+        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out Compilation outputCompilation, out var diagnostics);
+
+        Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(outputCompilation.GetDiagnostics(), d => d.Severity == DiagnosticSeverity.Error);
+
+        GeneratorRunResult result = Assert.Single(driver.GetRunResult().Results);
+        string source = string.Join(
+            "\n",
+            result.GeneratedSources.Select(generated => generated.SourceText.ToString()));
+
+        string[] customNames =
+        {
+            "LocalTransform3D",
+            "LocalTransform2D",
+            "GlobalTransform3D",
+            "Layers",
+            "Parent",
+            "Children",
+            "Name",
+            "GameTag",
+            "Disabled",
+            "DisabledByParent",
+            "ParticleEmitter",
+            "ParticleEmitter2D",
+            "SpriteRenderer",
+            "Tilemap",
+            "ColliderProps",
+            "ColliderProps2D",
+            "NavMeshAgent",
+            "NavMeshSurface",
+            "NavMeshObstacle",
+        };
+
+        foreach (string name in customNames)
+            Assert.Contains($"acacia.component.{name}", source);
+
+        string[] removedMappings =
+        {
+            "acacia.core.GlobalTransform3D",
+            "acacia.core.Layers",
+            "acacia.core.Parent",
+            "acacia.core.Children",
+            "acacia.core.Name",
+            "acacia.core.GameTag",
+            "acacia.core.Disabled",
+            "acacia.core.DisabledByParent",
+            "acacia.tilemap.Tilemap",
+            "acacia.physics.ColliderProps",
+            "acacia.physics2d.ColliderProps2D",
+        };
+
+        foreach (string mapping in removedMappings)
+            Assert.DoesNotContain(mapping, source);
     }
 
     [Fact]
@@ -512,6 +739,25 @@ value = "HandJoint"
         Assert.True(r.IsExhausted);
     }
 
+    [Fact]
+    public void Bincode_RejectsInvalidWriterInputs()
+    {
+        Assert.Throws<ArgumentNullException>(WriteNullString);
+        Assert.Throws<ArgumentOutOfRangeException>(WriteNegativeSequenceLength);
+
+        static void WriteNullString()
+        {
+            BincodeWriter w = new BincodeWriter(0);
+            w.WriteString(null!);
+        }
+
+        static void WriteNegativeSequenceLength()
+        {
+            BincodeWriter w = new BincodeWriter(0);
+            w.WriteSeqLen(-1);
+        }
+    }
+
     private sealed class TestAnalyzerConfigOptionsProvider : AnalyzerConfigOptionsProvider
     {
         public TestAnalyzerConfigOptionsProvider(Dictionary<string, string> globalOptions)
@@ -568,6 +814,24 @@ value = "HandJoint"
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
 
         GeneratorDriver driver = CSharpGeneratorDriver.Create(new PersistenceGenerator());
+        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out outputCompilation, out diagnostics);
+        return Assert.Single(driver.GetRunResult().Results);
+    }
+
+    private static GeneratorRunResult RunNetworkingGenerator(
+        string userCode,
+        out Compilation outputCompilation,
+        out ImmutableArray<Diagnostic> diagnostics)
+    {
+        SyntaxTree tree = CSharpSyntaxTree.ParseText(userCode);
+        MetadataReference[] references = PlatformReferences();
+        CSharpCompilation compilation = CSharpCompilation.Create(
+            "NetworkingGeneratorDiagnosticTest",
+            new[] { tree },
+            references,
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, allowUnsafe: true));
+
+        GeneratorDriver driver = CSharpGeneratorDriver.Create(new NetworkingGenerator());
         driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out outputCompilation, out diagnostics);
         return Assert.Single(driver.GetRunResult().Results);
     }

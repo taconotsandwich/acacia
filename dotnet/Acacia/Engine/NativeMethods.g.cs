@@ -1432,6 +1432,14 @@ internal static partial class NativeMethods
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_light_set(Entity entity, IntPtr data);
 
+    /// <summary>Read whether the LineRenderer3D emits draw commands.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_line_renderer3d_get_enabled(Entity entity, IntPtr @out);
+
+    /// <summary>Set whether the LineRenderer3D emits draw commands.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_line_renderer3d_set_enabled(Entity entity, byte value);
+
     /// <summary>Set the number of points in the LineRenderer3D component.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_line_renderer3d_set_point_count(Entity entity, int count);
@@ -1990,7 +1998,7 @@ internal static partial class NativeMethods
 
     /// <summary>Read which navigation debug visualization layers are currently active.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern uint acacia_nav_debug_get_flags();
+    internal static extern StatusCode acacia_nav_debug_get_flags(IntPtr out_flags);
 
     /// <summary>Set the alpha multiplier applied to the polygon fill in the navigation overlay.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
@@ -1998,7 +2006,7 @@ internal static partial class NativeMethods
 
     /// <summary>Read the alpha multiplier applied to the polygon fill in the navigation overlay.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern float acacia_nav_debug_get_overlay_alpha();
+    internal static extern StatusCode acacia_nav_debug_get_overlay_alpha(IntPtr out_alpha);
 
     /// <summary>Copy the loaded navmesh agent type ids into the caller buffer. Returns the number of ids written, or the required count when capacity is too small (negative).</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
@@ -2179,6 +2187,46 @@ internal static partial class NativeMethods
     /// <summary>Read the live particle count from a ParticleEmitter.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_particle_emitter_get_particle_count(Entity entity, IntPtr out_count);
+
+    /// <summary>Read the ParticleEmitter2D component from an entity.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_particle_emitter_2d_get(Entity entity, IntPtr @out);
+
+    /// <summary>Write the ParticleEmitter2D component on an entity.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_particle_emitter_2d_set(Entity entity, IntPtr data);
+
+    /// <summary>Transition a ParticleEmitter2D to the playing state.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_particle_emitter_2d_play(Entity entity);
+
+    /// <summary>Pause a ParticleEmitter2D, retaining its live particles.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_particle_emitter_2d_pause(Entity entity);
+
+    /// <summary>Stop a ParticleEmitter2D and clear all live particles.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_particle_emitter_2d_stop(Entity entity);
+
+    /// <summary>Clear particles, reset playback time, and start a ParticleEmitter2D playing again.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_particle_emitter_2d_restart(Entity entity);
+
+    /// <summary>Queue particles to spawn from a ParticleEmitter2D on the next simulate step.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_particle_emitter_2d_emit(Entity entity, uint count);
+
+    /// <summary>Clear all live particles from a ParticleEmitter2D.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_particle_emitter_2d_clear(Entity entity);
+
+    /// <summary>Read whether a ParticleEmitter2D is currently playing.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_particle_emitter_2d_is_playing(Entity entity, IntPtr out_playing);
+
+    /// <summary>Read the live particle count from a ParticleEmitter2D.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_particle_emitter_2d_get_particle_count(Entity entity, IntPtr out_count);
 
     /// <summary>Load persisted options for a generated options type.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
@@ -2611,6 +2659,14 @@ internal static partial class NativeMethods
     /// <summary>Set the time scale.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_time_set_scale(float scale);
+
+    /// <summary>Read whether the TrailRenderer3D updates and emits draw data.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_trail_renderer3d_get_enabled(Entity entity, IntPtr @out);
+
+    /// <summary>Set whether the TrailRenderer3D updates and emits draw data.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_trail_renderer3d_set_enabled(Entity entity, byte value);
 
     /// <summary>Set the TrailRenderer3D lifetime in seconds.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]

@@ -5,7 +5,7 @@ namespace Acacia.Engine;
 
 /// <summary>
 /// Snapshot of the off-mesh link an agent is currently traversing. Returned
-/// from <see cref="NavMeshAgent.CurrentOffMeshLink"/>.
+/// from <see cref="NavMeshAgent3D.CurrentOffMeshLink"/>.
 /// </summary>
 public readonly struct OffMeshLinkData
 {
@@ -23,6 +23,9 @@ public readonly struct OffMeshLinkData
 
     internal OffMeshLinkData(Vector3 start, Vector3 end, string tag, bool bidirectional)
     {
+        NavigationGuards.RequireFinite(start, nameof(start));
+        NavigationGuards.RequireFinite(end, nameof(end));
+        ArgumentNullException.ThrowIfNull(tag);
         StartPosition = start;
         EndPosition = end;
         Tag = tag;

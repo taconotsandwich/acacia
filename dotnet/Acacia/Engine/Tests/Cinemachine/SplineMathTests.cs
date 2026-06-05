@@ -32,10 +32,9 @@ public class SplineMathTests
     }
 
     [Fact]
-    public void EvaluatePath_Empty_ReturnsZero()
+    public void EvaluatePath_Empty_Throws()
     {
-        var r = SplineMath.EvaluatePath(new List<Vector3>(), 0.5f);
-        Assert.Equal(Vector3.Zero, r);
+        Assert.Throws<ArgumentException>(() => SplineMath.EvaluatePath(new List<Vector3>(), 0.5f));
     }
 
     [Fact]
@@ -62,7 +61,7 @@ public class SplineMathTests
     }
 
     [Fact]
-    public void EvaluatePath_ClampsOutOfRangeParameter()
+    public void EvaluatePath_RejectsOutOfRangeParameter()
     {
         var pts = new[]
         {
@@ -71,8 +70,8 @@ public class SplineMathTests
             new Vector3(2f, 0f, 0f),
         };
 
-        AssertVecClose(pts[0], SplineMath.EvaluatePath(pts, -1f));
-        AssertVecClose(pts[^1], SplineMath.EvaluatePath(pts, 2f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => SplineMath.EvaluatePath(pts, -1f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => SplineMath.EvaluatePath(pts, 2f));
     }
 
     [Fact]

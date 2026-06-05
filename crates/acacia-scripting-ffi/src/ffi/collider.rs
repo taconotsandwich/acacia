@@ -84,13 +84,39 @@ fn combine_mode_to_u8(mode: CombineMode) -> u8 {
     }
 }
 
-fn u8_to_combine_mode(v: u8) -> CombineMode {
+fn invalid_collider<T>(message: &str) -> Result<T, StatusCode> {
+    set_last_error(message);
+    Err(StatusCode::InvalidArgument)
+}
+
+fn require_finite(value: f32, name: &str) -> Result<f32, StatusCode> {
+    if !value.is_finite() {
+        return invalid_collider(&format!("{name} must be finite"));
+    }
+    Ok(value)
+}
+
+fn require_non_negative(value: f32, name: &str) -> Result<f32, StatusCode> {
+    if !value.is_finite() || value < 0.0 {
+        return invalid_collider(&format!("{name} must be finite and non-negative"));
+    }
+    Ok(value)
+}
+
+fn require_positive(value: f32, name: &str) -> Result<f32, StatusCode> {
+    if !value.is_finite() || value <= 0.0 {
+        return invalid_collider(&format!("{name} must be finite and greater than zero"));
+    }
+    Ok(value)
+}
+
+fn u8_to_combine_mode(v: u8) -> Result<CombineMode, StatusCode> {
     match v {
-        0 => CombineMode::Average,
-        1 => CombineMode::Minimum,
-        2 => CombineMode::Maximum,
-        3 => CombineMode::Multiply,
-        _ => CombineMode::Average,
+        0 => Ok(CombineMode::Average),
+        1 => Ok(CombineMode::Minimum),
+        2 => Ok(CombineMode::Maximum),
+        3 => Ok(CombineMode::Multiply),
+        _ => invalid_collider("invalid collider material combine mode"),
     }
 }
 
@@ -113,21 +139,23 @@ impl From<ColliderProps> for FfiColliderProps {
     }
 }
 
-impl From<FfiColliderProps> for ColliderProps {
-    fn from(ffi: FfiColliderProps) -> Self {
-        ColliderProps {
-            offset: glam::Vec3::new(ffi.offset.x, ffi.offset.y, ffi.offset.z),
-            is_trigger: ffi.is_trigger != 0,
-            material: PhysicsMaterial {
-                friction: ffi.friction,
-                restitution: ffi.restitution,
-                friction_combine: u8_to_combine_mode(ffi.friction_combine),
-                restitution_combine: u8_to_combine_mode(ffi.restitution_combine),
-            },
-            density: ffi.density,
-            contact_skin: ffi.contact_skin,
-        }
-    }
+fn collider_props_from_ffi(ffi: FfiColliderProps) -> Result<ColliderProps, StatusCode> {
+    Ok(ColliderProps {
+        offset: glam::Vec3::new(
+            require_finite(ffi.offset.x, "collider offset x")?,
+            require_finite(ffi.offset.y, "collider offset y")?,
+            require_finite(ffi.offset.z, "collider offset z")?,
+        ),
+        is_trigger: ffi.is_trigger != 0,
+        material: PhysicsMaterial {
+            friction: require_non_negative(ffi.friction, "collider friction")?,
+            restitution: require_non_negative(ffi.restitution, "collider restitution")?,
+            friction_combine: u8_to_combine_mode(ffi.friction_combine)?,
+            restitution_combine: u8_to_combine_mode(ffi.restitution_combine)?,
+        },
+        density: require_positive(ffi.density, "collider density")?,
+        contact_skin: require_non_negative(ffi.contact_skin, "collider contact skin")?,
+    })
 }
 
 fn pending_collider_kind(entity: acacia_core::Entity) -> Option<u8> {
@@ -199,6 +227,10 @@ pub unsafe extern "C" fn acacia_collider_props_set(
     }
 
     let ffi_props = unsafe { *data };
+    let props = match collider_props_from_ffi(ffi_props) {
+        Ok(props) => props,
+        Err(status) => return status,
+    };
     if script_commands::is_deferred() {
         return match with_world(|world| {
             let e = acacia_core::Entity::from(entity);
@@ -209,8 +241,7 @@ pub unsafe extern "C" fn acacia_collider_props_set(
             script_commands::overlay_record_value(e, COLLIDER_PROPS_KEY, ffi_props);
             script_commands::push_world_command(move |world| {
                 if world.is_alive(e) {
-                    let props: ColliderProps = ffi_props.into();
-                    world.add_component(e, props);
+                    world.add_component(e, props.clone());
                 }
             });
             StatusCode::Ok
@@ -229,7 +260,6 @@ pub unsafe extern "C" fn acacia_collider_props_set(
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        let props: ColliderProps = ffi_props.into();
         world.add_component(e, props);
         StatusCode::Ok
     }) {
@@ -1166,6 +1196,46 @@ mod tests {
         assert_eq!(out.contact_skin, 0.01);
 
         clear_world_ptr();
+    }
+
+    #[test]
+    fn collider_props_reject_invalid_ffi_values() {
+        clear_world_ptr();
+        let entity = FfiEntity(1);
+        let mut props = FfiColliderProps {
+            offset: FfiVec3 {
+                x: 0.0,
+                y: 0.0,
+                z: 0.0,
+            },
+            friction: 0.3,
+            restitution: 0.8,
+            density: 5.0,
+            contact_skin: 0.01,
+            is_trigger: 0,
+            friction_combine: 0,
+            restitution_combine: 0,
+        };
+
+        props.friction_combine = 255;
+        assert_eq!(
+            unsafe { acacia_collider_props_set(entity, &props as *const FfiColliderProps) },
+            StatusCode::InvalidArgument
+        );
+
+        props.friction_combine = 0;
+        props.restitution_combine = 255;
+        assert_eq!(
+            unsafe { acacia_collider_props_set(entity, &props as *const FfiColliderProps) },
+            StatusCode::InvalidArgument
+        );
+
+        props.restitution_combine = 0;
+        props.density = 0.0;
+        assert_eq!(
+            unsafe { acacia_collider_props_set(entity, &props as *const FfiColliderProps) },
+            StatusCode::InvalidArgument
+        );
     }
 
     #[test]

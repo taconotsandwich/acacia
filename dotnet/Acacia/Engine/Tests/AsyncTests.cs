@@ -52,6 +52,15 @@ public class AsyncTests
     }
 
     [Fact]
+    public void Seconds_Rejects_Invalid_Durations()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => global::Acacia.Engine.Acacia.Seconds(-0.01f));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => global::Acacia.Engine.Acacia.Seconds(float.NaN));
+    }
+
+    [Fact]
     public void Until_Resumes_When_Predicate_True()
     {
         bool condition = false;
@@ -89,6 +98,15 @@ public class AsyncTests
         running = false;
         ContinuationScheduler.Tick();
         Assert.True(resumed);
+    }
+
+    [Fact]
+    public void Predicate_Awaitables_Reject_Null_Predicates()
+    {
+        Assert.Throws<ArgumentNullException>(
+            () => global::Acacia.Engine.Acacia.Until(null!));
+        Assert.Throws<ArgumentNullException>(
+            () => global::Acacia.Engine.Acacia.While(null!));
     }
 
     [Fact]
@@ -171,6 +189,15 @@ public class AsyncTests
         ContinuationScheduler.Clear();
         ContinuationScheduler.Tick();
         Assert.False(invoked);
+    }
+
+    [Fact]
+    public void Runtime_Timing_State_Rejects_Invalid_Internal_Values()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => Time.DeltaTime = float.NaN);
+        Assert.Throws<ArgumentOutOfRangeException>(() => Time.DeltaTime = -0.01f);
+        Assert.Throws<ArgumentOutOfRangeException>(() => Time.FixedDeltaTime = 0f);
+        Assert.Throws<ArgumentOutOfRangeException>(() => Acacia.CurrentPhase = (Phase)255);
     }
 
     [Fact]

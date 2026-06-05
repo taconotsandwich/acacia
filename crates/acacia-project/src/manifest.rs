@@ -146,6 +146,7 @@ pub struct NativePluginDep {
 }
 
 #[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct RawPackageDep {
     pub git: Option<String>,
     pub tag: Option<String>,
@@ -709,6 +710,38 @@ version = "0.1.0"
 "#;
         let manifest = ProjectManifest::from_toml(toml).unwrap();
         assert!(manifest.native_plugins.is_empty());
+    }
+
+    #[test]
+    fn package_dependency_fields_parse() {
+        let toml = r#"
+[project]
+name = "test"
+version = "0.1.0"
+
+[packages]
+pixel-fx = { git = "https://example.com/pixel-fx", tag = "v1.0.0" }
+"#;
+        let manifest = ProjectManifest::from_toml(toml).unwrap();
+        assert_eq!(
+            manifest.packages["pixel-fx"].git.as_deref(),
+            Some("https://example.com/pixel-fx")
+        );
+        assert_eq!(manifest.packages["pixel-fx"].tag.as_deref(), Some("v1.0.0"));
+    }
+
+    #[test]
+    fn package_dependency_unknown_field_fails() {
+        let toml = r#"
+[project]
+name = "test"
+version = "0.1.0"
+
+[packages]
+pixel-fx = { git = "https://example.com/pixel-fx", tage = "v1.0.0" }
+"#;
+        let result = ProjectManifest::from_toml(toml);
+        assert!(result.is_err());
     }
 
     #[test]

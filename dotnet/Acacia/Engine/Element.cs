@@ -1,5 +1,4 @@
 using System;
-using System.Text;
 
 namespace Acacia.Engine;
 
@@ -12,7 +11,12 @@ public sealed class Element
     internal readonly ulong Handle;
     private ElementStyle? _style;
 
-    internal Element(ulong handle) { Handle = handle; }
+    internal Element(ulong handle)
+    {
+        if (handle == 0)
+            throw new ArgumentOutOfRangeException(nameof(handle), handle, "UI element handle must be non-zero.");
+        Handle = handle;
+    }
 
     /// <summary>Access the inline style properties of this element.</summary>
     public ElementStyle Style => _style ??= new ElementStyle(Handle);
@@ -35,14 +39,15 @@ public sealed class Element
                 ThrowIfFailed(status, "Failed to read UI element text");
                 if (outLen == 0)
                     return string.Empty;
-                string result = Encoding.UTF8.GetString((byte*)outPtr, outLen);
+                string result = RuntimeReferenceGuards.GetUtf8String(new ReadOnlySpan<byte>((byte*)outPtr, outLen));
                 NativeMethods.acacia_ui_free_string(outPtr, outLen);
                 return result;
             }
         }
         set
         {
-            byte[] bytes = Encoding.UTF8.GetBytes(value);
+            ArgumentNullException.ThrowIfNull(value);
+            byte[] bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(value);
             unsafe
             {
                 fixed (byte* ptr = bytes)
@@ -58,8 +63,9 @@ public sealed class Element
     /// <summary>Set an attribute on this element.</summary>
     public void SetAttribute(string name, string value)
     {
-        byte[] nameBytes = Encoding.UTF8.GetBytes(name);
-        byte[] valueBytes = Encoding.UTF8.GetBytes(value);
+        byte[] nameBytes = RuntimeReferenceGuards.GetUtf8Bytes(name, nameof(name));
+        ArgumentNullException.ThrowIfNull(value);
+        byte[] valueBytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(value);
         unsafe
         {
             fixed (byte* namePtr = nameBytes)
@@ -79,7 +85,7 @@ public sealed class Element
     /// </summary>
     public string? GetAttribute(string name)
     {
-        byte[] nameBytes = Encoding.UTF8.GetBytes(name);
+        byte[] nameBytes = RuntimeReferenceGuards.GetUtf8Bytes(name, nameof(name));
         unsafe
         {
             nint outPtr;
@@ -93,7 +99,7 @@ public sealed class Element
                 ThrowIfFailed(status, "Failed to read UI element attribute");
             }
             if (outLen == 0) return string.Empty;
-            string result = Encoding.UTF8.GetString((byte*)outPtr, outLen);
+            string result = RuntimeReferenceGuards.GetUtf8String(new ReadOnlySpan<byte>((byte*)outPtr, outLen));
             NativeMethods.acacia_ui_free_string(outPtr, outLen);
             return result;
         }
@@ -102,7 +108,7 @@ public sealed class Element
     /// <summary>Add a CSS class to this element.</summary>
     public void AddClass(string className)
     {
-        byte[] bytes = Encoding.UTF8.GetBytes(className);
+        byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(className, nameof(className));
         unsafe
         {
             fixed (byte* ptr = bytes)
@@ -117,7 +123,7 @@ public sealed class Element
     /// <summary>Remove a CSS class from this element.</summary>
     public void RemoveClass(string className)
     {
-        byte[] bytes = Encoding.UTF8.GetBytes(className);
+        byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(className, nameof(className));
         unsafe
         {
             fixed (byte* ptr = bytes)
@@ -132,7 +138,7 @@ public sealed class Element
     /// <summary>Check whether this element has a given CSS class.</summary>
     public bool HasClass(string className)
     {
-        byte[] bytes = Encoding.UTF8.GetBytes(className);
+        byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(className, nameof(className));
         unsafe
         {
             byte result;
@@ -143,7 +149,7 @@ public sealed class Element
                         Handle, (nint)ptr, bytes.Length, (nint)(&result)),
                     "Failed to read UI element class");
             }
-            return result != 0;
+            return ReadBoolByte(result, nameof(HasClass));
         }
     }
 
@@ -157,6 +163,13 @@ public sealed class Element
                 "Failed to read UI element state");
             return (state & flag) != 0;
         }
+    }
+
+    private static bool ReadBoolByte(byte value, string name)
+    {
+        if (value > 1)
+            throw new InvalidOperationException($"{name} returned invalid boolean byte {value}.");
+        return value != 0;
     }
 
     private static void ThrowIfFailed(StatusCode status, string message)

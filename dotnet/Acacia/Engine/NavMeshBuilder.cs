@@ -16,8 +16,7 @@ namespace Acacia.Engine;
 /// </summary>
 public sealed class NavMeshBuilder : IDisposable
 {
-    /// <summary>FFI sentinel for "no area override" on <see cref="AddSurface"/>.</summary>
-    public const byte AreaInherit = 0xFF;
+    private const byte AreaInheritNative = 0xFF;
 
     private ulong _handle;
     private bool _disposed;
@@ -45,8 +44,8 @@ public sealed class NavMeshBuilder : IDisposable
 
     /// <summary>
     /// Append a triangle surface (vertices + indices). <paramref name="areaId"/>
-    /// is the per-surface area override; pass <see cref="AreaInherit"/> to keep
-    /// the bake's default Walkable area.
+    /// is the per-surface area override; pass <c>null</c> to keep the bake's
+    /// default Walkable area.
     /// </summary>
     /// <exception cref="ObjectDisposedException">This instance is disposed.</exception>
     /// <exception cref="ArgumentException">
@@ -58,20 +57,26 @@ public sealed class NavMeshBuilder : IDisposable
     public void AddSurface(
         ReadOnlySpan<Vector3> vertices,
         ReadOnlySpan<uint> indices,
-        byte areaId = AreaInherit)
+        byte? areaId = null)
     {
         ThrowIfDisposed();
         if (vertices.IsEmpty)
             throw new ArgumentException("vertices must not be empty.", nameof(vertices));
         if (indices.IsEmpty)
             throw new ArgumentException("indices must not be empty.", nameof(indices));
+        NavigationGuards.RequireTriangleIndices(indices, vertices.Length, nameof(indices));
 
         // Repack into the FFI Vec3 layout (System.Numerics.Vector3 has padding
         // alignment differences on some runtimes, so we copy through Vec3 to
         // make the marshal explicit).
         var ffiVerts = new Vec3[vertices.Length];
         for (int i = 0; i < vertices.Length; i++)
+        {
+            NavigationGuards.RequireFinite(vertices[i], nameof(vertices));
             ffiVerts[i] = new Vec3 { X = vertices[i].X, Y = vertices[i].Y, Z = vertices[i].Z };
+        }
+
+        byte nativeAreaId = areaId ?? AreaInheritNative;
 
         unsafe
         {
@@ -84,8 +89,8 @@ public sealed class NavMeshBuilder : IDisposable
                     (uint)ffiVerts.Length,
                     (IntPtr)iPtr,
                     (uint)indices.Length,
-                    areaId);
-                if (ok == 0)
+                    nativeAreaId);
+                if (!NavigationGuards.ReadBoolByte(ok, nameof(AddSurface)))
                     throw new InvalidOperationException(
                         NativeErrors.Describe("acacia_nav_builder_add_surface failed"));
             }
@@ -101,12 +106,18 @@ public sealed class NavMeshBuilder : IDisposable
     public void AddObstacleBox(Vector3 center, Vector3 halfExtents, float rotationY = 0f)
     {
         ThrowIfDisposed();
+        NavigationGuards.RequireFinite(center, nameof(center));
+        NavigationGuards.RequireFinite(halfExtents, nameof(halfExtents));
+        NavigationGuards.RequirePositive(halfExtents.X, nameof(halfExtents));
+        NavigationGuards.RequirePositive(halfExtents.Y, nameof(halfExtents));
+        NavigationGuards.RequirePositive(halfExtents.Z, nameof(halfExtents));
+        NavigationGuards.RequireFinite(rotationY, nameof(rotationY));
         byte ok = NativeMethods.acacia_nav_builder_add_obstacle_box(
             _handle,
             ToVec3(center),
             ToVec3(halfExtents),
             rotationY);
-        if (ok == 0)
+        if (!NavigationGuards.ReadBoolByte(ok, nameof(AddObstacleBox)))
             throw new InvalidOperationException(
                 NativeErrors.Describe("acacia_nav_builder_add_obstacle_box failed"));
     }
@@ -123,22 +134,15 @@ public sealed class NavMeshBuilder : IDisposable
     public void AddObstacleCapsule(Vector3 baseCenter, float height, float radius)
     {
         ThrowIfDisposed();
-        if (!float.IsFinite(height) || height <= 0f)
-            throw new ArgumentOutOfRangeException(
-                nameof(height),
-                height,
-                "height must be positive and finite.");
-        if (!float.IsFinite(radius) || radius <= 0f)
-            throw new ArgumentOutOfRangeException(
-                nameof(radius),
-                radius,
-                "radius must be positive and finite.");
+        NavigationGuards.RequireFinite(baseCenter, nameof(baseCenter));
+        NavigationGuards.RequirePositive(height, nameof(height));
+        NavigationGuards.RequirePositive(radius, nameof(radius));
         byte ok = NativeMethods.acacia_nav_builder_add_obstacle_capsule(
             _handle,
             ToVec3(baseCenter),
             height,
             radius);
-        if (ok == 0)
+        if (!NavigationGuards.ReadBoolByte(ok, nameof(AddObstacleCapsule)))
             throw new InvalidOperationException(
                 NativeErrors.Describe("acacia_nav_builder_add_obstacle_capsule failed"));
     }
@@ -153,12 +157,16 @@ public sealed class NavMeshBuilder : IDisposable
     public void AddAreaModifier(Vector3 min, Vector3 max, byte areaId)
     {
         ThrowIfDisposed();
+        NavigationGuards.RequireFinite(min, nameof(min));
+        NavigationGuards.RequireFinite(max, nameof(max));
+        if (min.X > max.X || min.Y > max.Y || min.Z > max.Z)
+            throw new ArgumentException("Area modifier min must be less than or equal to max on every axis.", nameof(min));
         byte ok = NativeMethods.acacia_nav_builder_add_area_modifier(
             _handle,
             ToVec3(min),
             ToVec3(max),
             areaId);
-        if (ok == 0)
+        if (!NavigationGuards.ReadBoolByte(ok, nameof(AddAreaModifier)))
             throw new InvalidOperationException(
                 NativeErrors.Describe("acacia_nav_builder_add_area_modifier failed"));
     }
@@ -180,11 +188,9 @@ public sealed class NavMeshBuilder : IDisposable
         byte areaId)
     {
         ThrowIfDisposed();
-        if (!float.IsFinite(radius) || radius <= 0f)
-            throw new ArgumentOutOfRangeException(
-                nameof(radius),
-                radius,
-                "radius must be positive and finite.");
+        NavigationGuards.RequireFinite(start, nameof(start));
+        NavigationGuards.RequireFinite(end, nameof(end));
+        NavigationGuards.RequirePositive(radius, nameof(radius));
         byte ok = NativeMethods.acacia_nav_builder_add_off_mesh_link(
             _handle,
             ToVec3(start),
@@ -192,7 +198,7 @@ public sealed class NavMeshBuilder : IDisposable
             radius,
             bidirectional ? (byte)1 : (byte)0,
             areaId);
-        if (ok == 0)
+        if (!NavigationGuards.ReadBoolByte(ok, nameof(AddOffMeshLink)))
             throw new InvalidOperationException(
                 NativeErrors.Describe("acacia_nav_builder_add_off_mesh_link failed"));
     }
@@ -207,7 +213,7 @@ public sealed class NavMeshBuilder : IDisposable
     {
         ThrowIfDisposed();
         byte ok = NativeMethods.acacia_nav_builder_clear(_handle);
-        if (ok == 0)
+        if (!NavigationGuards.ReadBoolByte(ok, nameof(Clear)))
             throw new InvalidOperationException(
                 NativeErrors.Describe("acacia_nav_builder_clear failed"));
     }

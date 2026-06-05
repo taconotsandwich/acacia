@@ -33,6 +33,7 @@ public static class Events
 
     public static void SendTo<T>(AcaciaScript target, T value) where T : struct
     {
+        ArgumentNullException.ThrowIfNull(target);
         RegisterType<T>();
         EventBus<T>.SendTo(target, value);
     }
@@ -46,6 +47,7 @@ public static class Events
 
     internal static void Track(AcaciaScript script)
     {
+        ArgumentNullException.ThrowIfNull(script);
         lock (_gate)
         {
             _scripts.Add(new WeakReference<AcaciaScript>(script));

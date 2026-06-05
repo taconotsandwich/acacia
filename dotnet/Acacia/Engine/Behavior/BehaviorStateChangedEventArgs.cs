@@ -25,6 +25,9 @@ public sealed class StateChangedEventArgs : EventArgs
         int transitionPriority,
         bool wasForced)
     {
+        BehaviorGuards.RequireName(region, nameof(region));
+        BehaviorGuards.RequireOptionalName(fromState, nameof(fromState));
+        BehaviorGuards.RequireName(toState, nameof(toState));
         Region = region;
         FromState = fromState;
         ToState = toState;

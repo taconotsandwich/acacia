@@ -3,6 +3,31 @@ use acacia_scripting_core::ffi::access::{read_world as with_world, write_world a
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::{FfiEntity, FfiQuat, FfiRigidbody3D, FfiVec3};
 
+fn invalid_rigidbody<T>(message: &str) -> Result<T, StatusCode> {
+    set_last_error(message);
+    Err(StatusCode::InvalidArgument)
+}
+
+fn vec3_from_ffi_checked(value: FfiVec3, name: &str) -> Result<glam::Vec3, StatusCode> {
+    if !value.x.is_finite() || !value.y.is_finite() || !value.z.is_finite() {
+        return invalid_rigidbody(&format!("{name} must contain only finite values"));
+    }
+    Ok(glam::Vec3::new(value.x, value.y, value.z))
+}
+
+fn quat_from_ffi_checked(value: FfiQuat, name: &str) -> Result<glam::Quat, StatusCode> {
+    if !value.x.is_finite() || !value.y.is_finite() || !value.z.is_finite() || !value.w.is_finite()
+    {
+        return invalid_rigidbody(&format!("{name} must contain only finite values"));
+    }
+    let length_squared =
+        value.x * value.x + value.y * value.y + value.z * value.z + value.w * value.w;
+    if !length_squared.is_finite() || length_squared <= 0.0 {
+        return invalid_rigidbody(&format!("{name} must not be the zero quaternion"));
+    }
+    Ok(glam::Quat::from_xyzw(value.x, value.y, value.z, value.w))
+}
+
 /// Copy the entity's `Rigidbody3D` into `out`.
 ///
 /// # Safety
@@ -68,8 +93,13 @@ pub unsafe extern "C" fn acacia_rigidbody3d_set(
         return StatusCode::InvalidArgument;
     }
 
+    let ffi_rb = unsafe { *data };
+    let rb = match crate::conversions::rigidbody_from_ffi(ffi_rb) {
+        Ok(rb) => rb,
+        Err(status) => return status,
+    };
+
     if acacia_scripting_core::script_commands::is_deferred() {
-        let ffi_rb = unsafe { *data };
         let e = acacia_core::Entity::from(entity);
         acacia_scripting_core::script_commands::overlay_record_rigidbody(e, ffi_rb);
         crate::domain_commands::push_domain_command(
@@ -92,8 +122,6 @@ pub unsafe extern "C" fn acacia_rigidbody3d_set(
                 pw.remove_body(e);
             }
         }
-        let ffi_rb = unsafe { *data };
-        let rb: acacia_physics::Rigidbody3D = crate::conversions::rigidbody_from_ffi(ffi_rb);
         world.add_component(e, rb);
         StatusCode::Ok
     }) {
@@ -119,12 +147,16 @@ pub unsafe extern "C" fn acacia_rigidbody3d_add_force(
         set_last_error("null input pointer");
         return StatusCode::InvalidArgument;
     }
+    let f_ffi = unsafe { *force };
+    let f = match vec3_from_ffi_checked(f_ffi, "force") {
+        Ok(value) => value,
+        Err(status) => return status,
+    };
     if acacia_scripting_core::script_commands::is_deferred() {
-        let f = unsafe { *force };
         crate::domain_commands::push_domain_command(
             crate::domain_commands::DomainCommand::AddForce {
                 entity: acacia_core::Entity::from(entity),
-                force: [f.x, f.y, f.z],
+                force: [f_ffi.x, f_ffi.y, f_ffi.z],
             },
         );
         return StatusCode::Ok;
@@ -135,7 +167,6 @@ pub unsafe extern "C" fn acacia_rigidbody3d_add_force(
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        let f: glam::Vec3 = unsafe { (*force).into() };
         match world.get_resource_mut::<acacia_physics::ForceBuffer>() {
             Some(buf) => {
                 buf.add_force(e, f);
@@ -169,12 +200,16 @@ pub unsafe extern "C" fn acacia_rigidbody3d_add_impulse(
         set_last_error("null input pointer");
         return StatusCode::InvalidArgument;
     }
+    let i_ffi = unsafe { *impulse };
+    let i = match vec3_from_ffi_checked(i_ffi, "impulse") {
+        Ok(value) => value,
+        Err(status) => return status,
+    };
     if acacia_scripting_core::script_commands::is_deferred() {
-        let i = unsafe { *impulse };
         crate::domain_commands::push_domain_command(
             crate::domain_commands::DomainCommand::AddImpulse {
                 entity: acacia_core::Entity::from(entity),
-                impulse: [i.x, i.y, i.z],
+                impulse: [i_ffi.x, i_ffi.y, i_ffi.z],
             },
         );
         return StatusCode::Ok;
@@ -185,7 +220,6 @@ pub unsafe extern "C" fn acacia_rigidbody3d_add_impulse(
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        let i: glam::Vec3 = unsafe { (*impulse).into() };
         match world.get_resource_mut::<acacia_physics::ForceBuffer>() {
             Some(buf) => {
                 buf.add_impulse(e, i);
@@ -219,12 +253,16 @@ pub unsafe extern "C" fn acacia_rigidbody3d_add_torque(
         set_last_error("null input pointer");
         return StatusCode::InvalidArgument;
     }
+    let t_ffi = unsafe { *torque };
+    let t = match vec3_from_ffi_checked(t_ffi, "torque") {
+        Ok(value) => value,
+        Err(status) => return status,
+    };
     if acacia_scripting_core::script_commands::is_deferred() {
-        let t = unsafe { *torque };
         crate::domain_commands::push_domain_command(
             crate::domain_commands::DomainCommand::AddTorque {
                 entity: acacia_core::Entity::from(entity),
-                torque: [t.x, t.y, t.z],
+                torque: [t_ffi.x, t_ffi.y, t_ffi.z],
             },
         );
         return StatusCode::Ok;
@@ -235,7 +273,6 @@ pub unsafe extern "C" fn acacia_rigidbody3d_add_torque(
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        let t: glam::Vec3 = unsafe { (*torque).into() };
         match world.get_resource_mut::<acacia_physics::ForceBuffer>() {
             Some(buf) => {
                 buf.add_torque(e, t);
@@ -269,12 +306,16 @@ pub unsafe extern "C" fn acacia_rigidbody3d_add_torque_impulse(
         set_last_error("null input pointer");
         return StatusCode::InvalidArgument;
     }
+    let i_ffi = unsafe { *impulse };
+    let i = match vec3_from_ffi_checked(i_ffi, "torque impulse") {
+        Ok(value) => value,
+        Err(status) => return status,
+    };
     if acacia_scripting_core::script_commands::is_deferred() {
-        let i = unsafe { *impulse };
         crate::domain_commands::push_domain_command(
             crate::domain_commands::DomainCommand::AddTorqueImpulse {
                 entity: acacia_core::Entity::from(entity),
-                impulse: [i.x, i.y, i.z],
+                impulse: [i_ffi.x, i_ffi.y, i_ffi.z],
             },
         );
         return StatusCode::Ok;
@@ -285,7 +326,6 @@ pub unsafe extern "C" fn acacia_rigidbody3d_add_torque_impulse(
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        let i: glam::Vec3 = unsafe { (*impulse).into() };
         match world.get_resource_mut::<acacia_physics::ForceBuffer>() {
             Some(buf) => {
                 buf.add_torque_impulse(e, i);
@@ -364,12 +404,16 @@ pub unsafe extern "C" fn acacia_rigidbody3d_set_velocity(
         set_last_error("null input pointer");
         return StatusCode::InvalidArgument;
     }
+    let v_ffi = unsafe { *velocity };
+    let v = match vec3_from_ffi_checked(v_ffi, "velocity") {
+        Ok(value) => value,
+        Err(status) => return status,
+    };
     if acacia_scripting_core::script_commands::is_deferred() {
-        let v = unsafe { *velocity };
         crate::domain_commands::push_domain_command(
             crate::domain_commands::DomainCommand::SetVelocity {
                 entity: acacia_core::Entity::from(entity),
-                velocity: [v.x, v.y, v.z],
+                velocity: [v_ffi.x, v_ffi.y, v_ffi.z],
             },
         );
         return StatusCode::Ok;
@@ -380,7 +424,6 @@ pub unsafe extern "C" fn acacia_rigidbody3d_set_velocity(
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        let v: glam::Vec3 = unsafe { (*velocity).into() };
         match world.get_resource_mut::<acacia_physics::PhysicsWorld>() {
             Some(pw) => {
                 pw.set_velocity(e, v);
@@ -459,12 +502,16 @@ pub unsafe extern "C" fn acacia_rigidbody3d_set_angular_velocity(
         set_last_error("null input pointer");
         return StatusCode::InvalidArgument;
     }
+    let v_ffi = unsafe { *velocity };
+    let v = match vec3_from_ffi_checked(v_ffi, "angular velocity") {
+        Ok(value) => value,
+        Err(status) => return status,
+    };
     if acacia_scripting_core::script_commands::is_deferred() {
-        let v = unsafe { *velocity };
         crate::domain_commands::push_domain_command(
             crate::domain_commands::DomainCommand::SetAngularVelocity {
                 entity: acacia_core::Entity::from(entity),
-                velocity: [v.x, v.y, v.z],
+                velocity: [v_ffi.x, v_ffi.y, v_ffi.z],
             },
         );
         return StatusCode::Ok;
@@ -475,7 +522,6 @@ pub unsafe extern "C" fn acacia_rigidbody3d_set_angular_velocity(
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
-        let v: glam::Vec3 = unsafe { (*velocity).into() };
         match world.get_resource_mut::<acacia_physics::PhysicsWorld>() {
             Some(pw) => {
                 pw.set_angular_velocity(e, v);
@@ -510,6 +556,10 @@ pub unsafe extern "C" fn acacia_rigidbody3d_move_position(
         return StatusCode::InvalidArgument;
     }
     let target = unsafe { *target };
+    let target_vec = match vec3_from_ffi_checked(target, "target position") {
+        Ok(value) => value,
+        Err(status) => return status,
+    };
     if acacia_scripting_core::script_commands::is_deferred() {
         crate::domain_commands::push_domain_command(
             crate::domain_commands::DomainCommand::MovePosition {
@@ -531,7 +581,7 @@ pub unsafe extern "C" fn acacia_rigidbody3d_move_position(
                     set_last_error("entity has no physics body");
                     return StatusCode::ComponentNotFound;
                 }
-                pw.move_position(e, glam::Vec3::new(target.x, target.y, target.z));
+                pw.move_position(e, target_vec);
                 StatusCode::Ok
             }
             None => {
@@ -563,6 +613,10 @@ pub unsafe extern "C" fn acacia_rigidbody3d_move_rotation(
         return StatusCode::InvalidArgument;
     }
     let target = unsafe { *target };
+    let target_quat = match quat_from_ffi_checked(target, "target rotation") {
+        Ok(value) => value,
+        Err(status) => return status,
+    };
     if acacia_scripting_core::script_commands::is_deferred() {
         crate::domain_commands::push_domain_command(
             crate::domain_commands::DomainCommand::MoveRotation {
@@ -584,10 +638,7 @@ pub unsafe extern "C" fn acacia_rigidbody3d_move_rotation(
                     set_last_error("entity has no physics body");
                     return StatusCode::ComponentNotFound;
                 }
-                pw.move_rotation(
-                    e,
-                    glam::Quat::from_xyzw(target.x, target.y, target.z, target.w),
-                );
+                pw.move_rotation(e, target_quat);
                 StatusCode::Ok
             }
             None => {
@@ -848,6 +899,83 @@ mod tests {
         assert_eq!(out.has_mass_override, 1);
 
         clear_world_ptr();
+    }
+
+    #[test]
+    fn rigidbody3d_set_rejects_invalid_ffi_values() {
+        let mut world = setup_world();
+        set_world_ptr(&mut world as *mut World);
+
+        let entity = acacia_entity_create();
+        let mut rb = FfiRigidbody3D {
+            gravity_scale: 1.0,
+            linear_damping: 0.0,
+            angular_damping: 0.0,
+            mass_override: 0.0,
+            freeze_rotation: FfiBVec3 { x: 0, y: 0, z: 0 },
+            freeze_position: FfiBVec3 { x: 0, y: 0, z: 0 },
+            body_type: FfiBodyType::DYNAMIC,
+            ccd_enabled: 0,
+            has_mass_override: 0,
+        };
+
+        rb.body_type = FfiBodyType(255);
+        assert_eq!(
+            unsafe { acacia_rigidbody3d_set(entity, &rb as *const FfiRigidbody3D) },
+            StatusCode::InvalidArgument
+        );
+
+        rb.body_type = FfiBodyType::DYNAMIC;
+        rb.gravity_scale = f32::NAN;
+        assert_eq!(
+            unsafe { acacia_rigidbody3d_set(entity, &rb as *const FfiRigidbody3D) },
+            StatusCode::InvalidArgument
+        );
+
+        rb.gravity_scale = 1.0;
+        rb.has_mass_override = 1;
+        rb.mass_override = 0.0;
+        assert_eq!(
+            unsafe { acacia_rigidbody3d_set(entity, &rb as *const FfiRigidbody3D) },
+            StatusCode::InvalidArgument
+        );
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn rigidbody3d_operations_reject_invalid_vectors_before_world_lookup() {
+        clear_world_ptr();
+        let entity = FfiEntity(1);
+        let invalid_vec = FfiVec3 {
+            x: f32::NAN,
+            y: 0.0,
+            z: 0.0,
+        };
+
+        assert_eq!(
+            unsafe { acacia_rigidbody3d_add_force(entity, &invalid_vec) },
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            unsafe { acacia_rigidbody3d_set_velocity(entity, &invalid_vec) },
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            unsafe { acacia_rigidbody3d_move_position(entity, &invalid_vec) },
+            StatusCode::InvalidArgument
+        );
+
+        let zero_quat = FfiQuat {
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+            w: 0.0,
+        };
+        assert_eq!(
+            unsafe { acacia_rigidbody3d_move_rotation(entity, &zero_quat) },
+            StatusCode::InvalidArgument
+        );
     }
 
     #[test]
@@ -1434,7 +1562,7 @@ mod tests {
         let e = acacia_core::Entity::from(entity);
         world.add_component(
             e,
-            crate::conversions::rigidbody_from_ffi(live_rigidbody(1.0)),
+            crate::conversions::rigidbody_from_ffi(live_rigidbody(1.0)).unwrap(),
         );
 
         enter_deferred();
@@ -1470,7 +1598,7 @@ mod tests {
         let e = acacia_core::Entity::from(entity);
         let mut base = live_rigidbody(1.0);
         base.linear_damping = 0.75;
-        world.add_component(e, crate::conversions::rigidbody_from_ffi(base));
+        world.add_component(e, crate::conversions::rigidbody_from_ffi(base).unwrap());
 
         enter_deferred();
         begin_script_overlay();
@@ -1506,7 +1634,7 @@ mod tests {
         let e = acacia_core::Entity::from(entity);
         world.add_component(
             e,
-            crate::conversions::rigidbody_from_ffi(live_rigidbody(1.0)),
+            crate::conversions::rigidbody_from_ffi(live_rigidbody(1.0)).unwrap(),
         );
 
         enter_deferred();
@@ -1545,7 +1673,7 @@ mod tests {
         let e = acacia_core::Entity::from(entity);
         world.add_component(
             e,
-            crate::conversions::rigidbody_from_ffi(live_rigidbody(1.0)),
+            crate::conversions::rigidbody_from_ffi(live_rigidbody(1.0)).unwrap(),
         );
 
         enter_deferred();

@@ -6,13 +6,41 @@ public sealed partial class CylinderCollider3D : Collider3D
 
     public float HalfHeight
     {
-        get { unsafe { FfiCylinderCollider data; NativeMethods.acacia_cylinder_collider_get(Entity.Inner, (nint)(&data)); return data.HalfHeight; } }
-        set { unsafe { FfiCylinderCollider data; NativeMethods.acacia_cylinder_collider_get(Entity.Inner, (nint)(&data)); data.HalfHeight = value; NativeMethods.acacia_cylinder_collider_set(Entity.Inner, (nint)(&data)); } }
+        get => PhysicsGuards.RequirePositive(ReadCylinder().HalfHeight, nameof(HalfHeight));
+        set
+        {
+            value = PhysicsGuards.RequirePositive(value, nameof(value));
+            FfiCylinderCollider data = ReadCylinder();
+            data.HalfHeight = value;
+            WriteCylinder(data);
+        }
     }
 
     public float Radius
     {
-        get { unsafe { FfiCylinderCollider data; NativeMethods.acacia_cylinder_collider_get(Entity.Inner, (nint)(&data)); return data.Radius; } }
-        set { unsafe { FfiCylinderCollider data; NativeMethods.acacia_cylinder_collider_get(Entity.Inner, (nint)(&data)); data.Radius = value; NativeMethods.acacia_cylinder_collider_set(Entity.Inner, (nint)(&data)); } }
+        get => PhysicsGuards.RequirePositive(ReadCylinder().Radius, nameof(Radius));
+        set
+        {
+            value = PhysicsGuards.RequirePositive(value, nameof(value));
+            FfiCylinderCollider data = ReadCylinder();
+            data.Radius = value;
+            WriteCylinder(data);
+        }
+    }
+
+    private unsafe FfiCylinderCollider ReadCylinder()
+    {
+        FfiCylinderCollider data;
+        PhysicsGuards.ThrowIfFailed(
+            NativeMethods.acacia_cylinder_collider_get(Entity.Inner, (nint)(&data)),
+            "Failed to read CylinderCollider3D");
+        return data;
+    }
+
+    private unsafe void WriteCylinder(FfiCylinderCollider data)
+    {
+        PhysicsGuards.ThrowIfFailed(
+            NativeMethods.acacia_cylinder_collider_set(Entity.Inner, (nint)(&data)),
+            "Failed to write CylinderCollider3D");
     }
 }

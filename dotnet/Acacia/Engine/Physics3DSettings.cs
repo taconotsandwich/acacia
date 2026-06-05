@@ -4,7 +4,7 @@ namespace Acacia.Engine;
 
 /// <summary>Project-wide 3D physics configuration such as gravity, solver iterations, and material defaults.</summary>
 [ProjectSettings("physics")]
-public class PhysicsSettings : AcaciaData
+public class Physics3DSettings : AcaciaData
 {
     /// <summary>Global gravity vector applied to all dynamic rigid bodies.</summary>
     public Vector3 gravity = new(0f, -9.81f, 0f);
@@ -39,9 +39,9 @@ public class PhysicsSettings : AcaciaData
     /// <summary>Default restitution (bounciness) for new physics materials.</summary>
     public float default_restitution = 0.0f;
 
-    /// <summary>Combine rule for friction when two materials collide (e.g. "average", "min", "max").</summary>
-    public string friction_combine = "average";
+    /// <summary>Combine rule for friction when two materials collide.</summary>
+    public CombineMode friction_combine = CombineMode.Average;
 
-    /// <summary>Combine rule for restitution when two materials collide (e.g. "average", "min", "max").</summary>
-    public string restitution_combine = "average";
+    /// <summary>Combine rule for restitution when two materials collide.</summary>
+    public CombineMode restitution_combine = CombineMode.Average;
 }

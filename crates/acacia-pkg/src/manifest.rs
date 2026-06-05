@@ -1,12 +1,14 @@
 use std::collections::HashMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
+use semver::{Version, VersionReq};
 use serde::Deserialize;
 
 use crate::dependency::PackageDependency;
 use crate::error::PkgError;
 
 #[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct PackageManifest {
     pub package: PackageSection,
 
@@ -21,6 +23,7 @@ pub struct PackageManifest {
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct PackageSection {
     pub name: String,
     pub version: String,
@@ -32,16 +35,16 @@ pub struct PackageSection {
     pub license: String,
     #[serde(default)]
     pub repository: String,
-    #[serde(default)]
-    pub renamed_to: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct EngineConstraint {
     pub acacia: String,
 }
 
 #[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ExportsSection {
     #[serde(default)]
     pub assets: Vec<String>,
@@ -58,6 +61,7 @@ impl PackageManifest {
                 path: "package.toml".into(),
                 reason: e.to_string(),
             })?;
+        manifest.validate(PathBuf::from("package.toml"))?;
         Ok(manifest)
     }
 
@@ -72,7 +76,111 @@ impl PackageManifest {
                 path: path.clone(),
                 reason: e.to_string(),
             })?;
+        manifest.validate(path)?;
         Ok(manifest)
+    }
+
+    fn validate(&self, path: PathBuf) -> Result<(), PkgError> {
+        validate_package_name(&self.package.name)
+            .map_err(|reason| invalid_manifest(&path, format!("package.name {reason}")))?;
+        validate_required(&self.package.version, "package.version", &path)?;
+        Version::parse(&self.package.version).map_err(|e| {
+            invalid_manifest(&path, format!("package.version is not valid semver: {e}"))
+        })?;
+        validate_optional_url(&self.package.repository, "package.repository", &path)?;
+
+        if let Some(engine) = &self.engine {
+            validate_required(&engine.acacia, "engine.acacia", &path)?;
+            VersionReq::parse(&engine.acacia).map_err(|e| {
+                invalid_manifest(
+                    &path,
+                    format!("engine.acacia is not a valid semver range: {e}"),
+                )
+            })?;
+        }
+
+        for dep_name in self.dependencies.keys() {
+            validate_package_name(dep_name).map_err(|reason| {
+                invalid_manifest(&path, format!("dependency name `{dep_name}` {reason}"))
+            })?;
+        }
+        validate_export_patterns("exports.assets", &self.exports.assets, &path)?;
+        validate_export_patterns("exports.scenes", &self.exports.scenes, &path)?;
+        validate_export_patterns("exports.scripts", &self.exports.scripts, &path)?;
+        Ok(())
+    }
+}
+
+pub fn validate_package_name(name: &str) -> Result<(), String> {
+    if name.trim().is_empty() {
+        return Err("must not be empty".to_string());
+    }
+    if name != name.trim() {
+        return Err("must not have leading or trailing whitespace".to_string());
+    }
+    if !name
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
+    {
+        return Err(
+            "must contain only ASCII letters, digits, hyphen, underscore, or dot".to_string(),
+        );
+    }
+    Ok(())
+}
+
+fn validate_required(value: &str, field: &str, path: &Path) -> Result<(), PkgError> {
+    if value.trim().is_empty() {
+        return Err(invalid_manifest(path, format!("{field} must not be empty")));
+    }
+    Ok(())
+}
+
+fn validate_optional_url(value: &str, field: &str, path: &Path) -> Result<(), PkgError> {
+    if value.trim().is_empty() {
+        return Ok(());
+    }
+    if value != value.trim() {
+        return Err(invalid_manifest(
+            path,
+            format!("{field} must not have leading or trailing whitespace"),
+        ));
+    }
+    Ok(())
+}
+
+fn validate_export_patterns(field: &str, patterns: &[String], path: &Path) -> Result<(), PkgError> {
+    for pattern in patterns {
+        if pattern.trim().is_empty() {
+            return Err(invalid_manifest(
+                path,
+                format!("{field} entries must not be empty"),
+            ));
+        }
+        if pattern != pattern.trim() {
+            return Err(invalid_manifest(
+                path,
+                format!("{field} entry `{pattern}` must not have leading or trailing whitespace"),
+            ));
+        }
+        if Path::new(pattern).is_absolute()
+            || pattern
+                .split(['/', '\\'])
+                .any(|component| component == "..")
+        {
+            return Err(invalid_manifest(
+                path,
+                format!("{field} entry `{pattern}` must stay inside the package"),
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn invalid_manifest(path: &Path, reason: String) -> PkgError {
+    PkgError::InvalidManifest {
+        path: path.to_path_buf(),
+        reason,
     }
 }
 
@@ -146,6 +254,66 @@ version = "0.1.0"
     }
 
     #[test]
+    fn invalid_package_name_fails() {
+        let toml_str = r#"
+[package]
+name = "bad package"
+version = "0.1.0"
+"#;
+        let result = PackageManifest::from_toml(toml_str);
+        assert!(matches!(
+            result.unwrap_err(),
+            PkgError::InvalidManifest { .. }
+        ));
+    }
+
+    #[test]
+    fn invalid_package_version_fails() {
+        let toml_str = r#"
+[package]
+name = "test-pkg"
+version = "latest"
+"#;
+        let result = PackageManifest::from_toml(toml_str);
+        assert!(matches!(
+            result.unwrap_err(),
+            PkgError::InvalidManifest { .. }
+        ));
+    }
+
+    #[test]
+    fn unknown_manifest_fields_fail() {
+        let toml_str = r#"
+[package]
+name = "test-pkg"
+version = "0.1.0"
+renamed_to = "other"
+"#;
+        let result = PackageManifest::from_toml(toml_str);
+        assert!(matches!(
+            result.unwrap_err(),
+            PkgError::ManifestParseError { .. }
+        ));
+    }
+
+    #[test]
+    fn invalid_export_pattern_fails() {
+        let toml_str = r#"
+[package]
+name = "test-pkg"
+version = "0.1.0"
+
+[exports]
+assets = ["../outside/**"]
+"#;
+        let result = PackageManifest::from_toml(toml_str);
+        assert!(matches!(
+            result.unwrap_err(),
+            PkgError::InvalidManifest { .. }
+        ));
+    }
+
+    #[test]
     fn load_missing_package_toml() {
         let dir = tempfile::tempdir().unwrap();
         let result = PackageManifest::load(dir.path());
@@ -166,17 +334,5 @@ version = "1.0.0"
         .unwrap();
         let manifest = PackageManifest::load(dir.path()).unwrap();
         assert_eq!(manifest.package.name, "test-pkg");
-    }
-
-    #[test]
-    fn renamed_to_field() {
-        let toml_str = r#"
-[package]
-name = "old-name"
-version = "1.0.0"
-renamed_to = "new-name"
-"#;
-        let manifest = PackageManifest::from_toml(toml_str).unwrap();
-        assert_eq!(manifest.package.renamed_to.as_deref(), Some("new-name"));
     }
 }

@@ -31,8 +31,10 @@ doc = "Set which navigation debug visualization layers are drawn (bitmask)."
 
 [[functions]]
 name = "acacia_nav_debug_get_flags"
-returns = "u32"
-params = []
+returns = "StatusCode"
+params = [
+    { name = "out_flags", type = "*mut u32" },
+]
 doc = "Read which navigation debug visualization layers are currently active."
 
 [[functions]]
@@ -45,8 +47,10 @@ doc = "Set the alpha multiplier applied to the polygon fill in the navigation ov
 
 [[functions]]
 name = "acacia_nav_debug_get_overlay_alpha"
-returns = "f32"
-params = []
+returns = "StatusCode"
+params = [
+    { name = "out_alpha", type = "*mut f32" },
+]
 doc = "Read the alpha multiplier applied to the polygon fill in the navigation overlay."
 
 [[functions]]

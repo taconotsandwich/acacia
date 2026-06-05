@@ -71,7 +71,7 @@ public class NavMeshTests
     {
         // We can't instantiate Component subclasses directly (the engine owns the
         // entity-ref), but we can sanity-check the inspector defaults exposed.
-        var surface = new NavMeshSurface(new EntityRef());
+        var surface = new NavMeshSurface3D(new EntityRef());
         Assert.Empty(surface.AgentTypeIds);
         Assert.Equal(-1, surface.AreaOverride);
         Assert.True(surface.CollectChildren);
@@ -80,7 +80,7 @@ public class NavMeshTests
     [Fact]
     public void NavMeshObstacle_Defaults()
     {
-        var obstacle = new NavMeshObstacle(new EntityRef());
+        var obstacle = new NavMeshObstacle3D(new EntityRef());
         Assert.Equal(ObstacleShape.Box, obstacle.Shape);
         Assert.Equal(Vector3.One, obstacle.Size);
         Assert.True(obstacle.Carve);
@@ -90,7 +90,7 @@ public class NavMeshTests
     [Fact]
     public void NavMeshAgent_Config_Defaults()
     {
-        var agent = new NavMeshAgent(new EntityRef());
+        var agent = new NavMeshAgent3D(new EntityRef());
         Assert.Equal(0, agent.AgentTypeId);
         Assert.Equal(3.5f, agent.Speed);
         Assert.Equal(120.0f, agent.AngularSpeed);
@@ -102,18 +102,21 @@ public class NavMeshTests
     }
 
     [Fact]
-    public void NavMesh_GetAreaCost_OutOfRange_Returns_Zero()
+    public void NavMesh_GetAreaCost_OutOfRange_Throws()
     {
-        // Negative area index short-circuits before reaching the native layer.
-        Assert.Equal(0f, NavMesh.GetAreaCost(-1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => NavMesh.GetAreaCost(-1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => NavMesh.GetAreaCost(256));
+        Assert.Throws<ArgumentOutOfRangeException>(() => NavMesh.GetAreaCost(-1, 0));
     }
 
     [Fact]
-    public void NavMesh_SetAreaCost_OutOfRange_Is_NoOp()
+    public void NavMesh_SetAreaCost_InvalidInput_ThrowsBeforeNativeCall()
     {
-        // Negative area index short-circuits; this must not throw.
-        var ex = Record.Exception(() => NavMesh.SetAreaCost(-1, 1.0f));
-        Assert.Null(ex);
+        Assert.Throws<ArgumentOutOfRangeException>(() => NavMesh.SetAreaCost(-1, 1.0f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => NavMesh.SetAreaCost(256, 1.0f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => NavMesh.SetAreaCost(0, -1, 1.0f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => NavMesh.SetAreaCost(0, 0, -1.0f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => NavMesh.SetAreaCost(0, 0, float.NaN));
     }
 
     [Fact]
@@ -134,7 +137,7 @@ public class NavMeshTests
     [Fact]
     public void NavMeshAgent_Exposes_Public_API()
     {
-        var t = typeof(NavMeshAgent);
+        var t = typeof(NavMeshAgent3D);
         Assert.NotNull(t.GetMethod("SetDestination"));
         Assert.NotNull(t.GetMethod("ResetPath"));
         Assert.NotNull(t.GetMethod("Warp"));
@@ -156,18 +159,61 @@ public class NavMeshTests
     [Fact]
     public void NavMeshAgent_Radius_Default_Is_HalfMeter()
     {
-        var agent = new NavMeshAgent(new EntityRef());
+        var agent = new NavMeshAgent3D(new EntityRef());
         Assert.Equal(0.5f, agent.Radius);
     }
 
     [Fact]
     public void NavMeshAgent_Radius_Setter_Round_Trips()
     {
-        var agent = new NavMeshAgent(new EntityRef())
+        var agent = new NavMeshAgent3D(new EntityRef())
         {
             Radius = 1.25f,
         };
         Assert.Equal(1.25f, agent.Radius);
+    }
+
+    [Fact]
+    public void NavMesh_StaticQueries_RejectInvalidInputsBeforeNativeCall()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => NavMesh.FindPath(new Vector3(float.NaN, 0f, 0f), Vector3.Zero));
+        Assert.Throws<ArgumentOutOfRangeException>(() => NavMesh.FindPath(Vector3.Zero, Vector3.One, -1));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+        {
+            _ = NavMesh.FindPathAsync(Vector3.Zero, new Vector3(float.PositiveInfinity, 0f, 0f));
+        });
+        Assert.Throws<ArgumentOutOfRangeException>(() => NavMesh.SamplePosition(Vector3.Zero, -1f, out _));
+        Assert.Throws<ArgumentOutOfRangeException>(() => NavMesh.IsReachable(Vector3.Zero, Vector3.One, -1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => NavMesh.Raycast(Vector3.Zero, new Vector3(0f, float.NaN, 0f), out _));
+    }
+
+    [Fact]
+    public void NavigationComponents_RejectInvalidAuthoringValues()
+    {
+        var agent = new NavMeshAgent3D(new EntityRef());
+        Assert.Throws<ArgumentOutOfRangeException>(() => agent.AgentTypeId = -1);
+        Assert.Throws<ArgumentOutOfRangeException>(() => agent.Speed = float.NaN);
+        Assert.Throws<ArgumentOutOfRangeException>(() => agent.AngularSpeed = -1f);
+        Assert.Throws<ArgumentOutOfRangeException>(() => agent.Acceleration = float.PositiveInfinity);
+        Assert.Throws<ArgumentOutOfRangeException>(() => agent.StoppingDistance = -0.1f);
+        Assert.Throws<ArgumentOutOfRangeException>(() => agent.Radius = float.NaN);
+        Assert.Throws<ArgumentOutOfRangeException>(() => agent.AvoidancePriority = 100);
+
+        var surface = new NavMeshSurface3D(new EntityRef());
+        Assert.Throws<ArgumentNullException>(() => surface.AgentTypeIds = null!);
+        Assert.Throws<ArgumentOutOfRangeException>(() => surface.AgentTypeIds = new[] { 0, -1 });
+        surface.AgentTypeIds = new[] { 1 };
+        var ids = surface.AgentTypeIds;
+        ids[0] = -1;
+        Assert.Equal(1, surface.AgentTypeIds[0]);
+        Assert.Throws<ArgumentOutOfRangeException>(() => surface.AreaOverride = -2);
+        Assert.Throws<ArgumentOutOfRangeException>(() => surface.AreaOverride = 256);
+
+        var obstacle = new NavMeshObstacle3D(new EntityRef());
+        Assert.Throws<ArgumentOutOfRangeException>(() => obstacle.Shape = (ObstacleShape)255);
+        Assert.Throws<ArgumentOutOfRangeException>(() => obstacle.Size = new Vector3(1f, 0f, 1f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => obstacle.Size = new Vector3(1f, float.NaN, 1f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => obstacle.CarveMoveThreshold = -0.1f);
     }
 
     [Fact]
@@ -180,9 +226,8 @@ public class NavMeshTests
     [Fact]
     public void NavMeshAgent_Move_Method_Is_Distinct_From_Warp()
     {
-        // Reflect that Move and Warp are independent methods so a behavioural
-        // refactor cannot silently re-alias them.
-        var t = typeof(NavMeshAgent);
+        // Reflect that Move and Warp remain independent behaviours.
+        var t = typeof(NavMeshAgent3D);
         var move = t.GetMethod("Move");
         var warp = t.GetMethod("Warp");
         Assert.NotNull(move);

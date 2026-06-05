@@ -1,3 +1,4 @@
+use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::*;
 
 // --- ActionPhase ---
@@ -145,11 +146,31 @@ pub fn body_type_to_ffi(bt: acacia_physics::BodyType) -> FfiBodyType {
     }
 }
 
-pub fn body_type_from_ffi(bt: FfiBodyType) -> acacia_physics::BodyType {
+fn invalid_conversion<T>(message: &str) -> Result<T, StatusCode> {
+    set_last_error(message);
+    Err(StatusCode::InvalidArgument)
+}
+
+fn require_non_negative(value: f32, name: &str) -> Result<f32, StatusCode> {
+    if !value.is_finite() || value < 0.0 {
+        return invalid_conversion(&format!("{name} must be finite and non-negative"));
+    }
+    Ok(value)
+}
+
+fn require_positive(value: f32, name: &str) -> Result<f32, StatusCode> {
+    if !value.is_finite() || value <= 0.0 {
+        return invalid_conversion(&format!("{name} must be finite and greater than zero"));
+    }
+    Ok(value)
+}
+
+pub fn body_type_from_ffi(bt: FfiBodyType) -> Result<acacia_physics::BodyType, StatusCode> {
     match bt {
-        FfiBodyType::KINEMATIC => acacia_physics::BodyType::Kinematic,
-        FfiBodyType::STATIC => acacia_physics::BodyType::Static,
-        _ => acacia_physics::BodyType::Dynamic,
+        FfiBodyType::DYNAMIC => Ok(acacia_physics::BodyType::Dynamic),
+        FfiBodyType::KINEMATIC => Ok(acacia_physics::BodyType::Kinematic),
+        FfiBodyType::STATIC => Ok(acacia_physics::BodyType::Static),
+        _ => invalid_conversion("invalid BodyType"),
     }
 }
 
@@ -181,13 +202,16 @@ pub fn rigidbody_to_ffi(rb: acacia_physics::Rigidbody3D) -> FfiRigidbody3D {
     }
 }
 
-pub fn rigidbody_from_ffi(ffi: FfiRigidbody3D) -> acacia_physics::Rigidbody3D {
-    acacia_physics::Rigidbody3D {
-        gravity_scale: ffi.gravity_scale,
-        linear_damping: ffi.linear_damping,
-        angular_damping: ffi.angular_damping,
+pub fn rigidbody_from_ffi(ffi: FfiRigidbody3D) -> Result<acacia_physics::Rigidbody3D, StatusCode> {
+    Ok(acacia_physics::Rigidbody3D {
+        gravity_scale: require_non_negative(ffi.gravity_scale, "rigidbody gravity scale")?,
+        linear_damping: require_non_negative(ffi.linear_damping, "rigidbody linear damping")?,
+        angular_damping: require_non_negative(ffi.angular_damping, "rigidbody angular damping")?,
         mass_override: if ffi.has_mass_override != 0 {
-            Some(ffi.mass_override)
+            Some(require_positive(
+                ffi.mass_override,
+                "rigidbody mass override",
+            )?)
         } else {
             None
         },
@@ -201,9 +225,9 @@ pub fn rigidbody_from_ffi(ffi: FfiRigidbody3D) -> acacia_physics::Rigidbody3D {
             ffi.freeze_position.y != 0,
             ffi.freeze_position.z != 0,
         ),
-        body_type: body_type_from_ffi(ffi.body_type),
+        body_type: body_type_from_ffi(ffi.body_type)?,
         ccd_enabled: ffi.ccd_enabled != 0,
-    }
+    })
 }
 
 // --- ActionIntent -> FfiIntentEntry ---
@@ -332,9 +356,17 @@ mod tests {
             acacia_physics::BodyType::Static,
         ] {
             let ffi = body_type_to_ffi(bt);
-            let back = body_type_from_ffi(ffi);
+            let back = body_type_from_ffi(ffi).unwrap();
             assert_eq!(bt, back);
         }
+    }
+
+    #[test]
+    fn body_type_rejects_invalid_ffi_value() {
+        assert_eq!(
+            body_type_from_ffi(FfiBodyType(255)).unwrap_err(),
+            StatusCode::InvalidArgument
+        );
     }
 
     #[test]
@@ -350,7 +382,7 @@ mod tests {
             mass_override: Some(42.0),
         };
         let ffi = rigidbody_to_ffi(rb);
-        let back = rigidbody_from_ffi(ffi);
+        let back = rigidbody_from_ffi(ffi).unwrap();
         assert_eq!(rb, back);
     }
 
@@ -362,8 +394,33 @@ mod tests {
         };
         let ffi = rigidbody_to_ffi(rb);
         assert_eq!(ffi.has_mass_override, 0);
-        let back = rigidbody_from_ffi(ffi);
+        let back = rigidbody_from_ffi(ffi).unwrap();
         assert_eq!(back.mass_override, None);
+    }
+
+    #[test]
+    fn rigidbody_rejects_invalid_ffi_values() {
+        let mut ffi = rigidbody_to_ffi(acacia_physics::Rigidbody3D::default());
+        ffi.gravity_scale = f32::NAN;
+        assert_eq!(
+            rigidbody_from_ffi(ffi).unwrap_err(),
+            StatusCode::InvalidArgument
+        );
+
+        ffi = rigidbody_to_ffi(acacia_physics::Rigidbody3D::default());
+        ffi.has_mass_override = 1;
+        ffi.mass_override = 0.0;
+        assert_eq!(
+            rigidbody_from_ffi(ffi).unwrap_err(),
+            StatusCode::InvalidArgument
+        );
+
+        ffi = rigidbody_to_ffi(acacia_physics::Rigidbody3D::default());
+        ffi.body_type = FfiBodyType(255);
+        assert_eq!(
+            rigidbody_from_ffi(ffi).unwrap_err(),
+            StatusCode::InvalidArgument
+        );
     }
 
     #[test]

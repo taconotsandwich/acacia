@@ -1,5 +1,3 @@
-using System.Text;
-
 namespace Acacia.Engine;
 
 /// <summary>Provides static methods for loading and managing assets.</summary>
@@ -11,13 +9,13 @@ public static class Assets
         RegisterLoader(new NodeAssetLoader());
         RegisterAssetServerAsset<BinaryAsset>("BinaryAsset", static (id, handle) => new BinaryAsset(id, handle));
         RegisterAssetServerAsset<TextAsset>("TextAsset", static (id, handle) => new TextAsset(id, handle));
-        RegisterAssetServerAsset<MeshAsset>("MeshAsset", static (id, handle) => new MeshAsset(id, handle));
-        RegisterAssetServerAsset<TextureAsset>("TextureAsset", static (id, handle) => new TextureAsset(id, handle));
-        RegisterAssetServerAsset<ShaderAsset>("ShaderAsset", static (id, handle) => new ShaderAsset(id, handle));
-        RegisterAssetServerAsset<MaterialAsset>("MaterialAsset", static (id, handle) => new MaterialAsset(id, handle));
-        RegisterAssetServerAsset<AudioClipAsset>("AudioClipAsset", static (id, handle) => new AudioClipAsset(id, handle));
+        RegisterAssetServerAsset<MeshAsset>("Mesh", static (id, handle) => new MeshAsset(id, handle));
+        RegisterAssetServerAsset<TextureAsset>("Texture", static (id, handle) => new TextureAsset(id, handle));
+        RegisterAssetServerAsset<ShaderAsset>("Shader", static (id, handle) => new ShaderAsset(id, handle));
+        RegisterAssetServerAsset<MaterialAsset>("Material", static (id, handle) => new MaterialAsset(id, handle));
+        RegisterAssetServerAsset<AudioClipAsset>("AudioClip", static (id, handle) => new AudioClipAsset(id, handle));
         RegisterAssetServerAsset<AnimationClip3D>("AnimationClip3D", static (id, handle) => new AnimationClip3D(id, handle));
-        RegisterAssetServerAsset<MontageAsset>("MontageAsset", static (id, handle) => new MontageAsset(id, handle));
+        RegisterAssetServerAsset<MontageAsset>("Montage", static (id, handle) => new MontageAsset(id, handle));
         RegisterAssetServerAsset<TextureAtlas>("TextureAtlas", static (id, handle) => new TextureAtlas(id, handle));
         RegisterAssetServerAsset<Sprite>("Sprite", static (id, handle) => new Sprite(id, handle));
         RegisterAssetServerAsset<AnimationClip2D>("AnimationClip2D", static (id, handle) => new AnimationClip2D(id, handle));
@@ -41,6 +39,7 @@ public static class Assets
     [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
     public static void RegisterDataAssetType<T>(string catalogTypeName) where T : Asset
     {
+        RuntimeReferenceGuards.RequireName(catalogTypeName, nameof(catalogTypeName));
         AssetSlot<T>.IsDataAsset = true;
         AssetSlot<T>.CatalogTypeName = catalogTypeName;
     }
@@ -49,12 +48,17 @@ public static class Assets
         string catalogTypeName,
         Func<AssetId, ulong, T> factory) where T : Asset
     {
+        RuntimeReferenceGuards.RequireName(catalogTypeName, nameof(catalogTypeName));
+        ArgumentNullException.ThrowIfNull(factory);
         AssetSlot<T>.AssetServer = new AssetServerAssetRegistration<T>(catalogTypeName, factory);
         AssetSlot<T>.CatalogTypeName = catalogTypeName;
     }
 
     public static AssetHandle<T> Load<T>(AssetRef<T> asset) where T : Asset
     {
+        if (asset.IsEmpty)
+            return MissingHandle(asset, "No asset is assigned.");
+
         if (AssetSlot<T>.IsDataAsset)
             return LoadData(asset);
 
@@ -63,9 +67,6 @@ public static class Assets
 
         if (AssetSlot<T>.AssetServer != null)
             return LoadAssetServer(asset, AssetSlot<T>.AssetServer);
-
-        if (asset.IsEmpty)
-            return MissingHandle(asset, "No asset is assigned.");
 
         return new AssetHandle<T>(
             asset,
@@ -93,37 +94,34 @@ public static class Assets
 
     /// <summary>Return the catalog type name for an asset ID, or null when it cannot be resolved.</summary>
     public static string? GetCatalogType(AssetId id) =>
-        ReadCatalogString(id, NativeMethods.acacia_asset_type_name_ref);
+        ReadCatalogString(RequireAssetId(id, nameof(id)), NativeMethods.acacia_asset_type_name_ref);
 
     /// <summary>Return true when the catalog asset can be loaded as the requested asset wrapper type.</summary>
     public static bool IsCompatible<T>(AssetRef<T> asset) where T : Asset =>
-        !asset.IsEmpty &&
-        AssetSlot<T>.CatalogTypeName != null &&
-        GetCatalogCompatibility(asset.Id, AssetSlot<T>.CatalogTypeName) == 1;
+        IsCompatibleCore(asset, AssetSlot<T>.CatalogTypeName);
 
     /// <summary>Return the first catalog path or key for an asset ID, or null when it cannot be resolved.</summary>
     public static string? GetPath(AssetId id) =>
-        ReadCatalogString(id, NativeMethods.acacia_asset_path_ref);
+        ReadCatalogString(RequireAssetId(id, nameof(id)), NativeMethods.acacia_asset_path_ref);
 
     /// <summary>Return catalog dependencies declared by an asset.</summary>
     public static IReadOnlyList<AssetId> GetDependencies(AssetId id) =>
         ReadAssetIdList(
-            id,
+            RequireAssetId(id, nameof(id)),
             NativeMethods.acacia_asset_dependency_count_ref,
             NativeMethods.acacia_asset_dependency_ref);
 
     /// <summary>Return catalog assets that declare a dependency on this asset.</summary>
     public static IReadOnlyList<AssetId> GetDependents(AssetId id) =>
         ReadAssetIdList(
-            id,
+            RequireAssetId(id, nameof(id)),
             NativeMethods.acacia_asset_dependent_count_ref,
             NativeMethods.acacia_asset_dependent_ref);
 
     /// <summary>Reload an already tracked AssetServer asset from raw bytes.</summary>
     public static unsafe void Reload<T>(AssetRef<T> asset, ReadOnlySpan<byte> bytes) where T : Asset
     {
-        if (asset.IsEmpty)
-            throw new InvalidOperationException("No asset is assigned.");
+        RequireAssetRef(asset, nameof(asset));
 
         byte* idBytes = stackalloc byte[16];
         UuidConvert.ToBigEndian(asset.Id.Value, idBytes);
@@ -166,6 +164,17 @@ public static class Assets
             return MissingHandle(asset, "No asset is assigned.");
 
         int compatibility = GetCatalogCompatibility(asset.Id, registration.CatalogTypeName);
+        if (compatibility < 0)
+        {
+            var error = NativeErrors.Describe($"Asset catalog compatibility lookup failed for '{asset}'");
+            return new AssetHandle<T>(
+                asset,
+                handle: 0,
+                ownsHandle: false,
+                state: () => AssetState.Failed,
+                progress: () => 0f,
+                error: () => error);
+        }
         if (compatibility == 0)
         {
             var actualType = GetCatalogType(asset.Id) ?? "unknown";
@@ -194,6 +203,16 @@ public static class Assets
                 progress: () => 0f,
                 error: () => error);
         }
+        if (handle == 0)
+        {
+            return new AssetHandle<T>(
+                asset,
+                handle: 0,
+                ownsHandle: false,
+                state: () => AssetState.Failed,
+                progress: () => 0f,
+                error: () => $"Asset load failed for '{asset}': native loader returned an empty handle.");
+        }
 
         var value = registration.Factory(asset.Id, handle);
         return new AssetHandle<T>(asset, handle, value);
@@ -207,8 +226,11 @@ public static class Assets
         UuidConvert.ToBigEndian(id.Value, idBytes);
 
         int len = reader((IntPtr)idBytes, IntPtr.Zero, 0);
-        if (len < 0)
+        if (len == -1)
             return null;
+        if (len < 0)
+            throw new InvalidOperationException(
+                NativeErrors.Describe($"Asset catalog string lookup failed for '{id}'."));
         if (len == 0)
             return string.Empty;
 
@@ -216,11 +238,17 @@ public static class Assets
         fixed (byte* ptr = bytes)
         {
             int required = reader((IntPtr)idBytes, (IntPtr)ptr, bytes.Length);
-            if (required < 0)
+            if (required == -1)
                 return null;
+            if (required < 0)
+                throw new InvalidOperationException(
+                    NativeErrors.Describe($"Asset catalog string lookup failed for '{id}'."));
+            if (required != bytes.Length)
+                throw new InvalidOperationException(
+                    NativeErrors.Describe($"Asset catalog string buffer contract was violated for '{id}'."));
         }
 
-        return Encoding.UTF8.GetString(bytes);
+        return RuntimeReferenceGuards.GetUtf8String(bytes);
     }
 
     private delegate int AssetIdCountReader(IntPtr assetIdPtr);
@@ -236,7 +264,10 @@ public static class Assets
         UuidConvert.ToBigEndian(id.Value, idBytes);
 
         int count = countReader((IntPtr)idBytes);
-        if (count <= 0)
+        if (count < 0)
+            throw new InvalidOperationException(
+                NativeErrors.Describe($"Asset catalog ID count lookup failed for '{id}'."));
+        if (count == 0)
             return Array.Empty<AssetId>();
 
         AssetId[] ids = new AssetId[count];
@@ -247,7 +278,7 @@ public static class Assets
             if (status != StatusCode.Ok)
                 throw new InvalidOperationException(
                     NativeErrors.Describe($"Asset catalog ID lookup failed for '{id}'", status));
-            ids[i] = AssetId.From(UuidConvert.FromBigEndian(outBytes));
+            ids[i] = RequireAssetId(AssetId.From(UuidConvert.FromBigEndian(outBytes)), $"asset[{i}]");
         }
 
         return ids;
@@ -255,10 +286,12 @@ public static class Assets
 
     private static unsafe int GetCatalogCompatibility(AssetId id, string typeName)
     {
+        RuntimeReferenceGuards.RequireName(typeName, nameof(typeName));
+
         byte* idBytes = stackalloc byte[16];
         UuidConvert.ToBigEndian(id.Value, idBytes);
 
-        byte[] typeBytes = Encoding.UTF8.GetBytes(typeName);
+        byte[] typeBytes = RuntimeReferenceGuards.GetUtf8Bytes(typeName, nameof(typeName));
         fixed (byte* typePtr = typeBytes)
         {
             return NativeMethods.acacia_asset_type_compatible_ref(
@@ -266,6 +299,18 @@ public static class Assets
                 (IntPtr)typePtr,
                 typeBytes.Length);
         }
+    }
+
+    private static bool IsCompatibleCore<T>(AssetRef<T> asset, string? catalogTypeName) where T : Asset
+    {
+        if (asset.IsEmpty || catalogTypeName is null)
+            return false;
+
+        int compatibility = GetCatalogCompatibility(asset.Id, catalogTypeName);
+        if (compatibility < 0)
+            throw new InvalidOperationException(
+                NativeErrors.Describe($"Asset catalog compatibility lookup failed for '{asset}'."));
+        return compatibility == 1;
     }
 
     private static unsafe AssetHandle<T> LoadData<T>(AssetRef<T> asset) where T : Asset
@@ -325,7 +370,7 @@ public static class Assets
     /// </summary>
     public static unsafe AssetGroupHandle LoadLabel(string label)
     {
-        byte[] bytes = Encoding.UTF8.GetBytes(label);
+        byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(label, nameof(label));
         ulong handle;
         fixed (byte* ptr = bytes)
         {
@@ -333,7 +378,7 @@ public static class Assets
                 (IntPtr)ptr, bytes.Length, (IntPtr)(&handle));
             if (status != StatusCode.Ok)
                 throw new InvalidOperationException(
-                    $"Asset load label failed for '{label}': {status}");
+                    NativeErrors.Describe($"Asset load label failed for '{label}'", status));
         }
         return new AssetGroupHandle(handle);
     }
@@ -344,7 +389,7 @@ public static class Assets
     /// </summary>
     public static unsafe AssetGroupHandle PreloadLabel(string label)
     {
-        byte[] bytes = Encoding.UTF8.GetBytes(label);
+        byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(label, nameof(label));
         ulong handle;
         fixed (byte* ptr = bytes)
         {
@@ -352,7 +397,7 @@ public static class Assets
                 (IntPtr)ptr, bytes.Length, (IntPtr)(&handle));
             if (status != StatusCode.Ok)
                 throw new InvalidOperationException(
-                    $"Asset preload failed for '{label}': {status}");
+                    NativeErrors.Describe($"Asset preload failed for '{label}'", status));
         }
         return new AssetGroupHandle(handle);
     }
@@ -367,7 +412,7 @@ public static class Assets
             groupId, (IntPtr)(&handle));
         if (status != StatusCode.Ok)
             throw new InvalidOperationException(
-                $"Asset load group failed for group {groupId}: {status}");
+                NativeErrors.Describe($"Asset load group failed for group {groupId}", status));
         return new AssetGroupHandle(handle);
     }
 
@@ -376,13 +421,17 @@ public static class Assets
     /// </summary>
     public static unsafe void AddCatalog(byte[] data)
     {
+        ArgumentNullException.ThrowIfNull(data);
+        if (data.Length == 0)
+            throw new ArgumentException("Catalog data must not be empty.", nameof(data));
+
         fixed (byte* ptr = data)
         {
             StatusCode status = NativeMethods.acacia_asset_add_catalog(
                 (IntPtr)ptr, data.Length);
             if (status != StatusCode.Ok)
                 throw new InvalidOperationException(
-                    $"Add catalog failed: {status}");
+                    NativeErrors.Describe("Add catalog failed", status));
         }
     }
 
@@ -393,16 +442,28 @@ public static class Assets
     /// </summary>
     public static unsafe int UnloadLabel(string label)
     {
-        byte[] bytes = Encoding.UTF8.GetBytes(label);
+        byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(label, nameof(label));
         fixed (byte* ptr = bytes)
         {
             int count = NativeMethods.acacia_asset_unload_label(
                 (IntPtr)ptr, bytes.Length);
             if (count < 0)
                 throw new InvalidOperationException(
-                    $"Unload label failed for '{label}'");
+                    NativeErrors.Describe($"Unload label failed for '{label}'"));
             return count;
         }
+    }
+
+    private static AssetId RequireAssetId(AssetId id, string name)
+    {
+        RuntimeReferenceGuards.RequireAssetId(id, name);
+        return id;
+    }
+
+    private static AssetRef<T> RequireAssetRef<T>(AssetRef<T> asset, string name) where T : Asset
+    {
+        RuntimeReferenceGuards.RequireAssetId(asset.Id, name);
+        return asset;
     }
 }
 

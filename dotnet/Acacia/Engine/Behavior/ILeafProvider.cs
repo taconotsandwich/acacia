@@ -5,7 +5,7 @@ namespace Acacia.Engine.Behavior;
 
 /// <summary>
 /// Implemented by classes that expose behavior-graph leaves (conditions, tasks, and actions). The
-/// <see cref="LeafBindingGenerator"/> emits this interface and its <see cref="BindLeaves"/> body for
+/// <c>LeafBindingGenerator</c> emits this interface and its <see cref="BindLeaves"/> body for
 /// any <c>partial class</c> that declares at least one <c>[Condition]</c>, <c>[Task]</c>, or
 /// <c>[Action]</c> method, binding each method as an instance-bound method-group delegate.
 /// </summary>

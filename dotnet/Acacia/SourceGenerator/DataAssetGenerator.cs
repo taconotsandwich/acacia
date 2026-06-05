@@ -273,7 +273,7 @@ namespace Acacia.SourceGenerator
                 string instanceVar = $"__data{typeIndex}";
                 sb.AppendLine("            DataBridge.RegisterDataType(");
                 sb.AppendLine($"                0x{d.TypeId:X16}UL,");
-                sb.AppendLine($"                \"{d.FullyQualifiedName}\",");
+                sb.AppendLine($"                \"{EscapeString(d.SimpleName)}\",");
                 sb.AppendLine($"                static () => new {d.CodeQualifiedName}(),");
                 sb.AppendLine("                static (instance, fields) =>");
                 sb.AppendLine("                {");

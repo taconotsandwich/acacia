@@ -38,10 +38,21 @@ public sealed class InputContext : IDisposable
     internal InputContext(uint contextId) => _contextId = contextId;
 
     /// <summary>Whether this context holds a valid native handle.</summary>
-    public bool IsValid => _contextId != uint.MaxValue;
+    public bool IsValid => !_disposed && _contextId != uint.MaxValue;
 
     /// <summary>The consumer bit assigned to this context, used for input consumption tracking.</summary>
-    public int ConsumerBit => NativeMethods.acacia_input_context_consumer_bit(_contextId);
+    public int ConsumerBit
+    {
+        get
+        {
+            if (!IsValid)
+                throw new ObjectDisposedException(nameof(InputContext));
+            int bit = NativeMethods.acacia_input_context_consumer_bit(_contextId);
+            if (bit < 0)
+                throw new InvalidOperationException("Input context consumer bit read failed.");
+            return bit;
+        }
+    }
 
     public void Dispose()
     {

@@ -1,8 +1,6 @@
 #nullable enable
 using System;
 using System.Numerics;
-using System.Runtime.InteropServices;
-using System.Text;
 
 namespace Acacia.Engine;
 
@@ -13,13 +11,17 @@ public sealed class ComputeShader : IDisposable
 {
     private ulong _handle;
     private bool _disposed;
+    private readonly bool _ownsHandle;
 
     /// <summary>
     /// Load a compute shader from WGSL source string.
     /// </summary>
     public static ComputeShader Load(string source)
     {
-        var bytes = Encoding.UTF8.GetBytes(source);
+        ArgumentNullException.ThrowIfNull(source);
+        if (source.Length == 0)
+            throw new ArgumentException("Compute shader source must not be empty.", nameof(source));
+        var bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(source);
         ulong handle;
         unsafe
         {
@@ -28,53 +30,81 @@ public sealed class ComputeShader : IDisposable
                 var status = NativeMethods.acacia_compute_shader_load(
                     (nint)ptr, bytes.Length, (nint)(&handle));
                 if (status != StatusCode.Ok)
-                    throw new InvalidOperationException($"Failed to load ComputeShader: {status}");
+                    throw new InvalidOperationException(NativeErrors.Describe("failed to load ComputeShader", status));
             }
         }
         return new ComputeShader(handle);
     }
 
-    private ComputeShader(ulong handle)
+    private ComputeShader(ulong handle, bool ownsHandle = true)
     {
+        if (handle == 0)
+            throw new ArgumentException("ComputeShader handle must be non-zero.", nameof(handle));
         _handle = handle;
+        _ownsHandle = ownsHandle;
     }
 
+    internal static ComputeShader WrapBorrowed(ulong handle) => new(handle, ownsHandle: false);
+
     /// <summary>The native handle (for internal use).</summary>
-    internal ulong Handle => _handle;
+    internal ulong Handle
+    {
+        get
+        {
+            ThrowIfDisposed();
+            return _handle;
+        }
+    }
 
     /// <summary>
     /// Find a kernel index by entry point name.
     /// </summary>
-    /// <returns>The kernel index, or -1 if not found.</returns>
     public int FindKernel(string name)
     {
+        if (TryFindKernel(name, out int index))
+            return index;
+        throw new InvalidOperationException($"Compute shader kernel '{name}' was not found.");
+    }
+
+    /// <summary>
+    /// Try to find a kernel index by entry point name.
+    /// </summary>
+    public bool TryFindKernel(string name, out int index)
+    {
         ThrowIfDisposed();
-        var bytes = Encoding.UTF8.GetBytes(name);
-        int index;
+        var bytes = GetNameBytes(name, nameof(name));
+        int foundIndex;
         unsafe
         {
             fixed (byte* ptr = bytes)
             {
                 var status = NativeMethods.acacia_compute_shader_find_kernel(
-                    _handle, (nint)ptr, bytes.Length, (nint)(&index));
-                if (status != StatusCode.Ok)
-                    return -1;
+                    _handle, (nint)ptr, bytes.Length, (nint)(&foundIndex));
+                if (status == StatusCode.InvalidArgument)
+                {
+                    index = -1;
+                    return false;
+                }
+                ThrowIfFailed(status, "failed to find compute shader kernel");
             }
         }
-        return index;
+        index = foundIndex;
+        return true;
     }
 
     /// <summary>Set a scalar float uniform parameter by name.</summary>
     public void SetFloat(string name, float value)
     {
         ThrowIfDisposed();
-        var bytes = Encoding.UTF8.GetBytes(name);
+        var bytes = GetNameBytes(name, nameof(name));
+        RuntimeReferenceGuards.RequireFinite(value, nameof(value));
         unsafe
         {
             fixed (byte* ptr = bytes)
             {
-                NativeMethods.acacia_compute_shader_set_float(
-                    _handle, (nint)ptr, bytes.Length, value);
+                ThrowIfFailed(
+                    NativeMethods.acacia_compute_shader_set_float(_handle, (nint)ptr, bytes.Length, value),
+                    "failed to set compute shader float parameter");
             }
         }
     }
@@ -83,13 +113,14 @@ public sealed class ComputeShader : IDisposable
     public void SetInt(string name, int value)
     {
         ThrowIfDisposed();
-        var bytes = Encoding.UTF8.GetBytes(name);
+        var bytes = GetNameBytes(name, nameof(name));
         unsafe
         {
             fixed (byte* ptr = bytes)
             {
-                NativeMethods.acacia_compute_shader_set_int(
-                    _handle, (nint)ptr, bytes.Length, value);
+                ThrowIfFailed(
+                    NativeMethods.acacia_compute_shader_set_int(_handle, (nint)ptr, bytes.Length, value),
+                    "failed to set compute shader int parameter");
             }
         }
     }
@@ -98,13 +129,16 @@ public sealed class ComputeShader : IDisposable
     public void SetVector(string name, Vector4 value)
     {
         ThrowIfDisposed();
-        var bytes = Encoding.UTF8.GetBytes(name);
+        var bytes = GetNameBytes(name, nameof(name));
+        RuntimeReferenceGuards.RequireFinite(value, nameof(value));
         unsafe
         {
             fixed (byte* ptr = bytes)
             {
-                NativeMethods.acacia_compute_shader_set_vector(
-                    _handle, (nint)ptr, bytes.Length, value.X, value.Y, value.Z, value.W);
+                ThrowIfFailed(
+                    NativeMethods.acacia_compute_shader_set_vector(
+                        _handle, (nint)ptr, bytes.Length, value.X, value.Y, value.Z, value.W),
+                    "failed to set compute shader vector parameter");
             }
         }
     }
@@ -113,13 +147,16 @@ public sealed class ComputeShader : IDisposable
     public void SetBuffer(string name, ComputeBuffer buffer)
     {
         ThrowIfDisposed();
-        var bytes = Encoding.UTF8.GetBytes(name);
+        var bytes = GetNameBytes(name, nameof(name));
+        ArgumentNullException.ThrowIfNull(buffer);
         unsafe
         {
             fixed (byte* ptr = bytes)
             {
-                NativeMethods.acacia_compute_shader_set_buffer(
-                    _handle, (nint)ptr, bytes.Length, buffer.Handle);
+                ThrowIfFailed(
+                    NativeMethods.acacia_compute_shader_set_buffer(
+                        _handle, (nint)ptr, bytes.Length, buffer.Handle),
+                    "failed to bind compute shader buffer");
             }
         }
     }
@@ -128,13 +165,16 @@ public sealed class ComputeShader : IDisposable
     public void SetTexture(string name, Texture2D texture)
     {
         ThrowIfDisposed();
-        var bytes = Encoding.UTF8.GetBytes(name);
+        var bytes = GetNameBytes(name, nameof(name));
+        ArgumentNullException.ThrowIfNull(texture);
         unsafe
         {
             fixed (byte* ptr = bytes)
             {
-                NativeMethods.acacia_compute_shader_set_texture(
-                    _handle, (nint)ptr, bytes.Length, texture.Handle);
+                ThrowIfFailed(
+                    NativeMethods.acacia_compute_shader_set_texture(
+                        _handle, (nint)ptr, bytes.Length, texture.Handle),
+                    "failed to bind compute shader texture");
             }
         }
     }
@@ -149,8 +189,18 @@ public sealed class ComputeShader : IDisposable
     public void Dispatch(int kernelIndex, int threadGroupsX, int threadGroupsY, int threadGroupsZ)
     {
         ThrowIfDisposed();
-        NativeMethods.acacia_compute_shader_dispatch(
-            _handle, kernelIndex, threadGroupsX, threadGroupsY, threadGroupsZ);
+        if (kernelIndex < 0)
+            throw new ArgumentOutOfRangeException(nameof(kernelIndex), kernelIndex, "Kernel index must be non-negative.");
+        if (threadGroupsX <= 0)
+            throw new ArgumentOutOfRangeException(nameof(threadGroupsX), threadGroupsX, "Thread group count must be positive.");
+        if (threadGroupsY <= 0)
+            throw new ArgumentOutOfRangeException(nameof(threadGroupsY), threadGroupsY, "Thread group count must be positive.");
+        if (threadGroupsZ <= 0)
+            throw new ArgumentOutOfRangeException(nameof(threadGroupsZ), threadGroupsZ, "Thread group count must be positive.");
+        ThrowIfFailed(
+            NativeMethods.acacia_compute_shader_dispatch(
+                _handle, kernelIndex, threadGroupsX, threadGroupsY, threadGroupsZ),
+            "failed to dispatch compute shader");
     }
 
     /// <summary>Release the compute shader resources.</summary>
@@ -158,7 +208,9 @@ public sealed class ComputeShader : IDisposable
     {
         if (!_disposed)
         {
-            NativeMethods.acacia_compute_shader_destroy(_handle);
+            if (_ownsHandle && _handle != 0)
+                NativeMethods.acacia_compute_shader_destroy(_handle);
+            _handle = 0;
             _disposed = true;
         }
         GC.SuppressFinalize(this);
@@ -168,7 +220,8 @@ public sealed class ComputeShader : IDisposable
     {
         if (!_disposed)
         {
-            NativeMethods.acacia_compute_shader_destroy(_handle);
+            if (_ownsHandle && _handle != 0)
+                NativeMethods.acacia_compute_shader_destroy(_handle);
             _disposed = true;
         }
     }
@@ -178,4 +231,13 @@ public sealed class ComputeShader : IDisposable
         if (_disposed)
             throw new ObjectDisposedException(nameof(ComputeShader));
     }
+
+    private static void ThrowIfFailed(StatusCode status, string message)
+    {
+        if (status != StatusCode.Ok)
+            throw new InvalidOperationException(NativeErrors.Describe(message, status));
+    }
+
+    private static byte[] GetNameBytes(string name, string paramName) =>
+        RuntimeReferenceGuards.GetUtf8Bytes(name, paramName);
 }

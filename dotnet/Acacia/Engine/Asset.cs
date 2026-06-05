@@ -1,5 +1,4 @@
 using System.Security.Cryptography;
-using System.Text;
 
 namespace Acacia.Engine;
 
@@ -11,14 +10,19 @@ public readonly record struct AssetId(Guid Value)
 
     public static AssetId New() => new(Guid.NewGuid());
 
-    public static AssetId From(Guid value) => new(value);
+    public static AssetId From(Guid value)
+    {
+        if (value == Guid.Empty)
+            throw new ArgumentException("Asset id must not be empty.", nameof(value));
+        return new AssetId(value);
+    }
 
     public static AssetId FromStableName(string value)
     {
-        ArgumentNullException.ThrowIfNull(value);
+        RuntimeReferenceGuards.RequireName(value, nameof(value));
 
         Span<byte> hash = stackalloc byte[32];
-        SHA256.HashData(Encoding.UTF8.GetBytes(value), hash);
+        SHA256.HashData(RuntimeReferenceGuards.StrictUtf8.GetBytes(value), hash);
 
         Span<byte> uuid = stackalloc byte[16];
         hash[..16].CopyTo(uuid);
@@ -36,6 +40,7 @@ public readonly record struct AssetId(Guid Value)
 
     public static AssetId Parse(string value)
     {
+        ArgumentNullException.ThrowIfNull(value);
         if (TryParse(value, out var id))
             return id;
 
@@ -44,13 +49,7 @@ public readonly record struct AssetId(Guid Value)
 
     public static bool TryParse(string? value, out AssetId id)
     {
-        if (string.IsNullOrWhiteSpace(value) || value == "AssetId.Empty")
-        {
-            id = Empty;
-            return true;
-        }
-
-        if (Guid.TryParse(value, out var guid))
+        if (!string.IsNullOrWhiteSpace(value) && Guid.TryParse(value, out var guid) && guid != Guid.Empty)
         {
             id = new AssetId(guid);
             return true;

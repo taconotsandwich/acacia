@@ -7,7 +7,7 @@ namespace Acacia.Engine.Behavior;
 
 /// <summary>
 /// Marks a method as a behavior-graph <b>condition</b> leaf. The method must have the signature
-/// <c>bool Method()</c>. The <see cref="LeafBindingGenerator"/> binds it into a <see cref="LeafTable"/>
+/// <c>bool Method()</c>. The <c>LeafBindingGenerator</c> binds it into a <see cref="LeafTable"/>
 /// under <see cref="Name"/> (or the method name when <see cref="Name"/> is <see langword="null"/>).
 /// </summary>
 /// <remarks>
@@ -21,6 +21,7 @@ public sealed class ConditionAttribute : Attribute
     /// <param name="name">The leaf name override; defaults to the method name when <see langword="null"/>.</param>
     public ConditionAttribute(string? name = null)
     {
+        BehaviorGuards.RequireOptionalName(name, nameof(name));
         Name = name;
     }
 
@@ -37,7 +38,7 @@ public sealed class ConditionAttribute : Attribute
 /// <summary>
 /// Marks a method as a behavior-graph <b>task</b> leaf. The method must have the signature
 /// <c>LayerStatus Method()</c>; it may report <see cref="LayerStatus.Running"/> across ticks. The
-/// <see cref="LeafBindingGenerator"/> binds it into a <see cref="LeafTable"/> under <see cref="Name"/>
+/// <c>LeafBindingGenerator</c> binds it into a <see cref="LeafTable"/> under <see cref="Name"/>
 /// (or the method name when <see cref="Name"/> is <see langword="null"/>).
 /// </summary>
 /// <remarks>
@@ -51,6 +52,7 @@ public sealed class TaskAttribute : Attribute
     /// <param name="name">The leaf name override; defaults to the method name when <see langword="null"/>.</param>
     public TaskAttribute(string? name = null)
     {
+        BehaviorGuards.RequireOptionalName(name, nameof(name));
         Name = name;
     }
 
@@ -66,7 +68,7 @@ public sealed class TaskAttribute : Attribute
 
 /// <summary>
 /// Marks a method as a behavior-graph <b>action</b> leaf. The method must have the signature
-/// <c>void Method()</c> (fire-and-forget). The <see cref="LeafBindingGenerator"/> binds it into a
+/// <c>void Method()</c> (fire-and-forget). The <c>LeafBindingGenerator</c> binds it into a
 /// <see cref="LeafTable"/> under <see cref="Name"/> (or the method name when <see cref="Name"/> is
 /// <see langword="null"/>).
 /// </summary>
@@ -81,6 +83,7 @@ public sealed class ActionAttribute : Attribute
     /// <param name="name">The leaf name override; defaults to the method name when <see langword="null"/>.</param>
     public ActionAttribute(string? name = null)
     {
+        BehaviorGuards.RequireOptionalName(name, nameof(name));
         Name = name;
     }
 

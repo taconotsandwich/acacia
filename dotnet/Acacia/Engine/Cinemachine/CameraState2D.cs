@@ -19,18 +19,6 @@ public struct CameraState2D
     /// <summary>RGBA background color used by the 2D camera.</summary>
     public Vector4 Background;
 
-    /// <summary>Per-axis position damping hint for downstream stages.</summary>
-    public Vector2 PositionDamping;
-
-    /// <summary>Rotation damping hint, in radians.</summary>
-    public float RotationDamping;
-
-    /// <summary>Undamped position, exposed for extensions that need the raw target.</summary>
-    public Vector2 RawPosition;
-
-    /// <summary>Undamped rotation, in radians.</summary>
-    public float RawRotation;
-
     /// <summary>A sensible identity state matching Camera2D defaults.</summary>
     public static CameraState2D Default => new()
     {
@@ -38,28 +26,25 @@ public struct CameraState2D
         Rotation = 0f,
         Zoom = 1f,
         Background = new Vector4(0f, 0f, 0f, 1f),
-        PositionDamping = Vector2.Zero,
-        RotationDamping = 0f,
-        RawPosition = Vector2.Zero,
-        RawRotation = 0f,
     };
 
     /// <summary>
     /// Interpolates between two 2D camera states. Rotation uses shortest-arc
-    /// interpolation in radians.
+    /// interpolation in radians. Values outside [0, 1] are accepted so easing
+    /// curves can overshoot.
     /// </summary>
     public static CameraState2D Lerp(in CameraState2D a, in CameraState2D b, float t)
     {
+        CinemachineGuards.RequireCameraState2D(a, nameof(a));
+        CinemachineGuards.RequireCameraState2D(b, nameof(b));
+        CinemachineGuards.RequireInterpolationParameter(t, nameof(t));
+
         return new CameraState2D
         {
             Position = Vector2.Lerp(a.Position, b.Position, t),
             Rotation = LerpAngle(a.Rotation, b.Rotation, t),
             Zoom = LerpScalar(a.Zoom, b.Zoom, t),
             Background = Vector4.Lerp(a.Background, b.Background, t),
-            PositionDamping = Vector2.Lerp(a.PositionDamping, b.PositionDamping, t),
-            RotationDamping = LerpScalar(a.RotationDamping, b.RotationDamping, t),
-            RawPosition = Vector2.Lerp(a.RawPosition, b.RawPosition, t),
-            RawRotation = LerpAngle(a.RawRotation, b.RawRotation, t),
         };
     }
 

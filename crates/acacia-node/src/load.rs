@@ -3,6 +3,7 @@ use std::collections::HashSet;
 use std::fs;
 use std::path::Path;
 
+use acacia_api_desc::DescriptorKey;
 use acacia_core::Entity;
 use acacia_ecs::tags::Name;
 use acacia_ecs::transform2d::LocalTransform2D;
@@ -19,15 +20,13 @@ use crate::file::{
     NodeFile, Transform2DData, Transform3DData,
 };
 use crate::instance::{NodeInstance, NodeInstanceSource};
-use crate::registry::{
-    default_descriptor_key_for_component, NodeComponentDescriptor, NodeComponentRegistry,
-};
+use crate::registry::{NodeComponentDescriptor, NodeComponentRegistry};
 
 const MIN_QUAT_LENGTH_SQUARED: f32 = 1.0e-12;
 
 /// Extract the node UUID from a TOML string without fully parsing or loading it.
 pub fn peek_node_id(toml_str: &str) -> Result<Uuid, NodeError> {
-    let node_file: NodeFile = toml::from_str(toml_str)?;
+    let node_file = parse_node_file(toml_str)?;
     Ok(node_file.header.id)
 }
 
@@ -236,6 +235,13 @@ fn detect_transform_conflicts(toml_str: &str) -> Result<(), NodeError> {
     Ok(())
 }
 
+/// Parse a node TOML document with the same shape validation used by the
+/// runtime loader.
+pub fn parse_node_file(toml_str: &str) -> Result<NodeFile, NodeError> {
+    detect_transform_conflicts(toml_str)?;
+    Ok(toml::from_str(toml_str)?)
+}
+
 /// What dimension does a node have? Used by [`validate_dimensional_hierarchy`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum NodeDim {
@@ -330,11 +336,16 @@ fn deserialize_node_components(
             .parse::<acacia_api_desc::DescriptorId>()
             .is_err()
         {
-            let descriptor_key = default_descriptor_key_for_component(component_name);
-            if let Some(descriptor) = registry.get_by_descriptor_key(&descriptor_key) {
-                (descriptor.deserialize_fn)(world, entity, value)?;
-                continue;
+            if component_name.contains('.') {
+                if let Ok(descriptor_key) = DescriptorKey::new(component_name.clone()) {
+                    if let Some(descriptor) = registry.get_by_descriptor_key(&descriptor_key) {
+                        (descriptor.deserialize_fn)(world, entity, value)?;
+                        continue;
+                    }
+                }
             }
+
+            return Err(NodeError::UnknownComponent(component_name.clone()));
         }
 
         // Stable descriptor-id path: the key must parse as a `DescriptorId`
@@ -364,11 +375,7 @@ pub fn load_node(
     registry: &NodeComponentRegistry,
     toml_str: &str,
 ) -> Result<NodeLoadResult, NodeError> {
-    // Pre-parse pass: reject files that explicitly declare both
-    // `[node.transform_3d]` and `[node.transform_2d]` on the same node.
-    detect_transform_conflicts(toml_str)?;
-
-    let node_file: NodeFile = toml::from_str(toml_str)?;
+    let node_file = parse_node_file(toml_str)?;
 
     // Validate UUID uniqueness within the file before spawning anything.
     validate_unique_node_ids(&node_file.nodes)?;
@@ -609,7 +616,7 @@ fn instantiate_node_asset_internal(
     root_transform: Option<LocalTransform3D>,
     source_path: Option<&str>,
 ) -> Result<NodeInstantiationResult, NodeError> {
-    let node_file: NodeFile = toml::from_str(toml_str)?;
+    let node_file = parse_node_file(toml_str)?;
     instantiate_node_file_internal(world, registry, node_file, root_transform, source_path)
 }
 
@@ -768,6 +775,20 @@ fn instantiate_node_file_internal(
         }
     }
 
+    // Map each authoring NodeId to the fresh NodeId assigned during this
+    // instantiation. Node/component-ref script fields store the *authoring*
+    // NodeId of their target; for refs that point inside this same asset we
+    // rewrite them to the freshly-spawned NodeId below so the reference resolves
+    // within the new instance instead of dangling on the unused authoring UUID.
+    let authoring_to_new: HashMap<Uuid, Uuid> = uuid_to_entity
+        .iter()
+        .filter_map(|(authoring_id, entity)| {
+            world
+                .get_entity_id(*entity)
+                .map(|new_id| (*authoring_id, new_id))
+        })
+        .collect();
+
     // Fourth pass: attach PendingScriptFields for nodes with script data.
     for node in &sorted_nodes {
         if !node.scripts.is_empty() {
@@ -780,7 +801,9 @@ fn instantiate_node_file_internal(
             };
             let mut pending = PendingScriptFields::default();
             for (script_name, value) in &node.scripts {
-                match toml::to_string(value) {
+                let mut value = value.clone();
+                remap_node_ref_fields(world, script_name, &mut value, &authoring_to_new);
+                match toml::to_string(&value) {
                     Ok(s) => {
                         pending.scripts.insert(script_name.clone(), s.into_bytes());
                     }
@@ -817,6 +840,53 @@ fn instantiate_node_file_internal(
         },
         source_entities: uuid_to_entity,
     })
+}
+
+/// Rewrite node/component-ref UUIDs in a single script's field table so refs
+/// that target nodes within this instantiated asset resolve to the freshly
+/// spawned nodes.
+///
+/// Node and component refs serialize as a node's authoring NodeId (a UUID
+/// string, tagged [`FIELD_TAG_NODE_REF`] in the field map). After
+/// instantiation every node has a *new* NodeId, so a stored authoring UUID
+/// would resolve to nothing. For each node-ref field we look the stored UUID up
+/// in `authoring_to_new` and, when it names a node from this same asset, swap in
+/// the new UUID. Refs to nodes outside this asset (absent from the map) and
+/// asset refs ([`FIELD_TAG_ASSET_REF`], whose AssetId is stable) are left
+/// untouched. A no-op when no field map is loaded or the script type is unknown.
+fn remap_node_ref_fields(
+    world: &World,
+    script_name: &str,
+    value: &mut toml::Value,
+    authoring_to_new: &HashMap<Uuid, Uuid>,
+) {
+    use acacia_scripting_core::field_map::{FieldMapResource, FIELD_TAG_NODE_REF};
+
+    let Some(table) = value.as_table_mut() else {
+        return;
+    };
+
+    let Some(field_map) = world.get_resource::<FieldMapResource>() else {
+        return;
+    };
+    let Some(entry) = field_map.get_by_name(script_name) else {
+        return;
+    };
+
+    for field in &entry.fields {
+        if field.type_tag != FIELD_TAG_NODE_REF {
+            continue;
+        }
+        let Some(toml::Value::String(stored)) = table.get(&field.name) else {
+            continue;
+        };
+        let Ok(authoring_id) = Uuid::parse_str(stored) else {
+            continue;
+        };
+        if let Some(new_id) = authoring_to_new.get(&authoring_id) {
+            table.insert(field.name.clone(), toml::Value::String(new_id.to_string()));
+        }
+    }
 }
 
 /// Read a node file from disk.
@@ -874,7 +944,9 @@ mod tests {
     use super::*;
     use crate::registry::NodeComponentRegistry;
     use crate::save::{save_node, to_toml_string};
-    use acacia_api_desc::{FieldDescriptor, FieldType};
+    use acacia_api_desc::{
+        ComponentCategory, ComponentClassification, ComponentDescriptor, FieldDescriptor, FieldType,
+    };
     use acacia_ecs::hierarchy::{Children, Parent};
     use acacia_ecs::transform3d::{GlobalTransform3D, LocalTransform3D};
     use acacia_ecs::World;
@@ -917,6 +989,78 @@ mod tests {
             vec![FieldDescriptor::new("value", "Value", FieldType::F32)],
         );
         registry
+    }
+
+    #[test]
+    fn fully_qualified_descriptor_key_loads_without_short_alias_fallback() {
+        let mut registry = NodeComponentRegistry::new();
+        let descriptor = ComponentDescriptor::new(
+            DescriptorKey::new("acacia.node.Speed").expect("valid descriptor key"),
+            "Speed",
+            "Speed",
+            ComponentCategory::Custom("node".to_string()),
+            ComponentClassification::authoring(),
+        );
+        registry.register_with_component_descriptor::<Speed>("Speed", descriptor);
+        let mut world = setup_world();
+        let toml_str = r#"
+[node_file]
+id = "00000000-0000-0000-0000-000000000001"
+name = "Descriptor Key"
+format_version = 1
+
+[[node]]
+id = "00000000-0000-0000-0000-000000000010"
+name = "Root"
+order = 0
+
+[node.transform_3d]
+position = [0.0, 0.0, 0.0]
+rotation = [0.0, 0.0, 0.0, 1.0]
+scale = [1.0, 1.0, 1.0]
+
+[node.components."acacia.node.Speed"]
+value = 2.5
+"#;
+
+        let result = load_node(&mut world, &registry, toml_str).expect("descriptor key loads");
+        let entity = result.all_entities[0];
+        assert_eq!(
+            *world.get_component::<Speed>(entity).expect("Speed loaded"),
+            Speed { value: 2.5 },
+        );
+    }
+
+    #[test]
+    fn unregistered_short_component_alias_is_rejected() {
+        let registry = setup_registry();
+        let mut world = setup_world();
+        let toml_str = r#"
+[node_file]
+id = "00000000-0000-0000-0000-000000000001"
+name = "Alias Rejection"
+format_version = 1
+
+[[node]]
+id = "00000000-0000-0000-0000-000000000010"
+name = "Root"
+order = 0
+
+[node.transform_3d]
+position = [0.0, 0.0, 0.0]
+rotation = [0.0, 0.0, 0.0, 1.0]
+scale = [1.0, 1.0, 1.0]
+
+[node.components.SpeedAlias]
+value = 2.5
+"#;
+
+        let result = load_node(&mut world, &registry, toml_str);
+        assert!(matches!(
+            result,
+            Err(NodeError::UnknownComponent(component)) if component == "SpeedAlias"
+        ));
+        assert_eq!(world.alive_count(), 0);
     }
 
     #[test]
@@ -1425,7 +1569,13 @@ scale = [1.0, 1.0, 1.0]
     #[test]
     fn malformed_descriptor_envelope_errors() {
         let registry = setup_registry();
-        let toml_str = r#"
+        let descriptor_id = registry
+            .get_by_name("Speed")
+            .expect("Speed descriptor registered")
+            .component_descriptor
+            .id;
+        let toml_str = format!(
+            r#"
 [node_file]
 id = "00000000-0000-0000-0000-000000000001"
 name = "Malformed Descriptor Test"
@@ -1441,23 +1591,23 @@ position = [0.0, 0.0, 0.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
 
-[node.components."not-a-uuid"]
-
-[node.components."not-a-uuid".fields]
-"#;
+[node.components."{descriptor_id}"]
+fields = 1
+"#
+        );
 
         let mut world = setup_world();
-        let result = load_node(&mut world, &registry, toml_str);
+        let result = load_node(&mut world, &registry, &toml_str);
 
         assert!(matches!(
             result,
-            Err(NodeError::ComponentDeserialize { component, .. }) if component == "not-a-uuid"
+            Err(NodeError::ComponentDeserialize { component, .. }) if component == descriptor_id.to_string()
         ));
         assert_eq!(world.alive_count(), 0);
     }
 
     #[test]
-    fn legacy_component_alias_uses_friendly_fields() {
+    fn legacy_component_alias_is_rejected() {
         let mut registry = NodeComponentRegistry::new();
         registry.register_with_fields::<Speed>(
             "SpriteRenderer2D",
@@ -1489,10 +1639,12 @@ scale = [1.0, 1.0, 1.0]
 value = 3.5
 "#;
 
-        let result = load_node(&mut world, &registry, toml_str).unwrap();
-        let entity = result.all_entities[0];
-        let speed = world.get_component::<Speed>(entity).unwrap();
-        assert_eq!(speed.value, 3.5);
+        let result = load_node(&mut world, &registry, toml_str);
+        assert!(matches!(
+            result,
+            Err(NodeError::UnknownComponent(component)) if component == "SpriteRenderer"
+        ));
+        assert_eq!(world.alive_count(), 0);
     }
 
     #[test]
@@ -1615,6 +1767,173 @@ Speed = 5.0
         } else {
             panic!("scripts.EnemyAI must be a table");
         }
+    }
+
+    /// Instantiating a node asset whose script holds a node-ref pointing at a
+    /// sibling node in the same asset must rewrite the stored authoring UUID to
+    /// the sibling's freshly-spawned NodeId, so the reference resolves inside the
+    /// new instance instead of dangling on the unused authoring UUID.
+    #[test]
+    fn instantiate_remaps_node_ref_to_freshly_spawned_sibling() {
+        use acacia_scripting_core::field_map::{
+            FieldBlobEntry, FieldEntry, FieldMapResource, FIELD_TAG_NODE_REF,
+        };
+
+        // The script type "RefHolder" has a single node-ref field "TargetNode"
+        // occupying a 16-byte UUID slot (tag 18), mirroring the C# generator.
+        let entry = FieldBlobEntry {
+            type_id: 0xF00D_0001_u64, // arbitrary; only the name mapping is exercised here
+            blob_size: 16,
+            blob_alignment: 1,
+            fields: vec![FieldEntry {
+                type_tag: FIELD_TAG_NODE_REF,
+                ecs_offset: 0,
+                name: "TargetNode".to_owned(),
+            }],
+            dynamic_fields: Vec::new(),
+        };
+        let type_id = entry.type_id;
+        let mut field_map = FieldMapResource::from_entries(vec![entry]);
+        field_map.register_name("RefHolder".to_owned(), type_id);
+
+        let mut world = setup_world();
+        world.register_component::<PendingScriptFields>("PendingScriptFields");
+        world.insert_resource(field_map);
+        let registry = setup_registry();
+
+        // Two sibling nodes; the parent's RefHolder script references the child by
+        // its AUTHORING NodeId. Both nodes get fresh NodeIds on instantiate.
+        let parent_authoring = "00000000-0000-0000-0000-0000000000a0";
+        let child_authoring = "00000000-0000-0000-0000-0000000000b0";
+        let toml_str = format!(
+            r#"
+[node_file]
+id = "00000000-0000-0000-0000-000000000001"
+name = "Ref Remap Asset"
+format_version = 1
+
+[[node]]
+id = "{parent_authoring}"
+name = "Parent"
+order = 0
+
+[node.transform_3d]
+position = [0.0, 0.0, 0.0]
+rotation = [0.0, 0.0, 0.0, 1.0]
+scale = [1.0, 1.0, 1.0]
+
+[node.scripts.RefHolder]
+TargetNode = "{child_authoring}"
+
+[[node]]
+id = "{child_authoring}"
+name = "Child"
+order = 1
+parent = "{parent_authoring}"
+
+[node.transform_3d]
+position = [0.0, 0.0, 0.0]
+rotation = [0.0, 0.0, 0.0, 1.0]
+scale = [1.0, 1.0, 1.0]
+"#
+        );
+
+        let result =
+            instantiate_node_asset_with_sources(&mut world, &registry, &toml_str, None, None)
+                .expect("instantiate must succeed");
+
+        // The fresh NodeId the child was actually spawned with.
+        let child_authoring_uuid = Uuid::parse_str(child_authoring).unwrap();
+        let child_entity = result.source_entities[&child_authoring_uuid];
+        let child_new_id = world
+            .get_entity_id(child_entity)
+            .expect("spawned child must have a NodeId");
+
+        // Sanity: the fresh id must differ from the authoring id (it was reassigned).
+        assert_ne!(child_new_id, child_authoring_uuid);
+
+        // The parent's stored ref must now equal the child's fresh NodeId.
+        let parent_authoring_uuid = Uuid::parse_str(parent_authoring).unwrap();
+        let parent_entity = result.source_entities[&parent_authoring_uuid];
+        let pending = world
+            .get_component::<PendingScriptFields>(parent_entity)
+            .expect("parent must have PendingScriptFields");
+        let stored = std::str::from_utf8(&pending.scripts["RefHolder"]).unwrap();
+        let parsed: toml::Table = toml::from_str(stored).unwrap();
+        assert_eq!(
+            parsed["TargetNode"].as_str(),
+            Some(child_new_id.to_string().as_str()),
+            "node ref must be remapped to the child's freshly-spawned NodeId"
+        );
+    }
+
+    /// A node ref pointing OUTSIDE the asset (an authoring UUID not present among
+    /// the instantiated nodes) is left untouched — there is nothing to remap it to.
+    #[test]
+    fn instantiate_leaves_external_node_ref_untouched() {
+        use acacia_scripting_core::field_map::{
+            FieldBlobEntry, FieldEntry, FieldMapResource, FIELD_TAG_NODE_REF,
+        };
+
+        let entry = FieldBlobEntry {
+            type_id: 0xF00D_0002_u64,
+            blob_size: 16,
+            blob_alignment: 1,
+            fields: vec![FieldEntry {
+                type_tag: FIELD_TAG_NODE_REF,
+                ecs_offset: 0,
+                name: "TargetNode".to_owned(),
+            }],
+            dynamic_fields: Vec::new(),
+        };
+        let type_id = entry.type_id;
+        let mut field_map = FieldMapResource::from_entries(vec![entry]);
+        field_map.register_name("RefHolder".to_owned(), type_id);
+
+        let mut world = setup_world();
+        world.register_component::<PendingScriptFields>("PendingScriptFields");
+        world.insert_resource(field_map);
+        let registry = setup_registry();
+
+        let external = "00000000-0000-0000-0000-0000000000ff";
+        let toml_str = format!(
+            r#"
+[node_file]
+id = "00000000-0000-0000-0000-000000000001"
+name = "External Ref Asset"
+format_version = 1
+
+[[node]]
+id = "00000000-0000-0000-0000-0000000000a0"
+name = "Root"
+order = 0
+
+[node.transform_3d]
+position = [0.0, 0.0, 0.0]
+rotation = [0.0, 0.0, 0.0, 1.0]
+scale = [1.0, 1.0, 1.0]
+
+[node.scripts.RefHolder]
+TargetNode = "{external}"
+"#
+        );
+
+        let result =
+            instantiate_node_asset_with_sources(&mut world, &registry, &toml_str, None, None)
+                .expect("instantiate must succeed");
+
+        let root_authoring = Uuid::parse_str("00000000-0000-0000-0000-0000000000a0").unwrap();
+        let root_entity = result.source_entities[&root_authoring];
+        let pending = world
+            .get_component::<PendingScriptFields>(root_entity)
+            .expect("root must have PendingScriptFields");
+        let stored = std::str::from_utf8(&pending.scripts["RefHolder"]).unwrap();
+        let parsed: toml::Table = toml::from_str(stored).unwrap();
+        assert_eq!(
+            parsed["TargetNode"].as_str(),
+            Some(external),
+            "external node ref must be left untouched"
+        );
     }
 }
 

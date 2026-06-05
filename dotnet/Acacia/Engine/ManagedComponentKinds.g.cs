@@ -65,6 +65,8 @@ internal enum ManagedComponentKind : uint
     NavMeshAgent = 56,
     NavMeshSurface = 57,
     NavMeshObstacle = 58,
+    ParticleEmitter2D = 59,
+    ParticleSystemRenderer3D = 60,
 }
 
 internal enum NativeComponentCategory : uint
@@ -122,7 +124,7 @@ internal static partial class ComponentRegistry
         RegisterNativeKind<Decal3D>(ManagedComponentKind.Decal3D);
         RegisterNativeKind<SkinnedMeshRenderer3D>(ManagedComponentKind.SkinnedMeshRenderer3D);
         RegisterNativeKind<BillboardRenderer3D>(ManagedComponentKind.BillboardRenderer3D);
-        RegisterNativeKind<ParticleSystem>(ManagedComponentKind.ParticleEmitter);
+        RegisterNativeKind<ParticleSystem3D>(ManagedComponentKind.ParticleEmitter);
         RegisterNativeKind<SpriteRenderer2D>(ManagedComponentKind.SpriteRenderer2D);
         RegisterNativeKind<Transform3D>(ManagedComponentKind.Transform3D);
         RegisterNativeKind<Camera2D>(ManagedComponentKind.Camera2D);
@@ -147,9 +149,11 @@ internal static partial class ComponentRegistry
         RegisterNativeKind<Transform2D>(ManagedComponentKind.Transform2D);
         RegisterNativeKind<AudioSource2D>(ManagedComponentKind.AudioSource2D);
         RegisterNativeKind<AudioListener2D>(ManagedComponentKind.AudioListener2D);
-        RegisterNativeKind<NavMeshAgent>(ManagedComponentKind.NavMeshAgent);
-        RegisterNativeKind<NavMeshSurface>(ManagedComponentKind.NavMeshSurface);
-        RegisterNativeKind<NavMeshObstacle>(ManagedComponentKind.NavMeshObstacle);
+        RegisterNativeKind<NavMeshAgent3D>(ManagedComponentKind.NavMeshAgent);
+        RegisterNativeKind<NavMeshSurface3D>(ManagedComponentKind.NavMeshSurface);
+        RegisterNativeKind<NavMeshObstacle3D>(ManagedComponentKind.NavMeshObstacle);
+        RegisterNativeKind<ParticleSystem2D>(ManagedComponentKind.ParticleEmitter2D);
+        RegisterNativeKind<ParticleSystemRenderer3D>(ManagedComponentKind.ParticleSystemRenderer3D);
         RegisterNativeCategory<Component>(NativeComponentCategory.Component);
         RegisterNativeCategory<Collider2D>(NativeComponentCategory.Collider2D);
         RegisterNativeCategory<Collider3D>(NativeComponentCategory.Collider3D);
@@ -220,7 +224,7 @@ internal static partial class ComponentRegistry
             ManagedComponentKind.Decal3D => new Decal3D(entityRef),
             ManagedComponentKind.SkinnedMeshRenderer3D => new SkinnedMeshRenderer3D(entityRef),
             ManagedComponentKind.BillboardRenderer3D => new BillboardRenderer3D(entityRef),
-            ManagedComponentKind.ParticleEmitter => new ParticleSystem(entityRef),
+            ManagedComponentKind.ParticleEmitter => new ParticleSystem3D(entityRef),
             ManagedComponentKind.SpriteRenderer2D => new SpriteRenderer2D(entityRef),
             ManagedComponentKind.Transform3D => new Transform3D(entityRef),
             ManagedComponentKind.Camera2D => new Camera2D(entityRef),
@@ -245,9 +249,11 @@ internal static partial class ComponentRegistry
             ManagedComponentKind.Transform2D => new Transform2D(entityRef),
             ManagedComponentKind.AudioSource2D => new AudioSource2D(entityRef),
             ManagedComponentKind.AudioListener2D => new AudioListener2D(entityRef),
-            ManagedComponentKind.NavMeshAgent => new NavMeshAgent(entityRef),
-            ManagedComponentKind.NavMeshSurface => new NavMeshSurface(entityRef),
-            ManagedComponentKind.NavMeshObstacle => new NavMeshObstacle(entityRef),
+            ManagedComponentKind.NavMeshAgent => new NavMeshAgent3D(entityRef),
+            ManagedComponentKind.NavMeshSurface => new NavMeshSurface3D(entityRef),
+            ManagedComponentKind.NavMeshObstacle => new NavMeshObstacle3D(entityRef),
+            ManagedComponentKind.ParticleEmitter2D => new ParticleSystem2D(entityRef),
+            ManagedComponentKind.ParticleSystemRenderer3D => new ParticleSystemRenderer3D(entityRef),
             _ => null,
         };
     }

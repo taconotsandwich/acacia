@@ -5,6 +5,8 @@ namespace Acacia.Engine.Tests;
 
 public class AnimationGraphApiTests
 {
+    private static EntityRef TestEntity => new(new Entity { Bits = 0x0000000100000001UL });
+
     [Fact]
     public void AnimationGraph_BuildsTypedLocomotionDescriptor()
     {
@@ -123,5 +125,146 @@ public class AnimationGraphApiTests
         Assert.Throws<InvalidOperationException>(() => graph.Float("speed"));
         Assert.Throws<ArgumentException>(() => graph.Clip(AssetRef<AnimationClip3D>.Empty));
         Assert.Throws<InvalidOperationException>(() => AnimationGraph.Create("NoOutput").Build());
+    }
+
+    [Fact]
+    public void Animator3D_RejectsInvalidInputsBeforeNativeCalls()
+    {
+        var animator = new Animator3D(TestEntity);
+        var speed = new AnimationFloat(new AnimationParameterId(1), "speed");
+        var target = new AnimationVector3(new AnimationParameterId(2), "target");
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => animator.Speed = float.NaN);
+        Assert.Throws<ArgumentOutOfRangeException>(() => animator.RootMotionMode = (RootMotionMode)255);
+        Assert.Throws<ArgumentOutOfRangeException>(() => animator.Set(speed, float.PositiveInfinity));
+        Assert.Throws<ArgumentOutOfRangeException>(() => animator.Set(target, new Vector3(float.NaN, 0f, 0f)));
+        Assert.Throws<ArgumentException>(() => animator.StopMontage(default));
+        Assert.Throws<ArgumentException>(() => animator.JumpToMontageSection(default, MontageSection.From("Intro")));
+        Assert.Throws<ArgumentException>(() => animator.IsMontageActive(default));
+        Assert.Throws<ArgumentException>(() => animator.GetBoneIndex(""));
+    }
+
+    [Fact]
+    public void Animator2D_RejectsInvalidInputsBeforeNativeCalls()
+    {
+        var animator = new Animator2D(TestEntity);
+
+        Assert.Throws<ArgumentException>(() => animator.Play(AssetRef<AnimationClip2D>.Empty));
+        Assert.Throws<ArgumentOutOfRangeException>(() => animator.Speed = float.NaN);
+    }
+
+    [Fact]
+    public void AnimationGraph_RejectsInvalidNumericAndConditionData()
+    {
+        var graph = AnimationGraph.Create("InvalidNumeric");
+        var clip = AssetRef<AnimationClip3D>.From(AssetId.FromStableName("clip:invalid"));
+        var database = AssetRef<MotionDatabaseAsset>.From(AssetId.FromStableName("motion-db:invalid"));
+        var pose = graph.Clip(clip);
+        var speed = graph.Float("speed");
+        var target = graph.Vector3("target");
+        var pole = graph.Vector3("pole");
+        var weight = graph.Float("weight", 1f);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => AnimationGraph.Create("BadFloat").Float("bad", float.NaN));
+        Assert.Throws<ArgumentOutOfRangeException>(() => AnimationGraph.Create("BadVector").Vector3("bad", new Vector3(0f, float.PositiveInfinity, 0f)));
+        Assert.Throws<ArgumentNullException>(() => AnimationBoneMask.From(null!));
+        Assert.Throws<ArgumentOutOfRangeException>(() => AnimationBoneMask.From(float.NaN));
+        Assert.Throws<ArgumentOutOfRangeException>(() => AnimationBoneMask.From(1.1f));
+        Assert.Throws<ArgumentException>(() => default(AnimationFloat).GreaterThan(1f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => speed.GreaterThan(float.NaN));
+        Assert.Throws<ArgumentException>(() => AnimationCondition.ClipEnded().And(default));
+        Assert.Throws<ArgumentException>(() => default(AnimationCondition).Not());
+        Assert.Throws<ArgumentOutOfRangeException>(() => graph.Inertialize(pose, -0.01f));
+        Assert.Throws<ArgumentNullException>(() => graph.IKChain(pose, null!, target, weight));
+        Assert.Throws<ArgumentOutOfRangeException>(() => graph.IKChain(pose, new[] { new BoneIndex(0), new BoneIndex(1) }, target, weight, (ChainIKSolver)255));
+        Assert.Throws<ArgumentOutOfRangeException>(() => graph.IKChain(pose, new[] { new BoneIndex(0), new BoneIndex(1) }, target, weight, maxIterations: 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => graph.LookAt(pose, new[] { new BoneIndex(0) }, target, chainWeights: new[] { float.NaN }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => graph.FullBodyIKEffector(0, target, pole, positionAlpha: 1.1f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => graph.MotionMatch(database, queryRate: 0));
+    }
+
+    [Fact]
+    public void AnimationGraph_BuildersAreImmutableAfterBuildAndAnyIsExact()
+    {
+        var graph = AnimationGraph.Create("BuilderGuards");
+        var clip = AssetRef<AnimationClip3D>.From(AssetId.FromStableName("clip:builder"));
+        var pose = graph.Clip(clip);
+        var speed = graph.Float("speed");
+
+        var blendSpace = graph.BlendSpace1D(speed).Entry(0f, clip);
+        blendSpace.Build();
+        Assert.Throws<InvalidOperationException>(() => blendSpace.Entry(1f, clip));
+
+        var stateMachine = graph.StateMachine()
+            .State("Idle", pose)
+            .State("Run", pose)
+            .Transition("Idle", "Run", speed.GreaterThan(0.1f));
+        stateMachine.Build();
+        Assert.Throws<InvalidOperationException>(() => stateMachine.State("Jump", pose));
+
+        Assert.Throws<ArgumentException>(() => graph.StateMachine().State(AnimationStateMachineBuilder.AnyState, pose));
+        Assert.Throws<ArgumentException>(() => graph.StateMachine().State("Tagged", pose, ""));
+
+        var lowerAny = graph.StateMachine()
+            .State("IdleLower", pose)
+            .State("RunLower", pose)
+            .Transition("any", "RunLower", speed.GreaterThan(0.1f));
+        Assert.Throws<InvalidOperationException>(() => lowerAny.Build());
+
+        var exactAny = graph.StateMachine()
+            .State("IdleExact", pose)
+            .State("RunExact", pose)
+            .Transition(AnimationStateMachineBuilder.AnyState, "RunExact", speed.GreaterThan(0.1f))
+            .Build();
+        Assert.False(exactAny.Id.IsEmpty);
+    }
+
+    [Fact]
+    public void AnimationGraph_SerializationRejectsMalformedDescriptors()
+    {
+        var clip = AssetRef<AnimationClip3D>.From(AssetId.FromStableName("clip:serialize"));
+        var graph = AnimationGraph.Create("SerializerGuards");
+        var speed = graph.Float("speed");
+        var pose = graph.Clip(clip);
+        graph.Output(graph.LayerBlend(pose, pose, speed));
+        var descriptor = graph.Build();
+
+        var malformedMaskNode = new AnimationLayerBlendNodeDescriptor(
+            new AnimationNodeId(100),
+            pose.Id,
+            pose.Id,
+            speed.Id,
+            new AnimationBoneMask(new[] { float.NaN }));
+        var malformedGraph = new AnimationGraphDescriptor(
+            "Malformed",
+            default,
+            descriptor.Parameters,
+            descriptor.Slots,
+            new AnimationNodeDescriptor[] { malformedMaskNode },
+            malformedMaskNode.Id);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => new AnimationGraphAsset { Descriptor = malformedGraph }.ToRuntimeBytes());
+
+        var malformedCondition = new AnimationConditionDescriptor(
+            AnimationConditionKind.Float,
+            speed.Id,
+            AnimationCompareOp.Greater,
+            float.NaN,
+            0,
+            false,
+            Array.Empty<AnimationConditionDescriptor>());
+        var malformedStateMachine = new AnimationStateMachineNodeDescriptor(
+            new AnimationNodeId(101),
+            new[] { new AnimationStateDescriptor("Idle", pose.Id, Array.Empty<string>()) },
+            new[] { new AnimationTransitionDescriptor("Idle", "Idle", malformedCondition, 0.1f, 0, true) });
+        var malformedConditionGraph = new AnimationGraphDescriptor(
+            "MalformedCondition",
+            default,
+            descriptor.Parameters,
+            descriptor.Slots,
+            new AnimationNodeDescriptor[] { malformedStateMachine },
+            malformedStateMachine.Id);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => new AnimationGraphAsset { Descriptor = malformedConditionGraph }.ToRuntimeBytes());
     }
 }

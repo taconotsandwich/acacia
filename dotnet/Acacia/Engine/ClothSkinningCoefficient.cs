@@ -10,6 +10,12 @@ namespace Acacia.Engine;
 [StructLayout(LayoutKind.Sequential)]
 public struct ClothSkinningCoefficient
 {
+    public ClothSkinningCoefficient(float maxDistance, float collisionSphereDistance)
+    {
+        MaxDistance = RuntimeReferenceGuards.RequireNonNegative(maxDistance, nameof(maxDistance));
+        CollisionSphereDistance = RuntimeReferenceGuards.RequireNonNegative(collisionSphereDistance, nameof(collisionSphereDistance));
+    }
+
     /// <summary>
     /// Maximum distance the vertex can move from its skinned position.
     /// 0 = fully pinned, float.MaxValue = fully simulated.

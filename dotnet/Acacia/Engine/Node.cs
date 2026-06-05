@@ -1,6 +1,5 @@
 using System.Numerics;
 using System.ComponentModel;
-using System.Text;
 using System.Threading;
 
 namespace Acacia.Engine;
@@ -51,25 +50,31 @@ public sealed class Node : IEquatable<Node>
     {
         get
         {
-            if (!IsAlive) return string.Empty;
+            EnsureAlive();
             unsafe
             {
-                Span<byte> buf = stackalloc byte[256];
-                int result;
-                fixed (byte* ptr = buf)
+                int required = NativeMethods.acacia_entity_get_name(Inner, IntPtr.Zero, 0);
+                if (required == 0)
+                    return string.Empty;
+
+                int length = required < 0 ? -required : required;
+                byte[] bytes = new byte[length];
+                fixed (byte* ptr = bytes)
                 {
-                    result = NativeMethods.acacia_entity_get_name(Inner, (IntPtr)ptr, buf.Length);
+                    int written = NativeMethods.acacia_entity_get_name(Inner, (IntPtr)ptr, bytes.Length);
+                    if (written < 0 || written > bytes.Length)
+                        throw new InvalidOperationException("Native node name buffer contract was violated.");
+                    return RuntimeReferenceGuards.GetUtf8String(bytes.AsSpan(0, written));
                 }
-                if (result <= 0) return string.Empty;
-                return Encoding.UTF8.GetString(buf[..result]);
             }
         }
         set
         {
+            RuntimeReferenceGuards.RequireName(value, nameof(value));
             EnsureAlive();
             unsafe
             {
-                byte[] bytes = Encoding.UTF8.GetBytes(value);
+                byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(value, nameof(value));
                 fixed (byte* ptr = bytes)
                 {
                     var status = NativeMethods.acacia_entity_set_name(Inner, (IntPtr)ptr, bytes.Length);
@@ -86,7 +91,11 @@ public sealed class Node : IEquatable<Node>
     /// <summary>Local enabled state.</summary>
     public bool Enabled
     {
-        get => IsAlive && NativeMethods.acacia_entity_get_active(Inner) != 0;
+        get
+        {
+            EnsureAlive();
+            return NativeMethods.acacia_entity_get_active(Inner) != 0;
+        }
         set
         {
             EnsureAlive();
@@ -97,12 +106,23 @@ public sealed class Node : IEquatable<Node>
     }
 
     /// <summary>Effective enabled state after parent inheritance.</summary>
-    public bool EnabledInTree => IsAlive && NativeMethods.acacia_entity_get_active_in_hierarchy(Inner) != 0;
+    public bool EnabledInTree
+    {
+        get
+        {
+            EnsureAlive();
+            return NativeMethods.acacia_entity_get_active_in_hierarchy(Inner) != 0;
+        }
+    }
 
     /// <summary>Filtering layer for renderer/physics systems.</summary>
     public int Layer
     {
-        get => IsAlive ? NativeMethods.acacia_entity_get_layer(Inner) : 0;
+        get
+        {
+            EnsureAlive();
+            return NativeMethods.acacia_entity_get_layer(Inner);
+        }
         set
         {
             EnsureAlive();
@@ -123,22 +143,29 @@ public sealed class Node : IEquatable<Node>
     {
         get
         {
-            if (!IsAlive) return null;
+            EnsureAlive();
             var parent = NativeMethods.acacia_entity_get_parent(Inner);
             return TryFromEntity(parent);
         }
     }
 
     /// <summary>The number of direct children.</summary>
-    public int ChildCount => IsAlive ? NativeMethods.acacia_entity_get_child_count(Inner) : 0;
+    public int ChildCount
+    {
+        get
+        {
+            EnsureAlive();
+            int count = NativeMethods.acacia_entity_get_child_count(Inner);
+            if (count < 0)
+                throw new InvalidOperationException("Native node child count must be non-negative.");
+            return count;
+        }
+    }
 
     public IReadOnlyList<Node> Children
     {
         get
         {
-            if (!IsAlive)
-                return Array.Empty<Node>();
-
             int count = ChildCount;
             var children = new Node[count];
             for (int i = 0; i < count; i++)
@@ -162,6 +189,7 @@ public sealed class Node : IEquatable<Node>
     /// <summary>Move this node under a new parent.</summary>
     public void Reparent(Node? parent, ReparentMode mode = ReparentMode.KeepWorldPose)
     {
+        EnumGuards.ThrowIfUndefined(mode, nameof(mode));
         EnsureAlive();
         parent?.EnsureAlive();
 
@@ -201,6 +229,8 @@ public sealed class Node : IEquatable<Node>
     {
         EnsureAlive();
         options.Parent?.EnsureAlive();
+        if (options.WorldPose is { } worldPose)
+            RuntimeReferenceGuards.RequireNodePose(worldPose, nameof(options.WorldPose));
 
         NodePose? requestedPose = options.WorldPose;
         if (requestedPose == null && options.Parent != null && options.KeepWorldPose)
@@ -269,10 +299,11 @@ public sealed class Node : IEquatable<Node>
     /// <summary>Destroy this live node and its descendants after a real-time delay.</summary>
     public void DestroyAfter(TimeSpan delay)
     {
+        RuntimeReferenceGuards.RequireNonNegativeDelay(delay, nameof(delay));
         if (!IsAlive)
             return;
 
-        var seconds = Math.Max(0f, (float)delay.TotalSeconds);
+        var seconds = (float)delay.TotalSeconds;
         var status = NativeMethods.acacia_node_destroy_deferred(Inner, seconds);
         if (status != StatusCode.Ok)
             throw new InvalidOperationException(NativeErrors.Describe("Node destroy failed", status));
@@ -304,11 +335,12 @@ public sealed class Node : IEquatable<Node>
     /// <summary>Resolve a relative child path from this node.</summary>
     public Node? GetNode(NodePath path)
     {
+        string[] segments = RuntimeReferenceGuards.RequirePathSegments(path, nameof(path), allowSelf: true);
         if (!IsAlive) return null;
-        if (string.IsNullOrWhiteSpace(path.Value)) return this;
+        if (segments.Length == 0) return this;
 
         Node? current = this;
-        foreach (var segment in path.Value.Split('/', StringSplitOptions.RemoveEmptyEntries))
+        foreach (var segment in segments)
         {
             current = current?.FindDirectChild(segment);
             if (current == null)
@@ -327,6 +359,7 @@ public sealed class Node : IEquatable<Node>
     /// <summary>Add this node to a multi-membership group.</summary>
     public void AddToGroup(string group)
     {
+        RuntimeReferenceGuards.RequireName(group, nameof(group));
         EnsureAlive();
         WithUtf8(group, (ptr, len) =>
         {
@@ -339,6 +372,7 @@ public sealed class Node : IEquatable<Node>
     /// <summary>Remove this node from a group.</summary>
     public void RemoveFromGroup(string group)
     {
+        RuntimeReferenceGuards.RequireName(group, nameof(group));
         EnsureAlive();
         WithUtf8(group, (ptr, len) =>
         {
@@ -351,6 +385,7 @@ public sealed class Node : IEquatable<Node>
     /// <summary>Return whether this node belongs to a group.</summary>
     public bool IsInGroup(string group)
     {
+        RuntimeReferenceGuards.RequireName(group, nameof(group));
         if (!IsAlive) return false;
         return WithUtf8(group, (ptr, len) => NativeMethods.acacia_node_group_contains(Inner, ptr, len) != 0);
     }
@@ -386,7 +421,7 @@ public sealed class Node : IEquatable<Node>
 
     private static unsafe void WithUtf8(string value, Action<IntPtr, int> action)
     {
-        byte[] bytes = Encoding.UTF8.GetBytes(value);
+        byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(value, nameof(value));
         fixed (byte* ptr = bytes)
         {
             action((IntPtr)ptr, bytes.Length);
@@ -395,7 +430,7 @@ public sealed class Node : IEquatable<Node>
 
     private static unsafe T WithUtf8<T>(string value, Func<IntPtr, int, T> action)
     {
-        byte[] bytes = Encoding.UTF8.GetBytes(value);
+        byte[] bytes = RuntimeReferenceGuards.GetUtf8Bytes(value, nameof(value));
         fixed (byte* ptr = bytes)
         {
             return action((IntPtr)ptr, bytes.Length);

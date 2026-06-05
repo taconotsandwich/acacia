@@ -15,10 +15,6 @@ public class CameraStateTests
         NearClip = 0.1f,
         FarClip = 500f,
         Dutch = 0f,
-        PositionDamping = new Vector3(1f, 1f, 1f),
-        RotationDamping = new Vector3(0f, 0f, 0f),
-        RawPosition = new Vector3(0f, 0f, 0f),
-        RawRotation = Quaternion.Identity,
     };
 
     private static CameraState SampleB() => new CameraState
@@ -29,10 +25,6 @@ public class CameraStateTests
         NearClip = 0.3f,
         FarClip = 1500f,
         Dutch = 40f,
-        PositionDamping = new Vector3(3f, 3f, 3f),
-        RotationDamping = new Vector3(2f, 2f, 2f),
-        RawPosition = new Vector3(2f, 4f, 6f),
-        RawRotation = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.PI / 2f),
     };
 
     [Fact]
@@ -47,8 +39,6 @@ public class CameraStateTests
         Assert.Equal(a.NearClip, r.NearClip, 5);
         Assert.Equal(a.FarClip, r.FarClip, 5);
         Assert.Equal(a.Dutch, r.Dutch, 5);
-        Assert.Equal(a.PositionDamping, r.PositionDamping);
-        Assert.Equal(a.RawPosition, r.RawPosition);
         AssertQuatClose(a.Rotation, r.Rotation);
     }
 
@@ -64,8 +54,6 @@ public class CameraStateTests
         Assert.Equal(b.NearClip, r.NearClip, 5);
         Assert.Equal(b.FarClip, r.FarClip, 5);
         Assert.Equal(b.Dutch, r.Dutch, 5);
-        Assert.Equal(b.PositionDamping, r.PositionDamping);
-        Assert.Equal(b.RotationDamping, r.RotationDamping);
         AssertQuatClose(b.Rotation, r.Rotation);
     }
 
@@ -81,7 +69,6 @@ public class CameraStateTests
         Assert.Equal(20f, r.Dutch, 4);           // 0 -> 40
         Assert.Equal(0.2f, r.NearClip, 4);       // 0.1 -> 0.3
         Assert.Equal(1000f, r.FarClip, 3);       // 500 -> 1500
-        Assert.Equal(new Vector3(2f, 2f, 2f), r.PositionDamping);
     }
 
     [Fact]
@@ -104,11 +91,21 @@ public class CameraStateTests
     }
 
     [Fact]
+    public void Lerp_AllowsFiniteOvershootProgress()
+    {
+        var a = SampleA();
+        var b = SampleB();
+        var r = CameraState.Lerp(a, b, 1.01f);
+
+        Assert.True(r.Position.X > b.Position.X);
+        Assert.True(r.FieldOfView > b.FieldOfView);
+    }
+
+    [Fact]
     public void Default_HasIdentityRotationAndSaneClips()
     {
         var d = CameraState.Default;
         Assert.Equal(Quaternion.Identity, d.Rotation);
-        Assert.Equal(Quaternion.Identity, d.RawRotation);
         Assert.Equal(Vector3.Zero, d.Position);
         Assert.True(d.NearClip > 0f);
         Assert.True(d.FarClip > d.NearClip);

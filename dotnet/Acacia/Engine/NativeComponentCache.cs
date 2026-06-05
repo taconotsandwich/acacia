@@ -12,6 +12,8 @@ internal static class NativeComponentCache
         ManagedComponentKind kind,
         Func<Component?> create)
     {
+        EnumGuards.ThrowIfUndefined(kind, nameof(kind));
+        ArgumentNullException.ThrowIfNull(create);
         if (entity.Bits == 0)
             return null;
 
@@ -33,6 +35,7 @@ internal static class NativeComponentCache
 
     internal static void Remove(Entity entity, ManagedComponentKind kind)
     {
+        EnumGuards.ThrowIfUndefined(kind, nameof(kind));
         if (entity.Bits == 0)
             return;
 

@@ -10,42 +10,106 @@ public abstract class Joint2D : Component2D
     /// <summary>The entity connected to this joint.</summary>
     public EntityRef ConnectedBody
     {
-        get { unsafe { FfiJoint2D data; NativeMethods.acacia_joint_2d_get(Entity.Inner, (nint)(&data)); return new EntityRef(new Entity { Bits = data.ConnectedEntity }); } }
-        set { unsafe { FfiJoint2D data; NativeMethods.acacia_joint_2d_get(Entity.Inner, (nint)(&data)); data.ConnectedEntity = value.Inner.Bits; NativeMethods.acacia_joint_2d_set(Entity.Inner, (nint)(&data)); } }
+        get => new(new Entity { Bits = ReadJoint().ConnectedEntity });
+        set
+        {
+            FfiJoint2D data = ReadJoint();
+            data.ConnectedEntity = value.Inner.Bits;
+            WriteJoint(data);
+        }
     }
 
     /// <summary>The anchor point on the local body in local space.</summary>
     public Vector2 AnchorA
     {
-        get { unsafe { FfiJoint2D data; NativeMethods.acacia_joint_2d_get(Entity.Inner, (nint)(&data)); return new Vector2(data.AnchorAX, data.AnchorAY); } }
-        set { unsafe { FfiJoint2D data; NativeMethods.acacia_joint_2d_get(Entity.Inner, (nint)(&data)); data.AnchorAX = value.X; data.AnchorAY = value.Y; NativeMethods.acacia_joint_2d_set(Entity.Inner, (nint)(&data)); } }
+        get
+        {
+            FfiJoint2D data = ReadJoint();
+            var value = new Vector2(data.AnchorAX, data.AnchorAY);
+            PhysicsGuards.RequireFinite(value, nameof(AnchorA));
+            return value;
+        }
+        set
+        {
+            value = PhysicsGuards.RequireFinite(value, nameof(value));
+            FfiJoint2D data = ReadJoint();
+            data.AnchorAX = value.X;
+            data.AnchorAY = value.Y;
+            WriteJoint(data);
+        }
     }
 
     /// <summary>The anchor point on the connected body in local space.</summary>
     public Vector2 AnchorB
     {
-        get { unsafe { FfiJoint2D data; NativeMethods.acacia_joint_2d_get(Entity.Inner, (nint)(&data)); return new Vector2(data.AnchorBX, data.AnchorBY); } }
-        set { unsafe { FfiJoint2D data; NativeMethods.acacia_joint_2d_get(Entity.Inner, (nint)(&data)); data.AnchorBX = value.X; data.AnchorBY = value.Y; NativeMethods.acacia_joint_2d_set(Entity.Inner, (nint)(&data)); } }
+        get
+        {
+            FfiJoint2D data = ReadJoint();
+            var value = new Vector2(data.AnchorBX, data.AnchorBY);
+            PhysicsGuards.RequireFinite(value, nameof(AnchorB));
+            return value;
+        }
+        set
+        {
+            value = PhysicsGuards.RequireFinite(value, nameof(value));
+            FfiJoint2D data = ReadJoint();
+            data.AnchorBX = value.X;
+            data.AnchorBY = value.Y;
+            WriteJoint(data);
+        }
     }
 
     /// <summary>The force threshold at which this joint breaks. <c>float.MaxValue</c> means unbreakable.</summary>
     public float BreakForce
     {
-        get { unsafe { FfiJoint2D data; NativeMethods.acacia_joint_2d_get(Entity.Inner, (nint)(&data)); return data.BreakForce; } }
-        set { unsafe { FfiJoint2D data; NativeMethods.acacia_joint_2d_get(Entity.Inner, (nint)(&data)); data.BreakForce = value; NativeMethods.acacia_joint_2d_set(Entity.Inner, (nint)(&data)); } }
+        get => PhysicsGuards.RequireNonNegative(ReadJoint().BreakForce, nameof(BreakForce));
+        set
+        {
+            value = PhysicsGuards.RequireNonNegative(value, nameof(value));
+            FfiJoint2D data = ReadJoint();
+            data.BreakForce = value;
+            WriteJoint(data);
+        }
     }
 
     /// <summary>The torque threshold at which this joint breaks. <c>float.MaxValue</c> means unbreakable.</summary>
     public float BreakTorque
     {
-        get { unsafe { FfiJoint2D data; NativeMethods.acacia_joint_2d_get(Entity.Inner, (nint)(&data)); return data.BreakTorque; } }
-        set { unsafe { FfiJoint2D data; NativeMethods.acacia_joint_2d_get(Entity.Inner, (nint)(&data)); data.BreakTorque = value; NativeMethods.acacia_joint_2d_set(Entity.Inner, (nint)(&data)); } }
+        get => PhysicsGuards.RequireNonNegative(ReadJoint().BreakTorque, nameof(BreakTorque));
+        set
+        {
+            value = PhysicsGuards.RequireNonNegative(value, nameof(value));
+            FfiJoint2D data = ReadJoint();
+            data.BreakTorque = value;
+            WriteJoint(data);
+        }
     }
 
     /// <summary>Whether connected bodies should collide with each other.</summary>
     public bool CollideConnected
     {
-        get { unsafe { FfiJoint2D data; NativeMethods.acacia_joint_2d_get(Entity.Inner, (nint)(&data)); return data.EnableCollision != 0; } }
-        set { unsafe { FfiJoint2D data; NativeMethods.acacia_joint_2d_get(Entity.Inner, (nint)(&data)); data.EnableCollision = value ? (byte)1 : (byte)0; NativeMethods.acacia_joint_2d_set(Entity.Inner, (nint)(&data)); } }
+        get => PhysicsGuards.ReadBoolByte(ReadJoint().EnableCollision, nameof(CollideConnected));
+        set
+        {
+            FfiJoint2D data = ReadJoint();
+            data.EnableCollision = value ? (byte)1 : (byte)0;
+            WriteJoint(data);
+        }
+    }
+
+    private unsafe FfiJoint2D ReadJoint()
+    {
+        FfiJoint2D data;
+        PhysicsGuards.ThrowIfFailed(
+            NativeMethods.acacia_joint_2d_get(Entity.Inner, (nint)(&data)),
+            "Failed to read Joint2D");
+        return data;
+    }
+
+    private unsafe void WriteJoint(FfiJoint2D data)
+    {
+        PhysicsGuards.ThrowIfFailed(
+            NativeMethods.acacia_joint_2d_set(Entity.Inner, (nint)(&data)),
+            "Failed to write Joint2D");
     }
 }

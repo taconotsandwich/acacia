@@ -8,7 +8,7 @@ use acacia_node::{NodeComponentDescriptor, NodeComponentRegistry, NodeError};
 use glam::{Vec2, Vec3};
 
 use crate::components::DirectionalLight2D;
-use crate::serde_helpers::float_field;
+use crate::serde_helpers::{bool_field, float_field};
 
 const SCHEMA_NAME: &str = "DirectionalLight2D";
 const DESCRIPTOR_KEY: &str = "acacia.light2d.DirectionalLight2D";
@@ -23,6 +23,7 @@ pub fn register_directionallight2d_descriptor(registry: &mut NodeComponentRegist
     let serialize_fn: acacia_node::SerializeFn = Arc::new(|world, entity| {
         let c = world.get_component::<DirectionalLight2D>(entity)?;
         let mut t = toml::map::Map::new();
+        t.insert("Enabled".into(), toml::Value::Boolean(c.enabled));
         t.insert("ColorR".into(), toml::Value::Float(c.color.x as f64));
         t.insert("ColorG".into(), toml::Value::Float(c.color.y as f64));
         t.insert("ColorB".into(), toml::Value::Float(c.color.z as f64));
@@ -55,9 +56,11 @@ pub fn register_directionallight2d_descriptor(registry: &mut NodeComponentRegist
             float_field(SCHEMA_NAME, t, "DirectionX", 0.0)?,
             float_field(SCHEMA_NAME, t, "DirectionY", -1.0)?,
         );
+        let enabled = bool_field(SCHEMA_NAME, t, "Enabled", true)?;
         world.add_component(
             entity,
             DirectionalLight2D {
+                enabled,
                 color,
                 intensity,
                 direction,
@@ -68,6 +71,7 @@ pub fn register_directionallight2d_descriptor(registry: &mut NodeComponentRegist
 
     let default_fn: Option<acacia_node::DefaultFn> = Some(Arc::new(|| {
         let mut t = toml::map::Map::new();
+        t.insert("Enabled".into(), toml::Value::Boolean(true));
         t.insert("ColorR".into(), toml::Value::Float(1.0));
         t.insert("ColorG".into(), toml::Value::Float(1.0));
         t.insert("ColorB".into(), toml::Value::Float(1.0));
@@ -84,6 +88,11 @@ pub fn register_directionallight2d_descriptor(registry: &mut NodeComponentRegist
         desc::ComponentCategory::Rendering,
         desc::ComponentClassification::authoring(),
     );
+    cd.fields.push(desc::FieldDescriptor::new(
+        "Enabled",
+        "Enabled",
+        desc::FieldType::Bool,
+    ));
     cd.fields.push(desc::FieldDescriptor::new(
         "ColorR",
         "Color R",
@@ -142,6 +151,7 @@ mod tests {
         world.add_component(
             e,
             DirectionalLight2D {
+                enabled: false,
                 color: Vec3::new(0.8, 0.9, 1.0),
                 intensity: 0.5,
                 direction: Vec2::new(1.0, 0.0),
@@ -154,6 +164,7 @@ mod tests {
         (d.deserialize_fn)(&mut world, loaded, &v).unwrap();
 
         let c2 = world.get_component::<DirectionalLight2D>(loaded).unwrap();
+        assert!(!c2.enabled);
         assert_eq!(c2.color, Vec3::new(0.8, 0.9, 1.0));
         assert_eq!(c2.intensity, 0.5);
         assert_eq!(c2.direction, Vec2::new(1.0, 0.0));

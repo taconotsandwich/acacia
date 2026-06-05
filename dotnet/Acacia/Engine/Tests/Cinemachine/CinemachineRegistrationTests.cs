@@ -19,7 +19,7 @@ namespace Acacia.Engine.Tests.Cinemachine;
 /// </para>
 /// <list type="bullet">
 ///   <item>the <b>engine</b> assembly's generated <c>ScriptRegistration</c> is the
-///   one that registers <see cref="CameraBrain"/> and <see cref="VirtualCamera"/>;</item>
+///   one that registers <see cref="CameraBrain"/> and <see cref="VirtualCamera3D"/>;</item>
 ///   <item>the <b>test</b> assembly gets its own same-named <c>ScriptRegistration</c>
 ///   that only knows about test-local scripts.</item>
 /// </list>
@@ -34,7 +34,7 @@ namespace Acacia.Engine.Tests.Cinemachine;
 /// does not touch the native <c>acacia_ffi</c> library (absent in a bare
 /// <c>dotnet test</c> process). Because both assemblies expose an identically named
 /// internal <c>Acacia.Engine.ScriptRegistration</c>, we resolve the engine's copy via
-/// reflection on <c>typeof(VirtualCamera).Assembly</c> rather than by an ambiguous
+/// reflection on <c>typeof(VirtualCamera3D).Assembly</c> rather than by an ambiguous
 /// direct call.
 /// </para>
 /// </summary>
@@ -42,7 +42,7 @@ public class CinemachineRegistrationTests
 {
     static CinemachineRegistrationTests()
     {
-        Assembly engine = typeof(VirtualCamera).Assembly;
+        Assembly engine = typeof(VirtualCamera3D).Assembly;
         var registration = engine.GetType("Acacia.Engine.ScriptRegistration", throwOnError: true)!;
         var register = registration.GetMethod(
             "RegisterManagedFactories",
@@ -60,7 +60,7 @@ public class CinemachineRegistrationTests
     [Fact]
     public void VirtualCamera_IsRegisteredScriptType()
     {
-        Assert.True(ScriptRuntime.TryGetRegisteredScriptTypeId<VirtualCamera>(out ulong typeId));
+        Assert.True(ScriptRuntime.TryGetRegisteredScriptTypeId<VirtualCamera3D>(out ulong typeId));
         Assert.NotEqual(0UL, typeId);
     }
 
@@ -82,7 +82,7 @@ public class CinemachineRegistrationTests
     public void CameraBrain_And_VirtualCamera_HaveDistinctTypeIds()
     {
         Assert.True(ScriptRuntime.TryGetRegisteredScriptTypeId<CameraBrain>(out ulong brainId));
-        Assert.True(ScriptRuntime.TryGetRegisteredScriptTypeId<VirtualCamera>(out ulong vcamId));
+        Assert.True(ScriptRuntime.TryGetRegisteredScriptTypeId<VirtualCamera3D>(out ulong vcamId));
         Assert.NotEqual(brainId, vcamId);
     }
 

@@ -28,29 +28,21 @@ public class NavMeshStressTests
     // ---------------------------------------------------------------------
 
     [Fact]
-    public void NavMesh_SetAreaCost_Negative_Returns_Without_Call()
+    public void NavMesh_SetAreaCost_Negative_Throws_Without_Call()
     {
-        // Negative area index short-circuits before reaching the native
-        // layer. The current behavior treats negative as a no-op return;
-        // this test documents that contract.
-        var ex = Record.Exception(() => NavMesh.SetAreaCost(-100, 1.0f));
-        Assert.Null(ex);
+        Assert.Throws<ArgumentOutOfRangeException>(() => NavMesh.SetAreaCost(-100, 1.0f));
     }
 
     [Fact]
-    public void NavMesh_GetAreaCost_Negative_Returns_Zero_Without_Call()
+    public void NavMesh_GetAreaCost_Negative_Throws_Without_Call()
     {
-        Assert.Equal(0f, NavMesh.GetAreaCost(-100));
+        Assert.Throws<ArgumentOutOfRangeException>(() => NavMesh.GetAreaCost(-100));
     }
 
     [Fact]
-    public void NavMesh_SetAreaCost_With_NaN_Cost_Short_Circuits_Only_For_Negative_Index()
+    public void NavMesh_SetAreaCost_With_NaN_Cost_Throws_Without_Call()
     {
-        // Document: NaN cost passes through to native unless index < 0.
-        // The native side stores it verbatim (matching Rust's set_area_cost).
-        // Here we verify the negative-index short-circuit holds for NaN too.
-        var ex = Record.Exception(() => NavMesh.SetAreaCost(-1, float.NaN));
-        Assert.Null(ex);
+        Assert.Throws<ArgumentOutOfRangeException>(() => NavMesh.SetAreaCost(0, float.NaN));
     }
 
     // ---------------------------------------------------------------------
@@ -105,14 +97,9 @@ public class NavMeshStressTests
     }
 
     [Fact]
-    public void OffMeshLinkData_Null_Tag_Is_Not_Allowed_Or_Replaced_With_Empty()
+    public void OffMeshLinkData_Null_Tag_Is_Not_Allowed()
     {
-        // The managed struct accepts any string -- there is no explicit null
-        // guard. Document that passing null today would result in a
-        // NullReferenceException later; the test asserts a non-null tag
-        // round-trips so a future null-coalescing change is visible.
-        var link = new OffMeshLinkData(Vector3.Zero, Vector3.One, "non-null", false);
-        Assert.NotNull(link.Tag);
+        Assert.Throws<ArgumentNullException>(() => new OffMeshLinkData(Vector3.Zero, Vector3.One, null!, false));
     }
 
     [Fact]
@@ -130,18 +117,18 @@ public class NavMeshStressTests
     }
 
     [Fact]
-    public void OffMeshLinkData_With_NaN_Positions_Stores_Verbatim()
+    public void OffMeshLinkData_With_NonFinite_Positions_Throws()
     {
-        // Document: NaN positions are not rejected on the managed side; the
-        // native FFI is expected to either ignore the link at bake / query
-        // time or reject it. The managed struct is a dumb data carrier.
-        var link = new OffMeshLinkData(
-            new Vector3(float.NaN, float.NaN, float.NaN),
-            new Vector3(float.PositiveInfinity, 0, 0),
+        Assert.Throws<ArgumentOutOfRangeException>(() => new OffMeshLinkData(
+            new Vector3(float.NaN, 0f, 0f),
+            Vector3.Zero,
             "weird",
-            false);
-        Assert.True(float.IsNaN(link.StartPosition.X));
-        Assert.True(float.IsInfinity(link.EndPosition.X));
+            false));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new OffMeshLinkData(
+            Vector3.Zero,
+            new Vector3(float.PositiveInfinity, 0f, 0f),
+            "weird",
+            false));
     }
 
     // ---------------------------------------------------------------------
@@ -149,20 +136,15 @@ public class NavMeshStressTests
     // ---------------------------------------------------------------------
 
     [Fact]
-    public void NavMeshHit_With_NaN_Distance_Stores_Verbatim()
+    public void NavMeshHit_With_NaN_Distance_Throws()
     {
-        var hit = new NavMeshHit(Vector3.Zero, Vector3.UnitY, float.NaN, 0);
-        Assert.True(float.IsNaN(hit.Distance));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new NavMeshHit(Vector3.Zero, Vector3.UnitY, float.NaN, 0));
     }
 
     [Fact]
-    public void NavMeshHit_Negative_Area_Round_Trips()
+    public void NavMeshHit_Negative_Area_Throws()
     {
-        // Area is stored as int on the managed side even though the FFI
-        // exposes a u32. Document that negative round-trips (the FFI
-        // upcasts in NavMesh.SetAreaCost which validates index >= 0).
-        var hit = new NavMeshHit(Vector3.Zero, Vector3.UnitY, 1.0f, -7);
-        Assert.Equal(-7, hit.Area);
+        Assert.Throws<ArgumentOutOfRangeException>(() => new NavMeshHit(Vector3.Zero, Vector3.UnitY, 1.0f, -7));
     }
 
     // ---------------------------------------------------------------------
@@ -186,6 +168,14 @@ public class NavMeshStressTests
     }
 
     [Fact]
+    public void NavPath_With_Invalid_Data_Throws()
+    {
+        Assert.Throws<ArgumentNullException>(() => new NavPath(null!, isComplete: false, totalLength: 0f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new NavPath(new[] { new Vector3(float.NaN, 0f, 0f) }, false, 0f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new NavPath(new[] { Vector3.Zero }, false, -1f));
+    }
+
+    [Fact]
     public void NavPath_With_Zero_Waypoints_Defaults_To_Empty()
     {
         var path = new NavPath(new Vector3[0], isComplete: false, totalLength: 0f);
@@ -200,13 +190,13 @@ public class NavMeshStressTests
     }
 
     // ---------------------------------------------------------------------
-    // NavMeshAgent property surface (managed-only)
+    // NavMeshAgent3D property surface (managed-only)
     // ---------------------------------------------------------------------
 
     [Fact]
     public void NavMeshAgent_Speed_Setter_Round_Trips()
     {
-        var agent = new NavMeshAgent(new EntityRef())
+        var agent = new NavMeshAgent3D(new EntityRef())
         {
             Speed = 7.25f,
         };
@@ -216,7 +206,7 @@ public class NavMeshStressTests
     [Fact]
     public void NavMeshAgent_AvoidancePriority_Setter_Round_Trips()
     {
-        var agent = new NavMeshAgent(new EntityRef())
+        var agent = new NavMeshAgent3D(new EntityRef())
         {
             AvoidancePriority = 5,
         };
@@ -226,11 +216,24 @@ public class NavMeshStressTests
     [Fact]
     public void NavMeshAgent_AgentTypeId_Setter_Round_Trips()
     {
-        var agent = new NavMeshAgent(new EntityRef())
+        var agent = new NavMeshAgent3D(new EntityRef())
         {
             AgentTypeId = 42,
         };
         Assert.Equal(42, agent.AgentTypeId);
+    }
+
+    [Fact]
+    public void NavMeshAgent_Invalid_Config_Throws()
+    {
+        var agent = new NavMeshAgent3D(new EntityRef());
+        Assert.Throws<ArgumentOutOfRangeException>(() => agent.AgentTypeId = -1);
+        Assert.Throws<ArgumentOutOfRangeException>(() => agent.Speed = -1f);
+        Assert.Throws<ArgumentOutOfRangeException>(() => agent.AngularSpeed = float.NaN);
+        Assert.Throws<ArgumentOutOfRangeException>(() => agent.Acceleration = float.PositiveInfinity);
+        Assert.Throws<ArgumentOutOfRangeException>(() => agent.StoppingDistance = -1f);
+        Assert.Throws<ArgumentOutOfRangeException>(() => agent.Radius = -1f);
+        Assert.Throws<ArgumentOutOfRangeException>(() => agent.AvoidancePriority = -1);
     }
 
     // ---------------------------------------------------------------------
@@ -249,7 +252,7 @@ public class NavMeshStressTests
     // C# side relies on the wrappers being thin (no extra state to leak).
     //
     // The remaining managed-only assertions below cover:
-    //   - input validation that short-circuits before the P/Invoke
+    //   - input validation before the P/Invoke
     //   - struct layout / round-trip
     //   - Path / Hit / Agent property handling
     // which together exercise every C# code path the wrappers introduce.
@@ -263,7 +266,7 @@ public class NavMeshStressTests
         // truncated-code sentinel. Verify the sentinel is a stable
         // non-positive integer the native side cannot accidentally
         // collide with.
-        Assert.True(NavPath.TruncatedCode < 0, "TruncatedCode must be negative so write < 0 short-circuits");
+        Assert.True(NavPath.TruncatedCode < 0, "TruncatedCode must be negative so write < 0 is an error sentinel.");
     }
 
     [Fact]

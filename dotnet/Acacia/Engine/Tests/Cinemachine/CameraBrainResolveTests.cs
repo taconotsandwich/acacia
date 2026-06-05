@@ -21,10 +21,6 @@ public class CameraBrainResolveTests
         NearClip = 0.1f,
         FarClip = 1000f,
         Dutch = 0f,
-        PositionDamping = Vector3.Zero,
-        RotationDamping = Vector3.Zero,
-        RawPosition = position,
-        RawRotation = Quaternion.Identity,
     };
 
     private static CameraBrain.Candidate Candidate(int priority, ulong index, Vector3 position) =>
@@ -94,12 +90,10 @@ public class CameraBrainResolveTests
     }
 
     [Fact]
-    public void Resolve_NullCandidates_ReturnsSafeStateAndNeverThrows()
+    public void Resolve_NullCandidates_Throws()
     {
         var brain = new CameraBrain();
-        var ex = Record.Exception(() => brain.Resolve(null!, 0.016f));
-        Assert.Null(ex);
-        Assert.False(brain.IsBlending);
+        Assert.Throws<ArgumentNullException>(() => brain.Resolve(null!, 0.016f));
     }
 
     // Blend continuity at interruption (P1 + Integration #2): blend A->B; at ~50%

@@ -170,6 +170,9 @@ pub fn collect_sprites(world: &World) -> CollectedFrame {
             let Some(cam) = world.get_component::<Camera2D>(entity).copied() else {
                 continue;
             };
+            if !cam.enabled {
+                continue;
+            }
             let Some(transform) = world.get_component::<GlobalTransform2D>(entity).copied() else {
                 continue;
             };

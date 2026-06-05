@@ -7,9 +7,9 @@ namespace Acacia.Engine.Tests;
 public class PhysicsApiTests
 {
     [Fact]
-    public void PhysicsQuery_Defaults_To_All_Layers_And_Global_Trigger_Mode()
+    public void PhysicsQuery3D_Defaults_To_All_Layers_And_Global_Trigger_Mode()
     {
-        var query = default(PhysicsQuery);
+        var query = default(PhysicsQuery3D);
 
         Assert.Null(query.Layers);
         Assert.Equal(uint.MaxValue, query.LayerMaskValue);
@@ -19,9 +19,9 @@ public class PhysicsApiTests
     }
 
     [Fact]
-    public void PhysicsQuery_Uses_Explicit_Layer_Mask_Value()
+    public void PhysicsQuery3D_Uses_Explicit_Layer_Mask_Value()
     {
-        var query = new PhysicsQuery(
+        var query = new PhysicsQuery3D(
             (LayerMask)0x0000_0004u,
             QueryTriggerMode.Only,
             HitBackfaces: true);
@@ -32,68 +32,299 @@ public class PhysicsApiTests
     }
 
     [Fact]
-    public void Physics_Raycast_Overloads_Expose_PhysicsQuery()
+    public void PhysicsQuery2D_Defaults_To_All_Layers_And_Global_Trigger_Mode()
     {
-        AssertPublicStaticMethod(
-            nameof(Physics.Raycast),
-            typeof(bool),
-            typeof(Vector3),
-            typeof(Vector3),
-            typeof(PhysicsHit).MakeByRefType(),
-            typeof(float),
-            typeof(PhysicsQuery));
+        var query = default(PhysicsQuery2D);
 
-        AssertPublicStaticMethod(
-            nameof(Physics.Raycast),
-            typeof(bool),
-            typeof(Ray),
-            typeof(PhysicsHit).MakeByRefType(),
-            typeof(float),
-            typeof(PhysicsQuery));
-
-        AssertPublicStaticMethod(
-            nameof(Physics.Raycast),
-            typeof(int),
-            typeof(Vector3),
-            typeof(Vector3),
-            typeof(Span<PhysicsHit>),
-            typeof(float),
-            typeof(PhysicsQuery));
-
-        AssertPublicStaticMethod(
-            nameof(Physics.Raycast),
-            typeof(int),
-            typeof(Ray),
-            typeof(Span<PhysicsHit>),
-            typeof(float),
-            typeof(PhysicsQuery));
+        Assert.Null(query.Layers);
+        Assert.Equal(uint.MaxValue, query.LayerMaskValue);
+        Assert.Equal(QueryTriggerMode.UseGlobal, query.Triggers);
+        Assert.Null(query.Ignore);
     }
 
     [Fact]
-    public void Physics_Overlap_And_Check_Overloads_Expose_PhysicsQuery()
+    public void PhysicsQuery2D_Uses_Explicit_Layer_Mask_Value()
+    {
+        var query = new PhysicsQuery2D(
+            (LayerMask)0x0000_0008u,
+            QueryTriggerMode.Ignore);
+
+        Assert.Equal(0x0000_0008u, query.LayerMaskValue);
+        Assert.Equal(QueryTriggerMode.Ignore, query.Triggers);
+    }
+
+    [Fact]
+    public void Physics3D_Raycast_Overloads_Expose_PhysicsQuery3D()
     {
         AssertPublicStaticMethod(
-            nameof(Physics.OverlapSphere),
-            typeof(PhysicsOverlap[]),
+            typeof(Physics3D),
+            nameof(Physics3D.Raycast),
+            typeof(bool),
             typeof(Vector3),
+            typeof(Vector3),
+            typeof(PhysicsHit3D).MakeByRefType(),
             typeof(float),
-            typeof(PhysicsQuery));
+            typeof(PhysicsQuery3D));
 
         AssertPublicStaticMethod(
-            nameof(Physics.OverlapBox),
-            typeof(PhysicsOverlap[]),
+            typeof(Physics3D),
+            nameof(Physics3D.Raycast),
+            typeof(bool),
+            typeof(Ray),
+            typeof(PhysicsHit3D).MakeByRefType(),
+            typeof(float),
+            typeof(PhysicsQuery3D));
+
+        AssertPublicStaticMethod(
+            typeof(Physics3D),
+            nameof(Physics3D.Raycast),
+            typeof(int),
+            typeof(Vector3),
+            typeof(Vector3),
+            typeof(Span<PhysicsHit3D>),
+            typeof(float),
+            typeof(PhysicsQuery3D));
+
+        AssertPublicStaticMethod(
+            typeof(Physics3D),
+            nameof(Physics3D.Raycast),
+            typeof(int),
+            typeof(Ray),
+            typeof(Span<PhysicsHit3D>),
+            typeof(float),
+            typeof(PhysicsQuery3D));
+    }
+
+    [Fact]
+    public void Physics2D_Raycast_Overloads_Expose_PhysicsQuery2D()
+    {
+        AssertPublicStaticMethod(
+            typeof(Physics2D),
+            nameof(Physics2D.Raycast),
+            typeof(bool),
+            typeof(Vector2),
+            typeof(Vector2),
+            typeof(PhysicsHit2D).MakeByRefType(),
+            typeof(float),
+            typeof(PhysicsQuery2D));
+
+        AssertPublicStaticMethod(
+            typeof(Physics2D),
+            nameof(Physics2D.Raycast),
+            typeof(bool),
+            typeof(uint),
+            typeof(Vector2),
+            typeof(Vector2),
+            typeof(PhysicsHit2D).MakeByRefType(),
+            typeof(float),
+            typeof(PhysicsQuery2D));
+
+        AssertPublicStaticMethod(
+            typeof(Physics2D),
+            nameof(Physics2D.Raycast),
+            typeof(int),
+            typeof(Vector2),
+            typeof(Vector2),
+            typeof(Span<PhysicsHit2D>),
+            typeof(float),
+            typeof(PhysicsQuery2D));
+
+        AssertPublicStaticMethod(
+            typeof(Physics2D),
+            nameof(Physics2D.Raycast),
+            typeof(int),
+            typeof(uint),
+            typeof(Vector2),
+            typeof(Vector2),
+            typeof(Span<PhysicsHit2D>),
+            typeof(float),
+            typeof(PhysicsQuery2D));
+    }
+
+    [Fact]
+    public void Physics3D_Overlap_And_Check_Overloads_Expose_PhysicsQuery3D()
+    {
+        AssertPublicStaticMethod(
+            typeof(Physics3D),
+            nameof(Physics3D.OverlapSphere),
+            typeof(PhysicsOverlap3D[]),
+            typeof(Vector3),
+            typeof(float),
+            typeof(PhysicsQuery3D));
+
+        AssertPublicStaticMethod(
+            typeof(Physics3D),
+            nameof(Physics3D.OverlapBox),
+            typeof(PhysicsOverlap3D[]),
             typeof(Vector3),
             typeof(Vector3),
             typeof(Quaternion),
-            typeof(PhysicsQuery));
+            typeof(PhysicsQuery3D));
 
         AssertPublicStaticMethod(
-            nameof(Physics.CheckCapsule),
+            typeof(Physics3D),
+            nameof(Physics3D.CheckCapsule),
             typeof(bool),
             typeof(Vector3),
             typeof(Vector3),
             typeof(float),
-            typeof(PhysicsQuery));
+            typeof(PhysicsQuery3D));
+    }
+
+    [Fact]
+    public void Physics2D_Overlap_And_Check_Overloads_Expose_PhysicsQuery2D()
+    {
+        AssertPublicStaticMethod(
+            typeof(Physics2D),
+            nameof(Physics2D.OverlapCircle),
+            typeof(PhysicsOverlap2D[]),
+            typeof(Vector2),
+            typeof(float),
+            typeof(PhysicsQuery2D));
+
+        AssertPublicStaticMethod(
+            typeof(Physics2D),
+            nameof(Physics2D.OverlapCircle),
+            typeof(int),
+            typeof(Vector2),
+            typeof(float),
+            typeof(Span<PhysicsOverlap2D>),
+            typeof(PhysicsQuery2D));
+
+        AssertPublicStaticMethod(
+            typeof(Physics2D),
+            nameof(Physics2D.OverlapBox),
+            typeof(int),
+            typeof(Vector2),
+            typeof(Vector2),
+            typeof(Span<PhysicsOverlap2D>),
+            typeof(float),
+            typeof(PhysicsQuery2D));
+
+        AssertPublicStaticMethod(
+            typeof(Physics2D),
+            nameof(Physics2D.PointInside),
+            typeof(int),
+            typeof(Vector2),
+            typeof(Span<PhysicsOverlap2D>),
+            typeof(PhysicsQuery2D));
+
+        AssertPublicStaticMethod(
+            typeof(Physics2D),
+            nameof(Physics2D.CheckCircle),
+            typeof(bool),
+            typeof(Vector2),
+            typeof(float),
+            typeof(PhysicsQuery2D));
+
+        AssertPublicStaticMethod(
+            typeof(Physics2D),
+            nameof(Physics2D.CheckBox),
+            typeof(bool),
+            typeof(Vector2),
+            typeof(Vector2),
+            typeof(float),
+            typeof(PhysicsQuery2D));
+
+        AssertPublicStaticMethod(
+            typeof(Physics2D),
+            nameof(Physics2D.CheckPoint),
+            typeof(bool),
+            typeof(Vector2),
+            typeof(PhysicsQuery2D));
+    }
+
+    [Fact]
+    public void Rigidbody3D_RejectsInvalidValuesBeforeNativeCall()
+    {
+        var body = new Rigidbody3D(TestEntity(101));
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => body.GravityScale = float.NaN);
+        Assert.Throws<ArgumentOutOfRangeException>(() => body.LinearDamping = -0.01f);
+        Assert.Throws<ArgumentOutOfRangeException>(() => body.MassOverride = 0f);
+        Assert.Throws<ArgumentOutOfRangeException>(() => body.BodyType = (BodyType)255);
+        Assert.Throws<ArgumentOutOfRangeException>(() => body.AddForce(new Vector3(float.NaN, 0f, 0f)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => body.Velocity = new Vector3(0f, float.PositiveInfinity, 0f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => body.MoveRotation(default));
+    }
+
+    [Fact]
+    public void Rigidbody2D_RejectsInvalidValuesBeforeNativeCall()
+    {
+        var body = new Rigidbody2D(TestEntity(102));
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => body.GravityScale = float.NegativeInfinity);
+        Assert.Throws<ArgumentOutOfRangeException>(() => body.AngularDamping = -0.01f);
+        Assert.Throws<ArgumentOutOfRangeException>(() => body.MassOverride = float.NaN);
+        Assert.Throws<ArgumentOutOfRangeException>(() => body.BodyType = (BodyType)255);
+        Assert.Throws<ArgumentOutOfRangeException>(() => body.Interpolation = (Interpolation2D)255);
+        Assert.Throws<ArgumentOutOfRangeException>(() => body.LinearVelocity = new Vector2(float.NaN, 0f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => body.AddForce(Vector2.One, (ForceMode2D)255));
+        Assert.Throws<ArgumentOutOfRangeException>(() => body.AddTorque(float.PositiveInfinity));
+    }
+
+    [Fact]
+    public void Collider3D_RejectsInvalidValuesBeforeNativeCall()
+    {
+        var box = new BoxCollider3D(TestEntity(103));
+        var sphere = new SphereCollider3D(TestEntity(104));
+        var capsule = new CapsuleCollider3D(TestEntity(105));
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => box.Offset = new Vector3(float.NaN, 0f, 0f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => box.Friction = 2f);
+        Assert.Throws<ArgumentOutOfRangeException>(() => box.Density = 0f);
+        Assert.Throws<ArgumentOutOfRangeException>(() => box.FrictionCombine = (CombineMode)255);
+        Assert.Throws<ArgumentOutOfRangeException>(() => box.HalfExtents = new Vector3(1f, -1f, 1f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => sphere.Radius = 0f);
+        Assert.Throws<ArgumentOutOfRangeException>(() => capsule.Radius = float.PositiveInfinity);
+    }
+
+    [Fact]
+    public void Collider2D_RejectsInvalidValuesBeforeNativeCall()
+    {
+        var circle = new CircleCollider2D(TestEntity(106));
+        var box = new BoxCollider2D(TestEntity(107));
+        var edge = new EdgeCollider2D(TestEntity(108));
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => circle.Offset = new Vector2(float.NaN, 0f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => circle.Density = 0f);
+        Assert.Throws<ArgumentOutOfRangeException>(() => circle.Radius = -1f);
+        Assert.Throws<ArgumentOutOfRangeException>(() => box.Size = new Vector2(2f, 0f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => edge.A = new Vector2(0f, float.PositiveInfinity));
+    }
+
+    [Fact]
+    public void Physics3D_RejectsInvalidQueryValuesBeforeNativeCall()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => Physics3D.Raycast(Vector3.Zero, Vector3.Zero, out PhysicsHit3D _, 1f));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => Physics3D.Raycast(Vector3.Zero, Vector3.UnitX, out PhysicsHit3D _, -1f));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => Physics3D.Raycast(Vector3.Zero, Vector3.UnitX, out PhysicsHit3D _, 1f, new PhysicsQuery3D(Triggers: (QueryTriggerMode)255)));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => Physics3D.SphereCast(Vector3.Zero, 0f, Vector3.UnitX, out PhysicsHit3D _));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => Physics3D.OverlapBox(Vector3.Zero, new Vector3(1f, float.NaN, 1f), Span<PhysicsOverlap3D>.Empty));
+    }
+
+    [Fact]
+    public void Physics2D_RejectsInvalidQueryValuesBeforeNativeCall()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => Physics2D.Raycast(Vector2.Zero, Vector2.Zero, out PhysicsHit2D _, 1f));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => Physics2D.Raycast(Vector2.Zero, Vector2.UnitX, out PhysicsHit2D _, float.NaN));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => Physics2D.Raycast(Vector2.Zero, Vector2.UnitX, out PhysicsHit2D _, 1f, new PhysicsQuery2D(Triggers: (QueryTriggerMode)255)));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => Physics2D.Raycast(Vector2.Zero, Vector2.UnitX, out PhysicsHit2D _, 1f, new PhysicsQuery2D(Triggers: QueryTriggerMode.Only)));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => Physics2D.CircleCast(Vector2.Zero, -1f, Vector2.UnitX, out PhysicsHit2D _));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => Physics2D.OverlapBox(Vector2.Zero, new Vector2(1f, float.PositiveInfinity), Span<PhysicsOverlap2D>.Empty));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => Physics2D.CheckPoint(new Vector2(float.NaN, 0f)));
     }
 
     [Fact]
@@ -110,9 +341,9 @@ public class PhysicsApiTests
         Assert.Equal(typeof(EventStream<TestEvent>), closed.ReturnType);
     }
 
-    private static void AssertPublicStaticMethod(string name, Type returnType, params Type[] parameterTypes)
+    private static void AssertPublicStaticMethod(Type hostType, string name, Type returnType, params Type[] parameterTypes)
     {
-        var method = typeof(Physics)
+        var method = hostType
             .GetMethods(BindingFlags.Public | BindingFlags.Static)
             .SingleOrDefault(candidate =>
                 candidate.Name == name
@@ -123,4 +354,7 @@ public class PhysicsApiTests
 
         Assert.NotNull(method);
     }
+
+    private static EntityRef TestEntity(ulong bits) =>
+        new(new Entity { Bits = bits });
 }

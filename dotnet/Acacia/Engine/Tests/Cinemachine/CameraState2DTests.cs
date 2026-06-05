@@ -13,10 +13,6 @@ public class CameraState2DTests
         Rotation = 0f,
         Zoom = 1f,
         Background = new Vector4(0f, 0f, 0f, 1f),
-        PositionDamping = new Vector2(1f, 1f),
-        RotationDamping = 0f,
-        RawPosition = new Vector2(0f, 0f),
-        RawRotation = 0f,
     };
 
     private static CameraState2D SampleB() => new()
@@ -25,10 +21,6 @@ public class CameraState2DTests
         Rotation = MathF.PI,
         Zoom = 3f,
         Background = new Vector4(0.2f, 0.4f, 0.6f, 1f),
-        PositionDamping = new Vector2(3f, 5f),
-        RotationDamping = 2f,
-        RawPosition = new Vector2(2f, 4f),
-        RawRotation = MathF.PI,
     };
 
     [Fact]
@@ -49,9 +41,6 @@ public class CameraState2DTests
         Assert.Equal(new Vector2(5f, -10f), r.Position);
         Assert.Equal(2f, r.Zoom, 4);
         Assert.Equal(new Vector4(0.1f, 0.2f, 0.3f, 1f), r.Background);
-        Assert.Equal(new Vector2(2f, 3f), r.PositionDamping);
-        Assert.Equal(1f, r.RotationDamping, 4);
-        Assert.Equal(new Vector2(1f, 2f), r.RawPosition);
     }
 
     [Fact]
@@ -62,15 +51,21 @@ public class CameraState2DTests
 
         var a = SampleA();
         a.Rotation = deg170;
-        a.RawRotation = deg170;
 
         var b = SampleB();
         b.Rotation = degMinus170;
-        b.RawRotation = degMinus170;
 
         var r = CameraState2D.Lerp(a, b, 0.5f);
 
         Assert.Equal(MathF.PI, MathF.Abs(r.Rotation), 4);
-        Assert.Equal(MathF.PI, MathF.Abs(r.RawRotation), 4);
+    }
+
+    [Fact]
+    public void Lerp_AllowsFiniteOvershootProgress()
+    {
+        var r = CameraState2D.Lerp(SampleA(), SampleB(), 1.01f);
+
+        Assert.True(r.Position.X > SampleB().Position.X);
+        Assert.True(r.Zoom > SampleB().Zoom);
     }
 }

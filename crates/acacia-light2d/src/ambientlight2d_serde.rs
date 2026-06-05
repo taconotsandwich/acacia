@@ -8,7 +8,7 @@ use acacia_node::{NodeComponentDescriptor, NodeComponentRegistry, NodeError};
 use glam::Vec3;
 
 use crate::components::AmbientLight2D;
-use crate::serde_helpers::float_field;
+use crate::serde_helpers::{bool_field, float_field};
 
 const SCHEMA_NAME: &str = "AmbientLight2D";
 const DESCRIPTOR_KEY: &str = "acacia.light2d.AmbientLight2D";
@@ -23,6 +23,7 @@ pub fn register_ambientlight2d_descriptor(registry: &mut NodeComponentRegistry) 
     let serialize_fn: acacia_node::SerializeFn = Arc::new(|world, entity| {
         let c = world.get_component::<AmbientLight2D>(entity)?;
         let mut t = toml::map::Map::new();
+        t.insert("Enabled".into(), toml::Value::Boolean(c.enabled));
         t.insert("ColorR".into(), toml::Value::Float(c.color.x as f64));
         t.insert("ColorG".into(), toml::Value::Float(c.color.y as f64));
         t.insert("ColorB".into(), toml::Value::Float(c.color.z as f64));
@@ -43,12 +44,21 @@ pub fn register_ambientlight2d_descriptor(registry: &mut NodeComponentRegistry) 
             float_field(SCHEMA_NAME, t, "ColorB", 1.0)?,
         );
         let intensity = float_field(SCHEMA_NAME, t, "Intensity", 1.0)?;
-        world.add_component(entity, AmbientLight2D { color, intensity });
+        let enabled = bool_field(SCHEMA_NAME, t, "Enabled", true)?;
+        world.add_component(
+            entity,
+            AmbientLight2D {
+                enabled,
+                color,
+                intensity,
+            },
+        );
         Ok(())
     });
 
     let default_fn: Option<acacia_node::DefaultFn> = Some(Arc::new(|| {
         let mut t = toml::map::Map::new();
+        t.insert("Enabled".into(), toml::Value::Boolean(true));
         t.insert("ColorR".into(), toml::Value::Float(1.0));
         t.insert("ColorG".into(), toml::Value::Float(1.0));
         t.insert("ColorB".into(), toml::Value::Float(1.0));
@@ -63,6 +73,11 @@ pub fn register_ambientlight2d_descriptor(registry: &mut NodeComponentRegistry) 
         desc::ComponentCategory::Rendering,
         desc::ComponentClassification::authoring(),
     );
+    cd.fields.push(desc::FieldDescriptor::new(
+        "Enabled",
+        "Enabled",
+        desc::FieldType::Bool,
+    ));
     cd.fields.push(desc::FieldDescriptor::new(
         "ColorR",
         "Color R",
@@ -111,6 +126,7 @@ mod tests {
         world.add_component(
             e,
             AmbientLight2D {
+                enabled: false,
                 color: Vec3::new(0.1, 0.2, 0.3),
                 intensity: 0.4,
             },
@@ -122,6 +138,7 @@ mod tests {
         (d.deserialize_fn)(&mut world, loaded, &v).unwrap();
 
         let c2 = world.get_component::<AmbientLight2D>(loaded).unwrap();
+        assert!(!c2.enabled);
         assert_eq!(c2.color, Vec3::new(0.1, 0.2, 0.3));
         assert_eq!(c2.intensity, 0.4);
     }

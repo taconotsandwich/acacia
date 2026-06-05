@@ -1,6 +1,8 @@
 using System.Numerics;
 using System.Runtime.CompilerServices;
 
+using Acacia.Engine;
+
 namespace Acacia.Engine.Collections;
 
 /// <summary>
@@ -19,6 +21,7 @@ public sealed class SpatialMap<T> : IDisposable where T : unmanaged
     private const int DefaultMaxDepth = 8;
 
     private IntPtr _handle;
+    private readonly bool _ownsHandle = true;
 
     /// <summary>Create a map with default bounds (-1024..1024 on each axis), max-leaf=16, max-depth=8.</summary>
     public SpatialMap()
@@ -36,8 +39,8 @@ public sealed class SpatialMap<T> : IDisposable where T : unmanaged
     public SpatialMap(Aabb bounds, int maxLeafElements = DefaultMaxLeafElements, int maxDepth = DefaultMaxDepth)
     {
         ValueMarshal.EnsureValueSizeFits<T>();
-        if (maxLeafElements < 0)
-            throw new ArgumentOutOfRangeException(nameof(maxLeafElements), maxLeafElements, "Must be non-negative.");
+        if (maxLeafElements <= 0)
+            throw new ArgumentOutOfRangeException(nameof(maxLeafElements), maxLeafElements, "Must be positive.");
         if (maxDepth < 0)
             throw new ArgumentOutOfRangeException(nameof(maxDepth), maxDepth, "Must be non-negative.");
 
@@ -49,6 +52,16 @@ public sealed class SpatialMap<T> : IDisposable where T : unmanaged
         if (_handle == IntPtr.Zero)
             throw new InvalidOperationException("Failed to allocate native SpatialMap.");
     }
+
+    private SpatialMap(IntPtr handle, bool ownsHandle)
+    {
+        if (handle == IntPtr.Zero)
+            throw new ArgumentException("Handle must not be zero.", nameof(handle));
+        _handle = handle;
+        _ownsHandle = ownsHandle;
+    }
+
+    internal static SpatialMap<T> WrapBorrowed(IntPtr handle) => new(handle, ownsHandle: false);
 
     /// <summary>Insert an element with its bounding box. Returns a stable handle for later mutation.</summary>
     /// <exception cref="InvalidOperationException">The native insert call failed.</exception>
@@ -121,6 +134,8 @@ public sealed class SpatialMap<T> : IDisposable where T : unmanaged
     public int QuerySphere(Vector3 center, float radius, Span<T> results)
     {
         ThrowIfDisposed();
+        RuntimeReferenceGuards.RequireFinite(center, nameof(center));
+        radius = RuntimeReferenceGuards.RequireNonNegative(radius, nameof(radius));
         if (results.IsEmpty) return 0;
 
         unsafe
@@ -167,7 +182,8 @@ public sealed class SpatialMap<T> : IDisposable where T : unmanaged
     {
         if (_handle != IntPtr.Zero)
         {
-            NativeMethods.acacia_collections_spatial_map_dispose(_handle);
+            if (_ownsHandle)
+                NativeMethods.acacia_collections_spatial_map_dispose(_handle);
             _handle = IntPtr.Zero;
         }
         GC.SuppressFinalize(this);
@@ -177,7 +193,8 @@ public sealed class SpatialMap<T> : IDisposable where T : unmanaged
     {
         if (_handle != IntPtr.Zero)
         {
-            NativeMethods.acacia_collections_spatial_map_dispose(_handle);
+            if (_ownsHandle)
+                NativeMethods.acacia_collections_spatial_map_dispose(_handle);
             _handle = IntPtr.Zero;
         }
     }

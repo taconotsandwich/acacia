@@ -1,5 +1,3 @@
-using System.Text;
-
 namespace Acacia.Engine;
 
 /// <summary>Provides utilities for working with physics/rendering layer masks.</summary>
@@ -21,17 +19,24 @@ public struct LayerMask
     /// <summary>Gets a layer index by name. Returns -1 if not found.</summary>
     public static unsafe int NameToLayer(string name)
     {
-        byte[] bytes = Encoding.UTF8.GetBytes(name);
+        RuntimeReferenceGuards.RequireName(name, nameof(name));
+        byte[] bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(name);
         fixed (byte* ptr = bytes)
         {
-            return NativeMethods.acacia_layer_get_by_name((IntPtr)ptr, bytes.Length);
+            int layer = NativeMethods.acacia_layer_get_by_name((IntPtr)ptr, bytes.Length);
+            if (layer < -1 || layer > 31)
+                throw new InvalidOperationException(NativeErrors.Describe("Failed to resolve layer name", StatusCode.InternalError));
+            return layer;
         }
     }
 
     /// <summary>Gets the configured name for a layer index, or null when unnamed.</summary>
     public static unsafe string? LayerToName(int layer)
     {
+        RequireLayerIndex(layer, nameof(layer));
         int required = NativeMethods.acacia_layer_get_name(layer, IntPtr.Zero, 0);
+        if (required == int.MinValue)
+            throw new InvalidOperationException(NativeErrors.Describe("Failed to read layer name", StatusCode.InternalError));
         if (required == 0)
         {
             return null;
@@ -42,23 +47,40 @@ public struct LayerMask
         fixed (byte* ptr = bytes)
         {
             int written = NativeMethods.acacia_layer_get_name(layer, (IntPtr)ptr, bytes.Length);
-            return written > 0 ? Encoding.UTF8.GetString(bytes, 0, written) : null;
+            if (written == int.MinValue)
+                throw new InvalidOperationException(NativeErrors.Describe("Failed to read layer name", StatusCode.InternalError));
+            if (written < 0 || written > bytes.Length)
+                throw new InvalidOperationException("Native layer-name buffer contract was violated.");
+            return written > 0 ? RuntimeReferenceGuards.StrictUtf8.GetString(bytes, 0, written) : null;
         }
     }
 
     /// <summary>Creates a bitmask from a single layer index.</summary>
-    public static uint GetMask(int layer) => 1u << layer;
+    public static uint GetMask(int layer)
+    {
+        RequireLayerIndex(layer, nameof(layer));
+        return 1u << layer;
+    }
 
     /// <summary>Creates a bitmask from multiple layer names.</summary>
     public static uint GetMask(params string[] layerNames)
     {
+        ArgumentNullException.ThrowIfNull(layerNames);
         uint mask = 0;
-        foreach (var name in layerNames)
+        for (int i = 0; i < layerNames.Length; i++)
         {
+            string name = layerNames[i];
+            RuntimeReferenceGuards.RequireName(name, $"{nameof(layerNames)}[{i}]");
             int layer = NameToLayer(name);
             if (layer >= 0) mask |= 1u << layer;
         }
         return mask;
+    }
+
+    private static void RequireLayerIndex(int layer, string name)
+    {
+        if (layer is < 0 or > 31)
+            throw new ArgumentOutOfRangeException(name, layer, $"{name} must be in [0, 31].");
     }
 
     public static implicit operator uint(LayerMask mask) => mask._mask;

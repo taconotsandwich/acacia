@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Acacia.Engine.Tweening;
 
 namespace Acacia.Engine.Cinemachine;
@@ -28,6 +29,8 @@ public static class EaseEvaluator
     /// </summary>
     public static float Evaluate(Ease ease, float t)
     {
+        CinemachineGuards.RequireEase(ease, nameof(ease));
+        RuntimeReferenceGuards.RequireFinite(t, nameof(t));
         t = Math.Clamp(t, 0f, 1f);
 
         return ease switch
@@ -76,7 +79,7 @@ public static class EaseEvaluator
 
             Ease.Spring => Spring(t),
 
-            _ => t,
+            _ => throw new UnreachableException(),
         };
     }
 

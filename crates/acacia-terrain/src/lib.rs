@@ -103,14 +103,14 @@ pub use loader::{
 pub use node_descriptor::register_terrain_descriptor;
 pub use physics::{
     create_terrain_collider, create_terrain_physics_props, sync_terrain_colliders_system,
-    tile_collider_origin, TerrainCollider, HOLE_SENTINEL_HEIGHT,
+    tile_collider_origin, TerrainCollider,
 };
 pub use plugin::TerrainPlugin;
 pub use query::{
     is_hole_at_world_xz, raycast_terrain, sample_height_bilinear, sample_height_nearest,
-    sample_height_with_holes, sample_normal_central_difference, sample_normal_world_xz,
-    sample_splat_world_xz, sample_terrain_height_world_xz, TerrainRaycastHit, TileSampleData,
-    TileSplatSample,
+    sample_normal_central_difference, try_sample_height_with_holes, try_sample_normal_world_xz,
+    try_sample_splat_world_xz, try_sample_terrain_height_world_xz, TerrainRaycastHit,
+    TileSampleData, TileSplatSample,
 };
 pub use render::{
     resources as render_resource_names, TerrainDebugLodFeature, TerrainGBufferFeature,

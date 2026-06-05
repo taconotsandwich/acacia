@@ -176,7 +176,7 @@ public static class SaveSystem
         if (config is not null)
         {
             ValidateSlotIndex(config.SlotIndex);
-            if (config.IntervalSeconds <= 0f)
+            if (!float.IsFinite(config.IntervalSeconds) || config.IntervalSeconds <= 0f)
                 throw new ArgumentOutOfRangeException(nameof(config.IntervalSeconds));
             ArgumentNullException.ThrowIfNull(config.DataFactory);
         }
@@ -190,6 +190,8 @@ public static class SaveSystem
 
     internal static void TickAutoSave(float deltaSeconds)
     {
+        RuntimeReferenceGuards.RequireNonNegative(deltaSeconds, nameof(deltaSeconds));
+
         IAutoSaveRunner runner;
         lock (AutoSaveGate)
         {
@@ -445,8 +447,12 @@ public static class SaveSystem
         {
             if (_completion.Task.IsCompleted)
                 return;
-            if (global::Acacia.Engine.NativeMethods.acacia_save_async_is_complete(Handle) == 0)
+            if (!ReadNativeBoolByte(
+                    global::Acacia.Engine.NativeMethods.acacia_save_async_is_complete(Handle),
+                    "save async completion"))
+            {
                 return;
+            }
 
             try
             {
@@ -500,7 +506,7 @@ public static class SaveSystem
                     true,
                     Array.Empty<byte>(),
                     checked((int)schemaVersion),
-                    boolValue != 0);
+                    ReadNativeBoolByte(boolValue, "save async result"));
             }
 
             var bytes = new byte[required];
@@ -531,7 +537,7 @@ public static class SaveSystem
                 true,
                 bytes,
                 checked((int)schemaVersion),
-                boolValue != 0);
+                ReadNativeBoolByte(boolValue, "save async result"));
         }
     }
 
@@ -702,6 +708,27 @@ public static class SaveSystem
 
         public SaveSlotInfo ToPublic()
         {
+            if (SchemaVersion == 0)
+                throw new InvalidDataException("Save slot schema version must be positive.");
+            if (PlaytimeSeconds.HasValue &&
+                (!double.IsFinite(PlaytimeSeconds.Value) ||
+                 PlaytimeSeconds.Value < 0.0 ||
+                 PlaytimeSeconds.Value > float.MaxValue))
+            {
+                throw new InvalidDataException("Save slot playtime must be finite and non-negative.");
+            }
+            if (ThumbnailPath is not null)
+                RuntimeReferenceGuards.RequireName(ThumbnailPath, nameof(ThumbnailPath));
+            var metadata = new Dictionary<string, string>(StringComparer.Ordinal);
+            if (Metadata is not null)
+            {
+                foreach (var pair in Metadata)
+                {
+                    RuntimeReferenceGuards.RequireName(pair.Key, nameof(pair.Key));
+                    ArgumentNullException.ThrowIfNull(pair.Value);
+                    metadata[pair.Key] = pair.Value;
+                }
+            }
             var timestamp = DateTimeOffset
                 .FromUnixTimeSeconds(TimestampUnixSeconds)
                 .UtcDateTime;
@@ -711,7 +738,14 @@ public static class SaveSystem
                 checked((int)SchemaVersion),
                 PlaytimeSeconds.HasValue ? (float)PlaytimeSeconds.Value : null,
                 ThumbnailPath,
-                Metadata ?? new Dictionary<string, string>());
+                metadata);
         }
+    }
+
+    private static bool ReadNativeBoolByte(byte value, string name)
+    {
+        if (value > 1)
+            throw new InvalidOperationException($"{name} returned invalid boolean byte {value}.");
+        return value != 0;
     }
 }

@@ -40,6 +40,14 @@ unsafe fn read_utf8(ptr: *const u8, len: i32, field: &str) -> Result<String, Sta
     Ok(value.to_string())
 }
 
+fn require_non_blank(value: String, field: &str) -> Result<String, StatusCode> {
+    if value.trim().is_empty() {
+        set_last_error(&format!("{field} cannot be empty"));
+        return Err(StatusCode::InvalidArgument);
+    }
+    Ok(value)
+}
+
 /// Create a new user-facing Node entity.
 #[no_mangle]
 pub extern "C" fn acacia_node_create() -> FfiEntity {
@@ -203,6 +211,11 @@ pub extern "C" fn acacia_node_destroy_deferred(
     entity: FfiEntity,
     delay_seconds: f32,
 ) -> StatusCode {
+    if !delay_seconds.is_finite() || delay_seconds < 0.0 {
+        set_last_error("destroy delay must be finite and non-negative");
+        return StatusCode::InvalidArgument;
+    }
+
     match with_world_mut(|world| {
         let entity = acacia_core::Entity::from(entity);
         let status = validate_runtime_destroy_node(world, entity);
@@ -238,13 +251,10 @@ pub extern "C" fn acacia_node_destroy_deferred(
 /// `name_ptr` must point to valid UTF-8 bytes of length `name_len`.
 #[no_mangle]
 pub unsafe extern "C" fn acacia_node_find_by_name(name_ptr: *const u8, name_len: i32) -> FfiEntity {
-    if name_ptr.is_null() || name_len < 0 {
-        return FfiEntity(0);
-    }
-
-    let name_slice = std::slice::from_raw_parts(name_ptr, name_len as usize);
-    let name = match std::str::from_utf8(name_slice) {
-        Ok(s) => s,
+    let name = match read_utf8(name_ptr, name_len, "name")
+        .and_then(|value| require_non_blank(value, "name"))
+    {
+        Ok(value) => value,
         Err(_) => return FfiEntity(0),
     };
 
@@ -255,7 +265,7 @@ pub unsafe extern "C" fn acacia_node_find_by_name(name_ptr: *const u8, name_len:
             }
             if world
                 .get_component::<Name>(entity)
-                .is_some_and(|component| component.0 == name)
+                .is_some_and(|component| component.0 == name.as_str())
             {
                 return FfiEntity::from(entity);
             }
@@ -282,13 +292,15 @@ pub unsafe extern "C" fn acacia_node_find_by_tag(
     out_buf: *mut FfiEntity,
     buf_len: i32,
 ) -> i32 {
-    if tag_ptr.is_null() || tag_len < 0 || buf_len < 0 {
+    if buf_len < 0 {
+        set_last_error("invalid tag output buffer length");
         return 0;
     }
 
-    let tag_slice = std::slice::from_raw_parts(tag_ptr, tag_len as usize);
-    let tag = match std::str::from_utf8(tag_slice) {
-        Ok(s) => s,
+    let tag = match read_utf8(tag_ptr, tag_len, "tag")
+        .and_then(|value| require_non_blank(value, "tag"))
+    {
+        Ok(value) => value,
         Err(_) => return 0,
     };
 
@@ -300,7 +312,7 @@ pub unsafe extern "C" fn acacia_node_find_by_tag(
             }
             if world
                 .get_component::<GameTag>(entity)
-                .is_some_and(|component| component.0 == tag)
+                .is_some_and(|component| component.0 == tag.as_str())
             {
                 if !out_buf.is_null() && count < buf_len {
                     *out_buf.add(count as usize) = FfiEntity::from(entity);
@@ -332,6 +344,10 @@ pub unsafe extern "C" fn acacia_node_find_by_id(
 
     let bytes = std::slice::from_raw_parts(node_id_ptr, 16);
     let node_id = uuid::Uuid::from_bytes(bytes.try_into().unwrap());
+    if node_id.is_nil() {
+        set_last_error("node id cannot be empty");
+        return StatusCode::InvalidArgument;
+    }
 
     match with_world(|world| {
         let Some(entity) = world.lookup_by_id(node_id) else {
@@ -430,11 +446,10 @@ pub unsafe extern "C" fn acacia_node_group_add(
     group_len: i32,
 ) -> StatusCode {
     let group = match read_utf8(group_ptr, group_len, "group") {
-        Ok(group) if !group.is_empty() => group,
-        Ok(_) => {
-            set_last_error("group cannot be empty");
-            return StatusCode::InvalidArgument;
-        }
+        Ok(group) => match require_non_blank(group, "group") {
+            Ok(group) => group,
+            Err(status) => return status,
+        },
         Err(status) => return status,
     };
 
@@ -476,11 +491,10 @@ pub unsafe extern "C" fn acacia_node_group_remove(
     group_len: i32,
 ) -> StatusCode {
     let group = match read_utf8(group_ptr, group_len, "group") {
-        Ok(group) if !group.is_empty() => group,
-        Ok(_) => {
-            set_last_error("group cannot be empty");
-            return StatusCode::InvalidArgument;
-        }
+        Ok(group) => match require_non_blank(group, "group") {
+            Ok(group) => group,
+            Err(status) => return status,
+        },
         Err(status) => return status,
     };
 
@@ -519,7 +533,10 @@ pub unsafe extern "C" fn acacia_node_group_contains(
     group_len: i32,
 ) -> FfiBool {
     let group = match read_utf8(group_ptr, group_len, "group") {
-        Ok(group) => group,
+        Ok(group) => match require_non_blank(group, "group") {
+            Ok(group) => group,
+            Err(_) => return FfiBool::FALSE,
+        },
         Err(_) => return FfiBool::FALSE,
     };
 
@@ -552,10 +569,14 @@ pub unsafe extern "C" fn acacia_node_find_by_group(
     buf_len: i32,
 ) -> i32 {
     if buf_len < 0 {
+        set_last_error("invalid group output buffer length");
         return 0;
     }
     let group = match read_utf8(group_ptr, group_len, "group") {
-        Ok(group) => group,
+        Ok(group) => match require_non_blank(group, "group") {
+            Ok(group) => group,
+            Err(_) => return 0,
+        },
         Err(_) => return 0,
     };
 
@@ -614,6 +635,10 @@ pub unsafe extern "C" fn acacia_node_load(
             return StatusCode::InvalidArgument;
         }
     };
+    if path_str.trim().is_empty() {
+        set_last_error("path cannot be empty");
+        return StatusCode::InvalidArgument;
+    }
 
     let toml_str = match acacia_node::read_node_file(Path::new(path_str)) {
         Ok(s) => s,
@@ -721,14 +746,22 @@ pub unsafe extern "C" fn acacia_node_load(
 #[no_mangle]
 pub unsafe extern "C" fn acacia_node_load_async(path_ptr: *const u8, path_len: i32) -> u64 {
     if path_ptr.is_null() || path_len < 0 {
+        set_last_error("invalid path pointer or length");
         return 0;
     }
 
     let path_slice = std::slice::from_raw_parts(path_ptr, path_len as usize);
     let path_str = match std::str::from_utf8(path_slice) {
         Ok(s) => s,
-        Err(_) => return 0,
+        Err(_) => {
+            set_last_error("path is not valid UTF-8");
+            return 0;
+        }
     };
+    if path_str.trim().is_empty() {
+        set_last_error("path cannot be empty");
+        return 0;
+    }
 
     let op = match with_world_mut(|world| acacia_node::load_node_async(world, path_str)) {
         Some(op) => op,
@@ -754,6 +787,10 @@ pub unsafe extern "C" fn acacia_node_unload(node_id_ptr: *const u8) -> StatusCod
 
     let bytes = std::slice::from_raw_parts(node_id_ptr, 16);
     let node_id = uuid::Uuid::from_bytes(bytes.try_into().unwrap());
+    if node_id.is_nil() {
+        set_last_error("node id cannot be empty");
+        return StatusCode::InvalidArgument;
+    }
 
     match with_world_mut(|world| {
         if acacia_node::unload_node(world, node_id) {
@@ -866,6 +903,10 @@ pub unsafe extern "C" fn acacia_node_load_get_root(
 
     let bytes = std::slice::from_raw_parts(node_id_ptr, 16);
     let node_id = uuid::Uuid::from_bytes(bytes.try_into().unwrap());
+    if node_id.is_nil() {
+        set_last_error("node id cannot be empty");
+        return StatusCode::InvalidArgument;
+    }
 
     match with_world_mut(|world| {
         let manager = world.resource::<acacia_node::LoadedNodeRegistry>();
@@ -956,8 +997,13 @@ pub extern "C" fn acacia_node_load_cancel(handle: u64) -> StatusCode {
 /// Dispose a node load operation handle, removing it from tracking.
 #[no_mangle]
 pub extern "C" fn acacia_node_load_dispose(handle: u64) -> StatusCode {
-    node_load_ops().remove(&handle);
-    StatusCode::Ok
+    match node_load_ops().remove(&handle) {
+        Some(_) => StatusCode::Ok,
+        None => {
+            set_last_error("invalid node load operation handle");
+            StatusCode::InvalidArgument
+        }
+    }
 }
 
 /// Clone a node and its entire subtree at runtime.
@@ -994,6 +1040,19 @@ pub unsafe extern "C" fn acacia_node_clone(
     if out_entity.is_null() {
         set_last_error("null out_entity pointer");
         return StatusCode::InvalidArgument;
+    }
+
+    if has_transform_3d != 0 {
+        let values = [pos_x, pos_y, pos_z, rot_x, rot_y, rot_z, rot_w];
+        if values.iter().any(|value| !value.is_finite()) {
+            set_last_error("clone transform must contain only finite values");
+            return StatusCode::InvalidArgument;
+        }
+        let rotation_length_squared = rot_x * rot_x + rot_y * rot_y + rot_z * rot_z + rot_w * rot_w;
+        if !rotation_length_squared.is_finite() || rotation_length_squared <= 0.0 {
+            set_last_error("clone rotation must not be zero");
+            return StatusCode::InvalidArgument;
+        }
     }
 
     let source: Entity = source_entity.into();
@@ -1207,6 +1266,20 @@ mod tests {
     }
 
     #[test]
+    fn node_destroy_deferred_rejects_invalid_delay_before_world_access() {
+        clear_world_ptr();
+
+        assert_eq!(
+            acacia_node_destroy_deferred(FfiEntity(1), f32::NAN),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            acacia_node_destroy_deferred(FfiEntity(1), -0.01),
+            StatusCode::InvalidArgument
+        );
+    }
+
+    #[test]
     fn node_clone_strips_loaded_owner_from_clone() {
         let mut world = setup_node_world();
         let (root, _child, _node_id) = add_loaded_graph(&mut world);
@@ -1263,6 +1336,18 @@ mod tests {
     }
 
     #[test]
+    fn node_find_by_name_rejects_invalid_search_text() {
+        assert_eq!(
+            unsafe { acacia_node_find_by_name(std::ptr::null(), 0) },
+            FfiEntity(0)
+        );
+        assert_eq!(
+            unsafe { acacia_node_find_by_name(b" ".as_ptr(), 1) },
+            FfiEntity(0)
+        );
+    }
+
+    #[test]
     fn node_find_by_tag_skips_raw_entities() {
         let mut world = setup_node_world();
         let raw = world.spawn();
@@ -1281,6 +1366,60 @@ mod tests {
     }
 
     #[test]
+    fn node_find_by_tag_rejects_invalid_search_text_and_buffer_shape() {
+        let mut out = [FfiEntity(0); 1];
+        assert_eq!(
+            unsafe { acacia_node_find_by_tag(std::ptr::null(), 0, out.as_mut_ptr(), 1) },
+            0
+        );
+        assert_eq!(
+            unsafe { acacia_node_find_by_tag(b" ".as_ptr(), 1, out.as_mut_ptr(), 1) },
+            0
+        );
+        assert_eq!(
+            unsafe { acacia_node_find_by_tag(b"Enemy".as_ptr(), 5, out.as_mut_ptr(), -1) },
+            0
+        );
+    }
+
+    #[test]
+    fn node_groups_reject_blank_group_names() {
+        let mut world = setup_node_world();
+        let node = acacia_node::create_node(&mut world);
+        assert!(set_world_ptr(&mut world as *mut World));
+
+        assert_eq!(
+            unsafe { acacia_node_group_add(FfiEntity::from(node), b" ".as_ptr(), 1) },
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            unsafe { acacia_node_group_remove(FfiEntity::from(node), b" ".as_ptr(), 1) },
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            unsafe { acacia_node_group_contains(FfiEntity::from(node), b" ".as_ptr(), 1) },
+            FfiBool::FALSE
+        );
+        assert_eq!(
+            unsafe { acacia_node_find_by_group(b" ".as_ptr(), 1, std::ptr::null_mut(), 0) },
+            0
+        );
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn node_find_by_id_rejects_empty_id_before_world_access() {
+        clear_world_ptr();
+        let mut out = FfiEntity(0);
+        let empty = uuid::Uuid::nil();
+
+        let status = unsafe { acacia_node_find_by_id(empty.as_bytes().as_ptr(), &mut out) };
+
+        assert_eq!(status, StatusCode::InvalidArgument);
+    }
+
+    #[test]
     fn node_load_null_ptr_returns_invalid_argument() {
         let mut root = FfiEntity(0);
         let mut out = [0u8; 16];
@@ -1294,6 +1433,22 @@ mod tests {
         let mut root = FfiEntity(0);
         let mut out = [0u8; 16];
         let status = unsafe { acacia_node_load(path.as_ptr(), -1, &mut root, out.as_mut_ptr()) };
+        assert_eq!(status, StatusCode::InvalidArgument);
+    }
+
+    #[test]
+    fn node_load_blank_path_returns_invalid_argument() {
+        let path = " ";
+        let mut root = FfiEntity(0);
+        let mut out = [0u8; 16];
+        let status = unsafe {
+            acacia_node_load(
+                path.as_ptr(),
+                path.len() as i32,
+                &mut root,
+                out.as_mut_ptr(),
+            )
+        };
         assert_eq!(status, StatusCode::InvalidArgument);
     }
 
@@ -1341,6 +1496,13 @@ mod tests {
     }
 
     #[test]
+    fn node_load_async_blank_path_returns_zero() {
+        let path = " ";
+        let handle = unsafe { acacia_node_load_async(path.as_ptr(), path.len() as i32) };
+        assert_eq!(handle, 0);
+    }
+
+    #[test]
     fn node_load_async_valid_returns_zero_without_world() {
         let path = "Nodes/Main.acacia";
         let handle = unsafe { acacia_node_load_async(path.as_ptr(), path.len() as i32) };
@@ -1350,6 +1512,13 @@ mod tests {
     #[test]
     fn node_unload_null_returns_invalid_argument() {
         let status = unsafe { acacia_node_unload(std::ptr::null()) };
+        assert_eq!(status, StatusCode::InvalidArgument);
+    }
+
+    #[test]
+    fn node_unload_empty_id_returns_invalid_argument() {
+        let id = uuid::Uuid::nil();
+        let status = unsafe { acacia_node_unload(id.as_bytes().as_ptr()) };
         assert_eq!(status, StatusCode::InvalidArgument);
     }
 
@@ -1416,9 +1585,9 @@ mod tests {
     }
 
     #[test]
-    fn node_load_dispose_invalid_handle_ok() {
+    fn node_load_dispose_invalid_handle_returns_invalid_argument() {
         let status = acacia_node_load_dispose(99999);
-        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(status, StatusCode::InvalidArgument);
     }
 
     #[test]
@@ -1438,6 +1607,47 @@ mod tests {
                 1.0,
                 0,
                 std::ptr::null_mut(),
+            )
+        };
+        assert_eq!(status, StatusCode::InvalidArgument);
+    }
+
+    #[test]
+    fn node_clone_rejects_invalid_transform_before_world_access() {
+        use acacia_scripting_core::FfiEntity;
+        let mut out = FfiEntity(0);
+        let status = unsafe {
+            acacia_node_clone(
+                FfiEntity(1),
+                FfiEntity(0),
+                0,
+                f32::NAN,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                1.0,
+                1,
+                &mut out as *mut FfiEntity,
+            )
+        };
+        assert_eq!(status, StatusCode::InvalidArgument);
+
+        let status = unsafe {
+            acacia_node_clone(
+                FfiEntity(1),
+                FfiEntity(0),
+                0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                1,
+                &mut out as *mut FfiEntity,
             )
         };
         assert_eq!(status, StatusCode::InvalidArgument);

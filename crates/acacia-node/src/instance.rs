@@ -37,7 +37,7 @@ impl acacia_loader::AssetLoader for NodeAssetLoader {
     ) -> Result<NodeAsset, acacia_loader::AssetError> {
         let content = String::from_utf8(bytes.to_vec())
             .map_err(|e| acacia_loader::AssetError::Deserialize(e.to_string()))?;
-        let tree: NodeFile = toml::from_str(&content)
+        let tree = crate::load::parse_node_file(&content)
             .map_err(|e| acacia_loader::AssetError::Deserialize(e.to_string()))?;
         Ok(NodeAsset(tree))
     }

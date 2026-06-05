@@ -220,6 +220,7 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiDecal, priority) == 16);
     assert!(std::mem::offset_of!(FfiDecal, layer_mask) == 20);
     assert!(std::mem::offset_of!(FfiDecal, channels) == 24);
+    assert!(std::mem::offset_of!(FfiDecal, enabled) == 25);
     assert!(std::mem::size_of::<FfiBillboardRenderer>() == 28);
     assert!(std::mem::offset_of!(FfiBillboardRenderer, material) == 0);
     assert!(std::mem::offset_of!(FfiBillboardRenderer, size_x) == 16);
@@ -366,13 +367,14 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiTransform2D, position) == 0);
     assert!(std::mem::offset_of!(FfiTransform2D, rotation) == 8);
     assert!(std::mem::offset_of!(FfiTransform2D, scale) == 12);
-    assert!(std::mem::size_of::<FfiCamera2D>() == 24);
+    assert!(std::mem::size_of::<FfiCamera2D>() == 28);
     assert!(std::mem::offset_of!(FfiCamera2D, zoom) == 0);
     assert!(std::mem::offset_of!(FfiCamera2D, background_color_r) == 4);
     assert!(std::mem::offset_of!(FfiCamera2D, background_color_g) == 8);
     assert!(std::mem::offset_of!(FfiCamera2D, background_color_b) == 12);
     assert!(std::mem::offset_of!(FfiCamera2D, background_color_a) == 16);
     assert!(std::mem::offset_of!(FfiCamera2D, priority) == 20);
+    assert!(std::mem::offset_of!(FfiCamera2D, enabled) == 24);
     assert!(std::mem::size_of::<FfiScriptTypeId>() == 8);
     assert!(std::mem::offset_of!(FfiScriptTypeId, id) == 0);
     assert!(std::mem::size_of::<FfiGCHandle>() == 8);

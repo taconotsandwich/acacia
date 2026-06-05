@@ -14,6 +14,7 @@ public static class Cursor
     /// <param name="mode">Auto selects hardware cursor when supported, ForceSoftware always renders via the engine.</param>
     public static void SetCursor(Texture2D? texture, Vector2 hotspot, CursorMode mode = CursorMode.Auto)
     {
+        EnumGuards.ThrowIfUndefined(mode, nameof(mode));
         NativeMethods.acacia_cursor_set_custom(
             texture?.Handle ?? 0, hotspot.X, hotspot.Y, (byte)mode);
     }

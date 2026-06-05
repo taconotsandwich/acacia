@@ -1,5 +1,4 @@
 using System.Numerics;
-using System.Text;
 
 namespace Acacia.Engine;
 
@@ -12,7 +11,7 @@ public static class Mouse
 /// <summary>A mouse device handle.</summary>
 public readonly struct MouseDevice
 {
-    public bool IsAvailable => NativeMethods.acacia_input_has_mouse() != 0;
+    public bool IsAvailable => ReadNativeBool(NativeMethods.acacia_input_has_mouse(), nameof(IsAvailable));
 
     public bool StartedThisFrame(MouseButton button) => ReadButton(button, NativeMethods.acacia_input_mouse_is_down);
 
@@ -22,56 +21,54 @@ public readonly struct MouseDevice
 
     private static unsafe bool ReadButton(MouseButton button, Func<IntPtr, int, byte> query)
     {
-        byte[] bytes = Encoding.UTF8.GetBytes(InputControlPath.Mouse(button));
+        byte[] bytes = InputGuards.StrictUtf8.GetBytes(InputControlPath.Mouse(button));
         fixed (byte* ptr = bytes)
-            return query((IntPtr)ptr, bytes.Length) != 0;
+        {
+            byte value = query((IntPtr)ptr, bytes.Length);
+            InputGuards.RequireBoolByte(value, nameof(value));
+            return value != 0;
+        }
     }
 
     /// <summary>The current cursor position in screen coordinates.</summary>
     public Vector2 Position
     {
-        get
-        {
-            unsafe
-            {
-                Vec2 v;
-                NativeMethods.acacia_input_mouse_position((IntPtr)(&v));
-                return new Vector2(v.X, v.Y);
-            }
-        }
+        get => ReadVector(NativeMethods.acacia_input_mouse_position, nameof(Position));
     }
 
     /// <summary>The cursor movement delta since the last frame.</summary>
     public Vector2 Delta
     {
-        get
-        {
-            unsafe
-            {
-                Vec2 v;
-                NativeMethods.acacia_input_mouse_delta((IntPtr)(&v));
-                return new Vector2(v.X, v.Y);
-            }
-        }
+        get => ReadVector(NativeMethods.acacia_input_mouse_delta, nameof(Delta));
     }
 
     /// <summary>The scroll wheel delta since the last frame.</summary>
     public Vector2 ScrollDelta
     {
-        get
-        {
-            unsafe
-            {
-                Vec2 v;
-                NativeMethods.acacia_input_mouse_scroll_delta((IntPtr)(&v));
-                return new Vector2(v.X, v.Y);
-            }
-        }
+        get => ReadVector(NativeMethods.acacia_input_mouse_scroll_delta, nameof(ScrollDelta));
     }
 
-    public bool IsLocked => NativeMethods.acacia_input_mouse_locked() != 0;
+    public bool IsLocked => ReadNativeBool(NativeMethods.acacia_input_mouse_locked(), nameof(IsLocked));
 
-    public bool IsVisible => NativeMethods.acacia_input_mouse_visible() != 0;
+    public bool IsVisible => ReadNativeBool(NativeMethods.acacia_input_mouse_visible(), nameof(IsVisible));
+
+    private static unsafe Vector2 ReadVector(Func<IntPtr, StatusCode> query, string name)
+    {
+        Vec2 raw;
+        StatusCode status = query((IntPtr)(&raw));
+        if (status != StatusCode.Ok)
+            throw new InvalidOperationException(NativeErrors.Describe($"Mouse {name} read failed", status));
+
+        var value = new Vector2(raw.X, raw.Y);
+        InputGuards.RequireFinite(value, name);
+        return value;
+    }
+
+    private static bool ReadNativeBool(byte value, string name)
+    {
+        InputGuards.RequireBoolByte(value, name);
+        return value != 0;
+    }
 }
 
 public enum MouseButton
