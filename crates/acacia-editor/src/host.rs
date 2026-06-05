@@ -5251,7 +5251,13 @@ fn object(entries: impl IntoIterator<Item = (&'static str, EditorHostValue)>) ->
 /// loads a scene, so ids do not survive the round-trip, but names do. Names that
 /// are ambiguous (appear more than once in the live snapshot) are skipped rather
 /// than risk a wrong match.
-fn overlay_live_transforms(authored: &mut acacia_node::NodeFile, live: &acacia_node::NodeFile) {
+/// Overlay a live play-world snapshot's transforms onto an authored scene,
+/// matched by (uniquely-named) node. The authored scene supplies render
+/// components (cameras, meshes) the physics-only play tier drops on load; the
+/// live snapshot supplies the running positions. Used both for headless render
+/// screenshots and by the editor shell to display the running simulation in the
+/// viewport.
+pub fn overlay_live_transforms(authored: &mut acacia_node::NodeFile, live: &acacia_node::NodeFile) {
     let mut counts: BTreeMap<&str, usize> = BTreeMap::new();
     for node in &live.nodes {
         *counts.entry(node.name.as_str()).or_insert(0) += 1;
