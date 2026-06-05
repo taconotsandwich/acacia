@@ -958,9 +958,12 @@ impl EditorState {
         self.console_entries.push(entry);
         // Bound the console so a long session (or a chatty engine log stream
         // forwarded here) cannot grow it without limit; keep the most recent.
+        // Trim down to a lower watermark when the cap is hit so the O(n) front
+        // drain runs once per batch rather than on every push past the cap.
         const MAX_CONSOLE_ENTRIES: usize = 2000;
+        const CONSOLE_TRIM_TO: usize = 1800;
         if self.console_entries.len() > MAX_CONSOLE_ENTRIES {
-            let excess = self.console_entries.len() - MAX_CONSOLE_ENTRIES;
+            let excess = self.console_entries.len() - CONSOLE_TRIM_TO;
             self.console_entries.drain(0..excess);
         }
     }

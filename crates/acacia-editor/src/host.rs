@@ -5258,17 +5258,28 @@ fn object(entries: impl IntoIterator<Item = (&'static str, EditorHostValue)>) ->
 /// screenshots and by the editor shell to display the running simulation in the
 /// viewport.
 pub fn overlay_live_transforms(authored: &mut acacia_node::NodeFile, live: &acacia_node::NodeFile) {
-    let mut counts: BTreeMap<&str, usize> = BTreeMap::new();
+    // Only overlay onto a node whose name is unique in BOTH scenes, so an
+    // ambiguous name never copies a transform to the wrong node (or to several
+    // authored nodes that happen to share a name).
+    let mut live_counts: BTreeMap<&str, usize> = BTreeMap::new();
     for node in &live.nodes {
-        *counts.entry(node.name.as_str()).or_insert(0) += 1;
+        *live_counts.entry(node.name.as_str()).or_insert(0) += 1;
     }
     let by_name: BTreeMap<&str, _> = live
         .nodes
         .iter()
-        .filter(|node| counts.get(node.name.as_str()) == Some(&1))
+        .filter(|node| live_counts.get(node.name.as_str()) == Some(&1))
         .map(|node| (node.name.as_str(), &node.transform_3d))
         .collect();
+    // Owned keys so this count does not borrow `authored` across the mutation.
+    let mut authored_counts: BTreeMap<String, usize> = BTreeMap::new();
+    for node in &authored.nodes {
+        *authored_counts.entry(node.name.clone()).or_insert(0) += 1;
+    }
     for node in &mut authored.nodes {
+        if authored_counts.get(node.name.as_str()) != Some(&1) {
+            continue;
+        }
         if let Some(transform) = by_name.get(node.name.as_str()) {
             node.transform_3d = (*transform).clone();
         }
