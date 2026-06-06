@@ -3,9 +3,12 @@
 //! Light types are defined in `acacia-render` and re-exported here as the
 //! lighting-focused public Rust entrypoint.
 
+pub mod bake;
 pub mod ibl_brdf_lut;
 pub mod ibl_irradiance;
 pub mod ibl_prefilter;
+
+pub use bake::{bake_light_probes, BakeDirectionalLight, BakePointLight, ProbeSample};
 
 use acacia_app::{App, Plugin};
 use acacia_node::NodeComponentRegistry;

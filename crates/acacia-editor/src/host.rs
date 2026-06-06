@@ -42,6 +42,7 @@ const SUPPORTED_ROUTES: &[&str] = &[
     "Acacia.Editor.EditorApplication.SendPointer",
     "Acacia.Editor.EditorApplication.RenderFrame",
     "Acacia.Editor.Authoring.Navigation.Bake",
+    "Acacia.Editor.Authoring.Lighting.BakeProbes",
     "Acacia.Editor.EditorApplication.SaveCurrentScene",
     "Acacia.Editor.EditorApplication.SaveAll",
     "Acacia.Editor.EditorApplication.RepaintAll",
@@ -719,6 +720,56 @@ impl EditorHost {
     /// and voxel parameters; returns the baked mesh's polygon / vertex counts
     /// and bounds. Requires a runtime backend with navigation support; unlike
     /// the play routes it needs no active play session.
+    fn lighting_bake_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
+        let probes = match request.arguments.get("probes") {
+            Some(EditorHostValue::List(items)) => {
+                let mut probes = Vec::with_capacity(items.len());
+                for item in items {
+                    match host_vec3(item) {
+                        Some(probe) => probes.push(probe),
+                        None => {
+                            return EditorHostResponse::error(
+                                EditorHostErrorKind::InvalidArguments,
+                                "each 'probes' entry must be a [x, y, z] position.",
+                            )
+                        }
+                    }
+                }
+                probes
+            }
+            _ => {
+                return EditorHostResponse::error(
+                    EditorHostErrorKind::InvalidArguments,
+                    "Lighting.BakeProbes requires a 'probes' list of [x, y, z] positions.",
+                )
+            }
+        };
+        let ambient = request
+            .arguments
+            .get("ambient")
+            .and_then(host_vec3)
+            .unwrap_or([0.0; 3]);
+        let directionals = match parse_bake_directional_lights(request) {
+            Ok(lights) => lights,
+            Err(response) => return response,
+        };
+        let points = match parse_bake_point_lights(request) {
+            Ok(lights) => lights,
+            Err(response) => return response,
+        };
+        let samples = acacia_light::bake_light_probes(ambient, &directionals, &points, &probes);
+        let list = samples
+            .into_iter()
+            .map(|sample| {
+                object([
+                    ("position", vec3_value(sample.position)),
+                    ("irradiance", vec3_value(sample.irradiance)),
+                ])
+            })
+            .collect::<Vec<_>>();
+        EditorHostResponse::success(Some(EditorHostValue::List(list)))
+    }
+
     fn bake_navmesh_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
         let Some(vertices) = f32_list_arg(request, "vertices") else {
             return EditorHostResponse::error(
@@ -890,6 +941,7 @@ impl EditorHost {
             }
             "Acacia.Editor.EditorApplication.RenderFrame" => self.render_frame_route(&request),
             "Acacia.Editor.Authoring.Navigation.Bake" => self.bake_navmesh_route(&request),
+            "Acacia.Editor.Authoring.Lighting.BakeProbes" => self.lighting_bake_route(&request),
             "Acacia.Editor.EditorApplication.SaveCurrentScene"
             | "Acacia.Editor.EditorApplication.SaveAll"
             | "Acacia.Editor.Scene.SceneDocument.Save" => {
@@ -3535,15 +3587,97 @@ fn optional_string_arg(request: &EditorHostRequest, name: &str) -> Option<String
 }
 
 /// Parse an optional RGBA color argument (a list of exactly 4 numbers).
-/// Read a numeric argument (`F64`/`I64`/`U64`) as an `f64`, or `None` if absent
-/// or not a number.
-fn request_number(request: &EditorHostRequest, name: &str) -> Option<f64> {
-    match request.arguments.get(name)? {
+/// Coerce a host value to an `f64` (`F64`/`I64`/`U64`), or `None`.
+fn host_number(value: &EditorHostValue) -> Option<f64> {
+    match value {
         EditorHostValue::F64(value) => Some(*value),
         EditorHostValue::I64(value) => Some(*value as f64),
         EditorHostValue::U64(value) => Some(*value as f64),
         _ => None,
     }
+}
+
+/// Read a numeric argument (`F64`/`I64`/`U64`) as an `f64`, or `None` if absent
+/// or not a number.
+fn request_number(request: &EditorHostRequest, name: &str) -> Option<f64> {
+    request.arguments.get(name).and_then(host_number)
+}
+
+/// Coerce a host value to a 3-component vector (a list of exactly 3 numbers).
+fn host_vec3(value: &EditorHostValue) -> Option<[f32; 3]> {
+    match value {
+        EditorHostValue::List(items) if items.len() == 3 => {
+            let mut out = [0.0f32; 3];
+            for (index, item) in items.iter().enumerate() {
+                out[index] = host_number(item)? as f32;
+            }
+            Some(out)
+        }
+        _ => None,
+    }
+}
+
+/// Encode a 3-component vector as a host list value.
+fn vec3_value(value: [f32; 3]) -> EditorHostValue {
+    EditorHostValue::List(vec![
+        EditorHostValue::F64(value[0] as f64),
+        EditorHostValue::F64(value[1] as f64),
+        EditorHostValue::F64(value[2] as f64),
+    ])
+}
+
+/// Parse the optional `directionalLights` argument for a lighting bake.
+fn parse_bake_directional_lights(
+    request: &EditorHostRequest,
+) -> Result<Vec<acacia_light::BakeDirectionalLight>, EditorHostResponse> {
+    let mut lights = Vec::new();
+    if let Some(EditorHostValue::List(items)) = request.arguments.get("directionalLights") {
+        for item in items {
+            let EditorHostValue::Object(fields) = item else {
+                return Err(EditorHostResponse::error(
+                    EditorHostErrorKind::InvalidArguments,
+                    "'directionalLights' entries must be objects { color, intensity }.",
+                ));
+            };
+            let color = fields.get("color").and_then(host_vec3).unwrap_or([1.0; 3]);
+            let intensity = fields.get("intensity").and_then(host_number).unwrap_or(1.0) as f32;
+            lights.push(acacia_light::BakeDirectionalLight { color, intensity });
+        }
+    }
+    Ok(lights)
+}
+
+/// Parse the optional `pointLights` argument for a lighting bake.
+fn parse_bake_point_lights(
+    request: &EditorHostRequest,
+) -> Result<Vec<acacia_light::BakePointLight>, EditorHostResponse> {
+    let mut lights = Vec::new();
+    if let Some(EditorHostValue::List(items)) = request.arguments.get("pointLights") {
+        for item in items {
+            let EditorHostValue::Object(fields) = item else {
+                return Err(EditorHostResponse::error(
+                    EditorHostErrorKind::InvalidArguments,
+                    "'pointLights' entries must be objects { position, color, intensity, range }.",
+                ));
+            };
+            let position = fields.get("position").and_then(host_vec3).ok_or_else(|| {
+                EditorHostResponse::error(
+                    EditorHostErrorKind::InvalidArguments,
+                    "each point light needs a 'position' [x, y, z].",
+                )
+            })?;
+            let color = fields.get("color").and_then(host_vec3).unwrap_or([1.0; 3]);
+            let intensity = fields.get("intensity").and_then(host_number).unwrap_or(1.0) as f32;
+            let range = fields.get("range").and_then(host_number).unwrap_or(0.0) as f32;
+            lights.push(acacia_light::BakePointLight {
+                position,
+                color,
+                intensity,
+                range,
+            });
+        }
+    }
+    Ok(lights)
 }
 
 fn optional_color_arg(
@@ -4614,6 +4748,39 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
             ],
             "object: { polygonCount, vertexCount, boundsMin, boundsMax }",
             vec!["Errors on malformed geometry (lengths not multiples of 3, out-of-range index) or when no navigation-capable runtime backend is installed."],
+        ),
+        "Acacia.Editor.Authoring.Lighting.BakeProbes" => route_descriptor(
+            route,
+            "query",
+            "Bake diffuse light-probe irradiance from analytic lights: for each probe position, sum an ambient term, every directional light, and every point light (inverse-square with a smooth range cutoff). A CPU bake that needs no play session, render device or window.",
+            vec![
+                route_arg(
+                    "probes",
+                    "list<[f64;3]>",
+                    true,
+                    "Probe positions to bake, each a [x, y, z] world-space point.",
+                ),
+                route_arg(
+                    "ambient",
+                    "[f64;3]",
+                    false,
+                    "Constant ambient irradiance [r, g, b] added to every probe (default [0,0,0]).",
+                ),
+                route_arg(
+                    "directionalLights",
+                    "list<object>",
+                    false,
+                    "Directional lights, each { color: [r,g,b], intensity }.",
+                ),
+                route_arg(
+                    "pointLights",
+                    "list<object>",
+                    false,
+                    "Point lights, each { position: [x,y,z], color: [r,g,b], intensity, range }.",
+                ),
+            ],
+            "list of { position: [x,y,z], irradiance: [r,g,b] }",
+            vec!["Errors when 'probes' is missing or an entry is not a 3-number list."],
         ),
         "Acacia.Editor.EditorApplication.SaveCurrentScene"
         | "Acacia.Editor.EditorApplication.SaveAll"

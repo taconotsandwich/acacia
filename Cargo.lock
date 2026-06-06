@@ -296,6 +296,7 @@ dependencies = [
  "acacia-asset",
  "acacia-core",
  "acacia-import",
+ "acacia-light",
  "acacia-mesh",
  "acacia-node",
  "acacia-project",

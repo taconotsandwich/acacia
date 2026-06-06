@@ -13,6 +13,7 @@ acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-asset = { path = "../acacia-asset" }
 acacia-core = { path = "../acacia-core" }
 acacia-import = { path = "../acacia-import" }
+acacia-light = { path = "../acacia-light" }
 acacia-mesh = { path = "../acacia-mesh" }
 acacia-node = { path = "../acacia-node" }
 acacia-project = { path = "../acacia-project" }
