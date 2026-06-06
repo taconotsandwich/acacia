@@ -897,6 +897,48 @@ impl EditorService {
         }
     }
 
+    pub fn create_primitive_mesh(
+        &mut self,
+        shape: &str,
+        name: &str,
+    ) -> (EditorCommandResult, Option<String>) {
+        match project::create_primitive_mesh_asset(&mut self.state, shape, name) {
+            Ok((path, id)) => (
+                EditorCommandResult::succeeded(
+                    format!("Created {shape} mesh asset {path}."),
+                    "assets",
+                    vec![EditorRefreshHint::Assets, EditorRefreshHint::Console],
+                ),
+                Some(id.to_string()),
+            ),
+            Err(err) => (
+                self.report_project_error("Primitive create failed", "assets", err),
+                None,
+            ),
+        }
+    }
+
+    pub fn create_material(
+        &mut self,
+        name: &str,
+        base_color: [f32; 4],
+    ) -> (EditorCommandResult, Option<String>) {
+        match project::create_material_asset(&mut self.state, name, base_color) {
+            Ok((path, id)) => (
+                EditorCommandResult::succeeded(
+                    format!("Created material asset {path}."),
+                    "assets",
+                    vec![EditorRefreshHint::Assets, EditorRefreshHint::Console],
+                ),
+                Some(id.to_string()),
+            ),
+            Err(err) => (
+                self.report_project_error("Material create failed", "assets", err),
+                None,
+            ),
+        }
+    }
+
     pub fn build_scripts(&mut self) -> EditorCommandResult {
         match project::build_project_scripts(&mut self.state) {
             Ok(()) => EditorCommandResult::succeeded(
@@ -1721,7 +1763,9 @@ fn project_error_kind(err: &EditorProjectError) -> EditorCommandErrorKind {
         | EditorProjectError::EmptyPath
         | EditorProjectError::InvalidProjectRelativePath(_)
         | EditorProjectError::InvalidScriptName(_)
-        | EditorProjectError::ScriptExists(_) => EditorCommandErrorKind::Validation,
+        | EditorProjectError::ScriptExists(_)
+        | EditorProjectError::UnsupportedPrimitive(_)
+        | EditorProjectError::InvalidAssetName(_) => EditorCommandErrorKind::Validation,
         EditorProjectError::EnginePathsUnavailable
         | EditorProjectError::DotnetBuildFailed(_)
         | EditorProjectError::FieldScannerFailed(_)

@@ -116,6 +116,7 @@ impl ImporterRegistry {
         let mut registry = Self::new(crate::copy_importer::CopyImporter);
         registry.register(crate::gltf_importer::GltfImporter);
         registry.register(crate::fbx_importer::FbxImporter);
+        registry.register(crate::mesh_importer::MeshImporter);
         let texture_format = if matches!(profile.texture_format, TextureFormatOverride::Original) {
             crate::compression::format_for_profile(&profile.name)
         } else {

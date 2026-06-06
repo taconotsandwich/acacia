@@ -154,6 +154,12 @@ pub enum EditorProjectError {
     #[error("invalid script name '{0}'")]
     InvalidScriptName(String),
 
+    #[error("unsupported primitive shape '{0}' (expected cube, sphere, plane, or capsule)")]
+    UnsupportedPrimitive(String),
+
+    #[error("invalid asset name '{0}'")]
+    InvalidAssetName(String),
+
     #[error("script file already exists: {0}")]
     ScriptExists(String),
 
@@ -573,6 +579,98 @@ pub fn create_project_script_asset(
     state.report_info(format!("Created C# script {class_name}."), "scripting");
     state.mark_scripts_dirty();
     Ok(())
+}
+
+/// Generate a primitive mesh (cube/sphere/plane/capsule), write it to
+/// `assets/meshes/<name>.mesh` in the ACM runtime format, and import it so it
+/// becomes a fully loadable `Mesh` asset (cache + registry). Returns the new
+/// asset's project-relative path and id. This lets the editor create geometry
+/// without an external modeling tool.
+pub fn create_primitive_mesh_asset(
+    state: &mut EditorState,
+    shape: &str,
+    name: &str,
+) -> Result<(String, AssetId), EditorProjectError> {
+    let project_dir = open_project_dir_from_state(state)?;
+    let mesh = match shape {
+        "cube" => acacia_mesh::cube_mesh(),
+        "sphere" => acacia_mesh::sphere_mesh(32, 16),
+        "plane" => acacia_mesh::plane_mesh(),
+        "capsule" => acacia_mesh::capsule_mesh(32, 8),
+        other => return Err(EditorProjectError::UnsupportedPrimitive(other.to_string())),
+    };
+    let stem = normalize_asset_stem(name)?;
+    let relative_path = format!("assets/meshes/{stem}.mesh");
+    let mesh_path = project_dir.join(&relative_path);
+    if mesh_path.exists() {
+        return Err(EditorProjectError::AssetPathExists(
+            mesh_path.display().to_string(),
+        ));
+    }
+    if let Some(parent) = mesh_path.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    std::fs::write(&mesh_path, acacia_mesh::encode_mesh(&mesh))?;
+    let asset_id = match import_project_asset(state, &relative_path, false) {
+        Ok(id) => id,
+        Err(err) => {
+            let _ = std::fs::remove_file(&mesh_path);
+            return Err(err);
+        }
+    };
+    state.report_info(format!("Created {shape} mesh {stem}."), "assets");
+    Ok((relative_path, asset_id))
+}
+
+/// Create an unlit material asset at `assets/materials/<name>.acaciadata` with
+/// the given base color and import it so it loads at runtime. Returns the new
+/// asset's project-relative path and id.
+pub fn create_material_asset(
+    state: &mut EditorState,
+    name: &str,
+    base_color: [f32; 4],
+) -> Result<(String, AssetId), EditorProjectError> {
+    let project_dir = open_project_dir_from_state(state)?;
+    let stem = normalize_asset_stem(name)?;
+    let relative_path = format!("assets/materials/{stem}.acaciadata");
+    let material_path = project_dir.join(&relative_path);
+    if material_path.exists() {
+        return Err(EditorProjectError::AssetPathExists(
+            material_path.display().to_string(),
+        ));
+    }
+    if let Some(parent) = material_path.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    let [r, g, b, a] = base_color;
+    let content = format!(
+        "type = \"acacia.material.unlit\"\n\nbase_color = [{r}, {g}, {b}, {a}]\nalpha_mode = \"opaque\"\n"
+    );
+    std::fs::write(&material_path, content)?;
+    let asset_id = match import_project_asset(state, &relative_path, false) {
+        Ok(id) => id,
+        Err(err) => {
+            let _ = std::fs::remove_file(&material_path);
+            return Err(err);
+        }
+    };
+    state.report_info(format!("Created material {stem}."), "assets");
+    Ok((relative_path, asset_id))
+}
+
+/// Validate an asset file stem (single path segment, no extension/separators).
+fn normalize_asset_stem(name: &str) -> Result<String, EditorProjectError> {
+    let trimmed = name.trim();
+    if trimmed.is_empty()
+        || trimmed.contains('/')
+        || trimmed.contains('\\')
+        || trimmed.contains('.')
+        || trimmed == "."
+        || trimmed == ".."
+    {
+        return Err(EditorProjectError::InvalidAssetName(name.to_string()));
+    }
+    Ok(trimmed.to_string())
 }
 
 pub fn build_project_scripts(state: &mut EditorState) -> Result<(), EditorProjectError> {

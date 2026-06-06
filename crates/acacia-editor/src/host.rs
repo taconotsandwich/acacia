@@ -55,6 +55,8 @@ const SUPPORTED_ROUTES: &[&str] = &[
     "Acacia.Editor.Launcher.Launcher.RegisterExistingProject",
     "Acacia.Editor.Launcher.Launcher.RemoveRecentProject",
     "Acacia.Editor.Assets.EditorAssets.Import",
+    "Acacia.Editor.Assets.EditorAssets.CreatePrimitiveMesh",
+    "Acacia.Editor.Assets.EditorAssets.CreateMaterial",
     "Acacia.Editor.Assets.AssetImporterRegistry.GetImporters",
     "Acacia.Editor.Assets.ManagedAssetImporter.Commit",
     "Acacia.Editor.Assets.EditorAssets.Refresh",
@@ -854,6 +856,12 @@ impl EditorHost {
                 self.remove_recent_project_route(&request)
             }
             "Acacia.Editor.Assets.EditorAssets.Import" => self.import_asset_route(&request),
+            "Acacia.Editor.Assets.EditorAssets.CreatePrimitiveMesh" => {
+                self.assets_create_primitive_route(&request)
+            }
+            "Acacia.Editor.Assets.EditorAssets.CreateMaterial" => {
+                self.assets_create_material_route(&request)
+            }
             "Acacia.Editor.Assets.AssetImporterRegistry.GetImporters" => {
                 EditorHostResponse::success(Some(EditorHostValue::List(
                     acacia_import::ImporterRegistry::with_defaults()
@@ -1245,6 +1253,38 @@ impl EditorHost {
             asset_by_path(&self.service.snapshot(), &path).map(|asset| asset.id.into())
         };
         command_response(result, value)
+    }
+
+    fn assets_create_primitive_route(
+        &mut self,
+        request: &EditorHostRequest,
+    ) -> EditorHostResponse {
+        let shape = match string_arg(request, "shape") {
+            Ok(shape) => shape,
+            Err(response) => return response,
+        };
+        let name = match string_arg(request, "name") {
+            Ok(name) => name,
+            Err(response) => return response,
+        };
+        let (result, asset_id) = self.service.create_primitive_mesh(&shape, &name);
+        command_response(result, asset_id.map(EditorHostValue::String))
+    }
+
+    fn assets_create_material_route(
+        &mut self,
+        request: &EditorHostRequest,
+    ) -> EditorHostResponse {
+        let name = match string_arg(request, "name") {
+            Ok(name) => name,
+            Err(response) => return response,
+        };
+        let base_color = match optional_color_arg(request, "baseColor") {
+            Ok(color) => color.unwrap_or([1.0, 1.0, 1.0, 1.0]),
+            Err(response) => return response,
+        };
+        let (result, asset_id) = self.service.create_material(&name, base_color);
+        command_response(result, asset_id.map(EditorHostValue::String))
     }
 
     fn asset_at_path_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
@@ -3367,6 +3407,44 @@ fn optional_string_arg(request: &EditorHostRequest, name: &str) -> Option<String
         .map(str::to_string)
 }
 
+/// Parse an optional RGBA color argument (a list of exactly 4 numbers).
+fn optional_color_arg(
+    request: &EditorHostRequest,
+    name: &str,
+) -> Result<Option<[f32; 4]>, EditorHostResponse> {
+    let Some(value) = request.arguments.get(name) else {
+        return Ok(None);
+    };
+    let EditorHostValue::List(items) = value else {
+        return Err(EditorHostResponse::error(
+            EditorHostErrorKind::InvalidArguments,
+            format!("Argument '{name}' must be a list of 4 numbers (RGBA)."),
+        ));
+    };
+    if items.len() != 4 {
+        return Err(EditorHostResponse::error(
+            EditorHostErrorKind::InvalidArguments,
+            format!("Argument '{name}' must contain exactly 4 numbers (RGBA)."),
+        ));
+    }
+    let mut color = [0.0f32; 4];
+    for (index, item) in items.iter().enumerate() {
+        let component = match item {
+            EditorHostValue::F64(value) => *value,
+            EditorHostValue::I64(value) => *value as f64,
+            EditorHostValue::U64(value) => *value as f64,
+            _ => {
+                return Err(EditorHostResponse::error(
+                    EditorHostErrorKind::InvalidArguments,
+                    format!("Argument '{name}' contains a non-number component."),
+                ))
+            }
+        };
+        color[index] = component as f32;
+    }
+    Ok(Some(color))
+}
+
 /// Script-attach routes accept either `script` or `scriptType` for the
 /// script's class name, mirroring the component routes' flexible naming.
 fn script_name_arg(request: &EditorHostRequest) -> Result<String, EditorHostResponse> {
@@ -4511,6 +4589,48 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
             ],
             "string AssetId | null",
             vec!["Returns the imported asset id when import succeeds and the asset can be resolved by path."],
+        ),
+        "Acacia.Editor.Assets.EditorAssets.CreatePrimitiveMesh" => route_descriptor(
+            route,
+            "command+value",
+            "Generate a primitive mesh asset (no modeling tool needed) and import it as a loadable Mesh.",
+            vec![
+                route_arg(
+                    "shape",
+                    "string (cube | sphere | plane | capsule)",
+                    true,
+                    "Primitive shape to generate.",
+                ),
+                route_arg(
+                    "name",
+                    "string",
+                    true,
+                    "Asset file stem; the mesh is written to assets/meshes/<name>.mesh.",
+                ),
+            ],
+            "string AssetId",
+            vec!["Set MeshFilter3D.Mesh on an entity to the returned id to render the primitive."],
+        ),
+        "Acacia.Editor.Assets.EditorAssets.CreateMaterial" => route_descriptor(
+            route,
+            "command+value",
+            "Create an unlit material asset and import it as a loadable Material.",
+            vec![
+                route_arg(
+                    "name",
+                    "string",
+                    true,
+                    "Asset file stem; written to assets/materials/<name>.acaciadata.",
+                ),
+                route_arg(
+                    "baseColor",
+                    "list<number>[4] (RGBA)",
+                    false,
+                    "Base color; defaults to white [1,1,1,1].",
+                ),
+            ],
+            "string AssetId",
+            vec!["Set MeshRenderer3D.Material on an entity to the returned id."],
         ),
         "Acacia.Editor.Assets.AssetImporterRegistry.GetImporters" => route_descriptor(
             route,

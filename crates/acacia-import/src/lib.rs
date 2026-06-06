@@ -6,6 +6,7 @@ pub mod debounce;
 pub mod fbx_importer;
 pub mod gltf_importer;
 pub mod image_importer;
+pub mod mesh_importer;
 pub mod node_importer;
 pub mod pipeline;
 pub mod profile;

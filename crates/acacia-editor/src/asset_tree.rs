@@ -19,10 +19,14 @@ pub fn normalize_folder_arg(folder: &str) -> String {
         .to_string()
 }
 
-/// The immediate parent folder of an asset (or folder) path. The root's parent
-/// is `""`.
+/// The immediate parent folder of an asset (or folder) path, in the same
+/// prefix-less stored form as [`normalize_folder_arg`]. Registry paths carry a
+/// leading `assets/` (e.g. `assets/meshes/cube.mesh`); it is stripped here so
+/// folder matching against a normalized folder argument agrees. Already
+/// prefix-less paths are returned unchanged. The root's parent is `""`.
 pub fn asset_parent_folder(path: &str) -> String {
-    path.rsplit_once('/')
+    path.trim_start_matches("assets/")
+        .rsplit_once('/')
         .map(|(parent, _)| parent.to_string())
         .unwrap_or_default()
 }
@@ -245,6 +249,10 @@ mod tests {
     fn parent_and_immediate_child() {
         assert_eq!(asset_parent_folder("textures/ui/button.png"), "textures/ui");
         assert_eq!(asset_parent_folder("hero.png"), "");
+        // Registry paths carry the `assets/` prefix; it normalizes away so the
+        // parent agrees with `normalize_folder_arg` ("assets/meshes" -> "meshes").
+        assert_eq!(asset_parent_folder("assets/meshes/cube.mesh"), "meshes");
+        assert_eq!(asset_parent_folder("assets/hero.png"), "");
         assert_eq!(
             immediate_child_folder("", "textures/ui"),
             Some("textures".to_string())
