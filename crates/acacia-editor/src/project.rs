@@ -789,7 +789,76 @@ fn scene_nodes_from_file(node_file: NodeFile) -> Vec<SceneNode> {
 
 fn load_asset_registry(project_dir: &Path) -> Result<Vec<AssetEntry>, EditorProjectError> {
     let registry_path = project_dir.join("assets.registry");
-    asset_entries_from_registry(project_dir, &read_asset_registry(&registry_path)?)
+    let mut registry = read_asset_registry(&registry_path)?;
+    if reconcile_source_assets(project_dir, &mut registry)? {
+        write_asset_registry(&registry_path, &registry)?;
+    }
+    asset_entries_from_registry(project_dir, &registry)
+}
+
+/// Source asset extensions registered directly into the registry (no import
+/// pipeline). Binary/imported assets (textures, meshes, fbx) are intentionally
+/// excluded — they are registered by [`import_project_file`].
+const SOURCE_ASSET_EXTENSIONS: &[&str] = &["cs", "acaciadata", "acacia", "acacia-material"];
+
+/// Reconcile the registry with the project's `assets/` tree: register any
+/// source asset files that exist on disk but are absent from the registry.
+/// This mirrors Unity's `AssetDatabase.Refresh` so files created outside the
+/// editor (or by an older scaffold) become visible/attachable. Returns whether
+/// the registry was modified.
+fn reconcile_source_assets(
+    project_dir: &Path,
+    registry: &mut AssetRegistry,
+) -> Result<bool, EditorProjectError> {
+    let assets_dir = project_dir.join("assets");
+    if !assets_dir.is_dir() {
+        return Ok(false);
+    }
+    let mut discovered = Vec::new();
+    collect_source_asset_files(&assets_dir, &mut discovered)?;
+    let mut changed = false;
+    for absolute in discovered {
+        let Ok(relative) = absolute.strip_prefix(project_dir) else {
+            continue;
+        };
+        let relative = relative.to_string_lossy().replace('\\', "/");
+        let Ok(relative) = normalize_asset_path(&relative) else {
+            continue;
+        };
+        if registry.lookup_by_path(&relative).is_none() {
+            registry.register(&relative);
+            changed = true;
+        }
+    }
+    Ok(changed)
+}
+
+fn collect_source_asset_files(dir: &Path, out: &mut Vec<PathBuf>) -> Result<(), EditorProjectError> {
+    for entry in std::fs::read_dir(dir)? {
+        let entry = entry?;
+        let path = entry.path();
+        let file_type = entry.file_type()?;
+        if file_type.is_dir() {
+            collect_source_asset_files(&path, out)?;
+        } else if file_type.is_file() {
+            // Skip generated C# (`*.g.cs`) — not authoring assets.
+            if path
+                .file_name()
+                .and_then(|name| name.to_str())
+                .is_some_and(|name| name.ends_with(".g.cs"))
+            {
+                continue;
+            }
+            let is_source = path
+                .extension()
+                .and_then(|value| value.to_str())
+                .is_some_and(|ext| SOURCE_ASSET_EXTENSIONS.contains(&ext));
+            if is_source {
+                out.push(path);
+            }
+        }
+    }
+    Ok(())
 }
 
 fn import_project_file(

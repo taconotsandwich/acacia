@@ -910,9 +910,32 @@ impl EditorService {
 
     pub fn attach_script_to_selected_node(&mut self, script_name: &str) -> EditorCommandResult {
         let result = self.state.attach_script_to_selected_node(script_name);
+        self.script_command_result(result, format!("Attached script {script_name}."))
+    }
+
+    pub fn attach_script_to_node(&mut self, node_id: &str, script_name: &str) -> EditorCommandResult {
+        let result = self.state.attach_script_to_node(node_id, script_name);
+        self.script_command_result(result, format!("Attached script {script_name}."))
+    }
+
+    pub fn detach_script_from_node(&mut self, node_id: &str, script_name: &str) -> EditorCommandResult {
+        let result = self.state.detach_script_from_node(node_id, script_name);
+        self.script_command_result(result, format!("Detached script {script_name}."))
+    }
+
+    /// Script assets (`.cs`) that can still be attached to the given node.
+    pub fn attachable_scripts(&self, node_id: &str) -> Vec<String> {
+        self.state.attachable_scripts(node_id)
+    }
+
+    fn script_command_result(
+        &mut self,
+        result: Result<(), crate::state::EditorStateError>,
+        success_message: String,
+    ) -> EditorCommandResult {
         match result {
             Ok(()) => EditorCommandResult::succeeded(
-                format!("Attached script {script_name}."),
+                success_message,
                 "scripting",
                 vec![
                     EditorRefreshHint::Scene,
@@ -922,7 +945,7 @@ impl EditorService {
                 ],
             ),
             Err(err) => {
-                let message = format!("Script attach failed: {err}");
+                let message = format!("Script command failed: {err}");
                 self.state.report_error(&message, "scripting");
                 EditorCommandResult::failed(
                     message,

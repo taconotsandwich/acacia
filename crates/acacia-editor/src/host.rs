@@ -45,6 +45,7 @@ const SUPPORTED_ROUTES: &[&str] = &[
     "Acacia.Editor.EditorApplication.SaveAll",
     "Acacia.Editor.EditorApplication.RepaintAll",
     "Acacia.Editor.Build.BuildScripts",
+    "Acacia.Editor.Build.CreateScript",
     "Acacia.Editor.Scene.SceneDocument.Save",
     "Acacia.Editor.Launcher.Launcher.RecentProjects",
     "Acacia.Editor.Launcher.Launcher.Settings",
@@ -104,6 +105,9 @@ const SUPPORTED_ROUTES: &[&str] = &[
     "Acacia.Editor.Inspection.Inspector.GetAttachableComponents",
     "Acacia.Editor.Inspection.Inspector.AttachComponent",
     "Acacia.Editor.Inspection.Inspector.RemoveComponent",
+    "Acacia.Editor.Inspection.Inspector.GetAttachableScripts",
+    "Acacia.Editor.Inspection.Inspector.AttachScript",
+    "Acacia.Editor.Inspection.Inspector.DetachScript",
     "Acacia.Editor.Inspection.Inspector.GetValue",
     "Acacia.Editor.Inspection.Inspector.SetValue",
     "Acacia.Editor.Inspection.Inspector.ResetComponent",
@@ -825,6 +829,7 @@ impl EditorHost {
             "Acacia.Editor.Build.BuildScripts" => {
                 command_response(self.service.build_scripts(), None)
             }
+            "Acacia.Editor.Build.CreateScript" => self.build_create_script_route(&request),
             "Acacia.Editor.Launcher.Launcher.RecentProjects" => {
                 EditorHostResponse::success(Some(EditorHostValue::List(
                     self.launcher
@@ -993,6 +998,15 @@ impl EditorHost {
             }
             "Acacia.Editor.Inspection.Inspector.RemoveComponent" => {
                 self.inspector_remove_component_route(&request)
+            }
+            "Acacia.Editor.Inspection.Inspector.GetAttachableScripts" => {
+                self.inspector_attachable_scripts_route(&request)
+            }
+            "Acacia.Editor.Inspection.Inspector.AttachScript" => {
+                self.inspector_attach_script_route(&request)
+            }
+            "Acacia.Editor.Inspection.Inspector.DetachScript" => {
+                self.inspector_detach_script_route(&request)
             }
             "Acacia.Editor.Inspection.Inspector.GetValue" => {
                 self.inspector_get_value_route(&request)
@@ -1981,7 +1995,7 @@ impl EditorHost {
                 );
             }
         }
-        let components = self
+        let mut context = self
             .service
             .component_manifest()
             .map(|manifest| inspector_context_value(&snapshot, manifest, &targets))
@@ -2000,7 +2014,15 @@ impl EditorHost {
                     ("components", EditorHostValue::List(Vec::new())),
                 ])
             });
-        EditorHostResponse::success(Some(components))
+        // Attached C# scripts live in a separate table from native components;
+        // surface them so an agent can read back what AttachScript wrote.
+        if let EditorHostValue::Object(ref mut fields) = context {
+            fields.insert(
+                "scripts".to_string(),
+                node_scripts_value(&snapshot, &targets),
+            );
+        }
+        EditorHostResponse::success(Some(context))
     }
 
     fn inspector_component_schemas_route(
@@ -2099,6 +2121,68 @@ impl EditorHost {
             self.service.remove_component_from_node(&entity, &component),
             None,
         )
+    }
+
+    fn inspector_attachable_scripts_route(
+        &mut self,
+        request: &EditorHostRequest,
+    ) -> EditorHostResponse {
+        let entity = match string_arg(request, "entity") {
+            Ok(entity) => entity,
+            Err(response) => return response,
+        };
+        let snapshot = self.service.snapshot();
+        if !snapshot.scene_nodes.iter().any(|node| node.id == entity) {
+            return EditorHostResponse::error(
+                EditorHostErrorKind::State,
+                format!("Node '{entity}' was not found."),
+            );
+        }
+        let scripts = self
+            .service
+            .attachable_scripts(&entity)
+            .into_iter()
+            .map(EditorHostValue::String)
+            .collect();
+        EditorHostResponse::success(Some(EditorHostValue::List(scripts)))
+    }
+
+    fn inspector_attach_script_route(
+        &mut self,
+        request: &EditorHostRequest,
+    ) -> EditorHostResponse {
+        let entity = match string_arg(request, "entity") {
+            Ok(entity) => entity,
+            Err(response) => return response,
+        };
+        let script = match script_name_arg(request) {
+            Ok(script) => script,
+            Err(response) => return response,
+        };
+        command_response(self.service.attach_script_to_node(&entity, &script), None)
+    }
+
+    fn inspector_detach_script_route(
+        &mut self,
+        request: &EditorHostRequest,
+    ) -> EditorHostResponse {
+        let entity = match string_arg(request, "entity") {
+            Ok(entity) => entity,
+            Err(response) => return response,
+        };
+        let script = match script_name_arg(request) {
+            Ok(script) => script,
+            Err(response) => return response,
+        };
+        command_response(self.service.detach_script_from_node(&entity, &script), None)
+    }
+
+    fn build_create_script_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
+        let name = match string_arg(request, "name") {
+            Ok(name) => name,
+            Err(response) => return response,
+        };
+        command_response(self.service.create_script_asset(&name), None)
     }
 
     fn inspector_get_value_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
@@ -3283,6 +3367,22 @@ fn optional_string_arg(request: &EditorHostRequest, name: &str) -> Option<String
         .map(str::to_string)
 }
 
+/// Script-attach routes accept either `script` or `scriptType` for the
+/// script's class name, mirroring the component routes' flexible naming.
+fn script_name_arg(request: &EditorHostRequest) -> Result<String, EditorHostResponse> {
+    optional_string_arg(request, "script")
+        .or_else(|| optional_string_arg(request, "scriptType"))
+        .ok_or_else(|| {
+            EditorHostResponse::error(
+                EditorHostErrorKind::InvalidArguments,
+                format!(
+                    "Route '{}' requires string argument 'script'.",
+                    request.api
+                ),
+            )
+        })
+}
+
 fn list_string_arg(
     request: &EditorHostRequest,
     name: &str,
@@ -3725,6 +3825,55 @@ fn snapshot_value(snapshot: &EditorPanelSnapshot) -> EditorHostValue {
         ("undoLabel", snapshot.undo_label.clone().into()),
         ("redoLabel", snapshot.redo_label.clone().into()),
     ])
+}
+
+/// The C# scripts attached to all of `targets` (intersection by script key),
+/// each as `{ scriptType, fields }`. Scripts serialize separately from native
+/// components, so the inspector context exposes them under their own key.
+fn node_scripts_value(snapshot: &EditorPanelSnapshot, targets: &[String]) -> EditorHostValue {
+    let target_nodes: Vec<&SceneNode> = targets
+        .iter()
+        .filter_map(|id| snapshot.scene_nodes.iter().find(|node| node.id == *id))
+        .collect();
+    let Some((first, rest)) = target_nodes.split_first() else {
+        return EditorHostValue::List(Vec::new());
+    };
+    let scripts = first
+        .scripts
+        .iter()
+        .filter(|(name, _)| {
+            rest.iter()
+                .all(|node| node.scripts.contains_key(name.as_str()))
+        })
+        .map(|(name, fields)| {
+            object([
+                ("scriptType", EditorHostValue::String(name.clone())),
+                ("fields", toml_to_host_value(fields)),
+            ])
+        })
+        .collect();
+    EditorHostValue::List(scripts)
+}
+
+/// Convert a TOML value (a node's serialized script/component fields) into the
+/// host value model for transport over the dispatch protocol.
+fn toml_to_host_value(value: &toml::Value) -> EditorHostValue {
+    match value {
+        toml::Value::String(value) => EditorHostValue::String(value.clone()),
+        toml::Value::Integer(value) => EditorHostValue::I64(*value),
+        toml::Value::Float(value) => EditorHostValue::F64(*value),
+        toml::Value::Boolean(value) => EditorHostValue::Bool(*value),
+        toml::Value::Datetime(value) => EditorHostValue::String(value.to_string()),
+        toml::Value::Array(items) => {
+            EditorHostValue::List(items.iter().map(toml_to_host_value).collect())
+        }
+        toml::Value::Table(table) => EditorHostValue::Object(
+            table
+                .iter()
+                .map(|(key, value)| (key.clone(), toml_to_host_value(value)))
+                .collect(),
+        ),
+    }
 }
 
 fn scene_node_value(node: SceneNode) -> EditorHostValue {
@@ -4258,6 +4407,19 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
             Vec::new(),
             "command result",
             vec!["On failure the command message carries the dotnet stdout/stderr so an agent can act on compile diagnostics. Requires the dotnet toolchain."],
+        ),
+        "Acacia.Editor.Build.CreateScript" => route_descriptor(
+            route,
+            "command",
+            "Create a new C# script asset (AcaciaScript subclass) from the project template.",
+            vec![route_arg(
+                "name",
+                "string",
+                true,
+                "Script class name (a valid C# identifier; the `.cs` file is created under assets/scripts).",
+            )],
+            "command result",
+            vec!["The created script must be compiled with BuildScripts before it can be attached."],
         ),
         "Acacia.Editor.Launcher.Launcher.RecentProjects" => route_descriptor(
             route,
@@ -4884,6 +5046,48 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
                     "string | object { stableId?: string, displayName?: string }",
                     true,
                     "Component descriptor key/name/id/display name.",
+                ),
+            ],
+            "command result",
+            Vec::new(),
+        ),
+        "Acacia.Editor.Inspection.Inspector.GetAttachableScripts" => route_descriptor(
+            route,
+            "query",
+            "List C# script assets that may be attached to one entity.",
+            vec![route_arg("entity", "string EntityId", true, "Entity id.")],
+            "list<string>",
+            Vec::new(),
+        ),
+        "Acacia.Editor.Inspection.Inspector.AttachScript" => route_descriptor(
+            route,
+            "command",
+            "Attach a compiled C# script (AcaciaScript subclass) to one entity.",
+            vec![
+                route_arg("entity", "string EntityId", true, "Entity id."),
+                route_arg_with_aliases(
+                    "script",
+                    &["scriptType"],
+                    "string",
+                    true,
+                    "Script class name or short name; resolved against the project's .cs assets.",
+                ),
+            ],
+            "command result",
+            vec!["The runtime instantiates and ticks the script on play; the script must be compiled (BuildScripts) to run."],
+        ),
+        "Acacia.Editor.Inspection.Inspector.DetachScript" => route_descriptor(
+            route,
+            "command",
+            "Detach a C# script from one entity.",
+            vec![
+                route_arg("entity", "string EntityId", true, "Entity id."),
+                route_arg_with_aliases(
+                    "script",
+                    &["scriptType"],
+                    "string",
+                    true,
+                    "Attached script key or a fully-qualified name whose short form matches.",
                 ),
             ],
             "command result",
@@ -6041,6 +6245,92 @@ mod tests {
             asset.path != "assets/custom/first.managed"
                 && asset.path != "assets/custom/second.managed"
         }));
+    }
+
+    fn script_attach_host() -> (EditorHost, String) {
+        let node_id = uuid::Uuid::new_v4().to_string();
+        let node = SceneNode::new(node_id.clone(), "Player", "Node");
+        let mut state = EditorState::default();
+        state.set_scene_nodes(vec![node]);
+        state.set_assets(vec![crate::state::AssetEntry::new(
+            "script-1",
+            "SampleBehaviour.cs",
+            "Script",
+            "assets/scripts/SampleBehaviour.cs",
+        )]);
+        (
+            EditorHost::with_service(EditorService::from_state(state)),
+            node_id,
+        )
+    }
+
+    #[test]
+    fn host_attaches_and_detaches_scripts_over_routes() {
+        let (mut host, node_id) = script_attach_host();
+
+        let available = host.dispatch(
+            EditorHostRequest::value("Acacia.Editor.Inspection.Inspector.GetAttachableScripts")
+                .with_argument("entity", node_id.clone().into()),
+        );
+        let Some(EditorHostValue::List(scripts)) = available.value else {
+            panic!("expected script list");
+        };
+        assert_eq!(scripts, vec![EditorHostValue::String("SampleBehaviour".into())]);
+
+        let attach = host.dispatch(
+            EditorHostRequest::command("Acacia.Editor.Inspection.Inspector.AttachScript")
+                .with_argument("entity", node_id.clone().into())
+                .with_argument("script", "SampleBehaviour".into()),
+        );
+        assert!(attach.is_success(), "attach failed: {:?}", attach.error);
+        assert!(host
+            .service()
+            .snapshot()
+            .scene_nodes
+            .iter()
+            .find(|node| node.id == node_id)
+            .unwrap()
+            .scripts
+            .contains_key("SampleBehaviour"));
+
+        // The script no longer appears as attachable once attached.
+        let available = host.dispatch(
+            EditorHostRequest::value("Acacia.Editor.Inspection.Inspector.GetAttachableScripts")
+                .with_argument("entity", node_id.clone().into()),
+        );
+        let Some(EditorHostValue::List(scripts)) = available.value else {
+            panic!("expected script list");
+        };
+        assert!(scripts.is_empty());
+
+        let detach = host.dispatch(
+            EditorHostRequest::command("Acacia.Editor.Inspection.Inspector.DetachScript")
+                .with_argument("entity", node_id.clone().into())
+                .with_argument("script", "SampleBehaviour".into()),
+        );
+        assert!(detach.is_success(), "detach failed: {:?}", detach.error);
+        assert!(!host
+            .service()
+            .snapshot()
+            .scene_nodes
+            .iter()
+            .find(|node| node.id == node_id)
+            .unwrap()
+            .scripts
+            .contains_key("SampleBehaviour"));
+    }
+
+    #[test]
+    fn host_attach_script_requires_script_argument() {
+        let (mut host, node_id) = script_attach_host();
+        let response = host.dispatch(
+            EditorHostRequest::command("Acacia.Editor.Inspection.Inspector.AttachScript")
+                .with_argument("entity", node_id.into()),
+        );
+        assert_eq!(
+            response.error.unwrap().kind,
+            EditorHostErrorKind::InvalidArguments
+        );
     }
 
     #[test]

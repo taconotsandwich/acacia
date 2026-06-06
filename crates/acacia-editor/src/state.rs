@@ -2056,20 +2056,36 @@ impl EditorState {
         &mut self,
         script_name: &str,
     ) -> Result<(), EditorStateError> {
-        let script_name = normalize_script_name(script_name)?;
-        let Some(script_name) = self.resolve_script_asset_name(&script_name) else {
-            return Err(EditorStateError::MissingScriptAsset(script_name));
-        };
-        let Some(index) = self
-            .scene_nodes
-            .iter()
-            .position(|node| node.id == self.selected_node_id)
-        else {
+        if self.selected_node_id.is_empty() {
             self.console_entries.push(ConsoleEntry::warn(
                 "Select a node before attaching a script.",
                 "inspector",
             ));
             return Err(EditorStateError::NoSelectedNode);
+        }
+        let node_id = self.selected_node_id.clone();
+        self.attach_script_to_node(&node_id, script_name)
+    }
+
+    /// Attach a C# script (by class name or short name) to a specific node,
+    /// mirroring [`Self::attach_component_to_node`]. The script is resolved
+    /// against the project's `.cs` script assets and serialized into the
+    /// node's `scripts` table, which the runtime instantiates on play.
+    pub fn attach_script_to_node(
+        &mut self,
+        node_id: &str,
+        script_name: &str,
+    ) -> Result<(), EditorStateError> {
+        let script_name = normalize_script_name(script_name)?;
+        let Some(script_name) = self.resolve_script_asset_name(&script_name) else {
+            return Err(EditorStateError::MissingScriptAsset(script_name));
+        };
+        let Some(index) = self.scene_nodes.iter().position(|node| node.id == node_id) else {
+            self.console_entries.push(ConsoleEntry::warn(
+                format!("Node '{node_id}' no longer exists."),
+                "inspector",
+            ));
+            return Err(EditorStateError::InvalidNodeId(node_id.to_string()));
         };
 
         if self.scene_nodes[index].scripts.contains_key(&script_name) {
@@ -2086,22 +2102,95 @@ impl EditorState {
             .insert(script_name.clone(), toml::Value::Table(toml::Table::new()));
         next_node.refresh_inspector_fields();
 
+        let label_name = self.scene_nodes[index].name_or_fallback();
         let mut after = self.current_scene_state();
         after.nodes[index] = next_node;
-        after.viewport_status = format!(
-            "Attached script {script_name} to {}.",
-            self.scene_nodes[index].name_or_fallback()
-        );
+        after.selection = SelectionState::node(node_id.to_string());
+        after.viewport_status = format!("Attached script {script_name} to {label_name}.");
 
         self.execute_command(EditorCommand::Scene {
-            label: format!(
-                "Attach script {script_name} to {}",
-                self.scene_nodes[index].name_or_fallback()
-            ),
+            label: format!("Attach script {script_name} to {label_name}"),
             before: self.current_scene_state(),
             after,
         });
         Ok(())
+    }
+
+    /// Detach a previously attached C# script from a node. Accepts either the
+    /// attached key or a fully-qualified name whose short form matches.
+    pub fn detach_script_from_node(
+        &mut self,
+        node_id: &str,
+        script_name: &str,
+    ) -> Result<(), EditorStateError> {
+        let script_name = normalize_script_name(script_name)?;
+        let Some(index) = self.scene_nodes.iter().position(|node| node.id == node_id) else {
+            self.console_entries.push(ConsoleEntry::warn(
+                format!("Node '{node_id}' no longer exists."),
+                "inspector",
+            ));
+            return Err(EditorStateError::InvalidNodeId(node_id.to_string()));
+        };
+
+        let attached_key = if self.scene_nodes[index].scripts.contains_key(&script_name) {
+            script_name.clone()
+        } else {
+            let short = script_name
+                .rsplit('.')
+                .next()
+                .unwrap_or(script_name.as_str())
+                .to_string();
+            if self.scene_nodes[index].scripts.contains_key(&short) {
+                short
+            } else {
+                return Err(EditorStateError::UnknownScript { script: script_name });
+            }
+        };
+
+        let mut next_node = self.scene_nodes[index].clone();
+        next_node.scripts.remove(&attached_key);
+        next_node.refresh_inspector_fields();
+
+        let label_name = self.scene_nodes[index].name_or_fallback();
+        let mut after = self.current_scene_state();
+        after.nodes[index] = next_node;
+        after.selection = SelectionState::node(node_id.to_string());
+        after.viewport_status = format!("Detached script {attached_key} from {label_name}.");
+
+        self.execute_command(EditorCommand::Scene {
+            label: format!("Detach script {attached_key} from {label_name}"),
+            before: self.current_scene_state(),
+            after,
+        });
+        Ok(())
+    }
+
+    /// List `.cs` script assets that can still be attached to the given node
+    /// (i.e. not already present in the node's `scripts` table), sorted.
+    pub fn attachable_scripts(&self, node_id: &str) -> Vec<String> {
+        let attached: HashSet<&str> = self
+            .scene_nodes
+            .iter()
+            .find(|node| node.id == node_id)
+            .map(|node| node.scripts.keys().map(String::as_str).collect())
+            .unwrap_or_default();
+        let mut names: Vec<String> = self
+            .assets
+            .iter()
+            .filter(|asset| asset.path.ends_with(".cs"))
+            .filter_map(|asset| {
+                asset
+                    .path
+                    .rsplit('/')
+                    .next()
+                    .and_then(|name| name.strip_suffix(".cs"))
+                    .map(str::to_string)
+            })
+            .filter(|stem| !attached.contains(stem.as_str()))
+            .collect();
+        names.sort();
+        names.dedup();
+        names
     }
 
     fn resolve_script_asset_name(&self, script_name: &str) -> Option<String> {
@@ -5835,6 +5924,88 @@ mod tests {
             result,
             Err(EditorStateError::MissingScriptAsset(name)) if name == "PlayerController"
         ));
+    }
+
+    fn scene_with_script_assets(stems: &[&str]) -> (EditorState, String) {
+        let mut state = EditorState::default();
+        attach_scene_document(&mut state);
+        let node_id = Uuid::new_v4().to_string();
+        state.set_scene_nodes(vec![SceneNode::new(node_id.clone(), "Player", "Node")]);
+        let assets = stems
+            .iter()
+            .enumerate()
+            .map(|(index, stem)| {
+                AssetEntry::new(
+                    format!("script-{index}"),
+                    format!("{stem}.cs"),
+                    "Script",
+                    format!("assets/scripts/{stem}.cs"),
+                )
+            })
+            .collect();
+        state.set_assets(assets);
+        (state, node_id)
+    }
+
+    #[test]
+    fn attach_script_to_node_writes_and_detach_removes() {
+        let (mut state, node_id) = scene_with_script_assets(&["SampleBehaviour"]);
+
+        state
+            .attach_script_to_node(&node_id, "SampleBehaviour")
+            .unwrap();
+        let node_file = state.to_node_file().unwrap();
+        assert!(node_file.nodes[0].scripts.contains_key("SampleBehaviour"));
+
+        state
+            .detach_script_from_node(&node_id, "SampleBehaviour")
+            .unwrap();
+        let node_file = state.to_node_file().unwrap();
+        assert!(!node_file.nodes[0].scripts.contains_key("SampleBehaviour"));
+    }
+
+    #[test]
+    fn attach_script_to_missing_node_is_rejected() {
+        let (mut state, _node_id) = scene_with_script_assets(&["SampleBehaviour"]);
+
+        let result = state.attach_script_to_node("does-not-exist", "SampleBehaviour");
+        assert!(matches!(result, Err(EditorStateError::InvalidNodeId(_))));
+    }
+
+    #[test]
+    fn detach_script_rejects_unattached_script() {
+        let (mut state, node_id) = scene_with_script_assets(&["SampleBehaviour"]);
+
+        let result = state.detach_script_from_node(&node_id, "Ghost");
+        assert!(matches!(
+            result,
+            Err(EditorStateError::UnknownScript { script }) if script == "Ghost"
+        ));
+    }
+
+    #[test]
+    fn attachable_scripts_lists_unattached_cs_assets() {
+        let (mut state, node_id) = scene_with_script_assets(&["Alpha", "Beta"]);
+        // A non-script asset must be ignored.
+        let mut assets = state.snapshot().assets.clone();
+        assets.push(AssetEntry::new(
+            "mat-1",
+            "wood.acaciadata",
+            "Material",
+            "assets/materials/wood.acaciadata",
+        ));
+        state.set_assets(assets);
+
+        assert_eq!(
+            state.attachable_scripts(&node_id),
+            vec!["Alpha".to_string(), "Beta".to_string()]
+        );
+
+        state.attach_script_to_node(&node_id, "Alpha").unwrap();
+        assert_eq!(
+            state.attachable_scripts(&node_id),
+            vec!["Beta".to_string()]
+        );
     }
 
     #[test]
