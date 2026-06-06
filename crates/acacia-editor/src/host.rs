@@ -43,6 +43,7 @@ const SUPPORTED_ROUTES: &[&str] = &[
     "Acacia.Editor.EditorApplication.RenderFrame",
     "Acacia.Editor.Authoring.Navigation.Bake",
     "Acacia.Editor.Authoring.Lighting.BakeProbes",
+    "Acacia.Editor.Authoring.ShaderGraph.Compile",
     "Acacia.Editor.EditorApplication.SaveCurrentScene",
     "Acacia.Editor.EditorApplication.SaveAll",
     "Acacia.Editor.EditorApplication.RepaintAll",
@@ -720,6 +721,86 @@ impl EditorHost {
     /// and voxel parameters; returns the baked mesh's polygon / vertex counts
     /// and bounds. Requires a runtime backend with navigation support; unlike
     /// the play routes it needs no active play session.
+    fn shader_graph_compile_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
+        use acacia_shader::{ShaderGraph, ShaderNode};
+
+        let Some(EditorHostValue::List(node_values)) = request.arguments.get("nodes") else {
+            return EditorHostResponse::error(
+                EditorHostErrorKind::InvalidArguments,
+                "ShaderGraph.Compile requires a 'nodes' list.",
+            );
+        };
+        let node_ref = |fields: &std::collections::BTreeMap<String, EditorHostValue>, key: &str| {
+            fields.get(key).and_then(host_number).map(|n| n as u32)
+        };
+        let mut graph = ShaderGraph::new();
+        for value in node_values {
+            let EditorHostValue::Object(fields) = value else {
+                return EditorHostResponse::error(
+                    EditorHostErrorKind::InvalidArguments,
+                    "each shader-graph node must be an object.",
+                );
+            };
+            let (Some(id), Some(kind)) = (
+                node_ref(fields, "id"),
+                fields.get("kind").and_then(EditorHostValue::as_str),
+            ) else {
+                return EditorHostResponse::error(
+                    EditorHostErrorKind::InvalidArguments,
+                    "each shader-graph node needs a numeric 'id' and a 'kind'.",
+                );
+            };
+            let invalid = |message: &str| {
+                EditorHostResponse::error(EditorHostErrorKind::InvalidArguments, message.to_string())
+            };
+            let node = match kind {
+                "color" => ShaderNode::Color(match fields.get("value").and_then(host_vec4) {
+                    Some(color) => color,
+                    None => return invalid("a 'color' node needs a 'value' [r, g, b, a]."),
+                }),
+                "scalar" => ShaderNode::Scalar(
+                    fields.get("value").and_then(host_number).unwrap_or(0.0) as f32,
+                ),
+                "uv" => ShaderNode::Uv,
+                "add" | "multiply" => {
+                    let (Some(a), Some(b)) = (node_ref(fields, "a"), node_ref(fields, "b")) else {
+                        return invalid("an 'add'/'multiply' node needs node ids 'a' and 'b'.");
+                    };
+                    if kind == "add" {
+                        ShaderNode::Add(a, b)
+                    } else {
+                        ShaderNode::Multiply(a, b)
+                    }
+                }
+                "mix" => {
+                    let (Some(a), Some(b), Some(t)) =
+                        (node_ref(fields, "a"), node_ref(fields, "b"), node_ref(fields, "t"))
+                    else {
+                        return invalid("a 'mix' node needs node ids 'a', 'b' and 't'.");
+                    };
+                    ShaderNode::Mix { a, b, t }
+                }
+                other => return invalid(&format!("unknown shader-graph node kind '{other}'.")),
+            };
+            graph.insert(id, node);
+        }
+        let Some(output) = request.arguments.get("output").and_then(host_number).map(|n| n as u32)
+        else {
+            return EditorHostResponse::error(
+                EditorHostErrorKind::InvalidArguments,
+                "ShaderGraph.Compile requires a numeric 'output' node id.",
+            );
+        };
+        graph.set_output(output);
+        match graph.compile_wgsl() {
+            Ok(wgsl) => EditorHostResponse::success(Some(EditorHostValue::String(wgsl))),
+            Err(err) => EditorHostResponse::error(
+                EditorHostErrorKind::State,
+                format!("shader graph compile failed: {err}"),
+            ),
+        }
+    }
+
     fn lighting_bake_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
         let probes = match request.arguments.get("probes") {
             Some(EditorHostValue::List(items)) => {
@@ -942,6 +1023,9 @@ impl EditorHost {
             "Acacia.Editor.EditorApplication.RenderFrame" => self.render_frame_route(&request),
             "Acacia.Editor.Authoring.Navigation.Bake" => self.bake_navmesh_route(&request),
             "Acacia.Editor.Authoring.Lighting.BakeProbes" => self.lighting_bake_route(&request),
+            "Acacia.Editor.Authoring.ShaderGraph.Compile" => {
+                self.shader_graph_compile_route(&request)
+            }
             "Acacia.Editor.EditorApplication.SaveCurrentScene"
             | "Acacia.Editor.EditorApplication.SaveAll"
             | "Acacia.Editor.Scene.SceneDocument.Save" => {
@@ -3617,6 +3701,20 @@ fn host_vec3(value: &EditorHostValue) -> Option<[f32; 3]> {
     }
 }
 
+/// Coerce a host value to a 4-component vector (a list of exactly 4 numbers).
+fn host_vec4(value: &EditorHostValue) -> Option<[f32; 4]> {
+    match value {
+        EditorHostValue::List(items) if items.len() == 4 => {
+            let mut out = [0.0f32; 4];
+            for (index, item) in items.iter().enumerate() {
+                out[index] = host_number(item)? as f32;
+            }
+            Some(out)
+        }
+        _ => None,
+    }
+}
+
 /// Encode a 3-component vector as a host list value.
 fn vec3_value(value: [f32; 3]) -> EditorHostValue {
     EditorHostValue::List(vec![
@@ -4781,6 +4879,22 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
             ],
             "list of { position: [x,y,z], irradiance: [r,g,b] }",
             vec!["Errors when 'probes' is missing or an entry is not a 3-number list."],
+        ),
+        "Acacia.Editor.Authoring.ShaderGraph.Compile" => route_descriptor(
+            route,
+            "query",
+            "Compile a shader node graph to a WGSL fragment shader. Each node evaluates to a vec4; the graph is the data model behind a visual shader editor and this is its codegen. Returns the generated WGSL source.",
+            vec![
+                route_arg(
+                    "nodes",
+                    "list<object>",
+                    true,
+                    "Graph nodes, each { id: u32, kind, ... }. kinds: 'color' {value:[r,g,b,a]}, 'scalar' {value}, 'uv', 'add'/'multiply' {a,b}, 'mix' {a,b,t} (a/b/t are node ids).",
+                ),
+                route_arg("output", "u32", true, "Id of the node whose value the shader returns."),
+            ],
+            "string: the generated WGSL fragment shader",
+            vec!["Errors on an unknown node kind, a missing referenced node, a cycle, or no output node."],
         ),
         "Acacia.Editor.EditorApplication.SaveCurrentScene"
         | "Acacia.Editor.EditorApplication.SaveAll"

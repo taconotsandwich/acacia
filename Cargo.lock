@@ -300,6 +300,7 @@ dependencies = [
  "acacia-mesh",
  "acacia-node",
  "acacia-project",
+ "acacia-shader",
  "dirs",
  "serde",
  "serde_json",

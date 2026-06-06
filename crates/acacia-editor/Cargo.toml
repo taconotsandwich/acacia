@@ -17,6 +17,7 @@ acacia-light = { path = "../acacia-light" }
 acacia-mesh = { path = "../acacia-mesh" }
 acacia-node = { path = "../acacia-node" }
 acacia-project = { path = "../acacia-project" }
+acacia-shader = { path = "../acacia-shader" }
 dirs.workspace = true
 serde.workspace = true
 serde_json.workspace = true
