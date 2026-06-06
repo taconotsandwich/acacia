@@ -74,3 +74,19 @@ fn extract_link_hrefs(dom: &crate::dom::DomTree) -> Vec<String> {
     }
     hrefs
 }
+
+#[cfg(test)]
+mod tests {
+    use super::parse_ui_document;
+
+    #[test]
+    fn parses_new_document_template_into_panel_with_controls() {
+        // The same template the editor's "New UI Document" writes; it must parse
+        // into a real DOM with the authored controls.
+        let markup = "<ui>\n  <panel class=\"root\">\n    <label text=\"New Document\"></label>\n    <button text=\"Click\"></button>\n  </panel>\n</ui>\n";
+        let document = parse_ui_document(markup);
+        assert!(document.dom.nodes.iter().any(|node| node.tag == "panel"));
+        assert!(document.dom.nodes.iter().any(|node| node.tag == "label"));
+        assert!(document.dom.nodes.iter().any(|node| node.tag == "button"));
+    }
+}

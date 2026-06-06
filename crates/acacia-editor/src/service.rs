@@ -1027,6 +1027,25 @@ impl EditorService {
         }
     }
 
+    /// Create a UI document asset (the UI builder's "New Document") from a
+    /// default template. Returns the command result plus the new path.
+    pub fn create_ui_document(&mut self, name: &str) -> (EditorCommandResult, Option<String>) {
+        match project::create_ui_document_asset(&mut self.state, name) {
+            Ok(path) => (
+                EditorCommandResult::succeeded(
+                    format!("Created UI document {path}."),
+                    "assets",
+                    vec![EditorRefreshHint::Assets, EditorRefreshHint::Console],
+                ),
+                Some(path),
+            ),
+            Err(err) => (
+                self.report_project_error("Create UI document failed", "assets", err),
+                None,
+            ),
+        }
+    }
+
     pub fn attach_script_to_selected_node(&mut self, script_name: &str) -> EditorCommandResult {
         let result = self.state.attach_script_to_selected_node(script_name);
         self.script_command_result(result, format!("Attached script {script_name}."))

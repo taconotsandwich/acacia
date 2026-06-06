@@ -64,6 +64,7 @@ const SUPPORTED_ROUTES: &[&str] = &[
     "Acacia.Editor.Assets.EditorAssets.Import",
     "Acacia.Editor.Assets.EditorAssets.CreatePrimitiveMesh",
     "Acacia.Editor.Assets.EditorAssets.CreateMaterial",
+    "Acacia.Editor.Assets.EditorAssets.CreateUIDocument",
     "Acacia.Editor.Assets.AssetImporterRegistry.GetImporters",
     "Acacia.Editor.Assets.ManagedAssetImporter.Commit",
     "Acacia.Editor.Assets.EditorAssets.Refresh",
@@ -1074,6 +1075,9 @@ impl EditorHost {
             "Acacia.Editor.Assets.EditorAssets.CreateMaterial" => {
                 self.assets_create_material_route(&request)
             }
+            "Acacia.Editor.Assets.EditorAssets.CreateUIDocument" => {
+                self.assets_create_ui_document_route(&request)
+            }
             "Acacia.Editor.Assets.AssetImporterRegistry.GetImporters" => {
                 EditorHostResponse::success(Some(EditorHostValue::List(
                     acacia_import::ImporterRegistry::with_defaults()
@@ -1500,6 +1504,18 @@ impl EditorHost {
         };
         let (result, asset_id) = self.service.create_material(&name, base_color);
         command_response(result, asset_id.map(EditorHostValue::String))
+    }
+
+    fn assets_create_ui_document_route(
+        &mut self,
+        request: &EditorHostRequest,
+    ) -> EditorHostResponse {
+        let name = match string_arg(request, "name") {
+            Ok(name) => name,
+            Err(response) => return response,
+        };
+        let (result, path) = self.service.create_ui_document(&name);
+        command_response(result, path.map(EditorHostValue::String))
     }
 
     fn asset_at_path_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
@@ -5194,6 +5210,19 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
             ],
             "string AssetId",
             vec!["Set MeshRenderer3D.Material on an entity to the returned id."],
+        ),
+        "Acacia.Editor.Assets.EditorAssets.CreateUIDocument" => route_descriptor(
+            route,
+            "command+value",
+            "Create a UI document asset (the UI builder's 'New Document') at assets/ui/<name>.uxml from a default template, and register it. Returns the project-relative path.",
+            vec![route_arg(
+                "name",
+                "string",
+                true,
+                "Asset file stem; written to assets/ui/<name>.uxml.",
+            )],
+            "string path",
+            vec!["Errors if the name is invalid or assets/ui/<name>.uxml already exists."],
         ),
         "Acacia.Editor.Assets.AssetImporterRegistry.GetImporters" => route_descriptor(
             route,

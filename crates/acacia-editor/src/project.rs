@@ -634,6 +634,37 @@ pub fn create_project_script_asset(
 /// becomes a fully loadable `Mesh` asset (cache + registry). Returns the new
 /// asset's project-relative path and id. This lets the editor create geometry
 /// without an external modeling tool.
+/// Default markup for a freshly created UI document (the UI builder's "New
+/// Document"). Valid UXML/HTML that `acacia_ui::parse_ui_document` parses into a
+/// panel with a label and a button.
+const DEFAULT_UI_DOCUMENT: &str = "<ui>\n  <panel class=\"root\">\n    <label text=\"New Document\"></label>\n    <button text=\"Click\"></button>\n  </panel>\n</ui>\n";
+
+/// Create a UI document asset at `assets/ui/<name>.uxml` from a default template
+/// and reconcile it into the registry (the UI builder's "New Document"). Returns
+/// the project-relative path. The runtime loads UI markup via the UIDocument
+/// loader; the editor only needs the file plus a registry record.
+pub fn create_ui_document_asset(
+    state: &mut EditorState,
+    name: &str,
+) -> Result<String, EditorProjectError> {
+    let project_dir = open_project_dir_from_state(state)?;
+    let stem = normalize_asset_stem(name)?;
+    let relative_path = format!("assets/ui/{stem}.uxml");
+    let document_path = project_dir.join(&relative_path);
+    if document_path.exists() {
+        return Err(EditorProjectError::AssetPathExists(
+            document_path.display().to_string(),
+        ));
+    }
+    if let Some(parent) = document_path.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    std::fs::write(&document_path, DEFAULT_UI_DOCUMENT)?;
+    state.set_assets(load_asset_registry(&project_dir)?);
+    state.report_info(format!("Created UI document {stem}."), "assets");
+    Ok(relative_path)
+}
+
 /// Write a prefab [`NodeFile`] to `assets/prefabs/<name>.acacia` and reconcile it
 /// into the asset registry so the browser and `Prefab.Instantiate` can see it.
 /// Returns the project-relative path. A prefab is loaded by path at instantiate
@@ -1020,7 +1051,8 @@ fn load_asset_registry(project_dir: &Path) -> Result<Vec<AssetEntry>, EditorProj
 /// Source asset extensions registered directly into the registry (no import
 /// pipeline). Binary/imported assets (textures, meshes, fbx) are intentionally
 /// excluded — they are registered by [`import_project_file`].
-const SOURCE_ASSET_EXTENSIONS: &[&str] = &["cs", "acaciadata", "acacia", "acacia-material"];
+const SOURCE_ASSET_EXTENSIONS: &[&str] =
+    &["cs", "acaciadata", "acacia", "acacia-material", "uxml", "html"];
 
 /// Reconcile the registry with the project's `assets/` tree: register any
 /// source asset files that exist on disk but are absent from the registry.
