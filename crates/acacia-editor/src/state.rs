@@ -556,6 +556,8 @@ pub struct EditorPanelSnapshot {
     pub assets: Vec<AssetEntry>,
     pub console_entries: Vec<ConsoleEntry>,
     pub selected_node_id: String,
+    /// The full multi-selection set (includes the active `selected_node_id`).
+    pub selected_node_ids: Vec<String>,
     pub selected_node_name: String,
     pub selected_node_position: String,
     pub selected_node_rotation: String,
@@ -642,6 +644,9 @@ pub struct EditorState {
     scripts_dirty: bool,
     console_entries: Vec<ConsoleEntry>,
     selected_node_id: String,
+    /// The full multi-selection set (the active `selected_node_id` is its
+    /// primary). Collapses to the active on any single-selection change.
+    selected_node_ids: Vec<String>,
     selected_asset_id: String,
     asset_browser_folder: String,
     active_tool: EditorTool,
@@ -671,6 +676,7 @@ impl Default for EditorState {
             scripts_dirty: false,
             console_entries: Vec::new(),
             selected_node_id: String::new(),
+            selected_node_ids: Vec::new(),
             selected_asset_id: String::new(),
             asset_browser_folder: String::new(),
             active_tool: EditorTool::Select,
@@ -997,6 +1003,32 @@ impl EditorState {
             after,
             after_status: format!("Selected node: {}", node.name),
         });
+    }
+
+    /// Select multiple nodes at once. The first becomes the active node (drives
+    /// the inspector + undo); the full set is tracked for multi-node operations
+    /// and hierarchy highlighting. Unknown ids are dropped; an empty result
+    /// clears the selection.
+    pub fn select_nodes(&mut self, ids: &[String]) {
+        let valid: Vec<String> = ids
+            .iter()
+            .filter(|id| self.expanded_nodes.iter().any(|node| &node.id == *id))
+            .cloned()
+            .collect();
+        if valid.is_empty() {
+            self.clear_selection();
+            return;
+        }
+        // Make the first the active node (records undo + applies, which resets
+        // the multi-set to just the active)...
+        self.select_node(&valid[0]);
+        // ...then widen the set to the full selection.
+        self.selected_node_ids = valid;
+    }
+
+    /// The current multi-selection set (the active node is its primary).
+    pub fn selected_node_ids(&self) -> &[String] {
+        &self.selected_node_ids
     }
 
     pub fn select_asset(&mut self, id: &str) {
@@ -2477,6 +2509,7 @@ impl EditorState {
             assets: self.assets.clone(),
             console_entries: self.console_entries.clone(),
             selected_node_id: self.selected_node_id.clone(),
+            selected_node_ids: self.selected_node_ids.clone(),
             selected_node_name: self
                 .expanded_nodes
                 .iter()
@@ -2794,6 +2827,14 @@ impl EditorState {
 
         self.selected_node_id = selection.node_id.clone();
         self.selected_asset_id = selection.asset_id.clone();
+        // Any selection change collapses the multi-selection set to the new
+        // active node (Unity-style: a plain click clears the extra selection).
+        // `select_nodes` re-widens the set immediately after this applies.
+        self.selected_node_ids = if selection.node_id.is_empty() {
+            Vec::new()
+        } else {
+            vec![selection.node_id.clone()]
+        };
         self.viewport_status = viewport_status.to_string();
     }
 
@@ -6769,5 +6810,42 @@ mod field_path_tests {
         // A key into an array is a shape mismatch.
         let mismatch = parse_field_path("x.y").unwrap();
         assert!(resolve_leaf_type(&array_ty, &mismatch).is_none());
+    }
+}
+
+#[cfg(test)]
+mod selection_tests {
+    use super::{EditorState, SceneNode};
+    use uuid::Uuid;
+
+    #[test]
+    fn select_nodes_tracks_a_set_that_collapses_on_single_select() {
+        let a = Uuid::new_v4().to_string();
+        let b = Uuid::new_v4().to_string();
+        let mut state = EditorState::default();
+        state.set_scene_nodes(vec![
+            SceneNode::new(a.clone(), "A", "Node"),
+            SceneNode::new(b.clone(), "B", "Node"),
+        ]);
+
+        // Multi-select: both tracked, the first is the active node.
+        state.select_nodes(&[a.clone(), b.clone()]);
+        assert_eq!(state.selected_node_ids(), [a.clone(), b.clone()]);
+        let snap = state.snapshot();
+        assert_eq!(snap.selected_node_id, a);
+        assert_eq!(snap.selected_node_ids, vec![a.clone(), b.clone()]);
+
+        // A plain single-select collapses the set to that node.
+        state.select_node(&b);
+        assert_eq!(state.selected_node_ids(), [b.clone()]);
+        assert_eq!(state.snapshot().selected_node_ids, vec![b.clone()]);
+
+        // Unknown ids are dropped from the set.
+        state.select_nodes(&[a.clone(), "missing".to_string()]);
+        assert_eq!(state.selected_node_ids(), [a]);
+
+        // Clearing empties the set.
+        state.clear_selection();
+        assert!(state.selected_node_ids().is_empty());
     }
 }

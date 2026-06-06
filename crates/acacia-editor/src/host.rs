@@ -1000,12 +1000,11 @@ impl EditorHost {
             "Acacia.Editor.Undo.EditorUndo.Undo" => command_response(self.service.undo(), None),
             "Acacia.Editor.Undo.EditorUndo.Redo" => command_response(self.service.redo(), None),
             "Acacia.Editor.Scene.Selection.Entities" => {
-                let selected = self.service.snapshot().selected_node_id;
-                EditorHostResponse::success(Some(if selected.is_empty() {
-                    EditorHostValue::List(Vec::new())
-                } else {
-                    EditorHostValue::List(vec![selected.into()])
-                }))
+                // The full multi-selection set (the active node is its primary).
+                let selected = self.service.snapshot().selected_node_ids;
+                EditorHostResponse::success(Some(EditorHostValue::List(
+                    selected.into_iter().map(EditorHostValue::String).collect(),
+                )))
             }
             "Acacia.Editor.Scene.Selection.Active" => {
                 let selected = self.service.snapshot().selected_node_id;
@@ -2028,22 +2027,23 @@ impl EditorHost {
     }
 
     fn set_selection_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
-        let entity = optional_string_arg(request, "entity").or_else(|| {
-            request
-                .arguments
-                .get("entities")
-                .and_then(|value| match value {
-                    EditorHostValue::List(values) => values.first(),
-                    _ => None,
-                })
-                .and_then(EditorHostValue::as_str)
+        // Accept either an `entities` list (multi-select) or a single `entity`.
+        let entities: Vec<String> = match request.arguments.get("entities") {
+            Some(EditorHostValue::List(values)) => values
+                .iter()
+                .filter_map(EditorHostValue::as_str)
                 .map(str::to_string)
-        });
-        match entity {
-            Some(entity) if !entity.is_empty() => {
-                command_response(self.service.select_node(&entity), None)
-            }
-            _ => EditorHostResponse::success(None),
+                .filter(|id| !id.is_empty())
+                .collect(),
+            _ => optional_string_arg(request, "entity")
+                .filter(|id| !id.is_empty())
+                .into_iter()
+                .collect(),
+        };
+        match entities.as_slice() {
+            [] => EditorHostResponse::success(None),
+            [one] => command_response(self.service.select_node(one), None),
+            many => command_response(self.service.select_nodes(many), None),
         }
     }
 

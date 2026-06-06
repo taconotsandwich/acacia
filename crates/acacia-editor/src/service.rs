@@ -601,6 +601,20 @@ impl EditorService {
         )
     }
 
+    /// Select multiple nodes at once (the first becomes the active node).
+    pub fn select_nodes(&mut self, ids: &[String]) -> EditorCommandResult {
+        self.state.select_nodes(ids);
+        EditorCommandResult::succeeded(
+            "Node selection updated.",
+            "editor",
+            vec![
+                EditorRefreshHint::Inspector,
+                EditorRefreshHint::Console,
+                EditorRefreshHint::History,
+            ],
+        )
+    }
+
     pub fn select_asset(&mut self, id: &str) -> EditorCommandResult {
         self.state.select_asset(id);
         EditorCommandResult::succeeded(
