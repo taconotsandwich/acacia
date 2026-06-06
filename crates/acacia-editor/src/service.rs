@@ -973,6 +973,46 @@ impl EditorService {
         }
     }
 
+    /// Save the subtree rooted at `node_id` as a reusable prefab `.acacia` asset
+    /// under `assets/prefabs/`. Returns the command result plus the new prefab's
+    /// project-relative path (which `Prefab.Instantiate` consumes).
+    pub fn create_prefab(
+        &mut self,
+        node_id: &str,
+        name: &str,
+    ) -> (EditorCommandResult, Option<String>) {
+        let prefab = match self.state.subtree_node_file(node_id, name) {
+            Ok(prefab) => prefab,
+            Err(err) => {
+                let message = format!("Create prefab failed: {err}");
+                self.state.report_error(&message, "assets");
+                return (
+                    EditorCommandResult::failed(
+                        message,
+                        "assets",
+                        EditorCommandErrorKind::Validation,
+                        vec![EditorRefreshHint::Console],
+                    ),
+                    None,
+                );
+            }
+        };
+        match project::write_prefab_asset(&mut self.state, name, &prefab) {
+            Ok(path) => (
+                EditorCommandResult::succeeded(
+                    format!("Created prefab {path}."),
+                    "assets",
+                    vec![EditorRefreshHint::Assets, EditorRefreshHint::Console],
+                ),
+                Some(path),
+            ),
+            Err(err) => (
+                self.report_project_error("Create prefab failed", "assets", err),
+                None,
+            ),
+        }
+    }
+
     pub fn attach_script_to_selected_node(&mut self, script_name: &str) -> EditorCommandResult {
         let result = self.state.attach_script_to_selected_node(script_name);
         self.script_command_result(result, format!("Attached script {script_name}."))

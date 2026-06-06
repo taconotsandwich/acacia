@@ -121,6 +121,7 @@ const SUPPORTED_ROUTES: &[&str] = &[
     "Acacia.Editor.Inspection.Inspector.RevertProperty",
     "Acacia.Editor.Inspection.Inspector.RevertAll",
     "Acacia.Editor.Scene.Prefab.Instantiate",
+    "Acacia.Editor.Scene.Prefab.CreatePrefab",
     "Acacia.Editor.Inspection.InspectorEditorRegistry.Register",
     "Acacia.Editor.Inspection.InspectorEditorRegistry.GetRegisteredEditors",
     "Acacia.Editor.Scene.SceneInspector.SetComponentField",
@@ -1106,6 +1107,7 @@ impl EditorHost {
                 self.inspector_revert_all_route(&request)
             }
             "Acacia.Editor.Scene.Prefab.Instantiate" => self.prefab_instantiate_route(&request),
+            "Acacia.Editor.Scene.Prefab.CreatePrefab" => self.prefab_create_route(&request),
             "Acacia.Editor.Inspection.InspectorEditorRegistry.Register" => {
                 self.register_inspector_editor_route(&request)
             }
@@ -2526,6 +2528,19 @@ impl EditorHost {
             Ok(id) => EditorHostResponse::success(Some(EditorHostValue::String(id))),
             Err(result) => command_response(result, None),
         }
+    }
+
+    fn prefab_create_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
+        let entity = match string_arg(request, "entity") {
+            Ok(entity) => entity,
+            Err(response) => return response,
+        };
+        let name = match string_arg(request, "name") {
+            Ok(name) => name,
+            Err(response) => return response,
+        };
+        let (result, path) = self.service.create_prefab(&entity, &name);
+        command_response(result, path.map(EditorHostValue::String))
     }
 
     fn inspector_component_name_arg(
@@ -5529,6 +5544,17 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
             ],
             "string EntityId",
             Vec::new(),
+        ),
+        "Acacia.Editor.Scene.Prefab.CreatePrefab" => route_descriptor(
+            route,
+            "command",
+            "Save the subtree rooted at a node (the node plus all descendants) as a reusable prefab .acacia asset under assets/prefabs/, then it can be instantiated with Prefab.Instantiate.",
+            vec![
+                route_arg("entity", "string EntityId", true, "The node whose subtree becomes the prefab root."),
+                route_arg("name", "string", true, "Prefab asset name (a single path segment, no extension)."),
+            ],
+            "command result; value is the new prefab's project-relative path",
+            vec!["Errors if the node is unknown, the name is invalid, or assets/prefabs/<name>.acacia already exists."],
         ),
         "Acacia.Editor.Inspection.InspectorEditorRegistry.Register" => route_descriptor(
             route,

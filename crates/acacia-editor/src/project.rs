@@ -634,6 +634,36 @@ pub fn create_project_script_asset(
 /// becomes a fully loadable `Mesh` asset (cache + registry). Returns the new
 /// asset's project-relative path and id. This lets the editor create geometry
 /// without an external modeling tool.
+/// Write a prefab [`NodeFile`] to `assets/prefabs/<name>.acacia` and reconcile it
+/// into the asset registry so the browser and `Prefab.Instantiate` can see it.
+/// Returns the project-relative path. A prefab is loaded by path at instantiate
+/// time (PrefabResolver), so it needs only the file + a registry record, not an
+/// import-cache entry.
+pub fn write_prefab_asset(
+    state: &mut EditorState,
+    name: &str,
+    prefab: &NodeFile,
+) -> Result<String, EditorProjectError> {
+    let project_dir = open_project_dir_from_state(state)?;
+    let stem = normalize_asset_stem(name)?;
+    let relative_path = format!("assets/prefabs/{stem}.acacia");
+    let prefab_path = project_dir.join(&relative_path);
+    if prefab_path.exists() {
+        return Err(EditorProjectError::AssetPathExists(
+            prefab_path.display().to_string(),
+        ));
+    }
+    if let Some(parent) = prefab_path.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    write_node_file(&prefab_path, prefab)?;
+    // reconcile_source_assets (inside load_asset_registry) picks up the new
+    // .acacia file and records it in the registry.
+    state.set_assets(load_asset_registry(&project_dir)?);
+    state.report_info(format!("Created prefab {stem}."), "assets");
+    Ok(relative_path)
+}
+
 pub fn create_primitive_mesh_asset(
     state: &mut EditorState,
     shape: &str,

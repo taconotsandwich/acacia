@@ -812,6 +812,59 @@ impl EditorState {
             .map(|document| document.relative_path.as_str())
     }
 
+    /// Build a standalone [`NodeFile`] from the subtree rooted at `node_id` (the
+    /// node plus all its descendants), re-rooted so the root's parent is cleared.
+    /// This is the prefab body: a single-root reusable node asset capturing the
+    /// selected object and everything under it. Authoring-only — components and
+    /// scripts are carried verbatim; descendant parent links stay within the
+    /// subtree. The header gets a fresh id and `name`.
+    pub fn subtree_node_file(
+        &self,
+        node_id: &str,
+        name: &str,
+    ) -> Result<NodeFile, EditorStateError> {
+        if !self.scene_nodes.iter().any(|node| node.id == node_id) {
+            return Err(EditorStateError::InvalidNodeId(node_id.to_string()));
+        }
+        // Collect the subtree ids breadth-first over the flat parent_id graph.
+        let mut ids = vec![node_id.to_string()];
+        let mut cursor = 0;
+        while cursor < ids.len() {
+            let parent = ids[cursor].clone();
+            for node in &self.scene_nodes {
+                if node.parent_id.as_deref() == Some(parent.as_str())
+                    && !ids.iter().any(|id| id == &node.id)
+                {
+                    ids.push(node.id.clone());
+                }
+            }
+            cursor += 1;
+        }
+
+        let mut nodes = Vec::with_capacity(ids.len());
+        for node in &self.scene_nodes {
+            if !ids.iter().any(|id| id == &node.id) {
+                continue;
+            }
+            let mut data = node.to_node_data()?;
+            // The chosen root becomes the prefab's single root.
+            if node.id == node_id {
+                data.parent = None;
+            }
+            nodes.push(data);
+        }
+
+        Ok(NodeFile {
+            header: NodeHeader {
+                id: Uuid::new_v4(),
+                name: name.to_string(),
+                format_version: 1,
+                settings: NodeSettings::default(),
+            },
+            nodes,
+        })
+    }
+
     pub fn to_node_file(&self) -> Result<NodeFile, EditorStateError> {
         let Some(document) = &self.scene_document else {
             return Err(EditorStateError::NoSceneDocument);
