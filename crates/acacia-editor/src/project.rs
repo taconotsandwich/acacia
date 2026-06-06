@@ -877,6 +877,18 @@ fn load_startup_scene(
     }))
 }
 
+/// Load an arbitrary project-relative scene file (`Scene.Open` / switch active
+/// scene). Returns the normalized path plus the parsed `NodeFile`.
+pub fn load_project_scene_file(
+    project_dir: &Path,
+    relative_path: &str,
+) -> Result<(String, NodeFile), EditorProjectError> {
+    let (scene_path, scene_file) = existing_project_relative_file(project_dir, relative_path)?;
+    let content = read_node_file(&scene_file)?;
+    let node_file: NodeFile = toml::from_str(&content).map_err(acacia_node::NodeError::from)?;
+    Ok((scene_path, node_file))
+}
+
 fn scene_nodes_from_file(node_file: NodeFile) -> Vec<SceneNode> {
     node_file
         .nodes

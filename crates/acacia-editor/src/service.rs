@@ -1686,6 +1686,69 @@ impl EditorService {
         }
     }
 
+    /// Create a fresh empty scene in memory (New Scene). Not written until saved.
+    pub fn new_scene(&mut self, relative_path: Option<String>) -> EditorCommandResult {
+        let path = relative_path
+            .filter(|path| !path.trim().is_empty())
+            .unwrap_or_else(|| "assets/scenes/untitled.acacia".to_string());
+        self.state.new_scene(path);
+        EditorCommandResult::succeeded(
+            "Created a new scene.",
+            "project",
+            vec![
+                EditorRefreshHint::Scene,
+                EditorRefreshHint::Inspector,
+                EditorRefreshHint::Console,
+                EditorRefreshHint::History,
+            ],
+        )
+    }
+
+    /// Open (switch to) a project-relative scene file as the active document.
+    pub fn open_scene(&mut self, relative_path: &str) -> EditorCommandResult {
+        if self.state.project_path().is_empty() {
+            return self.report_project_error(
+                "Open scene failed",
+                "project",
+                project::EditorProjectError::NoOpenProject,
+            );
+        }
+        match project::load_project_scene_file(
+            std::path::Path::new(self.state.project_path()),
+            relative_path,
+        ) {
+            Ok((path, node_file)) => {
+                self.state.load_scene_document(path, node_file);
+                EditorCommandResult::succeeded(
+                    format!("Opened scene {relative_path}."),
+                    "project",
+                    vec![
+                        EditorRefreshHint::Scene,
+                        EditorRefreshHint::Inspector,
+                        EditorRefreshHint::Console,
+                        EditorRefreshHint::History,
+                    ],
+                )
+            }
+            Err(err) => self.report_project_error("Open scene failed", "project", err),
+        }
+    }
+
+    /// Repoint the active scene document at `relative_path` and save it there.
+    pub fn save_scene_as(&mut self, relative_path: &str) -> EditorCommandResult {
+        if let Err(err) = self.state.set_scene_document_path(relative_path) {
+            let message = format!("Save As failed: {err}");
+            self.state.report_error(&message, "project");
+            return EditorCommandResult::failed(
+                message,
+                "project",
+                EditorCommandErrorKind::State,
+                vec![EditorRefreshHint::Console],
+            );
+        }
+        self.save_scene()
+    }
+
     pub fn undo(&mut self) -> EditorCommandResult {
         let asset_label = self.state.next_undo_label().map(str::to_string);
         match self.asset_journal.undo_if_matches(asset_label.as_deref()) {

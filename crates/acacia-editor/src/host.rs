@@ -47,6 +47,9 @@ const SUPPORTED_ROUTES: &[&str] = &[
     "Acacia.Editor.Build.BuildScripts",
     "Acacia.Editor.Build.CreateScript",
     "Acacia.Editor.Scene.SceneDocument.Save",
+    "Acacia.Editor.Scene.SceneDocument.New",
+    "Acacia.Editor.Scene.SceneDocument.Open",
+    "Acacia.Editor.Scene.SceneDocument.SaveAs",
     "Acacia.Editor.Launcher.Launcher.RecentProjects",
     "Acacia.Editor.Launcher.Launcher.Settings",
     "Acacia.Editor.Launcher.Launcher.ValidateProjectPath",
@@ -824,6 +827,9 @@ impl EditorHost {
             | "Acacia.Editor.Scene.SceneDocument.Save" => {
                 command_response(self.service.save_scene(), None)
             }
+            "Acacia.Editor.Scene.SceneDocument.New" => self.scene_new_route(&request),
+            "Acacia.Editor.Scene.SceneDocument.Open" => self.scene_open_route(&request),
+            "Acacia.Editor.Scene.SceneDocument.SaveAs" => self.scene_save_as_route(&request),
             "Acacia.Editor.EditorApplication.RepaintAll" => command_response(
                 EditorCommandResult::no_op("Repaint requested.", "editor", Vec::new()),
                 None,
@@ -1928,6 +1934,27 @@ impl EditorHost {
             .map(|node| EditorHostValue::String(node.id))
             .collect();
         EditorHostResponse::success(Some(EditorHostValue::List(values)))
+    }
+
+    fn scene_new_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
+        let path = optional_string_arg(request, "path");
+        command_response(self.service.new_scene(path), None)
+    }
+
+    fn scene_open_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
+        let path = match string_arg(request, "path") {
+            Ok(path) => path,
+            Err(response) => return response,
+        };
+        command_response(self.service.open_scene(&path), None)
+    }
+
+    fn scene_save_as_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
+        let path = match string_arg(request, "path") {
+            Ok(path) => path,
+            Err(response) => return response,
+        };
+        command_response(self.service.save_scene_as(&path), None)
     }
 
     fn set_selection_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
@@ -4472,6 +4499,45 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
             Vec::new(),
             "command result",
             Vec::new(),
+        ),
+        "Acacia.Editor.Scene.SceneDocument.New" => route_descriptor(
+            route,
+            "command",
+            "Create a new empty scene (a single Root node) as the active document. Held in memory until saved.",
+            vec![route_arg(
+                "path",
+                "string",
+                false,
+                "Project-relative path for the new scene (defaults to assets/scenes/untitled.acacia).",
+            )],
+            "command result",
+            Vec::new(),
+        ),
+        "Acacia.Editor.Scene.SceneDocument.Open" => route_descriptor(
+            route,
+            "command",
+            "Open (switch to) a project-relative scene file as the active document.",
+            vec![route_arg(
+                "path",
+                "string",
+                true,
+                "Project-relative path to the .acacia scene file to load.",
+            )],
+            "command result",
+            vec!["Errors if no project is open, or the path escapes the project or does not exist."],
+        ),
+        "Acacia.Editor.Scene.SceneDocument.SaveAs" => route_descriptor(
+            route,
+            "command",
+            "Repoint the active scene document at a new project-relative path and save it there.",
+            vec![route_arg(
+                "path",
+                "string",
+                true,
+                "Project-relative destination path for the scene.",
+            )],
+            "command result",
+            vec!["Errors if no scene document is currently open."],
         ),
         "Acacia.Editor.EditorApplication.RepaintAll" => route_descriptor(
             route,

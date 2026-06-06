@@ -737,6 +737,63 @@ impl EditorState {
         }
     }
 
+    /// Replace the active scene document with a freshly-built empty scene (a
+    /// single `Root` node), in memory. Nothing is written until the scene is
+    /// saved, so this is the editor's "New Scene".
+    pub fn new_scene(&mut self, relative_path: impl Into<String>) {
+        let relative_path = relative_path.into();
+        let header = NodeHeader {
+            id: Uuid::new_v4(),
+            name: scene_name_from_path(&relative_path),
+            format_version: 1,
+            settings: NodeSettings::default(),
+        };
+        let root = NodeData {
+            id: Uuid::new_v4(),
+            name: "Root".to_string(),
+            order: 0,
+            parent: None,
+            transform_3d: Transform3DData::default(),
+            transform_2d: None,
+            components: toml::Table::new(),
+            scripts: toml::Table::new(),
+            instance: None,
+            overrides: None,
+        };
+        self.set_scene_document(relative_path, &header);
+        self.set_scene_nodes(vec![SceneNode::from_node_data(root)]);
+        self.selected_node_id.clear();
+    }
+
+    /// Replace the active scene document with one loaded from disk (Open Scene /
+    /// switch active scene). Clears the selection and undo history.
+    pub fn load_scene_document(&mut self, relative_path: impl Into<String>, node_file: NodeFile) {
+        self.set_scene_document(relative_path, &node_file.header);
+        self.set_scene_nodes(
+            node_file
+                .nodes
+                .into_iter()
+                .map(SceneNode::from_node_data)
+                .collect(),
+        );
+        self.selected_node_id.clear();
+    }
+
+    /// Point the active scene document at a new project-relative path (Save As).
+    /// Keeps the in-memory nodes; the next save writes them to the new path.
+    pub fn set_scene_document_path(
+        &mut self,
+        relative_path: impl Into<String>,
+    ) -> Result<(), EditorStateError> {
+        match &mut self.scene_document {
+            Some(document) => {
+                document.relative_path = relative_path.into();
+                Ok(())
+            }
+            None => Err(EditorStateError::NoSceneDocument),
+        }
+    }
+
     pub fn set_component_manifest(&mut self, manifest: DescriptorManifest) {
         self.component_manifest = Some(manifest);
     }
@@ -3408,6 +3465,13 @@ fn invalid_component_input(
         value: value.to_string(),
         message: message.into(),
     }
+}
+
+/// Derive a scene's display name from its project-relative path: the file stem
+/// (last path segment with any `.acacia` extension stripped).
+fn scene_name_from_path(path: &str) -> String {
+    let file = path.rsplit(['/', '\\']).next().unwrap_or(path);
+    file.strip_suffix(".acacia").unwrap_or(file).to_string()
 }
 
 /// One segment of a component field path: a named struct field or an array
