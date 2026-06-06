@@ -1027,6 +1027,30 @@ impl EditorService {
         }
     }
 
+    /// Create an empty animation-clip asset (the animation window's "New Clip").
+    /// Returns the command result plus the new path.
+    pub fn create_animation_clip(
+        &mut self,
+        name: &str,
+        duration: f32,
+        sample_rate: f32,
+    ) -> (EditorCommandResult, Option<String>) {
+        match project::create_animation_clip_asset(&mut self.state, name, duration, sample_rate) {
+            Ok(path) => (
+                EditorCommandResult::succeeded(
+                    format!("Created animation clip {path}."),
+                    "assets",
+                    vec![EditorRefreshHint::Assets, EditorRefreshHint::Console],
+                ),
+                Some(path),
+            ),
+            Err(err) => (
+                self.report_project_error("Create animation clip failed", "assets", err),
+                None,
+            ),
+        }
+    }
+
     /// Create a UI document asset (the UI builder's "New Document") from a
     /// default template. Returns the command result plus the new path.
     pub fn create_ui_document(&mut self, name: &str) -> (EditorCommandResult, Option<String>) {
@@ -1952,7 +1976,8 @@ fn project_error_kind(err: &EditorProjectError) -> EditorCommandErrorKind {
         | EditorProjectError::AssetNotFound(_)
         | EditorProjectError::EmptyAssetPath
         | EditorProjectError::InvalidAssetPath(_)
-        | EditorProjectError::AssetPathExists(_) => EditorCommandErrorKind::Asset,
+        | EditorProjectError::AssetPathExists(_)
+        | EditorProjectError::AssetEncodeFailed(_) => EditorCommandErrorKind::Asset,
         EditorProjectError::InvalidPath(_)
         | EditorProjectError::EmptyPath
         | EditorProjectError::InvalidProjectRelativePath(_)

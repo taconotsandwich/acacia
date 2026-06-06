@@ -658,4 +658,20 @@ mod tests {
         assert!((translation - expected_translation).length() < 1e-5);
         assert!(rotation.dot(Quat::IDENTITY).abs() > 0.999);
     }
+
+    #[test]
+    fn new_empty_clip_bincode_round_trips_through_the_loader() {
+        // The editor's "New Clip" writes exactly these bytes; they must load back
+        // as a valid, empty clip with the requested timing.
+        let clip = AnimationClip3D::new(AssetId::NIL, 2.0, 24.0);
+        let bytes = bincode::serialize(&clip).expect("serialize clip");
+        let mut ctx = LoadContext::new(AssetId::new());
+        let loaded = AnimationClip3DLoader
+            .load(&bytes, &mut ctx)
+            .expect("load clip");
+        assert_eq!(loaded.duration, 2.0);
+        assert_eq!(loaded.sample_rate, 24.0);
+        assert!(loaded.tracks.is_empty());
+        assert_eq!(loaded.skeleton_id, AssetId::NIL);
+    }
 }

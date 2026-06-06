@@ -9,6 +9,7 @@ path = "src/lib.rs"
 crate-type = ["rlib", "cdylib"]
 
 [dependencies]
+acacia-animation = { path = "../acacia-animation" }
 acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-asset = { path = "../acacia-asset" }
 acacia-core = { path = "../acacia-core" }
@@ -18,6 +19,7 @@ acacia-mesh = { path = "../acacia-mesh" }
 acacia-node = { path = "../acacia-node" }
 acacia-project = { path = "../acacia-project" }
 acacia-shader = { path = "../acacia-shader" }
+bincode.workspace = true
 dirs.workspace = true
 serde.workspace = true
 serde_json.workspace = true

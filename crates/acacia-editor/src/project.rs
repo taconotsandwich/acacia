@@ -180,6 +180,9 @@ pub enum EditorProjectError {
     #[error("failed to run dotnet build: {0}")]
     DotnetUnavailable(String),
 
+    #[error("failed to encode asset: {0}")]
+    AssetEncodeFailed(String),
+
     #[error("player build failed: {0}")]
     PlayerBuildFailed(String),
 
@@ -634,6 +637,41 @@ pub fn create_project_script_asset(
 /// becomes a fully loadable `Mesh` asset (cache + registry). Returns the new
 /// asset's project-relative path and id. This lets the editor create geometry
 /// without an external modeling tool.
+/// Create an empty animation-clip asset at `assets/animations/<name>.acclip`
+/// (the animation window's "New Clip") and reconcile it into the registry.
+/// Returns the project-relative path. The clip starts with no skeleton and no
+/// tracks -- a blank timeline the editor then populates.
+pub fn create_animation_clip_asset(
+    state: &mut EditorState,
+    name: &str,
+    duration: f32,
+    sample_rate: f32,
+) -> Result<String, EditorProjectError> {
+    let project_dir = open_project_dir_from_state(state)?;
+    let stem = normalize_asset_stem(name)?;
+    let relative_path = format!("assets/animations/{stem}.acclip");
+    let clip_path = project_dir.join(&relative_path);
+    if clip_path.exists() {
+        return Err(EditorProjectError::AssetPathExists(
+            clip_path.display().to_string(),
+        ));
+    }
+    if let Some(parent) = clip_path.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    let clip = acacia_animation::AnimationClip3D::new(
+        acacia_core::AssetId::NIL,
+        duration.max(0.0),
+        sample_rate.max(1.0),
+    );
+    let bytes = bincode::serialize(&clip)
+        .map_err(|err| EditorProjectError::AssetEncodeFailed(err.to_string()))?;
+    std::fs::write(&clip_path, bytes)?;
+    state.set_assets(load_asset_registry(&project_dir)?);
+    state.report_info(format!("Created animation clip {stem}."), "assets");
+    Ok(relative_path)
+}
+
 /// Default markup for a freshly created UI document (the UI builder's "New
 /// Document"). Valid UXML/HTML that `acacia_ui::parse_ui_document` parses into a
 /// panel with a label and a button.
@@ -1051,8 +1089,15 @@ fn load_asset_registry(project_dir: &Path) -> Result<Vec<AssetEntry>, EditorProj
 /// Source asset extensions registered directly into the registry (no import
 /// pipeline). Binary/imported assets (textures, meshes, fbx) are intentionally
 /// excluded — they are registered by [`import_project_file`].
-const SOURCE_ASSET_EXTENSIONS: &[&str] =
-    &["cs", "acaciadata", "acacia", "acacia-material", "uxml", "html"];
+const SOURCE_ASSET_EXTENSIONS: &[&str] = &[
+    "cs",
+    "acaciadata",
+    "acacia",
+    "acacia-material",
+    "uxml",
+    "html",
+    "acclip",
+];
 
 /// Reconcile the registry with the project's `assets/` tree: register any
 /// source asset files that exist on disk but are absent from the registry.

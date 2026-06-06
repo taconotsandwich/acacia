@@ -65,6 +65,7 @@ const SUPPORTED_ROUTES: &[&str] = &[
     "Acacia.Editor.Assets.EditorAssets.CreatePrimitiveMesh",
     "Acacia.Editor.Assets.EditorAssets.CreateMaterial",
     "Acacia.Editor.Assets.EditorAssets.CreateUIDocument",
+    "Acacia.Editor.Assets.EditorAssets.CreateAnimationClip",
     "Acacia.Editor.Assets.AssetImporterRegistry.GetImporters",
     "Acacia.Editor.Assets.ManagedAssetImporter.Commit",
     "Acacia.Editor.Assets.EditorAssets.Refresh",
@@ -1078,6 +1079,9 @@ impl EditorHost {
             "Acacia.Editor.Assets.EditorAssets.CreateUIDocument" => {
                 self.assets_create_ui_document_route(&request)
             }
+            "Acacia.Editor.Assets.EditorAssets.CreateAnimationClip" => {
+                self.assets_create_animation_clip_route(&request)
+            }
             "Acacia.Editor.Assets.AssetImporterRegistry.GetImporters" => {
                 EditorHostResponse::success(Some(EditorHostValue::List(
                     acacia_import::ImporterRegistry::with_defaults()
@@ -1515,6 +1519,22 @@ impl EditorHost {
             Err(response) => return response,
         };
         let (result, path) = self.service.create_ui_document(&name);
+        command_response(result, path.map(EditorHostValue::String))
+    }
+
+    fn assets_create_animation_clip_route(
+        &mut self,
+        request: &EditorHostRequest,
+    ) -> EditorHostResponse {
+        let name = match string_arg(request, "name") {
+            Ok(name) => name,
+            Err(response) => return response,
+        };
+        let duration = request_number(request, "duration").unwrap_or(1.0) as f32;
+        let sample_rate = request_number(request, "sampleRate").unwrap_or(30.0) as f32;
+        let (result, path) = self
+            .service
+            .create_animation_clip(&name, duration, sample_rate);
         command_response(result, path.map(EditorHostValue::String))
     }
 
@@ -5223,6 +5243,23 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
             )],
             "string path",
             vec!["Errors if the name is invalid or assets/ui/<name>.uxml already exists."],
+        ),
+        "Acacia.Editor.Assets.EditorAssets.CreateAnimationClip" => route_descriptor(
+            route,
+            "command+value",
+            "Create an empty animation-clip asset (the animation window's 'New Clip') at assets/animations/<name>.acclip and register it. The clip starts with no skeleton and no tracks -- a blank timeline to populate. Returns the project-relative path.",
+            vec![
+                route_arg(
+                    "name",
+                    "string",
+                    true,
+                    "Asset file stem; written to assets/animations/<name>.acclip.",
+                ),
+                route_arg("duration", "f64", false, "Clip duration in seconds (default 1.0)."),
+                route_arg("sampleRate", "f64", false, "Sample rate in Hz (default 30.0)."),
+            ],
+            "string path",
+            vec!["Errors if the name is invalid or assets/animations/<name>.acclip already exists."],
         ),
         "Acacia.Editor.Assets.AssetImporterRegistry.GetImporters" => route_descriptor(
             route,
