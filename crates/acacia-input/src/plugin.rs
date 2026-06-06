@@ -246,6 +246,44 @@ impl InputResource {
         }
     }
 
+    /// Drive the raw mouse so that, for the next frame, the cursor is at
+    /// `position` and exactly `buttons` are held — the pointer counterpart to
+    /// [`drive_keyboard_held`](Self::drive_keyboard_held). `buttons` are bare
+    /// control names under `Mouse/` (e.g. `"leftButton"`, `"rightButton"`,
+    /// `"middleButton"`); an empty slice releases all buttons. State persists
+    /// until the next call, so a held button is repeated each frame and released
+    /// by omitting it. Writes raw device state directly (no action map needed),
+    /// so a script reading `Mouse/position` / `Mouse/leftButton` sees it with no
+    /// window — the agent (or the editor's play viewport) *is* the pointer.
+    pub fn drive_pointer<S: AsRef<str>>(&mut self, position: [f32; 2], buttons: &[S]) {
+        let previous = self.raw_state.mouse.position;
+        self.raw_state.mouse.begin_frame();
+        self.raw_state.mouse.position = position;
+        self.raw_state.mouse.delta = [position[0] - previous[0], position[1] - previous[1]];
+        let desired: Vec<ControlId> = buttons
+            .iter()
+            .map(|button| {
+                ControlId(self.interner.intern(&format!("Mouse/{}", button.as_ref())))
+            })
+            .collect();
+        let to_release: Vec<ControlId> = self
+            .raw_state
+            .mouse
+            .held
+            .iter()
+            .copied()
+            .filter(|id| !desired.contains(id))
+            .collect();
+        for id in to_release {
+            self.raw_state.mouse.release(id);
+        }
+        for id in desired {
+            if !self.raw_state.mouse.held.contains(&id) {
+                self.raw_state.mouse.press(id);
+            }
+        }
+    }
+
     /// Returns the most recent frame snapshot, if any.
     pub fn last_snapshot(&self) -> Option<&FrameInput> {
         self.snapshot_history.back()
@@ -843,6 +881,33 @@ mod tests {
             "right released -> up"
         );
         assert!(!input.raw_state.keyboard.is_held(right), "nothing held");
+    }
+
+    #[test]
+    fn drive_pointer_sets_position_and_button_edges() {
+        let mut input = InputResource::new();
+        let button = |input: &mut InputResource, name: &str| {
+            ControlId(input.interner.intern(&format!("Mouse/{name}")))
+        };
+
+        // Move to a position with the left button newly held.
+        input.drive_pointer([10.0, 20.0], &["leftButton"]);
+        let left = button(&mut input, "leftButton");
+        assert_eq!(input.raw_state.mouse.position, [10.0, 20.0]);
+        assert!(input.raw_state.mouse.is_down(left), "newly held -> down edge");
+        assert!(input.raw_state.mouse.is_held(left), "newly held -> held");
+
+        // Move again while still holding: position + delta update, no repeat down.
+        input.drive_pointer([13.0, 25.0], &["leftButton"]);
+        assert_eq!(input.raw_state.mouse.position, [13.0, 25.0]);
+        assert_eq!(input.raw_state.mouse.delta, [3.0, 5.0]);
+        assert!(!input.raw_state.mouse.is_down(left), "still held -> no down edge");
+        assert!(input.raw_state.mouse.is_held(left), "still held");
+
+        // Release everything.
+        input.drive_pointer::<&str>([13.0, 25.0], &[]);
+        assert!(input.raw_state.mouse.is_up(left), "released -> up edge");
+        assert!(!input.raw_state.mouse.is_held(left), "nothing held");
     }
 
     fn register_four_byte_schema(input: &mut InputResource, name: &str) {

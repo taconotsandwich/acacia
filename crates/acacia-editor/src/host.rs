@@ -39,6 +39,7 @@ const SUPPORTED_ROUTES: &[&str] = &[
     "Acacia.Editor.EditorApplication.PlayStateSnapshot",
     "Acacia.Editor.EditorApplication.SendCommand",
     "Acacia.Editor.EditorApplication.SendInput",
+    "Acacia.Editor.EditorApplication.SendPointer",
     "Acacia.Editor.EditorApplication.RenderFrame",
     "Acacia.Editor.Authoring.Navigation.Bake",
     "Acacia.Editor.EditorApplication.SaveCurrentScene",
@@ -580,6 +581,68 @@ impl EditorHost {
         }
     }
 
+    /// Forward a pointer position + held buttons to the running play session
+    /// (the pointer counterpart to SendInput). `buttons` accepts a list of names,
+    /// a single name, or nothing (release all). Mirrors `send_input_to_backend`.
+    fn send_pointer_to_backend(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
+        let (Some(x), Some(y)) = (
+            request_number(request, "x"),
+            request_number(request, "y"),
+        ) else {
+            return EditorHostResponse::error(
+                EditorHostErrorKind::InvalidArguments,
+                "SendPointer requires numeric 'x' and 'y'.",
+            );
+        };
+        let buttons: Vec<String> = match request.arguments.get("buttons") {
+            None => Vec::new(),
+            Some(EditorHostValue::List(_)) => {
+                match object_list_string_field(&request.arguments, "buttons") {
+                    Some(buttons) => buttons,
+                    None => {
+                        return EditorHostResponse::error(
+                            EditorHostErrorKind::InvalidArguments,
+                            "SendPointer 'buttons' must be a list of button-name strings (e.g. \"leftButton\").",
+                        )
+                    }
+                }
+            }
+            Some(value) => match value.as_str() {
+                Some(button) if !button.is_empty() => vec![button.to_string()],
+                Some(_) => Vec::new(),
+                None => {
+                    return EditorHostResponse::error(
+                        EditorHostErrorKind::InvalidArguments,
+                        "SendPointer 'buttons' must be a string or a list of strings.",
+                    )
+                }
+            },
+        };
+        let Some(backend) = self.play_backend.as_mut() else {
+            return EditorHostResponse::error(
+                EditorHostErrorKind::State,
+                "No play backend is installed.",
+            );
+        };
+        match backend.send_pointer(x as f32, y as f32, &buttons) {
+            Ok(()) => {
+                let message = if buttons.is_empty() {
+                    format!("Pointer at ({x:.1}, {y:.1}), no buttons.")
+                } else {
+                    format!("Pointer at ({x:.1}, {y:.1}), holding: {}.", buttons.join(", "))
+                };
+                command_response(
+                    EditorCommandResult::succeeded(message, "editor", Vec::new()),
+                    None,
+                )
+            }
+            Err(err) => EditorHostResponse::error(
+                EditorHostErrorKind::State,
+                format!("Send pointer failed: {err}"),
+            ),
+        }
+    }
+
     /// Render the current scene to an image file (a headless "screenshot") so an
     /// agent can see what it is building. Forwards the current scene + an output
     /// path and size to the runtime backend, which renders offscreen and writes
@@ -820,6 +883,9 @@ impl EditorHost {
             "Acacia.Editor.EditorApplication.PlayStateSnapshot" => self.play_state_snapshot(),
             "Acacia.Editor.EditorApplication.SendCommand" => self.send_command_to_backend(&request),
             "Acacia.Editor.EditorApplication.SendInput" => self.send_input_to_backend(&request),
+            "Acacia.Editor.EditorApplication.SendPointer" => {
+                self.send_pointer_to_backend(&request)
+            }
             "Acacia.Editor.EditorApplication.RenderFrame" => self.render_frame_route(&request),
             "Acacia.Editor.Authoring.Navigation.Bake" => self.bake_navmesh_route(&request),
             "Acacia.Editor.EditorApplication.SaveCurrentScene"
@@ -3438,6 +3504,17 @@ fn optional_string_arg(request: &EditorHostRequest, name: &str) -> Option<String
 }
 
 /// Parse an optional RGBA color argument (a list of exactly 4 numbers).
+/// Read a numeric argument (`F64`/`I64`/`U64`) as an `f64`, or `None` if absent
+/// or not a number.
+fn request_number(request: &EditorHostRequest, name: &str) -> Option<f64> {
+    match request.arguments.get(name)? {
+        EditorHostValue::F64(value) => Some(*value),
+        EditorHostValue::I64(value) => Some(*value as f64),
+        EditorHostValue::U64(value) => Some(*value as f64),
+        _ => None,
+    }
+}
+
 fn optional_color_arg(
     request: &EditorHostRequest,
     name: &str,
@@ -4422,6 +4499,23 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
                 false,
                 "Control names held this frame, e.g. [\"ArrowLeft\", \"Space\"] (matching the engine's Key enum). Empty or omitted releases all keys.",
             )],
+            "command result",
+            vec!["Errors when no backend or no active session accepts input."],
+        ),
+        "Acacia.Editor.EditorApplication.SendPointer" => route_descriptor(
+            route,
+            "command",
+            "Drive the live play session's mouse for the next frame — the pointer counterpart to SendInput. Sets the cursor position and the held buttons so a running script reads them through the mouse control paths (Mouse/position, Mouse/leftButton) on the next StepFrame. State persists until the next call. Requires a runtime backend and an active scripted play session.",
+            vec![
+                route_arg("x", "number", true, "Cursor x position (viewport pixels)."),
+                route_arg("y", "number", true, "Cursor y position (viewport pixels)."),
+                route_arg(
+                    "buttons",
+                    "list<string>",
+                    false,
+                    "Buttons held this frame under Mouse/, e.g. [\"leftButton\"]. Empty or omitted releases all buttons.",
+                ),
+            ],
             "command result",
             vec!["Errors when no backend or no active session accepts input."],
         ),

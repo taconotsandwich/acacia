@@ -190,6 +190,23 @@ pub trait PlayModeBackend: std::fmt::Debug {
         ))
     }
 
+    /// Drive the live session's mouse so that, for the next [`step`](Self::step),
+    /// the cursor is at `(x, y)` and exactly `buttons` are held — the pointer
+    /// counterpart to [`send_input`](Self::send_input). `buttons` are bare names
+    /// under `Mouse/` (e.g. `"leftButton"`); an empty slice releases all. This is
+    /// what the editor's play viewport forwards a real click to, and what an
+    /// agent uses to click in a running game with no window. Errors if not
+    /// active.
+    ///
+    /// The default implementation reports that pointer injection is unsupported,
+    /// so observe-only backends and test doubles need not implement it.
+    fn send_pointer(&mut self, x: f32, y: f32, buttons: &[String]) -> Result<(), PlayError> {
+        let _ = (x, y, buttons);
+        Err(PlayError::backend(
+            "this play backend does not support pointer injection",
+        ))
+    }
+
     /// Render `scene` to an image file at `output` (a headless "screenshot") so
     /// an agent can *see* what it is building, not just read state back. Renders
     /// offscreen — no window required. `project_root` resolves any scene assets.

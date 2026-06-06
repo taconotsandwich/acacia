@@ -411,6 +411,23 @@ impl PlayModeBackend for RuntimePlayBackend {
         Ok(())
     }
 
+    fn send_pointer(&mut self, x: f32, y: f32, buttons: &[String]) -> Result<(), PlayError> {
+        let session = self.session.as_mut().ok_or(PlayError::NotActive)?;
+        // Raw mouse state lives in the same InputResource as the keyboard; the
+        // physics-only tier has none (and runs no scripts to read it).
+        let input = session
+            .app
+            .world
+            .get_resource_mut::<InputResource>()
+            .ok_or_else(|| {
+                PlayError::backend(
+                    "this play session has no input state (only scripted sessions accept input)",
+                )
+            })?;
+        input.drive_pointer([x, y], buttons);
+        Ok(())
+    }
+
     fn render_frame(
         &mut self,
         scene: &NodeFile,
