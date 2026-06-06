@@ -1965,6 +1965,119 @@ impl EditorState {
         Ok(())
     }
 
+    /// Insert / remove / reorder an element of an array field inside the selected
+    /// node's component. `path` addresses the array (e.g. `waypoints` or
+    /// `groups[0].items`). Inserts append a default-valued element typed from the
+    /// array's element type.
+    pub fn mutate_selected_node_component_array(
+        &mut self,
+        component: &str,
+        path: &str,
+        op: ComponentArrayOp,
+    ) -> Result<(), EditorStateError> {
+        let segments = parse_field_path(path)
+            .ok_or_else(|| invalid_component_input(component, path, "", "malformed field path"))?;
+        let FieldPathSeg::Key(root_field) = segments[0].clone() else {
+            return Err(invalid_component_input(
+                component,
+                path,
+                "",
+                "field path must start with a field name",
+            ));
+        };
+        if self.expansion.contains_key(&self.selected_node_id) {
+            return Err(invalid_component_input(
+                component,
+                path,
+                "",
+                "array editing on prefab instances is not supported yet",
+            ));
+        }
+        let Some(index) = self
+            .scene_nodes
+            .iter()
+            .position(|node| node.id == self.selected_node_id)
+        else {
+            self.console_entries.push(ConsoleEntry::warn(
+                "Select a node before editing components.",
+                "inspector",
+            ));
+            return Err(EditorStateError::NoSelectedNode);
+        };
+
+        // Resolve the array's element type for default-valued inserts.
+        let element_ty = {
+            let descriptor = self
+                .find_component_descriptor(component)
+                .ok_or_else(|| EditorStateError::UnknownComponent(component.to_string()))?;
+            let root_ty = &descriptor
+                .fields
+                .iter()
+                .find(|candidate| candidate.name == root_field)
+                .ok_or_else(|| EditorStateError::UnknownComponentField {
+                    component: component.to_string(),
+                    field: root_field.clone(),
+                })?
+                .ty;
+            match resolve_leaf_type(root_ty, &segments[1..]) {
+                Some(FieldType::Array { element }) => (**element).clone(),
+                _ => {
+                    return Err(invalid_component_input(
+                        component,
+                        path,
+                        "",
+                        "field path does not point to an array",
+                    ))
+                }
+            }
+        };
+
+        let mut next_node = self.scene_nodes[index].clone();
+        {
+            let table = ensure_component_table(&mut next_node.components, component);
+            let array = array_at_path(table, &segments)
+                .map_err(|message| invalid_component_input(component, path, "", message))?;
+            match op {
+                ComponentArrayOp::Insert => array.push(default_toml_for_type(&element_ty)),
+                ComponentArrayOp::Remove(i) => {
+                    if i >= array.len() {
+                        return Err(invalid_component_input(
+                            component,
+                            path,
+                            "",
+                            "array index out of bounds",
+                        ));
+                    }
+                    array.remove(i);
+                }
+                ComponentArrayOp::Move { from, to } => {
+                    if from >= array.len() || to >= array.len() {
+                        return Err(invalid_component_input(
+                            component,
+                            path,
+                            "",
+                            "array index out of bounds",
+                        ));
+                    }
+                    let value = array.remove(from);
+                    array.insert(to, value);
+                }
+            }
+        }
+        next_node.refresh_inspector_fields();
+
+        let label_name = self.scene_nodes[index].name_or_fallback();
+        let mut after = self.current_scene_state();
+        after.nodes[index] = next_node;
+        after.viewport_status = format!("Edited {label_name} {component}.");
+        self.execute_command(EditorCommand::Scene {
+            label: format!("Edit {label_name} {component}.{path}"),
+            before: self.current_scene_state(),
+            after,
+        });
+        Ok(())
+    }
+
     /// Resolve a component field's [`FieldType`] from the manifest.
     fn component_field_type(
         &self,
@@ -3698,6 +3811,93 @@ fn set_value_path(value: &mut toml::Value, segs: &[FieldPathSeg], leaf: toml::Va
             set_value_path(entry, rest, leaf)
         }
     }
+}
+
+/// An in-place edit to an array field inside a component (inspector array UI).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ComponentArrayOp {
+    /// Append a default-valued element.
+    Insert,
+    /// Remove the element at this index.
+    Remove(usize),
+    /// Move the element from one index to another.
+    Move { from: usize, to: usize },
+}
+
+/// Build a default TOML value for a field type, used when appending a new array
+/// element in the inspector.
+fn default_toml_for_type(ty: &FieldType) -> toml::Value {
+    match ty {
+        FieldType::Bool => toml::Value::Boolean(false),
+        FieldType::I32 | FieldType::I64 | FieldType::U32 | FieldType::U64 => {
+            toml::Value::Integer(0)
+        }
+        FieldType::F32 | FieldType::F64 => toml::Value::Float(0.0),
+        FieldType::String | FieldType::AssetRef { .. } | FieldType::EntityRef => {
+            toml::Value::String(String::new())
+        }
+        FieldType::Enum { variants } => {
+            toml::Value::String(variants.first().cloned().unwrap_or_default())
+        }
+        FieldType::Vec2 => toml::Value::Array(vec![toml::Value::Float(0.0); 2]),
+        FieldType::Vec3 => toml::Value::Array(vec![toml::Value::Float(0.0); 3]),
+        FieldType::Vec4 | FieldType::Quat | FieldType::Color => {
+            toml::Value::Array(vec![toml::Value::Float(0.0); 4])
+        }
+        FieldType::Table { fields } => {
+            let mut table = toml::Table::new();
+            for field in fields {
+                table.insert(field.name.clone(), default_toml_for_type(&field.ty));
+            }
+            toml::Value::Table(table)
+        }
+        FieldType::Array { .. } => toml::Value::Array(Vec::new()),
+        FieldType::Bytes | FieldType::Custom { .. } => toml::Value::String(String::new()),
+    }
+}
+
+/// Resolve a mutable reference to the TOML value at `segs` (relative to a value).
+fn value_at_path_mut<'a>(
+    value: &'a mut toml::Value,
+    segs: &[FieldPathSeg],
+) -> Result<&'a mut toml::Value, String> {
+    match segs.split_first() {
+        None => Ok(value),
+        Some((FieldPathSeg::Key(key), rest)) => {
+            let entry = value
+                .as_table_mut()
+                .ok_or_else(|| format!("expected a table at '{key}'"))?
+                .get_mut(key)
+                .ok_or_else(|| format!("missing key '{key}' in path"))?;
+            value_at_path_mut(entry, rest)
+        }
+        Some((FieldPathSeg::Index(idx), rest)) => {
+            let entry = value
+                .as_array_mut()
+                .ok_or_else(|| format!("expected an array at index {idx}"))?
+                .get_mut(*idx)
+                .ok_or_else(|| format!("array index {idx} is out of bounds"))?;
+            value_at_path_mut(entry, rest)
+        }
+    }
+}
+
+/// Resolve a mutable reference to the TOML array a component field path points
+/// to (`segs[0]` keys into the component table).
+fn array_at_path<'a>(
+    table: &'a mut toml::Table,
+    segs: &[FieldPathSeg],
+) -> Result<&'a mut Vec<toml::Value>, String> {
+    let FieldPathSeg::Key(top) = &segs[0] else {
+        return Err("path must start with a field name".to_string());
+    };
+    let entry = table
+        .get_mut(top)
+        .ok_or_else(|| format!("field '{top}' is not set on this node yet"))?;
+    let value = value_at_path_mut(entry, &segs[1..])?;
+    value
+        .as_array_mut()
+        .ok_or_else(|| "field path does not point to an array".to_string())
 }
 
 fn parse_component_field_value(
@@ -6745,7 +6945,8 @@ mod tests {
 #[cfg(test)]
 mod field_path_tests {
     use super::{
-        parse_field_path, resolve_leaf_type, set_field_path_value,
+        array_at_path, default_toml_for_type, parse_field_path, resolve_leaf_type,
+        set_field_path_value,
         FieldPathSeg::{Index, Key},
     };
     use acacia_api_desc::{FieldDescriptor, FieldType};
@@ -6810,6 +7011,54 @@ mod field_path_tests {
         // A key into an array is a shape mismatch.
         let mismatch = parse_field_path("x.y").unwrap();
         assert!(resolve_leaf_type(&array_ty, &mismatch).is_none());
+    }
+
+    #[test]
+    fn array_at_path_supports_insert_remove_reorder() {
+        let mut table = toml::Table::new();
+        table.insert(
+            "items".to_string(),
+            toml::Value::Array(vec![
+                toml::Value::Integer(1),
+                toml::Value::Integer(2),
+                toml::Value::Integer(3),
+            ]),
+        );
+        let segs = parse_field_path("items").unwrap();
+
+        // Remove the middle element.
+        array_at_path(&mut table, &segs).unwrap().remove(1);
+        let after_remove: Vec<i64> = table["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_integer().unwrap())
+            .collect();
+        assert_eq!(after_remove, vec![1, 3]);
+
+        // Append a default-typed element, then reorder it to the front.
+        array_at_path(&mut table, &segs)
+            .unwrap()
+            .push(default_toml_for_type(&FieldType::I32));
+        {
+            let array = array_at_path(&mut table, &segs).unwrap();
+            let value = array.remove(array.len() - 1);
+            array.insert(0, value);
+        }
+        let after_ops: Vec<i64> = table["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_integer().unwrap())
+            .collect();
+        assert_eq!(after_ops, vec![0, 1, 3]);
+
+        // A default for a struct element builds a table of field defaults.
+        let table_ty = FieldType::Table {
+            fields: vec![FieldDescriptor::new("x", "X", FieldType::F32)],
+        };
+        let default = default_toml_for_type(&table_ty);
+        assert_eq!(default.as_table().unwrap()["x"].as_float(), Some(0.0));
     }
 }
 

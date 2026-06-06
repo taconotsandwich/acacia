@@ -1598,6 +1598,41 @@ impl EditorService {
         }
     }
 
+    /// Insert / remove / reorder an element of an array field on the selected
+    /// node's component.
+    pub fn mutate_selected_node_component_array(
+        &mut self,
+        component: &str,
+        path: &str,
+        op: crate::state::ComponentArrayOp,
+    ) -> EditorCommandResult {
+        match self
+            .state
+            .mutate_selected_node_component_array(component, path, op)
+        {
+            Ok(()) => EditorCommandResult::succeeded(
+                format!("Edited {component}.{path} array."),
+                "inspector",
+                vec![
+                    EditorRefreshHint::Scene,
+                    EditorRefreshHint::Inspector,
+                    EditorRefreshHint::Console,
+                    EditorRefreshHint::History,
+                ],
+            ),
+            Err(err) => {
+                let message = format!("Array edit blocked: {err}");
+                self.state.report_error(&message, "inspector");
+                EditorCommandResult::failed(
+                    message,
+                    "inspector",
+                    EditorCommandErrorKind::State,
+                    vec![EditorRefreshHint::Console, EditorRefreshHint::Inspector],
+                )
+            }
+        }
+    }
+
     pub fn revert_instance_property(
         &mut self,
         entity: &str,

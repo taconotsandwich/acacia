@@ -119,6 +119,7 @@ const SUPPORTED_ROUTES: &[&str] = &[
     "Acacia.Editor.Inspection.Inspector.DetachScript",
     "Acacia.Editor.Inspection.Inspector.GetValue",
     "Acacia.Editor.Inspection.Inspector.SetValue",
+    "Acacia.Editor.Inspection.Inspector.ArrayEdit",
     "Acacia.Editor.Inspection.Inspector.ResetComponent",
     "Acacia.Editor.Inspection.Inspector.RevertProperty",
     "Acacia.Editor.Inspection.Inspector.RevertAll",
@@ -1231,6 +1232,9 @@ impl EditorHost {
             }
             "Acacia.Editor.Inspection.Inspector.SetValue" => {
                 self.inspector_set_value_route(&request)
+            }
+            "Acacia.Editor.Inspection.Inspector.ArrayEdit" => {
+                self.inspector_array_edit_route(&request)
             }
             "Acacia.Editor.Inspection.Inspector.ResetComponent" => {
                 self.inspector_reset_component_route(&request)
@@ -2525,6 +2529,50 @@ impl EditorHost {
             table.get(&field.name),
             field.default_value.as_ref(),
         )))
+    }
+
+    fn inspector_array_edit_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
+        let entity = match string_arg(request, "entity") {
+            Ok(entity) => entity,
+            Err(response) => return response,
+        };
+        let component = match component_type_arg(request) {
+            Ok(component) => component,
+            Err(response) => return response,
+        };
+        let path = match property_path_arg(request) {
+            Ok(path) => path,
+            Err(response) => return response,
+        };
+        let op_name = match string_arg(request, "op") {
+            Ok(op) => op,
+            Err(response) => return response,
+        };
+        let invalid = |message: &str| {
+            EditorHostResponse::error(EditorHostErrorKind::InvalidArguments, message.to_string())
+        };
+        let op = match op_name.as_str() {
+            "insert" => crate::state::ComponentArrayOp::Insert,
+            "remove" => match request_number(request, "index").map(|n| n as usize) {
+                Some(index) => crate::state::ComponentArrayOp::Remove(index),
+                None => return invalid("ArrayEdit 'remove' requires a numeric 'index'."),
+            },
+            "move" => match (
+                request_number(request, "from").map(|n| n as usize),
+                request_number(request, "to").map(|n| n as usize),
+            ) {
+                (Some(from), Some(to)) => crate::state::ComponentArrayOp::Move { from, to },
+                _ => return invalid("ArrayEdit 'move' requires numeric 'from' and 'to'."),
+            },
+            other => return invalid(&format!("ArrayEdit 'op' must be insert/remove/move, got '{other}'.")),
+        };
+        // Edits target the selected node; select the entity first (as SetValue does).
+        self.service.select_node(&entity);
+        command_response(
+            self.service
+                .mutate_selected_node_component_array(&component, &path, op),
+            None,
+        )
     }
 
     fn inspector_set_value_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
@@ -5766,6 +5814,28 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
             ],
             "command result",
             Vec::new(),
+        ),
+        "Acacia.Editor.Inspection.Inspector.ArrayEdit" => route_descriptor(
+            route,
+            "command",
+            "Insert, remove, or reorder an element of an array field on a node's component. The path addresses the array (e.g. `waypoints` or `groups[0].items`); inserts append a default-valued element typed from the array's element type.",
+            vec![
+                route_arg("entity", "string EntityId", true, "Entity id."),
+                route_arg_with_aliases(
+                    "componentType",
+                    &["component"],
+                    "string | object",
+                    true,
+                    "Component descriptor key/name/id/display name.",
+                ),
+                route_arg("path", "string", true, "Path to the array field."),
+                route_arg("op", "string", true, "One of 'insert', 'remove', 'move'."),
+                route_arg("index", "u64", false, "Element index for 'remove'."),
+                route_arg("from", "u64", false, "Source index for 'move'."),
+                route_arg("to", "u64", false, "Destination index for 'move'."),
+            ],
+            "command result",
+            vec!["Errors when the path does not point to an array, an index is out of bounds, or the node is a prefab instance."],
         ),
         "Acacia.Editor.Inspection.Inspector.ResetComponent" => route_descriptor(
             route,
