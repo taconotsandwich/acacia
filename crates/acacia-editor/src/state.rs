@@ -1729,9 +1729,33 @@ impl EditorState {
         field: &str,
         value: &str,
     ) -> Result<(), EditorStateError> {
+        // `field` may be a nested path (`waypoints[2].speed`) addressing a value
+        // inside a Table/Array field, or a plain top-level field name. A single
+        // Key segment is the flat case and behaves exactly as before.
+        let segments = parse_field_path(field).ok_or_else(|| {
+            invalid_component_input(component, field, value, "malformed field path")
+        })?;
+        let nested = segments.len() > 1;
+        let FieldPathSeg::Key(root_field) = segments[0].clone() else {
+            return Err(invalid_component_input(
+                component,
+                field,
+                value,
+                "field path must start with a field name",
+            ));
+        };
+
         // Editing a field on an expanded prefab-instance member records a
         // delta on the owning instance root rather than mutating the node.
         if let Some(meta) = self.expansion.get(&self.selected_node_id).cloned() {
+            if nested {
+                return Err(invalid_component_input(
+                    component,
+                    field,
+                    value,
+                    "nested field editing on prefab instances is not supported yet",
+                ));
+            }
             return self.set_instance_override_field(&meta, component, field, value);
         }
 
@@ -1747,30 +1771,42 @@ impl EditorState {
             return Err(EditorStateError::NoSelectedNode);
         };
 
-        let field_ty = {
+        // Resolve the leaf value's type: the root field's type for a flat edit,
+        // or the type reached by walking the path for a nested one.
+        let leaf_ty = {
             let descriptor = self
                 .find_component_descriptor(component)
                 .ok_or_else(|| EditorStateError::UnknownComponent(component.to_string()))?;
-            descriptor
+            let root_ty = &descriptor
                 .fields
                 .iter()
-                .find(|candidate| candidate.name == field)
+                .find(|candidate| candidate.name == root_field)
                 .ok_or_else(|| EditorStateError::UnknownComponentField {
                     component: component.to_string(),
-                    field: field.to_string(),
+                    field: root_field.clone(),
                 })?
-                .ty
+                .ty;
+            resolve_leaf_type(root_ty, &segments[1..])
+                .ok_or_else(|| {
+                    invalid_component_input(
+                        component,
+                        field,
+                        value,
+                        "field path does not match the component's shape",
+                    )
+                })?
                 .clone()
         };
-        let parsed = parse_component_field_value(&field_ty, value, component, field)?;
+        let parsed = parse_component_field_value(&leaf_ty, value, component, field)?;
 
         let mut next_node = self.scene_nodes[index].clone();
         {
             let table = ensure_component_table(&mut next_node.components, component);
-            if table.get(field) == Some(&parsed) {
+            if !nested && table.get(&root_field) == Some(&parsed) {
                 return Ok(());
             }
-            table.insert(field.to_string(), parsed);
+            set_field_path_value(table, &segments, parsed)
+                .map_err(|message| invalid_component_input(component, field, value, message))?;
         }
         next_node.refresh_inspector_fields();
 
@@ -3371,6 +3407,138 @@ fn invalid_component_input(
         field: field.to_string(),
         value: value.to_string(),
         message: message.into(),
+    }
+}
+
+/// One segment of a component field path: a named struct field or an array
+/// index. Lets the inspector address values nested inside `Table`/`Array`
+/// fields (e.g. `waypoints[2].speed`).
+#[derive(Debug, Clone, PartialEq)]
+enum FieldPathSeg {
+    Key(String),
+    Index(usize),
+}
+
+/// Parse a component field path such as `waypoints[2].speed` into segments. A
+/// bare leading name is the component field (key); `[n]` indexes an array; `.x`
+/// descends into a nested struct field. Returns `None` on malformed syntax or a
+/// path that does not begin with a field name.
+fn parse_field_path(path: &str) -> Option<Vec<FieldPathSeg>> {
+    let bytes = path.as_bytes();
+    let n = bytes.len();
+    let mut segs = Vec::new();
+    let mut i = 0;
+    let mut expect_key = true;
+    while i < n {
+        match bytes[i] {
+            b'[' => {
+                let start = i + 1;
+                let mut j = start;
+                while j < n && bytes[j] != b']' {
+                    j += 1;
+                }
+                if j >= n {
+                    return None;
+                }
+                let idx: usize = path.get(start..j)?.trim().parse().ok()?;
+                segs.push(FieldPathSeg::Index(idx));
+                i = j + 1;
+                expect_key = false;
+            }
+            b'.' => {
+                if expect_key {
+                    return None;
+                }
+                i += 1;
+                expect_key = true;
+            }
+            _ => {
+                let start = i;
+                while i < n && bytes[i] != b'.' && bytes[i] != b'[' {
+                    i += 1;
+                }
+                if i == start {
+                    return None;
+                }
+                segs.push(FieldPathSeg::Key(path[start..i].to_string()));
+                expect_key = false;
+            }
+        }
+    }
+    // A dangling `expect_key` means an empty path or a trailing '.' (e.g. `a.`).
+    if expect_key {
+        return None;
+    }
+    match segs.first() {
+        Some(FieldPathSeg::Key(_)) => Some(segs),
+        _ => None,
+    }
+}
+
+/// Walk a field's declared [`FieldType`] alongside the trailing path segments to
+/// find the leaf value's type, so nested edits parse against the right type.
+/// `None` if the path does not match the type's shape.
+fn resolve_leaf_type<'a>(mut ty: &'a FieldType, segs: &[FieldPathSeg]) -> Option<&'a FieldType> {
+    for seg in segs {
+        match (seg, ty) {
+            (FieldPathSeg::Key(key), FieldType::Table { fields }) => {
+                ty = &fields.iter().find(|field| &field.name == key)?.ty;
+            }
+            (FieldPathSeg::Index(_), FieldType::Array { element }) => {
+                ty = element;
+            }
+            _ => return None,
+        }
+    }
+    Some(ty)
+}
+
+/// Set the leaf at `segs` within a component's TOML table to `leaf`. `segs[0]`
+/// keys into `table`; deeper segments traverse existing nested tables/arrays
+/// (intermediate containers must already exist). Returns a human-readable error
+/// on a type/shape mismatch.
+fn set_field_path_value(
+    table: &mut toml::Table,
+    segs: &[FieldPathSeg],
+    leaf: toml::Value,
+) -> Result<(), String> {
+    let FieldPathSeg::Key(top) = &segs[0] else {
+        return Err("path must start with a field name".to_string());
+    };
+    if segs.len() == 1 {
+        table.insert(top.clone(), leaf);
+        return Ok(());
+    }
+    let entry = table
+        .get_mut(top)
+        .ok_or_else(|| format!("field '{top}' is not set on this node yet"))?;
+    set_value_path(entry, &segs[1..], leaf)
+}
+
+fn set_value_path(value: &mut toml::Value, segs: &[FieldPathSeg], leaf: toml::Value) -> Result<(), String> {
+    match segs.split_first() {
+        None => {
+            *value = leaf;
+            Ok(())
+        }
+        Some((FieldPathSeg::Key(key), rest)) => {
+            let table = value
+                .as_table_mut()
+                .ok_or_else(|| format!("expected a table at '{key}'"))?;
+            let entry = table
+                .get_mut(key)
+                .ok_or_else(|| format!("missing key '{key}' in path"))?;
+            set_value_path(entry, rest, leaf)
+        }
+        Some((FieldPathSeg::Index(idx), rest)) => {
+            let array = value
+                .as_array_mut()
+                .ok_or_else(|| format!("expected an array at index {idx}"))?;
+            let entry = array
+                .get_mut(*idx)
+                .ok_or_else(|| format!("array index {idx} is out of bounds"))?;
+            set_value_path(entry, rest, leaf)
+        }
     }
 }
 
@@ -6413,5 +6581,76 @@ mod tests {
             .find(|field| field.group == "AudioListener" && field.name == "volume")
             .expect("raw component row should be present");
         assert_eq!(raw.value, "1");
+    }
+}
+
+#[cfg(test)]
+mod field_path_tests {
+    use super::{
+        parse_field_path, resolve_leaf_type, set_field_path_value,
+        FieldPathSeg::{Index, Key},
+    };
+    use acacia_api_desc::{FieldDescriptor, FieldType};
+
+    #[test]
+    fn parse_field_path_handles_keys_indices_and_nesting() {
+        assert_eq!(parse_field_path("mesh"), Some(vec![Key("mesh".into())]));
+        assert_eq!(
+            parse_field_path("waypoints[2]"),
+            Some(vec![Key("waypoints".into()), Index(2)])
+        );
+        assert_eq!(
+            parse_field_path("waypoints[2].speed"),
+            Some(vec![Key("waypoints".into()), Index(2), Key("speed".into())])
+        );
+        assert_eq!(
+            parse_field_path("a.b.c"),
+            Some(vec![Key("a".into()), Key("b".into()), Key("c".into())])
+        );
+        // Malformed inputs are rejected rather than silently mis-parsed.
+        for bad in ["", "[0]", ".x", "a.", "a[x]", "a[1"] {
+            assert_eq!(parse_field_path(bad), None, "{bad:?} should not parse");
+        }
+    }
+
+    #[test]
+    fn set_field_path_value_traverses_existing_tables_and_arrays() {
+        let mut speed = |v: f64| {
+            let mut t = toml::Table::new();
+            t.insert("speed".into(), toml::Value::Float(v));
+            toml::Value::Table(t)
+        };
+        let mut table = toml::Table::new();
+        table.insert(
+            "waypoints".into(),
+            toml::Value::Array(vec![speed(1.0), speed(2.0)]),
+        );
+
+        let segs = parse_field_path("waypoints[1].speed").unwrap();
+        set_field_path_value(&mut table, &segs, toml::Value::Float(9.0)).unwrap();
+        let array = table["waypoints"].as_array().unwrap();
+        assert_eq!(array[1]["speed"].as_float(), Some(9.0));
+        assert_eq!(array[0]["speed"].as_float(), Some(1.0));
+
+        // Out-of-bounds indices error instead of growing the array.
+        let oob = parse_field_path("waypoints[5].speed").unwrap();
+        assert!(set_field_path_value(&mut table, &oob, toml::Value::Float(0.0)).is_err());
+    }
+
+    #[test]
+    fn resolve_leaf_type_walks_an_array_of_structs() {
+        let element = FieldType::Table {
+            fields: vec![FieldDescriptor::new("speed", "Speed", FieldType::F32)],
+        };
+        let array_ty = FieldType::Array {
+            element: Box::new(element),
+        };
+        let segs = parse_field_path("waypoints[0].speed").unwrap();
+        // Walk from the array field's type, skipping the leading root key.
+        let leaf = resolve_leaf_type(&array_ty, &segs[1..]).unwrap();
+        assert!(matches!(leaf, FieldType::F32));
+        // A key into an array is a shape mismatch.
+        let mismatch = parse_field_path("x.y").unwrap();
+        assert!(resolve_leaf_type(&array_ty, &mismatch).is_none());
     }
 }

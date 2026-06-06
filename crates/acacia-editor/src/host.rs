@@ -2324,10 +2324,13 @@ impl EditorHost {
                     format!("Component '{component}' is not in the descriptor manifest."),
                 );
             };
-            if !descriptor.fields.iter().any(|field| field.name == path) {
+            // `path` may be nested (`waypoints[2].speed`); validate the root field
+            // here and let the service resolve and check the remaining segments.
+            let root = path.split(['.', '[']).next().unwrap_or(path.as_str());
+            if !descriptor.fields.iter().any(|field| field.name == root) {
                 return EditorHostResponse::error(
                     EditorHostErrorKind::State,
-                    format!("Component '{}' has no field '{path}'.", descriptor.name),
+                    format!("Component '{}' has no field '{root}'.", descriptor.name),
                 );
             }
             let Some(node) = snapshot.scene_nodes.iter().find(|node| node.id == entity) else {
