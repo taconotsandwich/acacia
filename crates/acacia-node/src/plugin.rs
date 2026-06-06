@@ -17,7 +17,10 @@ use uuid::Uuid;
 use crate::error::NodeError;
 use crate::file::{try_decode_component_payload, NodeFile, COMPONENT_FIELDS_FIELD};
 use crate::instance::{NodeAssetLoader, NodeInstance, NodeInstanceSource};
-use crate::load::{instantiate_node_file, load_node, NodeLoadResult};
+use crate::load::{
+    instantiate_node_file, instantiate_node_file_with_sources, load_node, NodeInstantiationResult,
+    NodeLoadResult,
+};
 use crate::operation::{NodeLoadOpState, NodeLoadOperation};
 use crate::registry::{NodeComponentDescriptor, NodeComponentRegistry};
 use crate::save::save_node;
@@ -719,6 +722,24 @@ pub fn load_node_file_into_world(
     Ok(result)
 }
 
+/// Like [`load_node_file_into_world`] but also returns the `source node UUID ->
+/// spawned Entity` map (`NodeInstantiationResult::source_entities`).
+///
+/// The plain loader discards that map; the editor viewport needs it to map a
+/// picked entity back to the authoring node id for selection. Behavior is
+/// otherwise identical to `load_node_file_into_world` (no instance source path,
+/// so no `NodeInstanceSource` components are attached).
+pub fn load_node_file_into_world_with_sources(
+    world: &mut World,
+    node_file: &NodeFile,
+) -> Result<NodeInstantiationResult, NodeError> {
+    let result = with_removed_node_component_registry(world, |world, registry| {
+        instantiate_node_file_with_sources(world, registry, node_file, None, None)
+    })?;
+    mark_node_entities(world, &result.load.all_entities);
+    Ok(result)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -920,6 +941,23 @@ name = "Root"
         assert!(op.is_ready());
 
         std::fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn load_with_sources_maps_each_node_to_its_entity() {
+        let mut app = App::new();
+        app.add_plugin(NodePlugin);
+
+        let tree = minimal_node_file("Pickable");
+        let root_id = tree.nodes[0].id;
+
+        let result = load_node_file_into_world_with_sources(&mut app.world, &tree).unwrap();
+
+        // The map the editor viewport uses to resolve a picked entity back to its
+        // authoring node id must cover every spawned node.
+        assert_eq!(result.source_entities.len(), tree.nodes.len());
+        let entity = result.source_entities[&root_id];
+        assert!(result.load.all_entities.contains(&entity));
     }
 
     #[test]

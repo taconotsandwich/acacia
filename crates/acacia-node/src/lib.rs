@@ -29,7 +29,8 @@ pub use prefab::{
 };
 pub use plugin::{
     create_node, ensure_node_runtime, is_node_entity, load_node_async, load_node_file_into_world,
-    load_node_into_world, loaded_node_id_for_root, mark_node_entities, mark_node_entity,
+    load_node_file_into_world_with_sources, load_node_into_world, loaded_node_id_for_root,
+    mark_node_entities, mark_node_entity,
     mark_node_subtree, register_layers_node_descriptor, register_node_console_commands,
     register_node_runtime_components, remove_loaded_node_owner_subtree, save_world_node,
     unload_node, LoadedNode, LoadedNodeOwner, LoadedNodeRegistry, NodeMarker, NodePlugin,

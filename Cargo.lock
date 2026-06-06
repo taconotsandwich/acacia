@@ -376,7 +376,9 @@ dependencies = [
  "acacia-editor-manifest",
  "acacia-editor-runtime",
  "acacia-gpu",
+ "acacia-loader",
  "acacia-material",
+ "acacia-mesh",
  "acacia-node",
  "acacia-physics",
  "acacia-profiler",
@@ -394,6 +396,7 @@ dependencies = [
  "toml 0.8.23",
  "tracing",
  "tracing-subscriber",
+ "uuid",
 ]
 
 [[package]]
