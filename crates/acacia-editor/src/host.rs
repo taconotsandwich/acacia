@@ -2298,6 +2298,19 @@ impl EditorHost {
                 "scripts".to_string(),
                 node_scripts_value(&snapshot, &targets),
             );
+            // Surface any registered custom inspector editors (OnInspectorGUI) so
+            // the UI can render one in place of the generated fields for a
+            // matching component. Each editor carries its target
+            // `componentType.stableId`; the per-component schema this route
+            // returns carries the same id, so the UI matches them up. Previously
+            // the registry was only readable via GetRegisteredEditors and never
+            // reached the inspector path.
+            fields.insert(
+                "customEditors".to_string(),
+                EditorHostValue::List(
+                    self.inspector_editor_registry.values().cloned().collect(),
+                ),
+            );
         }
         EditorHostResponse::success(Some(context))
     }
@@ -6400,6 +6413,47 @@ mod tests {
         assert!(args
             .iter()
             .any(|arg| string_field(arg, "name") == "force" && !bool_field(arg, "required")));
+    }
+
+    #[test]
+    fn inspect_surfaces_registered_custom_editors() {
+        let node_id = uuid::Uuid::new_v4().to_string();
+        let node = SceneNode::new(node_id.clone(), "Player", "Node");
+        let mut state = EditorState::default();
+        state.set_scene_nodes(vec![node]);
+        let mut host = EditorHost::with_service(EditorService::from_state(state));
+
+        // Register a custom inspector editor (OnInspectorGUI) for a component.
+        let descriptor = object([
+            ("id", "mesh-editor".to_string().into()),
+            (
+                "componentType",
+                "acacia.render.MeshRenderer3D".to_string().into(),
+            ),
+            ("displayName", "Mesh Renderer Editor".to_string().into()),
+        ]);
+        host.dispatch(
+            EditorHostRequest::command("Acacia.Editor.Inspection.InspectorEditorRegistry.Register")
+                .with_argument("descriptor", descriptor),
+        );
+
+        // Inspecting a node now carries the registered editor so the UI can
+        // render it instead of the generated fields.
+        let response = host.dispatch(
+            EditorHostRequest::value("Acacia.Editor.Inspection.Inspector.Inspect")
+                .with_argument("entity", node_id.into()),
+        );
+        let Some(EditorHostValue::Object(fields)) = response.value else {
+            panic!("expected an inspect object");
+        };
+        let Some(EditorHostValue::List(editors)) = fields.get("customEditors") else {
+            panic!("Inspect context should carry a customEditors list");
+        };
+        assert_eq!(
+            editors.len(),
+            1,
+            "the registered custom editor must surface in Inspect"
+        );
     }
 
     #[test]
