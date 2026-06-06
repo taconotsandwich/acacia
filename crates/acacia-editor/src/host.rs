@@ -46,6 +46,7 @@ const SUPPORTED_ROUTES: &[&str] = &[
     "Acacia.Editor.EditorApplication.SaveAll",
     "Acacia.Editor.EditorApplication.RepaintAll",
     "Acacia.Editor.Build.BuildScripts",
+    "Acacia.Editor.Build.BuildPlayer",
     "Acacia.Editor.Build.CreateScript",
     "Acacia.Editor.Scene.SceneDocument.Save",
     "Acacia.Editor.Scene.SceneDocument.New",
@@ -903,6 +904,7 @@ impl EditorHost {
             "Acacia.Editor.Build.BuildScripts" => {
                 command_response(self.service.build_scripts(), None)
             }
+            "Acacia.Editor.Build.BuildPlayer" => self.build_player_route(&request),
             "Acacia.Editor.Build.CreateScript" => self.build_create_script_route(&request),
             "Acacia.Editor.Launcher.Launcher.RecentProjects" => {
                 EditorHostResponse::success(Some(EditorHostValue::List(
@@ -2308,6 +2310,20 @@ impl EditorHost {
             Err(response) => return response,
         };
         command_response(self.service.detach_script_from_node(&entity, &script), None)
+    }
+
+    fn build_player_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
+        let headless = matches!(
+            request.arguments.get("headless"),
+            Some(EditorHostValue::Bool(true))
+        );
+        let options = crate::project::PlayerBuildOptions {
+            profile: optional_string_arg(request, "profile").unwrap_or_else(|| "dev".to_string()),
+            target: optional_string_arg(request, "target"),
+            headless,
+        };
+        let (result, output) = self.service.build_player(options);
+        command_response(result, output.map(EditorHostValue::String))
     }
 
     fn build_create_script_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
@@ -4648,6 +4664,33 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
             Vec::new(),
             "command result",
             vec!["On failure the command message carries the dotnet stdout/stderr so an agent can act on compile diagnostics. Requires the dotnet toolchain."],
+        ),
+        "Acacia.Editor.Build.BuildPlayer" => route_descriptor(
+            route,
+            "command",
+            "Build a runnable player (game) for the open project by running the `acacia build` pipeline (import assets, pack nodes, generate catalog, compile C# + runtime, link, bundle). Returns the build output directory.",
+            vec![
+                route_arg(
+                    "profile",
+                    "string",
+                    false,
+                    "Build profile: 'dev' (default) or 'release'.",
+                ),
+                route_arg(
+                    "target",
+                    "string",
+                    false,
+                    "Target platform (e.g. linux, windows, web); defaults to the host platform.",
+                ),
+                route_arg(
+                    "headless",
+                    "bool",
+                    false,
+                    "Build a headless / server target (default false).",
+                ),
+            ],
+            "command result; value is the build output summary (the output directory)",
+            vec!["Long-running: invokes the cargo + dotnet toolchains as a subprocess. On failure the message carries the build output so an agent can diagnose. Requires the cargo and dotnet toolchains."],
         ),
         "Acacia.Editor.Build.CreateScript" => route_descriptor(
             route,

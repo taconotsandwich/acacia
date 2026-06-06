@@ -950,6 +950,29 @@ impl EditorService {
         }
     }
 
+    /// Build a runnable player (game) for the open project via the `acacia build`
+    /// pipeline. Returns the command result plus the build output summary line
+    /// (carrying the output directory) for callers that want it as a value.
+    pub fn build_player(
+        &mut self,
+        options: project::PlayerBuildOptions,
+    ) -> (EditorCommandResult, Option<String>) {
+        match project::build_project_player(&self.state, &options) {
+            Ok(summary) => (
+                EditorCommandResult::succeeded(
+                    format!("Player built. {summary}"),
+                    "build",
+                    vec![EditorRefreshHint::Console],
+                ),
+                Some(summary),
+            ),
+            Err(err) => (
+                self.report_project_error("Player build failed", "build", err),
+                None,
+            ),
+        }
+    }
+
     pub fn attach_script_to_selected_node(&mut self, script_name: &str) -> EditorCommandResult {
         let result = self.state.attach_script_to_selected_node(script_name);
         self.script_command_result(result, format!("Attached script {script_name}."))
@@ -1833,7 +1856,9 @@ fn project_error_kind(err: &EditorProjectError) -> EditorCommandErrorKind {
         | EditorProjectError::DotnetBuildFailed(_)
         | EditorProjectError::FieldScannerFailed(_)
         | EditorProjectError::FieldScannerUnavailable(_)
-        | EditorProjectError::DotnetUnavailable(_) => EditorCommandErrorKind::ExternalTool,
+        | EditorProjectError::DotnetUnavailable(_)
+        | EditorProjectError::PlayerBuildFailed(_)
+        | EditorProjectError::PlayerBuildUnavailable(_) => EditorCommandErrorKind::ExternalTool,
         EditorProjectError::Io(_) => EditorCommandErrorKind::Io,
         EditorProjectError::Manifest(_)
         | EditorProjectError::Project(_)

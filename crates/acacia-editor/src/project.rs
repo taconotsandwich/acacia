@@ -180,8 +180,56 @@ pub enum EditorProjectError {
     #[error("failed to run dotnet build: {0}")]
     DotnetUnavailable(String),
 
+    #[error("player build failed: {0}")]
+    PlayerBuildFailed(String),
+
+    #[error("failed to launch the player build: {0}")]
+    PlayerBuildUnavailable(String),
+
     #[error("I/O error: {0}")]
     Io(#[from] std::io::Error),
+}
+
+/// Options for a player (game) build, mapped onto the `acacia build` CLI flags.
+#[derive(Debug, Clone)]
+pub struct PlayerBuildOptions {
+    /// Build profile: `dev` or `release`.
+    pub profile: String,
+    /// Target platform (e.g. `linux`, `windows`, `web`); `None` builds for host.
+    pub target: Option<String>,
+    /// Build a headless / server target.
+    pub headless: bool,
+}
+
+impl Default for PlayerBuildOptions {
+    fn default() -> Self {
+        Self {
+            profile: "dev".to_string(),
+            target: None,
+            headless: false,
+        }
+    }
+}
+
+/// Build the `acacia build` argument vector for `project_dir`. Split out from the
+/// subprocess launch so the flag wiring is unit-testable without spawning a
+/// (multi-minute) native build.
+pub fn player_build_args(project_dir: &str, options: &PlayerBuildOptions) -> Vec<String> {
+    let mut args = vec![
+        "build".to_string(),
+        "--project".to_string(),
+        project_dir.to_string(),
+        "--profile".to_string(),
+        options.profile.clone(),
+    ];
+    if let Some(target) = &options.target {
+        args.push("--target".to_string());
+        args.push(target.clone());
+    }
+    if options.headless {
+        args.push("--headless".to_string());
+    }
+    args
 }
 
 pub fn open_project_into_state(
@@ -671,6 +719,39 @@ fn normalize_asset_stem(name: &str) -> Result<String, EditorProjectError> {
         return Err(EditorProjectError::InvalidAssetName(name.to_string()));
     }
     Ok(trimmed.to_string())
+}
+
+/// Build a runnable player (game) for the open project by invoking the existing
+/// `acacia build` pipeline as a subprocess — the same way [`build_project_scripts`]
+/// shells out to `dotnet`. The editor binary *is* the `acacia` CLI, so it
+/// self-invokes via `current_exe`. Returns the last line of the build's log
+/// (which carries `build output: <dir>`), or the captured failure output.
+pub fn build_project_player(
+    state: &EditorState,
+    options: &PlayerBuildOptions,
+) -> Result<String, EditorProjectError> {
+    if state.project_path().is_empty() {
+        return Err(EditorProjectError::NoOpenProject);
+    }
+    let exe = std::env::current_exe()
+        .map_err(|err| EditorProjectError::PlayerBuildUnavailable(err.to_string()))?;
+    let args = player_build_args(state.project_path(), options);
+    let output = Command::new(&exe)
+        .args(&args)
+        .output()
+        .map_err(|err| EditorProjectError::PlayerBuildUnavailable(err.to_string()))?;
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    if output.status.success() {
+        let summary = stderr
+            .lines()
+            .rev()
+            .find(|line| !line.trim().is_empty())
+            .unwrap_or("player build complete")
+            .to_string();
+        Ok(summary)
+    } else {
+        Err(EditorProjectError::PlayerBuildFailed(stderr.trim().to_string()))
+    }
 }
 
 pub fn build_project_scripts(state: &mut EditorState) -> Result<(), EditorProjectError> {
@@ -1785,6 +1866,38 @@ mod tests {
     use acacia_asset::ManifestEntry;
     use acacia_node::{NodeHeader, NodeSettings};
     use uuid::Uuid;
+
+    #[test]
+    fn player_build_args_maps_options_to_cli_flags() {
+        // Defaults: dev profile, host target, not headless.
+        assert_eq!(
+            player_build_args("/proj", &PlayerBuildOptions::default()),
+            vec!["build", "--project", "/proj", "--profile", "dev"],
+        );
+
+        // Every option set maps to its flag, in order.
+        let full = player_build_args(
+            "/proj",
+            &PlayerBuildOptions {
+                profile: "release".to_string(),
+                target: Some("linux".to_string()),
+                headless: true,
+            },
+        );
+        assert_eq!(
+            full,
+            vec![
+                "build",
+                "--project",
+                "/proj",
+                "--profile",
+                "release",
+                "--target",
+                "linux",
+                "--headless",
+            ],
+        );
+    }
 
     fn input_fingerprint_for_source(project_dir: &Path, source_file: &Path) -> String {
         let active_profile = PlatformProfile::default();
