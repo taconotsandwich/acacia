@@ -729,7 +729,11 @@ fn type_name_from_path(path: &str) -> &str {
     }
 }
 
-fn type_name_for_registry_entry(path: &str, explicit: Option<&str>) -> Result<String, CliError> {
+fn type_name_for_registry_entry(
+    path: &str,
+    explicit: Option<&str>,
+    cache_file: &Path,
+) -> Result<String, CliError> {
     if let Some(type_name) = explicit {
         if type_name.trim().is_empty() {
             return Err(CliError::Other(format!(
@@ -744,8 +748,17 @@ fn type_name_for_registry_entry(path: &str, explicit: Option<&str>) -> Result<St
         .unwrap_or(path)
         .ends_with(".acaciadata")
     {
+        // A registry entry may predate type_name capture (e.g. scaffold-written
+        // path-only entries). The authoritative type is the `.acaciadata`
+        // `type = "..."` header, which the copy importer also reads; the cache
+        // file is a verbatim copy, so derive the type from it rather than failing.
+        if let Some(type_name) = acacia_asset::read_acaciadata_type_header(cache_file) {
+            if !type_name.trim().is_empty() {
+                return Ok(type_name);
+            }
+        }
         return Err(CliError::Other(format!(
-            "asset '{path}' is .acaciadata but has no registry type_name"
+            "asset '{path}' is .acaciadata but has no registry type_name and no `type` header"
         )));
     }
     Ok(type_name_from_path(path).to_string())
@@ -964,7 +977,8 @@ fn step_pack_content_groups(ctx: &BuildContext) -> Result<(), CliError> {
                 ))
             })?;
             let data = std::fs::read(&cache_file)?;
-            let type_name = type_name_for_registry_entry(&entry.path, entry.type_name.as_deref())?;
+            let type_name =
+                type_name_for_registry_entry(&entry.path, entry.type_name.as_deref(), &cache_file)?;
             assets.push((*asset_id, entry.path.clone(), type_name, data));
             assigned.insert(*asset_id);
         }
@@ -1007,7 +1021,8 @@ fn step_pack_content_groups(ctx: &BuildContext) -> Result<(), CliError> {
         }
         if let Some(cache_file) = cache_index.lookup(entry.id) {
             let data = std::fs::read(&cache_file)?;
-            let type_name = type_name_for_registry_entry(&entry.path, entry.type_name.as_deref())?;
+            let type_name =
+                type_name_for_registry_entry(&entry.path, entry.type_name.as_deref(), &cache_file)?;
             default_assets.push((entry.id, entry.path.clone(), type_name, data));
         }
     }
@@ -3378,15 +3393,31 @@ version = "0.1.0"
     }
 
     #[test]
-    fn acaciadata_requires_registry_type_name() {
-        let err = type_name_for_registry_entry("project.acaciadata", None)
-            .unwrap_err()
-            .to_string();
+    fn acaciadata_type_name_from_registry_or_header() {
+        use std::path::Path;
+
+        // No explicit type_name and no readable header -> error.
+        let err =
+            type_name_for_registry_entry("project.acaciadata", None, Path::new("/nonexistent.acaciadata"))
+                .unwrap_err()
+                .to_string();
         assert!(err.contains("type_name"), "error: {err}");
 
+        // An explicit registry type_name wins (no file read needed).
         assert_eq!(
-            type_name_for_registry_entry("project.acaciadata", Some("RenderSettings")).unwrap(),
+            type_name_for_registry_entry("project.acaciadata", Some("RenderSettings"), Path::new("/x"))
+                .unwrap(),
             "RenderSettings"
+        );
+
+        // With no explicit type_name, derive it from the `.acaciadata` header
+        // (the source of truth) rather than failing the build.
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("renderer.acaciadata");
+        std::fs::write(&file, "type = \"AcaciaRendererAsset\"\nx = 1\n").unwrap();
+        assert_eq!(
+            type_name_for_registry_entry("assets/renderer.acaciadata", None, &file).unwrap(),
+            "AcaciaRendererAsset"
         );
     }
 
