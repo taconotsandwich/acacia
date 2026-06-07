@@ -1,12 +1,10 @@
-//! Headless scene-preview helpers shared by the editor's offscreen screenshot
-//! route (`acacia-editor-runtime`) and the live editor viewport
-//! (`acacia-editor-shell`).
+//! Headless scene-preview helpers for the editor's offscreen screenshot route
+//! (`acacia-editor-runtime`).
 //!
-//! Loading an authored scene for *preview* — a screenshot or the editor
-//! viewport — is distinct from loading it for *play*: scripts are dropped, and
-//! meshes that have not been imported yet are stood in with a placeholder cube so
-//! the frame shows scene structure rather than nothing. Both consumers must agree
-//! on that behavior, so it lives here once rather than being duplicated.
+//! Loading an authored scene for *preview* — a screenshot — is distinct from
+//! loading it for *play*: scripts are dropped, and meshes that have not been
+//! imported yet are stood in with a placeholder cube so the frame shows scene
+//! structure rather than nothing.
 
 use acacia_api_desc::DescriptorId;
 use acacia_app::{App, MinimalPlugins};
