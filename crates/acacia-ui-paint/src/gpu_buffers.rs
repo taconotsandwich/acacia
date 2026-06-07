@@ -9,6 +9,27 @@ use crate::pipeline::UiPipelineRes;
 const INSTANCE_SIZE: usize = 48;
 const VIEW_MATRIX_SIZE: u64 = 64;
 
+fn block_aligned_copy_extent(format: ImageFormat, mip_w: u32, mip_h: u32) -> wgpu::Extent3d {
+    let (block_w, block_h) = format.block_dimensions();
+    wgpu::Extent3d {
+        width: mip_w.div_ceil(block_w) * block_w,
+        height: mip_h.div_ceil(block_h) * block_h,
+        depth_or_array_layers: 1,
+    }
+}
+
+fn image_wgpu_format(format: ImageFormat) -> wgpu::TextureFormat {
+    match format {
+        ImageFormat::Rgba8 => wgpu::TextureFormat::Rgba8UnormSrgb,
+        ImageFormat::Bc7 => wgpu::TextureFormat::Bc7RgbaUnormSrgb,
+        ImageFormat::Astc4x4 => wgpu::TextureFormat::Astc {
+            block: wgpu::AstcBlock::B4x4,
+            channel: wgpu::AstcChannel::UnormSrgb,
+        },
+        ImageFormat::Etc2 => wgpu::TextureFormat::Etc2Rgba8UnormSrgb,
+    }
+}
+
 fn orthographic_2d(width: f32, height: f32) -> [f32; 16] {
     [
         2.0 / width,
@@ -375,40 +396,71 @@ impl UiGpuBuffers {
             return;
         }
 
+        let image = Image {
+            width,
+            height,
+            format: ImageFormat::Rgba8,
+            data: data.to_vec(),
+            mips: Vec::new(),
+        };
+        self.load_image_asset_texture(device, queue, pipeline_res, path, &image);
+    }
+
+    pub fn load_image_asset_texture(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        pipeline_res: &UiPipelineRes,
+        key: &str,
+        image: &Image,
+    ) {
+        if !image.is_data_complete() {
+            return;
+        }
+
+        let texture_format = image_wgpu_format(image.format);
+        if !device
+            .features()
+            .contains(texture_format.required_features())
+        {
+            return;
+        }
+
         let texture = device.create_texture(&wgpu::TextureDescriptor {
             label: Some("ui_bg_image"),
             size: wgpu::Extent3d {
-                width,
-                height,
+                width: image.width,
+                height: image.height,
                 depth_or_array_layers: 1,
             },
-            mip_level_count: 1,
+            mip_level_count: image.mip_count(),
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
-            format: wgpu::TextureFormat::Rgba8UnormSrgb,
+            format: texture_format,
             usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
             view_formats: &[],
         });
 
-        queue.write_texture(
-            wgpu::TexelCopyTextureInfo {
-                texture: &texture,
-                mip_level: 0,
-                origin: wgpu::Origin3d::ZERO,
-                aspect: wgpu::TextureAspect::All,
-            },
-            data,
-            wgpu::TexelCopyBufferLayout {
-                offset: 0,
-                bytes_per_row: Some(width * 4),
-                rows_per_image: Some(height),
-            },
-            wgpu::Extent3d {
-                width,
-                height,
-                depth_or_array_layers: 1,
-            },
-        );
+        for level in 0..image.mip_count() {
+            let Some(mip) = image.mip_level(level) else {
+                return;
+            };
+            queue.write_texture(
+                wgpu::TexelCopyTextureInfo {
+                    texture: &texture,
+                    mip_level: level,
+                    origin: wgpu::Origin3d::ZERO,
+                    aspect: wgpu::TextureAspect::All,
+                },
+                mip.data,
+                wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(image.format.bytes_per_row(mip.width)),
+                    rows_per_image: Some(image.format.rows_per_image(mip.height)),
+                },
+                block_aligned_copy_extent(image.format, mip.width, mip.height),
+            );
+        }
 
         let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
 
@@ -427,7 +479,7 @@ impl UiGpuBuffers {
             ],
         });
 
-        // Set as the current image atlas bind group (MVP: single image)
+        // Kept for compatibility with callers that still read the legacy field.
         self.image_atlas_bg = Some(device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("ui_image_atlas_bg"),
             layout: &pipeline_res.text_bg_layout,
@@ -444,7 +496,7 @@ impl UiGpuBuffers {
         }));
 
         self.image_textures.insert(
-            path.to_string(),
+            key.to_string(),
             ImageTextureEntry {
                 texture,
                 view,
@@ -464,19 +516,11 @@ impl UiGpuBuffers {
         if self.image_textures.contains_key(key) {
             return true;
         }
-        if image.format != ImageFormat::Rgba8 || !image.is_data_complete() {
+        if !image.is_data_complete() {
             return false;
         }
 
-        self.load_image_texture(
-            device,
-            queue,
-            pipeline_res,
-            key,
-            &image.data,
-            image.width,
-            image.height,
-        );
+        self.load_image_asset_texture(device, queue, pipeline_res, key, image);
         self.image_textures.contains_key(key)
     }
 

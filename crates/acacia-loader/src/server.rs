@@ -286,8 +286,7 @@ impl AssetServer {
     /// Load an asset by key string.
     pub fn load_key<T: Asset>(&self, key: &str) -> Result<Handle<T>, AssetError> {
         let entry = self
-            .catalogs
-            .resolve_key(key)
+            .resolve_catalog_key(key)
             .ok_or_else(|| AssetError::NotFound(format!("key not found: {key}")))?;
         self.ensure_catalog_type_matches::<T>(entry)?;
         let id = entry.asset_id;
@@ -628,6 +627,15 @@ impl AssetServer {
     fn push_event_sync(&self, event: AssetEvent) {
         let mut events = self.pending_events.lock().expect("events lock poisoned");
         events.push(event);
+    }
+
+    fn resolve_catalog_key(&self, key: &str) -> Option<&crate::catalog::CatalogEntry> {
+        if let Some(entry) = self.catalogs.resolve_key(key) {
+            return Some(entry);
+        }
+
+        let fallback = project_relative_catalog_key(key)?;
+        self.catalogs.resolve_key(&fallback)
     }
 
     fn ensure_catalog_type_matches<T: Asset>(
@@ -1383,8 +1391,7 @@ impl AssetServer {
     /// `dep_starters`.
     pub fn load_by_key_untyped(&self, key: &str) -> Result<UntypedHandle, AssetError> {
         let entry = self
-            .catalogs
-            .resolve_key(key)
+            .resolve_catalog_key(key)
             .ok_or_else(|| AssetError::NotFound(format!("key not found: {key}")))?;
         let id = entry.asset_id;
 
@@ -1513,6 +1520,19 @@ impl AssetServer {
 fn normalize_asset_ids(ids: &mut Vec<AssetId>) {
     ids.sort_by_key(|id| id.to_string());
     ids.dedup();
+}
+
+fn project_relative_catalog_key(key: &str) -> Option<String> {
+    let stripped = key
+        .strip_prefix("project://assets/")
+        .or_else(|| key.strip_prefix("assets://"))
+        .or_else(|| key.strip_prefix("assets/"))?;
+    let stripped = stripped.trim_start_matches('/');
+    if stripped.is_empty() {
+        None
+    } else {
+        Some(stripped.to_string())
+    }
 }
 
 fn registered_type_names<T: Asset>() -> Vec<String> {
@@ -2389,6 +2409,88 @@ keys = ["test.txt"]
         }
 
         assert_eq!(handle.get().unwrap().content, "hello");
+    }
+
+    #[test]
+    fn load_key_accepts_project_assets_uri_for_relative_catalog_key() {
+        let id = AssetId::new();
+        let toml_str = format!(
+            r#"
+[[groups]]
+id = 1
+file = "group.bin"
+compression = "none"
+
+[[entries]]
+asset_id = "{id}"
+type_name = "TextAsset"
+content_group = 1
+offset = 0
+compressed_size = 5
+uncompressed_size = 5
+keys = ["ui/chrome/title-background.png"]
+"#,
+        );
+
+        let catalog = TomlCatalog::from_toml(&toml_str).unwrap();
+        let mut provider = MemoryProvider::new();
+        provider.insert(id, b"hello".to_vec());
+
+        let mut server = AssetServer::new();
+        server.register_loader(TextLoader);
+        server.add_catalog(catalog);
+        server.add_provider(provider);
+
+        let handle = server
+            .load_key::<TextAsset>("project://assets/ui/chrome/title-background.png")
+            .unwrap();
+
+        let start = std::time::Instant::now();
+        while handle.state() != HandleState::Loaded {
+            if start.elapsed() > std::time::Duration::from_secs(5) {
+                panic!("timed out");
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+
+        assert_eq!(handle.get().unwrap().content, "hello");
+    }
+
+    #[test]
+    fn load_by_key_untyped_accepts_project_assets_uri_for_relative_catalog_key() {
+        let id = AssetId::new();
+        let toml_str = format!(
+            r#"
+[[groups]]
+id = 1
+file = "group.bin"
+compression = "none"
+
+[[entries]]
+asset_id = "{id}"
+type_name = "TextAsset"
+content_group = 1
+offset = 0
+compressed_size = 5
+uncompressed_size = 5
+keys = ["ui/chrome/title-background.png"]
+"#,
+        );
+
+        let catalog = TomlCatalog::from_toml(&toml_str).unwrap();
+        let mut provider = MemoryProvider::new();
+        provider.insert(id, b"hello".to_vec());
+
+        let mut server = AssetServer::new();
+        server.register_loader(TextLoader);
+        server.add_catalog(catalog);
+        server.add_provider(provider);
+
+        let handle = server
+            .load_by_key_untyped("project://assets/ui/chrome/title-background.png")
+            .unwrap();
+
+        assert_eq!(handle.id(), id);
     }
 
     #[test]
