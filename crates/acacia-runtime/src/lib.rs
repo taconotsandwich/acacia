@@ -46,8 +46,8 @@ fn retain_managed_pinvoke_exports() {
     retain_generated_ffi_exports();
 
     // Supplement: FFI exports not (yet) in the API model -- audio, 2D sprite,
-    // and networking surfaces. Retain these the legacy way until they are
-    // migrated into the descriptors.
+    // particle event, and networking surfaces. Retain these manually until
+    // they are migrated into the descriptors.
     retain!(acacia_scripting::ffi::audio::acacia_audio_play);
     retain!(acacia_scripting::ffi::audio::acacia_audio_play_at);
     retain!(acacia_scripting::ffi::audio::acacia_audio_play_at_2d);
@@ -78,6 +78,8 @@ fn retain_managed_pinvoke_exports() {
     retain!(acacia_scripting::ffi::sprite_renderer::acacia_sprite_renderer2d_get_visible);
     retain!(acacia_scripting::ffi::sprite_renderer::acacia_sprite_renderer2d_set_sorting_order);
     retain!(acacia_scripting::ffi::sprite_renderer::acacia_sprite_renderer2d_get_sorting_order);
+    retain!(acacia_scripting::ffi::particle_events::acacia_particle_death_events_read);
+    retain!(acacia_scripting::ffi::particle_events::acacia_particle_collision_events_read);
     retain!(acacia_net::ffi::acacia_net_message_type_id_from_path);
     retain!(acacia_net::ffi::acacia_net_listen);
     retain!(acacia_net::ffi::acacia_net_connect);
