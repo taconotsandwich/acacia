@@ -188,6 +188,18 @@ mod tests {
     }
 
     #[test]
+    fn parses_font_family_fallback_list() {
+        let css = r#"
+            .text { font-family: "GraphicPixel", monospace; }
+        "#;
+        let sheet = parse_stylesheet(css).unwrap();
+        let dom = TestDom::single("div").with_class("text");
+        let style = StyleResolver::resolve(&dom, 0, None, &[sheet]);
+
+        assert_eq!(style.font_family, "GraphicPixel,monospace");
+    }
+
+    #[test]
     fn invalid_css_falls_back_to_initial() {
         let css = ".x { width: banana; }";
         let sheet = parse_stylesheet(css).unwrap();

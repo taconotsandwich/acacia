@@ -3,6 +3,7 @@ use std::sync::Arc;
 
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::Resource;
+use acacia_loader::{BinaryAsset, Handle};
 use acacia_ui_layout::LayoutTree;
 use acacia_ui_paint::PaintList;
 use acacia_ui_text::ShapedText;
@@ -85,6 +86,32 @@ impl UiDocumentAssets {
 }
 
 impl Default for UiDocumentAssets {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+// ---------------------------------------------------------------------------
+// UiFontAssets: packaged font files keyed by AssetId
+// ---------------------------------------------------------------------------
+
+pub struct UiFontAssets {
+    pub handles: HashMap<AssetId, Handle<BinaryAsset>>,
+    pub registered: HashMap<AssetId, bool>,
+}
+
+impl Resource for UiFontAssets {}
+
+impl UiFontAssets {
+    pub fn new() -> Self {
+        Self {
+            handles: HashMap::new(),
+            registered: HashMap::new(),
+        }
+    }
+}
+
+impl Default for UiFontAssets {
     fn default() -> Self {
         Self::new()
     }

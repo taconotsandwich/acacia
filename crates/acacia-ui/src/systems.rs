@@ -3,7 +3,7 @@ use std::collections::{HashMap, HashSet};
 use acacia_app::Time;
 use acacia_ecs::World;
 use acacia_image::Image;
-use acacia_loader::AssetServer;
+use acacia_loader::{AssetServer, BinaryAsset, CatalogEntry, HandleState};
 use acacia_sprite::{Sprite, TextureAtlas};
 use acacia_ui_layout::{computed_to_taffy, DirtyFlags, LayoutTree};
 use acacia_ui_paint::{
@@ -22,6 +22,7 @@ use crate::transition;
 use crate::canvas::UICanvas;
 use crate::canvas_state::{
     UICanvasState, UiDocumentAssets, UiDocumentStore, UiEvent, UiEventQueue, UiEventType,
+    UiFontAssets,
 };
 use crate::dom::DomTree;
 use crate::geometry_cache::{GeometryCache, NodeGeometry};
@@ -454,6 +455,89 @@ fn canvas_layout_size(
 // ---------------------------------------------------------------------------
 // Text shaping
 // ---------------------------------------------------------------------------
+
+pub fn ui_font_asset_sync_system(world: &mut World) {
+    let Some(server) = world.get_resource::<AssetServer>() else {
+        return;
+    };
+    let server_ptr: *const AssetServer = server;
+
+    let loaded_fonts = {
+        let Some(font_assets) = world.get_resource_mut::<UiFontAssets>() else {
+            return;
+        };
+        let server = unsafe { &*server_ptr };
+
+        for entry in server.iter_entries().into_iter().filter(is_font_entry) {
+            font_assets
+                .handles
+                .entry(entry.asset_id)
+                .or_insert_with(|| server.load::<BinaryAsset>(entry.asset_id));
+        }
+
+        let mut loaded = Vec::new();
+        for (id, handle) in font_assets.handles.iter() {
+            if font_assets.registered.contains_key(id) || handle.state() != HandleState::Loaded {
+                continue;
+            }
+            let Some(asset) = handle.get() else {
+                continue;
+            };
+            font_assets.registered.insert(*id, true);
+            loaded.push(asset.bytes.clone());
+        }
+        loaded
+    };
+
+    if loaded_fonts.is_empty() {
+        return;
+    }
+
+    let Some(font_system) = world.get_resource_mut::<FontSystem>() else {
+        return;
+    };
+
+    let mut changed = false;
+    for bytes in loaded_fonts {
+        changed |= font_system.register_font_data(bytes);
+    }
+    if !changed {
+        return;
+    }
+
+    let Some(store) = world.get_resource_mut::<UiDocumentStore>() else {
+        return;
+    };
+    mark_all_text_dirty(store);
+}
+
+fn is_font_entry(entry: &CatalogEntry) -> bool {
+    entry.type_name == "BinaryAsset"
+        && entry
+            .keys
+            .iter()
+            .any(|key| matches!(asset_extension(key), Some("ttf" | "otf")))
+}
+
+fn asset_extension(key: &str) -> Option<&str> {
+    key.split_once('#')
+        .map_or(key, |(path, _)| path)
+        .rsplit_once('.')
+        .map(|(_, extension)| extension)
+}
+
+fn mark_all_text_dirty(store: &mut UiDocumentStore) {
+    for (_entity, state) in store.iter_mut() {
+        state.shaped_text.clear();
+        state.geometry_cache.clear();
+        for node in &mut state.dom.nodes {
+            if node.text_content.is_some() {
+                node.dirty.insert(DirtyFlags::PAINT_DIRTY);
+                node.dirty.insert(DirtyFlags::LAYOUT_DIRTY);
+            }
+        }
+    }
+}
 
 pub fn ui_text_shaping_system(world: &mut World) {
     let (vp_w, vp_h) = viewport_size(world);

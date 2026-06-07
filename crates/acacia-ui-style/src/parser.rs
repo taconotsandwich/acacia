@@ -519,11 +519,33 @@ fn hsl_to_rgb(h: f32, s: f32, l: f32) -> (f32, f32, f32) {
 }
 
 fn parse_font_family<'i, 't>(input: &mut Parser<'i, 't>) -> Result<String, ()> {
+    let mut families = Vec::new();
+
+    loop {
+        families.push(parse_single_font_family(input)?);
+        if input.try_parse(|i| i.expect_comma()).is_err() {
+            break;
+        }
+    }
+
+    if families.is_empty() {
+        Err(())
+    } else {
+        Ok(families.join(","))
+    }
+}
+
+fn parse_single_font_family<'i, 't>(input: &mut Parser<'i, 't>) -> Result<String, ()> {
     if let Ok(s) = input.try_parse(|i| i.expect_string_cloned()) {
         return Ok(s.as_ref().to_owned());
     }
-    let ident = input.expect_ident().map_err(|_| ())?;
-    Ok(ident.as_ref().to_owned())
+
+    let first = input.expect_ident_cloned().map_err(|_| ())?;
+    let mut parts = vec![first.as_ref().to_owned()];
+    while let Ok(ident) = input.try_parse(|i| i.expect_ident_cloned()) {
+        parts.push(ident.as_ref().to_owned());
+    }
+    Ok(parts.join(" "))
 }
 
 fn parse_font_weight<'i, 't>(input: &mut Parser<'i, 't>) -> Result<u16, ()> {

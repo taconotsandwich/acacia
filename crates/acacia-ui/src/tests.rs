@@ -8,7 +8,7 @@ use acacia_ui_text::{FontSystem, GlyphAtlas};
 use uuid::Uuid;
 
 use crate::canvas::{RenderMode, UICanvas};
-use crate::canvas_state::UiDocumentStore;
+use crate::canvas_state::{UiDocumentStore, UiFontAssets};
 use crate::document::UIDocument;
 use crate::document_loader::UIDocumentLoader;
 use crate::html_parser::parse_html;
@@ -126,6 +126,10 @@ fn plugin_registers_resources() {
     assert!(
         app.world.get_resource::<GlyphAtlas>().is_some(),
         "GlyphAtlas should be registered"
+    );
+    assert!(
+        app.world.get_resource::<UiFontAssets>().is_some(),
+        "UiFontAssets should be registered"
     );
     assert!(
         app.world.get_resource::<UiGpuBuffers>().is_some(),

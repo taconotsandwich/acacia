@@ -23,7 +23,8 @@ impl TextShaper {
         max_width: f32,
     ) -> ShapedText {
         let mut attrs = Attrs::new();
-        if let Some(name) = family {
+        let resolved_family = family.and_then(|name| font_system.resolve_family_name(name));
+        if let Some(name) = resolved_family.as_deref() {
             attrs = attrs.family(Family::Name(name));
         }
         if let Some(w) = weight {
