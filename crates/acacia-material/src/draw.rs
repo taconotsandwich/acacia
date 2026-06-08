@@ -515,6 +515,11 @@ fn upload_image_texture(
 
     for level in 0..image.mip_count() {
         let mip = image.mip_level(level)?;
+        // Block-compressed mips smaller than a block (e.g. the 2x2 and 1x1
+        // levels of a 32x32 BC7 chain) are stored as one full block; the copy
+        // extent must be block-aligned or wgpu rejects it ("copy width is not a
+        // multiple of block width"). For uncompressed formats this is a no-op.
+        let (copy_width, copy_height) = image.format.physical_extent(mip.width, mip.height);
         if textures
             .write_mip(
                 gpu,
@@ -527,8 +532,8 @@ fn upload_image_texture(
                     rows_per_image: Some(image.format.rows_per_image(mip.height)),
                 },
                 wgpu::Extent3d {
-                    width: mip.width,
-                    height: mip.height,
+                    width: copy_width,
+                    height: copy_height,
                     depth_or_array_layers: 1,
                 },
             )
