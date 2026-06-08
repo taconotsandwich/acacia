@@ -192,7 +192,7 @@ fn safe_normalize(value: Vec3, fallback: Vec3) -> Vec3 {
 }
 
 fn billboard_basis(camera_transform: &GlobalTransform3D, center: Vec3) -> (Vec3, Vec3, Vec3) {
-    let camera_forward = camera_transform.rotation * Vec3::NEG_Z;
+    let camera_forward = camera_transform.rotation * Vec3::Z;
     let normal = safe_normalize(
         camera_transform.position - center,
         safe_normalize(-camera_forward, Vec3::Z),

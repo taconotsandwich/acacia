@@ -620,7 +620,9 @@ fn gpu_app_scene_renders_mesh_material_through_render_pipeline_system() {
     app.world.add_component(
         camera_entity,
         GlobalTransform3D {
-            position: Vec3::new(0.0, 0.0, 3.0),
+            // Node forward is local +Z, so place the camera at -z and let it
+            // look toward +Z at the mesh sitting on the origin.
+            position: Vec3::new(0.0, 0.0, -3.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
         },

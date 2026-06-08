@@ -1163,7 +1163,10 @@ mod tests {
             camera_entity,
             GlobalTransform3D {
                 position: glam::Vec3::new(32.0, 64.0, 32.0),
-                rotation: glam::Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2),
+                // The camera looks along +Z; post-multiply by a 180-deg-about-up
+                // rotation to reproduce the old -Z-facing top-down view.
+                rotation: glam::Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2)
+                    * glam::Quat::from_rotation_y(std::f32::consts::PI),
                 scale: glam::Vec3::ONE,
             },
         );

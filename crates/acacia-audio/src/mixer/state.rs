@@ -1238,9 +1238,12 @@ mod tests {
         );
         let (left, right) = stereo_energy(&output);
 
+        // The default listener faces +Z with up +Y, so its right axis
+        // (forward x up) is -X; a +X-positioned voice is therefore to the
+        // listener's left and must bias the left output.
         assert!(
-            right > left,
-            "right-positioned voice should bias right output"
+            left > right,
+            "a +X-positioned voice should bias left output for a +Z-facing listener"
         );
     }
 

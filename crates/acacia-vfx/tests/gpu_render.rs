@@ -344,17 +344,18 @@ fn test_camera() -> Camera3D {
 
 /// Build a `GlobalTransform` for a camera positioned at `eye` looking at the
 /// origin with up +Y. The engine's `Camera3D::view_matrix` derives the view from
-/// the transform's *world* rotation as `forward = rotation * -Z`, so the camera
-/// world rotation is the inverse of glam's world-to-view `look_at` rotation.
+/// the transform's *world* rotation as `forward = rotation * +Z`.
 fn camera_looking_at_origin(eye: Vec3) -> GlobalTransform3D {
     let forward = (Vec3::ZERO - eye).normalize();
-    // glam's look_at_rh yields the world->view rotation; the camera's world
-    // orientation is its conjugate.
-    let world_rot = Quat::look_at_rh(eye, Vec3::ZERO, Vec3::Y).conjugate();
+    // glam's look_at_rh yields the world->view rotation (a -Z-forward view);
+    // conjugate it, then rotate 180 deg about up so the camera's local +Z (its
+    // forward in the engine convention) faces the origin while up stays +Y.
+    let world_rot = Quat::look_at_rh(eye, Vec3::ZERO, Vec3::Y).conjugate()
+        * Quat::from_rotation_y(std::f32::consts::PI);
 
     // Sanity: the world rotation must actually face the origin (catches a
     // handedness mistake immediately, with a clear message).
-    let facing = world_rot * Vec3::NEG_Z;
+    let facing = world_rot * Vec3::Z;
     assert!(
         facing.dot(forward) > 0.999,
         "camera world rotation must look at the origin: facing {facing:?}, want {forward:?}"

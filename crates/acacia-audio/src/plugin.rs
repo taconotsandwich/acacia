@@ -284,7 +284,7 @@ fn audio_listener_sync(
     let Some(state) = state else { return };
 
     if let Some((_listener, transform)) = listeners_3d.iter().next() {
-        let forward = transform.rotation * glam::Vec3::NEG_Z;
+        let forward = transform.rotation * glam::Vec3::Z;
         let up = transform.rotation * glam::Vec3::Y;
 
         send_listener_state(&mut listener_state, &state, transform.position, forward, up);

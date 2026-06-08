@@ -481,7 +481,15 @@ fn gpu_ui_world_space_rect_uses_canvas_transform() {
             ..Default::default()
         },
     );
-    world.add_component(camera_entity, GlobalTransform3D::identity());
+    // The camera looks along +Z; rotate 180 deg about up to reproduce the old
+    // -Z-facing view so the world-space canvas (at -Z) projects to the same pixels.
+    world.add_component(
+        camera_entity,
+        GlobalTransform3D {
+            rotation: glam::Quat::from_rotation_y(std::f32::consts::PI),
+            ..GlobalTransform3D::identity()
+        },
+    );
     world.add_component(
         canvas_entity,
         GlobalTransform3D {

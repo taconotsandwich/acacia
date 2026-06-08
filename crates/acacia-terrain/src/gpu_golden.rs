@@ -560,7 +560,11 @@ fn setup_world(gpu: GpuDevice, opts: SetupOpts) -> (World, acacia_core::Entity) 
         camera_entity,
         GlobalTransform3D {
             position: Vec3::new(centre, opts.tile_world_size, centre),
-            rotation: glam::Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2),
+            // The camera looks along +Z; post-multiply by a 180-deg-about-up
+            // rotation to reproduce the old -Z-facing top-down view, keeping the
+            // golden snapshots valid under the +Z node-forward convention.
+            rotation: glam::Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2)
+                * glam::Quat::from_rotation_y(std::f32::consts::PI),
             scale: Vec3::ONE,
         },
     );
