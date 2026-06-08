@@ -161,6 +161,7 @@ struct AcaciaApp {
     surface: Option<Surface<'static>>,
     input_queue: Arc<Mutex<Vec<RawInputEvent>>>,
     frame_start: Instant,
+    capture: Option<crate::capture::FrameCapture>,
 }
 
 impl AcaciaApp {
@@ -171,6 +172,7 @@ impl AcaciaApp {
             surface: None,
             input_queue,
             frame_start: Instant::now(),
+            capture: crate::capture::FrameCapture::from_env(),
         }
     }
 
@@ -374,7 +376,21 @@ impl ApplicationHandler for AcaciaApp {
 
         if let Some(gpu) = self.app.world.get_resource::<GpuDevice>() {
             let size = window.inner_size();
-            match Surface::new(gpu, window.clone(), size.width.max(1), size.height.max(1)) {
+            // Frame capture copies the presented texture back to the CPU, which
+            // requires COPY_SRC usage on the surface. Request it only in capture
+            // mode so the normal present path keeps its present-only usage.
+            let extra_usage = if self.capture.is_some() {
+                wgpu::TextureUsages::COPY_SRC
+            } else {
+                wgpu::TextureUsages::empty()
+            };
+            match Surface::new_with_usage(
+                gpu,
+                window.clone(),
+                size.width.max(1),
+                size.height.max(1),
+                extra_usage,
+            ) {
                 Ok(surface) => self.surface = Some(surface),
                 Err(e) => eprintln!("failed to create surface: {e}"),
             }
@@ -544,7 +560,21 @@ impl ApplicationHandler for AcaciaApp {
                         let _ = textures.remove_imported(texture_handle);
                     }
                     self.app.world.remove_resource::<FrameTarget>();
+
+                    // Capture the freshly rendered frame before presenting it.
+                    let exit_after_capture = match (
+                        self.capture.as_mut(),
+                        self.app.world.get_resource::<GpuDevice>(),
+                    ) {
+                        (Some(capture), Some(gpu)) => capture.on_frame(gpu, &frame.texture),
+                        _ => false,
+                    };
+
                     frame.present();
+
+                    if exit_after_capture {
+                        event_loop.exit();
+                    }
                 }
 
                 let target_frame_rate = self.target_frame_rate();

@@ -1195,7 +1195,9 @@ dependencies = [
  "acacia-input",
  "acacia-render",
  "acacia-window",
+ "png",
  "thiserror 2.0.18",
+ "wgpu",
  "winit",
 ]
 

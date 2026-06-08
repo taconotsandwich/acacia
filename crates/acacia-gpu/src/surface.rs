@@ -18,8 +18,22 @@ impl<'window> Surface<'window> {
         width: u32,
         height: u32,
     ) -> Result<Self, GpuError> {
+        Self::new_with_usage(gpu, target, width, height, wgpu::TextureUsages::empty())
+    }
+
+    /// Like [`Surface::new`] but ORs `extra_usage` into the surface texture
+    /// usage. Used to request `COPY_SRC` so a presented frame can be copied
+    /// back to the CPU for headless capture; pass `TextureUsages::empty()` for
+    /// the normal present-only path.
+    pub fn new_with_usage(
+        gpu: &GpuDevice,
+        target: impl Into<wgpu::SurfaceTarget<'window>>,
+        width: u32,
+        height: u32,
+        extra_usage: wgpu::TextureUsages,
+    ) -> Result<Self, GpuError> {
         let raw = gpu.instance().create_surface(target)?;
-        Self::from_raw(gpu, raw, width, height)
+        Self::from_raw(gpu, raw, width, height, extra_usage)
     }
 
     /// Creates a surface from raw platform handles.
@@ -35,7 +49,7 @@ impl<'window> Surface<'window> {
         height: u32,
     ) -> Result<Self, GpuError> {
         let raw = gpu.instance().create_surface_unsafe(target)?;
-        Self::from_raw(gpu, raw, width, height)
+        Self::from_raw(gpu, raw, width, height, wgpu::TextureUsages::empty())
     }
 
     /// Wrap an externally-created `wgpu::Surface` that was already produced
@@ -48,7 +62,7 @@ impl<'window> Surface<'window> {
         width: u32,
         height: u32,
     ) -> Result<Self, GpuError> {
-        Self::from_raw(gpu, raw, width, height)
+        Self::from_raw(gpu, raw, width, height, wgpu::TextureUsages::empty())
     }
 
     fn from_raw(
@@ -56,6 +70,7 @@ impl<'window> Surface<'window> {
         raw: wgpu::Surface<'window>,
         width: u32,
         height: u32,
+        extra_usage: wgpu::TextureUsages,
     ) -> Result<Self, GpuError> {
         let caps = raw.get_capabilities(gpu.adapter());
         let format = caps
@@ -74,7 +89,7 @@ impl<'window> Surface<'window> {
         let present_mode = wgpu::PresentMode::AutoVsync;
 
         let config = wgpu::SurfaceConfiguration {
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | extra_usage,
             format,
             width,
             height,
