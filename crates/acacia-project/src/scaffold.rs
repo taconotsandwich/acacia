@@ -639,7 +639,30 @@ fn xml_escape(s: &str) -> String {
         .replace('"', "&quot;")
 }
 
-fn asset_registry_toml(entries: &[(&str, uuid::Uuid)]) -> String {
+/// Extract the `type = "..."` header value from a `.acaciadata` file body.
+/// Every `.acaciadata` declares its type on its first non-empty line.
+fn acaciadata_type(body: &str) -> Option<&str> {
+    let first = body.lines().map(str::trim).find(|l| !l.is_empty())?;
+    let value = first
+        .strip_prefix("type")?
+        .trim_start()
+        .strip_prefix('=')?
+        .trim();
+    value.strip_prefix('"')?.strip_suffix('"')
+}
+
+/// Build the `assets.registry` TOML for the given `(path, id)` entries.
+///
+/// `.acaciadata` assets must carry an explicit `type_name`: their extension is
+/// ambiguous (unlike `.png`/`.glb`, whose type the build derives from the
+/// extension), so the content-group packer rejects `.acaciadata` entries that
+/// lack one. The value is read back from each asset's own `type` header so the
+/// registry stays in sync with the files — callers must therefore write the
+/// `.acaciadata` files before calling this.
+fn asset_registry_toml(
+    project_dir: &Path,
+    entries: &[(&str, uuid::Uuid)],
+) -> std::io::Result<String> {
     let mut content = String::new();
     for (path, id) in entries {
         content.push_str("[[assets]]\n");
@@ -648,9 +671,18 @@ fn asset_registry_toml(entries: &[(&str, uuid::Uuid)]) -> String {
         content.push_str("\"\n");
         content.push_str("path = \"");
         content.push_str(path);
-        content.push_str("\"\n\n");
+        content.push_str("\"\n");
+        if path.ends_with(".acaciadata") {
+            let body = std::fs::read_to_string(project_dir.join(path))?;
+            if let Some(type_name) = acaciadata_type(&body) {
+                content.push_str("type_name = \"");
+                content.push_str(type_name);
+                content.push_str("\"\n");
+            }
+        }
+        content.push('\n');
     }
-    content
+    Ok(content)
 }
 
 /// Create a new Acacia project at `project_dir` with the given `name`.
@@ -802,10 +834,6 @@ pub fn create_project(
             deferred_composite_feature_id,
         ),
     ];
-    std::fs::write(
-        project_dir.join("assets.registry"),
-        asset_registry_toml(&render_assets),
-    )?;
     std::fs::write(project_dir.join(".gitattributes"), DEFAULT_GITATTRIBUTES)?;
     std::fs::write(project_dir.join(".gitconfig"), DEFAULT_GITCONFIG)?;
     std::fs::write(project_dir.join(".gitignore"), DEFAULT_GITIGNORE)?;
@@ -963,6 +991,15 @@ pub fn create_project(
         SAMPLE_COMPOSITE_DEFERRED_FEATURE,
     )?;
 
+    // Write the registry only after the .acaciadata files exist: the build's
+    // content-group packer requires every .acaciadata entry to carry an
+    // explicit type_name (the extension alone is ambiguous), which we read back
+    // from each asset's own `type` header.
+    std::fs::write(
+        project_dir.join("assets.registry"),
+        asset_registry_toml(project_dir, &render_assets)?,
+    )?;
+
     let namespace = to_pascal_case(name);
     // C# scaffolding is opt-in via template. `Template::Game2D` skips it so a
     // freshly scaffolded 2D project builds without needing the dotnet engine
@@ -1069,6 +1106,41 @@ pub fn create_project(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn scaffolded_registry_declares_acaciadata_type_names() {
+        let dir = tempfile::tempdir().unwrap();
+        let project = dir.path().join("typed-registry");
+
+        create_project(&project, "typed-registry", ScaffoldOptions::default()).unwrap();
+
+        let registry = std::fs::read_to_string(project.join("assets.registry")).unwrap();
+        // Every registered .acaciadata asset must declare a type_name matching
+        // its own `type` header, or `acacia build` rejects it while packing
+        // content groups.
+        let mut checked = 0;
+        for entry in registry.split("[[assets]]").skip(1) {
+            let path_line = entry
+                .lines()
+                .find(|l| l.trim_start().starts_with("path = "))
+                .unwrap();
+            let path = path_line.split('"').nth(1).unwrap();
+            if !path.ends_with(".acaciadata") {
+                continue;
+            }
+            let body = std::fs::read_to_string(project.join(path)).unwrap();
+            let expected = acaciadata_type(&body).unwrap();
+            assert!(
+                entry.contains(&format!("type_name = \"{expected}\"")),
+                "registry entry for {path} missing type_name=\"{expected}\":\n{entry}"
+            );
+            checked += 1;
+        }
+        assert!(
+            checked > 0,
+            "expected at least one .acaciadata registry entry"
+        );
+    }
 
     #[test]
     fn creates_project_structure() {
