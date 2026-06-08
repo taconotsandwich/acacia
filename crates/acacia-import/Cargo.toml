@@ -25,7 +25,7 @@ quick-xml = "0.39"
 flate2 = "1"
 base64 = "0.22"
 asefile = "0.3"
-ctt = { version = "0.4.0", default-features = false, features = ["encoder-bc7enc", "encoder-etcpak", "encoder-astcenc", "ispc-prebuilt"] }
+ctt = { version = "0.4.0", default-features = false, features = ["encoder-intel", "encoder-etcpak", "encoder-astcenc", "ispc-prebuilt"] }
 crunch = "0.5"
 earcutr = "0.5"
 glam.workspace = true
