@@ -184,8 +184,26 @@ public static class PersistenceCodec
 
     public static int DecodeInt32(FieldPayload field)
     {
-        EnsureFieldType(field, PersistenceFieldType.Int32, "Int32");
-        return BitConverter.ToInt32(ReadFixed(field.Payload, 4, "Int32"));
+        // The on-disk form is TOML, which has a single 64-bit integer type, so a value originally
+        // written as Int32 round-trips back tagged Int64 (the storage canonicalization performed by
+        // the native toml bridge). Accept the widened storage kind and narrow it, rejecting only a
+        // value that does not fit -- narrowing an i32-origin value is lossless.
+        EnsureDefinedFieldType(field.Type);
+        if (field.Payload is null)
+            throw new InvalidDataException("Field payload must not be null.");
+        switch (field.Type)
+        {
+            case PersistenceFieldType.Int32:
+                return BitConverter.ToInt32(ReadFixed(field.Payload, 4, "Int32"));
+            case PersistenceFieldType.Int64:
+                long wide = BitConverter.ToInt64(ReadFixed(field.Payload, 8, "Int64"));
+                if (wide < int.MinValue || wide > int.MaxValue)
+                    throw new InvalidDataException($"Int32 field value {wide} is out of range.");
+                return (int)wide;
+            default:
+                throw new InvalidDataException(
+                    $"Field encoded as {field.Type} cannot be decoded as 'Int32'.");
+        }
     }
 
     public static long DecodeInt64(FieldPayload field)
@@ -196,8 +214,22 @@ public static class PersistenceCodec
 
     public static float DecodeFloat32(FieldPayload field)
     {
-        EnsureFieldType(field, PersistenceFieldType.Float32, "Float32");
-        return BitConverter.ToSingle(ReadFixed(field.Payload, 4, "Float32"));
+        // TOML stores all floats as 64-bit, so a value originally written as Float32 round-trips
+        // back tagged Float64 (storage canonicalization). Accept the widened kind and narrow it --
+        // an f32-origin value widened to f64 narrows back exactly.
+        EnsureDefinedFieldType(field.Type);
+        if (field.Payload is null)
+            throw new InvalidDataException("Field payload must not be null.");
+        switch (field.Type)
+        {
+            case PersistenceFieldType.Float32:
+                return BitConverter.ToSingle(ReadFixed(field.Payload, 4, "Float32"));
+            case PersistenceFieldType.Float64:
+                return (float)BitConverter.ToDouble(ReadFixed(field.Payload, 8, "Float64"));
+            default:
+                throw new InvalidDataException(
+                    $"Field encoded as {field.Type} cannot be decoded as 'Float32'.");
+        }
     }
 
     public static double DecodeFloat64(FieldPayload field)
@@ -214,7 +246,14 @@ public static class PersistenceCodec
 
     public static string DecodeEnum(FieldPayload field)
     {
-        EnsureFieldType(field, PersistenceFieldType.Enum, "enum");
+        // Enums are stored as their name string; TOML has no distinct enum type, so the value
+        // round-trips back tagged String (storage canonicalization). Accept either kind.
+        EnsureDefinedFieldType(field.Type);
+        if (field.Type is not (PersistenceFieldType.Enum or PersistenceFieldType.String))
+            throw new InvalidDataException(
+                $"Field encoded as {field.Type} cannot be decoded as 'enum'.");
+        if (field.Payload is null)
+            throw new InvalidDataException("Field payload must not be null.");
         string value = RuntimeReferenceGuards.StrictUtf8.GetString(field.Payload);
         RuntimeReferenceGuards.RequireName(value, "enum");
         return value;

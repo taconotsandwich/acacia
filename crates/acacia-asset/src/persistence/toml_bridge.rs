@@ -256,6 +256,30 @@ mod tests {
     }
 
     #[test]
+    fn narrow_integer_canonicalizes_to_int64_on_readback() {
+        // A managed-format buffer carrying one Int32 field (type tag 1, 4-byte payload).
+        let mut managed = Vec::new();
+        write_u32(&mut managed, 1);
+        let name = b"seed";
+        write_u16(&mut managed, name.len() as u16);
+        managed.extend_from_slice(name);
+        managed.push(FieldType::Int32 as u8);
+        write_u32(&mut managed, 4);
+        managed.extend_from_slice(&1337i32.to_le_bytes());
+
+        // Decoding yields a plain TOML integer (TOML has no Int32), and re-encoding for the
+        // read-back path tags it Int64 -- the storage canonicalization the managed decoder must
+        // tolerate (it narrows Int64 back to Int32). See PersistenceCodec.DecodeInt32.
+        let table = decode_fields(&managed).unwrap();
+        assert_eq!(table.get("seed"), Some(&toml::Value::Integer(1337)));
+
+        let reencoded = encode_fields(&table).unwrap();
+        let name_len = u16::from_le_bytes([reencoded[4], reencoded[5]]) as usize;
+        let type_tag = reencoded[6 + name_len];
+        assert_eq!(type_tag, FieldType::Int64 as u8);
+    }
+
+    #[test]
     fn field_buffer_rejects_trailing_bytes() {
         let mut encoded = encode_fields(&toml::value::Table::new()).unwrap();
         encoded.push(1);
