@@ -398,10 +398,28 @@ pub unsafe extern "C" fn acacia_data_reload(
 /// Strip the `type = "..."` line from a TOML string, leaving the rest for
 /// direct parsing as an InputConfig.
 fn strip_type_line(toml: &str) -> String {
+    // Remove only the root-level `type = "..."` envelope line (the asset type the catalog
+    // dispatches on). A TOML table header ends the root section: per-table `type = "..."`
+    // fields below it -- e.g. an input action's `type = "Vector2"` -- are real config data
+    // and must be preserved for the downstream parser.
+    let mut in_tables = false;
+    let mut stripped = false;
     toml.lines()
         .filter(|line| {
             let t = line.trim();
-            !(t.starts_with("type") && t.contains('=') && t.contains('"'))
+            if t.starts_with('[') {
+                in_tables = true;
+            }
+            if !in_tables
+                && !stripped
+                && t.starts_with("type")
+                && t.contains('=')
+                && t.contains('"')
+            {
+                stripped = true;
+                return false;
+            }
+            true
         })
         .collect::<Vec<_>>()
         .join("\n")
@@ -622,6 +640,23 @@ mod tests {
         let stripped = strip_type_line(toml);
         assert!(stripped.contains("foo = 1"));
         assert!(stripped.contains("bar = 2"));
+    }
+
+    #[test]
+    fn strip_type_line_preserves_nested_type_fields() {
+        // The root `type` envelope is removed, but per-table `type = "..."` fields (e.g. an
+        // input action's value type) live inside tables and must survive -- otherwise the
+        // downstream InputConfig parse fails on a missing required `type` field.
+        let toml = "type = \"InputActionMapAsset\"\n\
+                    [maps.Gameplay.actions.Move]\n\
+                    type = \"Vector2\"\n\
+                    [[maps.Gameplay.actions.Move.bindings]]\n\
+                    composite = \"Wasd\"\n";
+        let stripped = strip_type_line(toml);
+        assert!(!stripped.contains("InputActionMapAsset"));
+        assert!(stripped.contains("type = \"Vector2\""));
+        assert!(stripped.contains("[maps.Gameplay.actions.Move]"));
+        assert!(stripped.contains("composite = \"Wasd\""));
     }
 
     // ---------------------------------------------------------------
