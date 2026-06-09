@@ -506,7 +506,16 @@ pub fn pre_cache_acaciadata(world: &mut acacia_ecs::World, label: Option<&str>) 
         if status == StatusCode::Ok {
             count += 1;
         } else {
-            tracing::debug!("pre_cache_acaciadata: load failed for {id}: {status:?}");
+            // Surface the detail the load path recorded (e.g. "input config parse failed:
+            // ..."), which the bare status code otherwise hides.
+            let detail = acacia_scripting_core::error_buffer::peek_last_error();
+            if detail.is_empty() {
+                tracing::debug!("pre_cache_acaciadata: load failed for {id}: {status:?}");
+            } else {
+                tracing::debug!(
+                    "pre_cache_acaciadata: load failed for {id}: {status:?} ({detail})"
+                );
+            }
         }
     }
 

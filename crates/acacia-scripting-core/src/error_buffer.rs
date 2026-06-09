@@ -14,6 +14,14 @@ pub fn set_last_error(msg: &str) {
     });
 }
 
+/// Read the current thread-local error message as a clone, leaving the buffer intact.
+/// Returns an empty string if none has been set. For in-process Rust callers that want to
+/// log the detail a failed FFI call recorded with [`set_last_error`] (the FFI string
+/// accessor [`acacia_get_last_error`] is awkward to call from within the runtime).
+pub fn peek_last_error() -> String {
+    LAST_ERROR.with(|e| e.borrow().clone())
+}
+
 /// Copy the last error message into the caller-provided buffer as UTF-8 with a
 /// null terminator.
 ///
@@ -108,5 +116,20 @@ mod tests {
         set_last_error("first");
         set_last_error("second");
         assert_eq!(read_error(), "second");
+    }
+
+    #[test]
+    fn peek_returns_message_without_clearing() {
+        set_last_error("detail");
+        assert_eq!(peek_last_error(), "detail");
+        // Peeking does not clear, so a subsequent read still sees it.
+        assert_eq!(peek_last_error(), "detail");
+        assert_eq!(read_error(), "detail");
+    }
+
+    #[test]
+    fn peek_empty_returns_empty_string() {
+        acacia_clear_error();
+        assert_eq!(peek_last_error(), "");
     }
 }
