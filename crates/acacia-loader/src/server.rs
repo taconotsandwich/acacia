@@ -634,7 +634,7 @@ impl AssetServer {
             return Some(entry);
         }
 
-        let fallback = project_relative_catalog_key(key)?;
+        let fallback = crate::catalog::project_relative_catalog_key(key)?;
         self.catalogs.resolve_key(&fallback)
     }
 
@@ -1520,19 +1520,6 @@ impl AssetServer {
 fn normalize_asset_ids(ids: &mut Vec<AssetId>) {
     ids.sort_by_key(|id| id.to_string());
     ids.dedup();
-}
-
-fn project_relative_catalog_key(key: &str) -> Option<String> {
-    let stripped = key
-        .strip_prefix("project://assets/")
-        .or_else(|| key.strip_prefix("assets://"))
-        .or_else(|| key.strip_prefix("assets/"))?;
-    let stripped = stripped.trim_start_matches('/');
-    if stripped.is_empty() {
-        None
-    } else {
-        Some(stripped.to_string())
-    }
 }
 
 fn registered_type_names<T: Asset>() -> Vec<String> {
@@ -2454,6 +2441,65 @@ keys = ["ui/chrome/title-background.png"]
         }
 
         assert_eq!(handle.get().unwrap().content, "hello");
+    }
+
+    #[test]
+    fn load_key_resolves_all_forms_for_assets_prefixed_catalog_key() {
+        // The catalog entry's stored key carries the canonical `assets/` prefix
+        // (exactly what the registry writes). All three query forms must
+        // resolve to it: verbatim, the canonical `project://assets/...` URI, and
+        // the bare project-relative form.
+        for query in [
+            "assets/ui/crosshair.png",
+            "project://assets/ui/crosshair.png",
+            "ui/crosshair.png",
+        ] {
+            let id = AssetId::new();
+            let toml_str = format!(
+                r#"
+[[groups]]
+id = 1
+file = "group.bin"
+compression = "none"
+
+[[entries]]
+asset_id = "{id}"
+type_name = "TextAsset"
+content_group = 1
+offset = 0
+compressed_size = 5
+uncompressed_size = 5
+keys = ["assets/ui/crosshair.png"]
+"#,
+            );
+
+            let catalog = TomlCatalog::from_toml(&toml_str).unwrap();
+            let mut provider = MemoryProvider::new();
+            provider.insert(id, b"hello".to_vec());
+
+            let mut server = AssetServer::new();
+            server.register_loader(TextLoader);
+            server.add_catalog(catalog);
+            server.add_provider(provider);
+
+            let handle = server
+                .load_key::<TextAsset>(query)
+                .unwrap_or_else(|err| panic!("query {query:?} failed to resolve: {err:?}"));
+
+            let start = std::time::Instant::now();
+            while handle.state() != HandleState::Loaded {
+                if start.elapsed() > std::time::Duration::from_secs(5) {
+                    panic!("query {query:?} timed out");
+                }
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+
+            assert_eq!(
+                handle.get().unwrap().content,
+                "hello",
+                "query {query:?} resolved to the wrong entry"
+            );
+        }
     }
 
     #[test]

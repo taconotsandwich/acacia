@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use acacia_core::AssetId;
 use uuid::Uuid;
 
-use crate::catalog::{Catalog, CatalogEntry, Compression, GroupDescriptor, GroupId};
+use crate::catalog::{build_by_key, Catalog, CatalogEntry, Compression, GroupDescriptor, GroupId};
 use crate::error::AssetError;
 
 // ---------------------------------------------------------------------------
@@ -276,7 +276,6 @@ impl BinaryCatalog {
 
         // Build lookup maps.
         let mut by_id: HashMap<AssetId, usize> = HashMap::new();
-        let mut by_key: HashMap<String, usize> = HashMap::new();
         let mut by_label: HashMap<String, Vec<usize>> = HashMap::new();
 
         for (i, entry) in entries.iter().enumerate() {
@@ -286,17 +285,16 @@ impl BinaryCatalog {
                     entry.asset_id
                 )));
             }
-            for key in &entry.keys {
-                if let Some(previous) = by_key.insert(key.clone(), i) {
-                    return Err(AssetError::Deserialize(format!(
-                        "binary catalog: duplicate key {key:?} at entries {previous} and {i}"
-                    )));
-                }
-            }
             for label in &entry.labels {
                 by_label.entry(label.clone()).or_default().push(i);
             }
         }
+
+        let by_key = build_by_key(&entries, |key, previous, i| {
+            AssetError::Deserialize(format!(
+                "binary catalog: duplicate key {key:?} at entries {previous} and {i}"
+            ))
+        })?;
 
         let mut by_group: HashMap<GroupId, usize> = HashMap::new();
         for (i, group) in groups.iter().enumerate() {
