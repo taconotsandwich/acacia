@@ -558,6 +558,8 @@ fn rgba_row(prefix: &str, fields: &[&InspectorField]) -> Option<InspectorRow> {
         collapsed: false,
         is_removable: false,
         enabled: true,
+        // A merged packed-RGBA row is never an array element.
+        array_index: -1,
     })
 }
 
@@ -880,6 +882,9 @@ fn inspector_row(field: &InspectorField, options: &InspectorOptions) -> Inspecto
         collapsed: false,
         is_removable: false,
         enabled: true,
+        // Forwarded so the "array-header" row and each expanded element row render
+        // their add / move / remove structure-op buttons keyed off this index.
+        array_index: field.array_index,
     }
 }
 
@@ -923,6 +928,8 @@ fn section_header_row(section: &InspectorSection) -> InspectorRow {
         collapsed: section.collapsed,
         is_removable: section.is_removable,
         enabled: section.enabled,
+        // Section headers are not array elements.
+        array_index: -1,
     }
 }
 
@@ -1630,6 +1637,44 @@ mod tests {
     }
 
     #[test]
+    fn plain_field_row_is_not_an_array_element() {
+        // Non-array rows carry the sentinel -1 so the shell renders no structure
+        // buttons; the rgba/section-header rows must too.
+        let row = inspector_row(&ref_field("text", "1"), &options(&[], &[]));
+        assert_eq!(row.array_index, -1);
+    }
+
+    #[test]
+    fn array_element_row_passes_index_through() {
+        // An expanded element row carries its 0-based index so the shell can wire
+        // the move/remove buttons to the right slot.
+        let mut field = ref_field("vec3", "1, 2, 3");
+        field.name = "[2]".to_string();
+        field.field_key = "waypoints[2]".to_string();
+        field.array_index = 2;
+        let row = inspector_row(&field, &options(&[], &[]));
+        assert_eq!(row.array_index, 2);
+        assert_eq!(row.field_key.as_str(), "waypoints[2]");
+        assert_eq!(row.editor_kind.as_str(), "vec3");
+    }
+
+    #[test]
+    fn array_header_row_reaches_the_ui_unfiltered() {
+        // The "array-header" kind is unknown to the sink's per-kind rewrites; it
+        // must pass through verbatim (with -1 index and the count as value) so the
+        // shell's array-header branch can render it.
+        let mut field = ref_field("array-header", "3");
+        field.name = "Waypoints".to_string();
+        field.field_key = "waypoints".to_string();
+        let row = inspector_row(&field, &options(&[], &[]));
+        assert_eq!(row.editor_kind.as_str(), "array-header");
+        assert_eq!(row.value.as_str(), "3");
+        assert_eq!(row.field_key.as_str(), "waypoints");
+        assert_eq!(row.array_index, -1);
+        assert!(row.editable);
+    }
+
+    #[test]
     fn folder_row_labels_root_as_assets_and_marks_selection() {
         let root = FolderNode {
             path: String::new(),
@@ -2201,6 +2246,7 @@ mod tests {
     fn inspector_row_named(name: &str) -> InspectorRow {
         InspectorRow {
             name: SharedString::from(name),
+            array_index: -1,
             ..Default::default()
         }
     }

@@ -220,6 +220,17 @@ export global EditorBridge {
     callback edit-transform-field(string, string);
     callback edit-component-field(string, string, string);
     callback edit-script-field(string, string, string);
+    // Structure-edit an expanded component array field from the inspector:
+    // (node-id, component, field-key, op, index). `op` is one of "insert" /
+    // "remove" / "move-up" / "move-down". `field-key` always names the ARRAY
+    // field WITHOUT the `[i]` suffix (the dispatcher strips it from element rows,
+    // and the header row already carries the bare name), so the Rust wire maps it
+    // straight onto `mutate_node_component_array`'s `path`. `index` is the element
+    // row's `array-index` (ignored for "insert", which always appends; the wire
+    // no-op-guards "move-up" at index 0). Move-down on the last element is left to
+    // the service, which rejects out-of-range moves and reports the error to the
+    // console (the row count is not available here to guard against).
+    callback edit-array(string, string, string, string, int);
     callback set-inspector-locked(bool);
     callback set-inspector-debug(bool);
     callback component-filter-changed(string);

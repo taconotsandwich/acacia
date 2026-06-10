@@ -108,6 +108,11 @@ export struct InspectorRow {
     collapsed: bool,
     is-removable: bool,
     enabled: bool,
+    // Array-field role: -1 = not an array element (the common case, and the
+    // "array-header" row that carries the element count). >= 0 = an expanded
+    // array element row at this index, which renders the move-up/move-down/remove
+    // structure-op buttons keyed off the index.
+    array-index: int,
 }
 
 export struct ComponentOptionRow {

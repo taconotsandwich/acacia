@@ -15,7 +15,7 @@ use acacia_editor::service::{
     EditorCommandResult, EditorCommandStatus, EditorRefreshHint, EditorService,
 };
 use acacia_editor::state::{
-    AssetEntry, ConsoleEntry, DropPosition, EditorPanelSnapshot, SectionKind,
+    AssetEntry, ComponentArrayOp, ConsoleEntry, DropPosition, EditorPanelSnapshot, SectionKind,
 };
 use acacia_node::NodeFile;
 use glam::Vec3;
@@ -1761,6 +1761,16 @@ fn wire_floating_action_forwarders(floating: &FloatingPanelWindow, window: &Main
             });
         }};
     }
+    macro_rules! forward5 {
+        ($on:ident, $invoke:ident, $a:ident, $b:ident, $c:ident, $d:ident, $e:ident) => {{
+            let weak = window.as_weak();
+            bridge.$on(move |$a, $b, $c, $d, $e| {
+                if let Some(window) = weak.upgrade() {
+                    window.global::<EditorBridge>().$invoke($a, $b, $c, $d, $e);
+                }
+            });
+        }};
+    }
     macro_rules! forward7 {
         ($on:ident, $invoke:ident, $a:ident, $b:ident, $c:ident, $d:ident, $e:ident, $f:ident, $g:ident) => {{
             let weak = window.as_weak();
@@ -1822,6 +1832,15 @@ fn wire_floating_action_forwarders(floating: &FloatingPanelWindow, window: &Main
         component,
         field,
         value
+    );
+    forward5!(
+        on_edit_array,
+        invoke_edit_array,
+        node_id,
+        component,
+        field_key,
+        op,
+        index
     );
     forward3!(
         on_edit_script_field,
@@ -1905,6 +1924,41 @@ fn wire_floating_action_forwarders(floating: &FloatingPanelWindow, window: &Main
     forward4!(on_drop_panel, invoke_drop_panel, leaf, panel, nx, ny);
     forward0!(on_reset_layout, invoke_reset_layout);
     forward0!(on_save_layout, invoke_save_layout);
+}
+
+/// Recover the bare array field path from an inspector row's `field-key`. Header
+/// rows already carry the bare name (`waypoints`); element rows carry an indexed
+/// key (`waypoints[2]`) whose `[i]` suffix is stripped so both route to the same
+/// array. Only a trailing `[...]` is removed, so indices on nested segments are
+/// preserved.
+fn array_path_from_field_key(field_key: &str) -> &str {
+    match field_key.rfind('[') {
+        Some(open) if field_key.ends_with(']') => &field_key[..open],
+        _ => field_key,
+    }
+}
+
+/// Map an inspector array-button op string + element index onto a
+/// [`ComponentArrayOp`]. "insert" appends (index ignored); "remove" removes the
+/// element at `index`; "move-up"/"move-down" shift it by one. Move-up at index 0
+/// is a no-op (returns `None`) so the row's top element cannot move off the top;
+/// move-down past the last element is left to the service, which rejects an
+/// out-of-range `to` and reports it (the array length is not known here). An
+/// unknown op or a negative index for a positional op returns `None`.
+fn component_array_op_from(op: &str, index: i32) -> Option<ComponentArrayOp> {
+    match op {
+        "insert" => Some(ComponentArrayOp::Insert),
+        "remove" if index >= 0 => Some(ComponentArrayOp::Remove(index as usize)),
+        "move-up" if index > 0 => Some(ComponentArrayOp::Move {
+            from: index as usize,
+            to: (index - 1) as usize,
+        }),
+        "move-down" if index >= 0 => Some(ComponentArrayOp::Move {
+            from: index as usize,
+            to: (index + 1) as usize,
+        }),
+        _ => None,
+    }
 }
 
 /// The single read-after-write seam for every editor action. Borrows the host
@@ -2654,6 +2708,33 @@ fn wire_actions(
             let value = value.to_string();
             run_command(&host, &window, move |service| {
                 service.set_node_component_field(&node_id, &component, &field, &value)
+            });
+        }
+    });
+
+    // Structure edits (insert / remove / move) on an expanded component array
+    // field. The dispatching row passes the inspector target node id directly, so
+    // this edits the named node without touching the selection. `field_key` is
+    // reduced to the bare array path; an unmappable op/index (e.g. move-up at the
+    // top, an unknown op) silently no-ops here.
+    bridge.on_edit_array({
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        move |node_id, component, field_key, op, index| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let node_id = node_id.to_string();
+            if node_id.is_empty() {
+                return;
+            }
+            let Some(array_op) = component_array_op_from(&op, index) else {
+                return;
+            };
+            let component = component.to_string();
+            let path = array_path_from_field_key(&field_key).to_string();
+            run_command(&host, &window, move |service| {
+                service.mutate_node_component_array(&node_id, &component, &path, array_op)
             });
         }
     });
@@ -4339,10 +4420,11 @@ fn center_pixel(bytes: &[u8], width: u32, height: u32) -> [u8; 4] {
 #[cfg(test)]
 mod tests {
     use super::{
-        active_after_selection, compute_selection, encode_png, node_asset_stem, parse_labels,
-        parse_live_route, play_view_render_metrics_for_aspect, project_relative_path,
-        reparent_mark_status, unique_asset_stem, unique_folder_name, AssetEntry, LiveRoute,
-        PlayAction, ViewportSurfaceMetrics,
+        active_after_selection, array_path_from_field_key, component_array_op_from,
+        compute_selection, encode_png, node_asset_stem, parse_labels, parse_live_route,
+        play_view_render_metrics_for_aspect, project_relative_path, reparent_mark_status,
+        unique_asset_stem, unique_folder_name, AssetEntry, ComponentArrayOp, LiveRoute, PlayAction,
+        ViewportSurfaceMetrics,
     };
     use std::path::{Path, PathBuf};
 
@@ -4616,6 +4698,58 @@ mod tests {
             Some("assets/audio/sfx/jump.wav".to_string())
         );
     }
+
+    #[test]
+    fn array_path_strips_only_a_trailing_index_suffix() {
+        // Element rows arrive as "field[i]"; the bare array path drops the suffix.
+        assert_eq!(array_path_from_field_key("waypoints[2]"), "waypoints");
+        // Header rows already carry the bare name and pass through untouched.
+        assert_eq!(array_path_from_field_key("waypoints"), "waypoints");
+        // Only the trailing index is removed, so nested paths keep their indices.
+        assert_eq!(
+            array_path_from_field_key("path[0].points[3]"),
+            "path[0].points"
+        );
+    }
+
+    #[test]
+    fn array_op_maps_insert_and_remove() {
+        assert_eq!(
+            component_array_op_from("insert", -1),
+            Some(ComponentArrayOp::Insert)
+        );
+        // Insert ignores the index entirely (it always appends).
+        assert_eq!(
+            component_array_op_from("insert", 5),
+            Some(ComponentArrayOp::Insert)
+        );
+        assert_eq!(
+            component_array_op_from("remove", 2),
+            Some(ComponentArrayOp::Remove(2))
+        );
+    }
+
+    #[test]
+    fn array_op_maps_moves_and_guards_top_of_list() {
+        assert_eq!(
+            component_array_op_from("move-up", 2),
+            Some(ComponentArrayOp::Move { from: 2, to: 1 })
+        );
+        assert_eq!(
+            component_array_op_from("move-down", 2),
+            Some(ComponentArrayOp::Move { from: 2, to: 3 })
+        );
+        // Move-up at the top of the list is a no-op (the service guards the
+        // bottom; the row count is not available to guard it in the wire).
+        assert_eq!(component_array_op_from("move-up", 0), None);
+    }
+
+    #[test]
+    fn array_op_rejects_unknown_op_and_negative_positional_index() {
+        assert_eq!(component_array_op_from("shuffle", 0), None);
+        assert_eq!(component_array_op_from("remove", -1), None);
+        assert_eq!(component_array_op_from("move-down", -1), None);
+    }
 }
 
 /// Headless visual-review harness: renders the full editor chrome through Slint's
@@ -4722,6 +4856,7 @@ mod screenshot_harness {
             editor_kind: s("section-header"),
             field_key: s(key),
             enabled: true,
+            array_index: -1,
             ..Default::default()
         };
         let field = |group: &str, name: &str, value: &str, kind: &str, comp: &str| InspectorRow {
@@ -4733,6 +4868,7 @@ mod screenshot_harness {
             component: s(comp),
             editor_kind: s(kind),
             enabled: true,
+            array_index: -1,
             ..Default::default()
         };
         let vec_field =
@@ -4749,6 +4885,28 @@ mod screenshot_harness {
                 row.field_key_w = s(key);
                 row
             };
+        // An expanded editable array field: one "array-header" row carrying the
+        // element count plus one editable element row per entry (`field[i]`),
+        // exercising the inspector's add / move / remove structure-op buttons.
+        let array_header = |group: &str, name: &str, key: &str, comp: &str, count: usize| {
+            let mut row = field(group, name, &count.to_string(), "array-header", comp);
+            row.field_key = s(key);
+            row
+        };
+        let array_vec3 = |group: &str, index: i32, key: &str, comp: &str, channels: &[&str]| {
+            let value = channels.join(", ");
+            let mut row = vec_field(
+                group,
+                &format!("[{index}]"),
+                &value,
+                "vec3",
+                &format!("{key}[{index}]"),
+                channels,
+            );
+            row.component = s(comp);
+            row.array_index = index;
+            row
+        };
         bridge.set_inspector_rows(model(vec![
             header("Transform", "transform"),
             vec_field(
@@ -4796,6 +4954,29 @@ mod screenshot_harness {
                 row.swatch_color = Color::from_argb_f32(1.0, 1.0, 1.0, 1.0);
                 row
             },
+            header("PatrolRoute", "patrol"),
+            array_header("PatrolRoute", "Waypoints", "waypoints", "PatrolRoute", 3),
+            array_vec3(
+                "PatrolRoute",
+                0,
+                "waypoints",
+                "PatrolRoute",
+                &["0", "0", "0"],
+            ),
+            array_vec3(
+                "PatrolRoute",
+                1,
+                "waypoints",
+                "PatrolRoute",
+                &["2", "0", "1"],
+            ),
+            array_vec3(
+                "PatrolRoute",
+                2,
+                "waypoints",
+                "PatrolRoute",
+                &["4", "0", "3"],
+            ),
         ]));
 
         window.set_size(slint::PhysicalSize::new(W, H));
