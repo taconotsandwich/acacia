@@ -398,6 +398,27 @@ impl AssetServer {
         Some(entry.type_name.clone())
     }
 
+    /// Count resident (tracked) assets whose registered type name set contains
+    /// `type_name`. Backs the script-facing `Assets.ResidentCount<T>()`
+    /// diagnostic: it counts every resident asset of the type — authored assets
+    /// loaded from the catalog AND anonymous assets minted by scripts (e.g.
+    /// `Mesh.Create`), because each load records its asset's registered type
+    /// names regardless of whether a catalog entry exists. The load-record map
+    /// is kept in lockstep with the live handle map on load/release/eviction, so
+    /// this is the true resident count, not a high-water mark.
+    pub fn resident_count_by_type_name(&self, type_name: &str) -> usize {
+        self.load_records
+            .iter()
+            .filter(|record| {
+                record
+                    .value()
+                    .registered_type_names
+                    .iter()
+                    .any(|name| name == type_name)
+            })
+            .count()
+    }
+
     /// Snapshot of every catalog entry across all registered catalogs.
     ///
     /// Returns owned entries (not references) so callers can drop the

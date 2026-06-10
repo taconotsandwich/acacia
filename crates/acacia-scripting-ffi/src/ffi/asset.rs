@@ -433,6 +433,58 @@ pub unsafe extern "C" fn acacia_asset_type_compatible_ref(
     }
 }
 
+/// Count resident (tracked) assets of a given catalog type name.
+///
+/// Backs the script-facing `Assets.ResidentCount<T>()` diagnostic. Counts every
+/// resident asset of the type — authored assets loaded from the catalog AND
+/// anonymous assets minted by scripts (e.g. `Mesh.Create`) — so it can be used
+/// to detect leaks of runtime-created assets (e.g. a chunk mesh never released).
+///
+/// Returns the count (>= 0), or -1 when the type name is null/empty/not valid
+/// UTF-8 or the runtime world is unavailable. An unknown but well-formed type
+/// name is not an error: it simply has zero resident assets and returns 0.
+///
+/// # Safety
+///
+/// `type_name_ptr` must point to valid UTF-8 bytes of length `type_name_len`.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_asset_resident_count(
+    type_name_ptr: *const u8,
+    type_name_len: i32,
+) -> i32 {
+    if type_name_ptr.is_null() || type_name_len < 0 {
+        set_last_error("invalid arguments");
+        return -1;
+    }
+
+    let type_bytes = unsafe { std::slice::from_raw_parts(type_name_ptr, type_name_len as usize) };
+    let requested_type = match std::str::from_utf8(type_bytes) {
+        Ok(value) => value,
+        Err(_) => {
+            set_last_error("requested asset type is not valid UTF-8");
+            return -1;
+        }
+    };
+    if requested_type.trim().is_empty() {
+        set_last_error("requested asset type cannot be empty");
+        return -1;
+    }
+
+    match with_world(|world| {
+        let Some(server) = world.get_resource::<AssetServer>() else {
+            set_last_error("AssetServer not found");
+            return -1;
+        };
+        server.resident_count_by_type_name(requested_type) as i32
+    }) {
+        Some(result) => result,
+        None => {
+            set_last_error("no world pointer set");
+            -1
+        }
+    }
+}
+
 /// Get the first catalog path/key for an asset ID.
 ///
 /// Returns the required UTF-8 byte length. If `out_ptr` is null or `out_len`
@@ -1783,6 +1835,64 @@ keys = ["texts/dependency.txt"]
             .get_handle::<TextAsset>(id)
             .expect("text handle should still exist");
         assert_eq!(handle.get().unwrap().text, "after");
+    }
+
+    /// Call the resident-count FFI for a catalog type name (lives outside any
+    /// world borrow so the body can mutate the server between counts).
+    fn resident_count(type_name: &str) -> i32 {
+        unsafe { acacia_asset_resident_count(type_name.as_ptr(), type_name.len() as i32) }
+    }
+
+    #[test]
+    fn asset_resident_count_rises_on_load_and_falls_on_release() {
+        let mut world = World::new();
+        let mut server = AssetServer::new();
+        server.register_loader(TextAssetLoader);
+
+        // Three resident TextAssets, created as anonymous (no catalog) assets the
+        // same way Mesh.Create mints script meshes: load_from_bytes records the
+        // type even without a catalog entry.
+        let ids: Vec<AssetId> = (0..3).map(|_| AssetId::new()).collect();
+        for id in &ids {
+            let handle = server.load_from_bytes::<TextAsset>(*id, b"x");
+            assert_eq!(handle.state(), HandleState::Loaded);
+        }
+        world.insert_resource(server);
+        let _guard = WorldPtrTestGuard::new(&mut world);
+
+        // Count rose by exactly the number created.
+        assert_eq!(resident_count("TextAsset"), 3);
+
+        // Releasing one drops the resident count by one (load_records is kept in
+        // lockstep with the live handle map).
+        {
+            let server = world.resource::<AssetServer>();
+            assert!(server.release(ids[0]));
+        }
+        assert_eq!(resident_count("TextAsset"), 2);
+
+        // A type with no resident assets reports zero, not an error.
+        assert_eq!(resident_count("Mesh"), 0);
+    }
+
+    #[test]
+    fn asset_resident_count_no_world_returns_error() {
+        // No world pointer installed -> -1 (the documented failure sentinel).
+        assert_eq!(resident_count("TextAsset"), -1);
+    }
+
+    #[test]
+    fn asset_resident_count_rejects_null_and_empty() {
+        let mut world = World::new();
+        let server = AssetServer::new();
+        world.insert_resource(server);
+        let _guard = WorldPtrTestGuard::new(&mut world);
+
+        assert_eq!(
+            unsafe { acacia_asset_resident_count(std::ptr::null(), 0) },
+            -1
+        );
+        assert_eq!(resident_count("   "), -1);
     }
 
     #[test]

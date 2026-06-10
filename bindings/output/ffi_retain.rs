@@ -49,6 +49,7 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_asset_path_ref();
         fn acacia_asset_preload();
         fn acacia_asset_reload_ref();
+        fn acacia_asset_resident_count();
         fn acacia_asset_type_compatible_ref();
         fn acacia_asset_type_name_ref();
         fn acacia_asset_unload_label();
@@ -801,6 +802,7 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_asset_path_ref as *const () as usize);
     black_box(acacia_asset_preload as *const () as usize);
     black_box(acacia_asset_reload_ref as *const () as usize);
+    black_box(acacia_asset_resident_count as *const () as usize);
     black_box(acacia_asset_type_compatible_ref as *const () as usize);
     black_box(acacia_asset_type_name_ref as *const () as usize);
     black_box(acacia_asset_unload_label as *const () as usize);

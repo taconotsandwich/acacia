@@ -798,6 +798,43 @@ mod tests {
         clear_world_ptr();
     }
 
+    #[test]
+    fn resident_count_tracks_script_mesh_create_and_release() {
+        let mut world = setup_world();
+        set_world_ptr(&mut world as *mut World);
+
+        // The exact dogfood scenario for finding #43: script meshes are minted
+        // by Mesh.Create and must be observable for leak detection.
+        let count = || unsafe {
+            crate::ffi::asset::acacia_asset_resident_count("Mesh".as_ptr(), "Mesh".len() as i32)
+        };
+
+        assert_eq!(count(), 0);
+
+        let ids: Vec<[u8; 16]> = (0..4).map(|_| uuid::Uuid::new_v4().into_bytes()).collect();
+        for (i, bytes) in ids.iter().enumerate() {
+            assert_eq!(unsafe { create_triangle(bytes) }, StatusCode::Ok);
+            assert_eq!(count(), (i + 1) as i32, "count rises by one per Create");
+        }
+
+        // Releasing meshes drops the resident count one-for-one.
+        for (i, bytes) in ids.iter().enumerate() {
+            assert_eq!(
+                unsafe { acacia_mesh_release(bytes.as_ptr()) },
+                StatusCode::Ok
+            );
+            assert_eq!(
+                count(),
+                (ids.len() - i - 1) as i32,
+                "count falls by one per Release"
+            );
+        }
+
+        assert_eq!(count(), 0);
+
+        clear_world_ptr();
+    }
+
     unsafe fn create_update_triangle(asset_bytes: &[u8; 16]) -> StatusCode {
         let (positions, normals, uvs, indices) = triangle();
         unsafe {

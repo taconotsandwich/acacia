@@ -152,6 +152,10 @@ internal static partial class NativeMethods
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern int acacia_asset_type_compatible_ref(IntPtr asset_id_ptr, IntPtr type_name_ptr, int type_name_len);
 
+    /// <summary>Count resident (tracked) assets of a given catalog type name (authored and script-created).</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern int acacia_asset_resident_count(IntPtr type_name_ptr, int type_name_len);
+
     /// <summary>Get the first catalog path/key for an asset ID.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern int acacia_asset_path_ref(IntPtr asset_id_ptr, IntPtr out_ptr, int out_len);

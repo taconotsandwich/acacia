@@ -147,6 +147,38 @@ public static class Assets
                 NativeErrors.Describe($"Asset reload failed for '{asset}'", status));
     }
 
+    /// <summary>
+    /// Count the assets of type <typeparamref name="T"/> currently resident (tracked) in the
+    /// asset server. This is a diagnostic for catching leaks of runtime-created assets — e.g.
+    /// a <see cref="Mesh.Create"/> whose <see cref="AssetRef{MeshAsset}"/> was dropped without a
+    /// matching <see cref="Mesh.Release"/> — without hand-rolling a create/release balance counter.
+    /// </summary>
+    /// <remarks>
+    /// The count includes EVERY resident asset of the type: authored assets loaded from the
+    /// catalog AND anonymous assets minted at runtime by scripts. It is the live resident count,
+    /// not a high-water mark — it falls when assets are released or evicted. Intended for
+    /// diagnostics and tests, not as a hot-path metric.
+    /// </remarks>
+    /// <exception cref="InvalidOperationException">No catalog type name is registered for
+    /// <typeparamref name="T"/>, or the native count query failed.</exception>
+    public static unsafe int ResidentCount<T>() where T : Asset
+    {
+        string? typeName = AssetSlot<T>.CatalogTypeName;
+        if (typeName is null)
+            throw new InvalidOperationException(
+                $"No catalog type name is registered for asset type '{typeof(T).Name}'.");
+
+        byte[] typeBytes = RuntimeReferenceGuards.GetUtf8Bytes(typeName, nameof(typeName));
+        fixed (byte* typePtr = typeBytes)
+        {
+            int count = NativeMethods.acacia_asset_resident_count((IntPtr)typePtr, typeBytes.Length);
+            if (count < 0)
+                throw new InvalidOperationException(
+                    NativeErrors.Describe($"Resident-count query failed for asset type '{typeName}'."));
+            return count;
+        }
+    }
+
     private static AssetHandle<T> MissingHandle<T>(AssetRef<T> asset, string error) where T : Asset =>
         new(
             asset,

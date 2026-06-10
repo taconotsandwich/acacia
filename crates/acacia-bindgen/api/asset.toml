@@ -47,6 +47,15 @@ params = [
 doc = "Check whether an asset ID's catalog type is compatible with a C# asset wrapper type."
 
 [[functions]]
+name = "acacia_asset_resident_count"
+returns = "i32"
+params = [
+    { name = "type_name_ptr", type = "*const u8" },
+    { name = "type_name_len", type = "i32" },
+]
+doc = "Count resident (tracked) assets of a given catalog type name (authored and script-created)."
+
+[[functions]]
 name = "acacia_asset_path_ref"
 returns = "i32"
 params = [

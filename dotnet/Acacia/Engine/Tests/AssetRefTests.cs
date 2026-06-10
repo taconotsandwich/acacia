@@ -88,6 +88,29 @@ public class AssetRefTests
     }
 
     [Fact]
+    public void Assets_ResidentCount_UnregisteredType_Throws()
+    {
+        // TestAsset has no registered catalog type name, so ResidentCount cannot
+        // dispatch and must fail loudly before any FFI crossing.
+        Assert.Throws<InvalidOperationException>(() => Assets.ResidentCount<TestAsset>());
+    }
+
+    [Fact]
+    public void Assets_ResidentCount_ReachesNativeLayer()
+    {
+        // The FFI symbol must resolve (no EntryPointNotFoundException, proving
+        // retention) and the catalog type name must marshal across the boundary.
+        // With no global world installed in the test host, the native side reports
+        // an error which surfaces as InvalidOperationException -- the realistic
+        // boundary other engine APIs hit in unit tests. Either way the call is
+        // wired, never a silent success on bad state.
+        if (NativeFfiFixture.LoadedHandle == IntPtr.Zero)
+            return; // Fresh checkout without a built runtime: nothing to probe.
+
+        Assert.Throws<InvalidOperationException>(() => Assets.ResidentCount<MeshAsset>());
+    }
+
+    [Fact]
     public void Assets_Load_EmptyNodeAssetRef_ReturnsMissingHandle()
     {
         using var handle = Assets.Load<NodeAsset>(AssetRef<NodeAsset>.Empty);
