@@ -101,6 +101,9 @@ export component HierarchyPanel inherits Rectangle {
                 FlatField {
                     placeholder: "Filter  (name, s:script)";
                     horizontal-stretch: 1;
+                    // Live filter: `edited` already drives the result list;
+                    // clicking away must not fire a commit.
+                    commit-on-blur: false;
                     edited(value) => {
                         EditorBridge.hierarchy-filter-changed(value);
                     }

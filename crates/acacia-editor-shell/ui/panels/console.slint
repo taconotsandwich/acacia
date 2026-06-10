@@ -39,6 +39,9 @@ export component ConsolePanel inherits Rectangle {
                         placeholder: "command (e.g. help, spawn-empty)";
                         horizontal-stretch: 1;
                         clear-on-accept: true;
+                        // Command input: clicking away must not submit a
+                        // half-typed command; only Enter submits.
+                        commit-on-blur: false;
                         accepted(text) => {
                             root.submit-command(text);
                         }

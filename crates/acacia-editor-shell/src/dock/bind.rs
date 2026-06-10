@@ -281,7 +281,13 @@ impl DockState {
     }
 }
 
-fn replace_model_rows<T: Clone + 'static>(model: &VecModel<T>, rows: Vec<T>) {
+/// Push `rows` into a persistent [`VecModel`] without ever swapping the model
+/// handle: update each row in place when the length is unchanged (so bound
+/// delegates survive — keyboard focus included), and only replace the inner
+/// vector wholesale when the length differs. The `ModelRc` the bridge holds is
+/// never recreated, so the inspector and dock surfaces keep focus across the
+/// common same-length refresh.
+pub(crate) fn replace_model_rows<T: Clone + 'static>(model: &VecModel<T>, rows: Vec<T>) {
     if model.row_count() == rows.len() {
         for (index, row) in rows.into_iter().enumerate() {
             model.set_row_data(index, row);

@@ -98,6 +98,16 @@ component ChannelField inherits Rectangle {
     clip: true;
     forward-focus: input;
 
+    // Re-seed the input from the backend value when it changes while the field
+    // is not being edited (the spinbox-base idiom): user typing breaks the
+    // `text: root.text` binding, and a sibling-channel commit re-normalizes this
+    // channel's value, which must land in the field without clobbering typing.
+    changed text => {
+        if (!input.has-focus) {
+            input.text = self.text;
+        }
+    }
+
     Text {
         x: 5px;
         width: 12px;
@@ -124,6 +134,22 @@ component ChannelField inherits Rectangle {
         read-only: !root.enabled;
         accepted => {
             root.accepted(self.text);
+        }
+        // Commit on blur, but only when the edit differs from the bound value
+        // so clicking between channels never pushes a redundant edit command.
+        changed has-focus => {
+            if (!self.has-focus && self.text != root.text) {
+                root.accepted(self.text);
+            }
+        }
+        // Escape abandons the edit: restore the bound value and drop focus.
+        key-pressed(event) => {
+            if (event.text == Key.Escape) {
+                self.text = root.text;
+                self.clear-focus();
+                return accept;
+            }
+            return reject;
         }
     }
 }
@@ -1219,6 +1245,9 @@ component ComponentPickerButton inherits Rectangle {
                 text: EditorBridge.component-filter;
                 control-height: 26px;
                 text-size: 11px;
+                // Live filter: `edited` already drives the result list; clicking
+                // away must not fire a commit.
+                commit-on-blur: false;
                 edited(value) => {
                     EditorBridge.component-filter = value;
                     EditorBridge.component-filter-changed(value);

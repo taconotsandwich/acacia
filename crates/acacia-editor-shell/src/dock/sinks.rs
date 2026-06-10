@@ -11,6 +11,7 @@
 //! the `run_command` / dock-mutation borrow patterns in `main.rs`.
 
 use std::collections::HashSet;
+use std::rc::Rc;
 
 use acacia_api_desc::{ComponentCategory, ComponentDescriptor};
 use acacia_editor::asset_tree::{self, FolderNode};
@@ -22,6 +23,7 @@ use acacia_editor::state::{
 use acacia_profiler::{FrameDetail, FrameSummary, ProfilerSnapshot};
 use slint::{Color, ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
+use crate::dock::bind::replace_model_rows;
 use crate::thumbnails::ThumbnailCache;
 use crate::{
     AssetRow, ComponentOptionRow, ConsoleRow, EditorBridge, FloatingPanelWindow, FolderRow,
@@ -172,7 +174,7 @@ fn set_inspector(bridge: &EditorBridge, snapshot: &EditorPanelSnapshot) {
             snapshot.inspector_debug,
         ));
     }
-    bridge.set_inspector_rows(vec_model(rows));
+    set_inspector_rows_preserving(bridge, rows);
     bridge.set_selected_node_id(SharedString::from(snapshot.selected_node_id.as_str()));
     bridge.set_selected_node_name(SharedString::from(snapshot.selected_node_name.as_str()));
     bridge.set_inspector_target_id(SharedString::from(snapshot.inspector_target_id.as_str()));
@@ -189,6 +191,28 @@ fn set_inspector(bridge: &EditorBridge, snapshot: &EditorPanelSnapshot) {
         bridge.get_component_filter().as_str(),
     )));
     bridge.set_component_picker_message(SharedString::from(component_picker_message(snapshot)));
+}
+
+/// Push the inspector rows while preserving the bridge's backing model handle.
+///
+/// The first sync against a bridge installs a persistent [`VecModel`]; every
+/// later sync reuses that same model so a same-length refresh updates rows in
+/// place (via [`replace_model_rows`]) instead of recreating the `ModelRc`. That
+/// keeps the `ListView` delegates — and thus keyboard focus on the field being
+/// edited — alive across the inspector refresh that follows each commit. The
+/// model still rebuilds wholesale on a length change (selection change, fold
+/// toggle, add/remove component), where dropping focus is expected.
+///
+/// Each bridge (the main window plus every floating panel window) owns its own
+/// model, installed lazily on its first sync — so this needs no per-window
+/// bookkeeping.
+fn set_inspector_rows_preserving(bridge: &EditorBridge, rows: Vec<InspectorRow>) {
+    let current = bridge.get_inspector_rows();
+    if let Some(model) = current.as_any().downcast_ref::<VecModel<InspectorRow>>() {
+        replace_model_rows(model, rows);
+    } else {
+        bridge.set_inspector_rows(ModelRc::from(Rc::new(VecModel::from(rows))));
+    }
 }
 
 fn set_inspector_target(bridge: &EditorBridge, snapshot: &EditorPanelSnapshot) {
@@ -2071,5 +2095,60 @@ mod tests {
         assert!(status.contains("Frame 42"), "got {status:?}");
         assert!(status.contains("16.00 ms"), "got {status:?}");
         assert!(status.contains("fps"), "got {status:?}");
+    }
+
+    fn inspector_row_named(name: &str) -> InspectorRow {
+        InspectorRow {
+            name: SharedString::from(name),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn replace_model_rows_same_length_keeps_handle_and_updates_data() {
+        // The persistent inspector model the bridge holds: a same-length refresh
+        // (the common case after a field commit) must update rows in place
+        // without swapping the model, so ListView delegates and the focused
+        // field survive.
+        let model = Rc::new(VecModel::from(vec![
+            inspector_row_named("alpha"),
+            inspector_row_named("beta"),
+        ]));
+        let before = Rc::as_ptr(&model);
+
+        replace_model_rows(
+            &model,
+            vec![
+                inspector_row_named("alpha-2"),
+                inspector_row_named("beta-2"),
+            ],
+        );
+
+        assert_eq!(Rc::as_ptr(&model), before, "model handle must be preserved");
+        assert_eq!(model.row_count(), 2);
+        assert_eq!(model.row_data(0).unwrap().name.as_str(), "alpha-2");
+        assert_eq!(model.row_data(1).unwrap().name.as_str(), "beta-2");
+    }
+
+    #[test]
+    fn replace_model_rows_different_length_replaces_contents() {
+        // A length change (selection change, fold toggle, add/remove component)
+        // rebuilds the contents wholesale; dropping focus there is expected.
+        let model = Rc::new(VecModel::from(vec![inspector_row_named("only")]));
+        let before = Rc::as_ptr(&model);
+
+        replace_model_rows(
+            &model,
+            vec![
+                inspector_row_named("first"),
+                inspector_row_named("second"),
+                inspector_row_named("third"),
+            ],
+        );
+
+        assert_eq!(Rc::as_ptr(&model), before, "model handle must be preserved");
+        assert_eq!(model.row_count(), 3);
+        assert_eq!(model.row_data(0).unwrap().name.as_str(), "first");
+        assert_eq!(model.row_data(2).unwrap().name.as_str(), "third");
     }
 }

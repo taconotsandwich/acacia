@@ -112,6 +112,9 @@ export component FlatField inherits Rectangle {
     in property <length> text-y-nudge: 0px;
     // Reset the field to empty after Enter (for command-style inputs).
     in property <bool> clear-on-accept: false;
+    // Commit the edit on focus loss (clicking away), Unity/Godot-style. Disable
+    // for live-filter/command inputs whose `edited` already drives their effect.
+    in property <bool> commit-on-blur: true;
     in property <TextHorizontalAlignment> alignment: left;
     callback accepted(string);
     callback edited(string);
@@ -123,6 +126,16 @@ export component FlatField inherits Rectangle {
     // No grey resting border; only the accent ring on focus.
     border-color: input.has-focus ? Theme.accent : Theme.soft-border;
     forward-focus: input;
+
+    // User typing permanently breaks the `text: root.text` binding, so re-seed
+    // the input from the backend value whenever it changes while the field is
+    // not being edited (the spinbox-base idiom). This lets backend-normalized
+    // values land in the field after a commit without clobbering live typing.
+    changed text => {
+        if (!input.has-focus) {
+            input.text = self.text;
+        }
+    }
 
     HorizontalLayout {
         padding-left: 5px;
@@ -149,6 +162,24 @@ export component FlatField inherits Rectangle {
                 }
                 edited => {
                     root.edited(self.text);
+                }
+                // Commit on blur: clicking away commits the pending edit, but
+                // only when it actually differs from the bound value so no-op
+                // focus changes never push a redundant edit command.
+                changed has-focus => {
+                    if (root.commit-on-blur && !self.has-focus && self.text != root.text) {
+                        root.accepted(self.text);
+                    }
+                }
+                // Escape abandons the edit: restore the bound value and drop
+                // focus. TextInput does not consume Escape, so handle it here.
+                key-pressed(event) => {
+                    if (event.text == Key.Escape) {
+                        self.text = root.text;
+                        self.clear-focus();
+                        return accept;
+                    }
+                    return reject;
                 }
             }
             placeholder := Text {
