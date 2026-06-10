@@ -2428,6 +2428,10 @@ internal static partial class NativeMethods
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_render_pipeline_apply_config(IntPtr config_ptr, int config_len);
 
+    /// <summary>Merge an authored renderer config additively into the live pipeline. Preserves the plugin-assembled baseline features, lets authored config win for features already present, inserts absent-but-known features at their canonical position, and loudly errors on unknown ids or a rendering_path that does not match the baseline.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_render_pipeline_apply_config_additive(IntPtr config_ptr, int config_len);
+
     /// <summary>Read the Rigidbody3D component from an entity.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_rigidbody3d_get(Entity entity, IntPtr @out);

@@ -568,6 +568,7 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_readback_release();
         fn acacia_readback_request_buffer();
         fn acacia_render_pipeline_apply_config();
+        fn acacia_render_pipeline_apply_config_additive();
         fn acacia_render_pipeline_get_feature_count();
         fn acacia_render_pipeline_get_feature_enabled();
         fn acacia_render_pipeline_get_feature_id();
@@ -1316,6 +1317,7 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_readback_release as *const () as usize);
     black_box(acacia_readback_request_buffer as *const () as usize);
     black_box(acacia_render_pipeline_apply_config as *const () as usize);
+    black_box(acacia_render_pipeline_apply_config_additive as *const () as usize);
     black_box(acacia_render_pipeline_get_feature_count as *const () as usize);
     black_box(acacia_render_pipeline_get_feature_enabled as *const () as usize);
     black_box(acacia_render_pipeline_get_feature_id as *const () as usize);

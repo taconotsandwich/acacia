@@ -55,6 +55,26 @@ impl AssetId {
         let name = format!("acacia://asset/{parent}#{fragment}");
         AssetId(Uuid::new_v5(&Uuid::NAMESPACE_URL, name.as_bytes()))
     }
+
+    /// Derive a deterministic asset id from a stable string name (e.g. a project
+    /// settings key like `"settings://render_pipeline"`).
+    ///
+    /// This MUST stay byte-for-byte identical to the managed `AssetId.FromStableName`
+    /// in `dotnet/Acacia/Engine/Asset.cs`: SHA-256 the UTF-8 name, take the first 16
+    /// bytes, force the UUID version nibble to 5 and the RFC 4122 variant, and treat
+    /// the result as RFC 4122 big-endian bytes. The runtime uses this to cache staged
+    /// `ProjectSettings/*.acaciadata` into the C# `DataBridge` under the same id the
+    /// managed `ProjectSettings.Get<T>()` looks up, so settings authored on disk reach
+    /// managed consumers (the additive renderer merge depends on it).
+    pub fn from_stable_name(name: &str) -> AssetId {
+        use sha2::{Digest, Sha256};
+        let digest = Sha256::digest(name.as_bytes());
+        let mut bytes = [0u8; 16];
+        bytes.copy_from_slice(&digest[..16]);
+        bytes[6] = (bytes[6] & 0x0F) | 0x50;
+        bytes[8] = (bytes[8] & 0x3F) | 0x80;
+        AssetId(Uuid::from_bytes(bytes))
+    }
 }
 
 impl Default for AssetId {
@@ -238,6 +258,26 @@ mod tests {
         let a = AssetId::new();
         let b = AssetId::new();
         assert_ne!(a, b);
+    }
+
+    #[test]
+    fn from_stable_name_matches_managed_derivation() {
+        // Golden value computed from the managed `AssetId.FromStableName`
+        // (SHA-256 of the UTF-8 name, first 16 bytes, version 5, RFC 4122
+        // variant, big-endian Guid). Keeps Rust and C# byte-for-byte in sync
+        // so staged project settings cache under the id `ProjectSettings.Get`
+        // looks up.
+        let id = AssetId::from_stable_name("settings://render_pipeline");
+        assert_eq!(id.to_string(), "e074619e-c74a-5464-843c-2ca8cc3ffde2");
+    }
+
+    #[test]
+    fn from_stable_name_is_deterministic_and_distinct() {
+        let a = AssetId::from_stable_name("settings://render_pipeline");
+        let b = AssetId::from_stable_name("settings://render_pipeline");
+        let c = AssetId::from_stable_name("settings://physics");
+        assert_eq!(a, b);
+        assert_ne!(a, c);
     }
 
     #[test]

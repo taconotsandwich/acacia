@@ -3,10 +3,10 @@ use std::path::Path;
 use super::runtime::ScriptingError;
 use crate::data_dispatch::{DataDispatcher, DataEvictFn, DataLoadFn, DataReloadFn};
 use crate::dispatch::{
-    ManagedPlayDispatcher, ManagedPlayEnterFn, ManagedPlayExitFn, ManagedPlayFreeFn, OnAwakeFn,
-    OnCollisionFn, OnDestroyFn, OnDisableFn, OnEnableFn, OnFixedUpdateFn, OnLateUpdateFn,
-    OnStartFn, OnSyncFromEcsFn, OnSyncToEcsFn, OnTriggerFn, OnUpdateFn, ScriptDispatcher,
-    SwapEventsFn,
+    ManagedApplyProjectRendererFn, ManagedPlayDispatcher, ManagedPlayEnterFn, ManagedPlayExitFn,
+    ManagedPlayFreeFn, OnAwakeFn, OnCollisionFn, OnDestroyFn, OnDisableFn, OnEnableFn,
+    OnFixedUpdateFn, OnLateUpdateFn, OnStartFn, OnSyncFromEcsFn, OnSyncToEcsFn, OnTriggerFn,
+    OnUpdateFn, ScriptDispatcher, SwapEventsFn,
 };
 
 /// Function pointer type for the NativeAOT managed init entry point.
@@ -42,6 +42,7 @@ pub struct NativeAotRuntime {
     pub play_enter: ManagedPlayEnterFn,
     pub play_exit: ManagedPlayExitFn,
     pub play_free: ManagedPlayFreeFn,
+    pub apply_project_renderer: Option<ManagedApplyProjectRendererFn>,
     pub register_plugin_library: Option<RegisterPluginLibraryFn>,
     pub unregister_plugin_library: Option<UnregisterPluginLibraryFn>,
 }
@@ -255,6 +256,15 @@ impl NativeAotRuntime {
                 })?
         };
 
+        // Optional: managed libraries built before the additive startup-merge
+        // entry existed must still load, so resolve with `.ok()`.
+        let apply_project_renderer: Option<ManagedApplyProjectRendererFn> = unsafe {
+            library
+                .get(b"managed_apply_project_renderer\0")
+                .ok()
+                .map(|s: libloading::Symbol<ManagedApplyProjectRendererFn>| *s)
+        };
+
         // Safety: These plugin-registration exports are optional. A managed
         // library built before they existed (or a stripped test host) must still
         // load successfully, so resolve them with `.ok()` instead of erroring.
@@ -295,6 +305,7 @@ impl NativeAotRuntime {
             play_enter,
             play_exit,
             play_free,
+            apply_project_renderer,
             register_plugin_library,
             unregister_plugin_library,
         })
@@ -316,6 +327,7 @@ impl NativeAotRuntime {
             enter: self.play_enter,
             exit: Some(self.play_exit),
             free: self.play_free,
+            apply_project_renderer: self.apply_project_renderer,
         }
     }
 

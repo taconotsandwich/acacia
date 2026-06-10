@@ -536,6 +536,108 @@ fn is_acaciadata_entry(entry: &acacia_loader::CatalogEntry) -> bool {
     })
 }
 
+/// Cache the staged `<data_dir>/ProjectSettings/*.acaciadata` files into the
+/// managed `DataBridge` under their stable `settings://<stem>` asset ids.
+///
+/// Native settings (input, physics, ...) are applied as world resources by
+/// `acacia_app::load_all_settings`, but C#-consumed settings (e.g. the render
+/// pipeline asset, read via `ProjectSettings.Get<AcaciaRenderPipelineAsset>()`)
+/// otherwise never reach `DataBridge`: they have no native `SettingsProvider`
+/// and the CLI does not place them in the asset catalog, so `pre_cache_acaciadata`
+/// skips them. Without this step `ProjectSettings.Get<T>()` always returns a
+/// default, and the additive renderer merge silently no-ops because the project's
+/// configured renderer cannot be resolved.
+///
+/// Each file is cached under `AssetId::from_stable_name("settings://<stem>")`,
+/// the exact id the managed `ProjectSettings.Get<T>()` looks up. Idempotent and
+/// best-effort: unreadable or unregistered-type files are logged and skipped; the
+/// loop never aborts. Returns the number of files cached. Must run after the
+/// managed runtime is initialized (so the `DataDispatcher` is wired) and before
+/// any consumer reads project settings (the renderer merge, script attach).
+pub fn pre_cache_project_settings(
+    world: &mut acacia_ecs::World,
+    data_dir: &std::path::Path,
+) -> usize {
+    let settings_dir = data_dir.join("ProjectSettings");
+    let read_dir = match std::fs::read_dir(&settings_dir) {
+        Ok(d) => d,
+        Err(_) => return 0,
+    };
+
+    let mut files: Vec<(String, std::path::PathBuf)> = Vec::new();
+    for entry in read_dir.flatten() {
+        let path = entry.path();
+        if path.extension().and_then(|e| e.to_str()) != Some("acaciadata") {
+            continue;
+        }
+        let Some(stem) = path.file_stem().and_then(|s| s.to_str()) else {
+            continue;
+        };
+        if stem.is_empty() {
+            continue;
+        }
+        files.push((stem.to_string(), path));
+    }
+
+    if files.is_empty() {
+        return 0;
+    }
+
+    let world_raw = world as *mut acacia_ecs::World;
+    let Some(_guard) = world_ptr::enter_world_ptr(world_raw) else {
+        tracing::error!(
+            "pre_cache_project_settings: world pointer already active; \
+             call this outside any script dispatch window"
+        );
+        return 0;
+    };
+
+    let mut count = 0;
+    for (stem, path) in files {
+        let toml = match std::fs::read_to_string(&path) {
+            Ok(content) => content,
+            Err(e) => {
+                tracing::warn!(
+                    "pre_cache_project_settings: failed to read {}: {e}",
+                    path.display()
+                );
+                continue;
+            }
+        };
+
+        let asset_id =
+            acacia_core::AssetId::from_stable_name(&format!("settings://{stem}")).to_string();
+        let status = unsafe {
+            acacia_data_load(
+                asset_id.as_ptr(),
+                asset_id.len() as i32,
+                toml.as_ptr(),
+                toml.len() as i32,
+            )
+        };
+        if status == StatusCode::Ok {
+            count += 1;
+        } else {
+            // Type not registered as an AcaciaData subclass (e.g. settings only
+            // consumed natively) -> not cached in DataBridge, which is fine.
+            let detail = acacia_scripting_core::error_buffer::peek_last_error();
+            tracing::debug!(
+                "pre_cache_project_settings: '{stem}' not cached: {status:?}{}",
+                if detail.is_empty() {
+                    String::new()
+                } else {
+                    format!(" ({detail})")
+                }
+            );
+        }
+    }
+
+    tracing::info!(
+        "pre_cache_project_settings: cached {count} project settings asset(s) into DataBridge"
+    );
+    count
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -907,5 +1009,60 @@ mod tests {
         assert!(LOAD_CALLS.lock().unwrap().is_empty());
 
         acacia_scripting_core::ffi::world_ptr::clear_world_ptr();
+    }
+
+    #[test]
+    fn pre_cache_project_settings_missing_dir_is_noop() {
+        let _guard = PRE_CACHE_TEST_LOCK
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        reset_for_test();
+
+        let dir = tempfile::tempdir().unwrap();
+        let mut world = acacia_ecs::World::new();
+        // No ProjectSettings/ subdirectory exists under the temp data dir.
+        let count = pre_cache_project_settings(&mut world, dir.path());
+        assert_eq!(count, 0);
+        assert!(LOAD_CALLS.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn pre_cache_project_settings_caches_under_stable_settings_id() {
+        let _guard = PRE_CACHE_TEST_LOCK
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        reset_for_test();
+
+        let dir = tempfile::tempdir().unwrap();
+        let settings_dir = dir.path().join("ProjectSettings");
+        std::fs::create_dir_all(&settings_dir).unwrap();
+        std::fs::write(
+            settings_dir.join("render_pipeline.acaciadata"),
+            "type = \"AcaciaRenderPipelineAsset\"\ndefault_renderer = \"c21532d2-6a12-49a7-9ce7-aa4cbe8c071c\"\n",
+        )
+        .unwrap();
+        // A non-.acaciadata sibling must be ignored.
+        std::fs::write(settings_dir.join("notes.txt"), "ignore me").unwrap();
+
+        let mut world = acacia_ecs::World::new();
+        world.insert_resource(DataDispatcher {
+            load: Some(test_load_fn),
+            evict: None,
+            reload: None,
+        });
+
+        let count = pre_cache_project_settings(&mut world, dir.path());
+        assert_eq!(count, 1);
+
+        let calls = LOAD_CALLS.lock().unwrap();
+        assert_eq!(calls.len(), 1);
+        // Cached under the stable id the managed `ProjectSettings.Get<T>()` looks
+        // up -- AssetId::from_stable_name("settings://render_pipeline").
+        assert_eq!(
+            calls[0].0,
+            acacia_core::AssetId::from_stable_name("settings://render_pipeline").to_string()
+        );
+        assert!(calls[0].1.contains("AcaciaRenderPipelineAsset"));
+        assert!(calls[0].1.contains("default_renderer"));
     }
 }

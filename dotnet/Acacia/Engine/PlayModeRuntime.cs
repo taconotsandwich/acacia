@@ -190,4 +190,35 @@ public static class PlayModeRuntime
             Marshal.FreeHGlobal(ptr);
     }
 
+    /// <summary>
+    /// Merge the project's authored renderer asset additively onto the
+    /// plugin-assembled runtime pipeline. Invoked once at startup by the Rust
+    /// runtime, after the plugin pipeline is built and after the asset cache is
+    /// populated, before the first rendered frame.
+    ///
+    /// Returns 0 on success (including the clean no-op when no renderer asset is
+    /// configured) and -1 on failure (unloadable renderer, unknown feature id,
+    /// rendering-path mismatch, ...). On failure the error is written to stderr
+    /// so the native caller can surface it as a hard, visible startup failure.
+    /// </summary>
+    [UnmanagedCallersOnly(EntryPoint = "managed_apply_project_renderer")]
+    public static int ApplyProjectRenderer()
+    {
+        return InvokeApplyProjectRenderer();
+    }
+
+    public static int InvokeApplyProjectRenderer()
+    {
+        try
+        {
+            AcaciaRenderPipeline.ApplyProjectSettings();
+            return 0;
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"[Acacia] PlayModeRuntime.ApplyProjectRenderer failed: {ex}");
+            return -1;
+        }
+    }
+
 }

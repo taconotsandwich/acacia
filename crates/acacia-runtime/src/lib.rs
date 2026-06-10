@@ -261,6 +261,19 @@ fn boot_project(app: &mut App) {
     // Ordering: must run after load_managed_scripts (DataBridge needs its
     // RegisterDataType calls) and before load_startup_node / script attach.
     acacia_scripting::ffi::data_asset::pre_cache_acaciadata(&mut app.world, None);
+    // Cache C#-consumed project settings (e.g. the render pipeline asset) into the
+    // managed DataBridge under their `settings://<stem>` stable ids. Native settings
+    // were already applied as resources by `load_all_settings`, but settings with no
+    // native provider are not in the asset catalog and would otherwise never reach
+    // `ProjectSettings.Get<T>()`. Must run before the renderer merge below, which
+    // resolves the project's configured renderer through that managed lookup.
+    acacia_scripting::ffi::data_asset::pre_cache_project_settings(&mut app.world, &data_dir);
+    // Additive startup merge: layer the project's authored renderer asset onto
+    // the plugin-assembled pipeline. Runs after the asset cache is populated (so
+    // the renderer + feature assets resolve out of `DataBridge.GetCached`) and
+    // before the startup node / first frame. A clean no-op when no renderer is
+    // configured; a loud, fatal-looking error on mismatch/unknown feature.
+    apply_project_renderer_merge(&mut app.world);
     load_startup_node(app, &data_dir, &config);
     attach_pending_managed_scripts(&mut app.world);
     // Node assets spawned at runtime carry the same PendingScriptFields the
@@ -862,6 +875,45 @@ fn attach_pending_managed_scripts(world: &mut acacia_ecs::World) {
     }
 }
 
+/// Run the additive startup merge once: invoke the managed
+/// `ApplyProjectRenderer` entry, which loads the project's authored renderer
+/// asset and merges its features onto the plugin-assembled `RenderPipeline`.
+///
+/// Called once during boot, after `pre_cache_acaciadata` (so the renderer and
+/// its feature assets resolve from the managed `DataBridge` cache without
+/// re-entering FFI) and before the first frame. A clean no-op when the project
+/// has no managed runtime (e.g. headless tests) or no callback resolved. On a
+/// non-zero return the merge failed (unloadable renderer, unknown feature id,
+/// rendering-path mismatch, ...); the managed side already wrote the detail to
+/// stderr, and this surfaces it loudly at `error` level.
+fn apply_project_renderer_merge(world: &mut acacia_ecs::World) {
+    let Some(apply) = world
+        .get_resource::<acacia_scripting::dispatch::ManagedPlayDispatcher>()
+        .and_then(|play| play.apply_project_renderer)
+    else {
+        return;
+    };
+
+    let Some(_world_guard) =
+        acacia_scripting::ffi::world_ptr::enter_world_ptr(world as *mut acacia_ecs::World)
+    else {
+        tracing::error!("failed to enter world pointer while applying the project renderer");
+        return;
+    };
+
+    // Safety: `apply` was resolved from an `[UnmanagedCallersOnly]` method with
+    // the `() -> i32` signature.
+    let rc = unsafe { apply() };
+    if rc == 0 {
+        tracing::info!("applied project renderer asset (additive startup merge)");
+    } else {
+        tracing::error!(
+            "project renderer additive merge failed (code {rc}); the authored renderer asset \
+             was not applied -- see the managed error above"
+        );
+    }
+}
+
 /// Remove `PendingScriptFields` from every entity that carries it. The attach
 /// pass runs once per frame; without this the same authored scripts would be
 /// re-instantiated every frame.
@@ -1208,6 +1260,7 @@ mod tests {
             enter: fake_enter,
             exit: None,
             free: fake_free,
+            apply_project_renderer: None,
         });
 
         let entity = world.spawn();

@@ -235,7 +235,21 @@ public class ProjectSettingsTests
         };
 
         Assert.Equal(
-            "type = \"AcaciaRendererAsset\"\n\n[render_target]\nrender_scale = 0.75\nhdr_format = \"rg11b10_ufloat\"\nldr_format = \"bgra8_unorm\"\ndepth_format = \"depth24_plus\"\nsample_count = 1\n",
+            "type = \"AcaciaRendererAsset\"\nrendering_path = 0\n\n[render_target]\nrender_scale = 0.75\nhdr_format = \"rg11b10_ufloat\"\nldr_format = \"bgra8_unorm\"\ndepth_format = \"depth24_plus\"\nsample_count = 1\n",
+            s.ToPipelineConfigToml());
+    }
+
+    [Theory]
+    [InlineData(AcaciaRenderingPath.Forward, 0)]
+    [InlineData(AcaciaRenderingPath.ForwardPlus, 1)]
+    [InlineData(AcaciaRenderingPath.Deferred, 2)]
+    public void AcaciaRendererAsset_ToPipelineConfigTomlEmitsRenderingPath(
+        AcaciaRenderingPath path, int expected)
+    {
+        var s = new AcaciaRendererAsset { RenderingPath = path };
+
+        Assert.Contains(
+            $"rendering_path = {expected}\n",
             s.ToPipelineConfigToml());
     }
 
@@ -257,7 +271,7 @@ public class ProjectSettingsTests
         };
 
         Assert.Equal(
-            "type = \"AcaciaRendererAsset\"\n\n[render_target]\nrender_scale = 1\nhdr_format = \"rgba16_float\"\nldr_format = \"rgba8_unorm_srgb\"\ndepth_format = \"depth32_float\"\nsample_count = 1\n\n[[features]]\nid = \"acacia::opaque_unlit\"\nenabled = true\n\n[[features]]\nid = \"acacia::composite\"\nenabled = false\n",
+            "type = \"AcaciaRendererAsset\"\nrendering_path = 0\n\n[render_target]\nrender_scale = 1\nhdr_format = \"rgba16_float\"\nldr_format = \"rgba8_unorm_srgb\"\ndepth_format = \"depth32_float\"\nsample_count = 1\n\n[[features]]\nid = \"acacia::opaque_unlit\"\nenabled = true\n\n[[features]]\nid = \"acacia::composite\"\nenabled = false\n",
             s.ToPipelineConfigToml());
     }
 
@@ -279,7 +293,7 @@ public class ProjectSettingsTests
         };
 
         Assert.Equal(
-            "type = \"AcaciaRendererAsset\"\n\n[render_target]\nrender_scale = 1\nhdr_format = \"rgba16_float\"\nldr_format = \"rgba8_unorm_srgb\"\ndepth_format = \"depth32_float\"\nsample_count = 1\n\n[[features]]\nid = \"acacia::shadow_csm\"\nenabled = true\nsettings = { atlas_size = 2048, cascade_count = 2, max_distance = 100, depth_bias = 0.005, slope_bias = 1.5, normal_bias = 0.02, filter_radius = 1, cascade_split_lambda = 0.5, quality = 1 }\n\n[[features]]\nid = \"acacia::tonemap\"\nenabled = false\nsettings = { exposure = 1.25, contrast = 0.9 }\n",
+            "type = \"AcaciaRendererAsset\"\nrendering_path = 0\n\n[render_target]\nrender_scale = 1\nhdr_format = \"rgba16_float\"\nldr_format = \"rgba8_unorm_srgb\"\ndepth_format = \"depth32_float\"\nsample_count = 1\n\n[[features]]\nid = \"acacia::shadow_csm\"\nenabled = true\nsettings = { atlas_size = 2048, cascade_count = 2, max_distance = 100, depth_bias = 0.005, slope_bias = 1.5, normal_bias = 0.02, filter_radius = 1, cascade_split_lambda = 0.5, quality = 1 }\n\n[[features]]\nid = \"acacia::tonemap\"\nenabled = false\nsettings = { exposure = 1.25, contrast = 0.9 }\n",
             s.ToPipelineConfigToml());
     }
 
@@ -301,7 +315,7 @@ public class ProjectSettingsTests
         };
 
         Assert.Equal(
-            "type = \"AcaciaRendererAsset\"\n\n[render_target]\nrender_scale = 1\nhdr_format = \"rgba16_float\"\nldr_format = \"rgba8_unorm_srgb\"\ndepth_format = \"depth32_float\"\nsample_count = 1\n\n[[features]]\nid = \"acacia::shadow_csm\"\nenabled = true\nsettings = { atlas_size = 4096, cascade_count = 3, max_distance = 250, depth_bias = 0.01, slope_bias = 0.02, normal_bias = 0.03, filter_radius = 2, cascade_split_lambda = 0.75, quality = 2 }\n\n[[features]]\nid = \"acacia::tonemap\"\nenabled = true\nsettings = { exposure = 1.5, contrast = 1.2 }\n",
+            "type = \"AcaciaRendererAsset\"\nrendering_path = 0\n\n[render_target]\nrender_scale = 1\nhdr_format = \"rgba16_float\"\nldr_format = \"rgba8_unorm_srgb\"\ndepth_format = \"depth32_float\"\nsample_count = 1\n\n[[features]]\nid = \"acacia::shadow_csm\"\nenabled = true\nsettings = { atlas_size = 4096, cascade_count = 3, max_distance = 250, depth_bias = 0.01, slope_bias = 0.02, normal_bias = 0.03, filter_radius = 2, cascade_split_lambda = 0.75, quality = 2 }\n\n[[features]]\nid = \"acacia::tonemap\"\nenabled = true\nsettings = { exposure = 1.5, contrast = 1.2 }\n",
             s.ToPipelineConfigToml());
     }
 
@@ -485,6 +499,48 @@ public class ProjectSettingsTests
 
         Assert.Contains(missing.Validate(), d => d.Code == "ACRP108");
         Assert.Contains(wrongOrder.Validate(), d => d.Code == "ACRP109");
+    }
+
+    [Fact]
+    public void AcaciaRendererAsset_ValidateForAdditiveMergeAcceptsPartialDeferredAsset()
+    {
+        // A deferred renderer that only layers a post-process (bloom) onto the
+        // plugin baseline: it intentionally omits gbuffer/deferred_lighting (the
+        // plugins supply them). Full Validate() rejects it for incompleteness
+        // (ACRP108); the additive variant accepts it because the baseline owns
+        // those passes and the native merge re-validates the merged whole.
+        DataBridge.ClearCache();
+        var bloomId = AssetId.New();
+        LoadDataAsset(
+            bloomId.ToString(),
+            "type = \"AcaciaBloomFeature\"\norder = 2\nthreshold = 1.0\nintensity = 0.8\nscatter = 0.7\nmax_iterations = 6");
+        var s = new AcaciaRendererAsset
+        {
+            RenderingPath = AcaciaRenderingPath.Deferred,
+            feature_assets = new[] { bloomId.ToString() },
+        };
+
+        Assert.Contains(s.Validate(), d => d.Code == "ACRP108");
+        Assert.Empty(s.ValidateForAdditiveMerge());
+    }
+
+    [Fact]
+    public void AcaciaRendererAsset_ValidateForAdditiveMergeStillRejectsInvalidFeatureSettings()
+    {
+        // Intrinsic per-feature validity is still enforced in additive mode --
+        // only the self-completeness/whole-pipeline-ordering checks are dropped.
+        DataBridge.ClearCache();
+        var bloomId = AssetId.New();
+        LoadDataAsset(
+            bloomId.ToString(),
+            "type = \"AcaciaBloomFeature\"\nthreshold = -1.0\nintensity = 0.8\nscatter = 0.7\nmax_iterations = 6");
+        var s = new AcaciaRendererAsset
+        {
+            RenderingPath = AcaciaRenderingPath.Deferred,
+            feature_assets = new[] { bloomId.ToString() },
+        };
+
+        Assert.NotEmpty(s.ValidateForAdditiveMerge());
     }
 
     [Fact]
