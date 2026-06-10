@@ -4,26 +4,40 @@ using System.Globalization;
 namespace Acacia.Engine;
 
 /// <summary>
-/// Minimal TOML parser for the flat key=value subset used by .acaciadata files.
+/// Minimal TOML parser for the subset used by .acaciadata files: root-level <c>key = value</c>
+/// pairs plus nested <c>[table]</c> and <c>[[array-of-tables]]</c> sections.
 /// </summary>
 /// <remarks>
-/// Only root-level <c>key = value</c> pairs are read. A TOML table header (<c>[table]</c> or
-/// <c>[[array]]</c>) marks the end of the flat subset: in TOML all root-level keys precede the
-/// first table header, so parsing stops there and the table sections are ignored. Asset types
-/// whose schema includes nested tables (for example <c>InputActionMapAsset</c>) carry their full
-/// structure to the native loader, which parses the raw TOML itself; the managed side only needs
-/// the top-level <c>type</c> (and any flat fields) to construct and cache the instance.
+/// <para>
+/// Root-level keys (which in TOML always precede the first table header) carry the top-level
+/// <c>type</c> envelope and any flat scalar/array fields. A <c>[table]</c> header opens a nested
+/// section that parses into a child <see cref="Dictionary{TKey,TValue}"/>; a <c>[[array]]</c>
+/// header appends a child dictionary to a <see cref="List{T}"/> under that key, so repeated
+/// <c>[[blocks]]</c> sections accumulate into an array of tables. Dotted headers
+/// (<c>[parent.child]</c>) walk into nested dictionaries. The source-generated data-asset loader
+/// binds a <c>[table]</c> to a nested plain-class field and a <c>[[array]]</c> to an array/list of
+/// such classes.
+/// </para>
+/// <para>
+/// Asset types parsed natively (for example <c>InputActionMapAsset</c>) carry no bindable managed
+/// fields, so their table structure is parsed here but simply left unbound; the native loader
+/// re-parses the raw TOML itself.
+/// </para>
 /// </remarks>
 [EditorBrowsable(EditorBrowsableState.Never)]
 public static class TomlReader
 {
-    /// <summary>Parses the flat (root-level) portion of a TOML string into a type name and field dictionary.</summary>
+    /// <summary>Parses a TOML string into a type name and a (possibly nested) field dictionary.</summary>
     public static (string typeName, Dictionary<string, object> fields) Parse(string toml)
     {
         ArgumentNullException.ThrowIfNull(toml);
 
-        var fields = new Dictionary<string, object>(StringComparer.Ordinal);
+        var root = new Dictionary<string, object>(StringComparer.Ordinal);
         string? typeName = null;
+
+        // The dictionary the current key=value pairs land in. Starts at the root and is
+        // re-pointed by each table header to the section that header opens.
+        var section = root;
 
         foreach (var rawLine in toml.Split('\n'))
         {
@@ -31,11 +45,11 @@ public static class TomlReader
             if (line.Length == 0 || line[0] == '#')
                 continue;
 
-            // A table header ([table] / [[array]]) ends the flat root section. Everything below it
-            // belongs to tables, which this flat reader does not model; the consuming asset type
-            // (e.g. an input action map, parsed natively) handles that structure from the raw TOML.
             if (line[0] == '[')
-                break;
+            {
+                section = OpenSection(root, line);
+                continue;
+            }
 
             var eqIndex = line.IndexOf('=');
             if (eqIndex < 0)
@@ -45,7 +59,9 @@ public static class TomlReader
             var value = line[(eqIndex + 1)..].Trim();
             RequireKey(key);
 
-            if (key == "type")
+            // The root-level `type` key is the asset-type envelope. A `type` key inside a table is
+            // an ordinary nested field (e.g. an input action's value type) and stays in its section.
+            if (key == "type" && ReferenceEquals(section, root))
             {
                 if (typeName is not null)
                     throw new FormatException("TOML contains duplicate 'type' keys.");
@@ -54,14 +70,85 @@ public static class TomlReader
                 continue;
             }
 
-            if (!fields.TryAdd(key, ParseValue(value)))
+            if (!section.TryAdd(key, ParseValue(value)))
                 throw new FormatException($"TOML contains duplicate key '{key}'.");
         }
 
         if (typeName == null)
             throw new FormatException("TOML is missing required 'type' key.");
 
-        return (typeName, fields);
+        return (typeName, root);
+    }
+
+    /// <summary>
+    /// Resolves a table header line into the dictionary its key=value pairs accumulate into.
+    /// <c>[a.b]</c> opens (or re-enters) the nested table <c>b</c> under table <c>a</c>;
+    /// <c>[[a.b]]</c> appends a fresh table to the array <c>b</c> under <c>a</c>.
+    /// </summary>
+    private static Dictionary<string, object> OpenSection(Dictionary<string, object> root, string headerLine)
+    {
+        bool isArray = headerLine.StartsWith("[[", StringComparison.Ordinal);
+        var open = isArray ? "[[" : "[";
+        var close = isArray ? "]]" : "]";
+
+        if (!headerLine.StartsWith(open, StringComparison.Ordinal) ||
+            !headerLine.EndsWith(close, StringComparison.Ordinal) ||
+            headerLine.Length <= open.Length + close.Length)
+        {
+            throw new FormatException($"Malformed TOML table header: {headerLine}");
+        }
+
+        var path = headerLine[open.Length..^close.Length].Trim();
+        if (path.Length == 0)
+            throw new FormatException($"Empty TOML table header: {headerLine}");
+
+        var segments = path.Split('.');
+        var parent = root;
+
+        // Walk every segment but the last as plain nested tables.
+        for (int i = 0; i < segments.Length - 1; i++)
+            parent = DescendTable(parent, segments[i].Trim(), headerLine);
+
+        var leaf = segments[^1].Trim();
+        RequireKey(leaf);
+
+        if (isArray)
+        {
+            if (!parent.TryGetValue(leaf, out var existing))
+            {
+                var list = new List<object>();
+                parent[leaf] = list;
+                var entry = new Dictionary<string, object>(StringComparer.Ordinal);
+                list.Add(entry);
+                return entry;
+            }
+
+            if (existing is not List<object> array)
+                throw new FormatException($"TOML key '{leaf}' is both a value and an array-of-tables.");
+
+            var next = new Dictionary<string, object>(StringComparer.Ordinal);
+            array.Add(next);
+            return next;
+        }
+
+        return DescendTable(parent, leaf, headerLine);
+    }
+
+    /// <summary>Returns the nested table under <paramref name="key"/>, creating it if absent.</summary>
+    private static Dictionary<string, object> DescendTable(
+        Dictionary<string, object> parent, string key, string headerLine)
+    {
+        RequireKey(key);
+        if (parent.TryGetValue(key, out var existing))
+        {
+            if (existing is Dictionary<string, object> table)
+                return table;
+            throw new FormatException($"TOML table header '{headerLine}' conflicts with key '{key}'.");
+        }
+
+        var created = new Dictionary<string, object>(StringComparer.Ordinal);
+        parent[key] = created;
+        return created;
     }
 
     private static object ParseValue(string value)
@@ -260,6 +347,53 @@ public static class TomlReader
             result[i] = text;
         }
         return result;
+    }
+
+    /// <summary>
+    /// Returns a parsed <c>[table]</c> section as a field dictionary, for binding to a nested
+    /// plain-class field. Throws if the value is not a table (e.g. a scalar was authored where a
+    /// table is expected).
+    /// </summary>
+    public static Dictionary<string, object> ToTable(object value, string name)
+    {
+        if (value is Dictionary<string, object> table)
+            return table;
+        throw new FormatException($"Field '{name}' expected a TOML table ([{name}]).");
+    }
+
+    /// <summary>
+    /// Returns a parsed <c>[[array-of-tables]]</c> section as a list of field dictionaries, for
+    /// binding to an array/list of nested plain-class elements. Throws if the value is not an
+    /// array-of-tables or any element is not a table.
+    /// </summary>
+    public static List<Dictionary<string, object>> ToTableArray(object value, string name)
+    {
+        if (value is not List<object> list)
+            throw new FormatException($"Field '{name}' expected an array of TOML tables ([[{name}]]).");
+
+        var result = new List<Dictionary<string, object>>(list.Count);
+        for (int i = 0; i < list.Count; i++)
+        {
+            if (list[i] is not Dictionary<string, object> table)
+                throw new FormatException($"Field '{name}' element {i} must be a TOML table ([[{name}]]).");
+            result.Add(table);
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// Throws if a parsed nested table carries a key the target class does not declare, so a
+    /// misspelled or stray field fails loudly rather than binding nothing.
+    /// </summary>
+    public static void RequireKnownTableKeys(
+        Dictionary<string, object> table, string typeName, params string[] known)
+    {
+        foreach (var key in table.Keys)
+        {
+            if (Array.IndexOf(known, key) < 0)
+                throw new FormatException($"Unknown field '{key}' in TOML table for '{typeName}'.");
+        }
     }
 
     private static void RequireKey(string key)

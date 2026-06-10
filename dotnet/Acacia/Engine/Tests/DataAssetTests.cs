@@ -79,12 +79,182 @@ public class DataAssetTests
         Assert.Throws<FormatException>(() => TomlReader.ToVector3(new List<object> { 1L, 2L }));
         Assert.Throws<FormatException>(() => TomlReader.ToStringArray(new List<object> { 1L }));
     }
+
+    // ---- Nested [table] binding (finding #36) ----
+
+    [Fact]
+    public void Load_NestedTable_BindsChildClassField()
+    {
+        DataBridge.ClearCache();
+        var id = AssetId.New();
+        var toml =
+            "type = \"NestedDataAsset\"\n" +
+            "name = \"root\"\n" +
+            "[atlas]\n" +
+            "columns = 4\n" +
+            "rows = 8\n" +
+            "uv_inset = 0.0078\n";
+        Assert.Equal(0, DataBridge.CacheDataAsset(id, toml));
+
+        using var handle = Assets.Load(AssetRef<NestedDataAsset>.From(id));
+        var asset = handle.Asset;
+
+        Assert.Equal("root", asset.name);
+        Assert.NotNull(asset.atlas);
+        Assert.Equal(4, asset.atlas!.columns);
+        Assert.Equal(8, asset.atlas.rows);
+        Assert.Equal(0.0078f, asset.atlas.uv_inset);
+    }
+
+    [Fact]
+    public void Load_ArrayOfTables_BindsListOfChildClasses()
+    {
+        DataBridge.ClearCache();
+        var id = AssetId.New();
+        var toml =
+            "type = \"NestedDataAsset\"\n" +
+            "name = \"world\"\n" +
+            "[[blocks]]\n" +
+            "id = 1\n" +
+            "label = \"Grass\"\n" +
+            "[[blocks]]\n" +
+            "id = 2\n" +
+            "label = \"Dirt\"\n";
+        Assert.Equal(0, DataBridge.CacheDataAsset(id, toml));
+
+        using var handle = Assets.Load(AssetRef<NestedDataAsset>.From(id));
+        var asset = handle.Asset;
+
+        Assert.NotNull(asset.blocks);
+        Assert.Equal(2, asset.blocks!.Count);
+        Assert.Equal(1, asset.blocks[0].id);
+        Assert.Equal("Grass", asset.blocks[0].label);
+        Assert.Equal(2, asset.blocks[1].id);
+        Assert.Equal("Dirt", asset.blocks[1].label);
+    }
+
+    [Fact]
+    public void Load_MixedFlatAndNested_BindsAll()
+    {
+        DataBridge.ClearCache();
+        var id = AssetId.New();
+        var toml =
+            "type = \"NestedDataAsset\"\n" +
+            "name = \"mixed\"\n" +
+            "weights = [1.0, 2.0, 3.0]\n" +
+            "[atlas]\n" +
+            "columns = 2\n" +
+            "rows = 2\n" +
+            "uv_inset = 0.01\n" +
+            "[[blocks]]\n" +
+            "id = 7\n" +
+            "label = \"Log\"\n";
+        Assert.Equal(0, DataBridge.CacheDataAsset(id, toml));
+
+        using var handle = Assets.Load(AssetRef<NestedDataAsset>.From(id));
+        var asset = handle.Asset;
+
+        Assert.Equal("mixed", asset.name);
+        Assert.Equal(new[] { 1.0f, 2.0f, 3.0f }, asset.weights);
+        Assert.Equal(2, asset.atlas!.columns);
+        Assert.Single(asset.blocks!);
+        Assert.Equal(7, asset.blocks![0].id);
+        Assert.Equal("Log", asset.blocks[0].label);
+    }
+
+    [Fact]
+    public void Load_TableArrayElement_BoundToFixedArrayField()
+    {
+        DataBridge.ClearCache();
+        var id = AssetId.New();
+        var toml =
+            "type = \"NestedArrayDataAsset\"\n" +
+            "[[ores]]\n" +
+            "block = 6\n" +
+            "veins = 2\n" +
+            "[[ores]]\n" +
+            "block = 9\n" +
+            "veins = 1\n";
+        Assert.Equal(0, DataBridge.CacheDataAsset(id, toml));
+
+        using var handle = Assets.Load(AssetRef<NestedArrayDataAsset>.From(id));
+        var asset = handle.Asset;
+
+        Assert.NotNull(asset.ores);
+        Assert.Equal(2, asset.ores!.Length);
+        Assert.Equal(6, asset.ores[0].block);
+        Assert.Equal(2, asset.ores[0].veins);
+        Assert.Equal(9, asset.ores[1].block);
+    }
+
+    [Fact]
+    public void Load_UnknownNestedField_ThrowsLoudly()
+    {
+        DataBridge.ClearCache();
+        var id = AssetId.New();
+        // `bogus` is not a field on AtlasGrid -> loud error from RequireKnownTableKeys, no silent skip.
+        var toml =
+            "type = \"NestedDataAsset\"\n" +
+            "[atlas]\n" +
+            "columns = 4\n" +
+            "bogus = 3\n";
+        Assert.Throws<FormatException>(() => DataBridge.CacheDataAsset(id, toml));
+    }
+
+    [Fact]
+    public void Load_ScalarWhereTableExpected_ThrowsLoudly()
+    {
+        DataBridge.ClearCache();
+        var id = AssetId.New();
+        // `atlas` authored as a scalar, not a [table] -> loud error from ToTable.
+        var toml =
+            "type = \"NestedDataAsset\"\n" +
+            "atlas = 5\n";
+        Assert.Throws<FormatException>(() => DataBridge.CacheDataAsset(id, toml));
+    }
 }
 
-// Test-only concrete AcaciaData subclass (not source-generated in test project context)
+// Test-only concrete AcaciaData subclass. The source generator runs against the test assembly
+// (the SourceGenerator project is referenced as an Analyzer), so this gets registered with a
+// generated Populate just like a game data class.
 public class TestDataAsset : AcaciaData
 {
     public float Damage = 10.0f;
     public int Level = 1;
     public string Name = "Default";
+}
+
+// A data asset with a nested [table] field and an [[array-of-tables]] field, exercising the
+// generated nested-binding path (finding #36).
+public class NestedDataAsset : AcaciaData
+{
+    public string name = "";
+    public float[] weights = Array.Empty<float>();
+    public AtlasGrid? atlas;
+    public List<BlockRecord>? blocks;
+}
+
+public class AtlasGrid
+{
+    public int columns = 1;
+    public int rows = 1;
+    public float uv_inset;
+}
+
+public class BlockRecord
+{
+    public int id;
+    public string label = "";
+}
+
+// A data asset whose array-of-tables binds to a fixed array field (not a List).
+public class NestedArrayDataAsset : AcaciaData
+{
+    public OreRule[]? ores;
+}
+
+public class OreRule
+{
+    public int block;
+    public int veins;
 }
