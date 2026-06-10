@@ -1621,7 +1621,12 @@ fn show_floating_panel(
     let floating = match FloatingPanelWindow::new() {
         Ok(window) => window,
         Err(err) => {
-            eprintln!("acacia-editor-shell: failed to create floating panel {panel}: {err}");
+            push_console_error(
+                window,
+                host,
+                format!("failed to create floating panel {panel}: {err}"),
+                "dock",
+            );
             with_dock_save(dock, window, |state| {
                 state.dock_floating_panel(panel);
             });
@@ -1661,7 +1666,12 @@ fn show_floating_panel(
     });
 
     if let Err(err) = floating.show() {
-        eprintln!("acacia-editor-shell: failed to show floating panel {panel}: {err}");
+        push_console_error(
+            window,
+            host,
+            format!("failed to show floating panel {panel}: {err}"),
+            "dock",
+        );
         with_dock_save(dock, window, |state| {
             state.dock_floating_panel(panel);
         });

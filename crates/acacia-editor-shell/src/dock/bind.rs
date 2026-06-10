@@ -73,6 +73,10 @@ impl DockState {
         if let Some(root) = &self.layout_root {
             if let Err(err) = persist::save(root, &self.tree) {
                 eprintln!("acacia-editor-shell: failed to save dock layout: {err}");
+                // Surface the persistence failure in the editor console too. This
+                // call site has no window/host handle, so route through `tracing`,
+                // which the ConsoleTracingLayer drains into the console panel.
+                tracing::error!("failed to save dock layout: {err}");
             }
         }
     }

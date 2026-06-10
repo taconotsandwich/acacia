@@ -127,6 +127,17 @@ export component DockLeaf inherits Rectangle {
                         background: tab.active ? Theme.accent : transparent;
                     }
 
+                    // Tab-wide select TouchArea. Must stay below the dock-out
+                    // icon's TouchArea in z-order (declared before the content
+                    // layout) so the later-declared icon TouchArea wins pointer
+                    // events on its rect and stays clickable; the plain label
+                    // Text does not consume clicks, so they fall through here.
+                    tab-touch := TouchArea {
+                        clicked => {
+                            EditorBridge.select-tab(root.leaf-index, ti);
+                        }
+                    }
+
                     HorizontalLayout {
                         width: parent.width;
                         height: parent.height;
@@ -191,12 +202,6 @@ export component DockLeaf inherits Rectangle {
                         x: parent.width - 1px;
                         width: 1px;
                         background: Theme.border;
-                    }
-
-                    tab-touch := TouchArea {
-                        clicked => {
-                            EditorBridge.select-tab(root.leaf-index, ti);
-                        }
                     }
 
                     TooltipBubble {
