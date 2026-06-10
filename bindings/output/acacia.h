@@ -1225,6 +1225,7 @@ uint8_t acacia_physics_boxcast(acacia_vec3 center, acacia_vec3 half_extents, aca
 uint8_t acacia_physics_capsulecast(acacia_vec3 point_a, acacia_vec3 point_b, float radius, acacia_vec3 direction, float max_dist, acacia_physics_query_ffi query, acacia_raycast_hit_ffi* out_hit);
 int32_t acacia_physics_overlap_box(acacia_vec3 center, acacia_vec3 half_extents, acacia_quat rotation, acacia_physics_query_ffi query, acacia_entity* out_buf, int32_t buf_len);
 int32_t acacia_physics_overlap_capsule(acacia_vec3 point_a, acacia_vec3 point_b, float radius, acacia_physics_query_ffi query, acacia_entity* out_buf, int32_t buf_len);
+int32_t acacia_physics_point_inside(acacia_vec3 point, acacia_physics_query_ffi query, acacia_entity* out_buf, int32_t buf_len);
 acacia_status_code acacia_physics_2d_get_gravity(uint32_t world_id, acacia_vec2* out_gravity);
 acacia_status_code acacia_physics_2d_set_gravity(uint32_t world_id, const acacia_vec2* gravity);
 uint8_t acacia_physics_2d_raycast(uint32_t world_id, acacia_vec2 origin, acacia_vec2 direction, float max_dist, acacia_physics_query2_d_ffi query, acacia_raycast_hit2_d_ffi* out_hit);

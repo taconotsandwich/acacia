@@ -2336,6 +2336,10 @@ internal static partial class NativeMethods
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern int acacia_physics_overlap_capsule(Vec3 point_a, Vec3 point_b, float radius, FfiPhysicsQuery query, IntPtr out_buf, int buf_len);
 
+    /// <summary>Find all colliders containing a world-space point.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern int acacia_physics_point_inside(Vec3 point, FfiPhysicsQuery query, IntPtr out_buf, int buf_len);
+
     /// <summary>Get the current physics gravity vector for the given world id (0 = default world).</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_physics_2d_get_gravity(uint world_id, IntPtr out_gravity);

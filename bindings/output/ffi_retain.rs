@@ -550,6 +550,7 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_physics_overlap_box();
         fn acacia_physics_overlap_capsule();
         fn acacia_physics_overlap_sphere();
+        fn acacia_physics_point_inside();
         fn acacia_physics_raycast();
         fn acacia_physics_raycast_all();
         fn acacia_physics_set_gravity();
@@ -1297,6 +1298,7 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_physics_overlap_box as *const () as usize);
     black_box(acacia_physics_overlap_capsule as *const () as usize);
     black_box(acacia_physics_overlap_sphere as *const () as usize);
+    black_box(acacia_physics_point_inside as *const () as usize);
     black_box(acacia_physics_raycast as *const () as usize);
     black_box(acacia_physics_raycast_all as *const () as usize);
     black_box(acacia_physics_set_gravity as *const () as usize);

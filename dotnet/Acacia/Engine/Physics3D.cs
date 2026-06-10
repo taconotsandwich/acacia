@@ -238,6 +238,12 @@ public static class Physics3D
         return OverlapBox(center, halfExtents, rotation, query).Length > 0;
     }
 
+    /// <summary>Return true when any collider contains the given world-space point.</summary>
+    public static bool CheckPoint(Vector3 point, PhysicsQuery3D query = default)
+    {
+        return RawPointInside(point, ToFfiQuery(query), capacity: 1).Length > 0;
+    }
+
     public static PhysicsOverlap3D[] OverlapSphere(Vector3 center, float radius, PhysicsQuery3D query = default) =>
         OverlapArray(
             capacity => RawOverlapSphere(center, radius, ToFfiQuery(query), capacity));
@@ -280,6 +286,18 @@ public static class Physics3D
         Quaternion rotation = default,
         PhysicsQuery3D query = default) =>
         FillOverlaps(results, RawOverlapBox(center, halfExtents, ToQuat(rotation), ToFfiQuery(query), results.Length));
+
+    /// <summary>Find all entities whose colliders contain the given world-space point.</summary>
+    public static PhysicsOverlap3D[] PointInside(Vector3 point, PhysicsQuery3D query = default) =>
+        OverlapArray(
+            capacity => RawPointInside(point, ToFfiQuery(query), capacity));
+
+    /// <summary>Find all entities whose colliders contain the given world-space point, writing into the caller's span. Returns the number written.</summary>
+    public static int PointInside(
+        Vector3 point,
+        Span<PhysicsOverlap3D> results,
+        PhysicsQuery3D query = default) =>
+        FillOverlaps(results, RawPointInside(point, ToFfiQuery(query), results.Length));
 
     /// <summary>Enable or disable physics debug visualization.</summary>
     public static bool DebugDraw
@@ -490,6 +508,29 @@ public static class Physics3D
                 ffiCenter,
                 ffiHalfExtents,
                 rotation,
+                query,
+                (IntPtr)ptr,
+                capacity);
+            int written = ClampNativeCount(count, entities.Length);
+            if (written < entities.Length)
+                Array.Resize(ref entities, written);
+        }
+
+        return entities;
+    }
+
+    private static unsafe Entity[] RawPointInside(Vector3 point, FfiPhysicsQuery query, int capacity)
+    {
+        point = PhysicsGuards.RequireFinite(point, nameof(point));
+        if (capacity <= 0)
+            return Array.Empty<Entity>();
+
+        var ffiPoint = ToVec3(point);
+        var entities = new Entity[capacity];
+        fixed (Entity* ptr = entities)
+        {
+            int count = NativeMethods.acacia_physics_point_inside(
+                ffiPoint,
                 query,
                 (IntPtr)ptr,
                 capacity);
