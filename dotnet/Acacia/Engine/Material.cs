@@ -10,14 +10,6 @@ public enum AlphaMode : byte
     Blend = 2,
 }
 
-internal enum MaterialPipelineKind : byte
-{
-    Unlit = 0,
-    Lit = 1,
-    Pbr = 2,
-    Stylized = 3,
-}
-
 /// <summary>
 /// Abstract base class for materials. Wraps a material UUID stored in the
 /// Rust MaterialStore, accessed via lo/hi u64 halves across FFI.
@@ -194,23 +186,16 @@ public abstract class Material
         ThrowIfFailed(NativeMethods.acacia_material_destroy(IdLo, IdHi));
     }
 
-    internal static unsafe Material Wrap(ulong lo, ulong hi)
-    {
-        if (NativeMethods.acacia_material_exists(lo, hi) == 0)
-            return new MaterialHandle(lo, hi);
-
-        byte kind;
-        ThrowIfFailed(NativeMethods.acacia_material_get_pipeline_kind(lo, hi, (nint)(&kind)));
-
-        return (MaterialPipelineKind)kind switch
-        {
-            MaterialPipelineKind.Unlit => new UnlitMaterial(lo, hi),
-            MaterialPipelineKind.Lit => new LitMaterial(lo, hi),
-            MaterialPipelineKind.Pbr => new PbrMaterial(lo, hi),
-            MaterialPipelineKind.Stylized => new StylizedMaterial(lo, hi),
-            _ => throw new InvalidOperationException($"Unknown material pipeline kind {kind}."),
-        };
-    }
+    /// <summary>
+    /// Wrap this material's id as an <see cref="AssetRef{MaterialAsset}"/> so it can be
+    /// assigned to a renderer's material slot, e.g.
+    /// <c>renderer.Material = myUnlitMaterial.ToAssetRef();</c>.
+    /// A runtime-created material's id lives in the MaterialStore, not the asset registry,
+    /// so the returned reference is assignable to material slots but is not loadable via
+    /// <see cref="Assets.Load{T}(AssetRef{T})"/>.
+    /// </summary>
+    public AssetRef<MaterialAsset> ToAssetRef() =>
+        AssetRef<MaterialAsset>.From(LoHiToGuid(IdLo, IdHi));
 
     /// <summary>
     /// Convert a .NET Guid to the lo/hi u64 pair that matches
@@ -245,10 +230,5 @@ public abstract class Material
     {
         if (status != StatusCode.Ok)
             throw new InvalidOperationException(NativeErrors.Describe("Native material call failed", status));
-    }
-
-    private sealed class MaterialHandle : Material
-    {
-        internal MaterialHandle(ulong idLo, ulong idHi) : base(idLo, idHi) { }
     }
 }
