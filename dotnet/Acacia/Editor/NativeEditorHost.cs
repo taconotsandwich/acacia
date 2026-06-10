@@ -7,7 +7,7 @@ using Acacia.Editor.Assets;
 using Acacia.Editor.Diagnostics;
 using Acacia.Editor.Inspection;
 using Acacia.Editor.Launcher;
-using Acacia.Editor.Scene;
+using Acacia.Editor.World;
 using Acacia.Engine;
 
 namespace Acacia.Editor;
@@ -519,6 +519,9 @@ internal static class NativeEditorHostWire
             bool typed => EditorHostWireValue.Bool(typed),
             string typed => EditorHostWireValue.String(typed),
             AssetId typed => EditorHostWireValue.String(typed.ToString()),
+            NodeRef typed => EditorHostWireValue.String(typed.ToString()),
+            WorldDocumentId typed => EditorHostWireValue.String(typed.ToString()),
+            WorldDocument typed => EditorHostWireValue.String(typed.Id.ToString()),
             EntityRef typed => EditorHostWireValue.String(entities?.HostIdFor(typed) ?? typed.ToString()),
             ComponentTypeRef typed => EditorHostWireValue.Object(
                 new Dictionary<string, EditorHostWireValue>(StringComparer.Ordinal)
@@ -543,18 +546,18 @@ internal static class NativeEditorHostWire
                     ["rotation"] = ToWireQuaternion(typed.Rotation),
                     ["scale"] = ToWireVector3(typed.Scale),
                 }),
-            EntityCreateOptions typed => EditorHostWireValue.Object(
+            NodeCreateOptions typed => EditorHostWireValue.Object(
                 new Dictionary<string, EditorHostWireValue>(StringComparer.Ordinal)
                 {
                     ["name"] = EditorHostWireValue.String(typed.Name),
                     ["parent"] = typed.Parent is { } parent
-                        ? EditorHostWireValue.String(entities?.HostIdFor(parent) ?? parent.ToString())
+                        ? EditorHostWireValue.String(parent.ToString())
                         : EditorHostWireValue.Null(),
                     ["transform"] = typed.Transform is { } transform
                         ? FromClrValue(transform, entities)
                         : EditorHostWireValue.Null(),
                 }),
-            EntityDeleteOptions typed => EditorHostWireValue.Object(
+            NodeDeleteOptions typed => EditorHostWireValue.Object(
                 new Dictionary<string, EditorHostWireValue>(StringComparer.Ordinal)
                 {
                     ["keepChildren"] = EditorHostWireValue.Bool(typed.KeepChildren),
@@ -617,6 +620,8 @@ internal static class NativeEditorHostWire
                 }),
             IReadOnlyList<ImportedAssetOutput> typed => EditorHostWireValue.List(
                 typed.Select(output => FromClrValue(output, entities)).ToArray()),
+            IReadOnlyList<NodeRef> typed => EditorHostWireValue.List(
+                typed.Select(node => EditorHostWireValue.String(node.ToString())).ToArray()),
             IReadOnlyList<EntityRef> typed => EditorHostWireValue.List(
                 typed.Select(entity => EditorHostWireValue.String(
                     entities?.HostIdFor(entity) ?? entity.ToString())).ToArray()),
@@ -705,8 +710,7 @@ internal static class NativeEditorHostWire
             ["vector4Value"] = ToWireVector4(value.Vector4Value),
             ["quaternionValue"] = ToWireQuaternion(value.QuaternionValue),
             ["colorValue"] = ToWireColor(value.ColorValue),
-            ["entityValue"] = EditorHostWireValue.String(
-                entities?.HostIdFor(value.EntityValue) ?? value.EntityValue.ToString()),
+            ["nodeValue"] = EditorHostWireValue.String(value.NodeValue.ToString()),
             ["assetValue"] = EditorHostWireValue.String(value.AssetValue.ToString()),
             ["typeName"] = value.TypeName is { } typeName
                 ? EditorHostWireValue.String(typeName)
@@ -782,6 +786,21 @@ internal static class NativeEditorHostWire
         if (nonNullableExpectedType == typeof(AssetId))
         {
             return AssetId.Parse(value.AsString());
+        }
+
+        if (nonNullableExpectedType == typeof(NodeRef))
+        {
+            return NodeValue(value);
+        }
+
+        if (nonNullableExpectedType == typeof(WorldDocumentId))
+        {
+            return new WorldDocumentId(value.AsString());
+        }
+
+        if (nonNullableExpectedType == typeof(WorldDocument))
+        {
+            return WorldDocumentValue(value);
         }
 
         if (nonNullableExpectedType == typeof(EntityRef))
@@ -879,9 +898,9 @@ internal static class NativeEditorHostWire
             return ConsoleCommandResultValue(value);
         }
 
-        if (nonNullableExpectedType == typeof(SceneNodeInfo))
+        if (nonNullableExpectedType == typeof(WorldNodeInfo))
         {
-            return SceneNodeInfoValue(value, entities);
+            return WorldNodeInfoValue(value, entities);
         }
 
         if (expectedType == typeof(IReadOnlyList<AssetImporterDescriptor>))
@@ -904,9 +923,9 @@ internal static class NativeEditorHostWire
             return value.AsList().Select(AssetFolderInfoValue).ToArray();
         }
 
-        if (expectedType == typeof(IReadOnlyList<SceneNodeInfo>))
+        if (expectedType == typeof(IReadOnlyList<WorldNodeInfo>))
         {
-            return value.AsList().Select(item => SceneNodeInfoValue(item, entities)).ToArray();
+            return value.AsList().Select(item => WorldNodeInfoValue(item, entities)).ToArray();
         }
 
         if (expectedType == typeof(IReadOnlyList<ComponentSchema>))
@@ -917,6 +936,11 @@ internal static class NativeEditorHostWire
         if (expectedType == typeof(IReadOnlyList<InspectorEditorDescriptor>))
         {
             return value.AsList().Select(InspectorEditorDescriptorValue).ToArray();
+        }
+
+        if (expectedType == typeof(IReadOnlyList<NodeRef>))
+        {
+            return value.AsList().Select(NodeValue).ToArray();
         }
 
         if (expectedType == typeof(IReadOnlyList<EntityRef>))
@@ -1084,7 +1108,7 @@ internal static class NativeEditorHostWire
             PropertyValueKind.Quaternion => PropertyValue.Quaternion(
                 QuaternionValue(RequiredValue(fields, "quaternionValue"))),
             PropertyValueKind.Color => PropertyValue.Color(ColorValue(RequiredValue(fields, "colorValue"))),
-            PropertyValueKind.Entity => PropertyValue.Entity(RequiredEntity(fields, "entityValue", entities)),
+            PropertyValueKind.Node => PropertyValue.Node(RequiredNode(fields, "nodeValue")),
             PropertyValueKind.Asset => PropertyValue.Asset(
                 AssetId.Parse(RequiredString(fields, "assetValue")),
                 OptionalString(fields, "typeName")),
@@ -1138,7 +1162,7 @@ internal static class NativeEditorHostWire
     {
         var fields = value.AsObject();
         return new InspectorContext(
-            RequiredList(fields, "targets").Select(item => EntityValue(item, entities)).ToArray(),
+            RequiredList(fields, "nodes").Select(NodeValue).ToArray(),
             RequiredList(fields, "components")
                 .Select(item => InspectorComponentStateValue(item, entities))
                 .ToArray());
@@ -1263,19 +1287,19 @@ internal static class NativeEditorHostWire
             RequiredString(fields, "message"));
     }
 
-    private static SceneNodeInfo SceneNodeInfoValue(
+    private static WorldNodeInfo WorldNodeInfoValue(
         EditorHostWireValue value,
         NativeEditorHostEntityMap? entities)
     {
         var fields = value.AsObject();
-        var entity = RequiredEntity(fields, "entity", entities);
+        var node = RequiredNode(fields, "node");
         var children = fields.TryGetValue("children", out var rawChildren)
-            ? rawChildren.AsList().Select(child => EntityValue(child, entities)).ToArray()
-            : Array.Empty<EntityRef>();
-        return new SceneNodeInfo(
-            entity,
+            ? rawChildren.AsList().Select(NodeValue).ToArray()
+            : Array.Empty<NodeRef>();
+        return new WorldNodeInfo(
+            node,
             RequiredString(fields, "name"),
-            OptionalEntity(fields, "parent", entities),
+            OptionalNode(fields, "parent"),
             (int)RequiredI64(fields, "siblingIndex"),
             RequiredBool(fields, "isActive"),
             children);
@@ -1354,6 +1378,20 @@ internal static class NativeEditorHostWire
             ? EntityValue(value, entities)
             : throw new InvalidOperationException($"missing entity field '{name}'");
 
+    private static NodeRef RequiredNode(
+        IReadOnlyDictionary<string, EditorHostWireValue> fields,
+        string name) =>
+        fields.TryGetValue(name, out var value)
+            ? NodeValue(value)
+            : throw new InvalidOperationException($"missing node field '{name}'");
+
+    private static NodeRef? OptionalNode(
+        IReadOnlyDictionary<string, EditorHostWireValue> fields,
+        string name) =>
+        fields.TryGetValue(name, out var value) && value.Kind != EditorHostWireValueKind.Null
+            ? NodeValue(value)
+            : null;
+
     private static EntityRef? OptionalEntity(
         IReadOnlyDictionary<string, EditorHostWireValue> fields,
         string name,
@@ -1361,6 +1399,14 @@ internal static class NativeEditorHostWire
         fields.TryGetValue(name, out var value) && value.Kind != EditorHostWireValueKind.Null
             ? EntityValue(value, entities)
             : null;
+
+    private static NodeRef NodeValue(EditorHostWireValue value) => new(value.AsString());
+
+    private static WorldDocument WorldDocumentValue(EditorHostWireValue value)
+    {
+        var fields = value.AsObject();
+        return new WorldDocument(new WorldDocumentId(RequiredString(fields, "id")));
+    }
 
     private static EntityRef EntityValue(EditorHostWireValue value, NativeEditorHostEntityMap? entities) =>
         entities?.ReferenceForHostId(value.AsString()) ?? default;

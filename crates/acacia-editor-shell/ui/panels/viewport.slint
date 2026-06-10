@@ -1,0 +1,116 @@
+import { Theme } from "../theme.slint";
+import { EditorBridge } from "../bridge.slint";
+import { Icons } from "../icons.slint";
+import { FlatButton } from "../widgets.slint";
+
+// Live engine viewport panel: the readback frame scaled to fit, with a thin
+// status line beneath it. The black background shows through letterboxing.
+//
+// Content only — the titled frame / tab header is supplied by whatever docks it.
+// All data and input flow through the EditorBridge global so a re-tabbed panel
+// needs no per-instance sync: it reads the frame/status, publishes its on-screen
+// pixel size (so main.rs resizes the offscreen target to match), and emits the
+// pointer/scroll/key callbacks that drive the editor camera.
+export component ViewportPanel inherits Rectangle {
+    background: #000000;
+    border-color: Theme.border;
+    border-width: 1px;
+
+    viewport-cell := Rectangle {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: Math.max(0px, root.height - Theme.icon-button-size);
+        clip: true;
+        // Report the on-screen size so main.rs resizes the render target to
+        // match the panel.
+        init => {
+            EditorBridge.viewport-px-width = self.width;
+            EditorBridge.viewport-px-height = self.height;
+        }
+        changed width => {
+            EditorBridge.viewport-px-width = self.width;
+        }
+        changed height => {
+            EditorBridge.viewport-px-height = self.height;
+        }
+        Image {
+            source: EditorBridge.viewport-frame;
+            image-fit: contain;
+            width: 100%;
+            height: 100%;
+        }
+        // Keyboard focus for WASD/QE fly + F frame. Focused on click by the
+        // TouchArea below.
+        focus-scope := FocusScope {
+            key-pressed(event) => {
+                EditorBridge.viewport-key(event.text, true);
+                accept
+            }
+            key-released(event) => {
+                EditorBridge.viewport-key(event.text, false);
+                accept
+            }
+        }
+        // Mouse capture for orbit / pan / zoom / look.
+        TouchArea {
+            pointer-event(event) => {
+                if (event.kind != PointerEventKind.move) {
+                    if (event.kind == PointerEventKind.down) {
+                        focus-scope.focus();
+                    }
+                    EditorBridge.viewport-pointer(
+                        event.button == PointerEventButton.left ? "left"
+                            : event.button == PointerEventButton.right ? "right"
+                            : event.button == PointerEventButton.middle ? "middle"
+                            : "other",
+                        event.kind == PointerEventKind.down ? "down"
+                            : event.kind == PointerEventKind.up ? "up"
+                            : "cancel",
+                        event.modifiers.alt,
+                        event.modifiers.shift,
+                        event.modifiers.control,
+                        self.mouse-x,
+                        self.mouse-y,
+                    );
+                }
+            }
+            moved => {
+                EditorBridge.viewport-moved(self.mouse-x, self.mouse-y);
+            }
+            scroll-event(event) => {
+                EditorBridge.viewport-scroll(event.delta-y);
+                accept
+            }
+        }
+    }
+
+    Rectangle {
+        x: 0;
+        y: root.height - self.height;
+        width: root.width;
+        height: Theme.icon-button-size;
+        background: Theme.header-bg;
+        HorizontalLayout {
+            padding-left: 4px;
+            padding-right: 8px;
+            spacing: 6px;
+            FlatButton {
+                icon: Icons.select;
+                tooltip: "Frame selected node";
+                enabled: EditorBridge.has-selection;
+                clicked => {
+                    EditorBridge.viewport-frame-selected();
+                }
+            }
+            Text {
+                text: EditorBridge.viewport-status;
+                color: Theme.dim-text;
+                font-size: 11px;
+                font-family: Theme.ui-font;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+        }
+    }
+}

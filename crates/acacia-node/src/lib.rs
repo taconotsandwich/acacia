@@ -13,7 +13,11 @@ pub mod save;
 pub mod schema;
 
 pub use error::NodeError;
-pub use file::{NodeData, NodeFile, NodeHeader, NodeSettings, Transform2DData, Transform3DData};
+pub use file::{
+    script_fields_without_metadata, script_table_enabled, set_script_table_enabled, NodeData,
+    NodeFile, NodeHeader, NodeSettings, Transform2DData, Transform3DData, SCRIPT_ENABLED_FIELD,
+    SCRIPT_METADATA_TABLE,
+};
 pub use instance::{NodeAsset, NodeAssetLoader};
 pub use lazy::{LazyNodeFile, NodeSkeleton};
 pub use load::{
@@ -23,17 +27,17 @@ pub use load::{
 };
 pub use merge::{three_way_merge, MergeResult};
 pub use operation::{NodeLoadOpState, NodeLoadOperation};
-pub use prefab::{
-    expand_all_instances, expand_instance, remap_descendant_id, ExpandedNodeMeta, ExpandedSubtree,
-    InstanceRootMeta, OverrideDelta, PrefabResolver,
-};
 pub use plugin::{
     create_node, ensure_node_runtime, is_node_entity, load_node_async, load_node_file_into_world,
     load_node_file_into_world_with_sources, load_node_into_world, loaded_node_id_for_root,
-    mark_node_entities, mark_node_entity,
-    mark_node_subtree, register_layers_node_descriptor, register_node_console_commands,
-    register_node_runtime_components, remove_loaded_node_owner_subtree, save_world_node,
-    unload_node, LoadedNode, LoadedNodeOwner, LoadedNodeRegistry, NodeMarker, NodePlugin,
+    mark_node_entities, mark_node_entity, mark_node_subtree, register_layers_node_descriptor,
+    register_node_console_commands, register_node_runtime_components,
+    remove_loaded_node_owner_subtree, save_world_node, unload_node, LoadedNode, LoadedNodeOwner,
+    LoadedNodeRegistry, NodeMarker, NodePlugin,
+};
+pub use prefab::{
+    expand_all_instances, expand_instance, remap_descendant_id, ExpandedNodeMeta, ExpandedSubtree,
+    InstanceRootMeta, OverrideDelta, PrefabResolver,
 };
 pub use registry::{
     default_descriptor_key_for_component, default_descriptor_ref_for_component, AssetDependencyFn,

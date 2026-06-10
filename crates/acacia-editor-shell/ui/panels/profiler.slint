@@ -1,0 +1,312 @@
+import { Theme } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { FlatButton, MonoCheck } from "../widgets.slint";
+import { EditorBridge } from "../bridge.slint";
+import { ListView } from "std-widgets.slint";
+
+// Profiler panel: a controls strip (Profiling/Live toggles + Export Trace +
+// status), a frame-time sparkline (click a bar to pin its detail and drop Live),
+// and a 4-column detail area (Phases, Systems, Spans, GPU Passes). The panel
+// reads its data/actions from the EditorBridge global directly — profiler data is
+// live engine telemetry pushed each tick by dock::sinks::sync_profiler, so no
+// per-instance bindings. Content only.
+export component ProfilerPanel inherits Rectangle {
+    background: Theme.panel-bg;
+
+    VerticalLayout {
+        // Controls: toggle collection, follow-latest vs pinned, and export a
+        // Chrome/Perfetto trace. Status shows the currently displayed frame.
+        Rectangle {
+            height: Theme.toolbar-height;
+            background: Theme.header-bg;
+            VerticalLayout {
+                padding-left: 4px;
+                padding-right: 4px;
+                padding-top: 2px;
+                padding-bottom: 2px;
+                HorizontalLayout {
+                    spacing: 8px;
+                    MonoCheck {
+                        text: "Profiling";
+                        tooltip: "Collect profiler samples";
+                        checked: EditorBridge.profiler-enabled;
+                        toggled(value) => {
+                            EditorBridge.toggle-profiling(value);
+                        }
+                    }
+                    MonoCheck {
+                        text: "Live";
+                        tooltip: "Follow latest profiler frame";
+                        checked: EditorBridge.profiler-follow-live;
+                        toggled(value) => {
+                            EditorBridge.toggle-follow-live(value);
+                        }
+                    }
+                    FlatButton {
+                        text: "Export Trace";
+                        icon: Icons.save;
+                        tooltip: "Export profiler trace";
+                        clicked => {
+                            EditorBridge.export-trace();
+                        }
+                    }
+                    Text {
+                        text: EditorBridge.profiler-status;
+                        color: Theme.dim-text;
+                        font-size: 11px;
+                        font-family: Theme.ui-font;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                        overflow: elide;
+                    }
+                }
+            }
+        }
+
+        // Frame-time sparkline: one bar per recent frame, height proportional to
+        // total frame time, red when over budget. Click a bar to pin its detail
+        // (and drop Live).
+        Rectangle {
+            height: 54px;
+            background: #000000;
+            border-radius: Theme.control-radius;
+            HorizontalLayout {
+                padding: 1px;
+                spacing: 0px;
+                for row in EditorBridge.frame-summary-rows: Rectangle {
+                    Rectangle {
+                        width: parent.width;
+                        height: parent.height * row.height-frac;
+                        y: parent.height - self.height;
+                        background: row.selected
+                            ? Theme.text
+                            : (row.over-budget ? Theme.error-text : Theme.accent);
+                    }
+                    TouchArea {
+                        clicked => {
+                            EditorBridge.select-frame(row.frame);
+                        }
+                    }
+                }
+            }
+        }
+
+        // Selected-frame detail: phases, systems, spans, GPU.
+        HorizontalLayout {
+            vertical-stretch: 1;
+            padding: 2px;
+            spacing: 4px;
+
+            // Phases (fixed 7) with proportional bars.
+            VerticalLayout {
+                width: 240px;
+                Text {
+                    text: "Phases";
+                    color: Theme.dim-text;
+                    font-size: 11px;
+                    font-family: Theme.ui-font;
+                    font-weight: 700;
+                    height: Theme.row-height;
+                    vertical-alignment: center;
+                }
+                ListView {
+                    vertical-stretch: 1;
+                    for row in EditorBridge.phase-rows: Rectangle {
+                        width: parent.width;
+                        height: Theme.row-height;
+                        HorizontalLayout {
+                            padding-left: 4px;
+                            padding-right: 4px;
+                            spacing: 6px;
+                            Text {
+                                text: row.name;
+                                color: Theme.text;
+                                font-size: 11px;
+                                font-family: Theme.ui-font;
+                                vertical-alignment: center;
+                                width: 84px;
+                                overflow: elide;
+                            }
+                            Rectangle {
+                                horizontal-stretch: 1;
+                                Rectangle {
+                                    x: 0;
+                                    width: parent.width * row.frac;
+                                    height: 10px;
+                                    y: (parent.height - self.height) / 2;
+                                    background: Theme.accent;
+                                }
+                            }
+                            Text {
+                                text: row.ms-text;
+                                color: Theme.dim-text;
+                                font-size: 11px;
+                                font-family: Theme.ui-font;
+                                vertical-alignment: center;
+                                width: 56px;
+                                horizontal-alignment: right;
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Systems (scrollable), longest-first.
+            VerticalLayout {
+                horizontal-stretch: 1;
+                Text {
+                    text: "Systems";
+                    color: Theme.dim-text;
+                    font-size: 11px;
+                    font-family: Theme.ui-font;
+                    font-weight: 700;
+                    height: Theme.row-height;
+                    vertical-alignment: center;
+                }
+                ListView {
+                    vertical-stretch: 1;
+                    for row in EditorBridge.system-rows: Rectangle {
+                        width: parent.width;
+                        height: Theme.row-height;
+                        HorizontalLayout {
+                            padding-left: 4px;
+                            padding-right: 4px;
+                            spacing: 6px;
+                            Text {
+                                text: row.name;
+                                color: Theme.text;
+                                font-size: 11px;
+                                font-family: Theme.ui-font;
+                                vertical-alignment: center;
+                                horizontal-stretch: 1;
+                                overflow: elide;
+                            }
+                            Text {
+                                text: row.phase;
+                                color: Theme.dim-text;
+                                font-size: 10px;
+                                font-family: Theme.ui-font;
+                                vertical-alignment: center;
+                                width: 80px;
+                            }
+                            Text {
+                                text: row.ms-text;
+                                color: Theme.dim-text;
+                                font-size: 11px;
+                                font-family: Theme.ui-font;
+                                vertical-alignment: center;
+                                width: 56px;
+                                horizontal-alignment: right;
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Custom spans (scrollable), indented by depth.
+            VerticalLayout {
+                width: 200px;
+                Text {
+                    text: "Spans";
+                    color: Theme.dim-text;
+                    font-size: 11px;
+                    font-family: Theme.ui-font;
+                    font-weight: 700;
+                    height: Theme.row-height;
+                    vertical-alignment: center;
+                }
+                ListView {
+                    vertical-stretch: 1;
+                    for row in EditorBridge.span-rows: Rectangle {
+                        width: parent.width;
+                        height: Theme.row-height;
+                        HorizontalLayout {
+                            padding-left: 4px + row.depth * 12px;
+                            padding-right: 4px;
+                            spacing: 6px;
+                            Text {
+                                text: row.name;
+                                color: Theme.text;
+                                font-size: 11px;
+                                font-family: Theme.ui-font;
+                                vertical-alignment: center;
+                                horizontal-stretch: 1;
+                                overflow: elide;
+                            }
+                            Text {
+                                text: row.ms-text;
+                                color: Theme.dim-text;
+                                font-size: 11px;
+                                font-family: Theme.ui-font;
+                                vertical-alignment: center;
+                                width: 52px;
+                                horizontal-alignment: right;
+                            }
+                        }
+                    }
+                }
+                Text {
+                    text: EditorBridge.span-rows.length == 0 ? "No spans recorded" : "";
+                    color: Theme.dim-text;
+                    font-size: 10px;
+                    font-family: Theme.ui-font;
+                    height: EditorBridge.span-rows.length == 0 ? Theme.row-height : 0px;
+                    vertical-alignment: center;
+                }
+            }
+
+            // GPU passes (scrollable); empty until the render path emits
+            // GpuPassTiming (a v1 follow-up).
+            VerticalLayout {
+                width: 170px;
+                Text {
+                    text: "GPU";
+                    color: Theme.dim-text;
+                    font-size: 11px;
+                    font-family: Theme.ui-font;
+                    font-weight: 700;
+                    height: Theme.row-height;
+                    vertical-alignment: center;
+                }
+                ListView {
+                    vertical-stretch: 1;
+                    for row in EditorBridge.gpu-pass-rows: Rectangle {
+                        width: parent.width;
+                        height: Theme.row-height;
+                        HorizontalLayout {
+                            padding-left: 4px;
+                            padding-right: 4px;
+                            spacing: 6px;
+                            Text {
+                                text: row.name;
+                                color: Theme.text;
+                                font-size: 11px;
+                                font-family: Theme.ui-font;
+                                vertical-alignment: center;
+                                horizontal-stretch: 1;
+                                overflow: elide;
+                            }
+                            Text {
+                                text: row.ms-text;
+                                color: Theme.dim-text;
+                                font-size: 11px;
+                                font-family: Theme.ui-font;
+                                vertical-alignment: center;
+                                width: 52px;
+                                horizontal-alignment: right;
+                            }
+                        }
+                    }
+                }
+                Text {
+                    text: EditorBridge.gpu-pass-rows.length == 0 ? "No GPU timing captured" : "";
+                    color: Theme.dim-text;
+                    font-size: 10px;
+                    font-family: Theme.ui-font;
+                    height: EditorBridge.gpu-pass-rows.length == 0 ? Theme.row-height : 0px;
+                    vertical-alignment: center;
+                }
+            }
+        }
+    }
+}

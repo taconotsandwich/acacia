@@ -9,8 +9,14 @@ use acacia_core::AssetId;
 use acacia_import::{compute_input_fingerprint, ImportOptions, ImportOutcome, ImporterRegistry};
 use acacia_node::{read_node_file, write_node_file, NodeFile};
 use acacia_project::{manifest::ProjectManifest, scaffold};
+use serde::Deserialize;
 
-use crate::state::{AssetEntry, AssetLifecycleState, EditorState, InspectorField, SceneNode};
+use crate::state::{
+    AssetEntry, AssetLifecycleState, EditorState, InspectorField, SceneNode, ScriptBehaviorEntry,
+};
+
+const EDITOR_SCRIPT_OUTPUT_DIR: &str = "build/editor/debug/scripts-native";
+const BEHAVIOR_MANIFEST_FILE: &str = "behavior_manifest.json";
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ManagedProjectAssetOutput {
@@ -60,6 +66,24 @@ pub struct ProjectImportOutcome {
     pub importer_id: String,
     pub source_path: String,
     pub skipped: bool,
+}
+
+#[derive(Debug, Deserialize)]
+struct BehaviorManifestFile {
+    #[serde(rename = "schemaVersion")]
+    schema_version: u32,
+    behaviors: Vec<BehaviorManifestEntry>,
+}
+
+#[derive(Debug, Deserialize)]
+struct BehaviorManifestEntry {
+    #[serde(rename = "fullName")]
+    full_name: String,
+    name: String,
+    #[serde(rename = "typeId")]
+    type_id: u64,
+    #[serde(rename = "callbackMask")]
+    callback_mask: u8,
 }
 
 impl AssetFilesystemOperation {
@@ -133,7 +157,7 @@ pub enum EditorProjectError {
     #[error("no project is open")]
     NoOpenProject,
 
-    #[error("project has no editable startup scene")]
+    #[error("project has no editable startup world")]
     NoStartupScene,
 
     #[error("project-relative path '{0}' must stay inside the project")]
@@ -176,6 +200,12 @@ pub enum EditorProjectError {
 
     #[error("Acacia.FieldScanner project was not found: {0}")]
     FieldScannerUnavailable(String),
+
+    #[error("compiled script manifest was not found: {0}")]
+    BehaviorManifestUnavailable(String),
+
+    #[error("compiled script manifest is invalid: {0}")]
+    BehaviorManifestInvalid(String),
 
     #[error("failed to run dotnet build: {0}")]
     DotnetUnavailable(String),
@@ -244,10 +274,11 @@ pub fn open_project_into_state(
     let project_name = manifest.project.name.clone();
     let loaded_scene = load_startup_scene(&project_dir, &manifest)?;
     let assets = load_asset_registry(&project_dir)?;
+    let script_behaviors = load_script_behavior_manifest(&project_dir);
     let viewport_status = loaded_scene
         .as_ref()
-        .map(|scene| format!("Loaded startup scene: {}", scene.relative_path))
-        .unwrap_or_else(|| "Project has no startup scene.".to_string());
+        .map(|scene| format!("Loaded startup world: {}", scene.node_file.header.name))
+        .unwrap_or_else(|| "Project has no startup world.".to_string());
 
     state.set_project(
         manifest.project.name,
@@ -261,10 +292,62 @@ pub fn open_project_into_state(
         state.set_scene_nodes(Vec::new());
     }
     state.set_assets(assets);
+    match script_behaviors {
+        Ok(behaviors) => state.set_script_behavior_manifest(behaviors, None),
+        Err(err) => {
+            let message = err.to_string();
+            state.set_script_behavior_manifest(Vec::new(), Some(message.clone()));
+            state.report_error(message, "scripting");
+        }
+    }
     Ok(LoadedProjectInfo {
         name: project_name,
         project_dir,
     })
+}
+
+fn load_script_behavior_manifest(
+    project_dir: &Path,
+) -> Result<Vec<ScriptBehaviorEntry>, EditorProjectError> {
+    let manifest_path = project_dir
+        .join(EDITOR_SCRIPT_OUTPUT_DIR)
+        .join(BEHAVIOR_MANIFEST_FILE);
+    if !manifest_path.exists() {
+        return Err(EditorProjectError::BehaviorManifestUnavailable(format!(
+            "{}; run Build Scripts to generate compiled script discovery",
+            manifest_path.display()
+        )));
+    }
+
+    let text = std::fs::read_to_string(&manifest_path)?;
+    let parsed: BehaviorManifestFile = serde_json::from_str(&text).map_err(|err| {
+        EditorProjectError::BehaviorManifestInvalid(format!("{}: {err}", manifest_path.display()))
+    })?;
+    if parsed.schema_version != 1 {
+        return Err(EditorProjectError::BehaviorManifestInvalid(format!(
+            "{}: unsupported schema version {}",
+            manifest_path.display(),
+            parsed.schema_version
+        )));
+    }
+
+    let mut behaviors = parsed
+        .behaviors
+        .into_iter()
+        .map(|entry| ScriptBehaviorEntry {
+            full_name: entry.full_name,
+            simple_name: entry.name,
+            type_id: entry.type_id,
+            callback_mask: entry.callback_mask,
+        })
+        .collect::<Vec<_>>();
+    behaviors.sort_by(|a, b| {
+        a.full_name
+            .cmp(&b.full_name)
+            .then_with(|| a.type_id.cmp(&b.type_id))
+    });
+    behaviors.dedup_by(|a, b| a.full_name == b.full_name);
+    Ok(behaviors)
 }
 
 pub fn save_project_scene_from_state(state: &EditorState) -> Result<(), EditorProjectError> {
@@ -285,7 +368,7 @@ pub fn save_project_scene_from_state(state: &EditorState) -> Result<(), EditorPr
 
 pub fn refresh_project_assets(state: &mut EditorState) -> Result<(), EditorProjectError> {
     let project_dir = open_project_dir_from_state(state)?;
-    let assets = load_asset_registry(&project_dir)?;
+    let assets = load_asset_registry_with_scan(&project_dir, AssetLifecycleScan::Full)?;
     state.set_assets(assets);
     state.report_info("Asset registry refreshed.", "assets");
     Ok(())
@@ -301,7 +384,11 @@ pub fn register_project_asset(
     let mut registry = read_asset_registry(&registry_path)?;
     registry.register(&relative_path);
     write_asset_registry(&registry_path, &registry)?;
-    state.set_assets(asset_entries_from_registry(&project_dir, &registry)?);
+    state.set_assets(asset_entries_from_registry(
+        &project_dir,
+        &registry,
+        AssetLifecycleScan::Fast,
+    )?);
     state.report_info(format!("Registered asset {relative_path}"), "assets");
     Ok(())
 }
@@ -343,7 +430,11 @@ pub fn register_managed_project_assets(
     }
 
     write_asset_registry(&registry_path, &registry)?;
-    state.set_assets(asset_entries_from_registry(&project_dir, &registry)?);
+    state.set_assets(asset_entries_from_registry(
+        &project_dir,
+        &registry,
+        AssetLifecycleScan::Fast,
+    )?);
     state.report_info(
         format!("Registered managed assets {}", registered_paths.join(", ")),
         "assets",
@@ -362,7 +453,14 @@ pub fn get_project_asset_by_path(
     Ok(registry
         .lookup_by_path(&relative_path)
         .cloned()
-        .map(|entry| asset_entry_from_registry_entry(&project_dir, &entry, &import_manifest))
+        .map(|entry| {
+            asset_entry_from_registry_entry(
+                &project_dir,
+                &entry,
+                &import_manifest,
+                AssetLifecycleScan::Fast,
+            )
+        })
         .transpose()?)
 }
 
@@ -442,7 +540,11 @@ pub fn move_project_asset(
 
     let registry = registry_from_entries(entries)?;
     write_asset_registry(&registry_path, &registry)?;
-    state.set_assets(asset_entries_from_registry(&project_dir, &registry)?);
+    state.set_assets(asset_entries_from_registry(
+        &project_dir,
+        &registry,
+        AssetLifecycleScan::Fast,
+    )?);
     state.report_info(format!("Moved asset to {target_path}"), "assets");
     Ok(())
 }
@@ -492,7 +594,7 @@ pub fn move_project_asset_journaled(
     write_asset_registry(&registry_path, &after_registry)?;
     state.replace_assets_undoable(
         format!("Move asset {source_file_path}"),
-        asset_entries_from_registry(&project_dir, &after_registry)?,
+        asset_entries_from_registry(&project_dir, &after_registry, AssetLifecycleScan::Fast)?,
     );
     state.report_info(format!("Moved asset to {target_path}"), "assets");
 
@@ -523,7 +625,7 @@ pub fn set_project_asset_labels(
     write_asset_registry(&registry_path, &registry)?;
     state.replace_assets_undoable(
         format!("Set labels for asset {asset_id}"),
-        asset_entries_from_registry(&project_dir, &registry)?,
+        asset_entries_from_registry(&project_dir, &registry, AssetLifecycleScan::Fast)?,
     );
     state.report_info(format!("Updated labels for asset {asset_id}"), "assets");
     Ok(())
@@ -552,7 +654,11 @@ pub fn delete_project_asset(
 
     let registry = registry_from_entries(entries)?;
     write_asset_registry(&registry_path, &registry)?;
-    state.set_assets(asset_entries_from_registry(&project_dir, &registry)?);
+    state.set_assets(asset_entries_from_registry(
+        &project_dir,
+        &registry,
+        AssetLifecycleScan::Fast,
+    )?);
     state.report_info(format!("Removed asset {asset_id}"), "assets");
     Ok(())
 }
@@ -590,7 +696,7 @@ pub fn delete_project_asset_journaled(
     write_asset_registry(&registry_path, &after_registry)?;
     state.replace_assets_undoable(
         format!("Delete asset {asset_id}"),
-        asset_entries_from_registry(&project_dir, &after_registry)?,
+        asset_entries_from_registry(&project_dir, &after_registry, AssetLifecycleScan::Fast)?,
     );
     state.report_info(format!("Removed asset {asset_id}"), "assets");
 
@@ -703,33 +809,33 @@ pub fn create_ui_document_asset(
     Ok(relative_path)
 }
 
-/// Write a prefab [`NodeFile`] to `assets/prefabs/<name>.acacia` and reconcile it
-/// into the asset registry so the browser and `Prefab.Instantiate` can see it.
-/// Returns the project-relative path. A prefab is loaded by path at instantiate
-/// time (PrefabResolver), so it needs only the file + a registry record, not an
+/// Write a node asset [`NodeFile`] to `assets/node-assets/<name>.acacia` and
+/// reconcile it into the asset registry so the browser and `NodeAssets` can see
+/// it. Returns the project-relative path. The asset is loaded by path when
+/// instantiated, so it needs only the file and a registry record, not an
 /// import-cache entry.
-pub fn write_prefab_asset(
+pub fn write_node_asset(
     state: &mut EditorState,
     name: &str,
-    prefab: &NodeFile,
+    node_asset: &NodeFile,
 ) -> Result<String, EditorProjectError> {
     let project_dir = open_project_dir_from_state(state)?;
     let stem = normalize_asset_stem(name)?;
-    let relative_path = format!("assets/prefabs/{stem}.acacia");
-    let prefab_path = project_dir.join(&relative_path);
-    if prefab_path.exists() {
+    let relative_path = format!("assets/node-assets/{stem}.acacia");
+    let node_asset_path = project_dir.join(&relative_path);
+    if node_asset_path.exists() {
         return Err(EditorProjectError::AssetPathExists(
-            prefab_path.display().to_string(),
+            node_asset_path.display().to_string(),
         ));
     }
-    if let Some(parent) = prefab_path.parent() {
+    if let Some(parent) = node_asset_path.parent() {
         std::fs::create_dir_all(parent)?;
     }
-    write_node_file(&prefab_path, prefab)?;
+    write_node_file(&node_asset_path, node_asset)?;
     // reconcile_source_assets (inside load_asset_registry) picks up the new
     // .acacia file and records it in the registry.
     state.set_assets(load_asset_registry(&project_dir)?);
-    state.report_info(format!("Created prefab {stem}."), "assets");
+    state.report_info(format!("Created node asset {stem}."), "assets");
     Ok(relative_path)
 }
 
@@ -849,7 +955,9 @@ pub fn build_project_player(
             .to_string();
         Ok(summary)
     } else {
-        Err(EditorProjectError::PlayerBuildFailed(stderr.trim().to_string()))
+        Err(EditorProjectError::PlayerBuildFailed(
+            stderr.trim().to_string(),
+        ))
     }
 }
 
@@ -858,7 +966,7 @@ pub fn build_project_scripts(state: &mut EditorState) -> Result<(), EditorProjec
     let manifest = ProjectManifest::load(&project_dir)?;
     refresh_directory_build_props(&project_dir)?;
     let csproj = scaffold::ensure_csproj(&project_dir, &manifest.project.name)?;
-    let output_dir = project_dir.join("build/editor/debug/scripts-native");
+    let output_dir = project_dir.join(EDITOR_SCRIPT_OUTPUT_DIR);
     std::fs::create_dir_all(&output_dir)?;
     let output = Command::new("dotnet")
         .arg("build")
@@ -892,6 +1000,8 @@ pub fn build_project_scripts(state: &mut EditorState) -> Result<(), EditorProjec
         format!("C# scripts built to {}.", output_dir.display()),
         "scripting",
     );
+    let behaviors = load_script_behavior_manifest(&project_dir)?;
+    state.set_script_behavior_manifest(behaviors, None);
     state.mark_scripts_saved();
     Ok(())
 }
@@ -957,11 +1067,12 @@ pub fn reimport_stale_project_assets(
     state: &mut EditorState,
 ) -> Result<Vec<AssetId>, EditorProjectError> {
     let project_dir = open_project_dir_from_state(state)?;
-    let mut stale_source_paths = load_asset_registry(&project_dir)?
-        .into_iter()
-        .filter(|asset| asset.lifecycle_state == AssetLifecycleState::ImportStale)
-        .map(|asset| source_path_from_registry_path(&asset.path))
-        .collect::<Vec<_>>();
+    let mut stale_source_paths =
+        load_asset_registry_with_scan(&project_dir, AssetLifecycleScan::Full)?
+            .into_iter()
+            .filter(|asset| asset.lifecycle_state == AssetLifecycleState::ImportStale)
+            .map(|asset| source_path_from_registry_path(&asset.path))
+            .collect::<Vec<_>>();
     stale_source_paths.sort();
     stale_source_paths.dedup();
 
@@ -1078,12 +1189,25 @@ fn scene_nodes_from_file(node_file: NodeFile) -> Vec<SceneNode> {
 }
 
 fn load_asset_registry(project_dir: &Path) -> Result<Vec<AssetEntry>, EditorProjectError> {
+    load_asset_registry_with_scan(project_dir, AssetLifecycleScan::Fast)
+}
+
+fn load_asset_registry_with_scan(
+    project_dir: &Path,
+    scan: AssetLifecycleScan,
+) -> Result<Vec<AssetEntry>, EditorProjectError> {
     let registry_path = project_dir.join("assets.registry");
     let mut registry = read_asset_registry(&registry_path)?;
     if reconcile_source_assets(project_dir, &mut registry)? {
         write_asset_registry(&registry_path, &registry)?;
     }
-    asset_entries_from_registry(project_dir, &registry)
+    asset_entries_from_registry(project_dir, &registry, scan)
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum AssetLifecycleScan {
+    Fast,
+    Full,
 }
 
 /// Source asset extensions registered directly into the registry (no import
@@ -1131,7 +1255,10 @@ fn reconcile_source_assets(
     Ok(changed)
 }
 
-fn collect_source_asset_files(dir: &Path, out: &mut Vec<PathBuf>) -> Result<(), EditorProjectError> {
+fn collect_source_asset_files(
+    dir: &Path,
+    out: &mut Vec<PathBuf>,
+) -> Result<(), EditorProjectError> {
     for entry in std::fs::read_dir(dir)? {
         let entry = entry?;
         let path = entry.path();
@@ -1210,12 +1337,13 @@ fn write_asset_registry(
 fn asset_entries_from_registry(
     project_dir: &Path,
     registry: &AssetRegistry,
+    scan: AssetLifecycleScan,
 ) -> Result<Vec<AssetEntry>, EditorProjectError> {
     let import_manifest = read_import_manifest(project_dir)?;
     registry
         .all_entries()
         .iter()
-        .map(|entry| asset_entry_from_registry_entry(project_dir, entry, &import_manifest))
+        .map(|entry| asset_entry_from_registry_entry(project_dir, entry, &import_manifest, scan))
         .collect()
 }
 
@@ -1223,6 +1351,7 @@ fn asset_entry_from_registry_entry(
     project_dir: &Path,
     entry: &RegistryEntry,
     import_manifest: &ImportManifest,
+    scan: AssetLifecycleScan,
 ) -> Result<AssetEntry, EditorProjectError> {
     let path = entry.path.clone();
     let kind = entry
@@ -1234,7 +1363,7 @@ fn asset_entry_from_registry_entry(
         .as_ref()
         .map(ToString::to_string)
         .unwrap_or_default();
-    let lifecycle_state = asset_lifecycle_state(project_dir, entry, import_manifest)?;
+    let lifecycle_state = asset_lifecycle_state(project_dir, entry, import_manifest, scan)?;
     let import_fingerprint = import_manifest
         .get_for_profile(entry.id, &PlatformProfile::default().name)
         .map(|manifest_entry| manifest_entry.input_fingerprint.clone())
@@ -1262,6 +1391,7 @@ fn asset_lifecycle_state(
     project_dir: &Path,
     entry: &RegistryEntry,
     import_manifest: &ImportManifest,
+    scan: AssetLifecycleScan,
 ) -> Result<AssetLifecycleState, EditorProjectError> {
     let source_path = source_path_from_registry_path(&entry.path);
     let Some(source_file) = resolve_asset_source_file(project_dir, &source_path)? else {
@@ -1273,6 +1403,10 @@ fn asset_lifecycle_state(
     else {
         return Ok(AssetLifecycleState::Registered);
     };
+
+    if scan == AssetLifecycleScan::Fast {
+        return Ok(AssetLifecycleState::Imported);
+    }
 
     let importers = ImporterRegistry::with_profile(active_profile.clone());
     if !importers.has_importer_for_file(&source_file) {
@@ -1956,7 +2090,7 @@ fn infer_asset_kind(path: &str) -> &'static str {
         .and_then(|value| value.to_str())
         .unwrap_or_default()
     {
-        "acacia" => "Scene",
+        "acacia" => "Node File",
         "acacia-material" => "Material",
         "acaciadata" => "Data",
         "cs" => "Script",
@@ -2033,9 +2167,7 @@ mod tests {
         assert_eq!(snapshot.project_path, project_dir.display().to_string());
         assert_eq!(snapshot.scene_nodes.len(), 1);
         assert!(!snapshot.assets.is_empty());
-        assert!(snapshot
-            .viewport_status
-            .contains("assets/scenes/main.acacia"));
+        assert_eq!(snapshot.viewport_status, "Loaded startup world: main");
     }
 
     #[test]
@@ -2153,22 +2285,19 @@ startup_scene = "assets/scenes/outside-link.acacia"
     }
 
     #[test]
-    fn save_project_scene_rejects_invalid_root_count() {
+    fn save_project_scene_rejects_missing_roots() {
         let temp = tempfile::tempdir().unwrap();
         let project_dir = temp.path().join("sample-project");
         let mut state = EditorState::default();
 
         create_project_into_state(&mut state, &project_dir).unwrap();
-        state.set_scene_nodes(vec![
-            SceneNode::new(Uuid::new_v4().to_string(), "Root", "Node"),
-            SceneNode::new(Uuid::new_v4().to_string(), "Second Root", "Node"),
-        ]);
+        state.set_scene_nodes(vec![]);
         let result = save_project_scene_from_state(&state);
 
         assert!(matches!(
             result,
             Err(EditorProjectError::State(
-                EditorStateError::InvalidRootCount(2)
+                EditorStateError::InvalidRootCount(0)
             ))
         ));
     }
@@ -2416,10 +2545,21 @@ startup_scene = "assets/scenes/outside-link.acacia"
         assert_eq!(imported.lifecycle_state, AssetLifecycleState::Imported);
 
         std::fs::write(&asset_path, "prefab-v2").unwrap();
-        refresh_project_assets(&mut state).unwrap();
-        let stale = get_project_asset_by_path(&state, "assets/custom/player.txt")
+        let mut reopened = EditorState::default();
+        open_project_into_state(&mut reopened, &project_dir).unwrap();
+        let fast_loaded = get_project_asset_by_path(&reopened, "assets/custom/player.txt")
             .unwrap()
             .unwrap();
+        assert_eq!(fast_loaded.lifecycle_state, AssetLifecycleState::Imported);
+
+        refresh_project_assets(&mut state).unwrap();
+        let stale = state
+            .snapshot()
+            .assets
+            .iter()
+            .find(|asset| asset.path == "assets/custom/player.txt")
+            .unwrap()
+            .clone();
         assert_eq!(stale.lifecycle_state, AssetLifecycleState::ImportStale);
 
         std::fs::remove_file(asset_path).unwrap();

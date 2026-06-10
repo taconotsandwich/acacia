@@ -8,7 +8,7 @@ using Acacia.Editor.Diagnostics;
 using Acacia.Editor.Inspection;
 using Acacia.Editor.Persistence;
 using Acacia.Editor.Reflection;
-using Acacia.Editor.Scene;
+using Acacia.Editor.World;
 using Acacia.Editor.UI;
 using Acacia.Editor.Undo;
 using Acacia.Editor.Viewports;
@@ -36,7 +36,7 @@ public sealed class EditorApiSurfaceTests
     public void EditorStubs_ReportMissingBridge()
     {
         Assert.Throws<EditorBridgeUnavailableException>(() => EditorApplication.Session);
-        Assert.Throws<EditorBridgeUnavailableException>(() => SceneHierarchy.GetRootNodes());
+        Assert.Throws<EditorBridgeUnavailableException>(() => WorldNodes.GetRootNodes());
     }
 
     [Fact]
@@ -49,22 +49,22 @@ public sealed class EditorApiSurfaceTests
             new Version(1, 2, 3),
             IsDirty: false,
             PlayModeState.Edit);
-        var roots = Array.Empty<SceneNodeInfo>();
+        var roots = Array.Empty<WorldNodeInfo>();
         bridge.ReturnValues["Acacia.Editor.EditorApplication.Session"] = session;
-        bridge.ReturnValues["Acacia.Editor.Scene.SceneHierarchy.GetRootNodes"] = roots;
-        bridge.ReturnValues["Acacia.Editor.Scene.SceneDocument.Path"] = "assets/scenes/main.acacia";
+        bridge.ReturnValues["Acacia.Editor.World.WorldNodes.GetRootNodes"] = roots;
+        bridge.ReturnValues["Acacia.Editor.World.WorldDocument.Path"] = "assets/worlds/main.acacia";
 
         using (EditorApi.InstallBridge(bridge))
         {
             Assert.Equal(session, EditorApplication.Session);
-            Assert.Same(roots, SceneHierarchy.GetRootNodes());
-            Assert.Equal("assets/scenes/main.acacia", new SceneDocument(new SceneDocumentId("main")).Path);
+            Assert.Same(roots, WorldNodes.GetRootNodes());
+            Assert.Equal("assets/worlds/main.acacia", new WorldDocument(new WorldDocumentId("main")).Path);
             EditorApplication.EnterPlayMode();
         }
 
         Assert.Contains(bridge.Calls, call => call.Api == "Acacia.Editor.EditorApplication.Session");
-        Assert.Contains(bridge.Calls, call => call.Api == "Acacia.Editor.Scene.SceneHierarchy.GetRootNodes");
-        Assert.Contains(bridge.Calls, call => call.Api == "Acacia.Editor.Scene.SceneDocument.Path");
+        Assert.Contains(bridge.Calls, call => call.Api == "Acacia.Editor.World.WorldNodes.GetRootNodes");
+        Assert.Contains(bridge.Calls, call => call.Api == "Acacia.Editor.World.WorldDocument.Path");
         Assert.Contains(bridge.Calls, call => call.Api == "Acacia.Editor.EditorApplication.EnterPlayMode");
         Assert.Throws<EditorBridgeUnavailableException>(() => EditorApplication.Session);
     }
@@ -81,7 +81,7 @@ public sealed class EditorApiSurfaceTests
             PlayModeState.Edit);
         var router = new EditorBridgeRouter()
             .Register("Acacia.Editor.EditorApplication.Session", _ => session)
-            .Register("Acacia.Editor.Scene.SceneHierarchy.Rename", arguments =>
+            .Register("Acacia.Editor.World.WorldNodes.Rename", arguments =>
             {
                 receivedArguments = arguments;
             });
@@ -90,13 +90,13 @@ public sealed class EditorApiSurfaceTests
         {
             Assert.Equal(session, EditorApplication.Session);
             EditorApi.Invoke(
-                "Acacia.Editor.Scene.SceneHierarchy.Rename",
-                EditorApi.Arg("entity", default(EntityRef)),
+                "Acacia.Editor.World.WorldNodes.Rename",
+                EditorApi.Arg("node", default(NodeRef)),
                 EditorApi.Arg("name", "Player"));
         }
 
         Assert.NotNull(receivedArguments);
-        Assert.Equal(default(EntityRef), receivedArguments["entity"]);
+        Assert.Equal(default(NodeRef), receivedArguments["node"]);
         Assert.Equal("Player", receivedArguments["name"]);
     }
 
@@ -117,29 +117,29 @@ public sealed class EditorApiSurfaceTests
     {
         var bridge = new RecordingBridge();
         var viewportId = new ViewportId("scene");
-        var sceneDocumentId = new SceneDocumentId("main");
+        var worldDocumentId = new WorldDocumentId("main");
         var importOptions = new AssetImportOptions(Force: true, ImporterId: "texture");
 
         using (EditorApi.InstallBridge(bridge))
         {
-            SceneHierarchy.Rename(default, "Player");
-            new SceneDocument(sceneDocumentId).SaveAs("assets/scenes/alt.acacia");
-            new SceneViewport(viewportId).Mode = ViewportMode.Game;
+            WorldNodes.Rename(default, "Player");
+            new WorldDocument(worldDocumentId).SaveAs("assets/worlds/alt.acacia");
+            new WorldViewport(viewportId).Mode = ViewportMode.Play;
             EditorAssets.Import("assets/hero.png", importOptions);
             BuildPipeline.RegisterProcessor<SampleBuildProcessor>(() => new SampleBuildProcessor());
         }
 
-        var rename = Assert.Single(bridge.Calls, call => call.Api == "Acacia.Editor.Scene.SceneHierarchy.Rename");
-        Assert.Equal(default(EntityRef), rename.Arguments["entity"]);
+        var rename = Assert.Single(bridge.Calls, call => call.Api == "Acacia.Editor.World.WorldNodes.Rename");
+        Assert.Equal(default(NodeRef), rename.Arguments["node"]);
         Assert.Equal("Player", rename.Arguments["name"]);
 
-        var saveAs = Assert.Single(bridge.Calls, call => call.Api == "Acacia.Editor.Scene.SceneDocument.SaveAs");
-        Assert.Equal(sceneDocumentId, saveAs.Arguments["id"]);
-        Assert.Equal("assets/scenes/alt.acacia", saveAs.Arguments["path"]);
+        var saveAs = Assert.Single(bridge.Calls, call => call.Api == "Acacia.Editor.World.WorldDocument.SaveAs");
+        Assert.Equal(worldDocumentId, saveAs.Arguments["id"]);
+        Assert.Equal("assets/worlds/alt.acacia", saveAs.Arguments["path"]);
 
-        var setViewportMode = Assert.Single(bridge.Calls, call => call.Api == "Acacia.Editor.Viewports.SceneViewport.Mode");
+        var setViewportMode = Assert.Single(bridge.Calls, call => call.Api == "Acacia.Editor.Viewports.WorldViewport.Mode");
         Assert.Equal(viewportId, setViewportMode.Arguments["id"]);
-        Assert.Equal(ViewportMode.Game, setViewportMode.Arguments["value"]);
+        Assert.Equal(ViewportMode.Play, setViewportMode.Arguments["value"]);
 
         var import = Assert.Single(bridge.Calls, call => call.Api == "Acacia.Editor.Assets.EditorAssets.Import");
         Assert.Equal("assets/hero.png", import.Arguments["path"]);
@@ -170,7 +170,7 @@ public sealed class EditorApiSurfaceTests
         using (EditorApi.InstallBridge(new EditorHostBridge(host)))
         {
             Assert.Equal(session, EditorApplication.Session);
-            SceneHierarchy.Rename(default, "Player");
+            WorldNodes.Rename(default, "Player");
             Assert.Equal(importedAsset, EditorAssets.Import("assets/hero.png", importOptions));
             EditorUndo.Undo();
             EditorLauncher.OpenProject("/project");
@@ -178,8 +178,8 @@ public sealed class EditorApiSurfaceTests
 
         Assert.Contains(host.Calls, call => call.Api == "Acacia.Editor.EditorApplication.Session");
 
-        var rename = Assert.Single(host.Calls, call => call.Api == "Acacia.Editor.Scene.SceneHierarchy.Rename");
-        Assert.Equal(default(EntityRef), rename.Arguments["entity"]);
+        var rename = Assert.Single(host.Calls, call => call.Api == "Acacia.Editor.World.WorldNodes.Rename");
+        Assert.Equal(default(NodeRef), rename.Arguments["node"]);
         Assert.Equal("Player", rename.Arguments["name"]);
 
         var import = Assert.Single(host.Calls, call => call.Api == "Acacia.Editor.Assets.EditorAssets.Import");
@@ -326,11 +326,11 @@ public sealed class EditorApiSurfaceTests
     }
 
     [Fact]
-    public void NativeEditorHost_MapsHeadlessSceneAndAssetResponses()
+    public void NativeEditorHost_MapsHeadlessWorldAndAssetResponses()
     {
         var transport = new RecordingTransport();
         var asset = AssetId.New();
-        transport.ResponsesByApi["Acacia.Editor.Scene.SceneHierarchy.GetTransform"] = """
+        transport.ResponsesByApi["Acacia.Editor.World.WorldNodes.GetTransform"] = """
             {
               "value": {
                 "Object": {
@@ -404,7 +404,7 @@ public sealed class EditorApiSurfaceTests
 
         using (EditorApi.InstallNativeHost(transport))
         {
-            var transform = SceneHierarchy.GetTransform(default);
+            var transform = WorldNodes.GetTransform(default);
             Assert.Equal(new Vector3(1.0f, 2.0f, 3.0f), transform.Position);
             Assert.Equal(new Vector3(4.0f, 5.0f, 6.0f), transform.Scale);
 
@@ -447,8 +447,8 @@ public sealed class EditorApiSurfaceTests
 
             Inspector.SetValue(default, component, new PropertyPath("gain"), PropertyValue.Float(0.5));
 
-            var context = Inspector.Inspect(default(EntityRef));
-            Assert.Single(context.Targets);
+            var context = Inspector.Inspect(default(NodeRef));
+            Assert.Single(context.Nodes);
             Assert.Equal("Audio Emitter", context.Components[0].Schema.DisplayName);
             Assert.Equal(PropertyValueKind.Double, context.Components[0].Properties[0].Value.Kind);
         }
@@ -638,27 +638,98 @@ public sealed class EditorApiSurfaceTests
     }
 
     [Fact]
-    public void NativeEditorHost_MapsSceneEntityReferencesAcrossCalls()
+    public void NativeEditorHost_MapsWorldNodeReferencesAcrossCalls()
     {
         var transport = new RecordingTransport();
-        transport.ResponsesByApi["Acacia.Editor.Scene.SceneHierarchy.GetRootNodes"] =
-            HostSuccessSceneNodes();
-        transport.ResponsesByApi["Acacia.Editor.Scene.SceneHierarchy.Rename"] = HostSuccessNull();
+        transport.ResponsesByApi["Acacia.Editor.World.WorldNodes.GetRootNodes"] =
+            HostSuccessWorldNodes();
+        transport.ResponsesByApi["Acacia.Editor.World.WorldNodes.Rename"] = HostSuccessNull();
 
         using (EditorApi.InstallNativeHost(transport))
         {
-            var root = Assert.Single(SceneHierarchy.GetRootNodes());
+            var root = Assert.Single(WorldNodes.GetRootNodes());
             Assert.Equal("Root", root.Name);
-            SceneHierarchy.Rename(root.Entity, "Player");
+            WorldNodes.Rename(root.Node, "Player");
         }
 
         var renameRequest = Assert.Single(
             transport.RequestJsons,
-            requestJson => RequestApi(requestJson) == "Acacia.Editor.Scene.SceneHierarchy.Rename");
+            requestJson => RequestApi(requestJson) == "Acacia.Editor.World.WorldNodes.Rename");
         using var document = JsonDocument.Parse(renameRequest);
         var arguments = document.RootElement.GetProperty("arguments");
-        Assert.Equal("scene-root", arguments.GetProperty("entity").GetProperty("String").GetString());
+        Assert.Equal("world-root", arguments.GetProperty("node").GetProperty("String").GetString());
         Assert.Equal("Player", arguments.GetProperty("name").GetProperty("String").GetString());
+    }
+
+    [Fact]
+    public void NativeEditorHost_MapsWorldDocumentValuesAndArguments()
+    {
+        var transport = new RecordingTransport();
+        transport.ResponsesByApi["Acacia.Editor.World.WorldDocument.Current"] =
+            HostSuccessWorldDocument("assets/worlds/main.acacia", "main");
+        transport.ResponsesByApi["Acacia.Editor.World.WorldDocument.Open"] =
+            HostSuccessWorldDocument("assets/worlds/alt.acacia", "alt");
+        transport.ResponsesByApi["Acacia.Editor.World.WorldDocument.Path"] =
+            HostSuccessString("assets/worlds/alt.acacia");
+        transport.ResponsesByApi["Acacia.Editor.World.WorldDocument.Name"] =
+            HostSuccessString("alt");
+        transport.ResponsesByApi["Acacia.Editor.World.WorldDocument.IsDirty"] =
+            HostSuccessBool(true);
+        transport.ResponsesByApi["Acacia.Editor.World.WorldDocument.Roots"] =
+            HostSuccessStringList("root", "camera");
+        transport.ResponsesByApi["Acacia.Editor.World.WorldDocument.SaveAs"] =
+            HostSuccessNull();
+        transport.ResponsesByApi["Acacia.Editor.World.WorldDocument.Close"] =
+            HostSuccessNull();
+
+        using (EditorApi.InstallNativeHost(transport))
+        {
+            var current = WorldDocument.Current;
+            Assert.NotNull(current);
+            Assert.Equal("assets/worlds/main.acacia", current.Id.Value);
+
+            var opened = WorldDocument.Open("assets/worlds/alt.acacia");
+            Assert.Equal("assets/worlds/alt.acacia", opened.Id.Value);
+            Assert.Equal("assets/worlds/alt.acacia", opened.Path);
+            Assert.Equal("alt", opened.Name);
+            Assert.True(opened.IsDirty);
+            Assert.Equal(
+                new[] { new NodeRef("root"), new NodeRef("camera") },
+                opened.Roots);
+
+            opened.SaveAs("assets/worlds/saved.acacia");
+            opened.Close();
+        }
+
+        var openRequest = Assert.Single(
+            transport.RequestJsons,
+            requestJson => RequestApi(requestJson) == "Acacia.Editor.World.WorldDocument.Open");
+        using (var document = JsonDocument.Parse(openRequest))
+        {
+            var root = document.RootElement;
+            Assert.True(root.GetProperty("expects_result").GetBoolean());
+            Assert.Equal(
+                "assets/worlds/alt.acacia",
+                root
+                    .GetProperty("arguments")
+                    .GetProperty("path")
+                    .GetProperty("String")
+                    .GetString());
+        }
+
+        var saveAsRequest = Assert.Single(
+            transport.RequestJsons,
+            requestJson => RequestApi(requestJson) == "Acacia.Editor.World.WorldDocument.SaveAs");
+        using (var document = JsonDocument.Parse(saveAsRequest))
+        {
+            var arguments = document.RootElement.GetProperty("arguments");
+            Assert.Equal(
+                "assets/worlds/alt.acacia",
+                arguments.GetProperty("id").GetProperty("String").GetString());
+            Assert.Equal(
+                "assets/worlds/saved.acacia",
+                arguments.GetProperty("path").GetProperty("String").GetString());
+        }
     }
 
     [Fact]
@@ -1074,7 +1145,7 @@ public sealed class EditorApiSurfaceTests
     {
         Assert.True(ComponentTypeRef.Empty.IsEmpty);
         Assert.True(PropertyPath.Empty.IsEmpty);
-        Assert.True(SceneDocumentId.Empty.IsEmpty);
+        Assert.True(WorldDocumentId.Empty.IsEmpty);
         Assert.True(BuildProfileId.Empty.IsEmpty);
         Assert.True(ViewportId.Empty.IsEmpty);
     }
@@ -1251,6 +1322,47 @@ public sealed class EditorApiSurfaceTests
         }
         """;
 
+    private static string HostSuccessBool(bool value) =>
+        $$"""
+        {
+          "value": { "Bool": {{value.ToString().ToLowerInvariant()}} },
+          "error": null,
+          "message": "",
+          "refresh_hints": []
+        }
+        """;
+
+    private static string HostSuccessStringList(params string[] values)
+    {
+        var listJson = string.Join(
+            ", ",
+            values.Select(value => $$"""{ "String": "{{value}}" }"""));
+        return $$"""
+        {
+          "value": { "List": [{{listJson}}] },
+          "error": null,
+          "message": "",
+          "refresh_hints": []
+        }
+        """;
+    }
+
+    private static string HostSuccessWorldDocument(string path, string name) =>
+        $$"""
+        {
+          "value": {
+            "Object": {
+              "id": { "String": "{{path}}" },
+              "path": { "String": "{{path}}" },
+              "name": { "String": "{{name}}" }
+            }
+          },
+          "error": null,
+          "message": "",
+          "refresh_hints": []
+        }
+        """;
+
     private static string HostSuccessImporterList() =>
         """
         {
@@ -1351,7 +1463,7 @@ public sealed class EditorApiSurfaceTests
         {
           "value": {
             "Object": {
-              "targets": { "List": [{ "String": "root" }] },
+              "nodes": { "List": [{ "String": "root" }] },
               "components": {
                 "List": [
                   {
@@ -1433,14 +1545,14 @@ public sealed class EditorApiSurfaceTests
         }
         """;
 
-    private static string HostSuccessSceneNodes() =>
+    private static string HostSuccessWorldNodes() =>
         """
         {
           "value": {
             "List": [
               {
                 "Object": {
-                  "entity": { "String": "scene-root" },
+                  "node": { "String": "world-root" },
                   "name": { "String": "Root" },
                   "parent": "Null",
                   "siblingIndex": { "I64": 0 },

@@ -76,7 +76,13 @@ fn resolve_socket_path() -> PathBuf {
 fn handle_message(proxy: &mut ShellProxy, line: &str) -> Option<String> {
     let message: Value = match serde_json::from_str(line) {
         Ok(value) => value,
-        Err(err) => return Some(rpc_error(Value::Null, -32700, &format!("parse error: {err}"))),
+        Err(err) => {
+            return Some(rpc_error(
+                Value::Null,
+                -32700,
+                &format!("parse error: {err}"),
+            ))
+        }
     };
 
     let id = message.get("id").cloned();
@@ -179,8 +185,11 @@ mod tests {
     #[test]
     fn unknown_method_is_a_jsonrpc_error() {
         let mut proxy = ShellProxy::new(PathBuf::from("/unused.sock"));
-        let response =
-            handle_message(&mut proxy, r#"{"jsonrpc":"2.0","id":7,"method":"frobnicate"}"#).unwrap();
+        let response = handle_message(
+            &mut proxy,
+            r#"{"jsonrpc":"2.0","id":7,"method":"frobnicate"}"#,
+        )
+        .unwrap();
         let value: Value = serde_json::from_str(&response).unwrap();
         assert_eq!(value["error"]["code"], -32601);
     }
@@ -205,11 +214,9 @@ mod tests {
                     "value": { "echoedApi": parsed["api"] },
                     "error": Value::Null,
                     "message": "",
-                    "refreshHints": ["Scene"]
+                    "refreshHints": ["World"]
                 });
-                writer
-                    .write_all(format!("{reply}\n").as_bytes())
-                    .unwrap();
+                writer.write_all(format!("{reply}\n").as_bytes()).unwrap();
                 writer.flush().unwrap();
             }
         });

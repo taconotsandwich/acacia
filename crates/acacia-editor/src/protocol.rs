@@ -141,13 +141,13 @@ pub fn session_error_json(message: &str) -> String {
 /// Map the host response's `Debug`-formatted refresh-hint strings back to typed
 /// [`EditorRefreshHint`]s (the inverse of the `format!("{hint:?}")` the host
 /// applies when stringifying hints). Unknown strings are dropped. The live shell
-/// uses these to repaint the affected panels and reflect `Scene` edits into the
+/// uses these to repaint the affected panels and reflect `World` edits into the
 /// viewport; the headless CLI ignores them.
 pub fn parse_refresh_hints(hints: &[String]) -> Vec<EditorRefreshHint> {
     hints
         .iter()
         .filter_map(|hint| match hint.as_str() {
-            "Scene" => Some(EditorRefreshHint::Scene),
+            "World" => Some(EditorRefreshHint::World),
             "Assets" => Some(EditorRefreshHint::Assets),
             "Inspector" => Some(EditorRefreshHint::Inspector),
             "Console" => Some(EditorRefreshHint::Console),
@@ -197,7 +197,8 @@ mod tests {
         assert!(build_session_request(r#"{"api":"X","arguments":[]}"#).is_err());
 
         let request =
-            build_session_request(r#"{"api":"X","arguments":{"name":"n"},"command":true}"#).unwrap();
+            build_session_request(r#"{"api":"X","arguments":{"name":"n"},"command":true}"#)
+                .unwrap();
         assert_eq!(request.api, "X");
         assert!(!request.expects_result);
         assert_eq!(
@@ -209,13 +210,13 @@ mod tests {
     #[test]
     fn parse_refresh_hints_maps_debug_names_and_drops_unknown() {
         let hints = parse_refresh_hints(&[
-            "Scene".to_string(),
+            "World".to_string(),
             "Inspector".to_string(),
             "Nonsense".to_string(),
         ]);
         assert_eq!(
             hints,
-            vec![EditorRefreshHint::Scene, EditorRefreshHint::Inspector]
+            vec![EditorRefreshHint::World, EditorRefreshHint::Inspector]
         );
     }
 
@@ -224,7 +225,7 @@ mod tests {
         // Each variant's `Debug` string must map back to itself; this guards the
         // mapping against a new `EditorRefreshHint` variant being forgotten here.
         for hint in [
-            EditorRefreshHint::Scene,
+            EditorRefreshHint::World,
             EditorRefreshHint::Assets,
             EditorRefreshHint::Inspector,
             EditorRefreshHint::Console,

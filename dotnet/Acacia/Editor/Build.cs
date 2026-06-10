@@ -38,7 +38,7 @@ public sealed record BuildProfile(
     BuildTarget Target,
     BuildConfiguration Configuration,
     string OutputPath,
-    string StartupScene,
+    string StartupNodeAsset,
     bool Development,
     bool Aot);
 

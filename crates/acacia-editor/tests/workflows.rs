@@ -17,14 +17,18 @@ fn project_script_attach_save_reopen_workflow() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (mut service, _) = EditorService::create_project(&project_dir).unwrap();
+
+    assert!(service.create_script_asset("PlayerController").is_success());
+    write_behavior_manifest(&project_dir, "Game.PlayerController", "PlayerController");
+
+    let (mut service, _) = EditorService::open_project(&project_dir).unwrap();
     let root_id = service.snapshot().scene_nodes[0].id.clone();
 
     service.select_node(&root_id);
-    assert!(service.create_script_asset("PlayerController").is_success());
     assert!(service
         .attach_script_to_selected_node("PlayerController")
         .is_success());
-    service.save_scene();
+    service.save_world();
 
     let (reopened, _) = EditorService::open_project(&project_dir).unwrap();
     let root = &reopened.snapshot().scene_nodes[0];
@@ -38,6 +42,18 @@ fn project_script_attach_save_reopen_workflow() {
         .assets
         .iter()
         .any(|asset| asset.path == "assets/scripts/PlayerController.cs"));
+}
+
+fn write_behavior_manifest(project_dir: &std::path::Path, full_name: &str, name: &str) {
+    let manifest_dir = project_dir.join("build/editor/debug/scripts-native");
+    std::fs::create_dir_all(&manifest_dir).unwrap();
+    std::fs::write(
+        manifest_dir.join("behavior_manifest.json"),
+        format!(
+            r#"{{"schemaVersion":1,"behaviors":[{{"fullName":"{full_name}","name":"{name}","typeId":1,"callbackMask":0}}]}}"#
+        ),
+    )
+    .unwrap();
 }
 
 #[test]
@@ -255,7 +271,7 @@ fn headless_host_scene_asset_and_console_routes_workflow() {
 
     let root_id = host.service().snapshot().scene_nodes[0].id.clone();
     let created_child = host.dispatch(
-        EditorHostRequest::value("Acacia.Editor.Scene.SceneHierarchy.CreateEntity").with_argument(
+        EditorHostRequest::value("Acacia.Editor.World.WorldNodes.CreateNode").with_argument(
             "options",
             object_value([
                 ("name", "Headless Child".into()),
@@ -280,8 +296,8 @@ fn headless_host_scene_asset_and_console_routes_workflow() {
         .to_string();
 
     let children = host.dispatch(
-        EditorHostRequest::value("Acacia.Editor.Scene.SceneHierarchy.GetChildren")
-            .with_argument("entity", root_id.clone().into()),
+        EditorHostRequest::value("Acacia.Editor.World.WorldNodes.GetChildren")
+            .with_argument("node", root_id.clone().into()),
     );
     let EditorHostValue::List(children) = children.value.unwrap() else {
         panic!("expected children list");
@@ -290,8 +306,8 @@ fn headless_host_scene_asset_and_console_routes_workflow() {
     assert_eq!(string_object_field(&children[0], "name"), "Headless Child");
 
     let transform = host.dispatch(
-        EditorHostRequest::value("Acacia.Editor.Scene.SceneHierarchy.GetTransform")
-            .with_argument("entity", child_id.clone().into()),
+        EditorHostRequest::value("Acacia.Editor.World.WorldNodes.GetTransform")
+            .with_argument("node", child_id.clone().into()),
     );
     assert_eq!(
         list_f64_object_field(transform.value.as_ref().unwrap(), "position"),
@@ -299,8 +315,8 @@ fn headless_host_scene_asset_and_console_routes_workflow() {
     );
 
     let edited = host.dispatch(
-        EditorHostRequest::command("Acacia.Editor.Scene.SceneHierarchy.SetTransform")
-            .with_argument("entity", child_id.clone().into())
+        EditorHostRequest::command("Acacia.Editor.World.WorldNodes.SetTransform")
+            .with_argument("node", child_id.clone().into())
             .with_argument(
                 "transform",
                 object_value([
@@ -313,14 +329,14 @@ fn headless_host_scene_asset_and_console_routes_workflow() {
     assert!(edited.is_success());
 
     let deactivated = host.dispatch(
-        EditorHostRequest::command("Acacia.Editor.Scene.SceneHierarchy.SetActive")
-            .with_argument("entity", child_id.clone().into())
-            .with_argument("active", false.into()),
+        EditorHostRequest::command("Acacia.Editor.World.WorldNodes.SetEnabled")
+            .with_argument("node", child_id.clone().into())
+            .with_argument("enabled", false.into()),
     );
     assert!(deactivated.is_success());
     let child_node = host.dispatch(
-        EditorHostRequest::value("Acacia.Editor.Scene.SceneHierarchy.GetNode")
-            .with_argument("entity", child_id.clone().into()),
+        EditorHostRequest::value("Acacia.Editor.World.WorldNodes.GetNode")
+            .with_argument("node", child_id.clone().into()),
     );
     assert!(!bool_object_field(
         child_node.value.as_ref().unwrap(),
@@ -333,13 +349,13 @@ fn headless_host_scene_asset_and_console_routes_workflow() {
     ]);
     let attached = host.dispatch(
         EditorHostRequest::command("Acacia.Editor.Inspection.Inspector.AttachComponent")
-            .with_argument("entity", child_id.clone().into())
+            .with_argument("node", child_id.clone().into())
             .with_argument("componentType", component_type.clone()),
     );
     assert!(attached.is_success());
     let inspector_edit = host.dispatch(
         EditorHostRequest::command("Acacia.Editor.Inspection.Inspector.SetValue")
-            .with_argument("entity", child_id.clone().into())
+            .with_argument("node", child_id.clone().into())
             .with_argument("componentType", component_type.clone())
             .with_argument("path", "gain".into())
             .with_argument(
@@ -353,7 +369,7 @@ fn headless_host_scene_asset_and_console_routes_workflow() {
     assert!(inspector_edit.is_success());
     let inspector_value = host.dispatch(
         EditorHostRequest::value("Acacia.Editor.Inspection.Inspector.GetValue")
-            .with_argument("entity", child_id.clone().into())
+            .with_argument("node", child_id.clone().into())
             .with_argument("componentType", component_type)
             .with_argument("path", "gain".into()),
     );
@@ -492,11 +508,14 @@ fn headless_prefab_instance_override_workflow() {
 
     let root_id = host.service().snapshot().scene_nodes[0].id.clone();
     let instantiated = host.dispatch(
-        EditorHostRequest::command("Acacia.Editor.Scene.Prefab.Instantiate")
-            .with_argument("prefabPath", prefab_rel.into())
+        EditorHostRequest::command("Acacia.Editor.World.NodeAssets.Instantiate")
+            .with_argument("nodeAssetPath", prefab_rel.into())
             .with_argument("parent", root_id.into()),
     );
-    assert!(instantiated.is_success(), "instantiate failed: {instantiated:?}");
+    assert!(
+        instantiated.is_success(),
+        "instantiate failed: {instantiated:?}"
+    );
     let instance_id = instantiated
         .value
         .as_ref()
@@ -511,7 +530,7 @@ fn headless_prefab_instance_override_workflow() {
     let inspect = |host: &mut EditorHost| {
         host.dispatch(
             EditorHostRequest::value("Acacia.Editor.Inspection.Inspector.Inspect")
-                .with_argument("entity", instance_id.clone().into()),
+                .with_argument("node", instance_id.clone().into()),
         )
     };
 
@@ -526,7 +545,7 @@ fn headless_prefab_instance_override_workflow() {
     // Overriding gain records a delta and flips isOverridden.
     let edit = host.dispatch(
         EditorHostRequest::command("Acacia.Editor.Inspection.Inspector.SetValue")
-            .with_argument("entity", instance_id.clone().into())
+            .with_argument("node", instance_id.clone().into())
             .with_argument("componentType", component_type.clone())
             .with_argument("path", "gain".into())
             .with_argument(
@@ -546,7 +565,7 @@ fn headless_prefab_instance_override_workflow() {
     // Reverting clears the override.
     let reverted = host.dispatch(
         EditorHostRequest::command("Acacia.Editor.Inspection.Inspector.RevertProperty")
-            .with_argument("entity", instance_id.clone().into())
+            .with_argument("node", instance_id.clone().into())
             .with_argument("componentType", component_type)
             .with_argument("path", "gain".into()),
     );

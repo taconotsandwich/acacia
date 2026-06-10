@@ -1,0 +1,208 @@
+// Shared theme + panel row models, factored out of main.slint so the individual
+// panel components and the dock chrome can reference them without depending on
+// the top-level window. These structs generate matching Rust types through
+// slint::include_modules!() and are populated by the snapshot sync layer.
+
+export struct HierarchyRow {
+    id: string,
+    name: string,
+    depth: int,
+    selected: bool,
+    // Visible position in the flattened list. Drag-and-drop uses it to translate
+    // a pointer grab into a target row index.
+    index: int,
+    // True when the node has at least one child (drives the expand chevron).
+    has-children: bool,
+    // True when the node's subtree is shown; false when collapsed.
+    expanded: bool,
+    // The node's active/enabled state (drives the row toggle and dimming).
+    active: bool,
+    // Number of attached script entries. Drives the hierarchy script badge.
+    script-count: int,
+}
+
+export struct AssetRow {
+    id: string,
+    name: string,
+    kind: string,
+    state: string,
+    // Project-relative asset path; carried so the grid tile can show/identify it.
+    path: string,
+    // Preview image: a real decoded thumbnail for image assets, or a per-kind
+    // colored placeholder otherwise. Set by the snapshot sync layer.
+    thumbnail: image,
+    selected: bool,
+}
+
+// One folder in the derived asset folder tree (left pane of the browser).
+export struct FolderRow {
+    // Stored folder path ("" = assets root).
+    path: string,
+    // Display name (the sync layer substitutes "Assets" for the root).
+    name: string,
+    // Nesting depth; drives indentation.
+    depth: int,
+    // Direct (non-recursive) asset count, shown as a dim suffix.
+    asset-count: int,
+    selected: bool,
+}
+
+export struct ConsoleRow {
+    level: string,
+    message: string,
+    source: string,
+}
+
+export struct InspectorRow {
+    group: string,
+    name: string,
+    value: string,
+    // When true the row renders an editable widget; otherwise it is read-only
+    // display. The widget chosen is dictated by `editor-kind` below.
+    editable: bool,
+    // Stable key passed back on commit. For Transform rows this is
+    // "position"/"rotation"/"scale"; for component rows it is the descriptor
+    // field name. Empty when read-only.
+    field-key: string,
+    // Component key this row edits (equal to the descriptor name). Empty for
+    // Transform rows, which routes commits to `edit-transform-field` instead.
+    component: string,
+    // Which widget renders this row: "bool", "enum", "text", vector kinds,
+    // "color", "asset", "node", or "none".
+    editor-kind: string,
+    // When true this row edits a serialized C# script field, so commits route
+    // through `edit-script-field` with `component` carrying the script key.
+    // False for Transform/component rows.
+    script: bool,
+    // Variant labels for an "enum" row; empty otherwise.
+    variants: [string],
+    // Parsed channel values for compact typed rows ("vec3", "quat", "rgba").
+    value-x: string,
+    value-y: string,
+    value-z: string,
+    value-w: string,
+    // Per-channel backing keys. Transform channels share one key; packed RGBA
+    // rows keep separate component field keys.
+    field-key-x: string,
+    field-key-y: string,
+    field-key-z: string,
+    field-key-w: string,
+    // Swatch preview color for a "color" row; transparent otherwise.
+    swatch-color: color,
+    // Display labels for an "asset"/"node" picker; empty otherwise. The
+    // option at a given index pairs with `option-values` at the same index.
+    option-labels: [string],
+    // Backing UUIDs for an "asset"/"node" picker; the value emitted on commit
+    // is `option-values[selected-index]`. Empty otherwise.
+    option-values: [string],
+    // Current index for enum/asset/node picker rows. -1 means the current value
+    // is missing from the available option list.
+    selected-index: int,
+    // Prefab-instance override: the field differs from the prefab baseline.
+    // Renders the label bold with an accent gutter and a revert affordance.
+    is-overridden: bool,
+    // The prefab baseline value, shown when reverting; empty unless overridden.
+    revert-value: string,
+    // Section-header rows (editor-kind == "section-header") use these: whether
+    // any field in the section is overridden, whether it is folded, and whether
+    // it offers remove/reset actions. `field-key` carries the section fold key.
+    is-modified: bool,
+    collapsed: bool,
+    is-removable: bool,
+    enabled: bool,
+}
+
+export struct ComponentOptionRow {
+    name: string,
+    path: string,
+    kind: string,
+    value: string,
+}
+
+// Profiler panel row models. Populated by dock::sinks::sync_profiler from the
+// live engine's ring buffer each tick (not from the editor snapshot). `*-frac`
+// are normalized 0..1 bar lengths; `ms-text` is preformatted for display.
+export struct FrameSummaryRow {
+    // Frame number, echoed back on click via select-frame.
+    frame: int,
+    // Bar height as a fraction of the tallest frame in the window (0..1).
+    height-frac: float,
+    // True when the frame exceeds the 16.6 ms budget (colors the bar red).
+    over-budget: bool,
+    // True for the currently pinned/selected frame.
+    selected: bool,
+}
+
+export struct PhaseRow {
+    name: string,
+    ms-text: string,
+    frac: float,
+}
+
+export struct SystemRow {
+    name: string,
+    phase: string,
+    ms-text: string,
+    frac: float,
+}
+
+export struct SpanRow {
+    name: string,
+    depth: int,
+    ms-text: string,
+}
+
+export struct GpuPassRow {
+    name: string,
+    ms-text: string,
+}
+
+// High-contrast monochrome palette shared across every panel.
+export global Theme {
+    out property <color> window-bg: #050505;
+    out property <color> panel-bg: #0a0a0a;
+    out property <color> header-bg: #111111;
+    out property <color> toolbar-bg: #080808;
+    out property <color> status-bg: #080808;
+    out property <color> border: #343434;
+    out property <color> soft-border: #202020;
+    out property <color> loud-border: #505050;
+    out property <color> field-bg: #0c0c0c;
+    out property <color> text: #eeeeee;
+    out property <color> dim-text: #9a9a9a;
+    out property <color> accent: #ffffff;
+    out property <color> selection-bg: #2b2b2b;
+    out property <color> selection-bg-dim: #202020;
+    out property <color> hover-bg: #181818;
+    out property <color> error-text: #eeeeee;
+    out property <color> warn-text: #9a9a9a;
+    out property <color> drop-highlight: #ffffff22;
+
+    // Dock tab chrome: active tab matches the panel card so it reads as a
+    // continuous surface; inactive tabs recede to pure black; hover sits between.
+    out property <color> tab-active-bg: #111111;
+    out property <color> tab-inactive-bg: #0a0a0a;
+    out property <color> tab-hover-bg: #181818;
+    // Pressed/active transform-tool button in the toolbar segmented group.
+    out property <color> tool-active-bg: #2b2b2b;
+    out property <color> tool-hover-bg: #181818;
+
+    // Shared geometry for the approved editor widget system.
+    out property <length> panel-radius: 2px;
+    out property <length> control-radius: 2px;
+
+    out property <length> menu-height: 30px;
+    out property <length> toolbar-height: 32px;
+    out property <length> status-height: 22px;
+    out property <length> row-height: 24px;
+    out property <length> field-height: 26px;
+    out property <length> icon-button-size: 28px;
+    out property <length> tab-height: 34px;
+    out property <length> tab-width: 132px;
+    out property <length> icon-size: 16px;
+    out property <length> splitter-hit-size: 12px;
+    out property <length> hierarchy-width: 240px;
+    out property <length> inspector-width: 360px;
+    out property <length> bottom-height: 220px;
+    out property <string> ui-font: "JetBrains Mono";
+}

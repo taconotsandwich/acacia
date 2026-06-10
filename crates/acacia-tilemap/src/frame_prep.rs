@@ -446,6 +446,9 @@ fn active_viewport(
             let Some(cam) = world.get_component::<Camera2D>(*entity).copied() else {
                 continue;
             };
+            if !cam.enabled {
+                continue;
+            }
             let Some(transform) = world.get_component::<GlobalTransform2D>(*entity) else {
                 continue;
             };
@@ -593,6 +596,60 @@ mod tests {
         let resolved = canonical_tileset_handle(Some(&server), &bare);
         assert_eq!(resolved.id(), id);
         assert!(resolved.get().is_some());
+    }
+
+    #[test]
+    fn active_viewport_ignores_disabled_high_priority_camera() {
+        let mut world = World::new();
+        world.register_component::<Camera2D>("Camera2D");
+        world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+        world.insert_resource(ScreenSize {
+            width: 200,
+            height: 100,
+        });
+        world.insert_resource(PixelsPerUnit(10.0));
+
+        let disabled = world.spawn();
+        world.add_component(
+            disabled,
+            Camera2D {
+                enabled: false,
+                priority: 100,
+                ..Default::default()
+            },
+        );
+        world.add_component(
+            disabled,
+            GlobalTransform2D {
+                position: Vec2::new(50.0, 50.0),
+                ..Default::default()
+            },
+        );
+
+        let enabled = world.spawn();
+        world.add_component(
+            enabled,
+            Camera2D {
+                enabled: true,
+                priority: 1,
+                ..Default::default()
+            },
+        );
+        world.add_component(
+            enabled,
+            GlobalTransform2D {
+                position: Vec2::new(2.0, 3.0),
+                ..Default::default()
+            },
+        );
+
+        let rect = active_viewport(
+            &world,
+            ComponentTypeId::of::<Camera2D>(),
+            ComponentTypeId::of::<GlobalTransform2D>(),
+        )
+        .expect("enabled camera should produce a viewport");
+        assert_eq!(rect.center(), Vec2::new(2.0, 3.0));
     }
 
     fn make_atlas(width: u32, height: u32) -> TextureAtlas {

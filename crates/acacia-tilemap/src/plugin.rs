@@ -16,7 +16,7 @@ use acacia_physics2d::{Collider2D, Rigidbody2D};
 use crate::collision::{
     generate_tilemap_colliders_system, TilemapColliderChild, TilemapColliderState,
 };
-use crate::hydration::hydrate_tilemap_tiles_system;
+use crate::hydration::{hydrate_tilemap_tiles_system, TilemapHydrationState};
 use crate::loader::TilesetLoader;
 use crate::tile_data::TileDataLoader;
 use crate::tilemap::Tilemap;
@@ -28,6 +28,8 @@ impl Plugin for TilemapPlugin {
     fn build(&self, app: &mut App) {
         // ECS component registration.
         app.world.register_component::<Tilemap>("Tilemap");
+        app.world
+            .register_component::<TilemapHydrationState>("TilemapHydrationState");
         app.world
             .register_component::<TilemapColliderState>("TilemapColliderState");
         app.world

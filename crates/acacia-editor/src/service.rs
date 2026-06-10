@@ -4,7 +4,7 @@ use acacia_api_desc::DescriptorManifest;
 
 use crate::{
     project::{self, EditorProjectError, LoadedProjectInfo},
-    state::{DropPosition, EditorPanelSnapshot, EditorState},
+    state::{DropPosition, EditorPanelSnapshot, EditorState, EditorStateError},
 };
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -27,7 +27,7 @@ pub enum EditorCommandErrorKind {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum EditorRefreshHint {
-    Scene,
+    World,
     Assets,
     Inspector,
     Console,
@@ -110,7 +110,7 @@ impl EditorJobId {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum EditorJobKind {
     OpenProject,
-    SaveScene,
+    SaveWorld,
     ImportAssets,
     BuildScripts,
     Custom(String),
@@ -139,7 +139,7 @@ pub struct EditorJobSnapshot {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum EditorJobOperation {
     NoOp,
-    SaveScene,
+    SaveWorld,
     BuildScripts,
     ImportAsset(String),
     ReimportAsset(String),
@@ -288,6 +288,18 @@ impl EditorService {
         self.state.scene_document_path().is_some()
     }
 
+    pub fn world_document_id(&self) -> Option<&str> {
+        self.state.scene_document_path()
+    }
+
+    pub fn world_document_path(&self) -> Option<&str> {
+        self.state.scene_document_path()
+    }
+
+    pub fn world_document_name(&self) -> Option<&str> {
+        self.state.world_document_name()
+    }
+
     /// Serialize the current authoring scene (including unsaved edits) to a
     /// [`NodeFile`] so a play backend can load the live state, not just what is
     /// on disk.
@@ -383,7 +395,7 @@ impl EditorService {
                     vec![EditorRefreshHint::Jobs],
                 )
             }
-            EditorJobOperation::SaveScene => self.save_scene(),
+            EditorJobOperation::SaveWorld => self.save_world(),
             EditorJobOperation::BuildScripts => self.build_scripts(),
             EditorJobOperation::ImportAsset(path) => self.import_asset(&path),
             EditorJobOperation::ReimportAsset(asset_id) => self.reimport_asset(&asset_id),
@@ -644,7 +656,7 @@ impl EditorService {
             "Selection cleared.",
             "editor",
             vec![
-                EditorRefreshHint::Scene,
+                EditorRefreshHint::World,
                 EditorRefreshHint::Assets,
                 EditorRefreshHint::Inspector,
                 EditorRefreshHint::Console,
@@ -987,18 +999,18 @@ impl EditorService {
         }
     }
 
-    /// Save the subtree rooted at `node_id` as a reusable prefab `.acacia` asset
-    /// under `assets/prefabs/`. Returns the command result plus the new prefab's
-    /// project-relative path (which `Prefab.Instantiate` consumes).
-    pub fn create_prefab(
+    /// Save the subtree rooted at `node_id` as a reusable node asset `.acacia`
+    /// under `assets/node-assets/`. Returns the command result plus the new
+    /// asset's project-relative path.
+    pub fn create_node_asset(
         &mut self,
         node_id: &str,
         name: &str,
     ) -> (EditorCommandResult, Option<String>) {
-        let prefab = match self.state.subtree_node_file(node_id, name) {
-            Ok(prefab) => prefab,
+        let node_asset = match self.state.subtree_node_file(node_id, name) {
+            Ok(node_asset) => node_asset,
             Err(err) => {
-                let message = format!("Create prefab failed: {err}");
+                let message = format!("Create node asset failed: {err}");
                 self.state.report_error(&message, "assets");
                 return (
                     EditorCommandResult::failed(
@@ -1011,17 +1023,17 @@ impl EditorService {
                 );
             }
         };
-        match project::write_prefab_asset(&mut self.state, name, &prefab) {
+        match project::write_node_asset(&mut self.state, name, &node_asset) {
             Ok(path) => (
                 EditorCommandResult::succeeded(
-                    format!("Created prefab {path}."),
+                    format!("Created node asset {path}."),
                     "assets",
                     vec![EditorRefreshHint::Assets, EditorRefreshHint::Console],
                 ),
                 Some(path),
             ),
             Err(err) => (
-                self.report_project_error("Create prefab failed", "assets", err),
+                self.report_project_error("Create node asset failed", "assets", err),
                 None,
             ),
         }
@@ -1075,14 +1087,41 @@ impl EditorService {
         self.script_command_result(result, format!("Attached script {script_name}."))
     }
 
-    pub fn attach_script_to_node(&mut self, node_id: &str, script_name: &str) -> EditorCommandResult {
+    pub fn attach_script_to_node(
+        &mut self,
+        node_id: &str,
+        script_name: &str,
+    ) -> EditorCommandResult {
         let result = self.state.attach_script_to_node(node_id, script_name);
         self.script_command_result(result, format!("Attached script {script_name}."))
     }
 
-    pub fn detach_script_from_node(&mut self, node_id: &str, script_name: &str) -> EditorCommandResult {
+    pub fn detach_script_from_node(
+        &mut self,
+        node_id: &str,
+        script_name: &str,
+    ) -> EditorCommandResult {
         let result = self.state.detach_script_from_node(node_id, script_name);
         self.script_command_result(result, format!("Detached script {script_name}."))
+    }
+
+    pub fn set_script_enabled_on_node(
+        &mut self,
+        node_id: &str,
+        script_name: &str,
+        enabled: bool,
+    ) -> EditorCommandResult {
+        let result = self
+            .state
+            .set_script_enabled_on_node(node_id, script_name, enabled);
+        self.script_command_result(
+            result,
+            if enabled {
+                format!("Enabled script {script_name}.")
+            } else {
+                format!("Disabled script {script_name}.")
+            },
+        )
     }
 
     /// Script assets (`.cs`) that can still be attached to the given node.
@@ -1100,7 +1139,7 @@ impl EditorService {
                 success_message,
                 "scripting",
                 vec![
-                    EditorRefreshHint::Scene,
+                    EditorRefreshHint::World,
                     EditorRefreshHint::Inspector,
                     EditorRefreshHint::Console,
                     EditorRefreshHint::History,
@@ -1140,10 +1179,10 @@ impl EditorService {
     pub fn create_scene_node(&mut self) -> EditorCommandResult {
         self.state.create_scene_node();
         EditorCommandResult::succeeded(
-            "Created scene node.",
-            "hierarchy",
+            "Created world node.",
+            "world nodes",
             vec![
-                EditorRefreshHint::Scene,
+                EditorRefreshHint::World,
                 EditorRefreshHint::Inspector,
                 EditorRefreshHint::Console,
                 EditorRefreshHint::History,
@@ -1163,10 +1202,10 @@ impl EditorService {
         {
             Ok(node_id) => (
                 EditorCommandResult::succeeded(
-                    "Created scene node.",
-                    "hierarchy",
+                    "Created world node.",
+                    "world nodes",
                     vec![
-                        EditorRefreshHint::Scene,
+                        EditorRefreshHint::World,
                         EditorRefreshHint::Inspector,
                         EditorRefreshHint::Console,
                         EditorRefreshHint::History,
@@ -1176,11 +1215,11 @@ impl EditorService {
             ),
             Err(err) => {
                 let message = format!("Create node failed: {err}");
-                self.state.report_error(&message, "hierarchy");
+                self.state.report_error(&message, "world nodes");
                 (
                     EditorCommandResult::failed(
                         message,
-                        "hierarchy",
+                        "world nodes",
                         EditorCommandErrorKind::State,
                         vec![EditorRefreshHint::Console],
                     ),
@@ -1194,9 +1233,9 @@ impl EditorService {
         self.state.duplicate_selected_node();
         EditorCommandResult::succeeded(
             "Duplicated selected node.",
-            "hierarchy",
+            "world nodes",
             vec![
-                EditorRefreshHint::Scene,
+                EditorRefreshHint::World,
                 EditorRefreshHint::Inspector,
                 EditorRefreshHint::Console,
                 EditorRefreshHint::History,
@@ -1208,9 +1247,9 @@ impl EditorService {
         self.state.delete_selected_node();
         EditorCommandResult::succeeded(
             "Deleted selected node.",
-            "hierarchy",
+            "world nodes",
             vec![
-                EditorRefreshHint::Scene,
+                EditorRefreshHint::World,
                 EditorRefreshHint::Inspector,
                 EditorRefreshHint::Console,
                 EditorRefreshHint::History,
@@ -1228,15 +1267,15 @@ impl EditorService {
                 if self.snapshot().scene_nodes == before_nodes {
                     return EditorCommandResult::no_op(
                         "No nodes deleted.",
-                        "hierarchy",
+                        "world nodes",
                         vec![EditorRefreshHint::Console],
                     );
                 }
                 EditorCommandResult::succeeded(
                     "Deleted selected nodes.",
-                    "hierarchy",
+                    "world nodes",
                     vec![
-                        EditorRefreshHint::Scene,
+                        EditorRefreshHint::World,
                         EditorRefreshHint::Inspector,
                         EditorRefreshHint::Console,
                         EditorRefreshHint::History,
@@ -1245,10 +1284,10 @@ impl EditorService {
             }
             Err(err) => {
                 let message = format!("Delete failed: {err}");
-                self.state.report_error(&message, "hierarchy");
+                self.state.report_error(&message, "world nodes");
                 EditorCommandResult::failed(
                     message,
-                    "hierarchy",
+                    "world nodes",
                     EditorCommandErrorKind::State,
                     vec![EditorRefreshHint::Console],
                 )
@@ -1272,15 +1311,15 @@ impl EditorService {
                 if self.snapshot().scene_nodes == before_nodes {
                     return EditorCommandResult::no_op(
                         format!("Node {source_id} already in that position."),
-                        "hierarchy",
+                        "world nodes",
                         vec![EditorRefreshHint::Console],
                     );
                 }
                 EditorCommandResult::succeeded(
                     format!("Moved node {source_id}."),
-                    "hierarchy",
+                    "world nodes",
                     vec![
-                        EditorRefreshHint::Scene,
+                        EditorRefreshHint::World,
                         EditorRefreshHint::Inspector,
                         EditorRefreshHint::Console,
                         EditorRefreshHint::History,
@@ -1293,17 +1332,17 @@ impl EditorService {
                 // <uuid>") is opaque from a drag-and-drop.
                 let message = match err {
                     crate::state::EditorStateError::InvalidRootCount(_) => {
-                        "Move blocked: a node cannot be placed above the scene root.".to_string()
+                        "Move blocked: the world must keep at least one root node.".to_string()
                     }
                     crate::state::EditorStateError::CyclicHierarchy(_) => {
                         "Move blocked: a node cannot be moved into its own descendant.".to_string()
                     }
                     other => format!("Move failed: {other}"),
                 };
-                self.state.report_error(&message, "hierarchy");
+                self.state.report_error(&message, "world nodes");
                 EditorCommandResult::failed(
                     message,
-                    "hierarchy",
+                    "world nodes",
                     EditorCommandErrorKind::Validation,
                     vec![EditorRefreshHint::Console],
                 )
@@ -1317,7 +1356,7 @@ impl EditorService {
                 format!("Renamed selected node to {name}."),
                 "inspector",
                 vec![
-                    EditorRefreshHint::Scene,
+                    EditorRefreshHint::World,
                     EditorRefreshHint::Inspector,
                     EditorRefreshHint::Console,
                     EditorRefreshHint::History,
@@ -1336,6 +1375,31 @@ impl EditorService {
         }
     }
 
+    pub fn rename_node(&mut self, node_id: &str, name: &str) -> EditorCommandResult {
+        match self.state.rename_node(node_id, name) {
+            Ok(()) => EditorCommandResult::succeeded(
+                format!("Renamed node {node_id} to {name}."),
+                "inspector",
+                vec![
+                    EditorRefreshHint::World,
+                    EditorRefreshHint::Inspector,
+                    EditorRefreshHint::Console,
+                    EditorRefreshHint::History,
+                ],
+            ),
+            Err(err) => {
+                let message = format!("Rename failed: {err}");
+                self.state.report_error(&message, "inspector");
+                EditorCommandResult::failed(
+                    message,
+                    "inspector",
+                    EditorCommandErrorKind::State,
+                    vec![EditorRefreshHint::Console, EditorRefreshHint::Inspector],
+                )
+            }
+        }
+    }
+
     pub fn reparent_node(
         &mut self,
         child_id: &str,
@@ -1347,15 +1411,15 @@ impl EditorService {
                 if self.snapshot().scene_nodes == before_nodes {
                     return EditorCommandResult::no_op(
                         format!("Node {child_id} already has that parent."),
-                        "hierarchy",
+                        "world nodes",
                         vec![EditorRefreshHint::Console],
                     );
                 }
                 EditorCommandResult::succeeded(
                     format!("Reparented node {child_id}."),
-                    "hierarchy",
+                    "world nodes",
                     vec![
-                        EditorRefreshHint::Scene,
+                        EditorRefreshHint::World,
                         EditorRefreshHint::Inspector,
                         EditorRefreshHint::Console,
                         EditorRefreshHint::History,
@@ -1364,10 +1428,10 @@ impl EditorService {
             }
             Err(err) => {
                 let message = format!("Reparent failed: {err}");
-                self.state.report_error(&message, "hierarchy");
+                self.state.report_error(&message, "world nodes");
                 EditorCommandResult::failed(
                     message,
-                    "hierarchy",
+                    "world nodes",
                     EditorCommandErrorKind::Validation,
                     vec![EditorRefreshHint::Console],
                 )
@@ -1382,15 +1446,15 @@ impl EditorService {
                 if self.snapshot().scene_nodes == before_nodes {
                     return EditorCommandResult::no_op(
                         format!("Node {node_id} already has that sibling index."),
-                        "hierarchy",
+                        "world nodes",
                         vec![EditorRefreshHint::Console],
                     );
                 }
                 EditorCommandResult::succeeded(
                     format!("Reordered node {node_id}."),
-                    "hierarchy",
+                    "world nodes",
                     vec![
-                        EditorRefreshHint::Scene,
+                        EditorRefreshHint::World,
                         EditorRefreshHint::Inspector,
                         EditorRefreshHint::Console,
                         EditorRefreshHint::History,
@@ -1399,10 +1463,10 @@ impl EditorService {
             }
             Err(err) => {
                 let message = format!("Reorder failed: {err}");
-                self.state.report_error(&message, "hierarchy");
+                self.state.report_error(&message, "world nodes");
                 EditorCommandResult::failed(
                     message,
-                    "hierarchy",
+                    "world nodes",
                     EditorCommandErrorKind::Validation,
                     vec![EditorRefreshHint::Console],
                 )
@@ -1425,7 +1489,7 @@ impl EditorService {
                 format!("Edited node {node_id} transform."),
                 "inspector",
                 vec![
-                    EditorRefreshHint::Scene,
+                    EditorRefreshHint::World,
                     EditorRefreshHint::Inspector,
                     EditorRefreshHint::Console,
                     EditorRefreshHint::History,
@@ -1448,9 +1512,9 @@ impl EditorService {
         match self.state.set_node_active(node_id, active) {
             Ok(()) => EditorCommandResult::succeeded(
                 format!("Updated node {node_id} active state."),
-                "hierarchy",
+                "world nodes",
                 vec![
-                    EditorRefreshHint::Scene,
+                    EditorRefreshHint::World,
                     EditorRefreshHint::Inspector,
                     EditorRefreshHint::Console,
                     EditorRefreshHint::History,
@@ -1458,15 +1522,16 @@ impl EditorService {
             ),
             Err(err) => {
                 let message = format!("Active state edit blocked: {err}");
-                self.state.report_error(&message, "hierarchy");
+                self.state.report_error(&message, "world nodes");
                 EditorCommandResult::failed(
                     message,
-                    "hierarchy",
+                    "world nodes",
                     EditorCommandErrorKind::State,
-                    // Scene rebuilds the hierarchy rows so the row CheckBox snaps
-                    // back to the real (unchanged) active state on a rejected toggle.
+                    // World refresh rebuilds the World Nodes rows so the row
+                    // CheckBox snaps back to the real unchanged active state on
+                    // a rejected toggle.
                     vec![
-                        EditorRefreshHint::Scene,
+                        EditorRefreshHint::World,
                         EditorRefreshHint::Console,
                         EditorRefreshHint::Inspector,
                     ],
@@ -1498,7 +1563,7 @@ impl EditorService {
                 "Flushed selected node inspector.",
                 "inspector",
                 vec![
-                    EditorRefreshHint::Scene,
+                    EditorRefreshHint::World,
                     EditorRefreshHint::Inspector,
                     EditorRefreshHint::Console,
                     EditorRefreshHint::History,
@@ -1531,7 +1596,7 @@ impl EditorService {
                 format!("Attached {component}."),
                 "inspector",
                 vec![
-                    EditorRefreshHint::Scene,
+                    EditorRefreshHint::World,
                     EditorRefreshHint::Inspector,
                     EditorRefreshHint::Console,
                     EditorRefreshHint::History,
@@ -1560,7 +1625,7 @@ impl EditorService {
                 format!("Removed {component}."),
                 "inspector",
                 vec![
-                    EditorRefreshHint::Scene,
+                    EditorRefreshHint::World,
                     EditorRefreshHint::Inspector,
                     EditorRefreshHint::Console,
                     EditorRefreshHint::History,
@@ -1589,7 +1654,7 @@ impl EditorService {
                 format!("Reset {component}."),
                 "inspector",
                 vec![
-                    EditorRefreshHint::Scene,
+                    EditorRefreshHint::World,
                     EditorRefreshHint::Inspector,
                     EditorRefreshHint::Console,
                     EditorRefreshHint::History,
@@ -1618,27 +1683,49 @@ impl EditorService {
             .state
             .set_selected_node_component_field(component, field, value)
         {
-            Ok(()) => EditorCommandResult::succeeded(
-                format!("Edited {component}.{field}."),
-                "inspector",
-                vec![
-                    EditorRefreshHint::Scene,
-                    EditorRefreshHint::Inspector,
-                    EditorRefreshHint::Console,
-                    EditorRefreshHint::History,
-                ],
-            ),
-            Err(err) => {
-                let message = format!("Component edit blocked: {err}");
-                self.state.report_error(&message, "inspector");
-                EditorCommandResult::failed(
-                    message,
-                    "inspector",
-                    EditorCommandErrorKind::State,
-                    vec![EditorRefreshHint::Console, EditorRefreshHint::Inspector],
-                )
-            }
+            Ok(()) => self.component_field_success(component, field),
+            Err(err) => self.component_field_failure(err),
         }
+    }
+
+    pub fn set_node_component_field(
+        &mut self,
+        node_id: &str,
+        component: &str,
+        field: &str,
+        value: &str,
+    ) -> EditorCommandResult {
+        match self
+            .state
+            .set_node_component_field(node_id, component, field, value)
+        {
+            Ok(()) => self.component_field_success(component, field),
+            Err(err) => self.component_field_failure(err),
+        }
+    }
+
+    fn component_field_success(&self, component: &str, field: &str) -> EditorCommandResult {
+        EditorCommandResult::succeeded(
+            format!("Edited {component}.{field}."),
+            "inspector",
+            vec![
+                EditorRefreshHint::World,
+                EditorRefreshHint::Inspector,
+                EditorRefreshHint::Console,
+                EditorRefreshHint::History,
+            ],
+        )
+    }
+
+    fn component_field_failure(&mut self, err: EditorStateError) -> EditorCommandResult {
+        let message = format!("Component edit blocked: {err}");
+        self.state.report_error(&message, "inspector");
+        EditorCommandResult::failed(
+            message,
+            "inspector",
+            EditorCommandErrorKind::State,
+            vec![EditorRefreshHint::Console, EditorRefreshHint::Inspector],
+        )
     }
 
     /// Insert / remove / reorder an element of an array field on the selected
@@ -1657,7 +1744,7 @@ impl EditorService {
                 format!("Edited {component}.{path} array."),
                 "inspector",
                 vec![
-                    EditorRefreshHint::Scene,
+                    EditorRefreshHint::World,
                     EditorRefreshHint::Inspector,
                     EditorRefreshHint::Console,
                     EditorRefreshHint::History,
@@ -1682,12 +1769,15 @@ impl EditorService {
         component: &str,
         field: &str,
     ) -> EditorCommandResult {
-        match self.state.revert_instance_property(entity, component, field) {
+        match self
+            .state
+            .revert_instance_property(entity, component, field)
+        {
             Ok(()) => EditorCommandResult::succeeded(
                 format!("Reverted {component}.{field}."),
                 "inspector",
                 vec![
-                    EditorRefreshHint::Scene,
+                    EditorRefreshHint::World,
                     EditorRefreshHint::Inspector,
                     EditorRefreshHint::Console,
                     EditorRefreshHint::History,
@@ -1712,7 +1802,7 @@ impl EditorService {
                 "Reverted all overrides.",
                 "inspector",
                 vec![
-                    EditorRefreshHint::Scene,
+                    EditorRefreshHint::World,
                     EditorRefreshHint::Inspector,
                     EditorRefreshHint::Console,
                     EditorRefreshHint::History,
@@ -1735,28 +1825,57 @@ impl EditorService {
     /// Inspector-only refresh and is never pushed to the undo history.
     pub fn toggle_section_fold(&mut self, fold_key: &str) -> EditorCommandResult {
         self.state.toggle_section_fold(fold_key);
-        EditorCommandResult::succeeded(String::new(), "inspector", vec![EditorRefreshHint::Inspector])
+        EditorCommandResult::succeeded(
+            String::new(),
+            "inspector",
+            vec![EditorRefreshHint::Inspector],
+        )
     }
 
     /// Collapse or expand all inspector sections of the selected node.
     pub fn set_all_sections_folded(&mut self, collapsed: bool) -> EditorCommandResult {
         self.state.set_all_sections_folded(collapsed);
-        EditorCommandResult::succeeded(String::new(), "inspector", vec![EditorRefreshHint::Inspector])
+        EditorCommandResult::succeeded(
+            String::new(),
+            "inspector",
+            vec![EditorRefreshHint::Inspector],
+        )
     }
 
-    pub fn instantiate_prefab(
+    pub fn set_inspector_locked(&mut self, locked: bool) -> EditorCommandResult {
+        self.state.set_inspector_locked(locked);
+        EditorCommandResult::succeeded(
+            String::new(),
+            "inspector",
+            vec![EditorRefreshHint::Inspector],
+        )
+    }
+
+    pub fn set_inspector_debug(&mut self, debug: bool) -> EditorCommandResult {
+        self.state.set_inspector_debug(debug);
+        EditorCommandResult::succeeded(
+            String::new(),
+            "inspector",
+            vec![EditorRefreshHint::Inspector],
+        )
+    }
+
+    pub fn instantiate_node_asset(
         &mut self,
-        prefab_path: &str,
+        node_asset_path: &str,
         parent_id: Option<String>,
     ) -> Result<String, EditorCommandResult> {
-        match self.state.instantiate_prefab(prefab_path, parent_id) {
+        match self
+            .state
+            .instantiate_node_asset(node_asset_path, parent_id)
+        {
             Ok(id) => Ok(id),
             Err(err) => {
-                let message = format!("Instantiate prefab blocked: {err}");
-                self.state.report_error(&message, "scene");
+                let message = format!("Instantiate node asset blocked: {err}");
+                self.state.report_error(&message, "world");
                 Err(EditorCommandResult::failed(
                     message,
-                    "scene",
+                    "world",
                     EditorCommandErrorKind::State,
                     vec![EditorRefreshHint::Console],
                 ))
@@ -1774,27 +1893,49 @@ impl EditorService {
             .state
             .set_selected_node_script_field(script, field, value)
         {
-            Ok(()) => EditorCommandResult::succeeded(
-                format!("Edited {script}.{field}."),
-                "inspector",
-                vec![
-                    EditorRefreshHint::Scene,
-                    EditorRefreshHint::Inspector,
-                    EditorRefreshHint::Console,
-                    EditorRefreshHint::History,
-                ],
-            ),
-            Err(err) => {
-                let message = format!("Script edit blocked: {err}");
-                self.state.report_error(&message, "inspector");
-                EditorCommandResult::failed(
-                    message,
-                    "inspector",
-                    EditorCommandErrorKind::State,
-                    vec![EditorRefreshHint::Console, EditorRefreshHint::Inspector],
-                )
-            }
+            Ok(()) => self.script_field_success(script, field),
+            Err(err) => self.script_field_failure(err),
         }
+    }
+
+    pub fn set_node_script_field(
+        &mut self,
+        node_id: &str,
+        script: &str,
+        field: &str,
+        value: &str,
+    ) -> EditorCommandResult {
+        match self
+            .state
+            .set_node_script_field(node_id, script, field, value)
+        {
+            Ok(()) => self.script_field_success(script, field),
+            Err(err) => self.script_field_failure(err),
+        }
+    }
+
+    fn script_field_success(&self, script: &str, field: &str) -> EditorCommandResult {
+        EditorCommandResult::succeeded(
+            format!("Edited {script}.{field}."),
+            "inspector",
+            vec![
+                EditorRefreshHint::World,
+                EditorRefreshHint::Inspector,
+                EditorRefreshHint::Console,
+                EditorRefreshHint::History,
+            ],
+        )
+    }
+
+    fn script_field_failure(&mut self, err: EditorStateError) -> EditorCommandResult {
+        let message = format!("Script edit blocked: {err}");
+        self.state.report_error(&message, "inspector");
+        EditorCommandResult::failed(
+            message,
+            "inspector",
+            EditorCommandErrorKind::State,
+            vec![EditorRefreshHint::Console, EditorRefreshHint::Inspector],
+        )
     }
 
     pub fn set_selected_node_transform_field(
@@ -1803,55 +1944,29 @@ impl EditorService {
         value: &str,
     ) -> EditorCommandResult {
         match self.state.set_selected_node_transform_field(field, value) {
-            Ok(()) => EditorCommandResult::succeeded(
-                format!("Edited transform {field}."),
-                "inspector",
-                vec![
-                    EditorRefreshHint::Scene,
-                    EditorRefreshHint::Inspector,
-                    EditorRefreshHint::Console,
-                    EditorRefreshHint::History,
-                ],
-            ),
-            Err(err) => {
-                let message = format!("Transform edit blocked: {err}");
-                self.state.report_error(&message, "inspector");
-                EditorCommandResult::failed(
-                    message,
-                    "inspector",
-                    EditorCommandErrorKind::State,
-                    vec![EditorRefreshHint::Console, EditorRefreshHint::Inspector],
-                )
-            }
+            Ok(()) => self.transform_field_success(field),
+            Err(err) => self.transform_field_failure(err),
         }
     }
 
-    pub fn save_scene(&mut self) -> EditorCommandResult {
-        let result = project::save_project_scene_from_state(&self.state);
-        match result {
-            Ok(()) => {
-                self.state.mark_scene_saved();
-                EditorCommandResult::succeeded(
-                    "Scene saved.",
-                    "project",
-                    vec![EditorRefreshHint::Scene, EditorRefreshHint::Console],
-                )
-            }
-            Err(err) => self.report_project_error("Save failed", "project", err),
+    pub fn set_node_transform_field(
+        &mut self,
+        node_id: &str,
+        field: &str,
+        value: &str,
+    ) -> EditorCommandResult {
+        match self.state.set_node_transform_field(node_id, field, value) {
+            Ok(()) => self.transform_field_success(field),
+            Err(err) => self.transform_field_failure(err),
         }
     }
 
-    /// Create a fresh empty scene in memory (New Scene). Not written until saved.
-    pub fn new_scene(&mut self, relative_path: Option<String>) -> EditorCommandResult {
-        let path = relative_path
-            .filter(|path| !path.trim().is_empty())
-            .unwrap_or_else(|| "assets/scenes/untitled.acacia".to_string());
-        self.state.new_scene(path);
+    fn transform_field_success(&self, field: &str) -> EditorCommandResult {
         EditorCommandResult::succeeded(
-            "Created a new scene.",
-            "project",
+            format!("Edited transform {field}."),
+            "inspector",
             vec![
-                EditorRefreshHint::Scene,
+                EditorRefreshHint::World,
                 EditorRefreshHint::Inspector,
                 EditorRefreshHint::Console,
                 EditorRefreshHint::History,
@@ -1859,11 +1974,55 @@ impl EditorService {
         )
     }
 
-    /// Open (switch to) a project-relative scene file as the active document.
+    fn transform_field_failure(&mut self, err: EditorStateError) -> EditorCommandResult {
+        let message = format!("Transform edit blocked: {err}");
+        self.state.report_error(&message, "inspector");
+        EditorCommandResult::failed(
+            message,
+            "inspector",
+            EditorCommandErrorKind::State,
+            vec![EditorRefreshHint::Console, EditorRefreshHint::Inspector],
+        )
+    }
+
+    pub fn save_world(&mut self) -> EditorCommandResult {
+        let result = project::save_project_scene_from_state(&self.state);
+        match result {
+            Ok(()) => {
+                self.state.mark_scene_saved();
+                EditorCommandResult::succeeded(
+                    "World saved.",
+                    "project",
+                    vec![EditorRefreshHint::World, EditorRefreshHint::Console],
+                )
+            }
+            Err(err) => self.report_project_error("Save failed", "project", err),
+        }
+    }
+
+    /// Create a fresh empty world in memory. Not written until saved.
+    pub fn new_scene(&mut self, relative_path: Option<String>) -> EditorCommandResult {
+        let path = relative_path
+            .filter(|path| !path.trim().is_empty())
+            .unwrap_or_else(|| "assets/worlds/untitled.acacia".to_string());
+        self.state.new_scene(path);
+        EditorCommandResult::succeeded(
+            "Created a new world.",
+            "project",
+            vec![
+                EditorRefreshHint::World,
+                EditorRefreshHint::Inspector,
+                EditorRefreshHint::Console,
+                EditorRefreshHint::History,
+            ],
+        )
+    }
+
+    /// Open a project-relative world file as the active document.
     pub fn open_scene(&mut self, relative_path: &str) -> EditorCommandResult {
         if self.state.project_path().is_empty() {
             return self.report_project_error(
-                "Open scene failed",
+                "Open world failed",
                 "project",
                 project::EditorProjectError::NoOpenProject,
             );
@@ -1875,22 +2034,23 @@ impl EditorService {
             Ok((path, node_file)) => {
                 self.state.load_scene_document(path, node_file);
                 EditorCommandResult::succeeded(
-                    format!("Opened scene {relative_path}."),
+                    format!("Opened world {relative_path}."),
                     "project",
                     vec![
-                        EditorRefreshHint::Scene,
+                        EditorRefreshHint::World,
                         EditorRefreshHint::Inspector,
                         EditorRefreshHint::Console,
                         EditorRefreshHint::History,
                     ],
                 )
             }
-            Err(err) => self.report_project_error("Open scene failed", "project", err),
+            Err(err) => self.report_project_error("Open world failed", "project", err),
         }
     }
 
-    /// Repoint the active scene document at `relative_path` and save it there.
-    pub fn save_scene_as(&mut self, relative_path: &str) -> EditorCommandResult {
+    /// Repoint the active world document at `relative_path` and save it there.
+    pub fn save_world_as(&mut self, relative_path: &str) -> EditorCommandResult {
+        let previous_path = self.state.scene_document_path().map(str::to_string);
         if let Err(err) = self.state.set_scene_document_path(relative_path) {
             let message = format!("Save As failed: {err}");
             self.state.report_error(&message, "project");
@@ -1901,7 +2061,40 @@ impl EditorService {
                 vec![EditorRefreshHint::Console],
             );
         }
-        self.save_scene()
+        let result = self.save_world();
+        if result.status == EditorCommandStatus::Failed {
+            if let Some(path) = previous_path {
+                if let Err(err) = self.state.set_scene_document_path(path) {
+                    self.state
+                        .report_error(format!("Save As rollback failed: {err}"), "project");
+                }
+            }
+        }
+        result
+    }
+
+    pub fn close_world_document(&mut self) -> EditorCommandResult {
+        if self.state.scene_document_path().is_none() {
+            let message = "Close failed: no editable world document is loaded.".to_string();
+            self.state.report_error(&message, "project");
+            return EditorCommandResult::failed(
+                message,
+                "project",
+                EditorCommandErrorKind::State,
+                vec![EditorRefreshHint::Console],
+            );
+        }
+        self.state.close_world_document();
+        EditorCommandResult::succeeded(
+            "Closed world document.",
+            "project",
+            vec![
+                EditorRefreshHint::World,
+                EditorRefreshHint::Inspector,
+                EditorRefreshHint::Console,
+                EditorRefreshHint::History,
+            ],
+        )
     }
 
     pub fn undo(&mut self) -> EditorCommandResult {
@@ -1916,7 +2109,7 @@ impl EditorService {
             "Undo requested.",
             "history",
             vec![
-                EditorRefreshHint::Scene,
+                EditorRefreshHint::World,
                 EditorRefreshHint::Inspector,
                 EditorRefreshHint::Console,
                 EditorRefreshHint::History,
@@ -1936,7 +2129,7 @@ impl EditorService {
             "Redo requested.",
             "history",
             vec![
-                EditorRefreshHint::Scene,
+                EditorRefreshHint::World,
                 EditorRefreshHint::Inspector,
                 EditorRefreshHint::Console,
                 EditorRefreshHint::History,
@@ -1989,6 +2182,8 @@ fn project_error_kind(err: &EditorProjectError) -> EditorCommandErrorKind {
         | EditorProjectError::DotnetBuildFailed(_)
         | EditorProjectError::FieldScannerFailed(_)
         | EditorProjectError::FieldScannerUnavailable(_)
+        | EditorProjectError::BehaviorManifestUnavailable(_)
+        | EditorProjectError::BehaviorManifestInvalid(_)
         | EditorProjectError::DotnetUnavailable(_)
         | EditorProjectError::PlayerBuildFailed(_)
         | EditorProjectError::PlayerBuildUnavailable(_) => EditorCommandErrorKind::ExternalTool,
@@ -2033,7 +2228,7 @@ mod tests {
         manifest.components.push(descriptor);
 
         let node_id = uuid::Uuid::new_v4().to_string();
-        let mut node = SceneNode::new(node_id.clone(), "Audio Core", "Node");
+        let mut node = SceneNode::new(node_id.clone(), "Audio Core");
         let mut listener = toml::Table::new();
         listener.insert("volume".to_string(), toml::Value::Float(1.0));
         node.components
@@ -2084,7 +2279,7 @@ mod tests {
 
     fn transform_service() -> (EditorService, String) {
         let node_id = uuid::Uuid::new_v4().to_string();
-        let node = SceneNode::new(node_id.clone(), "Player", "Node");
+        let node = SceneNode::new(node_id.clone(), "Player");
 
         let mut state = EditorState::default();
         state.set_scene_nodes(vec![node]);
@@ -2167,7 +2362,7 @@ mod tests {
     }
 
     #[test]
-    fn service_run_job_executes_save_scene_operation() {
+    fn service_run_job_executes_save_world_operation() {
         let temp = tempfile::tempdir().unwrap();
         let project_dir = temp.path().join("sample-project");
         let (mut service, _) = EditorService::create_project(&project_dir).unwrap();
@@ -2175,18 +2370,18 @@ mod tests {
         service.select_node(&root_id);
         service.rename_selected_node("Player");
         let job_id = service.enqueue_job_request(
-            EditorJobRequest::new(EditorJobKind::SaveScene, "Save scene")
-                .with_operation(EditorJobOperation::SaveScene),
+            EditorJobRequest::new(EditorJobKind::SaveWorld, "Save world")
+                .with_operation(EditorJobOperation::SaveWorld),
         );
 
         let result = service.run_job(job_id);
 
         assert_eq!(result.status, EditorCommandStatus::Succeeded);
         assert!(result.refresh_hints.contains(&EditorRefreshHint::Jobs));
-        assert!(result.refresh_hints.contains(&EditorRefreshHint::Scene));
+        assert!(result.refresh_hints.contains(&EditorRefreshHint::World));
         assert!(result.refresh_hints.contains(&EditorRefreshHint::Console));
         assert_eq!(service.jobs()[0].status, EditorJobStatus::Succeeded);
-        assert!(!service.snapshot().is_scene_dirty);
+        assert!(!service.snapshot().is_world_dirty);
 
         let (reopened, _) = EditorService::open_project(&project_dir).unwrap();
         assert_eq!(reopened.snapshot().scene_nodes[0].name, "Player");
@@ -2196,8 +2391,8 @@ mod tests {
     fn service_run_job_reports_operation_failures() {
         let mut service = EditorService::new();
         let job_id = service.enqueue_job_request(
-            EditorJobRequest::new(EditorJobKind::SaveScene, "Save scene")
-                .with_operation(EditorJobOperation::SaveScene),
+            EditorJobRequest::new(EditorJobKind::SaveWorld, "Save world")
+                .with_operation(EditorJobOperation::SaveWorld),
         );
 
         let result = service.run_job(job_id);
@@ -2548,11 +2743,11 @@ mod tests {
         let result = service.rename_selected_node("Player");
         assert_eq!(result.status, EditorCommandStatus::Succeeded);
         assert!(result.refresh_hints.contains(&EditorRefreshHint::Inspector));
-        assert!(service.snapshot().is_scene_dirty);
+        assert!(service.snapshot().is_world_dirty);
 
-        let result = service.save_scene();
+        let result = service.save_world();
         assert_eq!(result.status, EditorCommandStatus::Succeeded);
-        assert!(!service.snapshot().is_scene_dirty);
+        assert!(!service.snapshot().is_world_dirty);
 
         let (reopened, _) = EditorService::open_project(&project_dir).unwrap();
         assert_eq!(reopened.snapshot().scene_nodes[0].name, "Player");
@@ -2599,7 +2794,7 @@ mod tests {
         let result = service.reparent_node(&second_child, Some(&first_child));
 
         assert_eq!(result.status, EditorCommandStatus::Succeeded);
-        assert!(result.refresh_hints.contains(&EditorRefreshHint::Scene));
+        assert!(result.refresh_hints.contains(&EditorRefreshHint::World));
         assert!(result.refresh_hints.contains(&EditorRefreshHint::History));
         assert!(result.refresh_hints.contains(&EditorRefreshHint::Inspector));
         let child = service
@@ -2617,6 +2812,7 @@ mod tests {
         let project_dir = temp.path().join("sample-project");
         let (mut service, _) = EditorService::create_project(&project_dir).unwrap();
         let root_id = service.snapshot().scene_nodes[0].id.clone();
+        service.select_node(&root_id);
         service.create_scene_node();
         let child_id = service.snapshot().selected_node_id.clone();
 

@@ -262,9 +262,7 @@ impl InputResource {
         self.raw_state.mouse.delta = [position[0] - previous[0], position[1] - previous[1]];
         let desired: Vec<ControlId> = buttons
             .iter()
-            .map(|button| {
-                ControlId(self.interner.intern(&format!("Mouse/{}", button.as_ref())))
-            })
+            .map(|button| ControlId(self.interner.intern(&format!("Mouse/{}", button.as_ref()))))
             .collect();
         let to_release: Vec<ControlId> = self
             .raw_state
@@ -894,14 +892,20 @@ mod tests {
         input.drive_pointer([10.0, 20.0], &["leftButton"]);
         let left = button(&mut input, "leftButton");
         assert_eq!(input.raw_state.mouse.position, [10.0, 20.0]);
-        assert!(input.raw_state.mouse.is_down(left), "newly held -> down edge");
+        assert!(
+            input.raw_state.mouse.is_down(left),
+            "newly held -> down edge"
+        );
         assert!(input.raw_state.mouse.is_held(left), "newly held -> held");
 
         // Move again while still holding: position + delta update, no repeat down.
         input.drive_pointer([13.0, 25.0], &["leftButton"]);
         assert_eq!(input.raw_state.mouse.position, [13.0, 25.0]);
         assert_eq!(input.raw_state.mouse.delta, [3.0, 5.0]);
-        assert!(!input.raw_state.mouse.is_down(left), "still held -> no down edge");
+        assert!(
+            !input.raw_state.mouse.is_down(left),
+            "still held -> no down edge"
+        );
         assert!(input.raw_state.mouse.is_held(left), "still held");
 
         // Release everything.

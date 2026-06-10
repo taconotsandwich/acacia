@@ -28,9 +28,10 @@ static class FieldScanner
 
         try
         {
-            var types = ScanAssembly(assemblyPath);
-            EmitRust(types, rustOutputDir);
-            EmitBinary(types, binOutputDir);
+            var scan = ScanAssembly(assemblyPath);
+            EmitRust(scan.Types, rustOutputDir);
+            EmitBinary(scan.Types, binOutputDir);
+            EmitBehaviorManifest(scan.BehaviorManifestJson, binOutputDir);
             return 0;
         }
         catch (Exception ex)
@@ -77,7 +78,7 @@ static class FieldScanner
     // Assembly scanning
     // -----------------------------------------------------------------------
 
-    static List<ScannedType> ScanAssembly(string assemblyPath)
+    static ScannedAssembly ScanAssembly(string assemblyPath)
     {
         var runtimeDir = Path.GetDirectoryName(typeof(object).Assembly.Location)!;
         var assemblyDir = Path.GetDirectoryName(Path.GetFullPath(assemblyPath))!;
@@ -90,18 +91,30 @@ static class FieldScanner
         using var mlc = new MetadataLoadContext(resolver, coreAssemblyName: "System.Runtime");
         var assembly = mlc.LoadFromAssemblyPath(assemblyPath);
 
-        var manifestType = assembly.GetType("Acacia.Generated.EcsFieldManifest")
+        var fieldJson = ReadGeneratedJsonConstant(
+            assembly,
+            "Acacia.Generated.EcsFieldManifest",
+            "Generated ECS field manifest");
+        var behaviorJson = ReadGeneratedJsonConstant(
+            assembly,
+            "Acacia.Generated.BehaviorManifest",
+            "Generated behavior manifest");
+
+        return new ScannedAssembly(ParseManifest(fieldJson), behaviorJson);
+    }
+
+    static string ReadGeneratedJsonConstant(Assembly assembly, string typeName, string description)
+    {
+        var manifestType = assembly.GetType(typeName)
             ?? throw new InvalidOperationException(
-                "Generated ECS field manifest not found. The Acacia source generator did not run for this assembly. " +
+                $"{description} not found. The Acacia source generator did not run for this assembly. " +
                 "If you're building this project outside of `acacia build`, add a ProjectReference to " +
                 "Acacia.SourceGenerator.csproj with OutputItemType=\"Analyzer\" and ReferenceOutputAssembly=\"false\" " +
                 "in the script project's .csproj.");
         var jsonField = manifestType.GetField("Json", BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Static)
-            ?? throw new InvalidOperationException("Generated ECS field manifest is missing its Json constant.");
-        var json = jsonField.GetRawConstantValue() as string
-            ?? throw new InvalidOperationException("Generated ECS field manifest Json constant is not a string.");
-
-        return ParseManifest(json);
+            ?? throw new InvalidOperationException($"{description} is missing its Json constant.");
+        return jsonField.GetRawConstantValue() as string
+            ?? throw new InvalidOperationException($"{description} Json constant is not a string.");
     }
 
     static List<ScannedType> ParseManifest(string json)
@@ -327,6 +340,13 @@ static class FieldScanner
         WriteIfChanged(path, ms.ToArray());
     }
 
+    static void EmitBehaviorManifest(string json, string outputDir)
+    {
+        Directory.CreateDirectory(outputDir);
+        var path = Path.Combine(outputDir, "behavior_manifest.json");
+        WriteIfChanged(path, json + Environment.NewLine);
+    }
+
     // -----------------------------------------------------------------------
     // Incremental write helpers
     // -----------------------------------------------------------------------
@@ -361,6 +381,7 @@ static class FieldScanner
     // Data types
     // -----------------------------------------------------------------------
 
+    record ScannedAssembly(List<ScannedType> Types, string BehaviorManifestJson);
     record ScannedField(string Name, MappedType Mapped);
     record ScannedDynamicField(string Name, DynamicMappedType Mapped);
     record ScannedType(string FullName, string SimpleName, ulong TypeId, List<ScannedField> Fields, List<ScannedDynamicField> DynamicFields, StructLayout Layout);

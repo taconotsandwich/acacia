@@ -16,7 +16,7 @@ pub fn tool_list() -> Value {
             "inputSchema": {
                 "type": "object",
                 "properties": {
-                    "api": { "type": "string", "description": "Route name, e.g. Acacia.Editor.Scene.SceneHierarchy.CreateEntity" },
+                    "api": { "type": "string", "description": "Route name, e.g. Acacia.Editor.World.WorldNodes.CreateNode" },
                     "arguments": { "type": "object", "description": "Route arguments (ordinary JSON)." },
                     "command": { "type": "boolean", "description": "Dispatch as a command with no expected return value." }
                 },
@@ -56,13 +56,13 @@ pub fn tool_list() -> Value {
         },
         {
             "name": "editor.select",
-            "description": "Select a scene node by entity id (sugar over Selection.Set).",
+            "description": "Select a world node by node id (sugar over Selection.Set).",
             "inputSchema": {
                 "type": "object",
                 "properties": {
-                    "entity": { "type": "string", "description": "Entity id to select." }
+                    "node": { "type": "string", "description": "World node id to select." }
                 },
-                "required": ["entity"]
+                "required": ["node"]
             }
         },
         {
@@ -71,12 +71,12 @@ pub fn tool_list() -> Value {
             "inputSchema": {
                 "type": "object",
                 "properties": {
-                    "entity": { "type": "string", "description": "Entity id." },
+                    "node": { "type": "string", "description": "World node id." },
                     "componentType": { "type": "string", "description": "Component type / stable id." },
                     "path": { "description": "Field path (string field name or structured path)." },
                     "value": { "description": "New value (string, number, bool, or object)." }
                 },
-                "required": ["entity", "componentType", "path", "value"]
+                "required": ["node", "componentType", "path", "value"]
             }
         }
     ])
@@ -95,10 +95,7 @@ pub fn call_tool(proxy: &mut ShellProxy, name: &str, arguments: &Value) -> Value
         Ok(reply) => reply,
         Err(err) => return error_result(&format!("editor control socket error: {err}")),
     };
-    let is_error = !reply
-        .get("error")
-        .map(Value::is_null)
-        .unwrap_or(true);
+    let is_error = !reply.get("error").map(Value::is_null).unwrap_or(true);
 
     let mut content = Vec::new();
     if name == "editor.render_frame" && !is_error {
@@ -114,8 +111,7 @@ pub fn call_tool(proxy: &mut ShellProxy, name: &str, arguments: &Value) -> Value
         let meta = strip_png_payload(reply.get("value").cloned().unwrap_or(Value::Null));
         content.push(json!({ "type": "text", "text": meta.to_string() }));
     } else {
-        let text =
-            serde_json::to_string_pretty(&reply).unwrap_or_else(|_| reply.to_string());
+        let text = serde_json::to_string_pretty(&reply).unwrap_or_else(|_| reply.to_string());
         content.push(json!({ "type": "text", "text": text }));
     }
 
@@ -127,8 +123,7 @@ fn build_request(name: &str, args: &Value) -> Result<Value, String> {
     let get_str = |key: &str| args.get(key).and_then(Value::as_str);
     match name {
         "editor.dispatch" => {
-            let api = get_str("api")
-                .ok_or("editor.dispatch requires a string 'api' argument")?;
+            let api = get_str("api").ok_or("editor.dispatch requires a string 'api' argument")?;
             let mut request = json!({ "api": api });
             if let Some(arguments) = args.get("arguments") {
                 request["arguments"] = arguments.clone();
@@ -166,16 +161,15 @@ fn build_request(name: &str, args: &Value) -> Result<Value, String> {
             }))
         }
         "editor.select" => {
-            let entity = get_str("entity")
-                .ok_or("editor.select requires a string 'entity' argument")?;
+            let node = get_str("node").ok_or("editor.select requires a string 'node' argument")?;
             Ok(json!({
-                "api": "Acacia.Editor.Scene.Selection.Set",
-                "arguments": { "entity": entity }
+                "api": "Acacia.Editor.World.Selection.Set",
+                "arguments": { "node": node }
             }))
         }
         "editor.set_property" => {
-            let entity = get_str("entity")
-                .ok_or("editor.set_property requires a string 'entity' argument")?;
+            let node =
+                get_str("node").ok_or("editor.set_property requires a string 'node' argument")?;
             let component = get_str("componentType")
                 .ok_or("editor.set_property requires a string 'componentType' argument")?;
             let path = args
@@ -188,7 +182,7 @@ fn build_request(name: &str, args: &Value) -> Result<Value, String> {
                 "api": "Acacia.Editor.Inspection.Inspector.SetValue",
                 "command": true,
                 "arguments": {
-                    "entity": entity,
+                    "node": node,
                     "componentType": component,
                     "path": path,
                     "value": value
@@ -204,7 +198,10 @@ fn build_request(name: &str, args: &Value) -> Result<Value, String> {
 fn strip_png_payload(mut value: Value) -> Value {
     if let Some(object) = value.as_object_mut() {
         if object.contains_key("pngBase64") {
-            object.insert("pngBase64".to_string(), json!("<returned as image content>"));
+            object.insert(
+                "pngBase64".to_string(),
+                json!("<returned as image content>"),
+            );
         }
     }
     value
@@ -245,9 +242,9 @@ mod tests {
 
     #[test]
     fn sugar_tools_map_to_their_routes() {
-        let select = build_request("editor.select", &json!({ "entity": "e1" })).unwrap();
-        assert_eq!(select["api"], "Acacia.Editor.Scene.Selection.Set");
-        assert_eq!(select["arguments"]["entity"], "e1");
+        let select = build_request("editor.select", &json!({ "node": "n1" })).unwrap();
+        assert_eq!(select["api"], "Acacia.Editor.World.Selection.Set");
+        assert_eq!(select["arguments"]["node"], "n1");
 
         let render = build_request("editor.render_frame", &json!({ "width": 320 })).unwrap();
         assert_eq!(render["api"], "Acacia.Editor.Live.RenderFrame");
@@ -259,14 +256,15 @@ mod tests {
 
     #[test]
     fn set_property_requires_all_fields() {
-        assert!(build_request("editor.set_property", &json!({ "entity": "e1" })).is_err());
+        assert!(build_request("editor.set_property", &json!({ "node": "n1" })).is_err());
         let ok = build_request(
             "editor.set_property",
-            &json!({ "entity": "e1", "componentType": "C", "path": "field", "value": 3 }),
+            &json!({ "node": "n1", "componentType": "C", "path": "field", "value": 3 }),
         )
         .unwrap();
         assert_eq!(ok["api"], "Acacia.Editor.Inspection.Inspector.SetValue");
         assert_eq!(ok["command"], true);
+        assert_eq!(ok["arguments"]["node"], "n1");
         assert_eq!(ok["arguments"]["value"], 3);
     }
 

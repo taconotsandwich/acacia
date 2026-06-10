@@ -1,0 +1,363 @@
+import { Theme, HierarchyRow } from "../theme.slint";
+import { Icons, Icon } from "../icons.slint";
+import { FlatField, MenuActionRow, MonoCheck, RowIconButton, TooltipBubble } from "../widgets.slint";
+import { EditorBridge } from "../bridge.slint";
+import { ListView } from "std-widgets.slint";
+
+// Pure helpers that translate a hierarchy drag grab into a target row index and a
+// drop zone. Kept in a global so the row delegate can call them inline without
+// declaring locals inside a callback body.
+export global HierarchyDragMath {
+    // Pointer position (in fractional rows) from the top of the list, derived from
+    // the source row's index plus the grab's local y offset. Row heights are
+    // uniform, so this is scroll-independent.
+    public pure function rows-from-top(source-index: int, mouse-y: length, row-height: length) -> float {
+        return (source-index * row-height + mouse-y) / row-height;
+    }
+    // Clamp the raw row position into the list so the index and the zone derive
+    // from the SAME value; otherwise dragging above row 0 / below the last row
+    // saturates the index but leaves the zone reflecting an out-of-bounds fraction.
+    public pure function clamped-rows(rows: float, count: int) -> float {
+        return Math.max(0, Math.min(count - 0.001, rows));
+    }
+    public pure function target-index(rows: float, count: int) -> int {
+        return Math.floor(HierarchyDragMath.clamped-rows(rows, count));
+    }
+    // 0 = before, 1 = inside, 2 = after, keyed off where in the row the pointer sits.
+    public pure function zone(rows: float, count: int) -> int {
+        return (HierarchyDragMath.clamped-rows(rows, count) - Math.floor(HierarchyDragMath.clamped-rows(rows, count))) < 0.33
+            ? 0
+            : ((HierarchyDragMath.clamped-rows(rows, count) - Math.floor(HierarchyDragMath.clamped-rows(rows, count))) > 0.66 ? 2 : 1);
+    }
+}
+
+component NodeActionsButton inherits Rectangle {
+    in property <HierarchyRow> node-row;
+    callback open-menu;
+
+    width: Theme.row-height;
+    height: Theme.row-height;
+
+    RowIconButton {
+        width: 100%;
+        height: 100%;
+        icon: Icons.more;
+        tooltip: "Node actions";
+        clicked => {
+            EditorBridge.select-node(root.node-row.id);
+            root.open-menu();
+        }
+    }
+}
+
+// World-node panel: Unity-style authored-object tree. Components/scripts stay in
+// Inspector; rows show hierarchy shape, enabled state, selection, and names.
+// Content only — the titled frame / tab header is supplied by whatever docks it.
+// All data and actions flow through the EditorBridge global so a re-tabbed panel
+// needs no per-instance sync.
+export component HierarchyPanel inherits Rectangle {
+    background: Theme.panel-bg;
+
+    VerticalLayout {
+        width: 100%;
+        height: 100%;
+        // Small cue showing the pending reparent source, if any.
+        Rectangle {
+            height: EditorBridge.reparent-mark-status != "" ? Theme.row-height : 0px;
+            background: Theme.panel-bg;
+            visible: EditorBridge.reparent-mark-status != "";
+            HorizontalLayout {
+                padding-left: 8px;
+                padding-right: 8px;
+                Text {
+                    text: EditorBridge.reparent-mark-status;
+                    color: Theme.dim-text;
+                    font-size: 11px;
+                    font-family: Theme.ui-font;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+            }
+        }
+
+        // Filter box: substring match on the node name or attached script names.
+        // Empty shows the full tree.
+        Rectangle {
+            height: Theme.toolbar-height;
+            background: Theme.header-bg;
+            HorizontalLayout {
+                padding-left: 6px;
+                padding-right: 4px;
+                padding-top: 2px;
+                padding-bottom: 2px;
+                spacing: 5px;
+                Icon {
+                    source: Icons.search;
+                    tint: Theme.dim-text;
+                    width: 14px;
+                    height: 14px;
+                    y: (parent.height - self.height) / 2 - 1px;
+                }
+                FlatField {
+                    placeholder: "Filter  (name, s:script)";
+                    horizontal-stretch: 1;
+                    edited(value) => {
+                        EditorBridge.hierarchy-filter-changed(value);
+                    }
+                }
+            }
+        }
+
+        ListView {
+            vertical-stretch: 1;
+            for row in EditorBridge.hierarchy-rows: Rectangle {
+                property <string> row-tooltip: row.script-count > 0
+                    ? (row.script-count == 1 ? "1 script" : "" + row.script-count + " scripts")
+                    : "";
+                width: parent.width;
+                height: Theme.row-height;
+                // During a drag the "drop inside" tint takes precedence so a
+                // selected/active target still shows the cue; otherwise selection
+                // wins.
+                background: (EditorBridge.hierarchy-drag-active
+                    && EditorBridge.hierarchy-drag-target-index == row.index
+                    && EditorBridge.hierarchy-drag-zone == 1)
+                    ? Theme.accent
+                    : (row.selected
+                        ? Theme.selection-bg
+                        : (row-touch.has-hover ? Theme.hover-bg : transparent));
+
+                row-touch := TouchArea {
+                    // Select on release so a drag does not also select. Modifiers
+                    // come straight off the pointer event.
+                    pointer-event(event) => {
+                        if (event.kind == PointerEventKind.cancel) {
+                            EditorBridge.hierarchy-drag-active = false;
+                        } else if (event.button == PointerEventButton.left
+                            && event.kind == PointerEventKind.up) {
+                            if (EditorBridge.hierarchy-drag-active
+                                && EditorBridge.hierarchy-drag-source-id == row.id) {
+                                EditorBridge.drop-node(
+                                    EditorBridge.hierarchy-drag-source-id,
+                                    EditorBridge.hierarchy-drag-target-index,
+                                    EditorBridge.hierarchy-drag-zone);
+                                EditorBridge.hierarchy-drag-active = false;
+                            } else {
+                                EditorBridge.select-node-at(
+                                    row.id,
+                                    event.modifiers.control,
+                                    event.modifiers.shift);
+                            }
+                        }
+                    }
+                    // Begin/continue a drag once the grab crosses a small
+                    // threshold, then track the drop target.
+                    moved => {
+                        // Reorder is a tree-only gesture; while a filter is active
+                        // the rows are a flat match list, so do not start a drag (the
+                        // insertion line would lie about where the node lands).
+                        if (self.pressed && EditorBridge.hierarchy-filter == "") {
+                            if (!EditorBridge.hierarchy-drag-active
+                                && (self.mouse-y - self.pressed-y > 4px
+                                    || self.pressed-y - self.mouse-y > 4px)) {
+                                EditorBridge.hierarchy-drag-active = true;
+                                EditorBridge.hierarchy-drag-source-id = row.id;
+                                EditorBridge.hierarchy-drag-source-index = row.index;
+                            }
+                            if (EditorBridge.hierarchy-drag-active
+                                && EditorBridge.hierarchy-drag-source-id == row.id) {
+                                EditorBridge.hierarchy-drag-target-index =
+                                    HierarchyDragMath.target-index(
+                                        HierarchyDragMath.rows-from-top(
+                                            row.index, self.mouse-y, Theme.row-height),
+                                        EditorBridge.hierarchy-rows.length);
+                                EditorBridge.hierarchy-drag-zone =
+                                    HierarchyDragMath.zone(
+                                        HierarchyDragMath.rows-from-top(
+                                            row.index, self.mouse-y, Theme.row-height),
+                                        EditorBridge.hierarchy-rows.length);
+                            }
+                        }
+                    }
+                    HorizontalLayout {
+                        padding-left: 6px + row.depth * 14px;
+                        padding-right: 6px;
+                        spacing: 4px;
+                        // Expand/collapse chevron. The clickable area is mounted
+                        // only for nodes with children, so the disclosure cell of a
+                        // leaf row falls through to the row TouchArea for
+                        // select/drag instead of being a dead strip.
+                        Rectangle {
+                            width: 14px;
+                            height: Theme.row-height;
+                            if row.has-children: Icon {
+                                source: row.expanded ? Icons.chevron-down : Icons.chevron-right;
+                                tint: Theme.dim-text;
+                                width: 12px;
+                                height: 12px;
+                                x: (parent.width - self.width) / 2;
+                                y: (parent.height - self.height) / 2 - 1px;
+                            }
+                            if row.has-children: TouchArea {
+                                clicked => {
+                                    EditorBridge.toggle-expand(row.id);
+                                }
+                            }
+                        }
+                        // Active/visibility toggle. Kept compact so the row still
+                        // scans as a Unity-like object list, not a property table.
+                        MonoCheck {
+                            width: 18px;
+                            checked: row.active;
+                            tooltip: row.active ? "Disable node" : "Enable node";
+                            toggled(value) => {
+                                EditorBridge.set-node-active(row.id, value);
+                            }
+                        }
+                        Rectangle {
+                            width: 12px;
+                            height: Theme.row-height;
+                            Rectangle {
+                                width: 8px;
+                                height: 8px;
+                                x: 2px;
+                                y: (parent.height - self.height) / 2 - 1px;
+                                border-width: 1px;
+                                border-radius: 0px;
+                                border-color: row.active ? Theme.dim-text : Theme.soft-border;
+                                background: row.selected
+                                    ? Theme.text
+                                    : (row.active ? Theme.panel-bg : transparent);
+                            }
+                        }
+                        Text {
+                            text: row.name;
+                            // Dim inactive nodes.
+                            color: row.active ? Theme.text : Theme.dim-text;
+                            font-size: 12px;
+                            font-family: Theme.ui-font;
+                            vertical-alignment: center;
+                            horizontal-stretch: 1;
+                            overflow: elide;
+                        }
+                        NodeActionsButton {
+                            node-row: row;
+                            visible: row.selected || row-touch.has-hover;
+                            open-menu => {
+                                node-menu.show();
+                            }
+                        }
+                    }
+                }
+                TooltipBubble {
+                    x: Math.min(root.width - self.width - 6px, 10px + row.depth * 14px);
+                    y: root.height + 3px;
+                    text: row-tooltip;
+                    shown: row-touch.has-hover && row-tooltip != "";
+                }
+
+                // Drop insertion lines, drawn over the row content when this row is
+                // the before/after drag target.
+                if EditorBridge.hierarchy-drag-active
+                    && EditorBridge.hierarchy-drag-target-index == row.index
+                    && EditorBridge.hierarchy-drag-zone == 0: Rectangle {
+                    x: 0;
+                    y: 0;
+                    width: parent.width;
+                    height: 2px;
+                    background: Theme.accent;
+                }
+                if EditorBridge.hierarchy-drag-active
+                    && EditorBridge.hierarchy-drag-target-index == row.index
+                    && EditorBridge.hierarchy-drag-zone == 2: Rectangle {
+                    x: 0;
+                    y: parent.height - 2px;
+                    width: parent.width;
+                    height: 2px;
+                    background: Theme.accent;
+                }
+            }
+        }
+    }
+
+    node-menu-anchor := Rectangle {
+        x: root.width > 214px ? root.width - 210px : 4px;
+        y: Theme.toolbar-height + 4px;
+        width: 1px;
+        height: 1px;
+
+        node-menu := PopupWindow {
+            close-policy: close-on-click-outside;
+            width: 204px;
+            height: 178px;
+            Rectangle {
+                width: 100%;
+                height: 100%;
+                background: Theme.panel-bg;
+                border-color: Theme.border;
+                border-width: 1px;
+                clip: true;
+
+                VerticalLayout {
+                    padding-top: 6px;
+                    padding-bottom: 6px;
+                    MenuActionRow {
+                        width: 100%;
+                        text: "Create Root Node";
+                        tooltip: "Create a new root node";
+                        icon: Icons.plus;
+                        clicked => {
+                            EditorBridge.create-node();
+                            node-menu.close();
+                        }
+                    }
+                    Rectangle {
+                        height: 1px;
+                        background: Theme.border;
+                    }
+                    MenuActionRow {
+                        width: 100%;
+                        text: "Duplicate";
+                        tooltip: "Duplicate this node";
+                        icon: Icons.duplicate;
+                        clicked => {
+                            EditorBridge.duplicate-node();
+                            node-menu.close();
+                        }
+                    }
+                    MenuActionRow {
+                        width: 100%;
+                        text: "Mark for Reparent";
+                        tooltip: "Mark this node as the reparent source";
+                        icon: Icons.flag;
+                        clicked => {
+                            EditorBridge.mark-reparent-source();
+                            node-menu.close();
+                        }
+                    }
+                    MenuActionRow {
+                        width: 100%;
+                        text: "Move Marked Here";
+                        tooltip: "Move the marked node under the selected node";
+                        icon: Icons.move-into;
+                        enabled: EditorBridge.reparent-mark-status != "";
+                        clicked => {
+                            EditorBridge.move-into-selected();
+                            node-menu.close();
+                        }
+                    }
+                    MenuActionRow {
+                        width: 100%;
+                        text: "Delete";
+                        tooltip: "Delete the selected node";
+                        icon: Icons.trash;
+                        clicked => {
+                            EditorBridge.delete-node();
+                            node-menu.close();
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,440 @@
+import { Theme, HierarchyRow, AssetRow, ConsoleRow, InspectorRow, ComponentOptionRow } from "theme.slint";
+import { Icons } from "icons.slint";
+import { EditorBridge, LeafSlot, SplitterSlot, TabSlot, WindowMenuEntry } from "bridge.slint";
+import { DockLeaf, SplitHandle, FloatingPanelWindow } from "dock/region.slint";
+import { AlignedIcon, MonoCheck, TooltipBubble } from "widgets.slint";
+
+// Re-export the row + dock structs so `slint::include_modules!()` generates the
+// Rust types the sink + bind layers construct by name.
+export { HierarchyRow, AssetRow, ConsoleRow, InspectorRow, ComponentOptionRow, LeafSlot, SplitterSlot, TabSlot, WindowMenuEntry, EditorBridge, FloatingPanelWindow }
+
+// Flat toolbar button (Unity chrome, not a Material widget): a hover/active fill
+// over a centered glyph/label. Used for the transform-tool segmented group,
+// transport, and quick actions so the toolbar reads as one cohesive fixed strip.
+component ToolButton inherits Rectangle {
+    in property <string> label;
+    in property <string> tooltip;
+    in property <image> icon;
+    in property <bool> active;
+    in property <bool> usable: true;
+    in property <color> active-bg: Theme.tool-active-bg;
+    // When opaque, overrides the glyph colour (e.g. accent for a dirty Save).
+    in property <color> tint-override: transparent;
+    callback clicked;
+    property <color> glyph: root.tint-override != transparent
+        ? root.tint-override
+        : (root.usable ? (root.active ? #ffffff : Theme.text) : Theme.dim-text.darker(0.2));
+    property <bool> has-icon: root.icon.width > 0;
+    property <string> effective-tooltip: root.tooltip != "" ? root.tooltip : root.label;
+    min-width: 28px;
+    height: Theme.icon-button-size;
+    border-radius: Theme.control-radius;
+    background: root.active
+        ? root.active-bg
+        : (touch.has-hover && root.usable ? Theme.tool-hover-bg : transparent);
+    animate background { duration: 70ms; }
+    HorizontalLayout {
+        alignment: center;
+        padding-left: 8px;
+        padding-right: 8px;
+        spacing: 6px;
+        if root.has-icon: Rectangle {
+            width: Theme.icon-size;
+            height: Theme.icon-size;
+            y: (parent.height - self.height) / 2;
+            AlignedIcon {
+                source: root.icon;
+                tint: root.glyph;
+                width: Theme.icon-size;
+                height: Theme.icon-size;
+                icon-size: Theme.icon-size;
+                y-nudge: root.label != "" ? -1px : 0px;
+            }
+        }
+        if root.label != "": Text {
+            text: root.label;
+            color: root.glyph;
+            font-size: 12px;
+            font-family: Theme.ui-font;
+            vertical-alignment: center;
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: root.usable ? MouseCursor.pointer : MouseCursor.default;
+        clicked => {
+            if (root.usable) {
+                root.clicked();
+            }
+        }
+    }
+    TooltipBubble {
+        x: (root.width - self.width) / 2;
+        y: root.height + 5px;
+        text: root.effective-tooltip;
+        shown: touch.has-hover;
+    }
+}
+
+component ToolbarSeparator inherits Rectangle {
+    width: 1px;
+    height: Theme.icon-button-size - 10px;
+    y: 5px;
+    background: Theme.border;
+}
+
+component WindowMenuRow inherits Rectangle {
+    in property <WindowMenuEntry> entry;
+    callback selected(string);
+
+    property <bool> row-enabled: root.entry.closable || !root.entry.open;
+    height: 26px;
+    background: row-touch.has-hover && root.row-enabled ? Theme.tool-hover-bg : transparent;
+
+    MonoCheck {
+        x: 8px;
+        y: 1px;
+        width: parent.width - 16px;
+        checked: root.entry.open;
+        enabled: root.row-enabled;
+        text: root.entry.title;
+        tooltip: root.entry.open ? "Hide " + root.entry.title : "Show " + root.entry.title;
+        toggled(_) => {
+            root.selected(root.entry.id);
+        }
+    }
+
+    row-touch := TouchArea {
+        mouse-cursor: root.row-enabled ? MouseCursor.pointer : MouseCursor.default;
+        clicked => {
+            if (root.row-enabled) {
+                root.selected(root.entry.id);
+            }
+        }
+    }
+    TooltipBubble {
+        x: 8px;
+        y: root.height + 4px;
+        text: root.entry.open ? "Hide " + root.entry.title : "Show " + root.entry.title;
+        shown: row-touch.has-hover;
+    }
+}
+
+component PopupActionRow inherits Rectangle {
+    in property <string> text;
+    in property <string> tooltip;
+    callback selected;
+
+    height: 26px;
+    background: touch.has-hover ? Theme.tool-hover-bg : transparent;
+
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        Text {
+            text: root.text;
+            color: Theme.text;
+            font-size: 12px;
+            font-family: Theme.ui-font;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+
+    touch := TouchArea {
+        mouse-cursor: MouseCursor.pointer;
+        clicked => {
+            root.selected();
+        }
+    }
+    TooltipBubble {
+        x: 8px;
+        y: root.height + 4px;
+        text: root.tooltip != "" ? root.tooltip : root.text;
+        shown: touch.has-hover;
+    }
+}
+
+component WindowMenuButton inherits Rectangle {
+    width: 88px;
+    height: Theme.icon-button-size;
+
+    ToolButton {
+        width: 100%;
+        label: "Window";
+        tooltip: "Open Window menu";
+        icon: Icons.open-external;
+        clicked => {
+            menu.show();
+        }
+    }
+
+    menu := PopupWindow {
+        close-policy: close-on-click-outside;
+        width: 220px;
+        height: 266px;
+        Rectangle {
+            width: 100%;
+            height: 100%;
+            background: Theme.panel-bg;
+            border-color: Theme.border;
+            border-width: 1px;
+            clip: true;
+
+            VerticalLayout {
+                padding-top: 6px;
+                padding-bottom: 6px;
+                for entry in EditorBridge.window-menu: WindowMenuRow {
+                    width: 100%;
+                    entry: entry;
+                    selected(panel-id) => {
+                        EditorBridge.toggle-panel(panel-id);
+                        menu.close();
+                    }
+                }
+                Rectangle {
+                    height: 1px;
+                    background: Theme.border;
+                }
+                PopupActionRow {
+                    width: 100%;
+                    text: "Reset Layout";
+                    tooltip: "Restore the default panel layout";
+                    selected => {
+                        EditorBridge.reset-layout();
+                        menu.close();
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component MainWindow inherits Window {
+    title: "Acacia";
+    min-width: 1100px;
+    min-height: 720px;
+    default-font-family: Theme.ui-font;
+    background: Theme.window-bg;
+
+    VerticalLayout {
+        width: 100%;
+        height: 100%;
+        // Unity-style fixed toolbar: transform tools on the left, transport in
+        // the centre, editor/window actions on the right. This strip is not part
+        // of the dock layout.
+        Rectangle {
+            height: Theme.toolbar-height;
+            background: Theme.toolbar-bg;
+            // Bottom hairline separating the toolbar from the dock area.
+            Rectangle {
+                y: parent.height - 1px;
+                height: 1px;
+                background: Theme.border;
+            }
+            HorizontalLayout {
+                padding-left: 6px;
+                padding-right: 6px;
+                padding-top: 2px;
+                padding-bottom: 2px;
+                spacing: 6px;
+
+                // LEFT: transform-tool segmented group, gated off during play.
+                Rectangle {
+                    width: tools.preferred-width + 4px;
+                    background: #00000022;
+                    border-radius: 4px;
+                    tools := HorizontalLayout {
+                        padding: 2px;
+                        spacing: 1px;
+                        ToolButton {
+                            icon: Icons.select;
+                            tooltip: "Select tool";
+                            usable: !EditorBridge.is-playing;
+                            active: EditorBridge.active-tool == 0;
+                            clicked => {
+                                EditorBridge.set-tool(0);
+                            }
+                        }
+                        ToolButton {
+                            icon: Icons.move;
+                            tooltip: "Move tool";
+                            usable: !EditorBridge.is-playing;
+                            active: EditorBridge.active-tool == 1;
+                            clicked => {
+                                EditorBridge.set-tool(1);
+                            }
+                        }
+                        ToolButton {
+                            icon: Icons.rotate;
+                            tooltip: "Rotate tool";
+                            usable: !EditorBridge.is-playing;
+                            active: EditorBridge.active-tool == 2;
+                            clicked => {
+                                EditorBridge.set-tool(2);
+                            }
+                        }
+                        ToolButton {
+                            icon: Icons.scale;
+                            tooltip: "Scale tool";
+                            usable: !EditorBridge.is-playing;
+                            active: EditorBridge.active-tool == 3;
+                            clicked => {
+                                EditorBridge.set-tool(3);
+                            }
+                        }
+                    }
+                }
+                ToolbarSeparator { }
+                Rectangle {
+                    width: 220px;
+                    clip: true;
+                    Text {
+                        width: 100%;
+                        height: 100%;
+                        text: EditorBridge.has-inspector-selection ? EditorBridge.inspector-target-name : "World";
+                        color: Theme.dim-text;
+                        font-size: 11px;
+                        font-family: Theme.ui-font;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                }
+
+                Rectangle {
+                    horizontal-stretch: 1;
+                }
+
+                // CENTER: Play / Stop.
+                ToolButton {
+                    icon: EditorBridge.is-playing ? Icons.stop : Icons.play;
+                    tooltip: EditorBridge.is-playing ? "Stop play mode" : "Enter play mode";
+                    min-width: 40px;
+                    active: EditorBridge.is-playing;
+                    active-bg: Theme.tool-active-bg;
+                    clicked => {
+                        if (EditorBridge.is-playing) {
+                            EditorBridge.exit-play();
+                        } else {
+                            EditorBridge.enter-play();
+                        }
+                    }
+                }
+
+                Rectangle {
+                    horizontal-stretch: 1;
+                }
+
+                // RIGHT: quick actions. stretch 0 so the cluster stays
+                // content-sized at the far edge.
+                HorizontalLayout {
+                    horizontal-stretch: 0;
+                    alignment: end;
+                    spacing: 4px;
+                    ToolButton {
+                        icon: Icons.save;
+                        tooltip: "Save current world";
+                        tint-override: EditorBridge.can-save ? Theme.accent : transparent;
+                        usable: EditorBridge.can-save && !EditorBridge.is-playing;
+                        clicked => {
+                            EditorBridge.save-world();
+                        }
+                    }
+                    ToolButton {
+                        icon: Icons.undo;
+                        tooltip: EditorBridge.undo-label == "" ? "Undo last edit" : "Undo " + EditorBridge.undo-label;
+                        usable: EditorBridge.can-undo && !EditorBridge.is-playing;
+                        clicked => {
+                            EditorBridge.undo();
+                        }
+                    }
+                    ToolButton {
+                        icon: Icons.redo;
+                        tooltip: EditorBridge.redo-label == "" ? "Redo last edit" : "Redo " + EditorBridge.redo-label;
+                        usable: EditorBridge.can-redo && !EditorBridge.is-playing;
+                        clicked => {
+                            EditorBridge.redo();
+                        }
+                    }
+                    ToolbarSeparator { }
+                    WindowMenuButton { }
+                }
+            }
+        }
+
+        // Dock area: absolutely-positioned leaves + splitter gutters, driven by
+        // the Rust solver. Reports its pixel size back so the solver can lay the
+        // tree out against it.
+        Rectangle {
+            vertical-stretch: 1;
+            background: Theme.window-bg;
+            clip: true;
+
+            changed width => {
+                EditorBridge.dock-area-resized(self.width, self.height);
+            }
+            changed height => {
+                EditorBridge.dock-area-resized(self.width, self.height);
+            }
+
+            for leaf[i] in EditorBridge.dock-leaves: DockLeaf {
+                x: leaf.x;
+                y: leaf.y;
+                width: leaf.w;
+                height: leaf.h;
+                leaf: leaf;
+                leaf-index: i;
+            }
+            for sp[i] in EditorBridge.dock-splitters: SplitHandle {
+                x: sp.vertical ? sp.x - (Theme.splitter-hit-size - sp.w) / 2 : sp.x;
+                y: sp.vertical ? sp.y : sp.y - (Theme.splitter-hit-size - sp.h) / 2;
+                width: sp.vertical ? Theme.splitter-hit-size : sp.w;
+                height: sp.vertical ? sp.h : Theme.splitter-hit-size;
+                sp: sp;
+                splitter-index: i;
+            }
+        }
+
+        // Status bar: current selection on the left, live viewport status on the
+        // right (Unity's bottom status strip). Read-only chrome bound to existing
+        // snapshot fields.
+        Rectangle {
+            height: Theme.status-height;
+            background: Theme.status-bg;
+            Rectangle {
+                y: 0;
+                height: 1px;
+                background: Theme.border;
+            }
+            HorizontalLayout {
+                padding-left: 10px;
+                padding-right: 10px;
+                spacing: 12px;
+                Text {
+                    text: EditorBridge.has-inspector-selection ? EditorBridge.inspector-target-name : "No selection";
+                    color: Theme.dim-text;
+                    font-size: 11px;
+                    font-family: Theme.ui-font;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+                Text {
+                    text: EditorBridge.is-playing ? "Playing" : "";
+                    color: Theme.accent;
+                    font-size: 11px;
+                    font-family: Theme.ui-font;
+                    vertical-alignment: center;
+                }
+                Text {
+                    text: EditorBridge.viewport-status;
+                    color: Theme.dim-text;
+                    font-size: 11px;
+                    font-family: Theme.ui-font;
+                    vertical-alignment: center;
+                    horizontal-alignment: right;
+                    horizontal-stretch: 1;
+                    overflow: elide;
+                }
+            }
+        }
+    }
+}

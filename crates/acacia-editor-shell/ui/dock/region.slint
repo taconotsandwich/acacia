@@ -1,0 +1,403 @@
+import { Theme } from "../theme.slint";
+import { EditorBridge, LeafSlot, SplitterSlot } from "../bridge.slint";
+import { Icons } from "../icons.slint";
+import { AlignedIcon, FlatButton, TooltipBubble } from "../widgets.slint";
+import { HierarchyPanel } from "../panels/hierarchy.slint";
+import { InspectorPanel } from "../panels/inspector.slint";
+import { AssetsPanel } from "../panels/assets.slint";
+import { ConsolePanel } from "../panels/console.slint";
+import { ProfilerPanel } from "../panels/profiler.slint";
+import { ViewportPanel } from "../panels/viewport.slint";
+import { PlayViewPanel } from "../panels/play_view.slint";
+import { TasksPanel } from "../panels/tasks.slint";
+
+// The dynamic-content dispatch: render the panel component matching `panel-id`,
+// binding its data and actions from the EditorBridge global. The known panel set
+// is finite, so a static `if`-chain (not ComponentFactory) keeps every panel's
+// typed interface intact. Adding a panel kind adds one arm here.
+export component PanelBody inherits Rectangle {
+    in property <string> panel-id;
+    background: Theme.panel-bg;
+
+    // PanelBody is already positioned and sized by the dock solver. Keep the
+    // selected panel as a full-rect child instead of letting a layout collapse it
+    // to preferred height.
+    if panel-id == "hierarchy": HierarchyPanel {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
+    }
+    if panel-id == "inspector": InspectorPanel {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
+    }
+    if panel-id == "assets": AssetsPanel {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
+    }
+    if panel-id == "console": ConsolePanel {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
+        rows: EditorBridge.console-rows;
+        clear-console() => {
+            EditorBridge.clear-console();
+        }
+        submit-command(text) => {
+            EditorBridge.submit-command(text);
+        }
+    }
+    if panel-id == "tasks": TasksPanel {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
+    }
+    if panel-id == "profiler": ProfilerPanel {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
+    }
+    if panel-id == "viewport": ViewportPanel {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
+    }
+    if panel-id == "play-view": PlayViewPanel {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
+    }
+}
+
+// One dock leaf: a tab-header strip over the selected panel's body. Positioned
+// absolutely by main.slint from its LeafSlot geometry.
+export component DockLeaf inherits Rectangle {
+    in property <LeafSlot> leaf;
+    in property <int> leaf-index;
+    background: Theme.panel-bg;
+    border-radius: Theme.panel-radius;
+    border-color: Theme.border;
+    border-width: 1px;
+    clip: true;
+
+    Rectangle {
+        x: 0;
+        y: 0;
+        width: 100%;
+        height: Theme.tab-height;
+        background: Theme.tab-inactive-bg;
+
+        Rectangle {
+            y: parent.height - 1px;
+            height: 1px;
+            background: Theme.border;
+        }
+
+        HorizontalLayout {
+            width: parent.width;
+            height: parent.height;
+            spacing: 0;
+
+            for tab[ti] in leaf.tabs: DragArea {
+                mime-type: "application/x-acacia-panel";
+                data: tab.panel-id;
+                width: Theme.tab-width;
+
+                Rectangle {
+                    width: parent.width;
+                    height: parent.height;
+                    background: tab.active
+                        ? Theme.tab-active-bg
+                        : (tab-touch.has-hover ? Theme.tab-hover-bg : Theme.tab-inactive-bg);
+
+                    Rectangle {
+                        y: 0;
+                        height: 2px;
+                        width: 100%;
+                        background: tab.active ? Theme.accent : transparent;
+                    }
+
+                    HorizontalLayout {
+                        width: parent.width;
+                        height: parent.height;
+                        padding-left: 8px;
+                        padding-right: 4px;
+                        spacing: 4px;
+
+                        label := Text {
+                            text: tab.title;
+                            color: tab.active ? Theme.text : Theme.dim-text;
+                            font-size: 11px;
+                            font-family: Theme.ui-font;
+                            font-weight: tab.active ? 600 : 400;
+                            vertical-alignment: center;
+                            horizontal-stretch: 1;
+                            overflow: elide;
+                        }
+
+                        Rectangle {
+                            width: 18px;
+                            height: 18px;
+                            y: (parent.height - self.height) / 2;
+
+                            if tab.active: TouchArea {
+                                width: 100%;
+                                height: 100%;
+                                mouse-cursor: MouseCursor.pointer;
+                                clicked => {
+                                    EditorBridge.dock-out-panel(tab.panel-id);
+                                }
+
+                                Rectangle {
+                                    width: 100%;
+                                    height: 100%;
+                                    border-radius: Theme.control-radius;
+                                    background: parent.has-hover ? Theme.tool-hover-bg : transparent;
+
+                                    AlignedIcon {
+                                        source: Icons.open-external;
+                                        tint: Theme.dim-text;
+                                        x: (parent.width - self.width) / 2;
+                                        width: 12px;
+                                        height: 100%;
+                                        icon-size: 12px;
+                                    }
+                                }
+
+                                TooltipBubble {
+                                    x: -78px;
+                                    y: parent.height + 5px;
+                                    text: "Dock out " + tab.title;
+                                    shown: parent.has-hover;
+                                }
+                            }
+                        }
+                    }
+
+                    Rectangle {
+                        x: parent.width - 1px;
+                        width: 1px;
+                        background: Theme.border;
+                    }
+
+                    tab-touch := TouchArea {
+                        clicked => {
+                            EditorBridge.select-tab(root.leaf-index, ti);
+                        }
+                    }
+
+                    TooltipBubble {
+                        x: 8px;
+                        y: parent.height + 5px;
+                        text: tab.active ? tab.title : "Select " + tab.title;
+                        shown: tab-touch.has-hover;
+                    }
+                }
+            }
+
+            Rectangle {
+                horizontal-stretch: 1;
+            }
+        }
+    }
+
+    if !leaf.empty: DropArea {
+        x: 0;
+        y: Theme.tab-height;
+        width: 100%;
+        height: Math.max(0px, root.height - Theme.tab-height);
+        can-drop(event) => {
+            event.mime-type == "application/x-acacia-panel"
+        }
+        dropped(event) => {
+            EditorBridge.drop-panel(root.leaf-index, event.data, event.position.x / self.width, event.position.y / self.height);
+        }
+        PanelBody {
+            x: 0;
+            y: 0;
+            width: parent.width;
+            height: parent.height;
+            panel-id: leaf.selected-panel;
+        }
+        Rectangle {
+            width: 100%;
+            height: 100%;
+            visible: parent.contains-drag;
+            background: Theme.drop-highlight;
+            border-color: Theme.accent;
+            border-width: 2px;
+        }
+    }
+
+    if leaf.empty: DropArea {
+        x: 0;
+        y: Theme.tab-height;
+        width: 100%;
+        height: Math.max(0px, root.height - Theme.tab-height);
+        can-drop(event) => {
+            event.mime-type == "application/x-acacia-panel"
+        }
+        dropped(event) => {
+            EditorBridge.drop-panel(root.leaf-index, event.data, event.position.x / self.width, event.position.y / self.height);
+        }
+        Rectangle {
+            width: 100%;
+            height: 100%;
+            background: parent.contains-drag ? Theme.drop-highlight : Theme.panel-bg;
+            border-color: parent.contains-drag ? Theme.accent : transparent;
+            border-width: 2px;
+            Text {
+                width: 100%;
+                height: 100%;
+                text: "Drop panels here";
+                color: Theme.dim-text;
+                font-size: 12px;
+                font-family: Theme.ui-font;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+    }
+}
+
+// A draggable gutter between two split children. Reports the absolute cursor
+// position along its axis (dock-area coords) so the Rust solver can position the
+// boundary without drift as the handle re-solves under the pointer.
+export component SplitHandle inherits TouchArea {
+    in property <SplitterSlot> sp;
+    in property <int> splitter-index;
+    property <bool> dragging;
+    property <bool> active: root.has-hover || root.pressed || root.dragging;
+    mouse-cursor: sp.vertical ? MouseCursor.ew-resize : MouseCursor.ns-resize;
+
+    Rectangle {
+        visible: root.active;
+        width: 100%;
+        height: 100%;
+        background: Theme.drop-highlight;
+    }
+
+    Rectangle {
+        x: sp.vertical ? (parent.width - self.width) / 2 : 0px;
+        y: sp.vertical ? 0px : (parent.height - self.height) / 2;
+        width: sp.vertical ? (root.active ? 4px : 2px) : parent.width;
+        height: sp.vertical ? parent.height : (root.active ? 4px : 2px);
+        background: root.active ? Theme.accent : Theme.border;
+    }
+
+    Rectangle {
+        visible: root.active;
+        x: sp.vertical ? (parent.width - 1px) / 2 : (parent.width - 28px) / 2;
+        y: sp.vertical ? (parent.height - 28px) / 2 : (parent.height - 1px) / 2;
+        width: sp.vertical ? 1px : 28px;
+        height: sp.vertical ? 28px : 1px;
+        background: Theme.text;
+    }
+
+    TooltipBubble {
+        x: sp.vertical ? 8px : (root.width - self.width) / 2;
+        y: sp.vertical ? Math.max(0px, (root.height - self.height) / 2) : 8px;
+        text: "Drag to resize panels";
+        shown: root.has-hover && !root.dragging;
+    }
+
+    moved => {
+        if (root.dragging && sp.vertical) {
+            EditorBridge.drag-splitter(root.splitter-index, root.x + root.mouse-x);
+        } else if (root.dragging) {
+            EditorBridge.drag-splitter(root.splitter-index, root.y + root.mouse-y);
+        }
+    }
+
+    pointer-event(event) => {
+        if (event.button == PointerEventButton.left && event.kind == PointerEventKind.down) {
+            root.dragging = true;
+            if (sp.vertical) {
+                EditorBridge.drag-splitter(root.splitter-index, root.x + root.mouse-x);
+            } else {
+                EditorBridge.drag-splitter(root.splitter-index, root.y + root.mouse-y);
+            }
+        } else if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) {
+            if (root.dragging) {
+                EditorBridge.save-layout();
+            }
+            root.dragging = false;
+        }
+    }
+}
+
+export component FloatingPanelWindow inherits Window {
+    in property <string> panel-id;
+    in property <string> panel-title;
+    title: panel-title;
+    width: 520px;
+    height: 620px;
+    default-font-family: Theme.ui-font;
+    background: Theme.window-bg;
+
+    VerticalLayout {
+        Rectangle {
+            height: Theme.tab-height;
+            background: Theme.tab-inactive-bg;
+            Rectangle {
+                y: parent.height - 1px;
+                height: 1px;
+                background: Theme.border;
+            }
+            HorizontalLayout {
+                spacing: 0;
+                Rectangle {
+                    width: 180px;
+                    background: Theme.tab-active-bg;
+                    Rectangle {
+                        y: 0;
+                        height: 2px;
+                        width: 100%;
+                        background: Theme.accent;
+                    }
+                    HorizontalLayout {
+                        padding-left: 8px;
+                        padding-right: 4px;
+                        spacing: 5px;
+                        title-text := Text {
+                            text: root.panel-title;
+                            color: Theme.text;
+                            font-size: 11px;
+                            font-family: Theme.ui-font;
+                            font-weight: 600;
+                            vertical-alignment: center;
+                            horizontal-stretch: 1;
+                            overflow: elide;
+                        }
+                        FlatButton {
+                            icon: Icons.open-external;
+                            tooltip: "Dock " + root.panel-title + " back into the main window";
+                            clicked => {
+                                EditorBridge.dock-floating-panel(root.panel-id);
+                            }
+                        }
+                    }
+                }
+                Rectangle {
+                    horizontal-stretch: 1;
+                }
+            }
+        }
+        PanelBody {
+            vertical-stretch: 1;
+            width: parent.width;
+            height: parent.height - Theme.tab-height;
+            panel-id: root.panel-id;
+        }
+    }
+}

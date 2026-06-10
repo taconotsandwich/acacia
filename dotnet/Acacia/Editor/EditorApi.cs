@@ -190,7 +190,7 @@ public enum PlayModeState
 public enum EditorEventKind
 {
     ProjectChanged,
-    SceneChanged,
+    WorldChanged,
     SelectionChanged,
     AssetChanged,
     PlayModeChanged,
@@ -222,7 +222,7 @@ public static class EditorApplication
 {
     public static event Action<PlayModeState>? PlayModeChanged;
     public static event Action<EditorSession>? ProjectChanged;
-    public static event Action<string>? SceneChanged;
+    public static event Action<string>? WorldChanged;
     public static event Action<EditorEvent>? EventReceived;
     public static event Action? Quitting;
 
@@ -242,7 +242,7 @@ public static class EditorApplication
 
     public static void ExitPlayMode() => EditorApi.NotReady();
 
-    public static void SaveCurrentScene() => EditorApi.NotReady();
+    public static void SaveCurrentWorld() => EditorApi.NotReady();
 
     public static void SaveAll() => EditorApi.NotReady();
 
@@ -252,7 +252,7 @@ public static class EditorApplication
 
     internal static void RaiseProjectChanged(EditorSession session) => ProjectChanged?.Invoke(session);
 
-    internal static void RaiseSceneChanged(string scenePath) => SceneChanged?.Invoke(scenePath);
+    internal static void RaiseWorldChanged(string scenePath) => WorldChanged?.Invoke(scenePath);
 
     internal static void RaiseEvent(EditorEvent editorEvent) => EventReceived?.Invoke(editorEvent);
 

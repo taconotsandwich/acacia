@@ -1,0 +1,441 @@
+// Custom Acacia editor controls: no styled toolkit chrome, one dense grid, and
+// the compact World Nodes square as the general checkbox primitive.
+
+import { Theme } from "theme.slint";
+import { Icons, Icon } from "icons.slint";
+
+export component TooltipBubble inherits Rectangle {
+    in property <string> text;
+    in property <bool> shown: false;
+
+    visible: root.shown && root.text != "";
+    width: Math.min(260px, tip-label.preferred-width + 16px);
+    height: 24px;
+    background: #050505ee;
+    border-color: Theme.loud-border;
+    border-width: 1px;
+    border-radius: Theme.control-radius;
+
+    tip-label := Text {
+        width: parent.width - 12px;
+        height: 100%;
+        x: 6px;
+        text: root.text;
+        color: Theme.text;
+        font-size: 11px;
+        font-family: Theme.ui-font;
+        vertical-alignment: center;
+        horizontal-alignment: center;
+        overflow: elide;
+    }
+}
+
+export component AlignedIcon inherits Rectangle {
+    in property <image> source;
+    in property <color> tint: Theme.text;
+    in property <length> icon-size: Theme.icon-size;
+    in property <length> y-nudge: 0px;
+
+    width: root.icon-size;
+    height: 100%;
+
+    Icon {
+        source: root.source;
+        tint: root.tint;
+        width: root.icon-size;
+        height: root.icon-size;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2 + root.y-nudge;
+    }
+}
+
+export component AlignedText inherits Text {
+    in property <length> label-font-size: 12px;
+
+    height: 100%;
+    font-size: root.label-font-size;
+    font-family: Theme.ui-font;
+    vertical-alignment: center;
+    overflow: elide;
+}
+
+export component IconTextRow inherits Rectangle {
+    in property <image> icon;
+    in property <string> text;
+    in property <color> content-color: Theme.text;
+    in property <length> icon-size: Theme.icon-size;
+    in property <length> icon-y-nudge: -1px;
+    in property <length> label-font-size: 12px;
+    in property <length> leading-padding: 0px;
+    in property <length> trailing-padding: 0px;
+    in property <length> gap: 6px;
+    in property <bool> stretch-label: true;
+
+    property <bool> has-icon: root.icon.width > 0;
+    property <bool> has-text: root.text != "";
+    property <length> label-x: root.leading-padding + (root.has-icon ? root.icon-size + root.gap : 0px);
+    property <length> label-width: root.stretch-label
+        ? Math.max(0px, root.width - root.label-x - root.trailing-padding)
+        : Math.max(0px, Math.min(root.width - root.label-x - root.trailing-padding, label.preferred-width));
+
+    height: Theme.row-height;
+
+    if root.has-icon: AlignedIcon {
+        x: root.leading-padding;
+        width: root.icon-size;
+        height: 100%;
+        source: root.icon;
+        tint: root.content-color;
+        icon-size: root.icon-size;
+        y-nudge: root.icon-y-nudge;
+    }
+    label := AlignedText {
+        visible: root.has-text;
+        x: root.label-x;
+        width: root.label-width;
+        height: 100%;
+        text: root.text;
+        color: root.content-color;
+        label-font-size: root.label-font-size;
+    }
+}
+
+// A dense, flat text field for inspector values: inset dark box, accent border on
+// focus, no clear icon. Re-seeds from `text` when the selection changes; emits the
+// edited string on Enter (accepted) and on each keystroke (edited).
+export component FlatField inherits Rectangle {
+    in property <string> text;
+    in property <string> placeholder;
+    in property <bool> enabled: true;
+    in property <length> control-height: Theme.field-height;
+    in property <length> text-size: 12px;
+    in property <length> text-y-nudge: 0px;
+    // Reset the field to empty after Enter (for command-style inputs).
+    in property <bool> clear-on-accept: false;
+    in property <TextHorizontalAlignment> alignment: left;
+    callback accepted(string);
+    callback edited(string);
+
+    height: root.control-height;
+    border-radius: Theme.control-radius;
+    border-width: 1px;
+    background: root.enabled ? Theme.field-bg : Theme.panel-bg;
+    // No grey resting border; only the accent ring on focus.
+    border-color: input.has-focus ? Theme.accent : Theme.soft-border;
+    forward-focus: input;
+
+    HorizontalLayout {
+        padding-left: 5px;
+        padding-right: 5px;
+        Rectangle {
+            clip: true;
+            input := TextInput {
+                y: root.text-y-nudge;
+                width: 100%;
+                height: 100%;
+                text: root.text;
+                color: root.enabled ? Theme.text : Theme.dim-text;
+                font-size: root.text-size;
+                font-family: Theme.ui-font;
+                vertical-alignment: center;
+                horizontal-alignment: root.alignment;
+                single-line: true;
+                read-only: !root.enabled;
+                accepted => {
+                    root.accepted(self.text);
+                    if (root.clear-on-accept) {
+                        self.text = "";
+                    }
+                }
+                edited => {
+                    root.edited(self.text);
+                }
+            }
+            placeholder := Text {
+                y: root.text-y-nudge;
+                width: 100%;
+                height: 100%;
+                visible: input.text == "";
+                text: root.placeholder;
+                color: Theme.dim-text;
+                font-size: root.text-size;
+                font-family: Theme.ui-font;
+                vertical-alignment: center;
+                horizontal-alignment: root.alignment;
+                overflow: elide;
+            }
+        }
+    }
+}
+
+// A compact flat action button (toolbar / panel action strips). Sized to its
+// label so a row of them stays dense and never clips, with hover/press washes and
+// a hairline border. Disabled state drops the fill + dims the label.
+export component FlatButton inherits Rectangle {
+    in property <string> text;
+    in property <string> tooltip;
+    in property <bool> tooltip-above: false;
+    in property <image> icon;
+    in property <bool> enabled: true;
+    in property <bool> active: false;
+    callback clicked;
+
+    property <bool> has-icon: root.icon.width > 0;
+    property <bool> has-text: root.text != "";
+    property <string> effective-tooltip: root.tooltip != "" ? root.tooltip : root.text;
+    property <color> glyph: root.enabled ? Theme.text : Theme.dim-text.darker(0.15);
+    // Content-sized via the inner layout (a 28px floor keeps icon-only buttons
+    // aligned with the toolbar grid).
+    min-width: Theme.icon-button-size;
+    height: Theme.icon-button-size;
+    border-radius: Theme.control-radius;
+    background: !root.enabled
+        ? transparent
+        : (root.active
+            ? Theme.tool-active-bg
+            : (touch.pressed
+            ? Theme.tool-active-bg
+            : (touch.has-hover ? Theme.tool-hover-bg : #ffffff0a)));
+
+    HorizontalLayout {
+        alignment: center;
+        padding-left: root.has-text ? 8px : 6px;
+        padding-right: root.has-text ? 8px : 6px;
+        spacing: 5px;
+        if root.has-icon: AlignedIcon {
+            source: root.icon;
+            tint: root.glyph;
+            icon-size: Theme.icon-size;
+            y-nudge: root.has-text ? -1px : 0px;
+        }
+        if root.has-text: AlignedText {
+            text: root.text;
+            color: root.glyph;
+            label-font-size: 12px;
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: root.enabled ? MouseCursor.pointer : MouseCursor.default;
+        clicked => {
+            if (root.enabled) {
+                root.clicked();
+            }
+        }
+    }
+    TooltipBubble {
+        x: (root.width - self.width) / 2;
+        y: root.tooltip-above ? -self.height - 5px : root.height + 5px;
+        text: root.effective-tooltip;
+        shown: touch.has-hover;
+    }
+}
+
+export component MonoCheck inherits Rectangle {
+    in property <bool> checked;
+    in property <bool> enabled: true;
+    in property <string> text;
+    in property <string> tooltip;
+    in property <bool> tooltip-above: false;
+    in property <length> control-height: Theme.row-height;
+    callback toggled(bool);
+
+    property <string> effective-tooltip: root.tooltip != "" ? root.tooltip : root.text;
+
+    height: root.control-height;
+    min-width: root.text == "" ? 18px : 86px;
+    background: transparent;
+
+    HorizontalLayout {
+        spacing: 5px;
+        alignment: center;
+        Rectangle {
+            width: 16px;
+            height: 16px;
+            y: (parent.height - self.height) / 2;
+            background: transparent;
+            Rectangle {
+                width: 8px;
+                height: 8px;
+                x: 4px;
+                y: 4px;
+                border-width: 1px;
+                border-radius: 0px;
+                border-color: root.enabled ? Theme.text : Theme.dim-text.darker(0.2);
+                background: transparent;
+                Rectangle {
+                    visible: root.checked;
+                    width: 2px;
+                    height: 2px;
+                    x: 3px;
+                    y: 3px;
+                    background: root.enabled ? Theme.text : Theme.dim-text.darker(0.2);
+                }
+            }
+        }
+        if root.text != "": AlignedText {
+            text: root.text;
+            color: root.enabled ? Theme.text : Theme.dim-text;
+            label-font-size: 12px;
+            overflow: elide;
+        }
+    }
+
+    touch := TouchArea {
+        mouse-cursor: root.enabled ? MouseCursor.pointer : MouseCursor.default;
+        clicked => {
+            if (root.enabled) {
+                root.toggled(!root.checked);
+            }
+        }
+    }
+    TooltipBubble {
+        x: 0px;
+        y: root.tooltip-above ? -self.height - 5px : root.height + 5px;
+        text: root.effective-tooltip;
+        shown: touch.has-hover;
+    }
+}
+
+export component ComboField inherits Rectangle {
+    in property <string> current-value;
+    in property <[string]> options;
+    in property <int> selected-index: -1;
+    in property <bool> enabled: true;
+    in property <string> tooltip;
+    in property <bool> tooltip-above: false;
+    in property <length> control-height: Theme.field-height;
+    in property <length> text-size: 12px;
+    in property <length> icon-y-nudge: -1px;
+    callback selected(string, int);
+
+    property <int> next-index: root.options.length == 0
+        ? -1
+        : ((root.selected-index < 0 || root.selected-index + 1 >= root.options.length)
+            ? 0
+            : root.selected-index + 1);
+    property <string> effective-tooltip: root.tooltip != "" ? root.tooltip : "Choose option";
+
+    height: root.control-height;
+    border-radius: Theme.control-radius;
+    border-width: 1px;
+    border-color: touch.has-hover ? Theme.accent : Theme.border;
+    background: root.enabled ? Theme.field-bg : Theme.panel-bg;
+
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 6px;
+        spacing: 6px;
+        AlignedText {
+            text: root.current-value;
+            color: root.enabled ? Theme.text : Theme.dim-text;
+            label-font-size: root.text-size;
+            overflow: elide;
+            horizontal-stretch: 1;
+        }
+        AlignedIcon {
+            source: Icons.chevron-down;
+            tint: root.enabled ? Theme.text : Theme.dim-text;
+            icon-size: 12px;
+            y-nudge: root.icon-y-nudge;
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: root.enabled ? MouseCursor.pointer : MouseCursor.default;
+        clicked => {
+            if (root.enabled && root.next-index >= 0) {
+                root.selected(root.options[root.next-index], root.next-index);
+            }
+        }
+    }
+    TooltipBubble {
+        x: (root.width - self.width) / 2;
+        y: root.tooltip-above ? -self.height - 5px : root.height + 5px;
+        text: root.effective-tooltip;
+        shown: touch.has-hover;
+    }
+}
+
+export component MenuActionRow inherits Rectangle {
+    in property <string> text;
+    in property <string> tooltip;
+    in property <image> icon;
+    in property <bool> enabled: true;
+    callback clicked;
+
+    property <bool> has-icon: root.icon.width > 0;
+    property <string> effective-tooltip: root.tooltip != "" ? root.tooltip : root.text;
+    property <color> glyph: root.enabled ? Theme.text : Theme.dim-text.darker(0.15);
+
+    height: 28px;
+    background: touch.has-hover && root.enabled ? Theme.tool-hover-bg : transparent;
+
+    IconTextRow {
+        width: 100%;
+        height: 100%;
+        icon: root.icon;
+        text: root.text;
+        content-color: root.glyph;
+        icon-size: Theme.icon-size;
+        label-font-size: 12px;
+        leading-padding: 10px;
+        trailing-padding: 10px;
+        gap: 8px;
+        stretch-label: true;
+    }
+
+    touch := TouchArea {
+        mouse-cursor: root.enabled ? MouseCursor.pointer : MouseCursor.default;
+        clicked => {
+            if (root.enabled) {
+                root.clicked();
+            }
+        }
+    }
+    TooltipBubble {
+        x: root.width + 4px;
+        y: 2px;
+        text: root.effective-tooltip;
+        shown: touch.has-hover;
+    }
+}
+
+export component RowIconButton inherits Rectangle {
+    in property <string> tooltip;
+    in property <image> icon;
+    in property <bool> enabled: true;
+    callback clicked;
+
+    property <string> effective-tooltip: root.tooltip;
+    property <color> glyph: root.enabled ? Theme.text : Theme.dim-text.darker(0.15);
+
+    width: Theme.row-height;
+    height: Theme.row-height;
+    border-radius: Theme.control-radius;
+    background: !root.enabled
+        ? transparent
+        : (touch.pressed
+            ? Theme.tool-active-bg
+            : (touch.has-hover ? Theme.tool-hover-bg : transparent));
+
+    AlignedIcon {
+        source: root.icon;
+        tint: root.glyph;
+        icon-size: 14px;
+        x: (parent.width - self.width) / 2;
+    }
+
+    touch := TouchArea {
+        mouse-cursor: root.enabled ? MouseCursor.pointer : MouseCursor.default;
+        clicked => {
+            if (root.enabled) {
+                root.clicked();
+            }
+        }
+    }
+    TooltipBubble {
+        x: (root.width - self.width) / 2;
+        y: root.height + 5px;
+        text: root.effective-tooltip;
+        shown: touch.has-hover;
+    }
+}

@@ -133,6 +133,11 @@ impl PlayError {
 /// these calls and forwards the resulting logs to the editor console and the
 /// readback [`NodeFile`] to agents. Object-safe by construction.
 pub trait PlayModeBackend: std::fmt::Debug {
+    /// Set the pixel size of the play viewport before the next play tick. A
+    /// backend that exposes runtime window APIs must make this size visible to
+    /// gameplay as the active window/screen size.
+    fn set_viewport_size(&mut self, width: u32, height: u32) -> Result<(), PlayError>;
+
     /// Begin play on `scene`, loading it into a fresh live world rooted at
     /// `project_root` (used to resolve assets/scripts) and running entry
     /// lifecycle. Returns initial logs. Errors if a session is already active.

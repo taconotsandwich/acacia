@@ -44,7 +44,9 @@ impl fmt::Display for ShaderGraphError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             ShaderGraphError::NoOutput => write!(f, "shader graph has no output node"),
-            ShaderGraphError::MissingNode(id) => write!(f, "shader graph references missing node {id}"),
+            ShaderGraphError::MissingNode(id) => {
+                write!(f, "shader graph references missing node {id}")
+            }
             ShaderGraphError::Cycle(id) => write!(f, "shader graph has a cycle through node {id}"),
         }
     }
@@ -216,7 +218,10 @@ mod tests {
 
         let mut missing = ShaderGraph::new();
         missing.set_output(7);
-        assert_eq!(missing.compile_wgsl(), Err(ShaderGraphError::MissingNode(7)));
+        assert_eq!(
+            missing.compile_wgsl(),
+            Err(ShaderGraphError::MissingNode(7))
+        );
 
         // A node that references itself is a cycle.
         let mut cyclic = ShaderGraph::new();

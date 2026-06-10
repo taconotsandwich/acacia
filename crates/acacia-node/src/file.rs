@@ -5,6 +5,53 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 pub const COMPONENT_FIELDS_FIELD: &str = "fields";
+pub const SCRIPT_METADATA_TABLE: &str = "__acacia";
+pub const SCRIPT_ENABLED_FIELD: &str = "enabled";
+
+pub fn script_table_enabled(script: &toml::Table) -> bool {
+    script
+        .get(SCRIPT_METADATA_TABLE)
+        .and_then(toml::Value::as_table)
+        .and_then(|metadata| metadata.get(SCRIPT_ENABLED_FIELD))
+        .and_then(toml::Value::as_bool)
+        .unwrap_or(true)
+}
+
+pub fn set_script_table_enabled(script: &mut toml::Table, enabled: bool) {
+    if enabled {
+        if let Some(metadata) = script
+            .get_mut(SCRIPT_METADATA_TABLE)
+            .and_then(toml::Value::as_table_mut)
+        {
+            metadata.remove(SCRIPT_ENABLED_FIELD);
+        }
+        if script
+            .get(SCRIPT_METADATA_TABLE)
+            .and_then(toml::Value::as_table)
+            .is_some_and(toml::Table::is_empty)
+        {
+            script.remove(SCRIPT_METADATA_TABLE);
+        }
+        return;
+    }
+
+    let metadata = script
+        .entry(SCRIPT_METADATA_TABLE.to_string())
+        .or_insert_with(|| toml::Value::Table(toml::Table::new()));
+    let metadata = metadata
+        .as_table_mut()
+        .expect("reserved script metadata must stay a TOML table");
+    metadata.insert(
+        SCRIPT_ENABLED_FIELD.to_string(),
+        toml::Value::Boolean(false),
+    );
+}
+
+pub fn script_fields_without_metadata(script: &toml::Table) -> toml::Table {
+    let mut fields = script.clone();
+    fields.remove(SCRIPT_METADATA_TABLE);
+    fields
+}
 
 /// Top-level node file structure mapping to the `.acacia` TOML format.
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq)]

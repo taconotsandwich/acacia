@@ -30,12 +30,13 @@
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use acacia_api_desc::DescriptorId;
 use acacia_app::console_plugin::{LogReceiverResource, LogStoreResource};
 use acacia_app::{App, ConsolePlugin, MinimalPlugins};
 use acacia_console::{LogLevel, LogSource};
-use acacia_core::Entity;
+use acacia_core::{AssetId, Entity};
 use acacia_ecs::{
-    DynamicFieldValue, DynamicScriptFields, GlobalTransform3D, ScriptTypeId, ScriptTypeMap,
+    DynamicFieldValue, DynamicScriptFields, GlobalTransform3D, ScriptTypeId, ScriptTypeMap, World,
 };
 use acacia_editor::play::{
     NavBakeParams, NavBakeReport, PlayError, PlayLog, PlayLogLevel, PlayModeBackend,
@@ -43,16 +44,21 @@ use acacia_editor::play::{
 };
 use acacia_gpu::{read_texture_rgba8, GpuDevice, GpuPlugin, TextureStore};
 use acacia_input::InputResource;
-use acacia_material::UnlitPlugin;
+use acacia_loader::Handle;
+use acacia_material::{MaterialStore, UnlitMaterial, UnlitPlugin};
+use acacia_mesh::{cube_mesh, Mesh};
+use acacia_node::file::{component_storage_key, encode_component_payload};
 use acacia_node::{
     load_node_file_into_world, save_world_node, NodeComponentRegistry, NodeFile, NodePlugin,
 };
 use acacia_physics::PhysicsPlugin;
+use acacia_render::components::{MaterialId, MeshFilter, MeshRenderer};
 use acacia_render::frame_target::FrameTargetDescriptor;
 use acacia_render::RenderGraphPlugin;
 use acacia_scripting::field_map::{dynamic_toml_to_binary, FieldMapResource};
 use acacia_scripting::ScriptingPlugin;
 use acacia_scripting_ffi::ffi::debug::{init_log_collector, set_current_frame};
+use acacia_window::{WindowCommands, WindowState};
 use uuid::Uuid;
 
 /// Set once a scripted session has *attempted* to initialize CoreCLR in this
@@ -70,11 +76,15 @@ static SCRIPTED_SESSION_STARTED: AtomicBool = AtomicBool::new(false);
 /// Build output directory the editor's `BuildScripts` route writes to, relative
 /// to the project root.
 const SCRIPTS_DIR: &str = "build/editor/debug/scripts-native";
+const DEFAULT_PLAY_VIEWPORT_WIDTH: u32 = 1280;
+const DEFAULT_PLAY_VIEWPORT_HEIGHT: u32 = 720;
 
 /// A [`PlayModeBackend`] backed by a live headless engine `App`.
-#[derive(Default)]
 pub struct RuntimePlayBackend {
     session: Option<PlaySession>,
+    viewport_width: u32,
+    viewport_height: u32,
+    viewport_resized_pending: bool,
 }
 
 /// One active play session: the live world plus the identity needed to read it
@@ -105,9 +115,48 @@ impl std::fmt::Debug for RuntimePlayBackend {
     }
 }
 
+impl Default for RuntimePlayBackend {
+    fn default() -> Self {
+        Self {
+            session: None,
+            viewport_width: DEFAULT_PLAY_VIEWPORT_WIDTH,
+            viewport_height: DEFAULT_PLAY_VIEWPORT_HEIGHT,
+            viewport_resized_pending: true,
+        }
+    }
+}
+
 impl RuntimePlayBackend {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    fn viewport_size(&self) -> (u32, u32) {
+        (self.viewport_width.max(1), self.viewport_height.max(1))
+    }
+
+    fn apply_viewport_size_to_world(world: &mut World, width: u32, height: u32, resized: bool) {
+        let width = width.max(1);
+        let height = height.max(1);
+        world.insert_resource(acacia_sprite::ScreenSize { width, height });
+        if world.get_resource::<WindowState>().is_none() {
+            world.insert_resource(WindowState::default());
+        }
+        if world.get_resource::<WindowCommands>().is_none() {
+            world.insert_resource(WindowCommands::default());
+        }
+        let state = world.resource_mut::<WindowState>();
+        state.resized = resized || state.width != width || state.height != height;
+        state.width = width;
+        state.height = height;
+        state.minimized = false;
+        state.focused = true;
+    }
+
+    fn clear_window_resize_flag(world: &mut World) {
+        if let Some(state) = world.get_resource_mut::<WindowState>() {
+            state.resized = false;
+        }
     }
 
     /// Build the physics-only simulation `App`: a windowless world with the node
@@ -148,6 +197,7 @@ impl RuntimePlayBackend {
     /// runtime (`MinimalPlugins` supplies `Time` so scripts see a frame delta),
     /// and the console plugin so C# `Debug.Log` output can be drained.
     fn build_scripting_app() -> App {
+        acacia_runtime::retain_managed_pinvoke_exports();
         let mut app = App::new();
         app.add_plugins(MinimalPlugins);
         app.add_plugin(NodePlugin);
@@ -203,6 +253,19 @@ impl RuntimePlayBackend {
 }
 
 impl PlayModeBackend for RuntimePlayBackend {
+    fn set_viewport_size(&mut self, width: u32, height: u32) -> Result<(), PlayError> {
+        let width = width.max(1);
+        let height = height.max(1);
+        let changed = self.viewport_width != width || self.viewport_height != height;
+        self.viewport_width = width;
+        self.viewport_height = height;
+        self.viewport_resized_pending |= changed;
+        if let Some(session) = self.session.as_mut() {
+            Self::apply_viewport_size_to_world(&mut session.app.world, width, height, changed);
+        }
+        Ok(())
+    }
+
     fn enter(
         &mut self,
         scene: &NodeFile,
@@ -213,10 +276,18 @@ impl PlayModeBackend for RuntimePlayBackend {
         }
 
         // Scripts run only when the project has already been built (the editor's
-        // BuildScripts route writes here). Without a build, fall back to the
-        // physics-only tier.
+        // BuildScripts route writes here). If the authored scene contains script
+        // tables, missing or broken script output is a play-mode error; running a
+        // scripted scene as physics-only would make script failures look valid.
         let scripts_dir = project_root.join(SCRIPTS_DIR);
+        let authored_scripts = scene.nodes.iter().any(|node| !node.scripts.is_empty());
         let want_scripts = scripts_dir.is_dir() && scripts_dir_has_runtime_config(&scripts_dir);
+        if authored_scripts && !want_scripts {
+            return Err(PlayError::backend(format!(
+                "scene contains authored scripts but compiled scripts are not available at {}; run Build Scripts before entering play",
+                scripts_dir.display()
+            )));
+        }
 
         let mut app = if want_scripts {
             Self::build_scripting_app()
@@ -239,6 +310,9 @@ impl PlayModeBackend for RuntimePlayBackend {
         let load = load_node_file_into_world(&mut app.world, &canonical)
             .map_err(|err| PlayError::backend(format!("scene load failed: {err}")))?;
 
+        let (viewport_width, viewport_height) = self.viewport_size();
+        Self::apply_viewport_size_to_world(&mut app.world, viewport_width, viewport_height, true);
+
         let entity_count = load.all_entities.len();
         logs.push(PlayLog::info(format!(
             "Entered play mode: loaded {entity_count} entit{}.",
@@ -251,15 +325,14 @@ impl PlayModeBackend for RuntimePlayBackend {
                     logs.push(PlayLog::info("Loaded C# scripts for play."));
                     Some(state)
                 }
-                Ok(None) => None,
+                Ok(None) => {
+                    return Err(PlayError::backend(format!(
+                        "scene contains authored scripts but no managed assembly was loaded from {}",
+                        scripts_dir.display()
+                    )));
+                }
                 Err(err) => {
-                    // Scripting setup failed; the scene still runs physics-only.
-                    logs.push(PlayLog::new(
-                        PlayLogLevel::Warn,
-                        format!("C# scripts not loaded: {err}"),
-                        "play",
-                    ));
-                    None
+                    return Err(PlayError::backend(format!("C# scripts not loaded: {err}")))
                 }
             }
         } else {
@@ -284,7 +357,15 @@ impl PlayModeBackend for RuntimePlayBackend {
 
     fn step(&mut self, frames: u32) -> Result<PlayStepResult, PlayError> {
         for _ in 0..frames {
+            let (viewport_width, viewport_height) = self.viewport_size();
+            let resized = std::mem::take(&mut self.viewport_resized_pending);
             let session = self.session.as_mut().ok_or(PlayError::NotActive)?;
+            Self::apply_viewport_size_to_world(
+                &mut session.app.world,
+                viewport_width,
+                viewport_height,
+                resized,
+            );
             // Stamp the frame number so captured logs carry it, then tick.
             if session.scripting.is_some() {
                 set_current_frame(session.frame + 1);
@@ -303,6 +384,7 @@ impl PlayModeBackend for RuntimePlayBackend {
                 )));
             }
             session.frame += 1;
+            Self::clear_window_resize_flag(&mut session.app.world);
         }
         let session = self.session.as_mut().ok_or(PlayError::NotActive)?;
         let logs = drain_session_logs(session);
@@ -458,8 +540,8 @@ impl PlayModeBackend for RuntimePlayBackend {
 
         // Editor preview: stand in a placeholder cube for any mesh that has not
         // been imported yet, so a screenshot shows scene structure rather than an
-        // empty frame. Shared with the live editor viewport via acacia-scene-preview.
-        acacia_scene_preview::inject_placeholder_geometry(&mut app.world);
+        // empty frame.
+        inject_placeholder_geometry(&mut app.world);
 
         // No GPU adapter (e.g. headless CI without a device) -> cannot render.
         if app.world.get_resource::<GpuDevice>().is_none() {
@@ -651,15 +733,101 @@ fn canonicalize_scene(
     registry: &NodeComponentRegistry,
     keep_scripts: bool,
 ) -> (NodeFile, Vec<PlayLog>) {
-    // The transform is shared with the live editor viewport (acacia-scene-preview);
-    // here we wrap its plain-string warnings as play-console `PlayLog`s.
-    let (canonical, warnings) =
-        acacia_scene_preview::canonicalize_scene(scene, registry, keep_scripts);
-    let logs = warnings
-        .into_iter()
-        .map(|message| PlayLog::new(PlayLogLevel::Warn, message, "play"))
+    let mut logs = Vec::new();
+    let mut out = scene.clone();
+    for node in &mut out.nodes {
+        let mut canonical = toml::Table::new();
+        for (name, value) in node.components.iter() {
+            if name.parse::<DescriptorId>().is_ok() {
+                canonical.insert(name.clone(), value.clone());
+                continue;
+            }
+            match registry.get_by_name(name) {
+                Some(descriptor) => {
+                    match encode_component_payload(&descriptor.component_descriptor, value.clone())
+                    {
+                        Ok(payload) => {
+                            canonical
+                                .insert(component_storage_key(descriptor.descriptor.id), payload);
+                        }
+                        Err(err) => logs.push(PlayLog::new(
+                            PlayLogLevel::Warn,
+                            format!("Skipped component '{name}' on '{}': {err}", node.name),
+                            "play",
+                        )),
+                    }
+                }
+                None => logs.push(PlayLog::new(
+                    PlayLogLevel::Warn,
+                    format!(
+                        "Skipped component '{name}' on '{}': no runtime descriptor registered.",
+                        node.name
+                    ),
+                    "play",
+                )),
+            }
+        }
+        node.components = canonical;
+
+        if !keep_scripts && !node.scripts.is_empty() {
+            logs.push(PlayLog::new(
+                PlayLogLevel::Warn,
+                format!(
+                    "Scripts on '{}' are not executed in this preview.",
+                    node.name
+                ),
+                "play",
+            ));
+            node.scripts = toml::Table::new();
+        }
+    }
+    (out, logs)
+}
+
+/// Give every unresolved mesh renderer a placeholder cube and default material
+/// so offscreen editor screenshots show scene structure instead of an empty
+/// frame. Renderers whose mesh and material already resolve are left untouched.
+fn inject_placeholder_geometry(world: &mut World) {
+    let placeholder = Handle::<Mesh>::new(AssetId::new());
+    placeholder.set_loading();
+    placeholder.set_loaded(cube_mesh());
+
+    let renderers: Vec<(Entity, MaterialId)> = world
+        .iter_all_instances::<MeshRenderer>()
+        .iter()
+        .map(|(entity, renderer)| (*entity, renderer.material))
         .collect();
-    (canonical, logs)
+
+    for (entity, material) in renderers {
+        let needs_mesh = world
+            .get_component::<MeshFilter>(entity)
+            .map(|filter| filter.mesh.get().is_none())
+            .unwrap_or(true);
+        if needs_mesh {
+            world.add_component(
+                entity,
+                MeshFilter {
+                    mesh: placeholder.clone(),
+                    lod_meshes: Vec::new(),
+                },
+            );
+        }
+
+        let has_material = world
+            .get_resource::<MaterialStore>()
+            .is_some_and(|store| store.contains(material));
+        if !has_material {
+            if let Some(store) = world.get_resource_mut::<MaterialStore>() {
+                store.insert(
+                    material,
+                    UnlitMaterial {
+                        base_color: [0.85, 0.45, 0.25, 1.0],
+                        ..Default::default()
+                    },
+                );
+            }
+        }
+    }
 }
 
 /// True when `dir` contains a CoreCLR `*.runtimeconfig.json`, i.e. a built
@@ -854,17 +1022,12 @@ mod tests {
     }
 
     #[test]
-    fn authoring_scene_drops_unknown_components_and_scripts_with_warnings() {
+    fn authoring_scene_drops_unknown_components_with_warnings() {
         use acacia_node::{NodeData, NodeHeader, NodeSettings, Transform3DData};
 
         let mut components = toml::Table::new();
         components.insert(
             "MadeUpComponent".to_string(),
-            toml::Value::Table(toml::Table::new()),
-        );
-        let mut scripts = toml::Table::new();
-        scripts.insert(
-            "SomeScript".to_string(),
             toml::Value::Table(toml::Table::new()),
         );
         let scene = NodeFile {
@@ -882,7 +1045,7 @@ mod tests {
                 transform_3d: Transform3DData::default(),
                 transform_2d: None,
                 components,
-                scripts,
+                scripts: toml::Table::new(),
                 instance: None,
                 overrides: None,
             }],
@@ -895,14 +1058,80 @@ mod tests {
             .logs
             .iter()
             .any(|log| log.message.contains("MadeUpComponent")));
-        assert!(result
-            .logs
-            .iter()
-            .any(|log| log.message.contains("Scripts on 'Lonely'")));
 
-        // Despite the dropped component/script, the node still loads and reads back.
+        // Despite the dropped component, the node still loads and reads back.
         let snapshot = backend.snapshot().unwrap();
         assert_eq!(snapshot.nodes.len(), 1);
+    }
+
+    #[test]
+    fn authored_scripts_require_compiled_script_output() {
+        use acacia_node::{NodeData, NodeHeader, NodeSettings, Transform3DData};
+
+        let mut scripts = toml::Table::new();
+        scripts.insert(
+            "SomeScript".to_string(),
+            toml::Value::Table(toml::Table::new()),
+        );
+        let scene = NodeFile {
+            header: NodeHeader {
+                id: Uuid::new_v4(),
+                name: "ScriptedScene".to_string(),
+                format_version: 1,
+                settings: NodeSettings::default(),
+            },
+            nodes: vec![NodeData {
+                id: Uuid::new_v4(),
+                name: "Scripted".to_string(),
+                order: 0,
+                parent: None,
+                transform_3d: Transform3DData::default(),
+                transform_2d: None,
+                components: toml::Table::new(),
+                scripts,
+                instance: None,
+                overrides: None,
+            }],
+        };
+
+        let mut backend = RuntimePlayBackend::new();
+        let err = backend
+            .enter(&scene, Path::new("."))
+            .expect_err("scripted scenes must not enter play without compiled scripts");
+
+        assert!(
+            err.to_string()
+                .contains("compiled scripts are not available"),
+            "unexpected error: {err}"
+        );
+        assert!(!backend.is_active());
+    }
+
+    #[test]
+    fn unresolved_renderers_get_preview_placeholder_geometry() {
+        let mut app = RuntimePlayBackend::build_render_app();
+        let entity = app.world.spawn();
+        let material = MaterialId(AssetId::new());
+        app.world.add_component(
+            entity,
+            MeshRenderer {
+                material,
+                ..Default::default()
+            },
+        );
+
+        inject_placeholder_geometry(&mut app.world);
+
+        let filter = app
+            .world
+            .get_component::<MeshFilter>(entity)
+            .expect("placeholder mesh filter should be added");
+        assert!(filter.mesh.get().is_some());
+        let store = app
+            .world
+            .get_resource::<MaterialStore>()
+            .expect("render app should register a material store");
+        assert!(store.contains(material));
     }
 
     #[test]

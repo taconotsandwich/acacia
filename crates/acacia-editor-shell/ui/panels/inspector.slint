@@ -1,0 +1,1447 @@
+import { Theme, InspectorRow, ComponentOptionRow } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { AlignedIcon, AlignedText, FlatField, FlatButton, MonoCheck, ComboField, MenuActionRow, TooltipBubble } from "../widgets.slint";
+import { EditorBridge } from "../bridge.slint";
+import { ListView } from "std-widgets.slint";
+
+component InspectorBadge inherits Rectangle {
+    in property <string> text;
+    in property <color> stroke: Theme.border;
+    in property <color> fill: #151515;
+
+    visible: root.text != "";
+    width: badge-text.preferred-width + 12px;
+    height: 18px;
+    background: root.fill;
+    border-color: root.stroke;
+    border-width: 1px;
+    border-radius: Theme.control-radius;
+
+    badge-text := Text {
+        width: parent.width;
+        height: 100%;
+        text: root.text;
+        color: Theme.text;
+        font-size: 10px;
+        font-family: Theme.ui-font;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+}
+
+component InspectorText inherits Rectangle {
+    in property <string> text;
+    in property <color> content-color: Theme.text;
+    in property <length> text-size: 11px;
+    in property <int> weight: 400;
+    in property <TextHorizontalAlignment> align: left;
+    in property <length> x-padding: 0px;
+    in property <length> y-nudge: 0px;
+
+    clip: true;
+
+    Text {
+        x: root.x-padding;
+        y: root.y-nudge;
+        width: Math.max(0px, parent.width - root.x-padding * 2);
+        height: 100%;
+        text: root.text;
+        color: root.content-color;
+        font-size: root.text-size;
+        font-family: Theme.ui-font;
+        font-weight: root.weight;
+        horizontal-alignment: root.align;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+}
+
+component ReadOnlyValue inherits Rectangle {
+    in property <string> text;
+    in property <length> control-height: 22px;
+    in property <length> text-size: 11px;
+    in property <length> text-y-nudge: 0px;
+
+    height: root.control-height;
+    background: Theme.panel-bg;
+    border-color: Theme.soft-border;
+    border-width: 1px;
+    border-radius: Theme.control-radius;
+
+    Text {
+        y: root.text-y-nudge;
+        x: 6px;
+        width: parent.width - 12px;
+        height: 100%;
+        text: root.text;
+        color: Theme.text;
+        font-size: root.text-size;
+        font-family: Theme.ui-font;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+}
+
+component ChannelField inherits Rectangle {
+    in property <string> axis;
+    in property <string> text;
+    in property <bool> enabled: true;
+    in property <length> control-height: 22px;
+    callback accepted(string);
+
+    height: root.control-height;
+    background: root.enabled ? Theme.field-bg : Theme.panel-bg;
+    border-color: input.has-focus ? Theme.accent : Theme.soft-border;
+    border-width: 1px;
+    border-radius: Theme.control-radius;
+    clip: true;
+    forward-focus: input;
+
+    Text {
+        x: 5px;
+        width: 12px;
+        height: 100%;
+        text: root.axis;
+        color: Theme.dim-text;
+        font-size: 10px;
+        font-family: Theme.ui-font;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+
+    input := TextInput {
+        x: 20px;
+        width: Math.max(0px, parent.width - 24px);
+        height: 100%;
+        text: root.text;
+        color: root.enabled ? Theme.text : Theme.dim-text;
+        font-size: 11px;
+        font-family: Theme.ui-font;
+        horizontal-alignment: right;
+        vertical-alignment: center;
+        single-line: true;
+        read-only: !root.enabled;
+        accepted => {
+            root.accepted(self.text);
+        }
+    }
+}
+
+component ObjectReferenceField inherits Rectangle {
+    in property <string> current-value;
+    in property <[string]> options;
+    in property <int> selected-index: -1;
+    in property <bool> enabled: true;
+    in property <image> icon;
+    in property <string> tooltip;
+    in property <bool> tooltip-above: false;
+    in property <length> control-height: 24px;
+    in property <length> text-size: 11px;
+    callback selected(string, int);
+
+    property <int> next-index: root.options.length == 0
+        ? -1
+        : ((root.selected-index < 0 || root.selected-index + 1 >= root.options.length)
+            ? 0
+            : root.selected-index + 1);
+    property <string> effective-tooltip: root.tooltip != "" ? root.tooltip : root.current-value;
+
+    height: root.control-height;
+    background: root.enabled ? Theme.field-bg : Theme.panel-bg;
+    border-color: touch.has-hover ? Theme.loud-border : Theme.soft-border;
+    border-width: 1px;
+    border-radius: Theme.control-radius;
+    clip: true;
+
+    HorizontalLayout {
+        padding-left: 6px;
+        padding-right: 5px;
+        spacing: 6px;
+
+        Rectangle {
+            width: 16px;
+            height: 100%;
+            AlignedIcon {
+                source: root.icon;
+                tint: root.enabled ? Theme.text : Theme.dim-text;
+                icon-size: 14px;
+                width: 16px;
+                height: 100%;
+            }
+        }
+
+        AlignedText {
+            text: root.current-value;
+            color: root.enabled ? Theme.text : Theme.dim-text;
+            label-font-size: root.text-size;
+            horizontal-stretch: 1;
+            overflow: elide;
+        }
+
+        Rectangle {
+            width: 16px;
+            height: 100%;
+            AlignedIcon {
+                source: Icons.chevron-down;
+                tint: root.enabled ? Theme.dim-text : Theme.dim-text.darker(0.2);
+                icon-size: 12px;
+                width: 16px;
+                height: 100%;
+            }
+        }
+    }
+
+    touch := TouchArea {
+        mouse-cursor: root.enabled ? MouseCursor.pointer : MouseCursor.default;
+        clicked => {
+            if (root.enabled && root.next-index >= 0) {
+                root.selected(root.options[root.next-index], root.next-index);
+            }
+        }
+    }
+
+    TooltipBubble {
+        x: (root.width - self.width) / 2;
+        y: root.tooltip-above ? -self.height - 5px : root.height + 5px;
+        text: root.effective-tooltip;
+        shown: touch.has-hover;
+    }
+}
+
+component InspectorHeader inherits Rectangle {
+    property <bool> node-target: EditorBridge.inspector-target-type == "node";
+    property <bool> asset-target: EditorBridge.inspector-target-type == "asset";
+    property <bool> has-target: EditorBridge.has-inspector-selection;
+    property <bool> multi-node-target: root.node-target && EditorBridge.inspector-selection-count > 1;
+    property <length> checkbox-x: 10px;
+    property <length> icon-x: root.node-target ? 34px : 12px;
+    property <length> field-x: root.node-target ? 62px : 48px;
+    property <length> field-y: 9px;
+    property <length> header-action-width: root.has-target ? 66px : 0px;
+    property <length> field-width: Math.max(0px, root.width - root.field-x - root.header-action-width - 12px);
+    property <length> meta-y: 40px;
+    property <length> meta-gap: 8px;
+    property <length> meta-label-width: 64px;
+    property <length> meta-field-width: Math.max(58px, (root.field-width - root.meta-label-width * 2 - root.meta-gap - 4px) / 2);
+    property <length> meta-second-x: root.field-x + root.meta-label-width + root.meta-field-width + root.meta-gap;
+
+    height: root.asset-target ? 84px : 76px;
+    background: Theme.header-bg;
+
+    Rectangle {
+        y: parent.height - 1px;
+        height: 1px;
+        background: Theme.border;
+    }
+
+    if root.node-target: MonoCheck {
+        x: root.checkbox-x;
+        y: root.field-y;
+        width: 18px;
+        control-height: 22px;
+        checked: EditorBridge.inspector-target-enabled;
+        enabled: root.has-target && EditorBridge.inspector-target-id != "" && !root.multi-node-target;
+        tooltip: root.multi-node-target
+            ? "Multiple nodes selected"
+            : (EditorBridge.inspector-target-enabled ? "Selected node is enabled" : "Selected node is disabled");
+        toggled(value) => {
+            EditorBridge.set-node-active(EditorBridge.inspector-target-id, value);
+        }
+    }
+
+    if root.node-target: Rectangle {
+        x: root.icon-x;
+        y: 8px;
+        width: 22px;
+        height: 22px;
+        background: #0f0f0f;
+        border-color: Theme.soft-border;
+        border-width: 1px;
+        border-radius: Theme.control-radius;
+        AlignedIcon {
+            source: Icons.grid;
+            tint: Theme.text;
+            width: parent.width;
+            height: parent.height;
+            icon-size: 14px;
+        }
+    }
+
+    if root.asset-target: Rectangle {
+        x: root.icon-x;
+        y: 10px;
+        width: 26px;
+        height: 26px;
+        background: #0f0f0f;
+        border-color: Theme.soft-border;
+        border-width: 1px;
+        border-radius: Theme.control-radius;
+        AlignedIcon {
+            source: Icons.folder;
+            tint: Theme.text;
+            width: parent.width;
+            height: parent.height;
+            icon-size: 16px;
+        }
+    }
+
+    if !root.node-target && !root.asset-target: AlignedIcon {
+        x: root.icon-x;
+        y: root.field-y;
+        source: Icons.info;
+        tint: Theme.dim-text;
+        width: 18px;
+        height: 22px;
+        icon-size: 15px;
+    }
+
+    FlatField {
+        x: root.field-x;
+        y: root.field-y;
+        width: root.field-width;
+        enabled: EditorBridge.inspector-can-rename && !root.multi-node-target;
+        control-height: 22px;
+        text-size: 11px;
+        text-y-nudge: -1px;
+        placeholder: "No selection";
+        text: root.has-target
+            ? (root.multi-node-target ? "Multiple Nodes" : EditorBridge.inspector-target-name)
+            : "";
+        accepted(value) => {
+            if (EditorBridge.inspector-can-rename && !root.multi-node-target) {
+                EditorBridge.rename-node(value);
+            }
+        }
+    }
+
+    if root.has-target: FlatButton {
+        x: root.width - 66px;
+        y: 6px;
+        width: 28px;
+        height: 28px;
+        icon: Icons.lock;
+        active: EditorBridge.inspector-locked;
+        tooltip: EditorBridge.inspector-locked ? "Unlock Inspector" : "Lock Inspector to this target";
+        clicked => {
+            EditorBridge.set-inspector-locked(!EditorBridge.inspector-locked);
+        }
+    }
+
+    if root.has-target: FlatButton {
+        x: root.width - 34px;
+        y: 6px;
+        width: 28px;
+        height: 28px;
+        icon: Icons.info;
+        active: EditorBridge.inspector-debug;
+        tooltip: EditorBridge.inspector-debug ? "Show normal Inspector" : "Show Debug Inspector";
+        clicked => {
+            EditorBridge.set-inspector-debug(!EditorBridge.inspector-debug);
+        }
+    }
+
+    if root.node-target: InspectorText {
+        x: root.field-x;
+        y: root.meta-y;
+        width: root.meta-label-width;
+        height: 22px;
+        text: root.multi-node-target ? "Active" : "Components";
+        content-color: Theme.dim-text;
+        text-size: 10px;
+    }
+
+    if root.node-target: ReadOnlyValue {
+        x: root.field-x + root.meta-label-width;
+        y: root.meta-y;
+        width: root.meta-field-width;
+        control-height: 22px;
+        text-size: 10px;
+        text: root.multi-node-target
+            ? EditorBridge.selected-node-name
+            : "" + EditorBridge.inspector-target-component-count;
+    }
+
+    if root.node-target: InspectorText {
+        x: root.meta-second-x;
+        y: root.meta-y;
+        width: root.meta-label-width;
+        height: 22px;
+        text: root.multi-node-target ? "Count" : "Scripts";
+        content-color: Theme.dim-text;
+        text-size: 10px;
+    }
+
+    if root.node-target: ReadOnlyValue {
+        x: root.meta-second-x + root.meta-label-width;
+        y: root.meta-y;
+        width: Math.max(58px, root.width - root.meta-second-x - root.meta-label-width - 12px);
+        control-height: 22px;
+        text-size: 10px;
+        text: root.multi-node-target
+            ? ("" + EditorBridge.inspector-selection-count + " nodes")
+            : "" + EditorBridge.inspector-target-script-count;
+    }
+
+    if root.asset-target: InspectorText {
+        x: root.field-x;
+        y: 42px;
+        width: 34px;
+        height: 18px;
+        text: "Type";
+        content-color: Theme.dim-text;
+        text-size: 10px;
+    }
+
+    if root.asset-target: ReadOnlyValue {
+        x: root.field-x + 38px;
+        y: 40px;
+        width: Math.max(0px, root.field-width - 38px);
+        control-height: 22px;
+        text-size: 10px;
+        text: EditorBridge.inspector-target-kind;
+    }
+
+    if root.asset-target: InspectorText {
+        x: root.field-x;
+        y: 64px;
+        width: root.field-width;
+        height: 18px;
+        text: EditorBridge.selected-asset-path;
+        content-color: Theme.dim-text;
+        text-size: 10px;
+    }
+}
+
+component ComponentActionMenuButton inherits Rectangle {
+    in property <InspectorRow> item;
+
+    width: 28px;
+    height: 28px;
+
+    FlatButton {
+        width: 28px;
+        height: 28px;
+        icon: Icons.more;
+        tooltip: "Component actions";
+        clicked => {
+            component-menu.show();
+        }
+    }
+
+    component-menu := PopupWindow {
+        close-policy: close-on-click-outside;
+        width: 190px;
+        height: root.item.script ? 40px : 68px;
+        Rectangle {
+            width: 100%;
+            height: 100%;
+            background: Theme.panel-bg;
+            border-color: Theme.border;
+            border-width: 1px;
+            clip: true;
+
+            VerticalLayout {
+                padding-top: 6px;
+                padding-bottom: 6px;
+
+                if !root.item.script: MenuActionRow {
+                    width: 100%;
+                    text: "Reset";
+                    tooltip: "Reset this component to defaults";
+                    icon: Icons.rotate;
+                    clicked => {
+                        EditorBridge.reset-component(root.item.component);
+                        component-menu.close();
+                    }
+                }
+
+                MenuActionRow {
+                    width: 100%;
+                    text: root.item.script ? "Remove Script" : "Remove Component";
+                    tooltip: root.item.script ? "Detach this script from the selected node" : "Remove this component from the selected node";
+                    icon: Icons.trash;
+                    clicked => {
+                        if (root.item.script) {
+                            EditorBridge.detach-script(root.item.component);
+                        } else {
+                            EditorBridge.remove-component(root.item.component);
+                        }
+                        component-menu.close();
+                    }
+                }
+            }
+        }
+    }
+}
+
+component SectionHeader inherits Rectangle {
+    in property <InspectorRow> item;
+    in property <string> target-type;
+
+    property <bool> node-target: root.target-type == "node";
+    property <bool> asset-target: root.target-type == "asset";
+    property <bool> multi-node-target: root.node-target && EditorBridge.inspector-selection-count > 1;
+    property <bool> can-toggle-enabled: root.node-target && root.item.script;
+    property <length> chevron-x: 10px;
+    property <length> check-x: 34px;
+    property <length> title-x: root.can-toggle-enabled ? 58px : 34px;
+    property <length> action-right: root.node-target && root.item.is-removable && !root.multi-node-target ? 40px : 6px;
+
+    height: 34px;
+    background: Theme.header-bg;
+
+    Rectangle {
+        y: parent.height - 1px;
+        height: 1px;
+        background: Theme.soft-border;
+    }
+
+    Rectangle {
+        visible: root.item.is-modified;
+        x: 0;
+        y: 0;
+        width: 2px;
+        height: 100%;
+        background: Theme.accent;
+    }
+
+    AlignedIcon {
+        x: root.chevron-x;
+        y: 0;
+        source: root.item.collapsed ? Icons.chevron-right : Icons.chevron-down;
+        tint: Theme.dim-text;
+        width: 16px;
+        height: 100%;
+        icon-size: 14px;
+    }
+
+    chevron-touch := TouchArea {
+        x: 2px;
+        y: 0;
+        width: 32px;
+        height: 100%;
+        mouse-cursor: MouseCursor.pointer;
+        clicked => {
+            EditorBridge.toggle-section-fold(root.item.field-key);
+        }
+    }
+
+    TooltipBubble {
+        x: 6px;
+        y: root.height + 3px;
+        text: root.item.collapsed ? "Expand section" : "Collapse section";
+        shown: chevron-touch.has-hover;
+    }
+
+    if root.can-toggle-enabled: MonoCheck {
+        x: root.check-x;
+        y: 0;
+        width: 18px;
+        control-height: 32px;
+        checked: root.item.enabled;
+        enabled: !root.multi-node-target;
+        tooltip: root.multi-node-target ? "Multiple nodes selected" : (root.item.enabled ? "Disable script" : "Enable script");
+        toggled(value) => {
+            EditorBridge.set-script-enabled(root.item.component, value);
+        }
+    }
+
+    InspectorText {
+        x: root.title-x;
+        y: 0;
+        width: Math.max(0px, root.width - root.title-x - root.action-right - 72px);
+        height: 100%;
+        text: root.item.group;
+        content-color: root.item.enabled ? Theme.text : Theme.dim-text;
+        text-size: 12px;
+        weight: 700;
+    }
+
+    if root.item.script: InspectorBadge {
+        x: Math.max(root.title-x + 80px, root.width - self.width - root.action-right - 6px);
+        y: 8px;
+        text: "Script";
+        stroke: Theme.border;
+    }
+
+    if root.asset-target: InspectorBadge {
+        x: Math.max(root.title-x + 80px, root.width - self.width - root.action-right - 6px);
+        y: 8px;
+        text: root.item.group == "Import" ? "Import" : "";
+        stroke: Theme.border;
+    }
+
+    InspectorText {
+        visible: root.item.is-modified && !root.item.script && !root.asset-target;
+        x: Math.max(root.title-x + 80px, root.width - root.action-right - 76px);
+        y: 7px;
+        width: 68px;
+        height: 20px;
+        text: "Modified";
+        content-color: Theme.dim-text;
+        text-size: 10px;
+        align: right;
+    }
+
+    if root.node-target && root.item.is-removable && !root.multi-node-target: ComponentActionMenuButton {
+        x: root.width - 34px;
+        y: 3px;
+        item: root.item;
+    }
+}
+
+component FieldEditorRow inherits Rectangle {
+    in property <InspectorRow> item;
+    in property <string> target-type;
+
+    property <bool> vector2-row: root.item.editor-kind == "vec2";
+    property <bool> vector3-row: root.item.editor-kind == "vec3";
+    property <bool> vector4-row: root.item.editor-kind == "vec4";
+    property <bool> quaternion-row: root.item.editor-kind == "quat";
+    property <bool> rgba-row: root.item.editor-kind == "rgba";
+    property <bool> packed-rgba-row: root.rgba-row
+        && root.item.field-key-x == root.item.field-key-y
+        && root.item.field-key-y == root.item.field-key-z
+        && root.item.field-key-z == root.item.field-key-w;
+    property <bool> stacked-value: root.width < 360px && root.item.editor-kind != "bool";
+    property <length> row-height: root.stacked-value ? 54px : 32px;
+    property <length> field-height: 24px;
+    property <length> control-y: root.stacked-value ? 24px : (root.height - root.field-height) / 2;
+    property <length> label-y: root.stacked-value ? 3px : root.control-y;
+    property <length> label-height: root.stacked-value ? 20px : root.field-height;
+    property <length> label-column: root.width < 520px ? 118px : 132px;
+    property <length> leading-padding: root.target-type == "asset" ? 16px : 24px;
+    property <length> gutter-x: root.leading-padding;
+    property <length> label-x: root.leading-padding + 6px;
+    property <length> value-x: root.stacked-value
+        ? root.leading-padding + 8px
+        : root.label-x + root.label-column + 10px;
+    property <length> action-width: root.item.is-overridden ? 26px : 0px;
+    property <length> value-width: Math.max(0px, root.width - root.value-x - 10px - root.action-width);
+    property <length> vec2-cell-width: Math.max(0px, (root.value-width - 4px) / 2);
+    property <length> vec3-cell-width: Math.max(0px, (root.value-width - 8px) / 3);
+    property <length> vec4-cell-width: Math.max(0px, (root.value-width - 12px) / 4);
+    property <length> rgba-cell-width: Math.max(0px, (root.value-width - 34px) / 4);
+    property <bool> row-editable: root.item.editable && !(root.target-type == "node" && EditorBridge.inspector-selection-count > 1);
+
+    height: root.row-height;
+    background: transparent;
+
+    Rectangle {
+        visible: root.item.is-overridden;
+        x: root.gutter-x;
+        y: 4px;
+        width: 2px;
+        height: root.height - 8px;
+        background: Theme.accent;
+    }
+
+    InspectorText {
+        x: root.label-x;
+        y: root.label-y;
+        width: root.stacked-value ? Math.max(0px, root.width - root.label-x - 10px) : root.label-column;
+        height: root.label-height;
+        text: root.item.name;
+        content-color: root.item.is-overridden ? Theme.text : Theme.dim-text;
+        text-size: 11px;
+        weight: root.item.is-overridden ? 700 : 400;
+        y-nudge: 0px;
+    }
+
+    if root.item.editor-kind == "bool": MonoCheck {
+        x: root.value-x;
+        y: 0;
+        width: 22px;
+        control-height: root.height;
+        checked: root.item.value == "true";
+        enabled: root.row-editable;
+        tooltip: root.row-editable ? "Toggle " + root.item.name : root.item.name;
+        toggled(value) => {
+            if (root.item.script) {
+                EditorBridge.edit-script-field(root.item.component, root.item.field-key, value ? "true" : "false");
+            } else {
+                EditorBridge.edit-component-field(root.item.component, root.item.field-key, value ? "true" : "false");
+            }
+        }
+    }
+
+    if root.item.editor-kind == "enum": ComboField {
+        x: root.value-x;
+        y: root.control-y;
+        width: root.value-width;
+        control-height: root.field-height;
+        text-size: 11px;
+        icon-y-nudge: 0px;
+        options: root.item.variants;
+        current-value: root.item.value;
+        selected-index: root.item.selected-index;
+        enabled: root.row-editable;
+        tooltip: root.row-editable ? "Choose " + root.item.name : root.item.name;
+        selected(value, index) => {
+            if (root.item.script) {
+                EditorBridge.edit-script-field(root.item.component, root.item.field-key, value);
+            } else {
+                EditorBridge.edit-component-field(root.item.component, root.item.field-key, value);
+            }
+        }
+    }
+
+    if root.item.editor-kind == "text": FlatField {
+        x: root.value-x;
+        y: root.control-y;
+        width: root.value-width;
+        control-height: root.field-height;
+        text-size: 11px;
+        text-y-nudge: 0px;
+        enabled: root.row-editable;
+        text: root.item.value;
+        accepted(value) => {
+            if (root.item.script) {
+                EditorBridge.edit-script-field(root.item.component, root.item.field-key, value);
+            } else if (root.item.component == "") {
+                EditorBridge.edit-transform-field(root.item.field-key, value);
+            } else {
+                EditorBridge.edit-component-field(root.item.component, root.item.field-key, value);
+            }
+        }
+    }
+
+    if root.vector2-row: Rectangle {
+        x: root.value-x;
+        y: root.control-y;
+        width: root.value-width;
+        height: root.field-height;
+
+        ChannelField {
+            x: 0;
+            width: root.vec2-cell-width;
+            axis: "X";
+            text: root.item.value-x;
+            enabled: root.row-editable;
+            accepted(value) => {
+                if (root.item.script) {
+                    EditorBridge.edit-script-field(root.item.component, root.item.field-key, value + ", " + root.item.value-y);
+                } else if (root.item.component == "") {
+                    EditorBridge.edit-transform-field(root.item.field-key, value + ", " + root.item.value-y);
+                } else {
+                    EditorBridge.edit-component-field(root.item.component, root.item.field-key, value + ", " + root.item.value-y);
+                }
+            }
+        }
+        ChannelField {
+            x: root.vec2-cell-width + 4px;
+            width: root.vec2-cell-width;
+            axis: "Y";
+            text: root.item.value-y;
+            enabled: root.row-editable;
+            accepted(value) => {
+                if (root.item.script) {
+                    EditorBridge.edit-script-field(root.item.component, root.item.field-key, root.item.value-x + ", " + value);
+                } else if (root.item.component == "") {
+                    EditorBridge.edit-transform-field(root.item.field-key, root.item.value-x + ", " + value);
+                } else {
+                    EditorBridge.edit-component-field(root.item.component, root.item.field-key, root.item.value-x + ", " + value);
+                }
+            }
+        }
+    }
+
+    if root.vector3-row: Rectangle {
+        x: root.value-x;
+        y: root.control-y;
+        width: root.value-width;
+        height: root.field-height;
+
+        ChannelField {
+            x: 0;
+            width: root.vec3-cell-width;
+            axis: "X";
+            text: root.item.value-x;
+            enabled: root.row-editable;
+            accepted(value) => {
+                if (root.item.script) {
+                    EditorBridge.edit-script-field(root.item.component, root.item.field-key, value + ", " + root.item.value-y + ", " + root.item.value-z);
+                } else if (root.item.component == "") {
+                    EditorBridge.edit-transform-field(root.item.field-key, value + ", " + root.item.value-y + ", " + root.item.value-z);
+                } else {
+                    EditorBridge.edit-component-field(root.item.component, root.item.field-key, value + ", " + root.item.value-y + ", " + root.item.value-z);
+                }
+            }
+        }
+        ChannelField {
+            x: root.vec3-cell-width + 4px;
+            width: root.vec3-cell-width;
+            axis: "Y";
+            text: root.item.value-y;
+            enabled: root.row-editable;
+            accepted(value) => {
+                if (root.item.script) {
+                    EditorBridge.edit-script-field(root.item.component, root.item.field-key, root.item.value-x + ", " + value + ", " + root.item.value-z);
+                } else if (root.item.component == "") {
+                    EditorBridge.edit-transform-field(root.item.field-key, root.item.value-x + ", " + value + ", " + root.item.value-z);
+                } else {
+                    EditorBridge.edit-component-field(root.item.component, root.item.field-key, root.item.value-x + ", " + value + ", " + root.item.value-z);
+                }
+            }
+        }
+        ChannelField {
+            x: (root.vec3-cell-width + 4px) * 2;
+            width: root.vec3-cell-width;
+            axis: "Z";
+            text: root.item.value-z;
+            enabled: root.row-editable;
+            accepted(value) => {
+                if (root.item.script) {
+                    EditorBridge.edit-script-field(root.item.component, root.item.field-key, root.item.value-x + ", " + root.item.value-y + ", " + value);
+                } else if (root.item.component == "") {
+                    EditorBridge.edit-transform-field(root.item.field-key, root.item.value-x + ", " + root.item.value-y + ", " + value);
+                } else {
+                    EditorBridge.edit-component-field(root.item.component, root.item.field-key, root.item.value-x + ", " + root.item.value-y + ", " + value);
+                }
+            }
+        }
+    }
+
+    if root.vector4-row || root.quaternion-row: Rectangle {
+        x: root.value-x;
+        y: root.control-y;
+        width: root.value-width;
+        height: root.field-height;
+
+        ChannelField {
+            x: 0;
+            width: root.vec4-cell-width;
+            axis: "X";
+            text: root.item.value-x;
+            enabled: root.row-editable;
+            accepted(value) => {
+                if (root.item.script) {
+                    EditorBridge.edit-script-field(root.item.component, root.item.field-key, value + ", " + root.item.value-y + ", " + root.item.value-z + ", " + root.item.value-w);
+                } else if (root.item.component == "") {
+                    EditorBridge.edit-transform-field(root.item.field-key, value + ", " + root.item.value-y + ", " + root.item.value-z + ", " + root.item.value-w);
+                } else {
+                    EditorBridge.edit-component-field(root.item.component, root.item.field-key, value + ", " + root.item.value-y + ", " + root.item.value-z + ", " + root.item.value-w);
+                }
+            }
+        }
+        ChannelField {
+            x: root.vec4-cell-width + 4px;
+            width: root.vec4-cell-width;
+            axis: "Y";
+            text: root.item.value-y;
+            enabled: root.row-editable;
+            accepted(value) => {
+                if (root.item.script) {
+                    EditorBridge.edit-script-field(root.item.component, root.item.field-key, root.item.value-x + ", " + value + ", " + root.item.value-z + ", " + root.item.value-w);
+                } else if (root.item.component == "") {
+                    EditorBridge.edit-transform-field(root.item.field-key, root.item.value-x + ", " + value + ", " + root.item.value-z + ", " + root.item.value-w);
+                } else {
+                    EditorBridge.edit-component-field(root.item.component, root.item.field-key, root.item.value-x + ", " + value + ", " + root.item.value-z + ", " + root.item.value-w);
+                }
+            }
+        }
+        ChannelField {
+            x: (root.vec4-cell-width + 4px) * 2;
+            width: root.vec4-cell-width;
+            axis: "Z";
+            text: root.item.value-z;
+            enabled: root.row-editable;
+            accepted(value) => {
+                if (root.item.script) {
+                    EditorBridge.edit-script-field(root.item.component, root.item.field-key, root.item.value-x + ", " + root.item.value-y + ", " + value + ", " + root.item.value-w);
+                } else if (root.item.component == "") {
+                    EditorBridge.edit-transform-field(root.item.field-key, root.item.value-x + ", " + root.item.value-y + ", " + value + ", " + root.item.value-w);
+                } else {
+                    EditorBridge.edit-component-field(root.item.component, root.item.field-key, root.item.value-x + ", " + root.item.value-y + ", " + value + ", " + root.item.value-w);
+                }
+            }
+        }
+        ChannelField {
+            x: (root.vec4-cell-width + 4px) * 3;
+            width: root.vec4-cell-width;
+            axis: "W";
+            text: root.item.value-w;
+            enabled: root.row-editable;
+            accepted(value) => {
+                if (root.item.script) {
+                    EditorBridge.edit-script-field(root.item.component, root.item.field-key, root.item.value-x + ", " + root.item.value-y + ", " + root.item.value-z + ", " + value);
+                } else if (root.item.component == "") {
+                    EditorBridge.edit-transform-field(root.item.field-key, root.item.value-x + ", " + root.item.value-y + ", " + root.item.value-z + ", " + value);
+                } else {
+                    EditorBridge.edit-component-field(root.item.component, root.item.field-key, root.item.value-x + ", " + root.item.value-y + ", " + root.item.value-z + ", " + value);
+                }
+            }
+        }
+    }
+
+    if root.rgba-row: Rectangle {
+        x: root.value-x;
+        y: root.control-y;
+        width: root.value-width;
+        height: root.field-height;
+
+        Rectangle {
+            x: 0;
+            y: (parent.height - self.height) / 2;
+            width: 18px;
+            height: 18px;
+            background: root.item.swatch-color;
+            border-color: Theme.border;
+            border-width: 1px;
+        }
+        ChannelField {
+            x: 26px;
+            width: root.rgba-cell-width;
+            axis: "R";
+            text: root.item.value-x;
+            enabled: root.row-editable;
+            accepted(value) => {
+                if (root.packed-rgba-row) {
+                    if (root.item.script) {
+                        EditorBridge.edit-script-field(root.item.component, root.item.field-key, value + ", " + root.item.value-y + ", " + root.item.value-z + ", " + root.item.value-w);
+                    } else {
+                        EditorBridge.edit-component-field(root.item.component, root.item.field-key, value + ", " + root.item.value-y + ", " + root.item.value-z + ", " + root.item.value-w);
+                    }
+                } else if (root.item.script) {
+                    EditorBridge.edit-script-field(root.item.component, root.item.field-key-x, value);
+                } else {
+                    EditorBridge.edit-component-field(root.item.component, root.item.field-key-x, value);
+                }
+            }
+        }
+        ChannelField {
+            x: 26px + root.rgba-cell-width + 4px;
+            width: root.rgba-cell-width;
+            axis: "G";
+            text: root.item.value-y;
+            enabled: root.row-editable;
+            accepted(value) => {
+                if (root.packed-rgba-row) {
+                    if (root.item.script) {
+                        EditorBridge.edit-script-field(root.item.component, root.item.field-key, root.item.value-x + ", " + value + ", " + root.item.value-z + ", " + root.item.value-w);
+                    } else {
+                        EditorBridge.edit-component-field(root.item.component, root.item.field-key, root.item.value-x + ", " + value + ", " + root.item.value-z + ", " + root.item.value-w);
+                    }
+                } else if (root.item.script) {
+                    EditorBridge.edit-script-field(root.item.component, root.item.field-key-y, value);
+                } else {
+                    EditorBridge.edit-component-field(root.item.component, root.item.field-key-y, value);
+                }
+            }
+        }
+        ChannelField {
+            x: 26px + (root.rgba-cell-width + 4px) * 2;
+            width: root.rgba-cell-width;
+            axis: "B";
+            text: root.item.value-z;
+            enabled: root.row-editable;
+            accepted(value) => {
+                if (root.packed-rgba-row) {
+                    if (root.item.script) {
+                        EditorBridge.edit-script-field(root.item.component, root.item.field-key, root.item.value-x + ", " + root.item.value-y + ", " + value + ", " + root.item.value-w);
+                    } else {
+                        EditorBridge.edit-component-field(root.item.component, root.item.field-key, root.item.value-x + ", " + root.item.value-y + ", " + value + ", " + root.item.value-w);
+                    }
+                } else if (root.item.script) {
+                    EditorBridge.edit-script-field(root.item.component, root.item.field-key-z, value);
+                } else {
+                    EditorBridge.edit-component-field(root.item.component, root.item.field-key-z, value);
+                }
+            }
+        }
+        ChannelField {
+            x: 26px + (root.rgba-cell-width + 4px) * 3;
+            width: root.rgba-cell-width;
+            axis: "A";
+            text: root.item.value-w;
+            enabled: root.row-editable;
+            accepted(value) => {
+                if (root.packed-rgba-row) {
+                    if (root.item.script) {
+                        EditorBridge.edit-script-field(root.item.component, root.item.field-key, root.item.value-x + ", " + root.item.value-y + ", " + root.item.value-z + ", " + value);
+                    } else {
+                        EditorBridge.edit-component-field(root.item.component, root.item.field-key, root.item.value-x + ", " + root.item.value-y + ", " + root.item.value-z + ", " + value);
+                    }
+                } else if (root.item.script) {
+                    EditorBridge.edit-script-field(root.item.component, root.item.field-key-w, value);
+                } else {
+                    EditorBridge.edit-component-field(root.item.component, root.item.field-key-w, value);
+                }
+            }
+        }
+    }
+
+    if root.item.editor-kind == "color": Rectangle {
+        x: root.value-x;
+        y: 0;
+        width: root.value-width;
+        height: root.height;
+
+        Rectangle {
+            x: 0;
+            y: (parent.height - self.height) / 2;
+            width: 16px;
+            height: 16px;
+            background: root.item.swatch-color;
+            border-color: Theme.border;
+            border-width: 1px;
+        }
+
+        FlatField {
+            x: 24px;
+            y: root.control-y;
+            width: Math.max(0px, parent.width - 24px);
+            control-height: root.field-height;
+            text-size: 11px;
+            text-y-nudge: 0px;
+            text: root.item.value;
+            enabled: root.row-editable;
+            accepted(value) => {
+                EditorBridge.edit-component-field(root.item.component, root.item.field-key, value);
+            }
+        }
+    }
+
+    if root.item.editor-kind == "asset" || root.item.editor-kind == "node": ObjectReferenceField {
+        x: root.value-x;
+        y: root.control-y;
+        width: root.value-width;
+        control-height: root.field-height;
+        text-size: 11px;
+        icon: root.item.editor-kind == "asset" ? Icons.folder : Icons.info;
+        options: root.item.option-labels;
+        current-value: root.item.value;
+        selected-index: root.item.selected-index;
+        enabled: root.row-editable;
+        tooltip: root.row-editable ? "Choose " + root.item.name : root.item.name;
+        selected(value, index) => {
+            if (root.item.script) {
+                EditorBridge.edit-script-field(root.item.component, root.item.field-key, root.item.option-values[index]);
+            } else {
+                EditorBridge.edit-component-field(root.item.component, root.item.field-key, root.item.option-values[index]);
+            }
+        }
+    }
+
+    if root.item.editor-kind == "none": ReadOnlyValue {
+        x: root.value-x;
+        y: root.control-y;
+        width: root.value-width;
+        control-height: root.field-height;
+        text-size: 11px;
+        text-y-nudge: 0px;
+        text: root.item.value;
+    }
+
+    if root.item.is-overridden: TouchArea {
+        x: root.width - 28px;
+        y: 2px;
+        width: 22px;
+        height: 24px;
+        clicked => {
+            EditorBridge.revert-field(root.item.component, root.item.field-key);
+        }
+
+        AlignedIcon {
+            source: Icons.undo;
+            tint: Theme.text;
+            width: 14px;
+            height: 100%;
+            icon-size: 13px;
+            x: (parent.width - self.width) / 2;
+        }
+
+        TooltipBubble {
+            x: -122px;
+            y: parent.height + 4px;
+            text: "Revert " + root.item.name;
+            shown: parent.has-hover;
+        }
+    }
+}
+
+component InspectorDataRow inherits Rectangle {
+    in property <InspectorRow> item;
+    in property <string> target-type;
+
+    property <bool> stacked-value: root.width < 360px && root.item.editor-kind != "section-header" && root.item.editor-kind != "bool";
+
+    height: root.item.editor-kind == "section-header" ? 34px : (root.stacked-value ? 54px : 32px);
+
+    if root.item.editor-kind == "section-header": SectionHeader {
+        width: 100%;
+        height: 100%;
+        item: root.item;
+        target-type: root.target-type;
+    }
+
+    if root.item.editor-kind != "section-header": FieldEditorRow {
+        width: 100%;
+        height: 100%;
+        item: root.item;
+        target-type: root.target-type;
+    }
+}
+
+component ComponentOptionItem inherits Rectangle {
+    in property <ComponentOptionRow> option;
+    callback clicked;
+
+    height: 38px;
+    background: option-touch.has-hover ? Theme.hover-bg : transparent;
+
+    Rectangle {
+        y: parent.height - 1px;
+        width: 100%;
+        height: 1px;
+        background: Theme.soft-border;
+    }
+
+    AlignedIcon {
+        x: 8px;
+        width: 16px;
+        height: 100%;
+        source: Icons.duplicate;
+        tint: Theme.dim-text;
+        icon-size: 14px;
+    }
+
+    AlignedText {
+        x: 32px;
+        y: 4px;
+        width: Math.max(0px, parent.width - 40px);
+        height: 16px;
+        text: root.option.name;
+        color: Theme.text;
+        label-font-size: 12px;
+        font-weight: 700;
+    }
+
+    AlignedText {
+        x: 32px;
+        y: 19px;
+        width: Math.max(0px, parent.width - 94px);
+        height: 14px;
+        text: root.option.path;
+        color: Theme.dim-text;
+        label-font-size: 10px;
+    }
+
+    InspectorBadge {
+        x: Math.max(0px, parent.width - self.width - 8px);
+        y: 10px;
+        text: root.option.kind;
+        stroke: Theme.border;
+        fill: #111111;
+    }
+
+    option-touch := TouchArea {
+        width: 100%;
+        height: 100%;
+        mouse-cursor: MouseCursor.pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+component ComponentPickerButton inherits Rectangle {
+    height: Theme.icon-button-size;
+
+    FlatButton {
+        width: 100%;
+        height: 100%;
+        text: "Add Component";
+        icon: Icons.plus;
+        tooltip: "Add a component or script to the selected node";
+        tooltip-above: true;
+        enabled: EditorBridge.has-selection;
+        clicked => {
+            EditorBridge.component-filter = "";
+            EditorBridge.component-filter-changed("");
+            component-picker.show();
+        }
+    }
+
+    component-picker := PopupWindow {
+        close-policy: close-on-click-outside;
+        x: Math.min(0px, root.width - self.width);
+        y: -self.height - 6px;
+        width: Math.max(340px, root.width);
+        height: 320px;
+
+        Rectangle {
+            width: 100%;
+            height: 100%;
+            background: #070707;
+            border-color: Theme.loud-border;
+            border-width: 1px;
+            clip: true;
+
+            AlignedIcon {
+                x: 10px;
+                y: 10px;
+                source: Icons.plus;
+                tint: Theme.text;
+                width: 18px;
+                height: 24px;
+                icon-size: 16px;
+            }
+
+            AlignedText {
+                x: 36px;
+                y: 10px;
+                width: Math.max(0px, parent.width - 78px);
+                height: 24px;
+                text: "Add Component";
+                color: Theme.text;
+                label-font-size: 12px;
+            }
+
+            FlatButton {
+                x: parent.width - 34px;
+                y: 8px;
+                width: 26px;
+                height: 26px;
+                icon: Icons.error;
+                tooltip: "Close";
+                clicked => {
+                    component-picker.close();
+                }
+            }
+
+            FlatField {
+                x: 10px;
+                y: 42px;
+                width: Math.max(0px, parent.width - 20px);
+                placeholder: "Search components";
+                text: EditorBridge.component-filter;
+                control-height: 26px;
+                text-size: 11px;
+                edited(value) => {
+                    EditorBridge.component-filter = value;
+                    EditorBridge.component-filter-changed(value);
+                }
+                accepted(value) => {
+                    EditorBridge.component-filter = value;
+                    EditorBridge.component-filter-changed(value);
+                }
+            }
+
+            Rectangle {
+                x: 10px;
+                y: 78px;
+                width: Math.max(0px, parent.width - 20px);
+                height: 1px;
+                background: Theme.border;
+            }
+
+            body := Rectangle {
+                x: 10px;
+                y: 84px;
+                width: Math.max(0px, parent.width - 20px);
+                height: Math.max(0px, parent.height - 94px);
+                clip: true;
+
+                if EditorBridge.component-options.length > 0: ListView {
+                    width: 100%;
+                    height: 100%;
+
+                    for option in EditorBridge.component-options: ComponentOptionItem {
+                        width: parent.width;
+                        option: option;
+                        clicked => {
+                            EditorBridge.attach-component(option.kind, option.value);
+                            component-picker.close();
+                        }
+                    }
+                }
+
+                if EditorBridge.component-options.length == 0: Text {
+                    width: 100%;
+                    height: 30px;
+                    y: (parent.height - self.height) / 2;
+                    text: EditorBridge.component-picker-message != "" ? EditorBridge.component-picker-message : "No attachable components";
+                    color: EditorBridge.component-picker-message == "" || EditorBridge.component-picker-message == "No attachable components" ? Theme.dim-text : Theme.error-text;
+                    font-size: 11px;
+                    font-family: Theme.ui-font;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+            }
+        }
+    }
+}
+
+export component InspectorPanel inherits Rectangle {
+    property <bool> node-target: EditorBridge.inspector-target-type == "node";
+    property <bool> asset-target: EditorBridge.inspector-target-type == "asset";
+    property <bool> show-prefab: root.node-target && EditorBridge.is-prefab-instance;
+    property <length> header-height: root.asset-target ? 84px : 76px;
+    property <length> prefab-height: Theme.row-height + 8px;
+    property <length> footer-height: 38px;
+    property <length> actual-prefab-height: root.show-prefab ? root.prefab-height : 0px;
+    property <length> actual-footer-height: root.node-target || root.asset-target ? root.footer-height : 0px;
+    property <length> content-y: root.header-height + root.actual-prefab-height;
+    property <length> content-bottom: Math.max(root.content-y, root.height - root.actual-footer-height);
+    property <length> content-height: Math.max(0px, root.content-bottom - root.content-y);
+
+    background: Theme.panel-bg;
+
+    InspectorHeader {
+        x: 0;
+        y: 0;
+        width: 100%;
+        height: root.header-height;
+    }
+
+    if root.show-prefab: Rectangle {
+        x: 0;
+        y: root.header-height;
+        width: 100%;
+        height: root.prefab-height;
+        background: Theme.selection-bg-dim;
+
+        HorizontalLayout {
+            width: parent.width;
+            height: parent.height;
+            padding-left: 8px;
+            padding-right: 8px;
+            spacing: 6px;
+
+            Text {
+                text: "Asset Source: " + EditorBridge.prefab-name;
+                color: Theme.text;
+                font-size: 12px;
+                font-family: Theme.ui-font;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+                overflow: elide;
+            }
+
+            FlatButton {
+                text: "Revert All";
+                tooltip: "Revert all prefab overrides";
+                clicked => {
+                    EditorBridge.revert-all();
+                }
+            }
+        }
+    }
+
+    if EditorBridge.has-inspector-selection: ListView {
+        x: 0;
+        y: root.content-y;
+        width: 100%;
+        height: root.content-height;
+
+        for row in EditorBridge.inspector-rows: InspectorDataRow {
+            width: parent.width;
+            item: row;
+            target-type: EditorBridge.inspector-target-type;
+        }
+    }
+
+    if !EditorBridge.has-inspector-selection: Rectangle {
+        x: 0;
+        y: root.content-y;
+        width: 100%;
+        height: root.content-height;
+
+        Text {
+            width: parent.width;
+            height: Theme.row-height;
+            y: 10px;
+            text: "No object selected";
+            color: Theme.dim-text;
+            font-size: 12px;
+            font-family: Theme.ui-font;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+
+    if root.node-target: Rectangle {
+        x: 0;
+        y: Math.max(0px, root.height - root.footer-height);
+        width: 100%;
+        height: root.footer-height;
+        background: Theme.header-bg;
+
+        Rectangle {
+            y: 0;
+            height: 1px;
+            background: Theme.border;
+        }
+
+        HorizontalLayout {
+            width: parent.width;
+            height: parent.height;
+            padding-left: 8px;
+            padding-right: 8px;
+            padding-top: 6px;
+            padding-bottom: 6px;
+
+            if EditorBridge.inspector-selection-count <= 1: ComponentPickerButton {
+                horizontal-stretch: 1;
+            }
+
+            if EditorBridge.inspector-selection-count > 1: InspectorText {
+                horizontal-stretch: 1;
+                height: 26px;
+                text: "Component editing disabled for multi-selection";
+                content-color: Theme.dim-text;
+                text-size: 10px;
+                align: center;
+            }
+        }
+    }
+
+    if root.asset-target: Rectangle {
+        x: 0;
+        y: Math.max(0px, root.height - root.footer-height);
+        width: 100%;
+        height: root.footer-height;
+        background: Theme.header-bg;
+
+        Rectangle {
+            y: 0;
+            height: 1px;
+            background: Theme.border;
+        }
+
+        HorizontalLayout {
+            width: parent.width;
+            height: parent.height;
+            padding-left: 8px;
+            padding-right: 8px;
+            padding-top: 6px;
+            padding-bottom: 6px;
+            spacing: 6px;
+
+            FlatButton {
+                text: "Open";
+                icon: Icons.open-external;
+                tooltip: "Open the selected asset";
+                tooltip-above: true;
+                enabled: EditorBridge.has-asset-selection;
+                clicked => {
+                    EditorBridge.open-asset();
+                }
+            }
+
+            FlatButton {
+                text: "Reimport";
+                icon: Icons.reimport;
+                tooltip: "Reimport the selected asset";
+                tooltip-above: true;
+                enabled: EditorBridge.has-asset-selection;
+                clicked => {
+                    EditorBridge.reimport-asset();
+                }
+            }
+        }
+    }
+}

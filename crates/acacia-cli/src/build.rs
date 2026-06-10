@@ -3397,16 +3397,23 @@ version = "0.1.0"
         use std::path::Path;
 
         // No explicit type_name and no readable header -> error.
-        let err =
-            type_name_for_registry_entry("project.acaciadata", None, Path::new("/nonexistent.acaciadata"))
-                .unwrap_err()
-                .to_string();
+        let err = type_name_for_registry_entry(
+            "project.acaciadata",
+            None,
+            Path::new("/nonexistent.acaciadata"),
+        )
+        .unwrap_err()
+        .to_string();
         assert!(err.contains("type_name"), "error: {err}");
 
         // An explicit registry type_name wins (no file read needed).
         assert_eq!(
-            type_name_for_registry_entry("project.acaciadata", Some("RenderSettings"), Path::new("/x"))
-                .unwrap(),
+            type_name_for_registry_entry(
+                "project.acaciadata",
+                Some("RenderSettings"),
+                Path::new("/x")
+            )
+            .unwrap(),
             "RenderSettings"
         );
 

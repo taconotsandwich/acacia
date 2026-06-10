@@ -44,16 +44,22 @@ const SUPPORTED_ROUTES: &[&str] = &[
     "Acacia.Editor.Authoring.Navigation.Bake",
     "Acacia.Editor.Authoring.Lighting.BakeProbes",
     "Acacia.Editor.Authoring.ShaderGraph.Compile",
-    "Acacia.Editor.EditorApplication.SaveCurrentScene",
+    "Acacia.Editor.EditorApplication.SaveCurrentWorld",
     "Acacia.Editor.EditorApplication.SaveAll",
     "Acacia.Editor.EditorApplication.RepaintAll",
     "Acacia.Editor.Build.BuildScripts",
     "Acacia.Editor.Build.BuildPlayer",
     "Acacia.Editor.Build.CreateScript",
-    "Acacia.Editor.Scene.SceneDocument.Save",
-    "Acacia.Editor.Scene.SceneDocument.New",
-    "Acacia.Editor.Scene.SceneDocument.Open",
-    "Acacia.Editor.Scene.SceneDocument.SaveAs",
+    "Acacia.Editor.World.WorldDocument.Current",
+    "Acacia.Editor.World.WorldDocument.New",
+    "Acacia.Editor.World.WorldDocument.Open",
+    "Acacia.Editor.World.WorldDocument.Save",
+    "Acacia.Editor.World.WorldDocument.SaveAs",
+    "Acacia.Editor.World.WorldDocument.Close",
+    "Acacia.Editor.World.WorldDocument.Path",
+    "Acacia.Editor.World.WorldDocument.Name",
+    "Acacia.Editor.World.WorldDocument.IsDirty",
+    "Acacia.Editor.World.WorldDocument.Roots",
     "Acacia.Editor.Launcher.Launcher.RecentProjects",
     "Acacia.Editor.Launcher.Launcher.Settings",
     "Acacia.Editor.Launcher.Launcher.ValidateProjectPath",
@@ -93,24 +99,23 @@ const SUPPORTED_ROUTES: &[&str] = &[
     "Acacia.Editor.Undo.EditorUndo.NextRedoLabel",
     "Acacia.Editor.Undo.EditorUndo.Undo",
     "Acacia.Editor.Undo.EditorUndo.Redo",
-    "Acacia.Editor.Scene.Selection.Entities",
-    "Acacia.Editor.Scene.Selection.Active",
-    "Acacia.Editor.Scene.Selection.Set",
-    "Acacia.Editor.Scene.Selection.Clear",
-    "Acacia.Editor.Scene.SceneHierarchy.GetRootNodes",
-    "Acacia.Editor.Scene.SceneHierarchy.GetChildren",
-    "Acacia.Editor.Scene.SceneHierarchy.GetNode",
-    "Acacia.Editor.Scene.SceneHierarchy.Rename",
-    "Acacia.Editor.Scene.SceneHierarchy.CreateEntity",
-    "Acacia.Editor.Scene.SceneHierarchy.Duplicate",
-    "Acacia.Editor.Scene.SceneHierarchy.Delete",
-    "Acacia.Editor.Scene.SceneHierarchy.Reparent",
-    "Acacia.Editor.Scene.SceneHierarchy.Reorder",
-    "Acacia.Editor.Scene.SceneHierarchy.SetActive",
-    "Acacia.Editor.Scene.SceneHierarchy.GetTransform",
-    "Acacia.Editor.Scene.SceneHierarchy.SetTransform",
-    "Acacia.Editor.Scene.SceneHierarchy.FindByName",
-    "Acacia.Editor.Scene.SceneHierarchy.FindByTag",
+    "Acacia.Editor.World.Selection.Nodes",
+    "Acacia.Editor.World.Selection.Active",
+    "Acacia.Editor.World.Selection.Set",
+    "Acacia.Editor.World.Selection.Clear",
+    "Acacia.Editor.World.WorldNodes.GetRootNodes",
+    "Acacia.Editor.World.WorldNodes.GetChildren",
+    "Acacia.Editor.World.WorldNodes.GetNode",
+    "Acacia.Editor.World.WorldNodes.Rename",
+    "Acacia.Editor.World.WorldNodes.CreateNode",
+    "Acacia.Editor.World.WorldNodes.Duplicate",
+    "Acacia.Editor.World.WorldNodes.Delete",
+    "Acacia.Editor.World.WorldNodes.Reparent",
+    "Acacia.Editor.World.WorldNodes.Reorder",
+    "Acacia.Editor.World.WorldNodes.SetEnabled",
+    "Acacia.Editor.World.WorldNodes.GetTransform",
+    "Acacia.Editor.World.WorldNodes.SetTransform",
+    "Acacia.Editor.World.WorldNodes.FindByName",
     "Acacia.Editor.Inspection.Inspector.Inspect",
     "Acacia.Editor.Inspection.Inspector.GetComponentSchemas",
     "Acacia.Editor.Inspection.Inspector.GetAttachableComponents",
@@ -119,18 +124,19 @@ const SUPPORTED_ROUTES: &[&str] = &[
     "Acacia.Editor.Inspection.Inspector.GetAttachableScripts",
     "Acacia.Editor.Inspection.Inspector.AttachScript",
     "Acacia.Editor.Inspection.Inspector.DetachScript",
+    "Acacia.Editor.Inspection.Inspector.SetScriptEnabled",
     "Acacia.Editor.Inspection.Inspector.GetValue",
     "Acacia.Editor.Inspection.Inspector.SetValue",
     "Acacia.Editor.Inspection.Inspector.ArrayEdit",
     "Acacia.Editor.Inspection.Inspector.ResetComponent",
     "Acacia.Editor.Inspection.Inspector.RevertProperty",
     "Acacia.Editor.Inspection.Inspector.RevertAll",
-    "Acacia.Editor.Scene.Prefab.Instantiate",
-    "Acacia.Editor.Scene.Prefab.CreatePrefab",
+    "Acacia.Editor.World.NodeAssets.Instantiate",
+    "Acacia.Editor.World.NodeAssets.CreateNodeAsset",
     "Acacia.Editor.Inspection.InspectorEditorRegistry.Register",
     "Acacia.Editor.Inspection.InspectorEditorRegistry.GetRegisteredEditors",
-    "Acacia.Editor.Scene.SceneInspector.SetComponentField",
-    "Acacia.Editor.Scene.SceneInspector.SetScriptField",
+    "Acacia.Editor.World.WorldInspector.SetComponentField",
+    "Acacia.Editor.World.WorldInspector.SetScriptField",
     "Acacia.Editor.Diagnostics.EditorConsole.GetEntries",
     "Acacia.Editor.Diagnostics.EditorConsole.Clear",
     "Acacia.Editor.Diagnostics.EditorConsole.SetPaused",
@@ -400,7 +406,7 @@ impl EditorHost {
         if !self.service.has_scene() {
             return EditorHostResponse::error(
                 EditorHostErrorKind::State,
-                "No scene is loaded to play.",
+                "No world document is loaded to play.",
             );
         }
         let node_file = match self.service.to_node_file() {
@@ -408,7 +414,7 @@ impl EditorHost {
             Err(err) => {
                 return EditorHostResponse::error(
                     EditorHostErrorKind::State,
-                    format!("Failed to serialize scene for play: {err}"),
+                    format!("Failed to serialize world document for play: {err}"),
                 )
             }
         };
@@ -592,10 +598,8 @@ impl EditorHost {
     /// (the pointer counterpart to SendInput). `buttons` accepts a list of names,
     /// a single name, or nothing (release all). Mirrors `send_input_to_backend`.
     fn send_pointer_to_backend(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
-        let (Some(x), Some(y)) = (
-            request_number(request, "x"),
-            request_number(request, "y"),
-        ) else {
+        let (Some(x), Some(y)) = (request_number(request, "x"), request_number(request, "y"))
+        else {
             return EditorHostResponse::error(
                 EditorHostErrorKind::InvalidArguments,
                 "SendPointer requires numeric 'x' and 'y'.",
@@ -636,7 +640,10 @@ impl EditorHost {
                 let message = if buttons.is_empty() {
                     format!("Pointer at ({x:.1}, {y:.1}), no buttons.")
                 } else {
-                    format!("Pointer at ({x:.1}, {y:.1}), holding: {}.", buttons.join(", "))
+                    format!(
+                        "Pointer at ({x:.1}, {y:.1}), holding: {}.",
+                        buttons.join(", ")
+                    )
                 };
                 command_response(
                     EditorCommandResult::succeeded(message, "editor", Vec::new()),
@@ -690,7 +697,7 @@ impl EditorHost {
             Err(err) => {
                 return EditorHostResponse::error(
                     EditorHostErrorKind::State,
-                    format!("Failed to serialize scene for render: {err}"),
+                    format!("Failed to serialize world document for render: {err}"),
                 )
             }
         };
@@ -754,7 +761,10 @@ impl EditorHost {
                 );
             };
             let invalid = |message: &str| {
-                EditorHostResponse::error(EditorHostErrorKind::InvalidArguments, message.to_string())
+                EditorHostResponse::error(
+                    EditorHostErrorKind::InvalidArguments,
+                    message.to_string(),
+                )
             };
             let node = match kind {
                 "color" => ShaderNode::Color(match fields.get("value").and_then(host_vec4) {
@@ -776,9 +786,11 @@ impl EditorHost {
                     }
                 }
                 "mix" => {
-                    let (Some(a), Some(b), Some(t)) =
-                        (node_ref(fields, "a"), node_ref(fields, "b"), node_ref(fields, "t"))
-                    else {
+                    let (Some(a), Some(b), Some(t)) = (
+                        node_ref(fields, "a"),
+                        node_ref(fields, "b"),
+                        node_ref(fields, "t"),
+                    ) else {
                         return invalid("a 'mix' node needs node ids 'a', 'b' and 't'.");
                     };
                     ShaderNode::Mix { a, b, t }
@@ -787,7 +799,11 @@ impl EditorHost {
             };
             graph.insert(id, node);
         }
-        let Some(output) = request.arguments.get("output").and_then(host_number).map(|n| n as u32)
+        let Some(output) = request
+            .arguments
+            .get("output")
+            .and_then(host_number)
+            .map(|n| n as u32)
         else {
             return EditorHostResponse::error(
                 EditorHostErrorKind::InvalidArguments,
@@ -1020,23 +1036,32 @@ impl EditorHost {
             "Acacia.Editor.EditorApplication.PlayStateSnapshot" => self.play_state_snapshot(),
             "Acacia.Editor.EditorApplication.SendCommand" => self.send_command_to_backend(&request),
             "Acacia.Editor.EditorApplication.SendInput" => self.send_input_to_backend(&request),
-            "Acacia.Editor.EditorApplication.SendPointer" => {
-                self.send_pointer_to_backend(&request)
-            }
+            "Acacia.Editor.EditorApplication.SendPointer" => self.send_pointer_to_backend(&request),
             "Acacia.Editor.EditorApplication.RenderFrame" => self.render_frame_route(&request),
             "Acacia.Editor.Authoring.Navigation.Bake" => self.bake_navmesh_route(&request),
             "Acacia.Editor.Authoring.Lighting.BakeProbes" => self.lighting_bake_route(&request),
             "Acacia.Editor.Authoring.ShaderGraph.Compile" => {
                 self.shader_graph_compile_route(&request)
             }
-            "Acacia.Editor.EditorApplication.SaveCurrentScene"
-            | "Acacia.Editor.EditorApplication.SaveAll"
-            | "Acacia.Editor.Scene.SceneDocument.Save" => {
-                command_response(self.service.save_scene(), None)
+            "Acacia.Editor.EditorApplication.SaveCurrentWorld"
+            | "Acacia.Editor.EditorApplication.SaveAll" => {
+                command_response(self.service.save_world(), None)
             }
-            "Acacia.Editor.Scene.SceneDocument.New" => self.scene_new_route(&request),
-            "Acacia.Editor.Scene.SceneDocument.Open" => self.scene_open_route(&request),
-            "Acacia.Editor.Scene.SceneDocument.SaveAs" => self.scene_save_as_route(&request),
+            "Acacia.Editor.World.WorldDocument.Current" => EditorHostResponse::success(Some(
+                self.current_world_document_value()
+                    .unwrap_or(EditorHostValue::Null),
+            )),
+            "Acacia.Editor.World.WorldDocument.New" => self.world_new_route(&request),
+            "Acacia.Editor.World.WorldDocument.Open" => self.world_open_route(&request),
+            "Acacia.Editor.World.WorldDocument.Save" => self.world_save_route(&request),
+            "Acacia.Editor.World.WorldDocument.SaveAs" => self.world_save_as_route(&request),
+            "Acacia.Editor.World.WorldDocument.Close" => self.world_close_route(&request),
+            "Acacia.Editor.World.WorldDocument.Path" => self.world_document_path_route(&request),
+            "Acacia.Editor.World.WorldDocument.Name" => self.world_document_name_route(&request),
+            "Acacia.Editor.World.WorldDocument.IsDirty" => {
+                self.world_document_is_dirty_route(&request)
+            }
+            "Acacia.Editor.World.WorldDocument.Roots" => self.world_document_roots_route(&request),
             "Acacia.Editor.EditorApplication.RepaintAll" => command_response(
                 EditorCommandResult::no_op("Repaint requested.", "editor", Vec::new()),
                 None,
@@ -1144,14 +1169,14 @@ impl EditorHost {
             }
             "Acacia.Editor.Undo.EditorUndo.Undo" => command_response(self.service.undo(), None),
             "Acacia.Editor.Undo.EditorUndo.Redo" => command_response(self.service.redo(), None),
-            "Acacia.Editor.Scene.Selection.Entities" => {
+            "Acacia.Editor.World.Selection.Nodes" => {
                 // The full multi-selection set (the active node is its primary).
                 let selected = self.service.snapshot().selected_node_ids;
                 EditorHostResponse::success(Some(EditorHostValue::List(
                     selected.into_iter().map(EditorHostValue::String).collect(),
                 )))
             }
-            "Acacia.Editor.Scene.Selection.Active" => {
+            "Acacia.Editor.World.Selection.Active" => {
                 let selected = self.service.snapshot().selected_node_id;
                 EditorHostResponse::success(Some(if selected.is_empty() {
                     EditorHostValue::Null
@@ -1159,43 +1184,39 @@ impl EditorHost {
                     selected.into()
                 }))
             }
-            "Acacia.Editor.Scene.Selection.Set" => self.set_selection_route(&request),
-            "Acacia.Editor.Scene.Selection.Clear" => {
+            "Acacia.Editor.World.Selection.Set" => self.set_selection_route(&request),
+            "Acacia.Editor.World.Selection.Clear" => {
                 command_response(self.service.clear_selection(), None)
             }
-            "Acacia.Editor.Scene.SceneHierarchy.GetRootNodes" => {
+            "Acacia.Editor.World.WorldNodes.GetRootNodes" => {
                 let snapshot = self.service.snapshot();
                 let roots = snapshot
                     .scene_nodes
                     .iter()
                     .filter(|node| node.parent_id.is_none())
                     .cloned()
-                    .map(|node| scene_node_value_with_children(&snapshot, node))
+                    .map(|node| world_node_value_with_children(&snapshot, node))
                     .collect::<Vec<_>>();
                 EditorHostResponse::success(Some(EditorHostValue::List(roots)))
             }
-            "Acacia.Editor.Scene.SceneHierarchy.GetChildren" => self.scene_children_route(&request),
-            "Acacia.Editor.Scene.SceneHierarchy.GetNode" => self.scene_node_route(&request),
-            "Acacia.Editor.Scene.SceneHierarchy.Rename" => self.rename_scene_node_route(&request),
-            "Acacia.Editor.Scene.SceneHierarchy.CreateEntity" => {
-                self.create_scene_node_route(&request)
+            "Acacia.Editor.World.WorldNodes.GetChildren" => self.world_children_route(&request),
+            "Acacia.Editor.World.WorldNodes.GetNode" => self.world_node_route(&request),
+            "Acacia.Editor.World.WorldNodes.Rename" => self.rename_world_node_route(&request),
+            "Acacia.Editor.World.WorldNodes.CreateNode" => self.create_world_node_route(&request),
+            "Acacia.Editor.World.WorldNodes.Duplicate" => {
+                self.world_node_command_route(&request, WorldNodeCommand::Duplicate)
             }
-            "Acacia.Editor.Scene.SceneHierarchy.Duplicate" => {
-                self.scene_node_command_route(&request, SceneNodeCommand::Duplicate)
+            "Acacia.Editor.World.WorldNodes.Delete" => {
+                self.world_node_command_route(&request, WorldNodeCommand::Delete)
             }
-            "Acacia.Editor.Scene.SceneHierarchy.Delete" => {
-                self.scene_node_command_route(&request, SceneNodeCommand::Delete)
-            }
-            "Acacia.Editor.Scene.SceneHierarchy.Reparent" => self.reparent_node_route(&request),
-            "Acacia.Editor.Scene.SceneHierarchy.Reorder" => self.reorder_node_route(&request),
-            "Acacia.Editor.Scene.SceneHierarchy.SetActive" => self.set_node_active_route(&request),
-            "Acacia.Editor.Scene.SceneHierarchy.GetTransform" => {
-                self.node_transform_route(&request)
-            }
-            "Acacia.Editor.Scene.SceneHierarchy.SetTransform" => {
+            "Acacia.Editor.World.WorldNodes.Reparent" => self.reparent_node_route(&request),
+            "Acacia.Editor.World.WorldNodes.Reorder" => self.reorder_node_route(&request),
+            "Acacia.Editor.World.WorldNodes.SetEnabled" => self.set_node_active_route(&request),
+            "Acacia.Editor.World.WorldNodes.GetTransform" => self.node_transform_route(&request),
+            "Acacia.Editor.World.WorldNodes.SetTransform" => {
                 self.set_node_transform_route(&request)
             }
-            "Acacia.Editor.Scene.SceneHierarchy.FindByName" => {
+            "Acacia.Editor.World.WorldNodes.FindByName" => {
                 let name = match string_arg(&request, "name") {
                     Ok(name) => name,
                     Err(response) => return response,
@@ -1209,9 +1230,6 @@ impl EditorHost {
                     .map(|node| node.id.into())
                     .unwrap_or(EditorHostValue::Null);
                 EditorHostResponse::success(Some(value))
-            }
-            "Acacia.Editor.Scene.SceneHierarchy.FindByTag" => {
-                self.find_scene_nodes_by_tag_route(&request)
             }
             "Acacia.Editor.Inspection.Inspector.Inspect" => self.inspector_inspect_route(&request),
             "Acacia.Editor.Inspection.Inspector.GetComponentSchemas" => {
@@ -1235,6 +1253,9 @@ impl EditorHost {
             "Acacia.Editor.Inspection.Inspector.DetachScript" => {
                 self.inspector_detach_script_route(&request)
             }
+            "Acacia.Editor.Inspection.Inspector.SetScriptEnabled" => {
+                self.inspector_set_script_enabled_route(&request)
+            }
             "Acacia.Editor.Inspection.Inspector.GetValue" => {
                 self.inspector_get_value_route(&request)
             }
@@ -1253,18 +1274,22 @@ impl EditorHost {
             "Acacia.Editor.Inspection.Inspector.RevertAll" => {
                 self.inspector_revert_all_route(&request)
             }
-            "Acacia.Editor.Scene.Prefab.Instantiate" => self.prefab_instantiate_route(&request),
-            "Acacia.Editor.Scene.Prefab.CreatePrefab" => self.prefab_create_route(&request),
+            "Acacia.Editor.World.NodeAssets.Instantiate" => {
+                self.node_asset_instantiate_route(&request)
+            }
+            "Acacia.Editor.World.NodeAssets.CreateNodeAsset" => {
+                self.node_asset_create_route(&request)
+            }
             "Acacia.Editor.Inspection.InspectorEditorRegistry.Register" => {
                 self.register_inspector_editor_route(&request)
             }
             "Acacia.Editor.Inspection.InspectorEditorRegistry.GetRegisteredEditors" => {
                 self.registered_inspector_editors_route()
             }
-            "Acacia.Editor.Scene.SceneInspector.SetComponentField" => {
+            "Acacia.Editor.World.WorldInspector.SetComponentField" => {
                 self.set_component_field_route(&request)
             }
-            "Acacia.Editor.Scene.SceneInspector.SetScriptField" => {
+            "Acacia.Editor.World.WorldInspector.SetScriptField" => {
                 self.set_script_field_route(&request)
             }
             "Acacia.Editor.Diagnostics.EditorConsole.GetEntries" => {
@@ -1478,10 +1503,7 @@ impl EditorHost {
         command_response(result, value)
     }
 
-    fn assets_create_primitive_route(
-        &mut self,
-        request: &EditorHostRequest,
-    ) -> EditorHostResponse {
+    fn assets_create_primitive_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
         let shape = match string_arg(request, "shape") {
             Ok(shape) => shape,
             Err(response) => return response,
@@ -1494,10 +1516,7 @@ impl EditorHost {
         command_response(result, asset_id.map(EditorHostValue::String))
     }
 
-    fn assets_create_material_route(
-        &mut self,
-        request: &EditorHostRequest,
-    ) -> EditorHostResponse {
+    fn assets_create_material_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
         let name = match string_arg(request, "name") {
             Ok(name) => name,
             Err(response) => return response,
@@ -1630,18 +1649,15 @@ impl EditorHost {
         let text = query
             .and_then(object_field)
             .and_then(|fields| object_string_field(fields, "text"))
-            .or_else(|| optional_string_arg(request, "text"))
             .unwrap_or_default()
             .to_lowercase();
         let folder = query
             .and_then(object_field)
             .and_then(|fields| object_string_field(fields, "folder"))
-            .or_else(|| optional_string_arg(request, "folder"))
             .map(|folder| normalize_folder_arg(&folder));
         let type_name = query
             .and_then(object_field)
-            .and_then(|fields| object_string_field(fields, "typeName"))
-            .or_else(|| optional_string_arg(request, "typeName"));
+            .and_then(|fields| object_string_field(fields, "typeName"));
         let assets = self
             .service
             .snapshot()
@@ -1683,16 +1699,22 @@ impl EditorHost {
             Ok(id) => id,
             Err(response) => return response,
         };
-        if asset_by_id(&self.service.snapshot(), &id).is_none() {
+        let snapshot = self.service.snapshot();
+        let Some(asset) = asset_by_id(&snapshot, &id) else {
             return EditorHostResponse::error(
                 EditorHostErrorKind::Asset,
                 format!("Asset '{id}' was not found."),
             );
-        }
+        };
+        let dimensions = match asset_preview_dimensions(&snapshot, &asset) {
+            Ok(dimensions) => dimensions,
+            Err(response) => return response,
+        };
+        let (width, height) = dimensions.unwrap_or((0, 0));
         EditorHostResponse::success(Some(object([
             ("asset", id.into()),
-            ("width", 0_u64.into()),
-            ("height", 0_u64.into()),
+            ("width", u64::from(width).into()),
+            ("height", u64::from(height).into()),
             ("texture", EditorHostValue::Null),
         ])))
     }
@@ -1963,31 +1985,26 @@ impl EditorHost {
         command_response(result, value)
     }
 
-    fn rename_scene_node_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
-        let entity = match string_arg(request, "entity") {
-            Ok(entity) => entity,
+    fn rename_world_node_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
+        let node_id = match string_arg(request, "node") {
+            Ok(node_id) => node_id,
             Err(response) => return response,
         };
         let name = match string_arg(request, "name") {
             Ok(name) => name,
             Err(response) => return response,
         };
-        self.service.select_node(&entity);
+        self.service.select_node(&node_id);
         command_response(self.service.rename_selected_node(&name), None)
     }
 
-    fn create_scene_node_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
+    fn create_world_node_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
         let options = request.arguments.get("options").and_then(object_field);
-        let name = options
-            .and_then(|fields| object_string_field(fields, "name"))
-            .or_else(|| optional_string_arg(request, "name"));
-        let parent = options
-            .and_then(|fields| object_string_field(fields, "parent"))
-            .or_else(|| optional_string_arg(request, "parent"));
+        let name = options.and_then(|fields| object_string_field(fields, "name"));
+        let parent = options.and_then(|fields| object_string_field(fields, "parent"));
         let transform_fields = options
             .and_then(|fields| fields.get("transform"))
-            .and_then(object_field)
-            .or_else(|| request.arguments.get("transform").and_then(object_field));
+            .and_then(object_field);
         let transform = if transform_fields.is_some() {
             let position = match vec3_arg(request, transform_fields, "position") {
                 Ok(value) => value,
@@ -2013,21 +2030,21 @@ impl EditorHost {
         command_response(result, node_id.map(EditorHostValue::String))
     }
 
-    fn scene_node_command_route(
+    fn world_node_command_route(
         &mut self,
         request: &EditorHostRequest,
-        command: SceneNodeCommand,
+        command: WorldNodeCommand,
     ) -> EditorHostResponse {
-        let entity = match string_arg(request, "entity") {
-            Ok(entity) => entity,
+        let node_id = match string_arg(request, "node") {
+            Ok(node_id) => node_id,
             Err(response) => return response,
         };
-        self.service.select_node(&entity);
+        self.service.select_node(&node_id);
         let result = match command {
-            SceneNodeCommand::Duplicate => self.service.duplicate_selected_node(),
-            SceneNodeCommand::Delete => self.service.delete_selected_node(),
+            WorldNodeCommand::Duplicate => self.service.duplicate_selected_node(),
+            WorldNodeCommand::Delete => self.service.delete_selected_node(),
         };
-        let value = (matches!(command, SceneNodeCommand::Duplicate)
+        let value = (matches!(command, WorldNodeCommand::Duplicate)
             && result.status != EditorCommandStatus::Failed)
             .then(|| self.service.snapshot().selected_node_id)
             .filter(|id| !id.is_empty())
@@ -2036,13 +2053,11 @@ impl EditorHost {
     }
 
     fn reparent_node_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
-        let child_id =
-            match string_arg(request, "childId").or_else(|_| string_arg(request, "entity")) {
-                Ok(child_id) => child_id,
-                Err(response) => return response,
-            };
-        let new_parent_id = optional_string_arg(request, "newParentId")
-            .or_else(|| optional_string_arg(request, "newParent"));
+        let child_id = match string_arg(request, "node") {
+            Ok(child_id) => child_id,
+            Err(response) => return response,
+        };
+        let new_parent_id = optional_string_arg(request, "newParent");
         command_response(
             self.service
                 .reparent_node(&child_id, new_parent_id.as_deref()),
@@ -2051,62 +2066,62 @@ impl EditorHost {
     }
 
     fn reorder_node_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
-        let entity = match string_arg(request, "entity") {
-            Ok(entity) => entity,
+        let node_id = match string_arg(request, "node") {
+            Ok(node_id) => node_id,
             Err(response) => return response,
         };
         let sibling_index = match i32_arg(request, "siblingIndex") {
             Ok(sibling_index) => sibling_index,
             Err(response) => return response,
         };
-        command_response(self.service.reorder_node(&entity, sibling_index), None)
+        command_response(self.service.reorder_node(&node_id, sibling_index), None)
     }
 
-    fn scene_children_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
-        let entity = match string_arg(request, "entity") {
-            Ok(entity) => entity,
+    fn world_children_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
+        let node_id = match string_arg(request, "node") {
+            Ok(node_id) => node_id,
             Err(response) => return response,
         };
         let snapshot = self.service.snapshot();
-        if !snapshot.scene_nodes.iter().any(|node| node.id == entity) {
+        if !snapshot.scene_nodes.iter().any(|node| node.id == node_id) {
             return EditorHostResponse::error(
                 EditorHostErrorKind::State,
-                format!("Node '{entity}' was not found."),
+                format!("Node '{node_id}' was not found."),
             );
         }
         let children = snapshot
             .scene_nodes
             .iter()
-            .filter(|node| node.parent_id.as_deref() == Some(entity.as_str()))
+            .filter(|node| node.parent_id.as_deref() == Some(node_id.as_str()))
             .cloned()
-            .map(|node| scene_node_value_with_children(&snapshot, node))
+            .map(|node| world_node_value_with_children(&snapshot, node))
             .collect();
         EditorHostResponse::success(Some(EditorHostValue::List(children)))
     }
 
-    fn scene_node_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
-        let entity = match string_arg(request, "entity") {
-            Ok(entity) => entity,
+    fn world_node_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
+        let node_id = match string_arg(request, "node") {
+            Ok(node_id) => node_id,
             Err(response) => return response,
         };
         let snapshot = self.service.snapshot();
         let Some(node) = snapshot
             .scene_nodes
             .iter()
-            .find(|node| node.id == entity)
+            .find(|node| node.id == node_id)
             .cloned()
         else {
             return EditorHostResponse::error(
                 EditorHostErrorKind::State,
-                format!("Node '{entity}' was not found."),
+                format!("Node '{node_id}' was not found."),
             );
         };
-        EditorHostResponse::success(Some(scene_node_value_with_children(&snapshot, node)))
+        EditorHostResponse::success(Some(world_node_value_with_children(&snapshot, node)))
     }
 
     fn node_transform_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
-        let entity = match string_arg(request, "entity") {
-            Ok(entity) => entity,
+        let node_id = match string_arg(request, "node") {
+            Ok(node_id) => node_id,
             Err(response) => return response,
         };
         let Some(node) = self
@@ -2114,11 +2129,11 @@ impl EditorHost {
             .snapshot()
             .scene_nodes
             .into_iter()
-            .find(|node| node.id == entity)
+            .find(|node| node.id == node_id)
         else {
             return EditorHostResponse::error(
                 EditorHostErrorKind::State,
-                format!("Node '{entity}' was not found."),
+                format!("Node '{node_id}' was not found."),
             );
         };
         EditorHostResponse::success(Some(transform_value(
@@ -2129,94 +2144,185 @@ impl EditorHost {
     }
 
     fn set_node_transform_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
-        let entity = match string_arg(request, "entity") {
-            Ok(entity) => entity,
+        let node_id = match string_arg(request, "node") {
+            Ok(node_id) => node_id,
             Err(response) => return response,
         };
-        let transform = request.arguments.get("transform").and_then(object_field);
-        let position = match vec3_arg(request, transform, "position") {
+        let Some(transform) = request.arguments.get("transform").and_then(object_field) else {
+            return EditorHostResponse::error(
+                EditorHostErrorKind::InvalidArguments,
+                format!(
+                    "Route '{}' requires object argument 'transform'.",
+                    request.api
+                ),
+            );
+        };
+        let position = match vec3_arg(request, Some(transform), "position") {
             Ok(value) => value,
             Err(response) => return response,
         };
-        let rotation = match quat_arg(request, transform, "rotation") {
+        let rotation = match quat_arg(request, Some(transform), "rotation") {
             Ok(value) => value,
             Err(response) => return response,
         };
-        let scale = match vec3_arg(request, transform, "scale") {
+        let scale = match vec3_arg(request, Some(transform), "scale") {
             Ok(value) => value,
             Err(response) => return response,
         };
         command_response(
             self.service
-                .set_node_transform(&entity, position, rotation, scale),
+                .set_node_transform(&node_id, position, rotation, scale),
             None,
         )
     }
 
     fn set_node_active_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
-        let entity = match string_arg(request, "entity") {
-            Ok(entity) => entity,
+        let node_id = match string_arg(request, "node") {
+            Ok(node_id) => node_id,
             Err(response) => return response,
         };
-        let active = match bool_arg(request, "active") {
-            Ok(active) => active,
+        let enabled = match bool_arg(request, "enabled") {
+            Ok(enabled) => enabled,
             Err(response) => return response,
         };
-        command_response(self.service.set_node_active(&entity, active), None)
+        command_response(self.service.set_node_active(&node_id, enabled), None)
     }
 
-    fn find_scene_nodes_by_tag_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
-        let tag = match string_arg(request, "tag") {
-            Ok(tag) => tag,
+    fn world_new_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
+        let path = optional_string_arg(request, "path");
+        let result = self.service.new_scene(path);
+        let value = if result.status != EditorCommandStatus::Failed && request.expects_result {
+            self.current_world_document_value()
+        } else {
+            None
+        };
+        command_response(result, value)
+    }
+
+    fn world_open_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
+        let path = match string_arg(request, "path") {
+            Ok(path) => path,
             Err(response) => return response,
         };
-        let values = self
+        let result = self.service.open_scene(&path);
+        let value = if result.status != EditorCommandStatus::Failed && request.expects_result {
+            self.current_world_document_value()
+        } else {
+            None
+        };
+        command_response(result, value)
+    }
+
+    fn world_save_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
+        if let Err(response) = self.validate_world_document_id_arg(request) {
+            return response;
+        }
+        command_response(self.service.save_world(), None)
+    }
+
+    fn world_save_as_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
+        if let Err(response) = self.validate_world_document_id_arg(request) {
+            return response;
+        }
+        let path = match string_arg(request, "path") {
+            Ok(path) => path,
+            Err(response) => return response,
+        };
+        command_response(self.service.save_world_as(&path), None)
+    }
+
+    fn world_close_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
+        if let Err(response) = self.validate_world_document_id_arg(request) {
+            return response;
+        }
+        command_response(self.service.close_world_document(), None)
+    }
+
+    fn world_document_path_route(&self, request: &EditorHostRequest) -> EditorHostResponse {
+        if let Err(response) = self.validate_world_document_id_arg(request) {
+            return response;
+        }
+        let Some(path) = self.service.world_document_path() else {
+            return no_world_document_response();
+        };
+        EditorHostResponse::success(Some(path.to_string().into()))
+    }
+
+    fn world_document_name_route(&self, request: &EditorHostRequest) -> EditorHostResponse {
+        if let Err(response) = self.validate_world_document_id_arg(request) {
+            return response;
+        }
+        let Some(name) = self.service.world_document_name() else {
+            return no_world_document_response();
+        };
+        EditorHostResponse::success(Some(name.to_string().into()))
+    }
+
+    fn world_document_is_dirty_route(&self, request: &EditorHostRequest) -> EditorHostResponse {
+        if let Err(response) = self.validate_world_document_id_arg(request) {
+            return response;
+        }
+        EditorHostResponse::success(Some(self.service.snapshot().is_world_dirty.into()))
+    }
+
+    fn world_document_roots_route(&self, request: &EditorHostRequest) -> EditorHostResponse {
+        if let Err(response) = self.validate_world_document_id_arg(request) {
+            return response;
+        }
+        let roots = self
             .service
             .snapshot()
             .scene_nodes
             .into_iter()
-            .filter(|node| node.tag.as_deref() == Some(tag.as_str()))
+            .filter(|node| node.parent_id.is_none())
             .map(|node| EditorHostValue::String(node.id))
             .collect();
-        EditorHostResponse::success(Some(EditorHostValue::List(values)))
+        EditorHostResponse::success(Some(EditorHostValue::List(roots)))
     }
 
-    fn scene_new_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
-        let path = optional_string_arg(request, "path");
-        command_response(self.service.new_scene(path), None)
+    fn current_world_document_value(&self) -> Option<EditorHostValue> {
+        let id = self.service.world_document_id()?.to_string();
+        let path = self.service.world_document_path()?.to_string();
+        let name = self.service.world_document_name()?.to_string();
+        Some(object([
+            ("id", id.into()),
+            ("path", path.into()),
+            ("name", name.into()),
+        ]))
     }
 
-    fn scene_open_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
-        let path = match string_arg(request, "path") {
-            Ok(path) => path,
-            Err(response) => return response,
+    fn validate_world_document_id_arg(
+        &self,
+        request: &EditorHostRequest,
+    ) -> Result<(), EditorHostResponse> {
+        let id = string_arg(request, "id")?;
+        let Some(current_id) = self.service.world_document_id() else {
+            return Err(no_world_document_response());
         };
-        command_response(self.service.open_scene(&path), None)
-    }
-
-    fn scene_save_as_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
-        let path = match string_arg(request, "path") {
-            Ok(path) => path,
-            Err(response) => return response,
-        };
-        command_response(self.service.save_scene_as(&path), None)
+        if id == current_id {
+            Ok(())
+        } else {
+            Err(EditorHostResponse::error(
+                EditorHostErrorKind::State,
+                format!("World document '{id}' is not the active world document '{current_id}'."),
+            ))
+        }
     }
 
     fn set_selection_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
-        // Accept either an `entities` list (multi-select) or a single `entity`.
-        let entities: Vec<String> = match request.arguments.get("entities") {
+        let nodes: Vec<String> = match request.arguments.get("nodes") {
             Some(EditorHostValue::List(values)) => values
                 .iter()
                 .filter_map(EditorHostValue::as_str)
                 .map(str::to_string)
                 .filter(|id| !id.is_empty())
                 .collect(),
-            _ => optional_string_arg(request, "entity")
+            _ => optional_string_arg(request, "node")
                 .filter(|id| !id.is_empty())
                 .into_iter()
                 .collect(),
         };
-        match entities.as_slice() {
+        match nodes.as_slice() {
             [] => EditorHostResponse::success(None),
             [one] => command_response(self.service.select_node(one), None),
             many => command_response(self.service.select_nodes(many), None),
@@ -2295,7 +2401,7 @@ impl EditorHost {
     }
 
     fn inspector_inspect_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
-        let targets = match entity_targets_arg(request) {
+        let targets = match node_targets_arg(request) {
             Ok(targets) => targets,
             Err(response) => return response,
         };
@@ -2315,7 +2421,7 @@ impl EditorHost {
             .unwrap_or_else(|| {
                 object([
                     (
-                        "targets",
+                        "nodes",
                         EditorHostValue::List(
                             targets
                                 .iter()
@@ -2343,9 +2449,7 @@ impl EditorHost {
             // reached the inspector path.
             fields.insert(
                 "customEditors".to_string(),
-                EditorHostValue::List(
-                    self.inspector_editor_registry.values().cloned().collect(),
-                ),
+                EditorHostValue::List(self.inspector_editor_registry.values().cloned().collect()),
             );
         }
         EditorHostResponse::success(Some(context))
@@ -2355,7 +2459,7 @@ impl EditorHost {
         &mut self,
         request: &EditorHostRequest,
     ) -> EditorHostResponse {
-        let entity = match string_arg(request, "entity") {
+        let entity = match string_arg(request, "node") {
             Ok(entity) => entity,
             Err(response) => return response,
         };
@@ -2383,7 +2487,7 @@ impl EditorHost {
         &mut self,
         request: &EditorHostRequest,
     ) -> EditorHostResponse {
-        let entity = match string_arg(request, "entity") {
+        let entity = match string_arg(request, "node") {
             Ok(entity) => entity,
             Err(response) => return response,
         };
@@ -2417,7 +2521,7 @@ impl EditorHost {
         &mut self,
         request: &EditorHostRequest,
     ) -> EditorHostResponse {
-        let entity = match string_arg(request, "entity") {
+        let entity = match string_arg(request, "node") {
             Ok(entity) => entity,
             Err(response) => return response,
         };
@@ -2435,7 +2539,7 @@ impl EditorHost {
         &mut self,
         request: &EditorHostRequest,
     ) -> EditorHostResponse {
-        let entity = match string_arg(request, "entity") {
+        let entity = match string_arg(request, "node") {
             Ok(entity) => entity,
             Err(response) => return response,
         };
@@ -2453,7 +2557,7 @@ impl EditorHost {
         &mut self,
         request: &EditorHostRequest,
     ) -> EditorHostResponse {
-        let entity = match string_arg(request, "entity") {
+        let entity = match string_arg(request, "node") {
             Ok(entity) => entity,
             Err(response) => return response,
         };
@@ -2473,11 +2577,8 @@ impl EditorHost {
         EditorHostResponse::success(Some(EditorHostValue::List(scripts)))
     }
 
-    fn inspector_attach_script_route(
-        &mut self,
-        request: &EditorHostRequest,
-    ) -> EditorHostResponse {
-        let entity = match string_arg(request, "entity") {
+    fn inspector_attach_script_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
+        let entity = match string_arg(request, "node") {
             Ok(entity) => entity,
             Err(response) => return response,
         };
@@ -2488,11 +2589,8 @@ impl EditorHost {
         command_response(self.service.attach_script_to_node(&entity, &script), None)
     }
 
-    fn inspector_detach_script_route(
-        &mut self,
-        request: &EditorHostRequest,
-    ) -> EditorHostResponse {
-        let entity = match string_arg(request, "entity") {
+    fn inspector_detach_script_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
+        let entity = match string_arg(request, "node") {
             Ok(entity) => entity,
             Err(response) => return response,
         };
@@ -2501,6 +2599,29 @@ impl EditorHost {
             Err(response) => return response,
         };
         command_response(self.service.detach_script_from_node(&entity, &script), None)
+    }
+
+    fn inspector_set_script_enabled_route(
+        &mut self,
+        request: &EditorHostRequest,
+    ) -> EditorHostResponse {
+        let entity = match string_arg(request, "node") {
+            Ok(entity) => entity,
+            Err(response) => return response,
+        };
+        let script = match script_name_arg(request) {
+            Ok(script) => script,
+            Err(response) => return response,
+        };
+        let enabled = match bool_arg(request, "enabled") {
+            Ok(enabled) => enabled,
+            Err(response) => return response,
+        };
+        command_response(
+            self.service
+                .set_script_enabled_on_node(&entity, &script, enabled),
+            None,
+        )
     }
 
     fn build_player_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
@@ -2526,7 +2647,7 @@ impl EditorHost {
     }
 
     fn inspector_get_value_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
-        let entity = match string_arg(request, "entity") {
+        let entity = match string_arg(request, "node") {
             Ok(entity) => entity,
             Err(response) => return response,
         };
@@ -2581,7 +2702,7 @@ impl EditorHost {
     }
 
     fn inspector_array_edit_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
-        let entity = match string_arg(request, "entity") {
+        let entity = match string_arg(request, "node") {
             Ok(entity) => entity,
             Err(response) => return response,
         };
@@ -2613,7 +2734,11 @@ impl EditorHost {
                 (Some(from), Some(to)) => crate::state::ComponentArrayOp::Move { from, to },
                 _ => return invalid("ArrayEdit 'move' requires numeric 'from' and 'to'."),
             },
-            other => return invalid(&format!("ArrayEdit 'op' must be insert/remove/move, got '{other}'.")),
+            other => {
+                return invalid(&format!(
+                    "ArrayEdit 'op' must be insert/remove/move, got '{other}'."
+                ))
+            }
         };
         // Edits target the selected node; select the entity first (as SetValue does).
         self.service.select_node(&entity);
@@ -2625,7 +2750,7 @@ impl EditorHost {
     }
 
     fn inspector_set_value_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
-        let entity = match string_arg(request, "entity") {
+        let entity = match string_arg(request, "node") {
             Ok(entity) => entity,
             Err(response) => return response,
         };
@@ -2706,7 +2831,7 @@ impl EditorHost {
         &mut self,
         request: &EditorHostRequest,
     ) -> EditorHostResponse {
-        let entity = match string_arg(request, "entity") {
+        let entity = match string_arg(request, "node") {
             Ok(entity) => entity,
             Err(response) => return response,
         };
@@ -2724,7 +2849,7 @@ impl EditorHost {
         &mut self,
         request: &EditorHostRequest,
     ) -> EditorHostResponse {
-        let entity = match string_arg(request, "entity") {
+        let entity = match string_arg(request, "node") {
             Ok(entity) => entity,
             Err(response) => return response,
         };
@@ -2744,35 +2869,38 @@ impl EditorHost {
     }
 
     fn inspector_revert_all_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
-        let entity = match string_arg(request, "entity") {
+        let entity = match string_arg(request, "node") {
             Ok(entity) => entity,
             Err(response) => return response,
         };
         command_response(self.service.revert_all_instance_overrides(&entity), None)
     }
 
-    fn prefab_instantiate_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
-        let prefab_path = match string_arg(request, "prefabPath") {
+    fn node_asset_instantiate_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
+        let node_asset_path = match string_arg(request, "nodeAssetPath") {
             Ok(path) => path,
             Err(response) => return response,
         };
         let parent = optional_string_arg(request, "parent");
-        match self.service.instantiate_prefab(&prefab_path, parent) {
+        match self
+            .service
+            .instantiate_node_asset(&node_asset_path, parent)
+        {
             Ok(id) => EditorHostResponse::success(Some(EditorHostValue::String(id))),
             Err(result) => command_response(result, None),
         }
     }
 
-    fn prefab_create_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
-        let entity = match string_arg(request, "entity") {
-            Ok(entity) => entity,
+    fn node_asset_create_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
+        let node_id = match string_arg(request, "node") {
+            Ok(node_id) => node_id,
             Err(response) => return response,
         };
         let name = match string_arg(request, "name") {
             Ok(name) => name,
             Err(response) => return response,
         };
-        let (result, path) = self.service.create_prefab(&entity, &name);
+        let (result, path) = self.service.create_node_asset(&node_id, &name);
         command_response(result, path.map(EditorHostValue::String))
     }
 
@@ -2828,7 +2956,7 @@ impl EditorHost {
     }
 
     fn set_component_field_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
-        let entity = match string_arg(request, "entity") {
+        let entity = match string_arg(request, "node") {
             Ok(entity) => entity,
             Err(response) => return response,
         };
@@ -2853,7 +2981,7 @@ impl EditorHost {
     }
 
     fn set_script_field_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
-        let entity = match string_arg(request, "entity") {
+        let entity = match string_arg(request, "node") {
             Ok(entity) => entity,
             Err(response) => return response,
         };
@@ -2976,21 +3104,21 @@ pub unsafe extern "C" fn acacia_editor_host_free_buffer(buffer: AcaciaEditorHost
 }
 
 #[derive(Clone, Copy)]
-enum SceneNodeCommand {
+enum WorldNodeCommand {
     Duplicate,
     Delete,
 }
 
-fn entity_targets_arg(request: &EditorHostRequest) -> Result<Vec<String>, EditorHostResponse> {
-    if let Some(entity) = optional_string_arg(request, "entity") {
-        return Ok(vec![entity]);
+fn node_targets_arg(request: &EditorHostRequest) -> Result<Vec<String>, EditorHostResponse> {
+    if let Some(node) = optional_string_arg(request, "node") {
+        return Ok(vec![node]);
     }
 
-    let Some(value) = request.arguments.get("entities") else {
+    let Some(value) = request.arguments.get("nodes") else {
         return Err(EditorHostResponse::error(
             EditorHostErrorKind::InvalidArguments,
             format!(
-                "Route '{}' requires string argument 'entity' or list argument 'entities'.",
+                "Route '{}' requires string argument 'node' or list argument 'nodes'.",
                 request.api
             ),
         ));
@@ -2998,7 +3126,7 @@ fn entity_targets_arg(request: &EditorHostRequest) -> Result<Vec<String>, Editor
     let EditorHostValue::List(values) = value else {
         return Err(EditorHostResponse::error(
             EditorHostErrorKind::InvalidArguments,
-            format!("Route '{}' requires 'entities' to be a list.", request.api),
+            format!("Route '{}' requires 'nodes' to be a list.", request.api),
         ));
     };
 
@@ -3009,7 +3137,7 @@ fn entity_targets_arg(request: &EditorHostRequest) -> Result<Vec<String>, Editor
                 EditorHostResponse::error(
                     EditorHostErrorKind::InvalidArguments,
                     format!(
-                        "Route '{}' requires every 'entities' item to be a string.",
+                        "Route '{}' requires every 'nodes' item to be a string.",
                         request.api
                     ),
                 )
@@ -3019,11 +3147,7 @@ fn entity_targets_arg(request: &EditorHostRequest) -> Result<Vec<String>, Editor
 }
 
 fn component_type_arg(request: &EditorHostRequest) -> Result<String, EditorHostResponse> {
-    let Some(value) = request
-        .arguments
-        .get("componentType")
-        .or_else(|| request.arguments.get("component"))
-    else {
+    let Some(value) = request.arguments.get("componentType") else {
         return Err(EditorHostResponse::error(
             EditorHostErrorKind::InvalidArguments,
             format!(
@@ -3171,7 +3295,7 @@ fn inspector_context_value(
     );
     let Some(first_target) = targets.first() else {
         return object([
-            ("targets", target_values),
+            ("nodes", target_values),
             ("components", EditorHostValue::List(Vec::new())),
         ]);
     };
@@ -3181,7 +3305,7 @@ fn inspector_context_value(
         .find(|node| node.id == *first_target)
     else {
         return object([
-            ("targets", target_values),
+            ("nodes", target_values),
             ("components", EditorHostValue::List(Vec::new())),
         ]);
     };
@@ -3191,7 +3315,7 @@ fn inspector_context_value(
         .map(|descriptor| inspector_component_state_value(snapshot, manifest, targets, descriptor))
         .collect();
     object([
-        ("targets", target_values),
+        ("nodes", target_values),
         ("components", EditorHostValue::List(component_states)),
     ])
 }
@@ -3230,7 +3354,7 @@ fn inspector_component_state_value(
             });
             let has_multiple_values = values.iter().any(|value| value != &first);
             // A property is overridden if any target's effective value differs
-            // from its prefab baseline (only set for prefab-instance members).
+            // from its node_asset baseline (only set for node_asset-instance members).
             let is_overridden = targets.iter().any(|target| {
                 let Some(baseline_components) = snapshot.instance_baselines.get(target) else {
                     return false;
@@ -3353,7 +3477,7 @@ fn inspector_field_kind(ty: &FieldType) -> &'static str {
         FieldType::Color => "Color",
         FieldType::Enum { .. } => "Enum",
         FieldType::AssetRef { .. } => "Asset",
-        FieldType::EntityRef => "Entity",
+        FieldType::EntityRef => "Node",
         FieldType::Table { .. } => "Object",
         FieldType::Array { .. } => "Array",
         FieldType::Bytes | FieldType::Custom { .. } => "Object",
@@ -3380,7 +3504,7 @@ fn inspector_type_name(ty: &FieldType) -> String {
             .as_ref()
             .map(|asset_type| asset_type.key.as_str().to_string())
             .unwrap_or_else(|| "Asset".to_string()),
-        FieldType::EntityRef => "EntityRef".to_string(),
+        FieldType::EntityRef => "NodeRef".to_string(),
         FieldType::Table { .. } => "Table".to_string(),
         FieldType::Array { element } => format!("Array<{}>", inspector_type_name(element)),
         FieldType::Bytes => "bytes".to_string(),
@@ -3490,8 +3614,8 @@ fn property_value_from_toml(ty: &FieldType, value: &toml::Value) -> EditorHostVa
             EditorHostValue::Object(fields)
         }
         FieldType::EntityRef => property_scalar_value(
-            "Entity",
-            "entityValue",
+            "Node",
+            "nodeValue",
             value.as_str().unwrap_or_default().to_string().into(),
         ),
         FieldType::Table { .. }
@@ -3558,8 +3682,8 @@ fn property_value_from_json(ty: &FieldType, value: &serde_json::Value) -> Editor
             EditorHostValue::Object(fields)
         }
         FieldType::EntityRef => property_scalar_value(
-            "Entity",
-            "entityValue",
+            "Node",
+            "nodeValue",
             value.as_str().unwrap_or_default().to_string().into(),
         ),
         FieldType::Table { .. }
@@ -3610,9 +3734,7 @@ fn property_default_value(ty: &FieldType) -> EditorHostValue {
             );
             EditorHostValue::Object(fields)
         }
-        FieldType::EntityRef => {
-            property_scalar_value("Entity", "entityValue", String::new().into())
-        }
+        FieldType::EntityRef => property_scalar_value("Node", "nodeValue", String::new().into()),
         FieldType::Table { .. }
         | FieldType::Array { .. }
         | FieldType::Bytes
@@ -3709,8 +3831,8 @@ fn property_value_to_edit_string(value: &EditorHostValue) -> Result<String, Stri
                 "Vector4" => vector_edit_string(fields, "vector4Value", 4),
                 "Quaternion" => vector_edit_string(fields, "quaternionValue", 4),
                 "Color" => vector_edit_string(fields, "colorValue", 4),
-                "Entity" => object_string_field(fields, "entityValue")
-                    .ok_or_else(|| "Entity property value requires 'entityValue'.".to_string()),
+                "Node" => object_string_field(fields, "nodeValue")
+                    .ok_or_else(|| "Node property value requires 'nodeValue'.".to_string()),
                 "Asset" => object_string_field(fields, "assetValue")
                     .ok_or_else(|| "Asset property value requires 'assetValue'.".to_string()),
                 _ => Err(format!("Unsupported property value kind '{kind}'.")),
@@ -3757,6 +3879,10 @@ fn string_arg(request: &EditorHostRequest, name: &str) -> Result<String, EditorH
                 format!("Route '{}' requires string argument '{name}'.", request.api),
             )
         })
+}
+
+fn no_world_document_response() -> EditorHostResponse {
+    EditorHostResponse::error(EditorHostErrorKind::State, "No world document is loaded.")
 }
 
 fn optional_string_arg(request: &EditorHostRequest, name: &str) -> Option<String> {
@@ -3912,20 +4038,13 @@ fn optional_color_arg(
     Ok(Some(color))
 }
 
-/// Script-attach routes accept either `script` or `scriptType` for the
-/// script's class name, mirroring the component routes' flexible naming.
 fn script_name_arg(request: &EditorHostRequest) -> Result<String, EditorHostResponse> {
-    optional_string_arg(request, "script")
-        .or_else(|| optional_string_arg(request, "scriptType"))
-        .ok_or_else(|| {
-            EditorHostResponse::error(
-                EditorHostErrorKind::InvalidArguments,
-                format!(
-                    "Route '{}' requires string argument 'script'.",
-                    request.api
-                ),
-            )
-        })
+    optional_string_arg(request, "script").ok_or_else(|| {
+        EditorHostResponse::error(
+            EditorHostErrorKind::InvalidArguments,
+            format!("Route '{}' requires string argument 'script'.", request.api),
+        )
+    })
 }
 
 fn list_string_arg(
@@ -4113,15 +4232,16 @@ fn fixed_f32_arg(
     object: Option<&BTreeMap<String, EditorHostValue>>,
     name: &str,
 ) -> Result<Vec<f32>, EditorHostResponse> {
-    let value = object
-        .and_then(|fields| fields.get(name))
-        .or_else(|| request.arguments.get(name))
-        .ok_or_else(|| {
-            EditorHostResponse::error(
-                EditorHostErrorKind::InvalidArguments,
-                format!("Route '{}' requires argument '{name}'.", request.api),
-            )
-        })?;
+    let value = match object {
+        Some(fields) => fields.get(name),
+        None => request.arguments.get(name),
+    }
+    .ok_or_else(|| {
+        EditorHostResponse::error(
+            EditorHostErrorKind::InvalidArguments,
+            format!("Route '{}' requires argument '{name}'.", request.api),
+        )
+    })?;
     match value {
         EditorHostValue::List(values) => values
             .iter()
@@ -4290,13 +4410,13 @@ fn snapshot_value(snapshot: &EditorPanelSnapshot) -> EditorHostValue {
         ("projectName", snapshot.project_name.clone().into()),
         ("projectPath", snapshot.project_path.clone().into()),
         (
-            "sceneNodes",
+            "worldNodes",
             EditorHostValue::List(
                 snapshot
                     .scene_nodes
                     .clone()
                     .into_iter()
-                    .map(scene_node_value)
+                    .map(world_node_value)
                     .collect(),
             ),
         ),
@@ -4351,9 +4471,23 @@ fn snapshot_value(snapshot: &EditorPanelSnapshot) -> EditorHostValue {
             snapshot.selected_node_scale.clone().into(),
         ),
         ("selectedAssetId", snapshot.selected_asset_id.clone().into()),
+        (
+            "inspectorTargetId",
+            snapshot.inspector_target_id.clone().into(),
+        ),
+        (
+            "inspectorTargetType",
+            snapshot.inspector_target_type.clone().into(),
+        ),
+        (
+            "inspectorSelectionCount",
+            (snapshot.inspector_selection_count as u64).into(),
+        ),
+        ("inspectorLocked", snapshot.inspector_locked.into()),
+        ("inspectorDebug", snapshot.inspector_debug.into()),
         ("activeTool", snapshot.active_tool.id().into()),
         ("viewportStatus", snapshot.viewport_status.clone().into()),
-        ("isSceneDirty", snapshot.is_scene_dirty.into()),
+        ("isWorldDirty", snapshot.is_world_dirty.into()),
         (
             "isAssetRegistryDirty",
             snapshot.is_asset_registry_dirty.into(),
@@ -4364,7 +4498,7 @@ fn snapshot_value(snapshot: &EditorPanelSnapshot) -> EditorHostValue {
         ),
         ("areScriptsDirty", snapshot.are_scripts_dirty.into()),
         ("isProjectDirty", snapshot.is_project_dirty.into()),
-        ("canSaveScene", snapshot.can_save_scene.into()),
+        ("canSaveWorld", snapshot.can_save_world.into()),
         ("canUndo", snapshot.can_undo.into()),
         ("canRedo", snapshot.can_redo.into()),
         ("undoLabel", snapshot.undo_label.clone().into()),
@@ -4421,9 +4555,9 @@ fn toml_to_host_value(value: &toml::Value) -> EditorHostValue {
     }
 }
 
-fn scene_node_value(node: SceneNode) -> EditorHostValue {
+fn world_node_value(node: SceneNode) -> EditorHostValue {
     object([
-        ("entity", node.id.into()),
+        ("node", node.id.into()),
         ("name", node.name.into()),
         (
             "parent",
@@ -4437,7 +4571,7 @@ fn scene_node_value(node: SceneNode) -> EditorHostValue {
     ])
 }
 
-fn scene_node_value_with_children(
+fn world_node_value_with_children(
     snapshot: &EditorPanelSnapshot,
     node: SceneNode,
 ) -> EditorHostValue {
@@ -4448,7 +4582,7 @@ fn scene_node_value_with_children(
         .map(|child| EditorHostValue::String(child.id.clone()))
         .collect();
     object([
-        ("entity", node.id.into()),
+        ("node", node.id.into()),
         ("name", node.name.into()),
         (
             "parent",
@@ -4564,11 +4698,7 @@ fn console_level_rank(level: &str) -> Option<u8> {
 }
 
 fn importer_descriptor_value(descriptor: acacia_import::ImporterDescriptor) -> EditorHostValue {
-    let display_name = if descriptor.is_fallback {
-        format!("{} (fallback)", descriptor.id)
-    } else {
-        descriptor.id.clone()
-    };
+    let display_name = descriptor.id.clone();
     object([
         ("id", descriptor.id.into()),
         ("displayName", display_name.into()),
@@ -4679,6 +4809,49 @@ fn asset_by_id(snapshot: &EditorPanelSnapshot, id: &str) -> Option<AssetEntry> {
     snapshot.assets.iter().find(|asset| asset.id == id).cloned()
 }
 
+fn asset_preview_dimensions(
+    snapshot: &EditorPanelSnapshot,
+    asset: &AssetEntry,
+) -> Result<Option<(u32, u32)>, EditorHostResponse> {
+    if !is_preview_image_path(&asset.path) {
+        return Ok(None);
+    }
+    if snapshot.project_path.is_empty() {
+        return Err(EditorHostResponse::error(
+            EditorHostErrorKind::Project,
+            "No project is open.",
+        ));
+    }
+    let path = asset_source_file(snapshot, &asset.path);
+    image::image_dimensions(&path).map(Some).map_err(|err| {
+        EditorHostResponse::error(
+            EditorHostErrorKind::Asset,
+            format!(
+                "Preview image '{}' could not be read at '{}': {err}",
+                asset.path,
+                path.display()
+            ),
+        )
+    })
+}
+
+fn is_preview_image_path(path: &str) -> bool {
+    let path = path.split('#').next().unwrap_or(path);
+    matches!(
+        path.rsplit('.')
+            .next()
+            .map(str::to_ascii_lowercase)
+            .as_deref(),
+        Some("png" | "jpg" | "jpeg" | "tga" | "bmp" | "hdr" | "exr")
+    )
+}
+
+fn asset_source_file(snapshot: &EditorPanelSnapshot, asset_path: &str) -> PathBuf {
+    PathBuf::from(&snapshot.project_path)
+        .join("assets")
+        .join(asset_path.split('#').next().unwrap_or(asset_path))
+}
+
 fn read_editor_import_manifest(
     snapshot: &EditorPanelSnapshot,
 ) -> Result<ImportManifest, Box<dyn std::error::Error>> {
@@ -4743,7 +4916,7 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
             "Return one compact editor state snapshot for agent synchronization.",
             Vec::new(),
             "object HeadlessSnapshot",
-            vec!["Use this after mutating commands to re-sync project, scene, asset, selection, console, dirty, and undo state."],
+            vec!["Use this after mutating commands to re-sync project, world, asset, selection, console, dirty, and undo state."],
         ),
         "Acacia.Editor.Headless.DescribeRoute" => route_descriptor(
             route,
@@ -4783,7 +4956,7 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
             "Enter play mode for the editor session.",
             Vec::new(),
             "command result",
-            vec!["With a runtime backend installed this loads the current scene into a live headless world and runs entry lifecycle; otherwise it only records the play-mode state transition."],
+            vec!["With a runtime backend installed this loads the current world document into a live headless world and runs entry lifecycle; otherwise it only records the play-mode state transition."],
         ),
         "Acacia.Editor.EditorApplication.PausePlayMode" => route_descriptor(
             route,
@@ -4831,7 +5004,7 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
                     "script",
                     "string",
                     true,
-                    "Script class name as it appears in the scene 'scripts' table (e.g. \"ChessGame\").",
+                    "Script class name as it appears in the node scripts table (e.g. \"ChessGame\").",
                 ),
                 route_arg(
                     "field",
@@ -4882,7 +5055,7 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
         "Acacia.Editor.EditorApplication.RenderFrame" => route_descriptor(
             route,
             "command",
-            "Render the current scene to an image file offscreen (a headless screenshot) so an agent can see what it is building without a window. Requires a runtime backend with a GPU adapter; the scene's camera drives the view and clear color.",
+            "Render the current world document to an image file offscreen (a headless screenshot) so an agent can see what it is building without a window. Requires a runtime backend with a GPU adapter; the active camera drives the view and clear color.",
             vec![
                 route_arg(
                     "path",
@@ -4993,54 +5166,147 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
             "string: the generated WGSL fragment shader",
             vec!["Errors on an unknown node kind, a missing referenced node, a cycle, or no output node."],
         ),
-        "Acacia.Editor.EditorApplication.SaveCurrentScene"
-        | "Acacia.Editor.EditorApplication.SaveAll"
-        | "Acacia.Editor.Scene.SceneDocument.Save" => route_descriptor(
+        "Acacia.Editor.EditorApplication.SaveCurrentWorld"
+        | "Acacia.Editor.EditorApplication.SaveAll" => route_descriptor(
             route,
             "command",
-            "Save the current project scene document.",
+            "Save the current world document.",
             Vec::new(),
             "command result",
             Vec::new(),
         ),
-        "Acacia.Editor.Scene.SceneDocument.New" => route_descriptor(
+        "Acacia.Editor.World.WorldDocument.Current" => route_descriptor(
             route,
-            "command",
-            "Create a new empty scene (a single Root node) as the active document. Held in memory until saved.",
+            "query",
+            "Return the active world document, or null when no world document is loaded.",
+            Vec::new(),
+            "object WorldDocument { id, path, name } | null",
+            Vec::new(),
+        ),
+        "Acacia.Editor.World.WorldDocument.New" => route_descriptor(
+            route,
+            "command+value",
+            "Create a new empty world document as the active document. Held in memory until saved.",
             vec![route_arg(
                 "path",
                 "string",
                 false,
-                "Project-relative path for the new scene (defaults to assets/scenes/untitled.acacia).",
+                "Project-relative path for the new world document.",
             )],
-            "command result",
+            "object WorldDocument { id, path, name }",
             Vec::new(),
         ),
-        "Acacia.Editor.Scene.SceneDocument.Open" => route_descriptor(
+        "Acacia.Editor.World.WorldDocument.Open" => route_descriptor(
             route,
-            "command",
-            "Open (switch to) a project-relative scene file as the active document.",
+            "command+value",
+            "Open a project-relative world document as the active document.",
             vec![route_arg(
                 "path",
                 "string",
                 true,
-                "Project-relative path to the .acacia scene file to load.",
+                "Project-relative path to the .acacia world file to load.",
             )],
-            "command result",
+            "object WorldDocument { id, path, name }",
             vec!["Errors if no project is open, or the path escapes the project or does not exist."],
         ),
-        "Acacia.Editor.Scene.SceneDocument.SaveAs" => route_descriptor(
+        "Acacia.Editor.World.WorldDocument.Save" => route_descriptor(
             route,
             "command",
-            "Repoint the active scene document at a new project-relative path and save it there.",
+            "Save the addressed active world document.",
             vec![route_arg(
-                "path",
+                "id",
                 "string",
                 true,
-                "Project-relative destination path for the scene.",
+                "World document id. Must match the active document path.",
             )],
             "command result",
-            vec!["Errors if no scene document is currently open."],
+            vec!["Errors when no world document is loaded or the id is not the active document."],
+        ),
+        "Acacia.Editor.World.WorldDocument.SaveAs" => route_descriptor(
+            route,
+            "command",
+            "Repoint the addressed active world document at a new project-relative path and save it there.",
+            vec![
+                route_arg(
+                    "id",
+                    "string",
+                    true,
+                    "World document id. Must match the active document path.",
+                ),
+                route_arg(
+                    "path",
+                    "string",
+                    true,
+                    "Project-relative destination path for the world document.",
+                ),
+            ],
+            "command result",
+            vec!["Errors when no world document is loaded, the id is not active, or the path escapes the project."],
+        ),
+        "Acacia.Editor.World.WorldDocument.Close" => route_descriptor(
+            route,
+            "command",
+            "Close the addressed active world document and clear the loaded world.",
+            vec![route_arg(
+                "id",
+                "string",
+                true,
+                "World document id. Must match the active document path.",
+            )],
+            "command result",
+            vec!["Errors when no world document is loaded or the id is not the active document."],
+        ),
+        "Acacia.Editor.World.WorldDocument.Path" => route_descriptor(
+            route,
+            "query",
+            "Return the project-relative path for the addressed active world document.",
+            vec![route_arg(
+                "id",
+                "string",
+                true,
+                "World document id. Must match the active document path.",
+            )],
+            "string",
+            vec!["Errors when no world document is loaded or the id is not the active document."],
+        ),
+        "Acacia.Editor.World.WorldDocument.Name" => route_descriptor(
+            route,
+            "query",
+            "Return the display name for the addressed active world document.",
+            vec![route_arg(
+                "id",
+                "string",
+                true,
+                "World document id. Must match the active document path.",
+            )],
+            "string",
+            vec!["Errors when no world document is loaded or the id is not the active document."],
+        ),
+        "Acacia.Editor.World.WorldDocument.IsDirty" => route_descriptor(
+            route,
+            "query",
+            "Return whether the addressed active world document has unsaved authored-node changes.",
+            vec![route_arg(
+                "id",
+                "string",
+                true,
+                "World document id. Must match the active document path.",
+            )],
+            "bool",
+            vec!["Errors when no world document is loaded or the id is not the active document."],
+        ),
+        "Acacia.Editor.World.WorldDocument.Roots" => route_descriptor(
+            route,
+            "query",
+            "Return root node ids for the addressed active world document.",
+            vec![route_arg(
+                "id",
+                "string",
+                true,
+                "World document id. Must match the active document path.",
+            )],
+            "list<string>",
+            vec!["Errors when no world document is loaded or the id is not the active document."],
         ),
         "Acacia.Editor.EditorApplication.RepaintAll" => route_descriptor(
             route,
@@ -5208,7 +5474,7 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
                 ),
             ],
             "string AssetId",
-            vec!["Set MeshFilter3D.Mesh on an entity to the returned id to render the primitive."],
+            vec!["Set MeshFilter3D.Mesh on a node to the returned id to render the primitive."],
         ),
         "Acacia.Editor.Assets.EditorAssets.CreateMaterial" => route_descriptor(
             route,
@@ -5229,7 +5495,7 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
                 ),
             ],
             "string AssetId",
-            vec!["Set MeshRenderer3D.Material on an entity to the returned id."],
+            vec!["Set MeshRenderer3D.Material on a node to the returned id."],
         ),
         "Acacia.Editor.Assets.EditorAssets.CreateUIDocument" => route_descriptor(
             route,
@@ -5344,22 +5610,12 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
             route,
             "query",
             "Search imported asset registry entries.",
-            vec![
-                route_arg(
-                    "query",
-                    "object { text?: string, folder?: string, typeName?: string, labels?: list<string> }",
-                    false,
-                    "Structured search query.",
-                ),
-                route_arg("text", "string", false, "Text query alias outside query."),
-                route_arg("folder", "string", false, "Folder filter alias outside query."),
-                route_arg(
-                    "typeName",
-                    "string",
-                    false,
-                    "Asset type filter alias outside query.",
-                ),
-            ],
+            vec![route_arg(
+                "query",
+                "object { text?: string, folder?: string, typeName?: string, labels?: list<string> }",
+                false,
+                "Structured search query.",
+            )],
             "object { totalCount: u64, assets: list<AssetInfo> }",
             Vec::new(),
         ),
@@ -5369,7 +5625,7 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
             "Return preview metadata for one asset.",
             vec![route_arg("id", "string AssetId", true, "Asset id.")],
             "object AssetPreview",
-            vec!["Current backend returns placeholder preview metadata."],
+            vec!["Image assets return source dimensions and a null texture until the managed texture bridge exists; non-image assets return zero dimensions and null texture."],
         ),
         "Acacia.Editor.Assets.EditorAssets.GetDependencies" => route_descriptor(
             route,
@@ -5512,269 +5768,210 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
             "command result",
             Vec::new(),
         ),
-        "Acacia.Editor.Scene.Selection.Entities" => route_descriptor(
+        "Acacia.Editor.World.Selection.Nodes" => route_descriptor(
             route,
             "query",
-            "Return selected scene entities.",
+            "Return selected world nodes.",
             Vec::new(),
-            "list<string EntityId>",
+            "list<string NodeId>",
             Vec::new(),
         ),
-        "Acacia.Editor.Scene.Selection.Active" => route_descriptor(
+        "Acacia.Editor.World.Selection.Active" => route_descriptor(
             route,
             "query",
-            "Return the active selected scene entity.",
+            "Return the active selected world node.",
             Vec::new(),
-            "string EntityId | null",
+            "string NodeId | null",
             Vec::new(),
         ),
-        "Acacia.Editor.Scene.Selection.Set" => route_descriptor(
+        "Acacia.Editor.World.Selection.Set" => route_descriptor(
             route,
             "command",
-            "Set scene selection.",
+            "Set world-node selection.",
             vec![
-                route_arg("entity", "string EntityId", false, "Entity to select."),
+                route_arg("node", "string NodeId", false, "Node to select."),
                 route_arg(
-                    "entities",
-                    "list<string EntityId>",
+                    "nodes",
+                    "list<string NodeId>",
                     false,
-                    "Entity list; first item becomes active.",
+                    "Node list; first item becomes active.",
                 ),
             ],
             "command result",
-            vec!["Either entity or entities is accepted. Empty input is treated as success/no-op."],
+            vec!["Either node or nodes is required. Empty input is treated as success/no-op."],
         ),
-        "Acacia.Editor.Scene.Selection.Clear" => route_descriptor(
+        "Acacia.Editor.World.Selection.Clear" => route_descriptor(
             route,
             "command",
-            "Clear scene selection.",
+            "Clear world-node selection.",
             Vec::new(),
             "command result",
             Vec::new(),
         ),
-        "Acacia.Editor.Scene.SceneHierarchy.GetRootNodes" => route_descriptor(
+        "Acacia.Editor.World.WorldNodes.GetRootNodes" => route_descriptor(
             route,
             "query",
-            "List root scene nodes.",
+            "List root world nodes.",
             Vec::new(),
-            "list<SceneNodeInfo>",
+            "list<WorldNodeInfo>",
             Vec::new(),
         ),
-        "Acacia.Editor.Scene.SceneHierarchy.GetChildren" => route_descriptor(
+        "Acacia.Editor.World.WorldNodes.GetChildren" => route_descriptor(
             route,
             "query",
-            "List direct children for a scene node.",
-            vec![route_arg("entity", "string EntityId", true, "Parent entity id.")],
-            "list<SceneNodeInfo>",
+            "List direct children for a world node.",
+            vec![route_arg("node", "string NodeId", true, "Parent node id.")],
+            "list<WorldNodeInfo>",
             Vec::new(),
         ),
-        "Acacia.Editor.Scene.SceneHierarchy.GetNode" => route_descriptor(
+        "Acacia.Editor.World.WorldNodes.GetNode" => route_descriptor(
             route,
             "query",
-            "Get one scene node by entity id.",
-            vec![route_arg("entity", "string EntityId", true, "Entity id.")],
-            "object SceneNodeInfo",
+            "Get one world node by id.",
+            vec![route_arg("node", "string NodeId", true, "Node id.")],
+            "object WorldNodeInfo",
             Vec::new(),
         ),
-        "Acacia.Editor.Scene.SceneHierarchy.Rename" => route_descriptor(
+        "Acacia.Editor.World.WorldNodes.Rename" => route_descriptor(
             route,
             "command",
-            "Rename a scene node.",
+            "Rename a world node.",
             vec![
-                route_arg("entity", "string EntityId", true, "Entity id."),
+                route_arg("node", "string NodeId", true, "Node id."),
                 route_arg("name", "string", true, "New node name."),
             ],
             "command result",
             Vec::new(),
         ),
-        "Acacia.Editor.Scene.SceneHierarchy.CreateEntity" => route_descriptor(
+        "Acacia.Editor.World.WorldNodes.CreateNode" => route_descriptor(
             route,
             "command+value",
-            "Create a scene entity.",
-            vec![
-                route_arg(
-                    "options",
-                    "object { name?: string, parent?: string EntityId, transform?: EditorTransform }",
-                    false,
-                    "Structured create options.",
-                ),
-                route_arg("name", "string", false, "Name alias outside options."),
-                route_arg(
-                    "parent",
-                    "string EntityId",
-                    false,
-                    "Parent entity alias outside options.",
-                ),
-                route_arg(
-                    "transform",
-                    "object { position: vec3, rotation: quat, scale: vec3 }",
-                    false,
-                    "Optional initial transform. If present, all fields are required.",
-                ),
-            ],
-            "string EntityId | null",
+            "Create a world node.",
+            vec![route_arg(
+                "options",
+                "object { name?: string, parent?: string NodeId, transform?: EditorTransform }",
+                false,
+                "Structured create options.",
+            )],
+            "string NodeId | null",
             Vec::new(),
         ),
-        "Acacia.Editor.Scene.SceneHierarchy.Duplicate" => route_descriptor(
+        "Acacia.Editor.World.WorldNodes.Duplicate" => route_descriptor(
             route,
             "command+value",
-            "Duplicate a scene node.",
-            vec![route_arg("entity", "string EntityId", true, "Entity id.")],
-            "string EntityId | null",
+            "Duplicate a world node.",
+            vec![route_arg("node", "string NodeId", true, "Node id.")],
+            "string NodeId | null",
             Vec::new(),
         ),
-        "Acacia.Editor.Scene.SceneHierarchy.Delete" => route_descriptor(
+        "Acacia.Editor.World.WorldNodes.Delete" => route_descriptor(
             route,
             "command",
-            "Delete a scene node.",
-            vec![route_arg("entity", "string EntityId", true, "Entity id.")],
+            "Delete a world node.",
+            vec![route_arg("node", "string NodeId", true, "Node id.")],
             "command result",
             Vec::new(),
         ),
-        "Acacia.Editor.Scene.SceneHierarchy.Reparent" => route_descriptor(
+        "Acacia.Editor.World.WorldNodes.Reparent" => route_descriptor(
             route,
             "command",
-            "Move a scene node under a new parent or to root.",
+            "Move a world node under a new parent or to root.",
             vec![
-                route_arg_with_aliases(
-                    "childId",
-                    &["entity"],
-                    "string EntityId",
-                    true,
-                    "Child entity id.",
-                ),
-                route_arg_with_aliases(
-                    "newParentId",
-                    &["newParent"],
-                    "string EntityId | omitted",
-                    false,
-                    "New parent entity id. Omit to move to root.",
-                ),
+                route_arg("node", "string NodeId", true, "Child node id."),
+                route_arg("newParent", "string NodeId | omitted", false, "New parent node id. Omit to move to root."),
             ],
             "command result",
             Vec::new(),
         ),
-        "Acacia.Editor.Scene.SceneHierarchy.Reorder" => route_descriptor(
+        "Acacia.Editor.World.WorldNodes.Reorder" => route_descriptor(
             route,
             "command",
-            "Set a scene node sibling index.",
+            "Set a world node sibling index.",
             vec![
-                route_arg("entity", "string EntityId", true, "Entity id."),
+                route_arg("node", "string NodeId", true, "Node id."),
                 route_arg("siblingIndex", "i32", true, "New sibling index."),
             ],
             "command result",
             Vec::new(),
         ),
-        "Acacia.Editor.Scene.SceneHierarchy.SetActive" => route_descriptor(
+        "Acacia.Editor.World.WorldNodes.SetEnabled" => route_descriptor(
             route,
             "command",
-            "Set scene node active state.",
+            "Set world node enabled state.",
             vec![
-                route_arg("entity", "string EntityId", true, "Entity id."),
-                route_arg("active", "bool", true, "New active state."),
+                route_arg("node", "string NodeId", true, "Node id."),
+                route_arg("enabled", "bool", true, "New enabled state."),
             ],
             "command result",
             Vec::new(),
         ),
-        "Acacia.Editor.Scene.SceneHierarchy.GetTransform" => route_descriptor(
+        "Acacia.Editor.World.WorldNodes.GetTransform" => route_descriptor(
             route,
             "query",
-            "Get a scene node transform.",
-            vec![route_arg("entity", "string EntityId", true, "Entity id.")],
+            "Get a world node transform.",
+            vec![route_arg("node", "string NodeId", true, "Node id.")],
             "object EditorTransform { position, rotation, scale }",
             Vec::new(),
         ),
-        "Acacia.Editor.Scene.SceneHierarchy.SetTransform" => route_descriptor(
+        "Acacia.Editor.World.WorldNodes.SetTransform" => route_descriptor(
             route,
             "command",
-            "Set a scene node transform.",
+            "Set a world node transform.",
             vec![
-                route_arg("entity", "string EntityId", true, "Entity id."),
+                route_arg("node", "string NodeId", true, "Node id."),
                 route_arg(
                     "transform",
                     "object { position: vec3, rotation: quat, scale: vec3 }",
-                    false,
-                    "Structured transform.",
-                ),
-                route_arg(
-                    "position",
-                    "list<number>[3] | comma-separated string",
-                    false,
-                    "Top-level position alias.",
-                ),
-                route_arg(
-                    "rotation",
-                    "list<number>[4] | comma-separated string",
-                    false,
-                    "Top-level quaternion alias.",
-                ),
-                route_arg(
-                    "scale",
-                    "list<number>[3] | comma-separated string",
-                    false,
-                    "Top-level scale alias.",
+                    true,
+                    "Structured transform. All fields are required.",
                 ),
             ],
             "command result",
-            vec!["Use either transform.{position,rotation,scale} or top-level position/rotation/scale; all three vector fields are required."],
+            vec!["Use transform.{position,rotation,scale}; all three vector fields are required."],
         ),
-        "Acacia.Editor.Scene.SceneHierarchy.FindByName" => route_descriptor(
+        "Acacia.Editor.World.WorldNodes.FindByName" => route_descriptor(
             route,
             "query",
-            "Find the first scene node with a name.",
+            "Find the first world node with a name.",
             vec![route_arg("name", "string", true, "Node name.")],
-            "string EntityId | null",
-            Vec::new(),
-        ),
-        "Acacia.Editor.Scene.SceneHierarchy.FindByTag" => route_descriptor(
-            route,
-            "query",
-            "Find scene nodes with a tag.",
-            vec![route_arg("tag", "string", true, "Tag name.")],
-            "list<string EntityId>",
+            "string NodeId | null",
             Vec::new(),
         ),
         "Acacia.Editor.Inspection.Inspector.Inspect" => route_descriptor(
             route,
             "query",
-            "Return inspector context for one or more scene entities.",
+            "Return inspector context for one or more world nodes.",
             vec![
-                route_arg("entity", "string EntityId", false, "Single target entity."),
-                route_arg(
-                    "entities",
-                    "list<string EntityId>",
-                    false,
-                    "Multiple target entities.",
-                ),
+                route_arg("node", "string NodeId", false, "Single target node."),
+                route_arg("nodes", "list<string NodeId>", false, "Multiple target nodes."),
             ],
             "object InspectorContext",
-            vec!["Either entity or entities is required."],
+            vec!["Either node or nodes is required."],
         ),
         "Acacia.Editor.Inspection.Inspector.GetComponentSchemas" => route_descriptor(
             route,
             "query",
-            "List schemas for components attached to one entity.",
-            vec![route_arg("entity", "string EntityId", true, "Entity id.")],
+            "List schemas for components attached to one node.",
+            vec![route_arg("node", "string NodeId", true, "Node id.")],
             "list<ComponentSchema>",
             Vec::new(),
         ),
         "Acacia.Editor.Inspection.Inspector.GetAttachableComponents" => route_descriptor(
             route,
             "query",
-            "List authoring components that may be attached to one entity.",
-            vec![route_arg("entity", "string EntityId", true, "Entity id.")],
+            "List authoring components that may be attached to one node.",
+            vec![route_arg("node", "string NodeId", true, "Node id.")],
             "list<ComponentSchema>",
             Vec::new(),
         ),
         "Acacia.Editor.Inspection.Inspector.AttachComponent" => route_descriptor(
             route,
             "command",
-            "Attach a component to one entity.",
+            "Attach a component to one node.",
             vec![
-                route_arg("entity", "string EntityId", true, "Entity id."),
-                route_arg_with_aliases(
+                route_arg("node", "string NodeId", true, "Node id."),
+                route_arg(
                     "componentType",
-                    &["component"],
                     "string | object { stableId?: string, displayName?: string }",
                     true,
                     "Component descriptor key/name/id/display name.",
@@ -5786,12 +5983,11 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
         "Acacia.Editor.Inspection.Inspector.RemoveComponent" => route_descriptor(
             route,
             "command",
-            "Remove a component from one entity.",
+            "Remove a component from one node.",
             vec![
-                route_arg("entity", "string EntityId", true, "Entity id."),
-                route_arg_with_aliases(
+                route_arg("node", "string NodeId", true, "Node id."),
+                route_arg(
                     "componentType",
-                    &["component"],
                     "string | object { stableId?: string, displayName?: string }",
                     true,
                     "Component descriptor key/name/id/display name.",
@@ -5803,23 +5999,22 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
         "Acacia.Editor.Inspection.Inspector.GetAttachableScripts" => route_descriptor(
             route,
             "query",
-            "List C# script assets that may be attached to one entity.",
-            vec![route_arg("entity", "string EntityId", true, "Entity id.")],
+            "List compiled C# script types that may be attached to one node.",
+            vec![route_arg("node", "string NodeId", true, "Node id.")],
             "list<string>",
             Vec::new(),
         ),
         "Acacia.Editor.Inspection.Inspector.AttachScript" => route_descriptor(
             route,
             "command",
-            "Attach a compiled C# script (AcaciaScript subclass) to one entity.",
+            "Attach a compiled C# script (AcaciaScript subclass) to one node.",
             vec![
-                route_arg("entity", "string EntityId", true, "Entity id."),
-                route_arg_with_aliases(
+                route_arg("node", "string NodeId", true, "Node id."),
+                route_arg(
                     "script",
-                    &["scriptType"],
                     "string",
                     true,
-                    "Script class name or short name; resolved against the project's .cs assets.",
+                    "Compiled script full name or unambiguous short name; resolved against behavior_manifest.json.",
                 ),
             ],
             "command result",
@@ -5828,15 +6023,36 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
         "Acacia.Editor.Inspection.Inspector.DetachScript" => route_descriptor(
             route,
             "command",
-            "Detach a C# script from one entity.",
+            "Detach a C# script from one node.",
             vec![
-                route_arg("entity", "string EntityId", true, "Entity id."),
-                route_arg_with_aliases(
+                route_arg("node", "string NodeId", true, "Node id."),
+                route_arg(
                     "script",
-                    &["scriptType"],
                     "string",
                     true,
                     "Attached script key or a fully-qualified name whose short form matches.",
+                ),
+            ],
+            "command result",
+            Vec::new(),
+        ),
+        "Acacia.Editor.Inspection.Inspector.SetScriptEnabled" => route_descriptor(
+            route,
+            "command",
+            "Enable or disable an attached C# script on one node.",
+            vec![
+                route_arg("node", "string NodeId", true, "Node id."),
+                route_arg(
+                    "script",
+                    "string",
+                    true,
+                    "Attached script key or a fully-qualified name whose short form matches.",
+                ),
+                route_arg(
+                    "enabled",
+                    "bool",
+                    true,
+                    "Whether the script should instantiate during play.",
                 ),
             ],
             "command result",
@@ -5847,10 +6063,9 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
             "query",
             "Read a typed inspector property value.",
             vec![
-                route_arg("entity", "string EntityId", true, "Entity id."),
-                route_arg_with_aliases(
+                route_arg("node", "string NodeId", true, "Node id."),
+                route_arg(
                     "componentType",
-                    &["component"],
                     "string | object { stableId?: string, displayName?: string }",
                     true,
                     "Component descriptor key/name/id/display name.",
@@ -5870,10 +6085,9 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
             "command",
             "Write a typed inspector property value.",
             vec![
-                route_arg("entity", "string EntityId", true, "Entity id."),
-                route_arg_with_aliases(
+                route_arg("node", "string NodeId", true, "Node id."),
+                route_arg(
                     "componentType",
-                    &["component"],
                     "string | object { stableId?: string, displayName?: string }",
                     true,
                     "Component descriptor key/name/id/display name.",
@@ -5899,10 +6113,9 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
             "command",
             "Insert, remove, or reorder an element of an array field on a node's component. The path addresses the array (e.g. `waypoints` or `groups[0].items`); inserts append a default-valued element typed from the array's element type.",
             vec![
-                route_arg("entity", "string EntityId", true, "Entity id."),
-                route_arg_with_aliases(
+                route_arg("node", "string NodeId", true, "Node id."),
+                route_arg(
                     "componentType",
-                    &["component"],
                     "string | object",
                     true,
                     "Component descriptor key/name/id/display name.",
@@ -5914,17 +6127,16 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
                 route_arg("to", "u64", false, "Destination index for 'move'."),
             ],
             "command result",
-            vec!["Errors when the path does not point to an array, an index is out of bounds, or the node is a prefab instance."],
+            vec!["Errors when the path does not point to an array, an index is out of bounds, or the node is a node_asset instance."],
         ),
         "Acacia.Editor.Inspection.Inspector.ResetComponent" => route_descriptor(
             route,
             "command",
             "Reset one component to descriptor defaults.",
             vec![
-                route_arg("entity", "string EntityId", true, "Entity id."),
-                route_arg_with_aliases(
+                route_arg("node", "string NodeId", true, "Node id."),
+                route_arg(
                     "componentType",
-                    &["component"],
                     "string | object { stableId?: string, displayName?: string }",
                     true,
                     "Component descriptor key/name/id/display name.",
@@ -5936,17 +6148,16 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
         "Acacia.Editor.Inspection.Inspector.RevertProperty" => route_descriptor(
             route,
             "command",
-            "Revert one overridden prefab-instance property to the prefab baseline.",
+            "Revert one overridden node-asset instance property to the node-asset baseline.",
             vec![
-                route_arg("entity", "string EntityId", true, "Entity id (instance root or descendant)."),
-                route_arg_with_aliases(
+                route_arg("node", "string NodeId", true, "Node id (instance root or descendant)."),
+                route_arg(
                     "componentType",
-                    &["component"],
                     "string | object { stableId?: string, displayName?: string }",
                     true,
                     "Component descriptor key/name/id/display name.",
                 ),
-                route_arg_with_aliases("path", &["field"], "string", true, "Field name."),
+                route_arg("path", "string", true, "Field name."),
             ],
             "command result",
             Vec::new(),
@@ -5954,37 +6165,37 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
         "Acacia.Editor.Inspection.Inspector.RevertAll" => route_descriptor(
             route,
             "command",
-            "Revert all overrides on the prefab instance owning the entity.",
+            "Revert all overrides on the node-asset instance owning the node.",
             vec![route_arg(
-                "entity",
-                "string EntityId",
+                "node",
+                "string NodeId",
                 true,
-                "Entity id (instance root or descendant).",
+                "Node id (instance root or descendant).",
             )],
             "command result",
             Vec::new(),
         ),
-        "Acacia.Editor.Scene.Prefab.Instantiate" => route_descriptor(
+        "Acacia.Editor.World.NodeAssets.Instantiate" => route_descriptor(
             route,
             "command",
-            "Instantiate a prefab as a new scene-node instance.",
+            "Instantiate a node asset as a new world node.",
             vec![
-                route_arg("prefabPath", "string", true, "Prefab source path."),
-                route_arg("parent", "string EntityId", false, "Optional parent entity id."),
+                route_arg("nodeAssetPath", "string", true, "Node asset source path."),
+                route_arg("parent", "string NodeId", false, "Optional parent node id."),
             ],
-            "string EntityId",
+            "string NodeId",
             Vec::new(),
         ),
-        "Acacia.Editor.Scene.Prefab.CreatePrefab" => route_descriptor(
+        "Acacia.Editor.World.NodeAssets.CreateNodeAsset" => route_descriptor(
             route,
             "command",
-            "Save the subtree rooted at a node (the node plus all descendants) as a reusable prefab .acacia asset under assets/prefabs/, then it can be instantiated with Prefab.Instantiate.",
+            "Save the subtree rooted at a node as a reusable node asset under assets/node-assets/.",
             vec![
-                route_arg("entity", "string EntityId", true, "The node whose subtree becomes the prefab root."),
-                route_arg("name", "string", true, "Prefab asset name (a single path segment, no extension)."),
+                route_arg("node", "string NodeId", true, "The node whose subtree becomes the node asset root."),
+                route_arg("name", "string", true, "Node asset name (a single path segment, no extension)."),
             ],
-            "command result; value is the new prefab's project-relative path",
-            vec!["Errors if the node is unknown, the name is invalid, or assets/prefabs/<name>.acacia already exists."],
+            "command result; value is the new node asset's project-relative path",
+            vec!["Errors if the node is unknown, the name is invalid, or assets/node-assets/<name>.acacia already exists."],
         ),
         "Acacia.Editor.Inspection.InspectorEditorRegistry.Register" => route_descriptor(
             route,
@@ -6009,26 +6220,26 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
                 Vec::new(),
             )
         }
-        "Acacia.Editor.Scene.SceneInspector.SetComponentField" => route_descriptor(
+        "Acacia.Editor.World.WorldInspector.SetComponentField" => route_descriptor(
             route,
             "command",
-            "Set a raw component field string on a scene node.",
+            "Set a raw component field string on a world node.",
             vec![
-                route_arg("entity", "string EntityId", true, "Entity id."),
-                route_arg("component", "string", true, "Component name."),
+                route_arg("node", "string NodeId", true, "Node id."),
+                route_arg("componentType", "string", true, "Component type."),
                 route_arg("field", "string", true, "Field name."),
                 route_arg("value", "string", true, "Serialized field value."),
             ],
             "command result",
             Vec::new(),
         ),
-        "Acacia.Editor.Scene.SceneInspector.SetScriptField" => route_descriptor(
+        "Acacia.Editor.World.WorldInspector.SetScriptField" => route_descriptor(
             route,
             "command",
-            "Set a raw script field string on a scene node.",
+            "Set a raw script field string on a world node.",
             vec![
-                route_arg("entity", "string EntityId", true, "Entity id."),
-                route_arg("script", "string", true, "Script type/name."),
+                route_arg("node", "string NodeId", true, "Node id."),
+                route_arg("scriptName", "string", true, "Script name."),
                 route_arg("field", "string", true, "Field name."),
                 route_arg("value", "string", true, "Serialized field value."),
             ],
@@ -6192,27 +6403,8 @@ fn route_arg(
     required: bool,
     description: &'static str,
 ) -> EditorHostValue {
-    route_arg_with_aliases(name, &[], ty, required, description)
-}
-
-fn route_arg_with_aliases(
-    name: &'static str,
-    aliases: &[&'static str],
-    ty: &'static str,
-    required: bool,
-    description: &'static str,
-) -> EditorHostValue {
     object([
         ("name", name.into()),
-        (
-            "aliases",
-            EditorHostValue::List(
-                aliases
-                    .iter()
-                    .map(|alias| (*alias).to_string().into())
-                    .collect(),
-            ),
-        ),
         ("type", ty.into()),
         ("required", required.into()),
         ("description", description.into()),
@@ -6389,7 +6581,7 @@ mod tests {
         manifest.components.push(emitter);
 
         let node_id = uuid::Uuid::new_v4().to_string();
-        let mut node = SceneNode::new(node_id.clone(), "Audio Core", "Node");
+        let mut node = SceneNode::new(node_id.clone(), "Audio Core");
         let mut listener = toml::Table::new();
         listener.insert("volume".to_string(), toml::Value::Float(1.0));
         node.components
@@ -6431,6 +6623,17 @@ mod tests {
         fields.get(name).expect("expected object field")
     }
 
+    fn object_has_field(value: &EditorHostValue, name: &str) -> bool {
+        let EditorHostValue::Object(fields) = value else {
+            panic!("expected object value");
+        };
+        fields.contains_key(name)
+    }
+
+    fn f64_list<const N: usize>(values: [f64; N]) -> EditorHostValue {
+        EditorHostValue::List(values.into_iter().map(EditorHostValue::F64).collect())
+    }
+
     fn bool_field(value: &EditorHostValue, name: &str) -> bool {
         let EditorHostValue::Object(fields) = value else {
             panic!("expected object value");
@@ -6441,6 +6644,16 @@ mod tests {
             .expect("expected bool field")
     }
 
+    fn i64_field(value: &EditorHostValue, name: &str) -> i64 {
+        let EditorHostValue::Object(fields) = value else {
+            panic!("expected object value");
+        };
+        fields
+            .get(name)
+            .and_then(EditorHostValue::as_i64)
+            .expect("expected integer field")
+    }
+
     fn f64_field(value: &EditorHostValue, name: &str) -> f64 {
         let EditorHostValue::Object(fields) = value else {
             panic!("expected object value");
@@ -6449,6 +6662,16 @@ mod tests {
             .get(name)
             .and_then(EditorHostValue::as_f64)
             .expect("expected number field")
+    }
+
+    fn u64_field(value: &EditorHostValue, name: &str) -> u64 {
+        let EditorHostValue::Object(fields) = value else {
+            panic!("expected object value");
+        };
+        fields
+            .get(name)
+            .and_then(EditorHostValue::as_u64)
+            .expect("expected unsigned number field")
     }
 
     #[test]
@@ -6484,7 +6707,7 @@ mod tests {
     #[test]
     fn inspect_surfaces_registered_custom_editors() {
         let node_id = uuid::Uuid::new_v4().to_string();
-        let node = SceneNode::new(node_id.clone(), "Player", "Node");
+        let node = SceneNode::new(node_id.clone(), "Player");
         let mut state = EditorState::default();
         state.set_scene_nodes(vec![node]);
         let mut host = EditorHost::with_service(EditorService::from_state(state));
@@ -6507,7 +6730,7 @@ mod tests {
         // render it instead of the generated fields.
         let response = host.dispatch(
             EditorHostRequest::value("Acacia.Editor.Inspection.Inspector.Inspect")
-                .with_argument("entity", node_id.into()),
+                .with_argument("node", node_id.into()),
         );
         let Some(EditorHostValue::Object(fields)) = response.value else {
             panic!("expected an inspect object");
@@ -6543,6 +6766,117 @@ mod tests {
                 .iter()
                 .any(|arg| string_field(arg, "name").is_empty())
         }));
+        assert!(descriptors.iter().all(|descriptor| {
+            !list_field(object_field_value(descriptor, "request"), "arguments")
+                .iter()
+                .any(|arg| object_has_field(arg, "aliases"))
+        }));
+    }
+
+    #[test]
+    fn host_route_descriptions_do_not_advertise_old_alias_arguments() {
+        let mut host = EditorHost::new();
+
+        let search = host.dispatch(
+            EditorHostRequest::value("Acacia.Editor.Headless.DescribeRoute")
+                .with_argument("route", "Acacia.Editor.Assets.EditorAssets.Search".into()),
+        );
+        let search_args = list_field(
+            object_field_value(search.value.as_ref().unwrap(), "request"),
+            "arguments",
+        );
+        assert_eq!(search_args.len(), 1);
+        assert_eq!(string_field(&search_args[0], "name"), "query");
+
+        let create = host.dispatch(
+            EditorHostRequest::value("Acacia.Editor.Headless.DescribeRoute")
+                .with_argument("route", "Acacia.Editor.World.WorldNodes.CreateNode".into()),
+        );
+        let create_args = list_field(
+            object_field_value(create.value.as_ref().unwrap(), "request"),
+            "arguments",
+        );
+        assert_eq!(create_args.len(), 1);
+        assert_eq!(string_field(&create_args[0], "name"), "options");
+
+        let transform = host.dispatch(
+            EditorHostRequest::value("Acacia.Editor.Headless.DescribeRoute").with_argument(
+                "route",
+                "Acacia.Editor.World.WorldNodes.SetTransform".into(),
+            ),
+        );
+        let transform_args = list_field(
+            object_field_value(transform.value.as_ref().unwrap(), "request"),
+            "arguments",
+        );
+        let names = transform_args
+            .iter()
+            .map(|arg| string_field(arg, "name"))
+            .collect::<Vec<_>>();
+        assert_eq!(names, vec!["node", "transform"]);
+        assert!(bool_field(&transform_args[1], "required"));
+    }
+
+    #[test]
+    fn host_routes_reject_or_ignore_old_top_level_alias_shapes() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let (mut service, _) = EditorService::create_project(&project_dir).unwrap();
+        let asset_dir = project_dir.join("assets/custom");
+        std::fs::create_dir_all(&asset_dir).unwrap();
+        std::fs::write(asset_dir.join("hero.txt"), "hero").unwrap();
+        std::fs::write(asset_dir.join("villain.txt"), "villain").unwrap();
+        service.register_asset("custom/hero.txt");
+        service.register_asset("custom/villain.txt");
+        let root_id = service.snapshot().scene_nodes[0].id.clone();
+        let mut host = EditorHost::with_service(service);
+
+        let structured_search = host.dispatch(
+            EditorHostRequest::value("Acacia.Editor.Assets.EditorAssets.Search")
+                .with_argument("query", object([("text", "hero".to_string().into())])),
+        );
+        let structured_assets = list_field(structured_search.value.as_ref().unwrap(), "assets");
+        assert!(structured_assets
+            .iter()
+            .all(|asset| string_field(asset, "path").contains("hero")));
+
+        let top_level_search = host.dispatch(
+            EditorHostRequest::value("Acacia.Editor.Assets.EditorAssets.Search")
+                .with_argument("text", "hero".into()),
+        );
+        let top_level_assets = list_field(top_level_search.value.as_ref().unwrap(), "assets");
+        assert!(top_level_assets
+            .iter()
+            .any(|asset| string_field(asset, "path") == "custom/villain.txt"));
+
+        let created = host.dispatch(
+            EditorHostRequest::value("Acacia.Editor.World.WorldNodes.CreateNode")
+                .with_argument("name", "TopLevelAliasShouldNotApply".into())
+                .with_argument("parent", root_id.clone().into()),
+        );
+        assert!(created.is_success());
+        let node_id = created.value.unwrap().as_str().unwrap().to_string();
+        let node = host
+            .service()
+            .snapshot()
+            .scene_nodes
+            .into_iter()
+            .find(|node| node.id == node_id)
+            .unwrap();
+        assert_ne!(node.name, "TopLevelAliasShouldNotApply");
+        assert_ne!(node.parent_id.as_deref(), Some(root_id.as_str()));
+
+        let top_level_transform = host.dispatch(
+            EditorHostRequest::command("Acacia.Editor.World.WorldNodes.SetTransform")
+                .with_argument("node", node_id.into())
+                .with_argument("position", f64_list([1.0, 2.0, 3.0]))
+                .with_argument("rotation", f64_list([0.0, 0.0, 0.0, 1.0]))
+                .with_argument("scale", f64_list([1.0, 1.0, 1.0])),
+        );
+        assert_eq!(
+            top_level_transform.error.unwrap().kind,
+            EditorHostErrorKind::InvalidArguments
+        );
     }
 
     #[test]
@@ -6559,6 +6893,122 @@ mod tests {
         assert!(response.is_success());
         let value = response.value.unwrap();
         assert_eq!(string_field(&value, "projectName"), "sample-project");
+    }
+
+    #[test]
+    fn headless_snapshot_reports_inspector_target_state() {
+        let mut state = EditorState::default();
+        state.set_scene_nodes(vec![
+            SceneNode::new("node-a", "A"),
+            SceneNode::new("node-b", "B"),
+        ]);
+        state.select_node("node-a");
+        state.set_inspector_locked(true);
+        state.set_inspector_debug(true);
+        state.select_node("node-b");
+        let mut host = EditorHost::with_service(EditorService::from_state(state));
+
+        let response = host.dispatch(EditorHostRequest::value("Acacia.Editor.Headless.Snapshot"));
+
+        assert!(response.is_success());
+        let value = response.value.unwrap();
+        assert_eq!(string_field(&value, "selectedNodeId"), "node-b");
+        assert_eq!(string_field(&value, "inspectorTargetId"), "node-a");
+        assert_eq!(string_field(&value, "inspectorTargetType"), "node");
+        assert_eq!(i64_field(&value, "inspectorSelectionCount"), 1);
+        assert!(bool_field(&value, "inspectorLocked"));
+        assert!(bool_field(&value, "inspectorDebug"));
+    }
+
+    #[test]
+    fn host_routes_world_document_surface() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let (service, _) = EditorService::create_project(&project_dir).unwrap();
+        let mut host = EditorHost::with_service(service);
+
+        let current = host.dispatch(EditorHostRequest::value(
+            "Acacia.Editor.World.WorldDocument.Current",
+        ));
+
+        assert!(current.is_success());
+        let document = current.value.unwrap();
+        let document_id = string_field(&document, "id").to_string();
+        assert_eq!(string_field(&document, "path"), document_id);
+        assert_eq!(string_field(&document, "name"), "main");
+
+        let path = host.dispatch(
+            EditorHostRequest::value("Acacia.Editor.World.WorldDocument.Path")
+                .with_argument("id", document_id.clone().into()),
+        );
+        assert_eq!(path.value.unwrap().as_str(), Some(document_id.as_str()));
+
+        let name = host.dispatch(
+            EditorHostRequest::value("Acacia.Editor.World.WorldDocument.Name")
+                .with_argument("id", document_id.clone().into()),
+        );
+        assert_eq!(name.value.unwrap().as_str(), Some("main"));
+
+        let dirty = host.dispatch(
+            EditorHostRequest::value("Acacia.Editor.World.WorldDocument.IsDirty")
+                .with_argument("id", document_id.clone().into()),
+        );
+        assert_eq!(dirty.value.unwrap().as_bool(), Some(false));
+
+        let roots = host.dispatch(
+            EditorHostRequest::value("Acacia.Editor.World.WorldDocument.Roots")
+                .with_argument("id", document_id.clone().into()),
+        );
+        let EditorHostValue::List(root_ids) = roots.value.unwrap() else {
+            panic!("expected root node id list");
+        };
+        assert!(!root_ids.is_empty());
+
+        let opened = host.dispatch(
+            EditorHostRequest::value("Acacia.Editor.World.WorldDocument.Open")
+                .with_argument("path", document_id.clone().into()),
+        );
+        assert!(opened.is_success());
+        let opened_document = opened.value.unwrap();
+        assert_eq!(string_field(&opened_document, "id"), document_id);
+
+        let new_document_path = "assets/worlds/new.acacia";
+        let created = host.dispatch(
+            EditorHostRequest::value("Acacia.Editor.World.WorldDocument.New")
+                .with_argument("path", new_document_path.into()),
+        );
+        assert!(created.is_success());
+        let created_document = created.value.unwrap();
+        assert_eq!(string_field(&created_document, "id"), new_document_path);
+        assert_eq!(string_field(&created_document, "name"), "new");
+
+        let stale_save = host.dispatch(
+            EditorHostRequest::command("Acacia.Editor.World.WorldDocument.Save")
+                .with_argument("id", document_id.into()),
+        );
+        let error = stale_save.error.unwrap();
+        assert_eq!(error.kind, EditorHostErrorKind::State);
+        assert!(error.message.contains("is not the active world document"));
+
+        let closed = host.dispatch(
+            EditorHostRequest::command("Acacia.Editor.World.WorldDocument.Close")
+                .with_argument("id", new_document_path.into()),
+        );
+        assert!(closed.is_success());
+
+        let current_after_close = host.dispatch(EditorHostRequest::value(
+            "Acacia.Editor.World.WorldDocument.Current",
+        ));
+        assert_eq!(current_after_close.value, Some(EditorHostValue::Null));
+
+        let roots_after_close = host.dispatch(
+            EditorHostRequest::value("Acacia.Editor.World.WorldDocument.Roots")
+                .with_argument("id", new_document_path.into()),
+        );
+        assert_eq!(
+            roots_after_close.error.unwrap().kind,
+            EditorHostErrorKind::State
+        );
     }
 
     #[test]
@@ -6633,7 +7083,72 @@ mod tests {
     }
 
     #[test]
-    fn host_routes_scene_rename_by_entity_id() {
+    fn host_routes_asset_preview_reports_image_dimensions() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let (mut service, _) = EditorService::create_project(&project_dir).unwrap();
+        let texture_dir = project_dir.join("assets/textures");
+        std::fs::create_dir_all(&texture_dir).unwrap();
+        let mut image = image::RgbaImage::new(17, 9);
+        for pixel in image.pixels_mut() {
+            *pixel = image::Rgba([255, 255, 255, 255]);
+        }
+        image.save(texture_dir.join("hero.png")).unwrap();
+        service.register_asset("textures/hero.png");
+        let asset_id = service
+            .snapshot()
+            .assets
+            .iter()
+            .find(|asset| asset.path == "textures/hero.png")
+            .unwrap()
+            .id
+            .clone();
+        let mut host = EditorHost::with_service(service);
+
+        let response = host.dispatch(
+            EditorHostRequest::value("Acacia.Editor.Assets.EditorAssets.GetPreview")
+                .with_argument("id", asset_id.clone().into()),
+        );
+
+        assert!(response.is_success());
+        let value = response.value.unwrap();
+        assert_eq!(string_field(&value, "asset"), asset_id);
+        assert_eq!(u64_field(&value, "width"), 17);
+        assert_eq!(u64_field(&value, "height"), 9);
+        assert_eq!(
+            object_field_value(&value, "texture"),
+            &EditorHostValue::Null
+        );
+    }
+
+    #[test]
+    fn host_routes_asset_preview_fails_for_missing_image_source() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let (mut service, _) = EditorService::create_project(&project_dir).unwrap();
+        service.register_asset("textures/missing.png");
+        let asset_id = service
+            .snapshot()
+            .assets
+            .iter()
+            .find(|asset| asset.path == "textures/missing.png")
+            .unwrap()
+            .id
+            .clone();
+        let mut host = EditorHost::with_service(service);
+
+        let response = host.dispatch(
+            EditorHostRequest::value("Acacia.Editor.Assets.EditorAssets.GetPreview")
+                .with_argument("id", asset_id.into()),
+        );
+
+        let error = response.error.expect("missing source should be explicit");
+        assert_eq!(error.kind, EditorHostErrorKind::Asset);
+        assert!(error.message.contains("could not be read"));
+    }
+
+    #[test]
+    fn host_routes_world_node_rename_by_node_id() {
         let temp = tempfile::tempdir().unwrap();
         let project_dir = temp.path().join("sample-project");
         let (service, _) = EditorService::create_project(&project_dir).unwrap();
@@ -6641,8 +7156,8 @@ mod tests {
         let mut host = EditorHost::with_service(service);
 
         let response = host.dispatch(
-            EditorHostRequest::command("Acacia.Editor.Scene.SceneHierarchy.Rename")
-                .with_argument("entity", root_id.clone().into())
+            EditorHostRequest::command("Acacia.Editor.World.WorldNodes.Rename")
+                .with_argument("node", root_id.clone().into())
                 .with_argument("name", "Player".into()),
         );
 
@@ -6656,7 +7171,7 @@ mod tests {
     }
 
     #[test]
-    fn host_routes_scene_reparent_by_child_id() {
+    fn host_routes_world_node_reparent_by_node_id() {
         let temp = tempfile::tempdir().unwrap();
         let project_dir = temp.path().join("sample-project");
         let (mut service, _) = EditorService::create_project(&project_dir).unwrap();
@@ -6669,9 +7184,9 @@ mod tests {
         let mut host = EditorHost::with_service(service);
 
         let response = host.dispatch(
-            EditorHostRequest::command("Acacia.Editor.Scene.SceneHierarchy.Reparent")
-                .with_argument("childId", second_child.clone().into())
-                .with_argument("newParentId", first_child.clone().into()),
+            EditorHostRequest::command("Acacia.Editor.World.WorldNodes.Reparent")
+                .with_argument("node", second_child.clone().into())
+                .with_argument("newParent", first_child.clone().into()),
         );
 
         assert!(response.is_success());
@@ -6681,14 +7196,14 @@ mod tests {
     }
 
     #[test]
-    fn host_reparent_requires_child_id_argument() {
+    fn host_reparent_requires_node_argument() {
         let temp = tempfile::tempdir().unwrap();
         let project_dir = temp.path().join("sample-project");
         let (service, _) = EditorService::create_project(&project_dir).unwrap();
         let mut host = EditorHost::with_service(service);
 
         let response = host.dispatch(EditorHostRequest::command(
-            "Acacia.Editor.Scene.SceneHierarchy.Reparent",
+            "Acacia.Editor.World.WorldNodes.Reparent",
         ));
 
         assert_eq!(
@@ -6702,8 +7217,8 @@ mod tests {
         let (mut host, node_id) = audio_listener_host();
 
         let response = host.dispatch(
-            EditorHostRequest::command("Acacia.Editor.Scene.SceneInspector.SetComponentField")
-                .with_argument("entity", node_id.clone().into())
+            EditorHostRequest::command("Acacia.Editor.World.WorldInspector.SetComponentField")
+                .with_argument("node", node_id.clone().into())
                 .with_argument("component", "AudioListener".into())
                 .with_argument("field", "volume".into())
                 .with_argument("value", "0.5".into()),
@@ -6726,8 +7241,8 @@ mod tests {
         let (mut host, node_id) = audio_listener_host();
 
         let response = host.dispatch(
-            EditorHostRequest::command("Acacia.Editor.Scene.SceneInspector.SetComponentField")
-                .with_argument("entity", node_id.into())
+            EditorHostRequest::command("Acacia.Editor.World.WorldInspector.SetComponentField")
+                .with_argument("node", node_id.into())
                 .with_argument("component", "AudioListener".into())
                 .with_argument("field", "volume".into()),
         );
@@ -6752,7 +7267,7 @@ mod tests {
 
         let schemas = host.dispatch(
             EditorHostRequest::value("Acacia.Editor.Inspection.Inspector.GetComponentSchemas")
-                .with_argument("entity", node_id.clone().into()),
+                .with_argument("node", node_id.clone().into()),
         );
         assert!(schemas.is_success());
         let EditorHostValue::List(schemas) = schemas.value.unwrap() else {
@@ -6765,7 +7280,7 @@ mod tests {
 
         let value = host.dispatch(
             EditorHostRequest::value("Acacia.Editor.Inspection.Inspector.GetValue")
-                .with_argument("entity", node_id.clone().into())
+                .with_argument("node", node_id.clone().into())
                 .with_argument("componentType", listener_ref)
                 .with_argument("path", "volume".into()),
         );
@@ -6778,7 +7293,7 @@ mod tests {
 
         let attachable = host.dispatch(
             EditorHostRequest::value("Acacia.Editor.Inspection.Inspector.GetAttachableComponents")
-                .with_argument("entity", node_id.clone().into()),
+                .with_argument("node", node_id.clone().into()),
         );
         assert!(attachable.is_success());
         let EditorHostValue::List(attachable) = attachable.value.unwrap() else {
@@ -6790,14 +7305,14 @@ mod tests {
 
         let attached = host.dispatch(
             EditorHostRequest::command("Acacia.Editor.Inspection.Inspector.AttachComponent")
-                .with_argument("entity", node_id.clone().into())
+                .with_argument("node", node_id.clone().into())
                 .with_argument("componentType", emitter_ref.clone()),
         );
         assert!(attached.is_success());
 
         let edited = host.dispatch(
             EditorHostRequest::command("Acacia.Editor.Inspection.Inspector.SetValue")
-                .with_argument("entity", node_id.clone().into())
+                .with_argument("node", node_id.clone().into())
                 .with_argument("componentType", emitter_ref.clone())
                 .with_argument("path", "gain".into())
                 .with_argument(
@@ -6811,7 +7326,7 @@ mod tests {
         assert!(edited.is_success());
         let edited_value = host.dispatch(
             EditorHostRequest::value("Acacia.Editor.Inspection.Inspector.GetValue")
-                .with_argument("entity", node_id.clone().into())
+                .with_argument("node", node_id.clone().into())
                 .with_argument("componentType", emitter_ref.clone())
                 .with_argument("path", "gain".into()),
         );
@@ -6822,13 +7337,13 @@ mod tests {
 
         let reset = host.dispatch(
             EditorHostRequest::command("Acacia.Editor.Inspection.Inspector.ResetComponent")
-                .with_argument("entity", node_id.clone().into())
+                .with_argument("node", node_id.clone().into())
                 .with_argument("componentType", emitter_ref.clone()),
         );
         assert!(reset.is_success());
         let reset_value = host.dispatch(
             EditorHostRequest::value("Acacia.Editor.Inspection.Inspector.GetValue")
-                .with_argument("entity", node_id.clone().into())
+                .with_argument("node", node_id.clone().into())
                 .with_argument("componentType", emitter_ref.clone())
                 .with_argument("path", "gain".into()),
         );
@@ -6839,11 +7354,11 @@ mod tests {
 
         let context = host.dispatch(
             EditorHostRequest::value("Acacia.Editor.Inspection.Inspector.Inspect")
-                .with_argument("entity", node_id.clone().into()),
+                .with_argument("node", node_id.clone().into()),
         );
         assert!(context.is_success());
         assert_eq!(
-            list_field(context.value.as_ref().unwrap(), "targets").len(),
+            list_field(context.value.as_ref().unwrap(), "nodes").len(),
             1
         );
         assert_eq!(
@@ -6853,13 +7368,13 @@ mod tests {
 
         let removed = host.dispatch(
             EditorHostRequest::command("Acacia.Editor.Inspection.Inspector.RemoveComponent")
-                .with_argument("entity", node_id.clone().into())
+                .with_argument("node", node_id.clone().into())
                 .with_argument("componentType", emitter_ref),
         );
         assert!(removed.is_success());
         let schemas = host.dispatch(
             EditorHostRequest::value("Acacia.Editor.Inspection.Inspector.GetComponentSchemas")
-                .with_argument("entity", node_id.into()),
+                .with_argument("node", node_id.into()),
         );
         let EditorHostValue::List(schemas) = schemas.value.unwrap() else {
             panic!("expected schema list");
@@ -6920,7 +7435,7 @@ mod tests {
         let temp = tempfile::tempdir().unwrap();
         let project_dir = temp.path().join("sample-project");
 
-        // Author a project on disk whose startup scene's root node carries an
+        // Author a project on disk whose startup world's root node carries an
         // AudioListener component, then persist it.
         let mut authoring = EditorState::default();
         crate::project::create_project_into_state(&mut authoring, &project_dir).unwrap();
@@ -6998,6 +7513,9 @@ mod tests {
         assert!(importers
             .iter()
             .any(|value| string_field(value, "id") == "image"));
+        assert!(importers
+            .iter()
+            .all(|value| !string_field(value, "displayName").contains("fallback")));
     }
 
     #[test]
@@ -7072,15 +7590,18 @@ mod tests {
 
     fn script_attach_host() -> (EditorHost, String) {
         let node_id = uuid::Uuid::new_v4().to_string();
-        let node = SceneNode::new(node_id.clone(), "Player", "Node");
+        let node = SceneNode::new(node_id.clone(), "Player");
         let mut state = EditorState::default();
         state.set_scene_nodes(vec![node]);
-        state.set_assets(vec![crate::state::AssetEntry::new(
-            "script-1",
-            "SampleBehaviour.cs",
-            "Script",
-            "assets/scripts/SampleBehaviour.cs",
-        )]);
+        state.set_script_behavior_manifest(
+            vec![crate::state::ScriptBehaviorEntry {
+                full_name: "Game.SampleBehaviour".to_string(),
+                simple_name: "SampleBehaviour".to_string(),
+                type_id: 1,
+                callback_mask: 0,
+            }],
+            None,
+        );
         (
             EditorHost::with_service(EditorService::from_state(state)),
             node_id,
@@ -7093,16 +7614,19 @@ mod tests {
 
         let available = host.dispatch(
             EditorHostRequest::value("Acacia.Editor.Inspection.Inspector.GetAttachableScripts")
-                .with_argument("entity", node_id.clone().into()),
+                .with_argument("node", node_id.clone().into()),
         );
         let Some(EditorHostValue::List(scripts)) = available.value else {
             panic!("expected script list");
         };
-        assert_eq!(scripts, vec![EditorHostValue::String("SampleBehaviour".into())]);
+        assert_eq!(
+            scripts,
+            vec![EditorHostValue::String("Game.SampleBehaviour".into())]
+        );
 
         let attach = host.dispatch(
             EditorHostRequest::command("Acacia.Editor.Inspection.Inspector.AttachScript")
-                .with_argument("entity", node_id.clone().into())
+                .with_argument("node", node_id.clone().into())
                 .with_argument("script", "SampleBehaviour".into()),
         );
         assert!(attach.is_success(), "attach failed: {:?}", attach.error);
@@ -7119,7 +7643,7 @@ mod tests {
         // The script no longer appears as attachable once attached.
         let available = host.dispatch(
             EditorHostRequest::value("Acacia.Editor.Inspection.Inspector.GetAttachableScripts")
-                .with_argument("entity", node_id.clone().into()),
+                .with_argument("node", node_id.clone().into()),
         );
         let Some(EditorHostValue::List(scripts)) = available.value else {
             panic!("expected script list");
@@ -7128,7 +7652,7 @@ mod tests {
 
         let detach = host.dispatch(
             EditorHostRequest::command("Acacia.Editor.Inspection.Inspector.DetachScript")
-                .with_argument("entity", node_id.clone().into())
+                .with_argument("node", node_id.clone().into())
                 .with_argument("script", "SampleBehaviour".into()),
         );
         assert!(detach.is_success(), "detach failed: {:?}", detach.error);
@@ -7148,7 +7672,7 @@ mod tests {
         let (mut host, node_id) = script_attach_host();
         let response = host.dispatch(
             EditorHostRequest::command("Acacia.Editor.Inspection.Inspector.AttachScript")
-                .with_argument("entity", node_id.into()),
+                .with_argument("node", node_id.into()),
         );
         assert_eq!(
             response.error.unwrap().kind,

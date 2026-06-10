@@ -1,0 +1,4558 @@
+use std::cell::RefCell;
+use std::collections::HashSet;
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
+use std::time::{Duration, Instant};
+
+use base64::Engine as _;
+
+use acacia_console::{CommandResult, ConsoleTracingLayer, LogCollector, LogEntry, LogLevel};
+use acacia_editor::host::{overlay_live_transforms, EditorHost};
+use acacia_editor::play::PlayModeBackend;
+use acacia_editor::protocol;
+use acacia_editor::service::{EditorCommandResult, EditorRefreshHint, EditorService};
+use acacia_editor::state::{ConsoleEntry, DropPosition, EditorPanelSnapshot, SectionKind};
+use acacia_node::NodeFile;
+use glam::Vec3;
+use slint::{
+    CloseRequestResponse, ComponentHandle, LogicalPosition, LogicalSize, Model, ModelRc,
+    SharedString, VecModel,
+};
+use tracing_subscriber::layer::SubscriberExt;
+use tracing_subscriber::util::SubscriberInitExt;
+
+use acacia_editor_manifest::build_builtin_manifest;
+use acacia_editor_runtime::RuntimePlayBackend;
+mod control;
+mod dock;
+mod thumbnails;
+mod viewport_world;
+use thumbnails::ThumbnailCache;
+// `viewport.rs` is shared verbatim with `tests/viewport_render.rs`.
+mod viewport;
+use acacia_gizmos::GizmoTool;
+use dock::bind::DockState;
+use viewport::{TransformValues, ViewportDebugStats, ViewportRenderer};
+
+slint::include_modules!();
+
+thread_local! {
+    /// Shell-side thumbnail cache for the asset browser. Lives on the UI thread
+    /// (it holds non-`Send` `slint::Image`s) and is consulted by the panel sink
+    /// layer while building the asset grid; threading it explicitly through every
+    /// action closure would be noise, so the single-threaded shell reaches it
+    /// here at each sync seam.
+    static THUMBS: ThumbnailCache = ThumbnailCache::default();
+}
+
+thread_local! {
+    static FLOATING_WINDOWS: RefCell<Vec<FloatingPanelWindow>> = RefCell::new(Vec::new());
+}
+
+thread_local! {
+    /// Handles the inspector->viewport reflect loop reaches at the `run_command`
+    /// seam: after an edit produces an `EditorRefreshHint::World`, the edited
+    /// world is re-serialized and reloaded into the live renderer so the viewport
+    /// reflects the change. Set once at startup; like THUMBS, threading the
+    /// renderer through every action closure would be noise on the single-threaded
+    /// shell. `playing` suppresses the reflect while play mode owns the viewport.
+    static REFLECT: RefCell<Option<ReflectHandles>> = RefCell::new(None);
+}
+
+/// Shared handles the reflect loop borrows on the UI thread. Stored behind
+/// `REFLECT` so `run_command` can reach the live renderer without threading it
+/// through ~30 action closures.
+struct ReflectHandles {
+    renderer: Rc<RefCell<ViewportRenderer>>,
+    play_renderer: Rc<RefCell<ViewportRenderer>>,
+    playing: Rc<RefCell<bool>>,
+    viewport_frame_requests: Rc<RefCell<u8>>,
+    play_view_frame_requests: Rc<RefCell<u8>>,
+}
+
+thread_local! {
+    /// Live-control handles the socket pump reaches on the UI thread. Set once at
+    /// startup when `ACACIA_EDITOR_SHELL_SERVE` enables the control server; the
+    /// `Send` closure posted from the transport thread reads them here so the
+    /// `!Send` `Rc`s never cross a thread boundary (mirrors THUMBS / REFLECT).
+    static LIVE: RefCell<Option<LiveHandles>> = RefCell::new(None);
+}
+
+/// Handles the live-control pump borrows on the UI thread to drive the running
+/// editor in response to wire requests: the host for edits, and the renderer /
+/// play state for the live-only `render_frame` and `play` routes.
+struct LiveHandles {
+    host: Rc<RefCell<EditorHost>>,
+    renderer: Rc<RefCell<ViewportRenderer>>,
+    play_renderer: Rc<RefCell<ViewportRenderer>>,
+    playing: Rc<RefCell<bool>>,
+    play_backend: Rc<RefCell<RuntimePlayBackend>>,
+    play_view_frame_requests: Rc<RefCell<u8>>,
+    project_root: Rc<PathBuf>,
+}
+
+/// Initial dock-area size used to seed the first solve before the window is
+/// shown. The dock area's `changed` callbacks correct it to the real size on the
+/// first layout pass. Derived from the window minimum minus the menu strip.
+const INITIAL_DOCK_W: f32 = 1100.0;
+const INITIAL_DOCK_H: f32 = 690.0;
+
+/// Initial offscreen render size before Slint reports the real docked panel
+/// rect. After startup, each viewport owns a physical-pixel render target that
+/// tracks its visible content rect.
+const VIEWPORT_WIDTH: u32 = 1280;
+const VIEWPORT_HEIGHT: u32 = 720;
+const PLAY_VIEW_16_9_WIDTH: u32 = 1280;
+const PLAY_VIEW_16_9_HEIGHT: u32 = 720;
+const PLAY_VIEW_4_3_WIDTH: u32 = 1024;
+const PLAY_VIEW_4_3_HEIGHT: u32 = 768;
+const MAX_VIEWPORT_DEVICE_SIZE: u32 = 4096;
+const EDITOR_VIEWPORT_FRAME_INTERVAL_MS: u64 = 33;
+const VIEWPORT_SINGLE_FRAME_REQUEST: u8 = 1;
+const VIEWPORT_SETTLE_FRAME_REQUESTS: u8 = 8;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct ViewportSurfaceMetrics {
+    device_width: u32,
+    device_height: u32,
+}
+
+impl ViewportSurfaceMetrics {
+    fn from_logical(logical_width: f32, logical_height: f32, scale_factor: f32) -> Option<Self> {
+        if logical_width < 1.0 || logical_height < 1.0 {
+            return None;
+        }
+        let scale = scale_factor.max(1.0e-3);
+        Some(Self {
+            device_width: ((logical_width * scale).round() as i64)
+                .clamp(1, MAX_VIEWPORT_DEVICE_SIZE as i64) as u32,
+            device_height: ((logical_height * scale).round() as i64)
+                .clamp(1, MAX_VIEWPORT_DEVICE_SIZE as i64) as u32,
+        })
+    }
+
+    fn size(self) -> (u32, u32) {
+        (self.device_width, self.device_height)
+    }
+}
+
+fn play_view_render_metrics(
+    window: &MainWindow,
+    visible_surface: Option<ViewportSurfaceMetrics>,
+) -> Option<ViewportSurfaceMetrics> {
+    let bridge = window.global::<EditorBridge>();
+    play_view_render_metrics_for_aspect(bridge.get_play_view_aspect(), visible_surface)
+}
+
+fn play_view_render_metrics_for_aspect(
+    aspect_mode: i32,
+    visible_surface: Option<ViewportSurfaceMetrics>,
+) -> Option<ViewportSurfaceMetrics> {
+    visible_surface?;
+    match aspect_mode {
+        1 => Some(ViewportSurfaceMetrics {
+            device_width: PLAY_VIEW_16_9_WIDTH,
+            device_height: PLAY_VIEW_16_9_HEIGHT,
+        }),
+        2 => Some(ViewportSurfaceMetrics {
+            device_width: PLAY_VIEW_4_3_WIDTH,
+            device_height: PLAY_VIEW_4_3_HEIGHT,
+        }),
+        _ => visible_surface,
+    }
+}
+
+/// Shell-local profiler panel state (UI-thread only). `selected` pins the detail
+/// view to a frame number; when `follow_live` is set the panel follows the latest
+/// frame instead. `enabled` mirrors the collection toggle. These are not editor
+/// commands — profiler data is live engine telemetry, like the viewport image.
+struct ProfilerUiState {
+    selected: Option<u64>,
+    follow_live: bool,
+    enabled: bool,
+}
+
+fn request_viewport_frames(requests: &Rc<RefCell<u8>>, frames: u8) {
+    let mut pending = requests.borrow_mut();
+    *pending = (*pending).max(frames);
+}
+
+impl Default for ProfilerUiState {
+    fn default() -> Self {
+        Self {
+            selected: None,
+            follow_live: true,
+            enabled: true,
+        }
+    }
+}
+
+fn smoke_error(message: impl Into<String>) -> std::io::Error {
+    std::io::Error::new(
+        std::io::ErrorKind::Other,
+        format!("acacia-editor-shell smoke: {}", message.into()),
+    )
+}
+
+fn smoke_assert_dock_float_round_trip(
+    dock: &mut DockState,
+    window: &MainWindow,
+) -> Result<(), std::io::Error> {
+    let bridge = window.global::<EditorBridge>();
+    let default_leaves = slint::Model::row_count(&bridge.get_dock_leaves());
+    if !dock.float_panel(dock::registry::INSPECTOR) {
+        return Err(smoke_error(
+            "Inspector panel should float from the default dock",
+        ));
+    }
+    dock.push_models(window);
+    let floated_leaves = slint::Model::row_count(&bridge.get_dock_leaves());
+    let floated_menu_open = bridge
+        .get_window_menu()
+        .iter()
+        .any(|entry| entry.id.as_str() == dock::registry::INSPECTOR && entry.open);
+    if !dock.is_floating(dock::registry::INSPECTOR) || !floated_menu_open {
+        return Err(smoke_error(
+            "floating Inspector should remain open in the Window menu",
+        ));
+    }
+
+    if !dock.dock_floating_panel(dock::registry::INSPECTOR) {
+        return Err(smoke_error(
+            "floating Inspector should dock back into the tree",
+        ));
+    }
+    dock.push_models(window);
+    let redocked_leaves = slint::Model::row_count(&bridge.get_dock_leaves());
+    let redocked_menu_open = bridge
+        .get_window_menu()
+        .iter()
+        .any(|entry| entry.id.as_str() == dock::registry::INSPECTOR && entry.open);
+    if dock.is_floating(dock::registry::INSPECTOR) || !redocked_menu_open {
+        return Err(smoke_error(
+            "redocked Inspector should not remain floating and should stay open",
+        ));
+    }
+    if redocked_leaves != default_leaves {
+        return Err(smoke_error(
+            "redocked Inspector should restore its right-side dock leaf",
+        ));
+    }
+
+    println!(
+        "acacia-editor-shell smoke: dock_float panel=inspector default_leaves={default_leaves} \
+         floated_leaves={floated_leaves} redocked_leaves={redocked_leaves}",
+    );
+    Ok(())
+}
+
+fn smoke_assert_inspector_paths(
+    host: &Rc<RefCell<EditorHost>>,
+    window: &MainWindow,
+) -> Result<(), std::io::Error> {
+    let (node_id, node_name, project_name, requires_script_node) = {
+        let snapshot = host.borrow().service().snapshot();
+        let requires_script_node = snapshot.project_name == "acacia-browser-quest";
+        let scripted = snapshot
+            .scene_nodes
+            .iter()
+            .find(|node| !node.scripts.is_empty());
+        if requires_script_node && scripted.is_none() {
+            return Err(smoke_error(
+                "Browser Quest should expose at least one scripted world node",
+            ));
+        }
+        let node = scripted
+            .or_else(|| snapshot.scene_nodes.iter().find(|node| node.name != "Root"))
+            .or_else(|| snapshot.scene_nodes.first())
+            .ok_or_else(|| smoke_error("world node hierarchy should not be empty"))?;
+        (
+            node.id.clone(),
+            node.name.clone(),
+            snapshot.project_name,
+            requires_script_node,
+        )
+    };
+
+    let result = run_command(host, window, {
+        let node_id = node_id.clone();
+        move |service| service.select_node(&node_id)
+    });
+    if !result.is_success() {
+        return Err(smoke_error(format!(
+            "node selection failed for {node_name}: {}",
+            result.message
+        )));
+    }
+
+    let node_snapshot = host.borrow().service().snapshot();
+    let bridge = window.global::<EditorBridge>();
+    let node_bridge_rows = slint::Model::row_count(&bridge.get_inspector_rows());
+    let node_field_rows: usize = node_snapshot
+        .inspector_sections
+        .iter()
+        .map(|section| section.fields.len())
+        .sum();
+    let script_sections = node_snapshot
+        .inspector_sections
+        .iter()
+        .filter(|section| section.kind == SectionKind::Script)
+        .count();
+    let script_rows = node_snapshot
+        .inspector_sections
+        .iter()
+        .flat_map(|section| section.fields.iter())
+        .filter(|field| field.is_script)
+        .count();
+
+    if node_snapshot.selected_node_id != node_id {
+        return Err(smoke_error(
+            "node selection did not reach the service snapshot",
+        ));
+    }
+    if !node_snapshot.selected_asset_id.is_empty() {
+        return Err(smoke_error(
+            "node selection should clear the selected asset",
+        ));
+    }
+    if node_snapshot.inspector_sections.is_empty() || node_bridge_rows == 0 {
+        return Err(smoke_error("node selection should populate Inspector rows"));
+    }
+    if bridge.get_inspector_target_name().as_str() != node_name {
+        return Err(smoke_error(
+            "Inspector target name did not match selected node",
+        ));
+    }
+    if bridge.get_inspector_target_source().as_str() != "World Node" {
+        return Err(smoke_error(
+            "Inspector target source did not identify a world node",
+        ));
+    }
+    if bridge.get_inspector_target_type().as_str() != "node" {
+        return Err(smoke_error(
+            "Inspector target type did not identify a world node",
+        ));
+    }
+    if bridge.get_selected_node_id().as_str() != node_id
+        || bridge.get_inspector_selection_count() != node_snapshot.selected_node_ids.len() as i32
+    {
+        return Err(smoke_error(
+            "node selection metadata did not reach the Inspector bridge",
+        ));
+    }
+    if !bridge.get_has_inspector_selection()
+        || !bridge.get_inspector_can_rename()
+        || !bridge.get_inspector_has_enabled_toggle()
+    {
+        return Err(smoke_error(
+            "node Inspector target affordances should be enabled",
+        ));
+    }
+    if requires_script_node && (script_sections == 0 || script_rows == 0) {
+        return Err(smoke_error(
+            "Browser Quest scripted node should expose script Inspector rows",
+        ));
+    }
+
+    let (asset_id, asset_name, asset_kind) = {
+        let snapshot = host.borrow().service().snapshot();
+        let asset = snapshot
+            .assets
+            .iter()
+            .find(|asset| !asset.inspector_fields.is_empty())
+            .ok_or_else(|| smoke_error("asset browser should expose inspectable assets"))?;
+        (asset.id.clone(), asset.name.clone(), asset.kind.clone())
+    };
+
+    let result = run_command(host, window, {
+        let asset_id = asset_id.clone();
+        move |service| service.select_asset(&asset_id)
+    });
+    if !result.is_success() {
+        return Err(smoke_error(format!(
+            "asset selection failed for {asset_name}: {}",
+            result.message
+        )));
+    }
+
+    let asset_snapshot = host.borrow().service().snapshot();
+    let asset_bridge_rows = slint::Model::row_count(&bridge.get_inspector_rows());
+    let asset_field_rows: usize = asset_snapshot
+        .inspector_sections
+        .iter()
+        .map(|section| section.fields.len())
+        .sum();
+
+    if asset_snapshot.selected_asset_id != asset_id {
+        return Err(smoke_error(
+            "asset selection did not reach the service snapshot",
+        ));
+    }
+    if !asset_snapshot.selected_node_id.is_empty() {
+        return Err(smoke_error(
+            "asset selection should clear the selected node",
+        ));
+    }
+    if asset_snapshot.inspector_sections.is_empty() || asset_bridge_rows == 0 {
+        return Err(smoke_error(
+            "asset selection should populate Inspector rows",
+        ));
+    }
+    if bridge.get_inspector_target_name().as_str() != asset_name
+        || bridge.get_inspector_target_kind().as_str() != asset_kind
+    {
+        return Err(smoke_error("Inspector target did not match selected asset"));
+    }
+    if bridge.get_inspector_target_source().as_str() != "Asset"
+        || bridge.get_selected_asset_name().as_str() != asset_name
+        || bridge.get_selected_asset_kind().as_str() != asset_kind
+        || bridge.get_selected_asset_path().is_empty()
+        || bridge.get_selected_asset_state().is_empty()
+    {
+        return Err(smoke_error(
+            "asset selection metadata did not reach the bridge",
+        ));
+    }
+    if bridge.get_inspector_target_type().as_str() != "asset" {
+        return Err(smoke_error(
+            "Inspector target type did not identify an asset",
+        ));
+    }
+    if !bridge.get_has_inspector_selection()
+        || bridge.get_inspector_can_rename()
+        || bridge.get_inspector_has_enabled_toggle()
+    {
+        return Err(smoke_error(
+            "asset Inspector target affordances should be read-only",
+        ));
+    }
+
+    println!(
+        "acacia-editor-shell smoke: inspector project=\"{project_name}\" node=\"{node_name}\" \
+         node_sections={node_sections} node_fields={node_field_rows} node_bridge_rows={node_bridge_rows} \
+         script_sections={script_sections} script_rows={script_rows} asset=\"{asset_name}\" \
+         asset_kind=\"{asset_kind}\" asset_sections={asset_sections} asset_fields={asset_field_rows} \
+         asset_bridge_rows={asset_bridge_rows}",
+        node_sections = node_snapshot.inspector_sections.len(),
+        asset_sections = asset_snapshot.inspector_sections.len(),
+    );
+    Ok(())
+}
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    // Route engine `tracing` events into a channel the editor drains into the
+    // console panel. `try_init` (not `init`) so a test harness or a second call
+    // can't panic on an already-installed global subscriber.
+    let (log_tx, log_rx) = LogCollector::channel();
+    let _ = tracing_subscriber::registry()
+        .with(ConsoleTracingLayer::new(log_tx))
+        .try_init();
+
+    // Build the editor host from the configured startup project so the panels
+    // show real project data. The host lives behind a shared handle so every
+    // action callback can borrow it on the UI thread.
+    let startup_project_root = startup_project_path();
+    let smoke_mode =
+        std::env::var_os("ACACIA_EDITOR_SHELL_SMOKE").is_some_and(|value| value == "1");
+    let host = Rc::new(RefCell::new(build_startup_host(
+        &startup_project_root,
+        smoke_mode,
+    )?));
+    let snapshot = host.borrow().service().snapshot();
+
+    // Project root for the native file dialog. Asset paths are project-relative,
+    // so import/move closures rebase the dialog's absolute pick against this.
+    let project_root = Rc::new(startup_project_root);
+
+    let window = MainWindow::new()?;
+    window.window().set_maximized(true);
+    sync_all_surfaces(&window, &snapshot);
+
+    if smoke_mode {
+        // Smoke mode: prove the snapshot-to-panel wiring and the engine render
+        // path end-to-end without opening a window.
+        println!(
+            "acacia-editor-shell smoke: project=\"{project}\" hierarchy_rows={hierarchy} \
+             assets={assets} console={console} inspector_rows={inspector}",
+            project = snapshot.project_name,
+            hierarchy = snapshot.scene_nodes.len(),
+            assets = snapshot.assets.len(),
+            console = snapshot.console_entries.len(),
+            inspector = snapshot.inspector_fields.len(),
+        );
+
+        // Asset-browser wiring: folder tree size and, across the browsable
+        // (top-level) assets, how many resolve to a real decoded image thumbnail
+        // versus a per-kind placeholder.
+        let folder_tree = acacia_editor::asset_tree::folder_tree(&snapshot.assets);
+        let folders = folder_tree.len();
+        let browsable = acacia_editor::asset_tree::assets_in_folder(&snapshot.assets, "", true);
+        let thumbs_image = browsable
+            .iter()
+            .filter(|asset| thumbnails::is_image_path(&asset.path))
+            .count();
+        let thumbs_placeholder = browsable.len() - thumbs_image;
+        println!(
+            "acacia-editor-shell smoke: folders={folders} thumbs_image={thumbs_image} \
+             thumbs_placeholder={thumbs_placeholder}",
+        );
+
+        // Exercise the dock wiring against a real window: solve the default tree
+        // and confirm it pushes the expected leaf/splitter models into the
+        // bridge global (4 leaves: hierarchy, viewport, assets+console, inspector;
+        // 3 gutters: 2 in the root row + 1 in the center column).
+        let mut dock = DockState::new();
+        dock.set_area(INITIAL_DOCK_W, INITIAL_DOCK_H);
+        dock.push_models(&window);
+        let bridge = window.global::<EditorBridge>();
+        let leaves = slint::Model::row_count(&bridge.get_dock_leaves());
+        let splitters = slint::Model::row_count(&bridge.get_dock_splitters());
+        let window_menu = slint::Model::row_count(&bridge.get_window_menu());
+        println!(
+            "acacia-editor-shell smoke: dock leaves={leaves} splitters={splitters} \
+             window_menu={window_menu} viewport_mounted={mounted}",
+            mounted = dock.is_viewport_mounted(),
+        );
+        smoke_assert_dock_float_round_trip(&mut dock, &window)?;
+        smoke_assert_inspector_paths(&host, &window)?;
+
+        let mut renderer = ViewportRenderer::new(VIEWPORT_WIDTH, VIEWPORT_HEIGHT);
+        renderer.set_mesh_cache_dir(project_root.join(".acacia-cache/imports/desktop"));
+        configure_viewport_project_assets(&mut renderer, project_root.as_ref()).map_err(|err| {
+            std::io::Error::new(
+                std::io::ErrorKind::Other,
+                format!("acacia-editor-shell smoke: {err}"),
+            )
+        })?;
+        let Some(scene) = load_initial_world(&host).map_err(|err| {
+            std::io::Error::new(
+                std::io::ErrorKind::Other,
+                format!("acacia-editor-shell smoke: {err}"),
+            )
+        })?
+        else {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::Other,
+                "acacia-editor-shell smoke: no startup world could be loaded",
+            )
+            .into());
+        };
+        renderer.set_world(&scene).map_err(|err| {
+            std::io::Error::new(
+                std::io::ErrorKind::Other,
+                format!("acacia-editor-shell smoke: set_world failed: {err}"),
+            )
+        })?;
+        let mut bytes = Vec::new();
+        for _ in 0..240 {
+            bytes = renderer.render();
+            if let Some(frame) = renderer.wait_for_pending_readback(Duration::from_millis(25)) {
+                bytes = frame;
+            }
+            let stats = renderer.debug_stats();
+            if summarize(&bytes).0 && viewport_content_ready(&stats) {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(16));
+        }
+        let render_stats = renderer.debug_stats();
+        let (w, h) = (renderer.width(), renderer.height());
+        let center = center_pixel(&bytes, w, h);
+        let (non_blank, mean_luma) = summarize(&bytes);
+        println!(
+            "acacia-editor-shell smoke: viewport {w}x{h} gpu_ready={gpu} center_rgba={center:?} \
+             non_blank={non_blank} mean_luma={mean_luma:.4}",
+            gpu = renderer.gpu_ready(),
+        );
+        renderer.resize(960, 540);
+        let mut resized_bytes = bytes.clone();
+        for _ in 0..120 {
+            resized_bytes = renderer.render();
+            if let Some(frame) = renderer.wait_for_pending_readback(Duration::from_millis(25)) {
+                resized_bytes = frame;
+            }
+            if summarize(&resized_bytes).0 {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(16));
+        }
+        let resized_stats = renderer.debug_stats();
+        let resized_center = center_pixel(&resized_bytes, renderer.width(), renderer.height());
+        let (resize_non_blank, resize_mean_luma) = summarize(&resized_bytes);
+        println!(
+            "acacia-editor-shell smoke: resize viewport {w}x{h} center_rgba={center:?} \
+             non_blank={non_blank} mean_luma={mean_luma:.4} readbacks={readbacks}",
+            w = renderer.width(),
+            h = renderer.height(),
+            center = resized_center,
+            non_blank = resize_non_blank,
+            mean_luma = resize_mean_luma,
+            readbacks = resized_stats.completed_readbacks,
+        );
+        let viewport_smoke_failed = renderer.gpu_ready() && (!non_blank || !resize_non_blank);
+        println!(
+            "acacia-editor-shell smoke: world2d cameras={cameras} g2d={g2d} \
+             sprites={sprites} sprite_catalog={sprite_catalog} sprite_loaded={sprite_loaded} \
+             collected_sprites={collected_sprites} prepared_sprites={prepared_sprites} \
+             prepared_atlases={prepared_atlases} placeholder_atlases={placeholder_atlases} \
+             viewable_atlases={viewable_atlases} alpha_max={alpha_max} \
+             first_sprite=({first_sprite_x:.2},{first_sprite_y:.2}) tilemaps={tilemaps} \
+             tile_catalog={tile_catalog} tile_loaded={tile_loaded} prepared_tilemaps={prepared_tilemaps} \
+             tile_cells={tile_cells} nonzero_tiles={nonzero_tiles} tile_atlases={tile_atlases} \
+             tile_viewable={tile_viewable} \
+             asset_refs=s:{asset_ref_sprites}/a:{asset_ref_anim_clips}/ts:{asset_ref_tilesets}/td:{asset_ref_tile_data} \
+             asset_state=loading:{asset_loading}/failed:{asset_failed}/missing:{asset_missing} \
+             sprite_gpu={sprite_gpu} sprite_view={sprite_view} sprite_frame={sprite_frame} \
+             sprite_instances={sprite_instances} tile_gpu={tile_gpu} fullscreen={fullscreen} \
+             readback_pending={readback_pending} readbacks={readbacks}",
+            cameras = render_stats.cameras_2d,
+            g2d = render_stats.global_transforms_2d,
+            sprites = render_stats.sprite_renderers,
+            sprite_catalog = render_stats.sprite_catalog_hits,
+            sprite_loaded = render_stats.sprite_loaded,
+            collected_sprites = render_stats.collected_sprites,
+            prepared_sprites = render_stats.prepared_sprites,
+            prepared_atlases = render_stats.prepared_atlases,
+            placeholder_atlases = render_stats.prepared_placeholder_atlases,
+            viewable_atlases = render_stats.prepared_viewable_atlases,
+            alpha_max = render_stats.prepared_alpha_max,
+            first_sprite_x = render_stats.first_sprite_x,
+            first_sprite_y = render_stats.first_sprite_y,
+            tilemaps = render_stats.tilemaps,
+            tile_catalog = render_stats.tile_catalog_hits,
+            tile_loaded = render_stats.tile_loaded,
+            prepared_tilemaps = render_stats.prepared_tilemaps,
+            tile_cells = render_stats.prepared_tile_cells,
+            nonzero_tiles = render_stats.prepared_nonzero_tiles,
+            tile_atlases = render_stats.prepared_tile_atlases,
+            tile_viewable = render_stats.prepared_tile_viewable_atlases,
+            asset_ref_sprites = render_stats.asset_preload_sprites,
+            asset_ref_anim_clips = render_stats.asset_preload_anim_clips,
+            asset_ref_tilesets = render_stats.asset_preload_tilesets,
+            asset_ref_tile_data = render_stats.asset_preload_tile_data,
+            asset_loading = render_stats.asset_loading,
+            asset_failed = render_stats.asset_failed,
+            asset_missing = render_stats.asset_missing,
+            sprite_gpu = render_stats.sprite_render_resources,
+            sprite_view = render_stats.sprite_view_buffer,
+            sprite_frame = render_stats.sprite_prepared_frame,
+            sprite_instances = render_stats.sprite_instance_buffer,
+            tile_gpu = render_stats.tilemap_render_resources,
+            fullscreen = render_stats.fullscreen_pipeline,
+            readback_pending = render_stats.readback_pending,
+            readbacks = render_stats.completed_readbacks,
+        );
+        // Drive a few more frames so the profiler ring buffer fills (the finalize
+        // system records frame N during frame N+1's EarlyUpdate), then prove the
+        // profiler snapshot transport and the sync_profiler builders end-to-end.
+        for _ in 0..5 {
+            renderer.render();
+        }
+        let snap = renderer.profiler_snapshot(None);
+        let (phase_count, system_count, span_count, gpu_pass_count) = snap
+            .selected_detail
+            .as_ref()
+            .map(|detail| {
+                (
+                    detail.phases.iter().count(),
+                    detail.systems.len(),
+                    detail.spans.len(),
+                    detail.gpu_passes.len(),
+                )
+            })
+            .unwrap_or((0, 0, 0, 0));
+        println!(
+            "acacia-editor-shell smoke: profiler frames={frames} phases={phase_count} \
+             systems={system_count} spans={span_count} gpu_passes={gpu_pass_count}",
+            frames = snap.summaries.len(),
+        );
+        if let Some(detail) = snap.selected_detail.as_ref() {
+            let names = detail
+                .gpu_passes
+                .iter()
+                .map(|pass| pass.name.as_str())
+                .collect::<Vec<_>>()
+                .join(",");
+            println!("acacia-editor-shell smoke: gpu_pass_names={names}");
+        }
+        assert!(
+            !snap.summaries.is_empty(),
+            "profiler should have recorded at least one frame after several updates"
+        );
+        assert!(
+            snap.selected_detail.is_some(),
+            "profiler snapshot should expose a selected/latest frame detail"
+        );
+        assert_eq!(
+            phase_count, 7,
+            "frame detail should carry all 7 scheduler phases, got {phase_count}"
+        );
+        assert!(
+            span_count >= 1,
+            "editor render loop should record at least the engine_update span, got {span_count}"
+        );
+        assert!(
+            !viewport_smoke_failed,
+            "viewport and resized viewport should both render nonblank frames"
+        );
+        return Ok(());
+    }
+
+    // The live engine renderer and profiler UI state are shared handles so both
+    // the action callbacks and the per-frame timer can borrow them on the UI
+    // thread (mirrors the host handle). The renderer drives the viewport image and
+    // is the source of the profiler panel's live telemetry.
+    let renderer = Rc::new(RefCell::new(ViewportRenderer::new(
+        VIEWPORT_WIDTH,
+        VIEWPORT_HEIGHT,
+    )));
+    let play_renderer = Rc::new(RefCell::new(ViewportRenderer::new(
+        VIEWPORT_WIDTH,
+        VIEWPORT_HEIGHT,
+    )));
+    // Point the viewport at the project's mesh import cache so scenes render real
+    // imported geometry. Missing meshes remain missing rather than being replaced
+    // with editor stand-ins.
+    {
+        let mut r = renderer.borrow_mut();
+        if let Some(open_project_root) = loaded_project_root(&host) {
+            r.set_mesh_cache_dir(open_project_root.join(".acacia-cache/imports/desktop"));
+            if let Err(err) = configure_viewport_project_assets(&mut r, &open_project_root) {
+                push_console_error(&window, &host, err, "viewport");
+            }
+        }
+    }
+    {
+        let mut r = play_renderer.borrow_mut();
+        if let Some(open_project_root) = loaded_project_root(&host) {
+            r.set_mesh_cache_dir(open_project_root.join(".acacia-cache/imports/desktop"));
+            if let Err(err) = configure_viewport_project_assets(&mut r, &open_project_root) {
+                push_console_error(&window, &host, err, "play view");
+            }
+        }
+    }
+    match load_initial_world(&host) {
+        Ok(Some(scene)) => {
+            if let Err(err) = renderer.borrow_mut().set_world(&scene) {
+                push_console_error(
+                    &window,
+                    &host,
+                    format!("viewport world load failed: {err}"),
+                    "viewport",
+                );
+            }
+            if let Err(err) = play_renderer.borrow_mut().reload_runtime_world(&scene) {
+                push_console_error(
+                    &window,
+                    &host,
+                    format!("play view world load failed: {err}"),
+                    "play view",
+                );
+            }
+        }
+        Ok(None) => {}
+        Err(err) => {
+            push_console_error(
+                &window,
+                &host,
+                format!("viewport world load failed: {err}"),
+                "viewport",
+            );
+        }
+    }
+    let profiler_ui = Rc::new(RefCell::new(ProfilerUiState::default()));
+
+    // Shared play-mode flag: false in edit mode. Play mode flips it; the reflect
+    // loop and the render timer both read it. The play backend owns its own
+    // headless runtime world (separate from the viewport's preview world).
+    let playing = Rc::new(RefCell::new(false));
+    let play_backend = Rc::new(RefCell::new(RuntimePlayBackend::new()));
+    let viewport_frame_requests = Rc::new(RefCell::new(VIEWPORT_SETTLE_FRAME_REQUESTS));
+    let play_view_frame_requests = Rc::new(RefCell::new(VIEWPORT_SETTLE_FRAME_REQUESTS));
+
+    // Register the reflect handles so `run_command` can push edited scenes into
+    // the live viewport (the inspector->viewport reflect loop).
+    REFLECT.with(|cell| {
+        *cell.borrow_mut() = Some(ReflectHandles {
+            renderer: Rc::clone(&renderer),
+            play_renderer: Rc::clone(&play_renderer),
+            playing: Rc::clone(&playing),
+            viewport_frame_requests: Rc::clone(&viewport_frame_requests),
+            play_view_frame_requests: Rc::clone(&play_view_frame_requests),
+        });
+    });
+
+    wire_actions(
+        &window,
+        &host,
+        &project_root,
+        &renderer,
+        &play_renderer,
+        &profiler_ui,
+        &play_backend,
+        &playing,
+        &play_view_frame_requests,
+    );
+
+    // Dock layout state, kept in its own cell so a dock mutation never needs the
+    // host borrow. Seed an initial solve so the first frame has positioned
+    // panels; the dock area's `changed` callbacks correct it to the real size on
+    // the first layout pass.
+    let dock = Rc::new(RefCell::new(DockState::new()));
+    wire_dock(&window, &dock, &host);
+    {
+        let mut state = dock.borrow_mut();
+        // Restore any saved layout for this project before the first solve.
+        if let Some(open_project_root) = loaded_project_root(&host) {
+            state.bind_project(open_project_root);
+        }
+        state.set_area(INITIAL_DOCK_W, INITIAL_DOCK_H);
+        state.push_models(&window);
+    }
+
+    // Live path: drive the headless engine renderer on a repeating timer. Each
+    // tick resizes the offscreen target to the on-screen panel (reported via the
+    // bridge), applies the editor camera (driven by the viewport input callbacks),
+    // renders, and pushes the frame into the bridge's viewport-frame property. It
+    // also pulls the profiler snapshot from the same engine ring buffer and syncs
+    // the Profiler panel.
+    let input = Rc::new(RefCell::new(ViewportInput::default()));
+    wire_viewport_input(
+        &window,
+        &host,
+        &renderer,
+        &input,
+        &playing,
+        &play_backend,
+        &viewport_frame_requests,
+    );
+
+    let weak = window.as_weak();
+    let viewport_timer = slint::Timer::default();
+    let mut last_tick = Instant::now();
+    viewport_timer.start(
+        slint::TimerMode::Repeated,
+        Duration::from_millis(EDITOR_VIEWPORT_FRAME_INTERVAL_MS),
+        {
+            let renderer = Rc::clone(&renderer);
+            let play_renderer = Rc::clone(&play_renderer);
+            let dock = Rc::clone(&dock);
+            let input = Rc::clone(&input);
+            let profiler_ui = Rc::clone(&profiler_ui);
+            let playing = Rc::clone(&playing);
+            let play_backend = Rc::clone(&play_backend);
+            let host = Rc::clone(&host);
+            let viewport_frame_requests = Rc::clone(&viewport_frame_requests);
+            let play_view_frame_requests = Rc::clone(&play_view_frame_requests);
+            move || {
+                let Some(window) = weak.upgrade() else {
+                    return;
+                };
+
+                let now = Instant::now();
+                let dt = now.duration_since(last_tick).as_secs_f32();
+                last_tick = now;
+
+                // Drive the engine only when a visible surface needs it. Hidden
+                // tab-stack panels stay mounted in the dock model but should not
+                // keep the preview world rendering while the editor is idle.
+                let (world_view_visible, play_view_visible, profiler_visible) = {
+                    let dock = dock.borrow();
+                    (
+                        dock.is_world_view_visible(),
+                        dock.is_play_view_visible(),
+                        dock.is_profiler_visible(),
+                    )
+                };
+                let profiler_drives_render = {
+                    let ui = profiler_ui.borrow();
+                    profiler_visible && ui.enabled && ui.follow_live
+                };
+                let mut playing_now = *playing.borrow();
+                let fly_dir = input.borrow().fly_dir();
+                let camera_flying = world_view_visible && fly_dir != Vec3::ZERO;
+                let world_content_pending = world_view_visible
+                    && viewport_needs_startup_render(&renderer.borrow().debug_stats());
+                let play_content_pending = play_view_visible
+                    && viewport_needs_startup_render(&play_renderer.borrow().debug_stats());
+                let drive_world_continuously = (playing_now && world_view_visible)
+                    || profiler_drives_render
+                    || camera_flying
+                    || world_content_pending;
+                let drive_play_continuously =
+                    (playing_now && play_view_visible) || play_content_pending;
+
+                let scale = window.window().scale_factor();
+                let (world_w_log, world_h_log) = viewport_size_from_surfaces(&window);
+                let (play_w_log, play_h_log) = play_view_size_from_surfaces(&window);
+                let world_surface =
+                    ViewportSurfaceMetrics::from_logical(world_w_log, world_h_log, scale);
+                let play_surface =
+                    ViewportSurfaceMetrics::from_logical(play_w_log, play_h_log, scale);
+                let play_render_surface = play_view_render_metrics(&window, play_surface);
+
+                let mut play_error: Option<String> = None;
+                let mut world_frame_to_sync: Option<(Vec<u8>, u32, u32)> = None;
+                let mut play_frame_to_sync: Option<(Vec<u8>, u32, u32)> = None;
+                let mut play_camera_status: Option<String> = None;
+                let mut renderer_advanced = false;
+                let mut live_scene: Option<NodeFile> = None;
+
+                if playing_now && (world_view_visible || play_view_visible) {
+                    let mut backend = play_backend.borrow_mut();
+                    if backend.is_active() {
+                        if let Some((w, h)) = play_render_surface.map(ViewportSurfaceMetrics::size)
+                        {
+                            if let Err(err) = backend.set_viewport_size(w, h) {
+                                play_error = Some(format!("play viewport resize failed: {err}"));
+                            }
+                        }
+                        let stepped = backend.step(1).and_then(|_| backend.snapshot());
+                        match stepped {
+                            Ok(live) => match host.borrow().service().to_node_file() {
+                                Ok(mut base) => {
+                                    overlay_live_transforms(&mut base, &live);
+                                    live_scene = Some(base);
+                                }
+                                Err(err) => {
+                                    play_error = Some(format!("play base serialize failed: {err}"));
+                                }
+                            },
+                            Err(err) => {
+                                play_error = Some(format!("play stopped: {err}"));
+                            }
+                        }
+                    }
+                    if !backend.is_active() {
+                        drop(backend);
+                        *playing.borrow_mut() = false;
+                        playing_now = false;
+                        sync_play_state_surfaces(&window, false);
+                    }
+                }
+
+                {
+                    let mut r = renderer.borrow_mut();
+                    let mut size_changed = false;
+
+                    // Match the offscreen target to the visible viewport panel, in
+                    // device pixels. A resize requests one fresh frame; the previous
+                    // frame is scaled into the new buffer until readback completes.
+                    if let Some((dw, dh)) = world_surface
+                        .map(ViewportSurfaceMetrics::size)
+                        .filter(|_| world_view_visible)
+                    {
+                        if dw != r.width() || dh != r.height() {
+                            r.resize(dw, dh);
+                            size_changed = true;
+                            request_viewport_frames(
+                                &viewport_frame_requests,
+                                VIEWPORT_SINGLE_FRAME_REQUEST,
+                            );
+                        }
+                    }
+
+                    let pending_readback = r.has_pending_readback();
+                    let steady_edit_mode = !drive_world_continuously;
+                    if world_view_visible && pending_readback && steady_edit_mode {
+                        if let Some(bytes) = r.poll_pending_frame() {
+                            world_frame_to_sync = Some((bytes, r.width(), r.height()));
+                            renderer_advanced = true;
+                        }
+                    } else {
+                        let requested_frames = *viewport_frame_requests.borrow();
+                        let should_render = drive_world_continuously
+                            || (world_view_visible && (requested_frames > 0 || size_changed));
+                        if should_render {
+                            if let Some(scene) = live_scene.as_ref() {
+                                if let Err(err) = r.reload_world(scene) {
+                                    play_error = Some(format!("play world reload failed: {err}"));
+                                }
+                            }
+
+                            if camera_flying {
+                                r.fly_view(fly_dir, dt);
+                            }
+
+                            if !drive_world_continuously {
+                                let mut requests = viewport_frame_requests.borrow_mut();
+                                if *requests > 0 {
+                                    *requests -= 1;
+                                }
+                            }
+
+                            let bytes = r.render();
+                            if world_view_visible {
+                                world_frame_to_sync = Some((bytes, r.width(), r.height()));
+                            }
+                            renderer_advanced = true;
+                        }
+                    }
+                }
+                {
+                    let mut r = play_renderer.borrow_mut();
+                    let mut size_changed = false;
+
+                    if let Some((dw, dh)) = play_render_surface
+                        .map(ViewportSurfaceMetrics::size)
+                        .filter(|_| play_view_visible)
+                    {
+                        if dw != r.width() || dh != r.height() {
+                            r.resize(dw, dh);
+                            size_changed = true;
+                            request_viewport_frames(
+                                &play_view_frame_requests,
+                                VIEWPORT_SINGLE_FRAME_REQUEST,
+                            );
+                        }
+                    }
+
+                    let pending_readback = r.has_pending_readback();
+                    let steady_edit_mode = !drive_play_continuously;
+                    if play_view_visible && pending_readback && steady_edit_mode {
+                        if let Some(bytes) = r.poll_pending_frame() {
+                            play_frame_to_sync = Some((bytes, r.width(), r.height()));
+                            play_camera_status = Some(r.runtime_camera_status());
+                            renderer_advanced = true;
+                        }
+                    } else {
+                        let requested_frames = *play_view_frame_requests.borrow();
+                        let should_render = drive_play_continuously
+                            || (play_view_visible && (requested_frames > 0 || size_changed));
+                        if should_render {
+                            if let Some(scene) = live_scene.as_ref() {
+                                if let Err(err) = r.reload_runtime_world(scene) {
+                                    play_error = Some(format!("play view reload failed: {err}"));
+                                }
+                            } else if !playing_now {
+                                match host.borrow().service().to_node_file() {
+                                    Ok(scene) => {
+                                        if let Err(err) = r.reload_runtime_world(&scene) {
+                                            play_error =
+                                                Some(format!("play view reload failed: {err}"));
+                                        }
+                                    }
+                                    Err(err) => {
+                                        play_error =
+                                            Some(format!("play view serialize failed: {err}"));
+                                    }
+                                }
+                            }
+
+                            if !drive_play_continuously {
+                                let mut requests = play_view_frame_requests.borrow_mut();
+                                if *requests > 0 {
+                                    *requests -= 1;
+                                }
+                            }
+
+                            let bytes = r.render_runtime();
+                            play_camera_status = Some(r.runtime_camera_status());
+                            if play_view_visible {
+                                play_frame_to_sync = Some((bytes, r.width(), r.height()));
+                            }
+                            renderer_advanced = true;
+                        }
+                    }
+                }
+
+                // Surface any play-step error to the console now the borrows are free.
+                if let Some(msg) = play_error {
+                    push_console_error(&window, &host, msg, "play");
+                }
+                if let Some((bytes, w, h)) = world_frame_to_sync {
+                    let buffer = slint::SharedPixelBuffer::<slint::Rgba8Pixel>::clone_from_slice(
+                        &bytes, w, h,
+                    );
+                    sync_viewport_frame_surfaces(&window, slint::Image::from_rgba8(buffer));
+                }
+                if let Some((bytes, w, h)) = play_frame_to_sync {
+                    let buffer = slint::SharedPixelBuffer::<slint::Rgba8Pixel>::clone_from_slice(
+                        &bytes, w, h,
+                    );
+                    sync_play_view_frame_surfaces(&window, slint::Image::from_rgba8(buffer));
+                }
+                if let Some(status) = play_camera_status {
+                    sync_play_view_camera_status_surfaces(&window, status);
+                }
+
+                // Refresh the profiler panel from the same engine's ring buffer
+                // when it is visible and the renderer produced or consumed a frame.
+                if profiler_visible && (profiler_drives_render || renderer_advanced) {
+                    let (selected, follow_live, enabled) = {
+                        let ui = profiler_ui.borrow();
+                        let selected = if ui.follow_live { None } else { ui.selected };
+                        (selected, ui.follow_live, ui.enabled)
+                    };
+                    let snapshot = renderer.borrow().profiler_snapshot(selected);
+                    sync_profiler_surfaces(&window, &snapshot, follow_live, enabled);
+                }
+
+                // Drain engine `tracing` logs into the editor console so they appear
+                // in the panel. Cheap when idle (an empty drain); only rebuilds the
+                // console rows when new lines actually arrived.
+                let logs = log_rx.drain(256);
+                if !logs.is_empty() {
+                    {
+                        let mut host = host.borrow_mut();
+                        for entry in &logs {
+                            host.service_mut()
+                                .push_console_entry(log_entry_to_console(entry));
+                        }
+                    }
+                    sync_console(&window, &host);
+                }
+            }
+        },
+    );
+
+    // Optional live-control server: when `ACACIA_EDITOR_SHELL_SERVE=<socket>` is
+    // set, expose the RUNNING editor over a Unix socket so an external MCP/agent
+    // drives this window live (edits repaint here, not on a separate headless
+    // host). Off by default -- a normal launch starts no thread and binds no
+    // socket. The guard outlives `run()` so the socket is served for the window's
+    // lifetime and removed on exit.
+    let _control_guard = control::socket_path_from_env().and_then(|socket_path| {
+        LIVE.with(|cell| {
+            *cell.borrow_mut() = Some(LiveHandles {
+                host: Rc::clone(&host),
+                renderer: Rc::clone(&renderer),
+                play_renderer: Rc::clone(&play_renderer),
+                playing: Rc::clone(&playing),
+                play_backend: Rc::clone(&play_backend),
+                play_view_frame_requests: Rc::clone(&play_view_frame_requests),
+                project_root: Rc::clone(&project_root),
+            });
+        });
+        let weak = window.as_weak();
+        let handler = move |line: &str| -> String {
+            let line = line.to_owned();
+            let weak = weak.clone();
+            // Buffer of 1 so the posted reply never blocks the UI thread, even if
+            // this request already timed out and dropped the receiver.
+            let (tx, rx) = std::sync::mpsc::sync_channel::<String>(1);
+            let posted = slint::invoke_from_event_loop(move || {
+                let reply = match weak.upgrade() {
+                    Some(window) => control_dispatch_on_ui(&window, &line),
+                    None => protocol::session_error_json("editor window is gone"),
+                };
+                let _ = tx.send(reply);
+            });
+            if posted.is_err() {
+                return protocol::session_error_json("editor event loop is not running");
+            }
+            rx.recv_timeout(Duration::from_secs(10))
+                .unwrap_or_else(|_| protocol::session_error_json("editor did not respond in time"))
+        };
+        match control::spawn(socket_path.clone(), handler) {
+            Ok(guard) => {
+                eprintln!(
+                    "acacia-editor-shell: live control server listening on {}",
+                    socket_path.display()
+                );
+                Some(guard)
+            }
+            Err(err) => {
+                eprintln!(
+                    "acacia-editor-shell: failed to start live control server on {}: {err}",
+                    socket_path.display()
+                );
+                None
+            }
+        }
+    });
+
+    window.show()?;
+    request_startup_maximize(&window);
+    window.run()?;
+    drop(viewport_timer);
+    Ok(())
+}
+
+fn request_startup_maximize(window: &MainWindow) {
+    window.window().set_maximized(true);
+    maximize_native_window_to_visible_frame(window);
+    let weak_window = window.as_weak();
+    slint::Timer::single_shot(Duration::from_millis(100), move || {
+        if let Some(window) = weak_window.upgrade() {
+            window.window().set_maximized(true);
+            maximize_native_window_to_visible_frame(&window);
+        }
+    });
+}
+
+#[cfg(target_os = "macos")]
+fn maximize_native_window_to_visible_frame(window: &MainWindow) {
+    let Some(main_thread) = objc2::MainThreadMarker::new() else {
+        return;
+    };
+    let Some(screen) = objc2_app_kit::NSScreen::mainScreen(main_thread) else {
+        return;
+    };
+    let screen_frame = screen.frame();
+    let visible_frame = screen.visibleFrame();
+    let top = screen_frame.size.height - (visible_frame.origin.y + visible_frame.size.height);
+    let left = visible_frame.origin.x.round().max(0.0) as f32;
+    let top = top.round().max(0.0) as f32;
+    let width = visible_frame.size.width.round().max(1100.0) as f32;
+    let height = visible_frame.size.height.round().max(720.0) as f32;
+
+    window
+        .window()
+        .set_position(slint::LogicalPosition::new(left, top));
+    window
+        .window()
+        .set_size(slint::LogicalSize::new(width, height));
+}
+
+#[cfg(not(target_os = "macos"))]
+fn maximize_native_window_to_visible_frame(_window: &MainWindow) {}
+
+/// Map an engine log entry to an editor console entry. The log category (the
+/// `tracing` target) becomes the console source.
+fn log_entry_to_console(entry: &LogEntry) -> ConsoleEntry {
+    let message = entry.message.to_string();
+    let source = entry.category.to_string();
+    match entry.level {
+        LogLevel::Warning => ConsoleEntry::warn(message, source),
+        LogLevel::Error | LogLevel::Assert => ConsoleEntry::error(message, source),
+        LogLevel::Verbose | LogLevel::Log => ConsoleEntry::info(message, source),
+    }
+}
+
+/// Rebuild the console panel from the host's current console entries (a
+/// `Console`-only refresh). Used after draining engine logs or pushing command
+/// output, both of which append to the same console model.
+fn sync_all_surfaces(window: &MainWindow, snapshot: &EditorPanelSnapshot) {
+    THUMBS.with(|thumbs| {
+        dock::sinks::sync_all(window, snapshot, thumbs);
+        sync_floating_view_state(window);
+        FLOATING_WINDOWS.with(|cell| {
+            for floating in cell.borrow().iter() {
+                dock::sinks::sync_all(floating, snapshot, thumbs);
+            }
+        });
+    });
+}
+
+fn sync_hints_surfaces(
+    window: &MainWindow,
+    snapshot: &EditorPanelSnapshot,
+    hints: &[EditorRefreshHint],
+) {
+    THUMBS.with(|thumbs| {
+        dock::sinks::sync_hints(window, snapshot, hints, thumbs);
+        sync_floating_view_state(window);
+        FLOATING_WINDOWS.with(|cell| {
+            for floating in cell.borrow().iter() {
+                dock::sinks::sync_hints(floating, snapshot, hints, thumbs);
+            }
+        });
+    });
+}
+
+fn sync_hierarchy_surfaces(window: &MainWindow, snapshot: &EditorPanelSnapshot) {
+    dock::sinks::sync_hierarchy(window, snapshot);
+    sync_floating_view_state(window);
+    FLOATING_WINDOWS.with(|cell| {
+        for floating in cell.borrow().iter() {
+            dock::sinks::sync_hierarchy(floating, snapshot);
+        }
+    });
+}
+
+fn sync_inspector_surfaces(window: &MainWindow, snapshot: &EditorPanelSnapshot) {
+    dock::sinks::sync_inspector(window, snapshot);
+    sync_floating_view_state(window);
+    FLOATING_WINDOWS.with(|cell| {
+        for floating in cell.borrow().iter() {
+            dock::sinks::sync_inspector(floating, snapshot);
+        }
+    });
+}
+
+fn sync_profiler_surfaces(
+    window: &MainWindow,
+    snapshot: &acacia_profiler::ProfilerSnapshot,
+    follow_live: bool,
+    enabled: bool,
+) {
+    dock::sinks::sync_profiler(window, snapshot, follow_live, enabled);
+    sync_floating_view_state(window);
+    FLOATING_WINDOWS.with(|cell| {
+        for floating in cell.borrow().iter() {
+            dock::sinks::sync_profiler(floating, snapshot, follow_live, enabled);
+        }
+    });
+}
+
+fn sync_floating_view_state(window: &MainWindow) {
+    let source = window.global::<EditorBridge>();
+    FLOATING_WINDOWS.with(|cell| {
+        for floating in cell.borrow().iter() {
+            let target = floating.global::<EditorBridge>();
+            copy_bridge_view_state(&source, &target);
+        }
+    });
+}
+
+fn copy_bridge_view_state(source: &EditorBridge<'_>, target: &EditorBridge<'_>) {
+    target.set_hierarchy_filter(source.get_hierarchy_filter());
+    target.set_hierarchy_collapsed(source.get_hierarchy_collapsed());
+    target.set_hierarchy_selected_ids(source.get_hierarchy_selected_ids());
+    target.set_hierarchy_anchor_id(source.get_hierarchy_anchor_id());
+    target.set_hierarchy_drag_active(source.get_hierarchy_drag_active());
+    target.set_hierarchy_drag_source_id(source.get_hierarchy_drag_source_id());
+    target.set_hierarchy_drag_source_index(source.get_hierarchy_drag_source_index());
+    target.set_hierarchy_drag_target_index(source.get_hierarchy_drag_target_index());
+    target.set_hierarchy_drag_zone(source.get_hierarchy_drag_zone());
+    target.set_assets_list_view(source.get_assets_list_view());
+    target.set_component_filter(source.get_component_filter());
+    target.set_active_tool(source.get_active_tool());
+    target.set_reparent_mark_status(source.get_reparent_mark_status());
+    target.set_is_playing(source.get_is_playing());
+    target.set_play_view_aspect(source.get_play_view_aspect());
+    target.set_play_view_stats(source.get_play_view_stats());
+    target.set_play_view_frame(source.get_play_view_frame());
+    target.set_play_view_camera_status(source.get_play_view_camera_status());
+}
+
+fn sync_viewport_frame_surfaces(window: &MainWindow, frame: slint::Image) {
+    window
+        .global::<EditorBridge>()
+        .set_viewport_frame(frame.clone());
+    FLOATING_WINDOWS.with(|cell| {
+        for floating in cell.borrow().iter() {
+            floating
+                .global::<EditorBridge>()
+                .set_viewport_frame(frame.clone());
+        }
+    });
+}
+
+fn sync_play_view_frame_surfaces(window: &MainWindow, frame: slint::Image) {
+    window
+        .global::<EditorBridge>()
+        .set_play_view_frame(frame.clone());
+    FLOATING_WINDOWS.with(|cell| {
+        for floating in cell.borrow().iter() {
+            floating
+                .global::<EditorBridge>()
+                .set_play_view_frame(frame.clone());
+        }
+    });
+}
+
+fn sync_play_state_surfaces(window: &MainWindow, playing: bool) {
+    window.global::<EditorBridge>().set_is_playing(playing);
+    FLOATING_WINDOWS.with(|cell| {
+        for floating in cell.borrow().iter() {
+            floating.global::<EditorBridge>().set_is_playing(playing);
+        }
+    });
+}
+
+fn sync_play_view_camera_status_surfaces(window: &MainWindow, status: String) {
+    let status = SharedString::from(status);
+    window
+        .global::<EditorBridge>()
+        .set_play_view_camera_status(status.clone());
+    FLOATING_WINDOWS.with(|cell| {
+        for floating in cell.borrow().iter() {
+            floating
+                .global::<EditorBridge>()
+                .set_play_view_camera_status(status.clone());
+        }
+    });
+}
+
+fn viewport_size_from_surfaces(window: &MainWindow) -> (f32, f32) {
+    surface_size_from_surfaces(window, dock::registry::VIEWPORT)
+}
+
+fn play_view_size_from_surfaces(window: &MainWindow) -> (f32, f32) {
+    surface_size_from_surfaces(window, dock::registry::PLAY_VIEW)
+}
+
+fn surface_size_from_surfaces(window: &MainWindow, panel_id: &str) -> (f32, f32) {
+    let bridge = window.global::<EditorBridge>();
+    let main = if panel_id == dock::registry::PLAY_VIEW {
+        (
+            bridge.get_play_view_px_width(),
+            bridge.get_play_view_px_height(),
+        )
+    } else if panel_id == dock::registry::VIEWPORT {
+        (
+            bridge.get_viewport_px_width(),
+            bridge.get_viewport_px_height(),
+        )
+    } else {
+        (0.0, 0.0)
+    };
+    if main.0 >= 1.0 && main.1 >= 1.0 {
+        return main;
+    }
+    FLOATING_WINDOWS.with(|cell| {
+        cell.borrow()
+            .iter()
+            .find_map(|floating| {
+                let panel = floating.get_panel_id();
+                if panel != panel_id {
+                    return None;
+                }
+                let bridge = floating.global::<EditorBridge>();
+                let size = if panel_id == dock::registry::PLAY_VIEW {
+                    (
+                        bridge.get_play_view_px_width(),
+                        bridge.get_play_view_px_height(),
+                    )
+                } else {
+                    (
+                        bridge.get_viewport_px_width(),
+                        bridge.get_viewport_px_height(),
+                    )
+                };
+                (size.0 >= 1.0 && size.1 >= 1.0).then_some(size)
+            })
+            .unwrap_or(main)
+    })
+}
+
+fn sync_console(window: &MainWindow, host: &Rc<RefCell<EditorHost>>) {
+    let snapshot = host.borrow().service().snapshot();
+    sync_hints_surfaces(window, &snapshot, &[EditorRefreshHint::Console]);
+}
+
+/// Surface an editor error to the live console panel (and stderr) rather than
+/// failing silently. Used by the play / reflect paths where a failure would
+/// otherwise leave the viewport frozen with no feedback. The caller must hold no
+/// borrow of `host` when calling this.
+fn push_console_error(
+    window: &MainWindow,
+    host: &Rc<RefCell<EditorHost>>,
+    message: String,
+    source: &str,
+) {
+    eprintln!("acacia-editor-shell: {message}");
+    host.borrow_mut()
+        .service_mut()
+        .push_console_entry(ConsoleEntry::error(message, source));
+    sync_console(window, host);
+}
+
+/// Wire the dock callbacks: tab selection, splitter drag, and the dock-area
+/// resize round-trip. Each mutates the dock state, then re-solves and pushes
+/// fresh leaf/splitter models. Mirrors `run_command`'s borrow-then-sync shape
+/// over the dock cell, which is kept separate from the host cell so the two
+/// borrows never nest.
+fn wire_dock(window: &MainWindow, dock: &Rc<RefCell<DockState>>, host: &Rc<RefCell<EditorHost>>) {
+    let bridge = window.global::<EditorBridge>();
+
+    bridge.on_dock_area_resized({
+        let dock = Rc::clone(dock);
+        let weak = window.as_weak();
+        move |w, h| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            with_dock(&dock, &window, |state| state.set_area(w, h));
+        }
+    });
+
+    bridge.on_select_tab({
+        let dock = Rc::clone(dock);
+        let weak = window.as_weak();
+        move |leaf, tab| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            with_dock_save(&dock, &window, |state| {
+                state.select_tab(leaf.max(0) as usize, tab.max(0) as usize)
+            });
+        }
+    });
+
+    bridge.on_drag_splitter({
+        let dock = Rc::clone(dock);
+        let weak = window.as_weak();
+        move |index, cursor| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            with_dock(&dock, &window, |state| {
+                state.drag_splitter(index.max(0) as usize, cursor)
+            });
+        }
+    });
+
+    bridge.on_toggle_panel({
+        let dock = Rc::clone(dock);
+        let weak = window.as_weak();
+        move |panel| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let panel = panel.to_string();
+            let was_floating = dock.borrow().is_floating(&panel);
+            with_dock_save(&dock, &window, |state| state.toggle_panel(&panel));
+            if was_floating {
+                remove_floating_panel(&panel);
+            }
+        }
+    });
+
+    bridge.on_reset_layout({
+        let dock = Rc::clone(dock);
+        let weak = window.as_weak();
+        move || {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            with_dock_save(&dock, &window, |state| state.reset());
+        }
+    });
+
+    bridge.on_drop_panel({
+        let dock = Rc::clone(dock);
+        let weak = window.as_weak();
+        move |leaf, panel, nx, ny| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            with_dock_save(&dock, &window, |state| {
+                state.drop_panel(leaf.max(0) as usize, &panel, nx, ny)
+            });
+        }
+    });
+
+    bridge.on_dock_out_panel({
+        let dock = Rc::clone(dock);
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        move |panel| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let panel = panel.to_string();
+            let did_float =
+                with_dock_save_result(&dock, &window, |state| state.float_panel(panel.as_str()));
+            if did_float {
+                show_floating_panel(&window, &dock, &host, panel.as_str());
+            }
+        }
+    });
+
+    bridge.on_dock_floating_panel({
+        let dock = Rc::clone(dock);
+        let weak = window.as_weak();
+        move |panel| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let panel = panel.to_string();
+            let docked = with_dock_save_result(&dock, &window, |state| {
+                state.dock_floating_panel(panel.as_str())
+            });
+            if docked {
+                remove_floating_panel(panel.as_str());
+            }
+        }
+    });
+
+    // Persist the layout at the end of a splitter drag (the live `moved` events
+    // update weights without thrashing the disk).
+    bridge.on_save_layout({
+        let dock = Rc::clone(dock);
+        move || {
+            dock.borrow().save();
+        }
+    });
+}
+
+/// Mutate the dock state, then re-solve and push fresh models — all in one
+/// borrow of the dock cell. The window borrow is independent.
+fn with_dock(dock: &Rc<RefCell<DockState>>, window: &MainWindow, f: impl FnOnce(&mut DockState)) {
+    let mut state = dock.borrow_mut();
+    f(&mut state);
+    state.push_models(window);
+}
+
+/// Like [`with_dock`], but also persists the layout — used for structural
+/// changes (tab select, open/close, reset) that alter the saved spec. Resize and
+/// live splitter drags use [`with_dock`] and persist separately.
+fn with_dock_save(
+    dock: &Rc<RefCell<DockState>>,
+    window: &MainWindow,
+    f: impl FnOnce(&mut DockState),
+) {
+    with_dock_save_result(dock, window, |state| {
+        f(state);
+    });
+}
+
+fn with_dock_save_result<T>(
+    dock: &Rc<RefCell<DockState>>,
+    window: &MainWindow,
+    f: impl FnOnce(&mut DockState) -> T,
+) -> T {
+    let mut state = dock.borrow_mut();
+    let result = f(&mut state);
+    state.push_models(window);
+    state.save();
+    result
+}
+
+fn show_floating_panel(
+    window: &MainWindow,
+    dock: &Rc<RefCell<DockState>>,
+    host: &Rc<RefCell<EditorHost>>,
+    panel: &str,
+) {
+    if floating_panel_exists(panel) {
+        return;
+    }
+    let floating = match FloatingPanelWindow::new() {
+        Ok(window) => window,
+        Err(err) => {
+            eprintln!("acacia-editor-shell: failed to create floating panel {panel}: {err}");
+            with_dock_save(dock, window, |state| {
+                state.dock_floating_panel(panel);
+            });
+            return;
+        }
+    };
+    floating.set_panel_id(SharedString::from(panel));
+    floating.set_panel_title(SharedString::from(dock::registry::title_for(panel)));
+    floating.window().set_size(LogicalSize::new(520.0, 620.0));
+    let main_pos = window.window().position();
+    let scale = window.window().scale_factor();
+    let logical = LogicalPosition::from_physical(main_pos, scale);
+    floating
+        .window()
+        .set_position(LogicalPosition::new(logical.x + 72.0, logical.y + 72.0));
+
+    wire_floating_action_forwarders(&floating, window);
+    {
+        let source = window.global::<EditorBridge>();
+        let target = floating.global::<EditorBridge>();
+        copy_bridge_view_state(&source, &target);
+    }
+    let snapshot = host.borrow().service().snapshot();
+    sync_all_surfaces_to_floating(window, &floating, &snapshot);
+
+    floating.window().on_close_requested({
+        let weak = window.as_weak();
+        let panel = panel.to_string();
+        move || {
+            if let Some(window) = weak.upgrade() {
+                window
+                    .global::<EditorBridge>()
+                    .invoke_dock_floating_panel(SharedString::from(panel.as_str()));
+            }
+            CloseRequestResponse::HideWindow
+        }
+    });
+
+    if let Err(err) = floating.show() {
+        eprintln!("acacia-editor-shell: failed to show floating panel {panel}: {err}");
+        with_dock_save(dock, window, |state| {
+            state.dock_floating_panel(panel);
+        });
+        return;
+    }
+    FLOATING_WINDOWS.with(|cell| cell.borrow_mut().push(floating));
+}
+
+fn sync_all_surfaces_to_floating(
+    window: &MainWindow,
+    floating: &FloatingPanelWindow,
+    snapshot: &EditorPanelSnapshot,
+) {
+    THUMBS.with(|thumbs| {
+        let source = window.global::<EditorBridge>();
+        let target = floating.global::<EditorBridge>();
+        copy_bridge_view_state(&source, &target);
+        dock::sinks::sync_all(floating, snapshot, thumbs);
+        target.set_viewport_frame(source.get_viewport_frame());
+        target.set_play_view_frame(source.get_play_view_frame());
+    });
+}
+
+fn floating_panel_exists(panel: &str) -> bool {
+    FLOATING_WINDOWS.with(|cell| {
+        cell.borrow()
+            .iter()
+            .any(|floating| floating.get_panel_id().as_str() == panel)
+    })
+}
+
+fn remove_floating_panel(panel: &str) {
+    FLOATING_WINDOWS.with(|cell| {
+        let mut windows = cell.borrow_mut();
+        let mut index = 0;
+        while index < windows.len() {
+            if windows[index].get_panel_id().as_str() == panel {
+                let _ = windows[index].hide();
+                windows.remove(index);
+            } else {
+                index += 1;
+            }
+        }
+    });
+}
+
+fn wire_floating_action_forwarders(floating: &FloatingPanelWindow, window: &MainWindow) {
+    let bridge = floating.global::<EditorBridge>();
+
+    macro_rules! forward0 {
+        ($on:ident, $invoke:ident) => {{
+            let weak = window.as_weak();
+            bridge.$on(move || {
+                if let Some(window) = weak.upgrade() {
+                    window.global::<EditorBridge>().$invoke();
+                }
+            });
+        }};
+    }
+    macro_rules! forward1 {
+        ($on:ident, $invoke:ident, $a:ident) => {{
+            let weak = window.as_weak();
+            bridge.$on(move |$a| {
+                if let Some(window) = weak.upgrade() {
+                    window.global::<EditorBridge>().$invoke($a);
+                }
+            });
+        }};
+    }
+    macro_rules! forward2 {
+        ($on:ident, $invoke:ident, $a:ident, $b:ident) => {{
+            let weak = window.as_weak();
+            bridge.$on(move |$a, $b| {
+                if let Some(window) = weak.upgrade() {
+                    window.global::<EditorBridge>().$invoke($a, $b);
+                }
+            });
+        }};
+    }
+    macro_rules! forward3 {
+        ($on:ident, $invoke:ident, $a:ident, $b:ident, $c:ident) => {{
+            let weak = window.as_weak();
+            bridge.$on(move |$a, $b, $c| {
+                if let Some(window) = weak.upgrade() {
+                    window.global::<EditorBridge>().$invoke($a, $b, $c);
+                }
+            });
+        }};
+    }
+    macro_rules! forward4 {
+        ($on:ident, $invoke:ident, $a:ident, $b:ident, $c:ident, $d:ident) => {{
+            let weak = window.as_weak();
+            bridge.$on(move |$a, $b, $c, $d| {
+                if let Some(window) = weak.upgrade() {
+                    window.global::<EditorBridge>().$invoke($a, $b, $c, $d);
+                }
+            });
+        }};
+    }
+    macro_rules! forward7 {
+        ($on:ident, $invoke:ident, $a:ident, $b:ident, $c:ident, $d:ident, $e:ident, $f:ident, $g:ident) => {{
+            let weak = window.as_weak();
+            bridge.$on(move |$a, $b, $c, $d, $e, $f, $g| {
+                if let Some(window) = weak.upgrade() {
+                    window
+                        .global::<EditorBridge>()
+                        .$invoke($a, $b, $c, $d, $e, $f, $g);
+                }
+            });
+        }};
+    }
+
+    forward7!(
+        on_viewport_pointer,
+        invoke_viewport_pointer,
+        button,
+        kind,
+        alt,
+        shift,
+        control,
+        x,
+        y
+    );
+    forward2!(on_viewport_moved, invoke_viewport_moved, x, y);
+    forward1!(on_viewport_scroll, invoke_viewport_scroll, delta);
+    forward2!(on_viewport_key, invoke_viewport_key, key, pressed);
+    forward0!(on_viewport_frame_selected, invoke_viewport_frame_selected);
+    forward1!(on_select_node, invoke_select_node, id);
+    forward3!(
+        on_select_node_at,
+        invoke_select_node_at,
+        id,
+        additive,
+        range
+    );
+    forward1!(on_toggle_expand, invoke_toggle_expand, id);
+    forward2!(on_set_node_active, invoke_set_node_active, id, active);
+    forward3!(on_drop_node, invoke_drop_node, id, target, zone);
+    forward1!(
+        on_hierarchy_filter_changed,
+        invoke_hierarchy_filter_changed,
+        value
+    );
+    forward0!(on_create_node, invoke_create_node);
+    forward0!(on_duplicate_node, invoke_duplicate_node);
+    forward0!(on_delete_node, invoke_delete_node);
+    forward1!(on_rename_node, invoke_rename_node, name);
+    forward2!(
+        on_edit_transform_field,
+        invoke_edit_transform_field,
+        field,
+        value
+    );
+    forward3!(
+        on_edit_component_field,
+        invoke_edit_component_field,
+        component,
+        field,
+        value
+    );
+    forward3!(
+        on_edit_script_field,
+        invoke_edit_script_field,
+        script,
+        field,
+        value
+    );
+    forward1!(on_set_inspector_locked, invoke_set_inspector_locked, locked);
+    forward1!(on_set_inspector_debug, invoke_set_inspector_debug, debug);
+    forward1!(
+        on_component_filter_changed,
+        invoke_component_filter_changed,
+        value
+    );
+    forward2!(on_attach_component, invoke_attach_component, kind, value);
+    forward1!(on_remove_component, invoke_remove_component, component);
+    forward1!(on_reset_component, invoke_reset_component, component);
+    forward1!(on_detach_script, invoke_detach_script, script);
+    forward2!(
+        on_set_script_enabled,
+        invoke_set_script_enabled,
+        script,
+        enabled
+    );
+    forward1!(on_toggle_section_fold, invoke_toggle_section_fold, key);
+    forward1!(
+        on_set_all_sections_folded,
+        invoke_set_all_sections_folded,
+        collapsed
+    );
+    forward2!(on_revert_field, invoke_revert_field, component, field);
+    forward0!(on_revert_all, invoke_revert_all);
+    forward0!(on_mark_reparent_source, invoke_mark_reparent_source);
+    forward0!(on_move_into_selected, invoke_move_into_selected);
+    forward0!(on_undo, invoke_undo);
+    forward0!(on_redo, invoke_redo);
+    forward0!(on_save_world, invoke_save_world);
+    forward0!(on_enter_play, invoke_enter_play);
+    forward0!(on_exit_play, invoke_exit_play);
+    forward1!(on_set_tool, invoke_set_tool, tool);
+    forward1!(on_select_asset, invoke_select_asset, id);
+    forward1!(on_select_folder, invoke_select_folder, folder);
+    forward0!(on_import_asset, invoke_import_asset);
+    forward0!(on_reimport_asset, invoke_reimport_asset);
+    forward0!(on_reimport_stale_assets, invoke_reimport_stale_assets);
+    forward0!(on_refresh_assets, invoke_refresh_assets);
+    forward1!(on_rename_asset, invoke_rename_asset, name);
+    forward0!(on_move_asset, invoke_move_asset);
+    forward0!(on_delete_asset, invoke_delete_asset);
+    forward0!(on_open_asset, invoke_open_asset);
+    forward0!(on_clear_console, invoke_clear_console);
+    forward1!(on_submit_command, invoke_submit_command, text);
+    forward1!(on_select_frame, invoke_select_frame, frame);
+    forward1!(on_toggle_profiling, invoke_toggle_profiling, enabled);
+    forward1!(on_toggle_follow_live, invoke_toggle_follow_live, enabled);
+    forward0!(on_export_trace, invoke_export_trace);
+    forward1!(on_dock_out_panel, invoke_dock_out_panel, panel);
+    forward1!(on_dock_floating_panel, invoke_dock_floating_panel, panel);
+    forward2!(on_select_tab, invoke_select_tab, leaf, tab);
+    forward2!(on_drag_splitter, invoke_drag_splitter, index, cursor);
+    forward2!(on_dock_area_resized, invoke_dock_area_resized, w, h);
+    forward1!(on_toggle_panel, invoke_toggle_panel, panel);
+    forward4!(on_drop_panel, invoke_drop_panel, leaf, panel, nx, ny);
+    forward0!(on_reset_layout, invoke_reset_layout);
+    forward0!(on_save_layout, invoke_save_layout);
+}
+
+/// The single read-after-write seam for every editor action. Borrows the host
+/// mutably, runs the command against the service, captures its refresh hints,
+/// then reads a fresh snapshot — all while holding the borrow. The borrow is
+/// dropped before `sync_hints` so the panel sync (and any re-entrant UI work it
+/// triggers) never observes the `RefCell` as already-borrowed.
+fn run_command(
+    host: &Rc<RefCell<EditorHost>>,
+    window: &MainWindow,
+    f: impl FnOnce(&mut EditorService) -> EditorCommandResult,
+) -> EditorCommandResult {
+    let result = {
+        let mut host = host.borrow_mut();
+        f(host.service_mut())
+    };
+    // Borrow released above; `apply_refresh` re-borrows to snapshot + repaint.
+    apply_refresh(window, host, &result.refresh_hints);
+    result
+}
+
+/// Repaint the panels named by `hints` and reflect a scene-affecting edit into the
+/// live viewport (the v1 phase-gate's "see it update in viewport" leg). Shared by
+/// every editor action (`run_command`) and the live-control pump, so a wire edit
+/// repaints exactly as a UI action does. The caller must hold no borrow of `host`
+/// (this re-borrows it to read a fresh snapshot).
+fn apply_refresh(window: &MainWindow, host: &Rc<RefCell<EditorHost>>, hints: &[EditorRefreshHint]) {
+    let snapshot = host.borrow().service().snapshot();
+    sync_hints_surfaces(window, &snapshot, hints);
+    // Mirror the current selection into the viewport so the transform gizmo
+    // follows it. Cheap (just the id string); the gizmo reads the world position
+    // from the preview world each frame, so this only needs to run on changes.
+    REFLECT.with(|cell| {
+        if let Some(handles) = cell.borrow().as_ref() {
+            let id = snapshot.selected_node_id.clone();
+            handles
+                .renderer
+                .borrow_mut()
+                .set_selection((!id.is_empty()).then_some(id));
+            if hints.contains(&EditorRefreshHint::World)
+                || hints.contains(&EditorRefreshHint::Inspector)
+            {
+                let frames = if hints.contains(&EditorRefreshHint::World) {
+                    VIEWPORT_SETTLE_FRAME_REQUESTS
+                } else {
+                    VIEWPORT_SINGLE_FRAME_REQUEST
+                };
+                request_viewport_frames(&handles.viewport_frame_requests, frames);
+                if hints.contains(&EditorRefreshHint::World) {
+                    request_viewport_frames(
+                        &handles.play_view_frame_requests,
+                        VIEWPORT_SETTLE_FRAME_REQUESTS,
+                    );
+                }
+            }
+        }
+    });
+    if hints.contains(&EditorRefreshHint::World) {
+        reflect_scene_to_viewport(window, host);
+    }
+}
+
+/// Run one live-control request line on the UI thread: dispatch it against the
+/// live host, then repaint exactly as a UI action would, and return the encoded
+/// response line. Wrapped in `catch_unwind` so a dispatch panic still yields a
+/// reply -- the transport reader must never deadlock waiting for one.
+fn control_dispatch_on_ui(window: &MainWindow, line: &str) -> String {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        LIVE.with(|cell| {
+            let guard = cell.borrow();
+            let Some(handles) = guard.as_ref() else {
+                return protocol::session_error_json("live control handles are not installed");
+            };
+            // Live-only routes act on the renderer / play state the window owns;
+            // everything else is a generic editor host dispatch that repaints via
+            // `apply_refresh` so a human watching sees the agent's edit land live.
+            match parse_live_route(line) {
+                Some(LiveRoute::RenderFrame { width, height }) => {
+                    live_render_frame(handles, width, height)
+                }
+                Some(LiveRoute::Play(action)) => live_play(window, handles, action),
+                None => {
+                    let outcome = {
+                        let mut host = handles.host.borrow_mut();
+                        protocol::dispatch_session_line(&mut host, line)
+                    };
+                    apply_refresh(window, &handles.host, &outcome.hints);
+                    outcome.json
+                }
+            }
+        })
+    }))
+    .unwrap_or_else(|_| protocol::session_error_json("live editor request panicked"))
+}
+
+/// A live-only request that acts on the running window's renderer / play state
+/// rather than a generic editor host route.
+enum LiveRoute {
+    /// Capture the live viewport as a PNG (optionally at a requested size).
+    RenderFrame {
+        width: Option<u32>,
+        height: Option<u32>,
+    },
+    /// Drive the visible play path.
+    Play(PlayAction),
+}
+
+enum PlayAction {
+    Enter,
+    Exit,
+    State,
+}
+
+/// Recognize the live-only routes by `api`, pulling their arguments out of the
+/// already-framed request line. Returns `None` for every generic host route, which
+/// the caller then dispatches normally.
+fn parse_live_route(line: &str) -> Option<LiveRoute> {
+    let value = serde_json::from_str::<serde_json::Value>(line).ok()?;
+    let api = value.get("api")?.as_str()?;
+    let args = value.get("arguments");
+    let arg_u32 = |key: &str| {
+        args.and_then(|a| a.get(key))
+            .and_then(serde_json::Value::as_u64)
+            .map(|v| v as u32)
+    };
+    match api {
+        "Acacia.Editor.Live.RenderFrame" => Some(LiveRoute::RenderFrame {
+            width: arg_u32("width"),
+            height: arg_u32("height"),
+        }),
+        "Acacia.Editor.Live.Play" => {
+            let action = args
+                .and_then(|a| a.get("action"))
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or("state");
+            let action = match action {
+                "enter" => PlayAction::Enter,
+                "exit" => PlayAction::Exit,
+                _ => PlayAction::State,
+            };
+            Some(LiveRoute::Play(action))
+        }
+        _ => None,
+    }
+}
+
+/// Render the live viewport and return it as a base64 PNG -- exactly the pixels on
+/// screen. An explicit width/height resizes the offscreen target for this capture;
+/// the next render-timer tick restores the on-screen panel size.
+fn live_render_frame(handles: &LiveHandles, width: Option<u32>, height: Option<u32>) -> String {
+    let (bytes, w, h) = {
+        let mut renderer = handles.renderer.borrow_mut();
+        if let (Some(w), Some(h)) = (width, height) {
+            renderer.resize(w.clamp(1, 4096), h.clamp(1, 4096));
+        }
+        let mut bytes = renderer.render();
+        if let Some(frame) = renderer.wait_for_pending_readback(Duration::from_millis(25)) {
+            bytes = frame;
+        }
+        (bytes, renderer.width(), renderer.height())
+    };
+    match encode_png(&bytes, w, h) {
+        Ok(png) => {
+            let (non_blank, mean_luma) = summarize(&bytes);
+            let encoded = base64::engine::general_purpose::STANDARD.encode(&png);
+            live_success_json(serde_json::json!({
+                "width": w,
+                "height": h,
+                "nonBlank": non_blank,
+                "meanLuma": mean_luma,
+                "pngBase64": encoded,
+            }))
+        }
+        Err(err) => live_error_json(&format!("render_frame encode failed: {err}")),
+    }
+}
+
+/// Drive the VISIBLE play path over the wire. `enter`/`exit` reuse the same
+/// `enter_play`/`exit_play` the Play/Stop button uses, so the 16ms timer steps and
+/// overlays the live world in the viewport just as it does for a human; `state`
+/// reports the play flag and whether the runtime session is live.
+fn live_play(window: &MainWindow, handles: &LiveHandles, action: PlayAction) -> String {
+    let result = match action {
+        PlayAction::Enter => enter_play(
+            window,
+            &handles.host,
+            &handles.play_backend,
+            &handles.playing,
+            handles.project_root.as_path(),
+        ),
+        PlayAction::Exit => exit_play(
+            window,
+            &handles.host,
+            &handles.play_backend,
+            &handles.playing,
+            &handles.renderer,
+            &handles.play_renderer,
+            &handles.play_view_frame_requests,
+        ),
+        PlayAction::State => Ok(()),
+    };
+    match result {
+        Ok(()) => {
+            let playing = *handles.playing.borrow();
+            let active = handles.play_backend.borrow().is_active();
+            live_success_json(serde_json::json!({ "playing": playing, "active": active }))
+        }
+        Err(err) => live_error_json(&err),
+    }
+}
+
+/// Enter play mode: serialize the current authoring scene and load it into the
+/// runtime backend, flipping the shared play flag and the toolbar button. Shared
+/// by the Play button and the live `play.enter` route.
+fn enter_play(
+    window: &MainWindow,
+    host: &Rc<RefCell<EditorHost>>,
+    play_backend: &Rc<RefCell<RuntimePlayBackend>>,
+    playing: &Rc<RefCell<bool>>,
+    project_root: &Path,
+) -> Result<(), String> {
+    let scene = host
+        .borrow()
+        .service()
+        .to_node_file()
+        .map_err(|err| format!("play serialize failed: {err}"))?;
+    let scale = window.window().scale_factor();
+    let (w_log, h_log) = play_view_size_from_surfaces(window);
+    let width = ((w_log.max(1.0) * scale).round() as i64).clamp(1, 4096) as u32;
+    let height = ((h_log.max(1.0) * scale).round() as i64).clamp(1, 4096) as u32;
+    {
+        let mut backend = play_backend.borrow_mut();
+        backend
+            .set_viewport_size(width, height)
+            .and_then(|_| backend.enter(&scene, project_root))
+            .map_err(|err| format!("enter play failed: {err}"))?;
+    }
+    *playing.borrow_mut() = true;
+    sync_play_state_surfaces(window, true);
+    Ok(())
+}
+
+/// Exit play mode: tear the runtime session down, return to edit mode, and restore
+/// the authoring scene in the viewport. Shared by the Stop button and the live
+/// `play.exit` route.
+fn exit_play(
+    window: &MainWindow,
+    host: &Rc<RefCell<EditorHost>>,
+    play_backend: &Rc<RefCell<RuntimePlayBackend>>,
+    playing: &Rc<RefCell<bool>>,
+    renderer: &Rc<RefCell<ViewportRenderer>>,
+    play_renderer: &Rc<RefCell<ViewportRenderer>>,
+    play_view_frame_requests: &Rc<RefCell<u8>>,
+) -> Result<(), String> {
+    let _ = play_backend.borrow_mut().exit();
+    *playing.borrow_mut() = false;
+    sync_play_state_surfaces(window, false);
+    let scene = host
+        .borrow()
+        .service()
+        .to_node_file()
+        .map_err(|err| format!("exit-play world restore failed: {err}"))?;
+    renderer
+        .borrow_mut()
+        .reload_world(&scene)
+        .map_err(|err| format!("exit-play reload failed: {err}"))?;
+    play_renderer
+        .borrow_mut()
+        .reload_runtime_world(&scene)
+        .map_err(|err| format!("exit-play play view reload failed: {err}"))?;
+    request_viewport_frames(play_view_frame_requests, VIEWPORT_SETTLE_FRAME_REQUESTS);
+    Ok(())
+}
+
+/// Encode a tightly packed RGBA8 buffer as PNG bytes in memory.
+fn encode_png(rgba: &[u8], width: u32, height: u32) -> Result<Vec<u8>, String> {
+    let buffer = image::RgbaImage::from_raw(width, height, rgba.to_vec())
+        .ok_or_else(|| "pixel buffer size does not match the frame dimensions".to_string())?;
+    let mut png = std::io::Cursor::new(Vec::new());
+    image::DynamicImage::ImageRgba8(buffer)
+        .write_to(&mut png, image::ImageFormat::Png)
+        .map_err(|err| err.to_string())?;
+    Ok(png.into_inner())
+}
+
+/// Wrap a live-route success value in the same `{value,error,message,refreshHints}`
+/// envelope the host responses use, so every wire reply is uniform.
+fn live_success_json(value: serde_json::Value) -> String {
+    serde_json::to_string(&serde_json::json!({
+        "value": value,
+        "error": serde_json::Value::Null,
+        "message": "",
+        "refreshHints": [],
+    }))
+    .unwrap_or_else(|err| {
+        protocol::session_error_json(&format!("failed to encode response: {err}"))
+    })
+}
+
+/// A live-route error in the shared response envelope.
+fn live_error_json(message: &str) -> String {
+    serde_json::to_string(&serde_json::json!({
+        "value": serde_json::Value::Null,
+        "error": serde_json::json!({ "kind": "State", "message": message }),
+        "message": "",
+        "refreshHints": [],
+    }))
+    .unwrap_or_else(|_| protocol::session_error_json(message))
+}
+
+/// Re-serialize the editor's current authoring scene and reload it into the live
+/// viewport renderer so a scene-affecting edit is visible immediately. No-op
+/// while play mode owns the viewport, or before the renderer is registered (e.g.
+/// smoke mode). The caller has already dropped its `host` borrow and the renderer
+/// is a distinct cell, so this never double-borrows.
+fn reflect_scene_to_viewport(window: &MainWindow, host: &Rc<RefCell<EditorHost>>) {
+    // Clone the handles out so the REFLECT borrow is released before we touch the
+    // renderer (avoids nesting the thread-local borrow under the renderer borrow).
+    let Some((renderer, play_renderer, playing, viewport_frame_requests, play_view_frame_requests)) =
+        REFLECT.with(|cell| {
+            cell.borrow().as_ref().map(|handles| {
+                (
+                    Rc::clone(&handles.renderer),
+                    Rc::clone(&handles.play_renderer),
+                    Rc::clone(&handles.playing),
+                    Rc::clone(&handles.viewport_frame_requests),
+                    Rc::clone(&handles.play_view_frame_requests),
+                )
+            })
+        })
+    else {
+        return;
+    };
+    if *playing.borrow() {
+        return;
+    }
+    // Bind the result so the `host` borrow is released before `push_console_error`
+    // (which borrows `host` mutably) can run in an error arm.
+    let scene = host.borrow().service().to_node_file();
+    let scene = match scene {
+        Ok(scene) => scene,
+        Err(err) => {
+            push_console_error(
+                window,
+                host,
+                format!("reflect serialize failed: {err}"),
+                "editor",
+            );
+            return;
+        }
+    };
+    let world_reload = renderer.borrow_mut().reload_world(&scene);
+    let play_reload = play_renderer.borrow_mut().reload_runtime_world(&scene);
+    if let Err(err) = world_reload {
+        push_console_error(
+            window,
+            host,
+            format!("reflect reload failed: {err}"),
+            "editor",
+        );
+    } else if let Err(err) = play_reload {
+        push_console_error(
+            window,
+            host,
+            format!("reflect play view reload failed: {err}"),
+            "editor",
+        );
+    } else {
+        request_viewport_frames(&viewport_frame_requests, VIEWPORT_SETTLE_FRAME_REQUESTS);
+        request_viewport_frames(&play_view_frame_requests, VIEWPORT_SETTLE_FRAME_REQUESTS);
+    }
+}
+
+/// Install handlers for every action callback declared on the [`EditorBridge`]
+/// global. Each editor handler upgrades the weak window, then routes through
+/// [`run_command`] so the read-after-write and panel refresh happen in one
+/// place. The profiler callbacks are the exception: they mutate shell-local UI
+/// state (`profiler_ui`) or the live engine's profiler config (`renderer`) only,
+/// and the per-frame timer re-syncs the panel, so they deliberately bypass
+/// [`run_command`]. The pending reparent source is held here (UI-thread only) so
+/// "Mark" / "Move Into" can be a deterministic two-step without drag-and-drop.
+/// `project_root` is the project directory the asset import/move file dialogs
+/// open in and rebase against.
+fn wire_actions(
+    window: &MainWindow,
+    host: &Rc<RefCell<EditorHost>>,
+    project_root: &Rc<PathBuf>,
+    renderer: &Rc<RefCell<ViewportRenderer>>,
+    play_renderer: &Rc<RefCell<ViewportRenderer>>,
+    profiler_ui: &Rc<RefCell<ProfilerUiState>>,
+    play_backend: &Rc<RefCell<RuntimePlayBackend>>,
+    playing: &Rc<RefCell<bool>>,
+    play_view_frame_requests: &Rc<RefCell<u8>>,
+) {
+    let reparent_source: Rc<RefCell<Option<String>>> = Rc::new(RefCell::new(None));
+    let bridge = window.global::<EditorBridge>();
+
+    bridge.on_select_node({
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        move |id| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let id = id.to_string();
+            run_command(&host, &window, move |service| service.select_node(&id));
+        }
+    });
+
+    bridge.on_create_node({
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        move || {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            run_command(&host, &window, |service| service.create_scene_node());
+        }
+    });
+
+    bridge.on_duplicate_node({
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        move || {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            run_command(&host, &window, |service| service.duplicate_selected_node());
+        }
+    });
+
+    // Delete the whole multi-selection (or the active node when nothing extra is
+    // selected) in one command, then clear the selection set.
+    bridge.on_delete_node({
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        move || {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let active = host.borrow().service().snapshot().selected_node_id;
+            let ids = effective_selection(&window, &active);
+            if ids.is_empty() {
+                return;
+            }
+            let result = run_command(&host, &window, move |service| {
+                let refs = ids.iter().map(String::as_str).collect::<Vec<_>>();
+                service.delete_nodes(&refs)
+            });
+            // Only drop the selection set when something was actually deleted (a
+            // refused root-delete keeps the highlight), and rebuild the rows so the
+            // cleared set is reflected immediately rather than on the next command.
+            if result.is_success() {
+                window
+                    .global::<EditorBridge>()
+                    .set_hierarchy_selected_ids(string_model(Vec::new()));
+                let snapshot = host.borrow().service().snapshot();
+                sync_hierarchy_surfaces(&window, &snapshot);
+            }
+        }
+    });
+
+    // Modifier-aware selection that maintains the multi-selection set alongside
+    // the active node (which still drives the inspector). The set is written to
+    // the bridge *before* the active-node command runs, so the hierarchy re-sync
+    // that command triggers reads the updated set.
+    bridge.on_select_node_at({
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        move |id, additive, range| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let bridge = window.global::<EditorBridge>();
+            let id = id.to_string();
+            let active = host.borrow().service().snapshot().selected_node_id;
+            let visible = bridge
+                .get_hierarchy_rows()
+                .iter()
+                .map(|row| row.id.to_string())
+                .collect::<Vec<_>>();
+            // Additive (Ctrl) extends the *live* selection, never a stale leftover
+            // set from an unrelated command; Shift extends from the fixed anchor.
+            let base = effective_selection(&window, &active);
+            let anchor = bridge.get_hierarchy_anchor_id().to_string();
+            let next = compute_selection(&id, additive, range, &anchor, &base, &visible);
+            // Plain / Ctrl clicks reset the range anchor; Shift clicks keep it.
+            if !range {
+                bridge.set_hierarchy_anchor_id(SharedString::from(id.as_str()));
+            }
+            // The active node must be a member of the resulting set so the highlight
+            // gate stays live (otherwise a Ctrl-remove would orphan the set).
+            let next_active = active_after_selection(&next, &id);
+            bridge.set_hierarchy_selected_ids(string_model(next.clone()));
+            // Reflect the whole set into the host (active first) so the inspector
+            // and snapshot track the multi-selection, not just the active node.
+            let mut ordered = vec![next_active.clone()];
+            ordered.extend(next.into_iter().filter(|node_id| node_id != &next_active));
+            run_command(&host, &window, move |service| {
+                service.select_nodes(&ordered)
+            });
+        }
+    });
+
+    // Expand/collapse is pure view-state: toggle the id in the bridge's collapsed
+    // set and rebuild only the hierarchy rows (no editor command).
+    bridge.on_toggle_expand({
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        move |id| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let bridge = window.global::<EditorBridge>();
+            let id = id.to_string();
+            let mut collapsed = id_vec(&bridge.get_hierarchy_collapsed());
+            if let Some(pos) = collapsed.iter().position(|existing| *existing == id) {
+                collapsed.remove(pos);
+            } else {
+                collapsed.push(id);
+            }
+            bridge.set_hierarchy_collapsed(string_model(collapsed));
+            let snapshot = host.borrow().service().snapshot();
+            sync_hierarchy_surfaces(&window, &snapshot);
+        }
+    });
+
+    // Per-row active/visibility toggle.
+    bridge.on_set_node_active({
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        move |id, active| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let id = id.to_string();
+            run_command(&host, &window, move |service| {
+                service.set_node_active(&id, active)
+            });
+        }
+    });
+
+    // Commit a drag-and-drop reorder. The source carries its id; the target is a
+    // visible row index resolved against the current rows model, then mapped to a
+    // before/inside/after drop. Self/cycle/root-rule violations come back as a
+    // failed command whose console hint still refreshes.
+    bridge.on_drop_node({
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        move |source_id, target_index, zone| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let bridge = window.global::<EditorBridge>();
+            bridge.set_hierarchy_drag_active(false);
+            let source_id = source_id.to_string();
+            let Some(target) = bridge
+                .get_hierarchy_rows()
+                .row_data(target_index.max(0) as usize)
+            else {
+                return;
+            };
+            let target_id = target.id.to_string();
+            let position = match zone {
+                0 => DropPosition::Before,
+                2 => DropPosition::After,
+                _ => DropPosition::Inside,
+            };
+            run_command(&host, &window, move |service| {
+                service.move_node(&source_id, &target_id, position)
+            });
+        }
+    });
+
+    // The filter text changed; store it on the bridge and rebuild the rows.
+    bridge.on_hierarchy_filter_changed({
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        move |value| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            window.global::<EditorBridge>().set_hierarchy_filter(value);
+            let snapshot = host.borrow().service().snapshot();
+            sync_hierarchy_surfaces(&window, &snapshot);
+        }
+    });
+
+    bridge.on_rename_node({
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        move |name| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let node_id = window
+                .global::<EditorBridge>()
+                .get_inspector_target_id()
+                .to_string();
+            if node_id.is_empty() {
+                return;
+            }
+            let name = name.to_string();
+            run_command(&host, &window, move |service| {
+                service.rename_node(&node_id, &name)
+            });
+        }
+    });
+
+    // Inline Transform edits from the inspector. The widget reports its field
+    // key ("position"/"rotation"/"scale") and the raw text; invalid input is
+    // rejected by the service and reported to the console without mutating.
+    bridge.on_edit_transform_field({
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        move |field, value| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let node_id = window
+                .global::<EditorBridge>()
+                .get_inspector_target_id()
+                .to_string();
+            if node_id.is_empty() {
+                return;
+            }
+            let field = field.to_string();
+            let value = value.to_string();
+            run_command(&host, &window, move |service| {
+                service.set_node_transform_field(&node_id, &field, &value)
+            });
+        }
+    });
+
+    // Inline component-field edits from the inspector's bool/enum/text widgets.
+    // The widget reports the component key, the descriptor field name, and the
+    // raw text; the service parses per the field type and rejects bad input to
+    // the console without mutating.
+    bridge.on_edit_component_field({
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        move |component, field, value| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let node_id = window
+                .global::<EditorBridge>()
+                .get_inspector_target_id()
+                .to_string();
+            if node_id.is_empty() {
+                return;
+            }
+            let component = component.to_string();
+            let field = field.to_string();
+            let value = value.to_string();
+            run_command(&host, &window, move |service| {
+                service.set_node_component_field(&node_id, &component, &field, &value)
+            });
+        }
+    });
+
+    // Inline script-field edits from the inspector's bool/text widgets. The
+    // widget reports the script key, the serialized field name, and the raw
+    // text; the service coerces it to the existing value's type and rejects bad
+    // input to the console without mutating.
+    bridge.on_edit_script_field({
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        move |script, field, value| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let node_id = window
+                .global::<EditorBridge>()
+                .get_inspector_target_id()
+                .to_string();
+            if node_id.is_empty() {
+                return;
+            }
+            let script = script.to_string();
+            let field = field.to_string();
+            let value = value.to_string();
+            run_command(&host, &window, move |service| {
+                service.set_node_script_field(&node_id, &script, &field, &value)
+            });
+        }
+    });
+
+    bridge.on_set_inspector_locked({
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        move |locked| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            run_command(&host, &window, move |service| {
+                service.set_inspector_locked(locked)
+            });
+        }
+    });
+
+    bridge.on_set_inspector_debug({
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        move |debug| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            run_command(&host, &window, move |service| {
+                service.set_inspector_debug(debug)
+            });
+        }
+    });
+
+    bridge.on_component_filter_changed({
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        move |value| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            window.global::<EditorBridge>().set_component_filter(value);
+            let snapshot = host.borrow().service().snapshot();
+            sync_inspector_surfaces(&window, &snapshot);
+        }
+    });
+
+    bridge.on_attach_component({
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        move |kind, value| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let kind = kind.to_string();
+            let value = value.to_string();
+            let bridge = window.global::<EditorBridge>();
+            let node_id = bridge.get_inspector_target_id().to_string();
+            if node_id.is_empty() {
+                return;
+            }
+            bridge.set_component_filter(SharedString::new());
+            if kind == "Script" {
+                run_command(&host, &window, move |service| {
+                    service.attach_script_to_node(&node_id, &value)
+                });
+            } else {
+                run_command(&host, &window, move |service| {
+                    service.attach_component_to_node(&node_id, &value)
+                });
+            }
+        }
+    });
+
+    bridge.on_detach_script({
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        move |script| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let script = script.to_string();
+            let node_id = window
+                .global::<EditorBridge>()
+                .get_inspector_target_id()
+                .to_string();
+            if node_id.is_empty() {
+                return;
+            }
+            run_command(&host, &window, move |service| {
+                service.detach_script_from_node(&node_id, &script)
+            });
+        }
+    });
+
+    bridge.on_remove_component({
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        move |component| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let component = component.to_string();
+            let node_id = window
+                .global::<EditorBridge>()
+                .get_inspector_target_id()
+                .to_string();
+            if node_id.is_empty() {
+                return;
+            }
+            run_command(&host, &window, move |service| {
+                service.remove_component_from_node(&node_id, &component)
+            });
+        }
+    });
+
+    bridge.on_reset_component({
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        move |component| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let component = component.to_string();
+            let node_id = window
+                .global::<EditorBridge>()
+                .get_inspector_target_id()
+                .to_string();
+            if node_id.is_empty() {
+                return;
+            }
+            run_command(&host, &window, move |service| {
+                service.reset_component_on_node(&node_id, &component)
+            });
+        }
+    });
+
+    bridge.on_set_script_enabled({
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        move |script, enabled| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let script = script.to_string();
+            let node_id = window
+                .global::<EditorBridge>()
+                .get_inspector_target_id()
+                .to_string();
+            if node_id.is_empty() {
+                return;
+            }
+            run_command(&host, &window, move |service| {
+                service.set_script_enabled_on_node(&node_id, &script, enabled)
+            });
+        }
+    });
+
+    // Collapsible-section fold toggles. Pure UI state owned by the editor core:
+    // an Inspector-only refresh, never pushed to the undo history.
+    bridge.on_toggle_section_fold({
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        move |fold_key| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let fold_key = fold_key.to_string();
+            run_command(&host, &window, move |service| {
+                service.toggle_section_fold(&fold_key)
+            });
+        }
+    });
+
+    bridge.on_set_all_sections_folded({
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        move |collapsed| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            run_command(&host, &window, move |service| {
+                service.set_all_sections_folded(collapsed)
+            });
+        }
+    });
+
+    // Revert one overridden prefab-instance property to the prefab baseline. The
+    // row reports (component, field); the entity is the current selection.
+    bridge.on_revert_field({
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        move |component, field| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let component = component.to_string();
+            let field = field.to_string();
+            let entity = window
+                .global::<EditorBridge>()
+                .get_inspector_target_id()
+                .to_string();
+            if entity.is_empty() {
+                return;
+            }
+            run_command(&host, &window, move |service| {
+                service.revert_instance_property(&entity, &component, &field)
+            });
+        }
+    });
+
+    // Revert every override on the selected node's prefab instance.
+    bridge.on_revert_all({
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        move || {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let entity = window
+                .global::<EditorBridge>()
+                .get_inspector_target_id()
+                .to_string();
+            if entity.is_empty() {
+                return;
+            }
+            run_command(&host, &window, move |service| {
+                service.revert_all_instance_overrides(&entity)
+            });
+        }
+    });
+
+    // Step 1 of reparent: remember the currently selected node as the source and
+    // surface which node is marked via a small status prop. No command runs.
+    bridge.on_mark_reparent_source({
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        let reparent_source = Rc::clone(&reparent_source);
+        move || {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let (selected_id, selected_name) = {
+                let host = host.borrow();
+                let snapshot = host.service().snapshot();
+                (snapshot.selected_node_id, snapshot.selected_node_name)
+            };
+            if selected_id.is_empty() {
+                *reparent_source.borrow_mut() = None;
+                window
+                    .global::<EditorBridge>()
+                    .set_reparent_mark_status(SharedString::from(""));
+            } else {
+                window
+                    .global::<EditorBridge>()
+                    .set_reparent_mark_status(SharedString::from(
+                        reparent_mark_status(&selected_name).as_str(),
+                    ));
+                *reparent_source.borrow_mut() = Some(selected_id);
+            }
+        }
+    });
+
+    // Step 2 of reparent: attach the marked source under the current selection,
+    // then clear the mark. A rejected move (cycle / single-root / stale id) comes
+    // back as a `Failed` result whose hints still include `Console`, so the same
+    // `run_command` path refreshes the console with the failure.
+    bridge.on_move_into_selected({
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        let reparent_source = Rc::clone(&reparent_source);
+        move || {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let Some(source) = reparent_source.borrow().clone() else {
+                return;
+            };
+            let target = host.borrow().service().snapshot().selected_node_id;
+            if target.is_empty() {
+                return;
+            }
+            run_command(&host, &window, move |service| {
+                service.reparent_node(&source, Some(&target))
+            });
+            *reparent_source.borrow_mut() = None;
+            window
+                .global::<EditorBridge>()
+                .set_reparent_mark_status(SharedString::from(""));
+        }
+    });
+
+    bridge.on_undo({
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        move || {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            run_command(&host, &window, |service| service.undo());
+        }
+    });
+
+    bridge.on_redo({
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        move || {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            run_command(&host, &window, |service| service.redo());
+        }
+    });
+
+    bridge.on_save_world({
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        move || {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            run_command(&host, &window, |service| service.save_world());
+        }
+    });
+
+    // Enter play mode: serialize the current authoring scene (unsaved edits
+    // included) and load it into the runtime backend. Bypasses `run_command`
+    // (like the profiler callbacks) -- play is engine control, not an undoable
+    // edit, and must not emit World hints that would fight the play display.
+    bridge.on_enter_play({
+        let host = Rc::clone(host);
+        let backend = Rc::clone(play_backend);
+        let playing = Rc::clone(playing);
+        let project_root = Rc::clone(project_root);
+        let weak = window.as_weak();
+        move || {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            if let Err(err) = enter_play(&window, &host, &backend, &playing, project_root.as_path())
+            {
+                push_console_error(&window, &host, err, "play");
+            }
+        }
+    });
+
+    // Exit play mode: tear the session down, return to edit mode, and restore the
+    // authoring scene in the viewport (the reflect loop re-enables now).
+    bridge.on_exit_play({
+        let host = Rc::clone(host);
+        let backend = Rc::clone(play_backend);
+        let playing = Rc::clone(playing);
+        let renderer = Rc::clone(renderer);
+        let play_renderer = Rc::clone(play_renderer);
+        let play_view_frame_requests = Rc::clone(play_view_frame_requests);
+        let weak = window.as_weak();
+        move || {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            if let Err(err) = exit_play(
+                &window,
+                &host,
+                &backend,
+                &playing,
+                &renderer,
+                &play_renderer,
+                &play_view_frame_requests,
+            ) {
+                push_console_error(&window, &host, err, "play");
+            }
+        }
+    });
+
+    bridge.on_select_asset({
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        move |id| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let id = id.to_string();
+            run_command(&host, &window, move |service| service.select_asset(&id));
+        }
+    });
+
+    // Scope the asset browser to a folder (left-pane click). "" selects the root.
+    // An Assets-only refresh that re-filters the grid and re-points the breadcrumb.
+    bridge.on_select_folder({
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        move |path| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let path = path.to_string();
+            run_command(&host, &window, move |service| {
+                service.set_asset_browser_folder(&path)
+            });
+        }
+    });
+
+    // Import opens a native file picker rooted at the project. The chosen path is
+    // rebased to a project-relative string when it lands inside the project;
+    // otherwise the absolute path is passed so the service rejects it and reports
+    // the error to the console (its error path includes a `Console` hint).
+    bridge.on_import_asset({
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        let project_root = Rc::clone(project_root);
+        move || {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let root = Rc::clone(&project_root);
+            let Some(picked) = rfd::FileDialog::new()
+                .set_directory(root.as_path())
+                .pick_file()
+            else {
+                return;
+            };
+            let arg = project_relative_path(&root, &picked)
+                .unwrap_or_else(|| picked.to_string_lossy().into_owned());
+            run_command(&host, &window, move |service| service.import_asset(&arg));
+        }
+    });
+
+    bridge.on_reimport_asset({
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        move || {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let asset_id = host.borrow().service().snapshot().selected_asset_id;
+            if asset_id.is_empty() {
+                return;
+            }
+            run_command(&host, &window, move |service| {
+                service.reimport_asset(&asset_id)
+            });
+        }
+    });
+
+    bridge.on_reimport_stale_assets({
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        move || {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            run_command(&host, &window, |service| service.reimport_stale_assets());
+        }
+    });
+
+    bridge.on_refresh_assets({
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        move || {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            run_command(&host, &window, |service| service.refresh_assets());
+        }
+    });
+
+    bridge.on_rename_asset({
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        move |new_name| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let asset_id = host.borrow().service().snapshot().selected_asset_id;
+            if asset_id.is_empty() {
+                return;
+            }
+            let new_name = new_name.to_string();
+            run_command(&host, &window, move |service| {
+                service.rename_asset(&asset_id, &new_name)
+            });
+        }
+    });
+
+    // Move opens a native save dialog seeded with the current asset name. The
+    // chosen destination is rebased to a project-relative path; an outside-project
+    // pick is passed through so the service rejects it and reports to the console.
+    bridge.on_move_asset({
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        let project_root = Rc::clone(project_root);
+        move || {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let root = Rc::clone(&project_root);
+            let (asset_id, current_name) = {
+                let h = host.borrow();
+                let snap = h.service().snapshot();
+                let name = snap
+                    .assets
+                    .iter()
+                    .find(|a| a.id == snap.selected_asset_id)
+                    .map(|a| a.name.clone())
+                    .unwrap_or_default();
+                (snap.selected_asset_id, name)
+            };
+            if asset_id.is_empty() {
+                return;
+            }
+            let Some(picked) = rfd::FileDialog::new()
+                .set_directory(root.as_path())
+                .set_file_name(&current_name)
+                .save_file()
+            else {
+                return;
+            };
+            let arg = project_relative_path(&root, &picked)
+                .unwrap_or_else(|| picked.to_string_lossy().into_owned());
+            run_command(&host, &window, move |service| {
+                service.move_asset(&asset_id, &arg)
+            });
+        }
+    });
+
+    bridge.on_delete_asset({
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        move || {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            run_command(&host, &window, |service| service.delete_selected_asset());
+        }
+    });
+
+    bridge.on_open_asset({
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        move || {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            run_command(&host, &window, |service| service.open_selected_asset());
+        }
+    });
+
+    bridge.on_clear_console({
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        move || {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            run_command(&host, &window, |service| service.clear_console());
+        }
+    });
+
+    // Run a console command against the viewport's preview world, echoing the
+    // command and its result into the same console the engine logs feed.
+    bridge.on_submit_command({
+        let host = Rc::clone(host);
+        let renderer = Rc::clone(renderer);
+        let weak = window.as_weak();
+        move |input| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let input = input.trim().to_string();
+            if input.is_empty() {
+                return;
+            }
+            let result = renderer.borrow_mut().execute_command(&input);
+            {
+                let mut host = host.borrow_mut();
+                host.service_mut()
+                    .push_console_entry(ConsoleEntry::info(format!("> {input}"), "command"));
+                match result {
+                    CommandResult::Ok(Some(msg)) => host
+                        .service_mut()
+                        .push_console_entry(ConsoleEntry::info(msg, "command")),
+                    CommandResult::Ok(None) => {}
+                    CommandResult::Error(err) => host
+                        .service_mut()
+                        .push_console_entry(ConsoleEntry::error(err, "command")),
+                }
+            }
+            sync_console(&window, &host);
+        }
+    });
+
+    // Profiler panel actions. These mutate shell-local UI state (or the live
+    // engine's profiler config) only; the next timer tick re-syncs the panel, so
+    // unlike the editor actions above they do not go through `run_command`.
+
+    // Pin the detail view to the clicked frame and stop following live.
+    bridge.on_select_frame({
+        let profiler_ui = Rc::clone(profiler_ui);
+        move |frame| {
+            let mut ui = profiler_ui.borrow_mut();
+            ui.selected = Some(frame.max(0) as u64);
+            ui.follow_live = false;
+        }
+    });
+
+    bridge.on_toggle_follow_live({
+        let profiler_ui = Rc::clone(profiler_ui);
+        move |on| {
+            profiler_ui.borrow_mut().follow_live = on;
+        }
+    });
+
+    bridge.on_toggle_profiling({
+        let profiler_ui = Rc::clone(profiler_ui);
+        let renderer = Rc::clone(renderer);
+        move |on| {
+            profiler_ui.borrow_mut().enabled = on;
+            renderer.borrow_mut().set_profiling_enabled(on);
+        }
+    });
+
+    // Export the captured frames as a Chrome/Perfetto trace via a native save
+    // dialog, mirroring the asset Move flow.
+    bridge.on_export_trace({
+        let renderer = Rc::clone(renderer);
+        move || {
+            let Some(picked) = rfd::FileDialog::new()
+                .set_file_name("profile.json")
+                .save_file()
+            else {
+                return;
+            };
+            let trace = renderer.borrow().export_trace();
+            if let Err(err) = std::fs::write(&picked, trace) {
+                eprintln!(
+                    "acacia-editor-shell: failed to write trace to {}: {err}",
+                    picked.display()
+                );
+            }
+        }
+    });
+}
+
+/// Drag interaction the viewport mouse is currently driving.
+#[derive(Clone, Copy, PartialEq)]
+enum DragMode {
+    Orbit,
+    Pan,
+    Look,
+    /// Dragging a transform-gizmo axis handle; viewport-moved drives the
+    /// selected node's transform instead of the camera.
+    Gizmo,
+}
+
+/// UI-thread input state for the viewport camera: the active mouse drag, whether
+/// the right button is held (which gates WASD/QE freelook, Unity-style), the last
+/// cursor position for delta tracking, and the currently held fly keys.
+#[derive(Default)]
+struct ViewportInput {
+    active: Option<DragMode>,
+    right_down: bool,
+    last: Option<(f32, f32)>,
+    held_keys: HashSet<String>,
+    /// Mouse buttons currently held over the viewport while playing, forwarded to
+    /// the running game each pointer event as `Mouse/<name>` control names.
+    play_buttons: Vec<String>,
+    /// Keyboard controls currently held from Play View focus, forwarded to the
+    /// runtime backend without sharing the editor camera's WASD/QE fly state.
+    play_keys: Vec<String>,
+}
+
+impl ViewportInput {
+    /// Camera-space freelook direction from the held keys, or zero when the right
+    /// button is not held. x=right, y=up, z=back (so W = forward = -Z).
+    fn fly_dir(&self) -> Vec3 {
+        if !self.right_down {
+            return Vec3::ZERO;
+        }
+        let mut dir = Vec3::ZERO;
+        if self.held_keys.contains("w") {
+            dir.z -= 1.0;
+        }
+        if self.held_keys.contains("s") {
+            dir.z += 1.0;
+        }
+        if self.held_keys.contains("a") {
+            dir.x -= 1.0;
+        }
+        if self.held_keys.contains("d") {
+            dir.x += 1.0;
+        }
+        if self.held_keys.contains("e") {
+            dir.y += 1.0;
+        }
+        if self.held_keys.contains("q") {
+            dir.y -= 1.0;
+        }
+        dir
+    }
+}
+
+/// Apply a toolbar transform-tool index to the renderer and return the
+/// normalized index actually applied (the toolbar highlight binds to it):
+/// 0 = Select (gizmo hidden, click picks only), 1 = Move, 2 = Rotate, 3 = Scale.
+/// Unknown values clamp to Move so the toolbar and renderer never disagree.
+fn apply_transform_tool(renderer: &Rc<RefCell<ViewportRenderer>>, tool: i32) -> i32 {
+    let mut renderer = renderer.borrow_mut();
+    match tool {
+        0 => {
+            renderer.set_gizmo_visible(false);
+            0
+        }
+        2 => {
+            renderer.set_gizmo_visible(true);
+            renderer.set_gizmo_tool(GizmoTool::Rotate);
+            2
+        }
+        3 => {
+            renderer.set_gizmo_visible(true);
+            renderer.set_gizmo_tool(GizmoTool::Scale);
+            3
+        }
+        _ => {
+            renderer.set_gizmo_visible(true);
+            renderer.set_gizmo_tool(GizmoTool::Move);
+            1
+        }
+    }
+}
+
+fn play_button_name(button: &str) -> Option<&'static str> {
+    match button {
+        "left" => Some("leftButton"),
+        "right" => Some("rightButton"),
+        "middle" => Some("middleButton"),
+        _ => None,
+    }
+}
+
+fn update_play_buttons(input: &mut ViewportInput, button: &str, kind: &str) -> Vec<String> {
+    if let Some(name) = play_button_name(button) {
+        if kind == "down" {
+            if !input.play_buttons.iter().any(|held| held == name) {
+                input.play_buttons.push(name.to_string());
+            }
+        } else {
+            input.play_buttons.retain(|held| held != name);
+        }
+    }
+    input.play_buttons.clone()
+}
+
+fn play_key_name(text: &str) -> Option<String> {
+    let trimmed = text.trim();
+    if trimmed.is_empty() {
+        if text == " " {
+            return Some("Space".to_string());
+        }
+        return None;
+    }
+    if trimmed.len() == 1 {
+        let ch = trimmed.chars().next()?;
+        if ch.is_ascii_alphabetic() {
+            return Some(ch.to_ascii_uppercase().to_string());
+        }
+        if ch.is_ascii_digit() {
+            return Some(format!("Alpha{ch}"));
+        }
+    }
+    let mapped = match trimmed {
+        "Return" | "Enter" => "Enter",
+        "Escape" | "Esc" => "Escape",
+        "Tab" => "Tab",
+        "Backspace" => "Backspace",
+        "Left" | "ArrowLeft" => "ArrowLeft",
+        "Right" | "ArrowRight" => "ArrowRight",
+        "Up" | "ArrowUp" => "ArrowUp",
+        "Down" | "ArrowDown" => "ArrowDown",
+        other => other,
+    };
+    Some(mapped.to_string())
+}
+
+fn frame_viewport_selection(
+    renderer: &Rc<RefCell<ViewportRenderer>>,
+    viewport_frame_requests: &Rc<RefCell<u8>>,
+) {
+    let framed = renderer.borrow_mut().frame_selected();
+    if !framed {
+        renderer.borrow_mut().frame_origin();
+    }
+    request_viewport_frames(viewport_frame_requests, VIEWPORT_SINGLE_FRAME_REQUEST);
+}
+
+/// Wire the viewport's pointer/scroll/key callbacks (declared on the
+/// [`EditorBridge`] global) to the editor camera, using the Unity scene-view
+/// bindings: Alt+LMB orbit, MMB pan, wheel zoom, RMB look, RMB+WASD/QE fly, F
+/// frame.
+fn wire_viewport_input(
+    window: &MainWindow,
+    host: &Rc<RefCell<EditorHost>>,
+    renderer: &Rc<RefCell<ViewportRenderer>>,
+    input: &Rc<RefCell<ViewportInput>>,
+    playing: &Rc<RefCell<bool>>,
+    play_backend: &Rc<RefCell<RuntimePlayBackend>>,
+    viewport_frame_requests: &Rc<RefCell<u8>>,
+) {
+    let bridge = window.global::<EditorBridge>();
+
+    // Toolbar transform-tool segmented group → renderer gizmo tool + visibility.
+    // Normalizes the index and writes it back so the toolbar highlight matches.
+    bridge.on_set_tool({
+        let renderer = Rc::clone(renderer);
+        let viewport_frame_requests = Rc::clone(viewport_frame_requests);
+        let weak = window.as_weak();
+        move |tool| {
+            let applied = apply_transform_tool(&renderer, tool);
+            request_viewport_frames(&viewport_frame_requests, VIEWPORT_SINGLE_FRAME_REQUEST);
+            if let Some(window) = weak.upgrade() {
+                window.global::<EditorBridge>().set_active_tool(applied);
+            }
+        }
+    });
+
+    bridge.on_viewport_pointer({
+        let input = Rc::clone(input);
+        let host = Rc::clone(host);
+        let renderer = Rc::clone(renderer);
+        let playing = Rc::clone(playing);
+        let play_backend = Rc::clone(play_backend);
+        let viewport_frame_requests = Rc::clone(viewport_frame_requests);
+        let weak = window.as_weak();
+        move |button, kind, alt, _shift, _control, x, y| {
+            // While playing, the click belongs to the running game: update the
+            // held-button set and forward the pointer to the play backend instead
+            // of selecting / driving the editor camera.
+            if *playing.borrow() {
+                let buttons = {
+                    let mut input = input.borrow_mut();
+                    let name = match button.as_str() {
+                        "left" => Some("leftButton"),
+                        "right" => Some("rightButton"),
+                        "middle" => Some("middleButton"),
+                        _ => None,
+                    };
+                    if let Some(name) = name {
+                        if kind.as_str() == "down" {
+                            if !input.play_buttons.iter().any(|held| held == name) {
+                                input.play_buttons.push(name.to_string());
+                            }
+                        } else {
+                            input.play_buttons.retain(|held| held != name);
+                        }
+                    }
+                    input.play_buttons.clone()
+                };
+                let _ = play_backend.borrow_mut().send_pointer(x, y, &buttons);
+                return;
+            }
+            if kind.as_str() == "down" {
+                // Plain left-click (no Alt, edit mode): first try to grab a
+                // transform-gizmo handle; if none is under the cursor, select the
+                // node there instead. A grabbed handle starts a Gizmo drag and
+                // suppresses the camera-drag bookkeeping below.
+                if button.as_str() == "left" && !alt && !*playing.borrow() {
+                    let start = selected_transform(&host);
+                    let grabbed = match start {
+                        Some(start) => renderer
+                            .borrow_mut()
+                            .try_begin_gizmo_drag(x as f64, y as f64, start),
+                        None => false,
+                    };
+                    if grabbed {
+                        request_viewport_frames(
+                            &viewport_frame_requests,
+                            VIEWPORT_SINGLE_FRAME_REQUEST,
+                        );
+                        let mut input = input.borrow_mut();
+                        input.active = Some(DragMode::Gizmo);
+                        input.last = Some((x, y));
+                        return;
+                    }
+                    let picked = renderer.borrow().pick_node_at(x, y);
+                    if let (Some(node_id), Some(window)) = (picked, weak.upgrade()) {
+                        run_command(&host, &window, move |service| service.select_node(&node_id));
+                    }
+                }
+                let mut input = input.borrow_mut();
+                input.active = match button.as_str() {
+                    "right" => {
+                        input.right_down = true;
+                        Some(DragMode::Look)
+                    }
+                    "middle" => Some(DragMode::Pan),
+                    "left" if alt => Some(DragMode::Orbit),
+                    _ => None,
+                };
+                input.last = None;
+            } else {
+                // up / cancel: end any drag (including a gizmo drag).
+                renderer.borrow_mut().end_gizmo_drag();
+                request_viewport_frames(&viewport_frame_requests, VIEWPORT_SINGLE_FRAME_REQUEST);
+                let mut input = input.borrow_mut();
+                input.active = None;
+                input.right_down = false;
+                input.last = None;
+            }
+        }
+    });
+
+    bridge.on_viewport_moved({
+        let input = Rc::clone(input);
+        let renderer = Rc::clone(renderer);
+        let host = Rc::clone(host);
+        let playing = Rc::clone(playing);
+        let play_backend = Rc::clone(play_backend);
+        let viewport_frame_requests = Rc::clone(viewport_frame_requests);
+        let weak = window.as_weak();
+        move |x, y| {
+            // While playing, forward cursor motion (with any held buttons) to the
+            // running game rather than the editor camera.
+            if *playing.borrow() {
+                let buttons = input.borrow().play_buttons.clone();
+                let _ = play_backend.borrow_mut().send_pointer(x, y, &buttons);
+                return;
+            }
+            // A gizmo drag uses the absolute cursor position (not a delta) and
+            // drives the selected node's transform rather than the camera.
+            if input.borrow().active == Some(DragMode::Gizmo) {
+                let (transform, id) = {
+                    let renderer = renderer.borrow();
+                    (
+                        renderer.gizmo_drag_to(x as f64, y as f64),
+                        renderer.selected_node_id().map(str::to_string),
+                    )
+                };
+                if let (Some(tv), Some(id), Some(window)) = (transform, id, weak.upgrade()) {
+                    run_command(&host, &window, move |service| {
+                        service.set_node_transform(&id, tv.position, tv.rotation, tv.scale)
+                    });
+                }
+                input.borrow_mut().last = Some((x, y));
+                return;
+            }
+
+            let (mode, dx, dy) = {
+                let mut input = input.borrow_mut();
+                let Some(mode) = input.active else {
+                    return;
+                };
+                let (dx, dy) = match input.last {
+                    Some((lx, ly)) => (x - lx, y - ly),
+                    None => (0.0, 0.0),
+                };
+                input.last = Some((x, y));
+                (mode, dx, dy)
+            };
+            if dx == 0.0 && dy == 0.0 {
+                return;
+            }
+            match mode {
+                DragMode::Orbit => renderer.borrow_mut().orbit_view(dx, dy),
+                DragMode::Pan => renderer.borrow_mut().pan_view(dx, dy),
+                DragMode::Look => renderer.borrow_mut().look_view(dx, dy),
+                // Gizmo drags are handled above; never reaches the camera.
+                DragMode::Gizmo => {}
+            }
+            request_viewport_frames(&viewport_frame_requests, VIEWPORT_SINGLE_FRAME_REQUEST);
+        }
+    });
+
+    bridge.on_viewport_scroll({
+        let renderer = Rc::clone(renderer);
+        let viewport_frame_requests = Rc::clone(viewport_frame_requests);
+        move |dy| {
+            renderer.borrow_mut().zoom_view(dy);
+            request_viewport_frames(&viewport_frame_requests, VIEWPORT_SINGLE_FRAME_REQUEST);
+        }
+    });
+
+    bridge.on_viewport_frame_selected({
+        let renderer = Rc::clone(renderer);
+        let viewport_frame_requests = Rc::clone(viewport_frame_requests);
+        move || {
+            frame_viewport_selection(&renderer, &viewport_frame_requests);
+        }
+    });
+
+    bridge.on_viewport_key({
+        let input = Rc::clone(input);
+        let renderer = Rc::clone(renderer);
+        let viewport_frame_requests = Rc::clone(viewport_frame_requests);
+        let weak = window.as_weak();
+        move |text, pressed| {
+            let key = text.to_lowercase();
+            if key == "f" {
+                if pressed {
+                    frame_viewport_selection(&renderer, &viewport_frame_requests);
+                }
+                return;
+            }
+            // Unity transform-tool hotkeys (Q/W/E/R), but only when not flying —
+            // while the right button is held Q/W/E/R mean fly, not tool switch.
+            // Keep the toolbar's segmented highlight in sync by writing the
+            // applied tool index back onto the bridge.
+            if pressed && !input.borrow().right_down {
+                let tool = match key.as_str() {
+                    "q" => Some(0),
+                    "w" => Some(1),
+                    "e" => Some(2),
+                    "r" => Some(3),
+                    _ => None,
+                };
+                if let Some(tool) = tool {
+                    let applied = apply_transform_tool(&renderer, tool);
+                    request_viewport_frames(
+                        &viewport_frame_requests,
+                        VIEWPORT_SINGLE_FRAME_REQUEST,
+                    );
+                    if let Some(window) = weak.upgrade() {
+                        window.global::<EditorBridge>().set_active_tool(applied);
+                    }
+                }
+            }
+            let mut input = input.borrow_mut();
+            if pressed {
+                input.held_keys.insert(key);
+            } else {
+                input.held_keys.remove(&key);
+            }
+        }
+    });
+
+    bridge.on_play_view_pointer({
+        let input = Rc::clone(input);
+        let playing = Rc::clone(playing);
+        let play_backend = Rc::clone(play_backend);
+        move |button, kind, x, y| {
+            if !*playing.borrow() {
+                return;
+            }
+            let buttons = {
+                let mut input = input.borrow_mut();
+                update_play_buttons(&mut input, button.as_str(), kind.as_str())
+            };
+            let _ = play_backend.borrow_mut().send_pointer(x, y, &buttons);
+        }
+    });
+
+    bridge.on_play_view_moved({
+        let input = Rc::clone(input);
+        let playing = Rc::clone(playing);
+        let play_backend = Rc::clone(play_backend);
+        move |x, y| {
+            if !*playing.borrow() {
+                return;
+            }
+            let buttons = input.borrow().play_buttons.clone();
+            let _ = play_backend.borrow_mut().send_pointer(x, y, &buttons);
+        }
+    });
+
+    bridge.on_play_view_key({
+        let input = Rc::clone(input);
+        let playing = Rc::clone(playing);
+        let play_backend = Rc::clone(play_backend);
+        move |text, pressed| {
+            if !*playing.borrow() {
+                return;
+            }
+            let Some(key) = play_key_name(text.as_str()) else {
+                return;
+            };
+            let keys = {
+                let mut input = input.borrow_mut();
+                if pressed {
+                    if !input.play_keys.iter().any(|held| held == &key) {
+                        input.play_keys.push(key);
+                    }
+                } else {
+                    input.play_keys.retain(|held| held != &key);
+                }
+                input.play_keys.clone()
+            };
+            let _ = play_backend.borrow_mut().send_input(&keys);
+        }
+    });
+}
+
+/// The selected node's local transform (for seeding a gizmo drag), read from the
+/// host snapshot. `None` when nothing is selected.
+fn selected_transform(host: &Rc<RefCell<EditorHost>>) -> Option<TransformValues> {
+    let snapshot = host.borrow().service().snapshot();
+    let id = snapshot.selected_node_id.clone();
+    if id.is_empty() {
+        return None;
+    }
+    snapshot
+        .scene_nodes
+        .iter()
+        .find(|node| node.id == id)
+        .map(|node| TransformValues {
+            position: node.position,
+            rotation: node.rotation,
+            scale: node.scale,
+        })
+}
+
+/// Load the world to display in the viewport. Honors an
+/// `ACACIA_EDITOR_WORLD_FILE` path override (a NodeFile `.toml`, handy for
+/// dogfooding a specific node tree); otherwise serializes the editor's current
+/// world from the host.
+fn load_initial_world(host: &Rc<RefCell<EditorHost>>) -> Result<Option<NodeFile>, String> {
+    if let Some(path) = std::env::var_os("ACACIA_EDITOR_WORLD_FILE") {
+        let text = std::fs::read_to_string(&path)
+            .map_err(|err| format!("failed to read ACACIA_EDITOR_WORLD_FILE: {err}"))?;
+        let world = toml::from_str::<NodeFile>(&text)
+            .map_err(|err| format!("failed to parse ACACIA_EDITOR_WORLD_FILE: {err}"))?;
+        return Ok(Some(world));
+    }
+    match host.borrow().service().to_node_file() {
+        Ok(world) => Ok(Some(world)),
+        Err(err) => Err(format!("could not serialize the editor world: {err}")),
+    }
+}
+
+fn configure_viewport_project_assets(
+    renderer: &mut ViewportRenderer,
+    project_root: &Path,
+) -> Result<(), String> {
+    match project_runtime_data_dir(project_root) {
+        Some(data_dir) => {
+            renderer.mount_asset_data_dir(data_dir.clone()).map_err(|err| {
+                format!(
+                    "failed to mount viewport asset data at {}: {err}",
+                    data_dir.display()
+                )
+            })?;
+            Ok(())
+        }
+        None => Err(format!(
+            "no built runtime asset data found under {}; imported 2D assets will not resolve until the project is built",
+                project_root.join("build").display()
+        )),
+    }
+}
+
+fn project_runtime_data_dir(project_root: &Path) -> Option<PathBuf> {
+    let triple = host_target_triple()?;
+    let build_root = project_root.join("build").join(triple);
+    [build_root.join("dev/data"), build_root.join("release/data")]
+        .into_iter()
+        .find(|dir| dir.join("catalog.bin").exists())
+}
+
+fn host_target_triple() -> Option<&'static str> {
+    match (std::env::consts::ARCH, std::env::consts::OS) {
+        ("aarch64", "macos") => Some("aarch64-apple-darwin"),
+        ("x86_64", "macos") => Some("x86_64-apple-darwin"),
+        ("aarch64", "linux") => Some("aarch64-unknown-linux-gnu"),
+        ("x86_64", "linux") => Some("x86_64-unknown-linux-gnu"),
+        ("x86_64", "windows") => Some("x86_64-pc-windows-msvc"),
+        _ => None,
+    }
+}
+
+fn viewport_content_ready(stats: &ViewportDebugStats) -> bool {
+    if stats.asset_loading > 0 || stats.asset_failed > 0 || stats.asset_missing > 0 {
+        return false;
+    }
+
+    let expects_2d_content = stats.asset_preload_sprites > 0 || stats.asset_preload_tilesets > 0;
+    !expects_2d_content
+        || stats.prepared_viewable_atlases > 0
+        || stats.prepared_tile_viewable_atlases > 0
+}
+
+fn viewport_needs_startup_render(stats: &ViewportDebugStats) -> bool {
+    if stats.asset_loading > 0 {
+        return true;
+    }
+    if stats.asset_failed > 0 || stats.asset_missing > 0 {
+        return false;
+    }
+
+    let expects_2d_content = stats.asset_preload_sprites > 0 || stats.asset_preload_tilesets > 0;
+    expects_2d_content
+        && stats.prepared_viewable_atlases == 0
+        && stats.prepared_tile_viewable_atlases == 0
+}
+
+/// Non-blank flag + mean luminance (0..=1) of a tightly packed RGBA8 buffer, used
+/// by smoke mode to report whether the viewport rendered visible content.
+fn summarize(pixels: &[u8]) -> (bool, f32) {
+    if pixels.len() < 4 {
+        return (false, 0.0);
+    }
+    let first = &pixels[0..3];
+    let mut non_blank = false;
+    let mut luma_sum = 0.0f64;
+    let mut count = 0u64;
+    for px in pixels.chunks_exact(4) {
+        if &px[0..3] != first {
+            non_blank = true;
+        }
+        luma_sum += 0.2126 * px[0] as f64 + 0.7152 * px[1] as f64 + 0.0722 * px[2] as f64;
+        count += 1;
+    }
+    let mean = if count > 0 {
+        (luma_sum / count as f64) / 255.0
+    } else {
+        0.0
+    };
+    (non_blank, mean as f32)
+}
+
+/// Compose the "Marked: <name>" cue shown after the reparent source is set,
+/// falling back to a generic label when the node has no display name.
+fn reparent_mark_status(selected_name: &str) -> String {
+    if selected_name.is_empty() {
+        "Marked: (unnamed node)".to_string()
+    } else {
+        format!("Marked: {selected_name}")
+    }
+}
+
+/// Wrap a list of owned ids into a Slint `[string]` model for a bridge property.
+fn string_model(values: Vec<String>) -> ModelRc<SharedString> {
+    let rows = values
+        .into_iter()
+        .map(SharedString::from)
+        .collect::<Vec<_>>();
+    ModelRc::new(VecModel::from(rows))
+}
+
+/// Collect a Slint `[string]` model into owned ids.
+fn id_vec(model: &ModelRc<SharedString>) -> Vec<String> {
+    model.iter().map(|value| value.to_string()).collect()
+}
+
+/// The set of node ids an operation should act on: the multi-selection set when
+/// it is "live" (contains the active node), otherwise just the active node, or
+/// nothing when there is no active node. Keeps a stale set from leaking into an
+/// operation after an unrelated command moved the active node out of it.
+fn effective_selection(window: &MainWindow, active: &str) -> Vec<String> {
+    let set = id_vec(&window.global::<EditorBridge>().get_hierarchy_selected_ids());
+    if !active.is_empty() && set.iter().any(|id| id == active) {
+        set
+    } else if active.is_empty() {
+        Vec::new()
+    } else {
+        vec![active.to_string()]
+    }
+}
+
+/// Resolve a click on `clicked` into the next multi-selection set:
+/// - shift (`range`): the contiguous run between the anchor and the clicked row
+///   in the current visible order;
+/// - ctrl (`additive`): toggle the clicked id in the existing set;
+/// - plain: a single-element set.
+fn compute_selection(
+    clicked: &str,
+    additive: bool,
+    range: bool,
+    anchor: &str,
+    current: &[String],
+    visible: &[String],
+) -> Vec<String> {
+    if range && !anchor.is_empty() {
+        if let (Some(start), Some(end)) = (
+            visible.iter().position(|id| id == anchor),
+            visible.iter().position(|id| id == clicked),
+        ) {
+            let (low, high) = if start <= end {
+                (start, end)
+            } else {
+                (end, start)
+            };
+            return visible[low..=high].to_vec();
+        }
+        return vec![clicked.to_string()];
+    }
+    if additive {
+        let mut set = current.to_vec();
+        if let Some(pos) = set.iter().position(|id| id == clicked) {
+            set.remove(pos);
+        } else {
+            set.push(clicked.to_string());
+        }
+        return set;
+    }
+    vec![clicked.to_string()]
+}
+
+/// Pick the active node after a selection change. It must be a member of the new
+/// set so the highlight gate ("set is honored only when it contains the active
+/// node") stays live: the clicked id when it survived, else a remaining member,
+/// else the clicked id as the single active selection when Ctrl-remove emptied
+/// the set.
+fn active_after_selection(next: &[String], clicked: &str) -> String {
+    if next.iter().any(|id| id == clicked) {
+        clicked.to_string()
+    } else if let Some(last) = next.last() {
+        last.clone()
+    } else {
+        clicked.to_string()
+    }
+}
+
+/// Convert an absolute path chosen via the native dialog into a project-relative,
+/// forward-slashed string, or None if it falls outside `project_root`.
+fn project_relative_path(project_root: &Path, picked: &Path) -> Option<String> {
+    picked
+        .strip_prefix(project_root)
+        .ok()
+        .map(|rel| rel.to_string_lossy().replace('\\', "/"))
+}
+
+fn loaded_project_root(host: &Rc<RefCell<EditorHost>>) -> Option<PathBuf> {
+    let path = host.borrow().service().project_path().to_string();
+    (!path.is_empty()).then(|| PathBuf::from(path))
+}
+
+fn build_startup_host(
+    project_root: &Path,
+    strict: bool,
+) -> Result<EditorHost, Box<dyn std::error::Error>> {
+    match build_host(project_root) {
+        Ok(host) => Ok(host),
+        Err(err) if strict => Err(err),
+        Err(err) => {
+            let mut host = EditorHost::with_service(EditorService::new());
+            host.set_component_manifest(build_builtin_manifest());
+            host.service_mut().push_console_entry(ConsoleEntry::error(
+                format!("Startup project failed to load: {err}"),
+                "project",
+            ));
+            Ok(host)
+        }
+    }
+}
+
+/// Build the in-process editor host from the startup project. The built-in
+/// component manifest is injected after construction so the inspector renders
+/// typed component rows, and it is re-applied by the host across project
+/// open/create. Opening is read-only display; the world is never saved.
+fn build_host(project_root: &Path) -> Result<EditorHost, Box<dyn std::error::Error>> {
+    let (service, _info) = EditorService::open_project(project_root).map_err(|err| {
+        std::io::Error::new(
+            std::io::ErrorKind::Other,
+            format!(
+                "could not open editor project at {}: {err}",
+                project_root.display()
+            ),
+        )
+    })?;
+    let mut host = EditorHost::with_service(service);
+    host.set_component_manifest(build_builtin_manifest());
+    Ok(host)
+}
+
+/// Resolve the startup project. `ACACIA_EDITOR_PROJECT` is the explicit launch
+/// setting used for dogfooding real projects; without it the shell opens the
+/// bundled default sample relative to this crate's manifest dir.
+fn startup_project_path() -> PathBuf {
+    std::env::var_os("ACACIA_EDITOR_PROJECT")
+        .map(PathBuf::from)
+        .unwrap_or_else(default_project_path)
+}
+
+fn default_project_path() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../samples/audio-core")
+}
+
+/// Read the center pixel's RGBA from a tightly packed RGBA8 buffer.
+fn center_pixel(bytes: &[u8], width: u32, height: u32) -> [u8; 4] {
+    let cx = width / 2;
+    let cy = height / 2;
+    let idx = ((cy * width + cx) * 4) as usize;
+    if idx + 4 <= bytes.len() {
+        [bytes[idx], bytes[idx + 1], bytes[idx + 2], bytes[idx + 3]]
+    } else {
+        [0, 0, 0, 0]
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        active_after_selection, compute_selection, encode_png, parse_live_route,
+        play_view_render_metrics_for_aspect, project_relative_path, reparent_mark_status,
+        LiveRoute, PlayAction, ViewportSurfaceMetrics,
+    };
+    use std::path::{Path, PathBuf};
+
+    #[test]
+    fn parse_live_route_recognizes_render_and_play() {
+        assert!(matches!(
+            parse_live_route(
+                r#"{"api":"Acacia.Editor.Live.RenderFrame","arguments":{"width":320,"height":180}}"#
+            ),
+            Some(LiveRoute::RenderFrame {
+                width: Some(320),
+                height: Some(180)
+            })
+        ));
+        assert!(matches!(
+            parse_live_route(r#"{"api":"Acacia.Editor.Live.Play","arguments":{"action":"enter"}}"#),
+            Some(LiveRoute::Play(PlayAction::Enter))
+        ));
+        // `action` defaults to a read-only `state` query when omitted.
+        assert!(matches!(
+            parse_live_route(r#"{"api":"Acacia.Editor.Live.Play"}"#),
+            Some(LiveRoute::Play(PlayAction::State))
+        ));
+        // A generic host route is not a live route (it falls through to dispatch).
+        assert!(parse_live_route(r#"{"api":"Acacia.Editor.Headless.Snapshot"}"#).is_none());
+        // Malformed input is not a live route either.
+        assert!(parse_live_route("not json").is_none());
+    }
+
+    #[test]
+    fn encode_png_produces_a_valid_png_and_rejects_size_mismatch() {
+        // 2x2 opaque red.
+        let rgba = [255u8, 0, 0, 255].repeat(4);
+        let png = encode_png(&rgba, 2, 2).unwrap();
+        assert_eq!(&png[..8], &[0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a]);
+        // A buffer that does not match the claimed dimensions is rejected, not a panic.
+        assert!(encode_png(&rgba, 4, 4).is_err());
+    }
+
+    #[test]
+    fn viewport_surface_metrics_track_physical_pixels() {
+        assert_eq!(
+            ViewportSurfaceMetrics::from_logical(320.0, 180.0, 2.0).map(|metrics| metrics.size()),
+            Some((640, 360))
+        );
+        assert_eq!(ViewportSurfaceMetrics::from_logical(0.5, 180.0, 2.0), None);
+        assert_eq!(
+            ViewportSurfaceMetrics::from_logical(5000.0, 5000.0, 2.0).map(|metrics| metrics.size()),
+            Some((4096, 4096))
+        );
+    }
+
+    #[test]
+    fn fixed_play_aspect_uses_stable_render_resolution() {
+        let visible = Some(ViewportSurfaceMetrics {
+            device_width: 1565,
+            device_height: 880,
+        });
+        assert_eq!(
+            play_view_render_metrics_for_aspect(1, visible).map(|metrics| metrics.size()),
+            Some((1280, 720))
+        );
+        assert_eq!(
+            play_view_render_metrics_for_aspect(2, visible).map(|metrics| metrics.size()),
+            Some((1024, 768))
+        );
+        assert_eq!(
+            play_view_render_metrics_for_aspect(0, visible).map(|metrics| metrics.size()),
+            Some((1565, 880))
+        );
+        assert_eq!(play_view_render_metrics_for_aspect(1, None), None);
+    }
+
+    fn ids(values: &[&str]) -> Vec<String> {
+        values.iter().map(|value| value.to_string()).collect()
+    }
+
+    #[test]
+    fn active_after_selection_keeps_clicked_when_present() {
+        assert_eq!(active_after_selection(&ids(&["a", "b"]), "a"), "a");
+    }
+
+    #[test]
+    fn active_after_selection_promotes_survivor_when_clicked_removed() {
+        // Ctrl-removing the active node promotes a remaining member so the
+        // highlight set stays live.
+        assert_eq!(active_after_selection(&ids(&["b", "c"]), "a"), "c");
+    }
+
+    #[test]
+    fn active_after_selection_falls_back_to_clicked_when_set_emptied() {
+        assert_eq!(active_after_selection(&[], "a"), "a");
+    }
+
+    #[test]
+    fn compute_selection_plain_click_selects_single() {
+        let visible = ids(&["a", "b", "c"]);
+        let current = ids(&["a", "b"]);
+        assert_eq!(
+            compute_selection("c", false, false, "a", &current, &visible),
+            ids(&["c"])
+        );
+    }
+
+    #[test]
+    fn compute_selection_ctrl_click_toggles_membership() {
+        let visible = ids(&["a", "b", "c"]);
+        // Add when absent.
+        assert_eq!(
+            compute_selection("c", true, false, "a", &ids(&["a"]), &visible),
+            ids(&["a", "c"])
+        );
+        // Remove when present.
+        assert_eq!(
+            compute_selection("a", true, false, "a", &ids(&["a", "c"]), &visible),
+            ids(&["c"])
+        );
+    }
+
+    #[test]
+    fn compute_selection_shift_click_selects_inclusive_range() {
+        let visible = ids(&["a", "b", "c", "d"]);
+        // Anchor before the clicked row.
+        assert_eq!(
+            compute_selection("c", false, true, "a", &[], &visible),
+            ids(&["a", "b", "c"])
+        );
+        // Anchor after the clicked row (order-independent).
+        assert_eq!(
+            compute_selection("a", false, true, "c", &[], &visible),
+            ids(&["a", "b", "c"])
+        );
+    }
+
+    #[test]
+    fn compute_selection_shift_without_anchor_falls_back_to_single() {
+        let visible = ids(&["a", "b", "c"]);
+        assert_eq!(
+            compute_selection("b", false, true, "", &[], &visible),
+            ids(&["b"])
+        );
+    }
+
+    #[test]
+    fn reparent_mark_status_uses_node_name_when_present() {
+        assert_eq!(reparent_mark_status("Camera"), "Marked: Camera");
+    }
+
+    #[test]
+    fn reparent_mark_status_falls_back_for_unnamed_node() {
+        assert_eq!(reparent_mark_status(""), "Marked: (unnamed node)");
+    }
+
+    #[test]
+    fn project_relative_path_rebases_paths_inside_the_project() {
+        let root = PathBuf::from("/projects/audio-core");
+        let picked = root.join("assets/x.wav");
+        assert_eq!(
+            project_relative_path(&root, &picked),
+            Some("assets/x.wav".to_string())
+        );
+    }
+
+    #[test]
+    fn project_relative_path_rejects_paths_outside_the_project() {
+        let root = PathBuf::from("/projects/audio-core");
+        let picked = Path::new("/elsewhere/x.wav");
+        assert_eq!(project_relative_path(&root, picked), None);
+    }
+
+    #[test]
+    fn project_relative_path_joins_nested_subdirectories() {
+        let root = PathBuf::from("/projects/audio-core");
+        let picked = root.join("assets/audio/sfx/jump.wav");
+        assert_eq!(
+            project_relative_path(&root, &picked),
+            Some("assets/audio/sfx/jump.wav".to_string())
+        );
+    }
+}
+
+/// Headless visual-review harness: renders the full editor chrome through Slint's
+/// software renderer and writes a PNG, so the Material-on-Unity restyle can be
+/// eyeballed without a display server. Ignored by default because it installs the
+/// process-global Slint platform; run it explicitly:
+///   cargo test -p acacia-editor-shell -- --ignored --test-threads=1 render_editor_screenshot
+#[cfg(test)]
+mod screenshot_harness {
+    use super::*;
+    use slint::platform::software_renderer::{MinimalSoftwareWindow, RepaintBufferType};
+    use slint::platform::{Platform, WindowAdapter};
+    use slint::Color;
+    use std::rc::Rc;
+
+    struct SwPlatform {
+        window: Rc<MinimalSoftwareWindow>,
+    }
+
+    impl Platform for SwPlatform {
+        fn create_window_adapter(&self) -> Result<Rc<dyn WindowAdapter>, slint::PlatformError> {
+            Ok(self.window.clone())
+        }
+    }
+
+    fn s(v: &str) -> slint::SharedString {
+        slint::SharedString::from(v)
+    }
+
+    fn model<T: Clone + 'static>(items: Vec<T>) -> slint::ModelRc<T> {
+        slint::ModelRc::new(slint::VecModel::from(items))
+    }
+
+    #[test]
+    #[ignore = "installs the global Slint platform; run explicitly to capture a screenshot"]
+    fn render_editor_screenshot() {
+        const W: u32 = 1320;
+        const H: u32 = 860;
+
+        let window = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+        // set_platform errors if a platform is already installed in this test
+        // binary; ignore so the harness is order-independent.
+        let _ = slint::platform::set_platform(Box::new(SwPlatform {
+            window: window.clone(),
+        }));
+
+        let ui = MainWindow::new().expect("construct MainWindow");
+        let bridge = ui.global::<EditorBridge>();
+        bridge.set_project_name(s("chess"));
+        bridge.set_active_tool(1);
+        bridge.set_has_selection(true);
+        bridge.set_selected_node_id(s("white-king"));
+        bridge.set_selected_node_name(s("WhiteKing"));
+        bridge.set_has_inspector_selection(true);
+        bridge.set_inspector_target_id(s("white-king"));
+        bridge.set_inspector_target_name(s("WhiteKing"));
+        bridge.set_inspector_target_kind(s(""));
+        bridge.set_inspector_target_source(s("World Node"));
+        bridge.set_inspector_target_component_count(1);
+        bridge.set_inspector_target_script_count(0);
+        bridge.set_inspector_selection_count(1);
+        bridge.set_inspector_target_type(s("node"));
+        bridge.set_inspector_can_rename(true);
+        bridge.set_inspector_target_enabled(true);
+        bridge.set_inspector_locked(false);
+        bridge.set_inspector_debug(false);
+        bridge.set_can_save(true);
+        bridge.set_can_undo(true);
+        bridge.set_viewport_status(s("Editor camera  |  persp  |  1 selected"));
+
+        // The dock layout is driven by the real DockState solver below (so the
+        // shots show the genuine Unity-style factory layout). Capture the live
+        // dock-area size it reports so the solved tree fills the panel region; the
+        // initial estimate (window minus menu/toolbar/status chrome) is already
+        // close.
+        let dock_area = Rc::new(std::cell::Cell::new((W as f32, H as f32 - 94.0)));
+        {
+            let dock_area = dock_area.clone();
+            bridge.on_dock_area_resized(move |w, h| dock_area.set((w, h)));
+        }
+
+        let hrow =
+            |id: &str, name: &str, depth: i32, sel: bool, idx: i32, kids: bool| HierarchyRow {
+                id: s(id),
+                name: s(name),
+                depth,
+                selected: sel,
+                index: idx,
+                has_children: kids,
+                expanded: kids,
+                active: true,
+                script_count: 0,
+            };
+        bridge.set_hierarchy_rows(model(vec![
+            hrow("0", "Chessboard", 0, false, 0, true),
+            hrow("1", "Board", 1, false, 1, false),
+            hrow("2", "Pieces", 1, false, 2, true),
+            hrow("3", "WhiteKing", 2, true, 3, false),
+            hrow("4", "WhiteQueen", 2, false, 4, false),
+        ]));
+
+        let header = |group: &str, key: &str| InspectorRow {
+            group: s(group),
+            editor_kind: s("section-header"),
+            field_key: s(key),
+            enabled: true,
+            ..Default::default()
+        };
+        let field = |group: &str, name: &str, value: &str, kind: &str, comp: &str| InspectorRow {
+            group: s(group),
+            name: s(name),
+            value: s(value),
+            editable: true,
+            field_key: s(name),
+            component: s(comp),
+            editor_kind: s(kind),
+            enabled: true,
+            ..Default::default()
+        };
+        let vec_field =
+            |group: &str, name: &str, value: &str, kind: &str, key: &str, channels: &[&str]| {
+                let mut row = field(group, name, value, kind, "");
+                row.field_key = s(key);
+                row.value_x = s(channels.first().copied().unwrap_or(""));
+                row.value_y = s(channels.get(1).copied().unwrap_or(""));
+                row.value_z = s(channels.get(2).copied().unwrap_or(""));
+                row.value_w = s(channels.get(3).copied().unwrap_or(""));
+                row.field_key_x = s(key);
+                row.field_key_y = s(key);
+                row.field_key_z = s(key);
+                row.field_key_w = s(key);
+                row
+            };
+        bridge.set_inspector_rows(model(vec![
+            header("Transform", "transform"),
+            vec_field(
+                "Transform",
+                "Position",
+                "0, 0.5, 0",
+                "vec3",
+                "position",
+                &["0", "0.5", "0"],
+            ),
+            vec_field(
+                "Transform",
+                "Rotation",
+                "0, 0, 0, 1",
+                "quat",
+                "rotation",
+                &["0", "0", "0", "1"],
+            ),
+            vec_field(
+                "Transform",
+                "Scale",
+                "1, 1, 1",
+                "vec3",
+                "scale",
+                &["1", "1", "1"],
+            ),
+            header("MeshRenderer3D", "mesh"),
+            field(
+                "MeshRenderer3D",
+                "Cast Shadows",
+                "true",
+                "bool",
+                "MeshRenderer3D",
+            ),
+            {
+                let mut row = vec_field(
+                    "MeshRenderer3D",
+                    "Tint",
+                    "1, 1, 1, 1",
+                    "rgba",
+                    "tint",
+                    &["1", "1", "1", "1"],
+                );
+                row.component = s("MeshRenderer3D");
+                row.swatch_color = Color::from_argb_f32(1.0, 1.0, 1.0, 1.0);
+                row
+            },
+        ]));
+
+        window.set_size(slint::PhysicalSize::new(W, H));
+        ui.show().expect("show MainWindow");
+
+        // Write the shots into the worktree at <repo-root>/screenshots (resolved
+        // from this crate's manifest dir), not /tmp, so they live in the tree.
+        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../../screenshots");
+        std::fs::create_dir_all(dir).expect("create screenshots dir");
+        let capture = |name: &str| {
+            window.window().request_redraw();
+            let mut buffer = slint::SharedPixelBuffer::<slint::Rgb8Pixel>::new(W, H);
+            let stride = buffer.width() as usize;
+            let drawn = window.draw_if_needed(|renderer| {
+                renderer.render(buffer.make_mut_slice(), stride);
+            });
+            assert!(drawn, "software renderer did not draw a frame");
+            let pixels = buffer.make_mut_slice();
+            let mut raw = Vec::with_capacity(pixels.len() * 3);
+            for p in pixels.iter() {
+                raw.push(p.r);
+                raw.push(p.g);
+                raw.push(p.b);
+            }
+            image::RgbImage::from_raw(W, H, raw)
+                .expect("pixel buffer -> image")
+                .save(format!("{dir}/{name}"))
+                .expect("save screenshot png");
+        };
+
+        // Seed the lower-dock panels (Project / Console / Profiler) so the real
+        // factory layout renders populated.
+        bridge.set_folder_rows(model(vec![
+            FolderRow {
+                path: s(""),
+                name: s("Assets"),
+                depth: 0,
+                asset_count: 4,
+                selected: true,
+            },
+            FolderRow {
+                path: s("models"),
+                name: s("models"),
+                depth: 1,
+                asset_count: 2,
+                selected: false,
+            },
+            FolderRow {
+                path: s("materials"),
+                name: s("materials"),
+                depth: 1,
+                asset_count: 2,
+                selected: false,
+            },
+        ]));
+        bridge.set_asset_child_folder_rows(model(vec![
+            FolderRow {
+                path: s("models"),
+                name: s("models"),
+                depth: 1,
+                asset_count: 2,
+                selected: false,
+            },
+            FolderRow {
+                path: s("materials"),
+                name: s("materials"),
+                depth: 1,
+                asset_count: 2,
+                selected: false,
+            },
+        ]));
+        let arow = |id: &str, name: &str, kind: &str, sel: bool| AssetRow {
+            id: s(id),
+            name: s(name),
+            kind: s(kind),
+            state: s("ready"),
+            path: s(name),
+            selected: sel,
+            ..Default::default()
+        };
+        bridge.set_asset_rows(model(vec![
+            arow("a", "King.glb", "model", true),
+            arow("b", "Queen.glb", "model", false),
+            arow("c", "Marble.acaciadata", "material", false),
+            arow("d", "Wood.acaciadata", "material", false),
+        ]));
+        bridge.set_console_rows(model(vec![
+            ConsoleRow {
+                level: s("Info"),
+                message: s("Loaded world 'chess' (33 nodes)"),
+                source: s("editor"),
+            },
+            ConsoleRow {
+                level: s("Warn"),
+                message: s("Material 'Wood' missing normal map"),
+                source: s("import"),
+            },
+            ConsoleRow {
+                level: s("Error"),
+                message: s("Script 'Mover.cs' failed to compile"),
+                source: s("scripts"),
+            },
+        ]));
+        bridge.set_profiler_status(s("Profiling  |  live  |  frame 4127"));
+        bridge.set_frame_summary_rows(model(
+            (0..64)
+                .map(|i| FrameSummaryRow {
+                    frame: 4064 + i,
+                    height_frac: 0.30 + 0.55 * (((i * 7) % 13) as f32 / 13.0),
+                    over_budget: (i % 11) == 0,
+                    selected: i == 56,
+                })
+                .collect(),
+        ));
+        bridge.set_phase_rows(model(vec![
+            PhaseRow {
+                name: s("Update"),
+                ms_text: s("4.21 ms"),
+                frac: 0.62,
+            },
+            PhaseRow {
+                name: s("Render"),
+                ms_text: s("2.04 ms"),
+                frac: 0.30,
+            },
+            PhaseRow {
+                name: s("Present"),
+                ms_text: s("0.55 ms"),
+                frac: 0.08,
+            },
+        ]));
+        bridge.set_system_rows(model(vec![
+            SystemRow {
+                name: s("PhysicsStep"),
+                phase: s("Update"),
+                ms_text: s("1.83 ms"),
+                frac: 0.44,
+            },
+            SystemRow {
+                name: s("TransformPropagate"),
+                phase: s("Update"),
+                ms_text: s("0.92 ms"),
+                frac: 0.22,
+            },
+            SystemRow {
+                name: s("ScriptUpdate"),
+                phase: s("Update"),
+                ms_text: s("0.71 ms"),
+                frac: 0.17,
+            },
+            SystemRow {
+                name: s("CameraCull"),
+                phase: s("Render"),
+                ms_text: s("0.40 ms"),
+                frac: 0.10,
+            },
+        ]));
+        bridge.set_span_rows(model(vec![
+            SpanRow {
+                name: s("frame"),
+                depth: 0,
+                ms_text: s("6.80 ms"),
+            },
+            SpanRow {
+                name: s("simulate"),
+                depth: 1,
+                ms_text: s("4.21 ms"),
+            },
+            SpanRow {
+                name: s("draw"),
+                depth: 1,
+                ms_text: s("2.04 ms"),
+            },
+        ]));
+        bridge.set_gpu_pass_rows(model(vec![
+            GpuPassRow {
+                name: s("Shadow"),
+                ms_text: s("0.61 ms"),
+            },
+            GpuPassRow {
+                name: s("Opaque"),
+                ms_text: s("0.93 ms"),
+            },
+            GpuPassRow {
+                name: s("Post"),
+                ms_text: s("0.34 ms"),
+            },
+        ]));
+
+        // Warm-up draw so the dock area reports its real size via the resize
+        // callback, then drive the genuine factory layout through the real dock
+        // solver: Hierarchy | (World over Project/Console/Profiler) | Inspector —
+        // the same Unity-style arrangement the editor opens with.
+        window.window().request_redraw();
+        {
+            let mut warm = slint::SharedPixelBuffer::<slint::Rgb8Pixel>::new(W, H);
+            let stride = warm.width() as usize;
+            window.draw_if_needed(|renderer| {
+                renderer.render(warm.make_mut_slice(), stride);
+            });
+        }
+        let (dock_w, dock_h) = dock_area.get();
+        let mut dock = DockState::new();
+        dock.set_area(dock_w, dock_h);
+
+        // Default factory layout: Project at the bottom of the centre column.
+        dock.push_models(&ui);
+        let dock_leaves = bridge.get_dock_leaves();
+        assert!(
+            slint::Model::row_count(&dock_leaves) > 0,
+            "screenshot harness should push dock leaves"
+        );
+        assert!(
+            dock_w >= 1.0 && dock_h >= 1.0,
+            "dock area should be nonzero"
+        );
+        let first_leaf = dock_leaves
+            .row_data(0)
+            .expect("first dock leaf should be present");
+        assert!(
+            first_leaf.w >= 1.0 && first_leaf.h >= 1.0,
+            "first dock leaf should have a visible rectangle"
+        );
+        assert!(
+            slint::Model::row_count(&first_leaf.tabs) > 0,
+            "first dock leaf should contain tabs"
+        );
+        capture("editor-default-layout.png");
+
+        // Same layout, lower-dock tab flipped to Console then Profiler in place
+        // (the bottom leaf is solve-order index 2: Assets / Console / Profiler).
+        dock.select_tab(2, 1);
+        dock.push_models(&ui);
+        capture("editor-console.png");
+        dock.select_tab(2, 2);
+        dock.push_models(&ui);
+        capture("editor-profiler.png");
+
+        // Play mode: Project back at the bottom, Play -> blue Stop, tools dim.
+        dock.select_tab(2, 0);
+        bridge.set_is_playing(true);
+        dock.push_models(&ui);
+        capture("editor-play-mode.png");
+    }
+}

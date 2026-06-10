@@ -1,6 +1,6 @@
 using Acacia.Editor.Assets;
 using Acacia.Editor.Inspection;
-using Acacia.Editor.Scene;
+using Acacia.Editor.World;
 using Acacia.Engine;
 using Acacia.UI;
 
@@ -8,12 +8,12 @@ namespace Acacia.Editor.Undo;
 
 public enum EditorOperationKind
 {
-    CreateEntity,
-    DeleteEntity,
-    RenameEntity,
-    ReparentEntity,
-    ReorderEntity,
-    SetEntityActive,
+    CreateNode,
+    DeleteNode,
+    RenameNode,
+    ReparentNode,
+    ReorderNode,
+    SetNodeEnabled,
     SetTransform,
     AttachComponent,
     RemoveComponent,
@@ -40,61 +40,61 @@ public abstract record EditorOperation(string Label)
     public abstract EditorOperationKind Kind { get; }
 }
 
-public sealed record CreateEntityOperation(
+public sealed record CreateNodeOperation(
     string Label,
-    EntityCreateOptions Options) : EditorOperation(Label)
+    NodeCreateOptions Options) : EditorOperation(Label)
 {
-    public override EditorOperationKind Kind => EditorOperationKind.CreateEntity;
+    public override EditorOperationKind Kind => EditorOperationKind.CreateNode;
 }
 
-public sealed record DeleteEntityOperation(
+public sealed record DeleteNodeOperation(
     string Label,
-    EntityRef Entity,
-    EntityDeleteOptions Options) : EditorOperation(Label)
+    NodeRef Node,
+    NodeDeleteOptions Options) : EditorOperation(Label)
 {
-    public override EditorOperationKind Kind => EditorOperationKind.DeleteEntity;
+    public override EditorOperationKind Kind => EditorOperationKind.DeleteNode;
 }
 
-public sealed record RenameEntityOperation(
+public sealed record RenameNodeOperation(
     string Label,
-    EntityRef Entity,
+    NodeRef Node,
     string PreviousName,
     string NewName) : EditorOperation(Label)
 {
-    public override EditorOperationKind Kind => EditorOperationKind.RenameEntity;
+    public override EditorOperationKind Kind => EditorOperationKind.RenameNode;
 }
 
-public sealed record ReparentEntityOperation(
+public sealed record ReparentNodeOperation(
     string Label,
-    EntityRef Entity,
-    EntityRef? PreviousParent,
-    EntityRef? NewParent,
+    NodeRef Node,
+    NodeRef? PreviousParent,
+    NodeRef? NewParent,
     ReparentOptions Options) : EditorOperation(Label)
 {
-    public override EditorOperationKind Kind => EditorOperationKind.ReparentEntity;
+    public override EditorOperationKind Kind => EditorOperationKind.ReparentNode;
 }
 
-public sealed record ReorderEntityOperation(
+public sealed record ReorderNodeOperation(
     string Label,
-    EntityRef Entity,
+    NodeRef Node,
     int PreviousSiblingIndex,
     int NewSiblingIndex) : EditorOperation(Label)
 {
-    public override EditorOperationKind Kind => EditorOperationKind.ReorderEntity;
+    public override EditorOperationKind Kind => EditorOperationKind.ReorderNode;
 }
 
-public sealed record SetEntityActiveOperation(
+public sealed record SetNodeEnabledOperation(
     string Label,
-    EntityRef Entity,
+    NodeRef Node,
     bool PreviousValue,
     bool NewValue) : EditorOperation(Label)
 {
-    public override EditorOperationKind Kind => EditorOperationKind.SetEntityActive;
+    public override EditorOperationKind Kind => EditorOperationKind.SetNodeEnabled;
 }
 
 public sealed record SetTransformOperation(
     string Label,
-    EntityRef Entity,
+    NodeRef Node,
     EditorTransform PreviousValue,
     EditorTransform NewValue) : EditorOperation(Label)
 {
@@ -103,7 +103,7 @@ public sealed record SetTransformOperation(
 
 public sealed record AttachComponentOperation(
     string Label,
-    EntityRef Entity,
+    NodeRef Node,
     ComponentTypeRef ComponentType) : EditorOperation(Label)
 {
     public override EditorOperationKind Kind => EditorOperationKind.AttachComponent;
@@ -111,7 +111,7 @@ public sealed record AttachComponentOperation(
 
 public sealed record RemoveComponentOperation(
     string Label,
-    EntityRef Entity,
+    NodeRef Node,
     ComponentTypeRef ComponentType) : EditorOperation(Label)
 {
     public override EditorOperationKind Kind => EditorOperationKind.RemoveComponent;
@@ -119,7 +119,7 @@ public sealed record RemoveComponentOperation(
 
 public sealed record SetPropertyOperation(
     string Label,
-    EntityRef Entity,
+    NodeRef Node,
     ComponentTypeRef ComponentType,
     PropertyPath Path,
     PropertyValue PreviousValue,

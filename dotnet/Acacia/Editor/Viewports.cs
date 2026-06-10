@@ -1,4 +1,5 @@
 using System.Numerics;
+using Acacia.Editor.World;
 using Acacia.Engine;
 using Acacia.UI;
 
@@ -15,8 +16,8 @@ public readonly record struct ViewportId(string Value)
 
 public enum ViewportMode
 {
-    Scene,
-    Game,
+    World,
+    Play,
 }
 
 public enum ViewportTool
@@ -51,7 +52,7 @@ public readonly record struct ViewportCameraState(
 
 public sealed record PickResult(
     bool Hit,
-    EntityRef Entity,
+    NodeRef Node,
     Vector3 WorldPosition,
     Vector3 WorldNormal);
 
@@ -66,14 +67,14 @@ public enum GizmoDragPhase
 public sealed record GizmoDrag(
     GizmoDragPhase Phase,
     ViewportTool Tool,
-    IReadOnlyList<EntityRef> Targets,
+    IReadOnlyList<NodeRef> Targets,
     Vector3 WorldDelta,
     Quaternion RotationDelta,
     Vector3 ScaleDelta);
 
-public sealed record SceneGuiContext(
-    SceneViewport Viewport,
-    EntityRef? Target,
+public sealed record WorldGuiContext(
+    WorldViewport Viewport,
+    NodeRef? Target,
     Vector2 MousePosition,
     bool IsHotControl);
 
@@ -86,27 +87,27 @@ public sealed record EditorOverlayDescriptor(
 /// <summary>Base class for editor viewport overlays.</summary>
 public abstract class EditorOverlay
 {
-    public virtual void OnEnable(SceneViewport viewport)
+    public virtual void OnEnable(WorldViewport viewport)
     {
     }
 
-    public virtual void OnDisable(SceneViewport viewport)
+    public virtual void OnDisable(WorldViewport viewport)
     {
     }
 
-    public abstract VisualElement CreateOverlay(SceneGuiContext context);
+    public abstract VisualElement CreateOverlay(WorldGuiContext context);
 }
 
-/// <summary>Base class for editor gizmo and scene-handle tools.</summary>
+/// <summary>Base class for editor gizmo and world-handle tools.</summary>
 public abstract class EditorGizmo
 {
-    public virtual bool CanEdit(EntityRef entity) => true;
+    public virtual bool CanEdit(NodeRef node) => true;
 
-    public virtual void OnSceneGUI(SceneGuiContext context)
+    public virtual void OnWorldGUI(WorldGuiContext context)
     {
     }
 
-    public virtual void OnDrawGizmos(SceneViewport viewport)
+    public virtual void OnDrawGizmos(WorldViewport viewport)
     {
     }
 }
@@ -152,10 +153,10 @@ public static class EditorGizmos
             EditorApi.Arg("color", color));
 }
 
-/// <summary>Scene or game viewport facade.</summary>
-public sealed class SceneViewport
+/// <summary>World or play viewport facade.</summary>
+public sealed class WorldViewport
 {
-    public SceneViewport(ViewportId id)
+    public WorldViewport(ViewportId id)
     {
         Id = id;
     }
@@ -204,10 +205,10 @@ public sealed class SceneViewport
 
     public void FrameSelection() => EditorApi.NotReady(EditorApi.Arg("id", Id));
 
-    public void Focus(EntityRef entity) =>
+    public void Focus(NodeRef node) =>
         EditorApi.NotReady(
             EditorApi.Arg("id", Id),
-            EditorApi.Arg("entity", entity));
+            EditorApi.Arg("node", node));
 
     public PickResult Pick(Vector2 screenPosition) =>
         EditorApi.NotReady<PickResult>(
@@ -232,16 +233,16 @@ public sealed class SceneViewport
 }
 
 /// <summary>Viewport registry facade used by editor chrome.</summary>
-public static class SceneViewports
+public static class WorldViewports
 {
-    public static SceneViewport Get(ViewportId id) =>
-        EditorApi.NotReady<SceneViewport>(EditorApi.Arg("id", id));
+    public static WorldViewport Get(ViewportId id) =>
+        EditorApi.NotReady<WorldViewport>(EditorApi.Arg("id", id));
 
-    public static IReadOnlyList<SceneViewport> GetOpenViewports() =>
-        EditorApi.NotReady<IReadOnlyList<SceneViewport>>();
+    public static IReadOnlyList<WorldViewport> GetOpenViewports() =>
+        EditorApi.NotReady<IReadOnlyList<WorldViewport>>();
 
-    public static SceneViewport Open(ViewportId id, ViewportMode mode) =>
-        EditorApi.NotReady<SceneViewport>(
+    public static WorldViewport Open(ViewportId id, ViewportMode mode) =>
+        EditorApi.NotReady<WorldViewport>(
             EditorApi.Arg("id", id),
             EditorApi.Arg("mode", mode));
 

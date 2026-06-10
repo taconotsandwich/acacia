@@ -1,0 +1,54 @@
+// Heroicons (https://heroicons.com — MIT, see icons/LICENSE), vendored as
+// monochrome 20px SVGs. Slint renders them as vectors; the `Icon` element tints
+// the glyph shape with `colorize`, so a single asset themes to text / dim / accent
+// wherever it's used. Reference an icon as `Icons.<name>`.
+
+import { Theme } from "theme.slint";
+
+export global Icons {
+    // Toolbar: transform tools + transport + quick actions.
+    out property <image> select: @image-url("icons/cursor-arrow-rays.svg");
+    out property <image> move: @image-url("icons/arrows-pointing-out.svg");
+    out property <image> rotate: @image-url("icons/arrow-path.svg");
+    out property <image> scale: @image-url("icons/arrows-pointing-in.svg");
+    out property <image> play: @image-url("icons/play.svg");
+    out property <image> stop: @image-url("icons/stop.svg");
+    out property <image> save: @image-url("icons/arrow-down-tray.svg");
+    out property <image> undo: @image-url("icons/arrow-uturn-left.svg");
+    out property <image> redo: @image-url("icons/arrow-uturn-right.svg");
+
+    // Tree / list disclosure + inspector fold.
+    out property <image> chevron-right: @image-url("icons/chevron-right.svg");
+    out property <image> chevron-down: @image-url("icons/chevron-down.svg");
+
+    // Panel action strips.
+    out property <image> plus: @image-url("icons/plus.svg");
+    out property <image> duplicate: @image-url("icons/document-duplicate.svg");
+    out property <image> trash: @image-url("icons/trash.svg");
+    out property <image> flag: @image-url("icons/flag.svg");
+    out property <image> move-into: @image-url("icons/arrow-right-circle.svg");
+    out property <image> folder: @image-url("icons/folder.svg");
+    out property <image> import: @image-url("icons/folder-plus.svg");
+    out property <image> reimport: @image-url("icons/arrow-down-on-square.svg");
+    out property <image> open-external: @image-url("icons/arrow-top-right-on-square.svg");
+    out property <image> search: @image-url("icons/magnifying-glass.svg");
+    out property <image> grid: @image-url("icons/squares-2x2.svg");
+    out property <image> list: @image-url("icons/list-bullet.svg");
+    out property <image> more: @image-url("icons/ellipsis-horizontal.svg");
+    out property <image> lock: @image-url("icons/lock-closed.svg");
+
+    // Console log levels.
+    out property <image> info: @image-url("icons/information-circle.svg");
+    out property <image> warn: @image-url("icons/exclamation-triangle.svg");
+    out property <image> error: @image-url("icons/x-circle.svg");
+}
+
+// A square, tintable icon. `colorize` fills the glyph's coverage with `tint`, so
+// the SVG's own colour is irrelevant. Callers set `source`, `tint`, and a size.
+export component Icon inherits Image {
+    in property <color> tint: Theme.text;
+    colorize: root.tint;
+    image-fit: contain;
+    width: 16px;
+    height: 16px;
+}

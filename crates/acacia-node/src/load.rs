@@ -16,8 +16,9 @@ use acacia_ecs::PendingScriptFields;
 
 use crate::error::NodeError;
 use crate::file::{
-    decode_component_fields, try_decode_component_payload, DecodedComponentPayload, NodeData,
-    NodeFile, Transform2DData, Transform3DData,
+    decode_component_fields, script_fields_without_metadata, script_table_enabled,
+    try_decode_component_payload, DecodedComponentPayload, NodeData, NodeFile, Transform2DData,
+    Transform3DData,
 };
 use crate::instance::{NodeInstance, NodeInstanceSource};
 use crate::registry::{NodeComponentDescriptor, NodeComponentRegistry};
@@ -526,7 +527,24 @@ fn load_parsed(
             };
             let mut pending = PendingScriptFields::default();
             for (script_name, value) in &node.scripts {
-                match toml::to_string(value) {
+                let Some(script_table) = value.as_table() else {
+                    match toml::to_string(value) {
+                        Ok(s) => {
+                            pending.scripts.insert(script_name.clone(), s.into_bytes());
+                        }
+                        Err(e) => {
+                            warnings.push(format!(
+                                "Failed to serialize script fields for {} on node {}: {}",
+                                script_name, node.id, e
+                            ));
+                        }
+                    }
+                    continue;
+                };
+                if !script_table_enabled(script_table) {
+                    continue;
+                }
+                match toml::to_string(&script_fields_without_metadata(script_table)) {
                     Ok(s) => {
                         pending.scripts.insert(script_name.clone(), s.into_bytes());
                     }
@@ -871,7 +889,26 @@ fn instantiate_node_file_internal(
             };
             let mut pending = PendingScriptFields::default();
             for (script_name, value) in &node.scripts {
-                let mut value = value.clone();
+                let Some(script_table) = value.as_table() else {
+                    let mut value = value.clone();
+                    remap_node_ref_fields(world, script_name, &mut value, &authoring_to_new);
+                    match toml::to_string(&value) {
+                        Ok(s) => {
+                            pending.scripts.insert(script_name.clone(), s.into_bytes());
+                        }
+                        Err(e) => {
+                            warnings.push(format!(
+                                "Failed to serialize script fields for {} on node {}: {}",
+                                script_name, node.id, e
+                            ));
+                        }
+                    }
+                    continue;
+                };
+                if !script_table_enabled(script_table) {
+                    continue;
+                }
+                let mut value = toml::Value::Table(script_fields_without_metadata(script_table));
                 remap_node_ref_fields(world, script_name, &mut value, &authoring_to_new);
                 match toml::to_string(&value) {
                     Ok(s) => {
@@ -1099,10 +1136,7 @@ mod tests {
                 parent: None,
                 transform_3d: Transform3DData::default(),
                 transform_2d: None,
-                components: health_component(10, 100)
-                    .as_table()
-                    .cloned()
-                    .unwrap(),
+                components: health_component(10, 100).as_table().cloned().unwrap(),
                 scripts: toml::Table::new(),
                 instance: None,
                 overrides: None,
@@ -1131,12 +1165,15 @@ max_hp = 50
         );
 
         let mut resolver = StaticResolver(prefab);
-        let result =
-            load_node_with_resolver(&mut world, &registry, &scene, &mut resolver).unwrap();
+        let result = load_node_with_resolver(&mut world, &registry, &scene, &mut resolver).unwrap();
         assert_eq!(result.all_entities.len(), 1);
 
-        let entity = world.lookup_by_id(instance_id).expect("instance root spawned");
-        let health = world.get_component::<Health>(entity).expect("Health merged");
+        let entity = world
+            .lookup_by_id(instance_id)
+            .expect("instance root spawned");
+        let health = world
+            .get_component::<Health>(entity)
+            .expect("Health merged");
         assert_eq!(health.max_hp, 50, "override applied");
         assert_eq!(health.hp, 10, "prefab baseline preserved");
 
@@ -1850,6 +1887,51 @@ Target = [10.0, 0.0, 0.0]
         let enemy_toml = std::str::from_utf8(enemy_blob).unwrap();
         let parsed: toml::Table = toml::from_str(enemy_toml).unwrap();
         assert_eq!(parsed["Speed"], toml::Value::Float(5.0));
+    }
+
+    #[test]
+    fn load_skips_disabled_pending_script_fields() {
+        let registry = setup_registry();
+        let toml_str = r#"
+[node_file]
+id = "00000000-0000-0000-0000-000000000001"
+name = "Disabled Script Test"
+format_version = 1
+
+[[node]]
+id = "00000000-0000-0000-0000-000000000010"
+name = "Enemy"
+order = 0
+
+[node.transform_3d]
+position = [0.0, 1.0, 0.0]
+rotation = [0.0, 0.0, 0.0, 1.0]
+scale = [1.0, 1.0, 1.0]
+
+[node.scripts.EnabledAI]
+Speed = 5.0
+
+[node.scripts.DisabledAI]
+Speed = 7.0
+
+[node.scripts.DisabledAI.__acacia]
+enabled = false
+"#;
+
+        let mut world = setup_world();
+        world.register_component::<PendingScriptFields>("PendingScriptFields");
+        let result = load_node(&mut world, &registry, toml_str).unwrap();
+
+        let entity = result.all_entities[0];
+        let pending = world
+            .get_component::<PendingScriptFields>(entity)
+            .expect("enabled script should still create PendingScriptFields");
+
+        assert!(pending.scripts.contains_key("EnabledAI"));
+        assert!(!pending.scripts.contains_key("DisabledAI"));
+        let enabled_toml = std::str::from_utf8(&pending.scripts["EnabledAI"]).unwrap();
+        let parsed: toml::Table = toml::from_str(enabled_toml).unwrap();
+        assert!(!parsed.contains_key(crate::file::SCRIPT_METADATA_TABLE));
     }
 
     #[test]

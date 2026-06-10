@@ -26,6 +26,9 @@ where
 {
     fn on_event(&self, event: &Event<'_>, _ctx: layer::Context<'_, S>) {
         let metadata = event.metadata();
+        if !should_capture_target(*metadata.level(), metadata.target()) {
+            return;
+        }
 
         let level = match *metadata.level() {
             tracing::Level::ERROR => LogLevel::Error,
@@ -73,6 +76,22 @@ where
     }
 }
 
+fn should_capture_target(level: tracing::Level, target: &str) -> bool {
+    match level {
+        tracing::Level::ERROR | tracing::Level::WARN => true,
+        tracing::Level::INFO | tracing::Level::DEBUG | tracing::Level::TRACE => {
+            is_first_party_target(target)
+        }
+    }
+}
+
+fn is_first_party_target(target: &str) -> bool {
+    target == "viewport"
+        || target.starts_with("acacia")
+        || target.starts_with("acacia_")
+        || target.starts_with("acacia-")
+}
+
 /// Visitor that extracts the message field from a tracing event.
 struct MessageVisitor<'a>(&'a mut String);
 
@@ -91,5 +110,29 @@ impl<'a> tracing::field::Visit for MessageVisitor<'a> {
         } else if self.0.is_empty() {
             *self.0 = format!("{} = {}", field.name(), value);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn filter_keeps_first_party_info() {
+        assert!(should_capture_target(tracing::Level::INFO, "acacia_render"));
+        assert!(should_capture_target(tracing::Level::DEBUG, "viewport"));
+    }
+
+    #[test]
+    fn filter_drops_third_party_info_and_debug_noise() {
+        assert!(!should_capture_target(tracing::Level::INFO, "wgpu_core"));
+        assert!(!should_capture_target(tracing::Level::DEBUG, "naga"));
+        assert!(!should_capture_target(tracing::Level::TRACE, "wgpu_hal"));
+    }
+
+    #[test]
+    fn filter_keeps_third_party_warnings_and_errors() {
+        assert!(should_capture_target(tracing::Level::WARN, "wgpu_core"));
+        assert!(should_capture_target(tracing::Level::ERROR, "naga"));
     }
 }

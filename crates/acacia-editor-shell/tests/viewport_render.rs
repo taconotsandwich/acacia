@@ -1,0 +1,362 @@
+//! Headless engine-path proof for the editor viewport.
+//!
+//! Builds a `ViewportRenderer` (no window), loads a scene, drives the editor
+//! camera, and asserts the offscreen FrameTarget readback reflects it: an empty
+//! renderer draws the editor grid, missing mesh references stay unresolved, the
+//! editor camera still drives the frame, and resizing changes the readback
+//! dimensions. Lives in the shell crate (which depends on the render stack) and
+//! shares `src/viewport.rs` via `#[path]`. Skips when no GPU adapter is
+//! available.
+
+// The binary drives the full camera (pan/look/fly/frame via input callbacks);
+// this test only exercises orbit/zoom, so allow the rest to read as unused here.
+#[allow(dead_code)]
+#[path = "../src/viewport_world.rs"]
+mod viewport_world;
+
+#[allow(dead_code)]
+#[path = "../src/viewport.rs"]
+mod viewport;
+
+use acacia_node::NodeFile;
+use std::time::Duration;
+use viewport::ViewportRenderer;
+
+const WIDTH: u32 = 320;
+const HEIGHT: u32 = 240;
+
+// A camera plus a box whose mesh/material do not exist on disk. The renderer must
+// not replace this with fake geometry; it should remain an unresolved renderable.
+const CUBE_SCENE: &str = r#"[node_file]
+id = "00000000-0000-0000-0000-0000000000ab"
+name = "CubeTest"
+format_version = 1
+
+[[node]]
+id = "00000000-0000-0000-0000-0000000000d0"
+name = "Scene"
+order = 0
+
+[[node]]
+id = "00000000-0000-0000-0000-0000000000d1"
+name = "Camera"
+order = 0
+parent = "00000000-0000-0000-0000-0000000000d0"
+
+[node.transform_3d]
+position = [0.0, 0.0, 3.0]
+
+[node.components.Camera3D]
+ClearMode = "SolidColor"
+ClearColorR = 0.04
+ClearColorG = 0.04
+ClearColorB = 0.08
+ClearColorA = 1.0
+
+[[node]]
+id = "00000000-0000-0000-0000-0000000000d2"
+name = "Box"
+order = 1
+parent = "00000000-0000-0000-0000-0000000000d0"
+
+[node.components.MeshFilter3D]
+Mesh = "00000000-0000-0000-0000-0000000000f0"
+
+[node.components.MeshRenderer3D]
+Material = "00000000-0000-0000-0000-0000000000f1"
+Enabled = true
+"#;
+
+fn cube_scene() -> NodeFile {
+    toml::from_str(CUBE_SCENE).expect("parse cube scene")
+}
+
+// A scene with only a root node and no renderable geometry. Reloading this over
+// the cube scene must leave just the editor camera's flat clear.
+const EMPTY_SCENE: &str = r#"[node_file]
+id = "00000000-0000-0000-0000-0000000000ac"
+name = "EmptyTest"
+format_version = 1
+
+[[node]]
+id = "00000000-0000-0000-0000-0000000000e0"
+name = "Scene"
+order = 0
+"#;
+
+fn empty_scene() -> NodeFile {
+    toml::from_str(EMPTY_SCENE).expect("parse empty scene")
+}
+
+/// Whether any pixel's RGB differs from the first pixel's, i.e. the frame is more
+/// than a flat clear color (geometry actually rasterized).
+fn non_blank(bytes: &[u8]) -> bool {
+    let first = &bytes[0..3];
+    bytes.chunks_exact(4).any(|px| &px[0..3] != first)
+}
+
+fn render_ready(renderer: &mut ViewportRenderer) -> Vec<u8> {
+    let mut latest = Vec::new();
+    for _ in 0..8 {
+        let fallback = renderer.render();
+        latest = renderer
+            .wait_for_pending_readback(Duration::from_secs(1))
+            .unwrap_or(fallback);
+        if non_blank(&latest) {
+            break;
+        }
+    }
+    latest
+}
+
+#[test]
+fn empty_scene_renders_clear_plus_ground_grid() {
+    let mut renderer = ViewportRenderer::new(WIDTH, HEIGHT);
+    if !renderer.gpu_ready() {
+        eprintln!("skipping viewport clear test: no GPU adapter available");
+        return;
+    }
+
+    let bytes = render_ready(&mut renderer);
+
+    assert_eq!(
+        bytes.len(),
+        (WIDTH * HEIGHT * 4) as usize,
+        "readback must be tightly packed width*height*4"
+    );
+    // Even with no scene, the editor camera clears the frame and the persistent
+    // ground grid rasterizes over it: the frame is opaque and non-blank.
+    assert!(
+        bytes.iter().any(|&b| b != 0),
+        "frame must not be all-zero (the editor camera clear should have written content)"
+    );
+    for (i, px) in bytes.chunks_exact(4).enumerate() {
+        assert_eq!(px[3], 255, "pixel {i} alpha must be 255, got {}", px[3]);
+    }
+    assert!(
+        non_blank(&bytes),
+        "the ground grid should make the empty-scene frame non-uniform"
+    );
+}
+
+#[test]
+fn missing_mesh_scene_does_not_fake_geometry() {
+    let mut renderer = ViewportRenderer::new(WIDTH, HEIGHT);
+    if !renderer.gpu_ready() {
+        eprintln!("skipping viewport missing-mesh test: no GPU adapter available");
+        return;
+    }
+
+    renderer.set_world(&cube_scene()).expect("load cube scene");
+    let bytes = render_ready(&mut renderer);
+
+    assert_eq!(bytes.len(), (WIDTH * HEIGHT * 4) as usize);
+    assert_eq!(
+        renderer.loaded_world_mesh_count(),
+        0,
+        "missing mesh references must not be replaced with editor geometry"
+    );
+    assert!(
+        non_blank(&bytes),
+        "the editor grid should still render even when project geometry is missing"
+    );
+}
+
+#[test]
+fn camera_move_changes_frame() {
+    let mut renderer = ViewportRenderer::new(WIDTH, HEIGHT);
+    if !renderer.gpu_ready() {
+        eprintln!("skipping viewport camera test: no GPU adapter available");
+        return;
+    }
+
+    renderer.set_world(&cube_scene()).expect("load cube scene");
+    let before = render_ready(&mut renderer);
+
+    // Orbit and zoom the editor camera, then re-render: the editor grid should
+    // land on different pixels.
+    renderer.camera().orbit(160.0, 70.0);
+    renderer.camera().zoom(120.0);
+    let after = render_ready(&mut renderer);
+
+    assert!(
+        before != after,
+        "moving the editor camera should change the rendered frame"
+    );
+}
+
+#[test]
+fn reload_world_replaces_geometry() {
+    let mut renderer = ViewportRenderer::new(WIDTH, HEIGHT);
+    if !renderer.gpu_ready() {
+        eprintln!("skipping viewport reload test: no GPU adapter available");
+        return;
+    }
+
+    renderer.set_world(&cube_scene()).expect("load cube scene");
+    let _ = render_ready(&mut renderer);
+    assert_eq!(renderer.loaded_world_mesh_count(), 0);
+
+    // Reload an empty scene: the unresolved renderable entities must be despawned.
+    // The frame still shows the persistent ground grid; the entity count proves
+    // the reflect loop replaces, never stacks on, the prior scene.
+    renderer.reload_world(&empty_scene()).expect("reload empty");
+    assert_eq!(renderer.world_entity_count(), 1);
+}
+
+#[test]
+fn reload_world_does_not_accumulate_entities() {
+    // GPU-independent: entity tracking happens regardless of an adapter.
+    let mut renderer = ViewportRenderer::new(WIDTH, HEIGHT);
+    renderer.set_world(&cube_scene()).expect("load cube scene");
+    let first = renderer.world_entity_count();
+    assert!(first > 0, "cube scene should spawn entities");
+
+    for _ in 0..5 {
+        renderer
+            .reload_world(&cube_scene())
+            .expect("reload cube scene");
+    }
+    assert_eq!(
+        renderer.world_entity_count(),
+        first,
+        "reloading the same scene must clear the prior load, not accumulate entities"
+    );
+}
+
+#[test]
+fn reload_world_preserves_editor_camera() {
+    let mut renderer = ViewportRenderer::new(WIDTH, HEIGHT);
+    if !renderer.gpu_ready() {
+        eprintln!("skipping viewport reload-camera test: no GPU adapter available");
+        return;
+    }
+
+    renderer.set_world(&cube_scene()).expect("load cube scene");
+    renderer
+        .reload_world(&cube_scene())
+        .expect("reload cube scene");
+
+    // The editor camera survived the reload: moving it still changes the grid
+    // frame even without fake project geometry.
+    let before = render_ready(&mut renderer);
+    assert!(
+        non_blank(&before),
+        "the editor grid should still render through the editor camera after a reload"
+    );
+    renderer.camera().orbit(160.0, 70.0);
+    let after = render_ready(&mut renderer);
+    assert!(
+        before != after,
+        "the editor camera should still drive the view after a reload"
+    );
+}
+
+#[test]
+fn play_snapshot_overlay_preserves_geometry() {
+    use acacia_editor::host::overlay_live_transforms;
+    use acacia_editor::play::PlayModeBackend;
+    use acacia_editor_runtime::RuntimePlayBackend;
+
+    // Run the real play runtime, snapshot its live world (the physics tier drops
+    // render components, so the snapshot has no meshes), then overlay those live
+    // transforms onto the authored scene. The authored render components must
+    // remain in the base node file; the overlay must only patch live transforms.
+    let mut backend = RuntimePlayBackend::new();
+    backend
+        .enter(&cube_scene(), std::path::Path::new("."))
+        .expect("enter play");
+    backend.step(5).expect("step play");
+    let live = backend.snapshot().expect("snapshot play world");
+
+    let mut base = cube_scene();
+    overlay_live_transforms(&mut base, &live);
+
+    let box_node = base
+        .nodes
+        .iter()
+        .find(|node| node.name == "Box")
+        .expect("box node remains authored");
+    assert!(
+        box_node.components.contains_key("MeshFilter3D"),
+        "overlay must preserve the authored mesh component"
+    );
+    assert!(
+        box_node.components.contains_key("MeshRenderer3D"),
+        "overlay must preserve the authored renderer component"
+    );
+}
+
+#[test]
+fn play_overlay_applies_live_transform() {
+    use acacia_editor::host::overlay_live_transforms;
+
+    // A live snapshot that moved the Box: overlaying its transform onto the
+    // authoring scene (which keeps authored components) must move only the node
+    // transform in the base node file.
+    let mut live = cube_scene();
+    if let Some(box_node) = live.nodes.iter_mut().find(|node| node.name == "Box") {
+        box_node.transform_3d.position = [1.5, 0.0, 0.0];
+    }
+    let mut base = cube_scene();
+    overlay_live_transforms(&mut base, &live);
+
+    let box_node = base
+        .nodes
+        .iter()
+        .find(|node| node.name == "Box")
+        .expect("box node remains authored");
+    assert_eq!(box_node.transform_3d.position, [1.5, 0.0, 0.0]);
+    assert!(
+        box_node.components.contains_key("MeshFilter3D"),
+        "overlaying live transform must not drop authored render components"
+    );
+}
+
+#[test]
+fn execute_command_runs_builtins_on_preview_world() {
+    // GPU-independent: the console registry runs against the world regardless of
+    // an adapter, so this exercises the command path even in headless CI.
+    let mut renderer = ViewportRenderer::new(WIDTH, HEIGHT);
+
+    // A builtin that produces output.
+    match renderer.execute_command("help") {
+        acacia_console::CommandResult::Ok(_) => {}
+        other => panic!("`help` should succeed, got {other:?}"),
+    }
+    // A world-mutating builtin actually reaches the preview world.
+    match renderer.execute_command("spawn-empty") {
+        acacia_console::CommandResult::Ok(_) => {}
+        other => panic!("`spawn-empty` should succeed, got {other:?}"),
+    }
+    // Unknown commands surface an error instead of panicking.
+    assert!(matches!(
+        renderer.execute_command("definitely-not-a-command"),
+        acacia_console::CommandResult::Error(_)
+    ));
+}
+
+#[test]
+fn resize_changes_readback_dimensions() {
+    let mut renderer = ViewportRenderer::new(WIDTH, HEIGHT);
+    if !renderer.gpu_ready() {
+        eprintln!("skipping viewport resize test: no GPU adapter available");
+        return;
+    }
+
+    let _ = render_ready(&mut renderer);
+    renderer.resize(200, 150);
+    assert_eq!(renderer.width(), 200);
+    assert_eq!(renderer.height(), 150);
+
+    let bytes = render_ready(&mut renderer);
+    assert_eq!(
+        bytes.len(),
+        (200 * 150 * 4) as usize,
+        "readback length must follow the resized dimensions"
+    );
+    assert!(
+        bytes.iter().any(|&b| b != 0),
+        "resized frame must not be blank"
+    );
+}

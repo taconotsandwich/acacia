@@ -374,6 +374,52 @@ value = "HandJoint"
     }
 
     [Fact]
+    public void BehaviourRegistrationGenerator_EmitsBehaviorManifest_ForAllConcreteScripts()
+    {
+        const string userCode = """
+            using Acacia.Engine;
+
+            namespace MyGame
+            {
+                public class Player : AcaciaScript { }
+                public sealed class Enemy : AcaciaScript, IUpdate
+                {
+                    public void Update() {}
+                }
+                public abstract class BaseBrain : AcaciaScript { }
+            }
+            """;
+
+        SyntaxTree tree = CSharpSyntaxTree.ParseText(userCode);
+        MetadataReference[] references = PlatformReferences();
+        CSharpCompilation compilation = CSharpCompilation.Create(
+            "BehaviourRegistrationGeneratorBehaviorManifestTest",
+            new[] { tree },
+            references,
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+
+        GeneratorDriver driver = CSharpGeneratorDriver.Create(
+            new[] { new BehaviourRegistrationGenerator().AsSourceGenerator() });
+        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out Compilation outputCompilation, out var diagnostics);
+
+        Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(outputCompilation.GetDiagnostics(), d => d.Severity == DiagnosticSeverity.Error);
+
+        GeneratorRunResult result = Assert.Single(driver.GetRunResult().Results);
+        GeneratedSourceResult manifest = Assert.Single(
+            result.GeneratedSources,
+            s => s.HintName == "GeneratedBehaviorManifest.g.cs");
+        string source = manifest.SourceText.ToString();
+
+        Assert.Contains("\"\"schemaVersion\"\":1", source);
+        Assert.Contains("\"\"fullName\"\":\"\"MyGame.Player\"\"", source);
+        Assert.Contains("\"\"name\"\":\"\"Player\"\"", source);
+        Assert.Contains("\"\"fullName\"\":\"\"MyGame.Enemy\"\"", source);
+        Assert.Contains("\"\"name\"\":\"\"Enemy\"\"", source);
+        Assert.DoesNotContain("BaseBrain", source);
+    }
+
+    [Fact]
     public void BehaviourRegistrationGenerator_RequireComponent_UsesNativeDescriptorKeysForRenamedWrappers()
     {
         const string userCode = """

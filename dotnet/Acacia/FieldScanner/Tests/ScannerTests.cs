@@ -11,6 +11,7 @@ public class ScannerFixture : IDisposable
     public string OutputDir { get; }
     public string RustFile { get; }
     public string BinFile { get; }
+    public string BehaviorFile { get; }
     public int ScannerExitCode { get; }
     public string ScannerStderr { get; }
     public string FixtureDll { get; }
@@ -39,6 +40,7 @@ public class ScannerFixture : IDisposable
         ScannerStderr = stderr;
         RustFile = Path.Combine(rustOut, "script_fields.rs");
         BinFile = Path.Combine(binOut, "field_map.bin");
+        BehaviorFile = Path.Combine(binOut, "behavior_manifest.json");
     }
 
     public void Dispose()
@@ -130,6 +132,7 @@ public class ScannerTests : IClassFixture<ScannerFixture>
     {
         Assert.True(File.Exists(_f.RustFile), "script_fields.rs must be generated");
         Assert.True(File.Exists(_f.BinFile), "field_map.bin must be generated");
+        Assert.True(File.Exists(_f.BehaviorFile), "behavior_manifest.json must be generated");
     }
 
     [Fact]
@@ -206,10 +209,20 @@ public class ScannerTests : IClassFixture<ScannerFixture>
         Assert.Equal((byte)'F', bytes[3]);
 
         var version = BitConverter.ToUInt16(bytes, 4);
-        Assert.Equal((ushort)1, version);
+        Assert.Equal((ushort)2, version);
 
         var entryCount = BitConverter.ToUInt16(bytes, 6);
         Assert.Equal((ushort)5, entryCount); // SimpleScript + AllTypesScript + EnumScript + DynamicScript + AssetRefScript
+    }
+
+    [Fact]
+    public void BehaviorManifest_Lists_All_Concrete_AcaciaScripts()
+    {
+        var json = File.ReadAllText(_f.BehaviorFile);
+        Assert.Contains("\"schemaVersion\":1", json);
+        Assert.Contains("\"fullName\":\"Acacia.FieldScanner.TestFixtures.SimpleScript\"", json);
+        Assert.Contains("\"fullName\":\"Acacia.FieldScanner.TestFixtures.NonSerializedScript\"", json);
+        Assert.DoesNotContain("AbstractScript", json);
     }
 
     [Fact]

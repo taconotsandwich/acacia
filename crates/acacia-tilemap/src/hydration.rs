@@ -12,11 +12,19 @@
 //! `TileData`, the system is a no-op until either the handle changes or the
 //! asset is reloaded.
 
+use acacia_core::{AssetId, ComponentTypeId};
 use acacia_ecs::world::World;
+use acacia_ecs::Component;
 use acacia_loader::{AssetServer, Handle};
 
 use crate::tile_data::TileData;
 use crate::tilemap::Tilemap;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Component)]
+pub struct TilemapHydrationState {
+    pub tile_data: AssetId,
+    pub cell_count: usize,
+}
 
 /// `PreRender` system: for every entity with a [`Tilemap`] whose tile grid
 /// is empty (or out of sync with the latest loaded [`TileData`]), copy the
@@ -24,7 +32,8 @@ use crate::tilemap::Tilemap;
 /// asset is missing, still loading, or whose payload length doesn't match
 /// the tilemap's grid size.
 pub fn hydrate_tilemap_tiles_system(world: &mut World) {
-    let tilemap_tid = acacia_core::ComponentTypeId::of::<Tilemap>();
+    let tilemap_tid = ComponentTypeId::of::<Tilemap>();
+    let hydration_tid = ComponentTypeId::of::<TilemapHydrationState>();
 
     let mut candidates: Vec<(acacia_core::Entity, Handle<TileData>)> = Vec::new();
     for table in world.archetypes().tables_iter() {
@@ -34,6 +43,16 @@ pub fn hydrate_tilemap_tiles_system(world: &mut World) {
         for entity in table.entities() {
             if let Some(tilemap) = world.get_component::<Tilemap>(*entity) {
                 if tilemap.is_empty() {
+                    continue;
+                }
+                if table.has_component(hydration_tid)
+                    && world
+                        .get_component::<TilemapHydrationState>(*entity)
+                        .is_some_and(|state| {
+                            state.tile_data == tilemap.tile_data.id()
+                                && state.cell_count == tilemap.tiles.len()
+                        })
+                {
                     continue;
                 }
                 candidates.push((*entity, tilemap.tile_data.clone()));
@@ -50,7 +69,12 @@ pub fn hydrate_tilemap_tiles_system(world: &mut World) {
         let Some(tilemap_ref) = world.get_component::<Tilemap>(entity) else {
             continue;
         };
+        let marker = TilemapHydrationState {
+            tile_data: tile_data_handle.id(),
+            cell_count: loaded.tiles.len(),
+        };
         if tiles_already_match(tilemap_ref, &loaded) {
+            world.add_component(entity, marker);
             continue;
         }
         // Clone the asset's tile array off the Arc, drop the read borrow,
@@ -63,6 +87,7 @@ pub fn hydrate_tilemap_tiles_system(world: &mut World) {
             .is_ok()
         {
             world.add_component(entity, updated);
+            world.add_component(entity, marker);
         }
     }
 }
@@ -118,6 +143,11 @@ mod tests {
         )
     }
 
+    fn register_components(world: &mut World) {
+        world.register_component::<Tilemap>("Tilemap");
+        world.register_component::<TilemapHydrationState>("TilemapHydrationState");
+    }
+
     struct TestTileDataLoader;
 
     impl AssetLoader for TestTileDataLoader {
@@ -157,7 +187,7 @@ mod tests {
     #[test]
     fn hydrates_tilemap_when_tile_data_is_loaded() {
         let mut world = World::new();
-        world.register_component::<Tilemap>("Tilemap");
+        register_components(&mut world);
         let tiles = vec![Some(0), Some(1), Some(2), Some(3)];
         let handle = make_loaded_tile_data_handle(tiles.clone());
         let entity = world.spawn();
@@ -167,12 +197,15 @@ mod tests {
 
         let m = world.get_component::<Tilemap>(entity).unwrap();
         assert_eq!(m.tiles, tiles);
+        assert!(world
+            .get_component::<TilemapHydrationState>(entity)
+            .is_some());
     }
 
     #[test]
     fn no_op_when_tile_data_handle_is_unloaded() {
         let mut world = World::new();
-        world.register_component::<Tilemap>("Tilemap");
+        register_components(&mut world);
         // Handle with no loaded payload.
         let handle = Handle::<TileData>::new(AssetId::new());
         let entity = world.spawn();
@@ -196,7 +229,7 @@ mod tests {
         // post-hydration `tiles.is_empty()` would be false. With the skip,
         // tiles stays empty.
         let mut world = World::new();
-        world.register_component::<Tilemap>("Tilemap");
+        register_components(&mut world);
         let handle = make_loaded_tile_data_handle(vec![Some(0); 4]);
         let entity = world.spawn();
         world.add_component(entity, empty_tilemap(handle, UVec2::ZERO));
@@ -210,7 +243,7 @@ mod tests {
     #[test]
     fn skips_hydration_on_length_mismatch() {
         let mut world = World::new();
-        world.register_component::<Tilemap>("Tilemap");
+        register_components(&mut world);
         // Tile data has 6 cells but the tilemap is 2x2 (4 cells).
         let handle = make_loaded_tile_data_handle(vec![Some(0); 6]);
         let entity = world.spawn();
@@ -228,7 +261,7 @@ mod tests {
     #[test]
     fn second_run_is_idempotent_after_initial_hydration() {
         let mut world = World::new();
-        world.register_component::<Tilemap>("Tilemap");
+        register_components(&mut world);
         let tiles = vec![Some(0), Some(1), Some(2), Some(3)];
         let handle = make_loaded_tile_data_handle(tiles.clone());
         let entity = world.spawn();
@@ -240,5 +273,50 @@ mod tests {
 
         let m = world.get_component::<Tilemap>(entity).unwrap();
         assert_eq!(m.tiles, tiles);
+    }
+
+    #[test]
+    fn hydrated_marker_skips_recomparison_on_later_frames() {
+        let mut world = World::new();
+        register_components(&mut world);
+        let handle = make_loaded_tile_data_handle(vec![Some(0), Some(1), Some(2), Some(3)]);
+        let entity = world.spawn();
+        world.add_component(entity, empty_tilemap(handle, UVec2::new(2, 2)));
+
+        hydrate_tilemap_tiles_system(&mut world);
+        let mut edited = world.get_component::<Tilemap>(entity).unwrap().clone();
+        edited.tiles[0] = None;
+        world.add_component(entity, edited);
+
+        hydrate_tilemap_tiles_system(&mut world);
+
+        let m = world.get_component::<Tilemap>(entity).unwrap();
+        assert_eq!(m.tiles[0], None);
+    }
+
+    #[test]
+    fn hydration_marker_invalidates_when_tile_data_handle_changes() {
+        let mut world = World::new();
+        register_components(&mut world);
+        let first = make_loaded_tile_data_handle(vec![Some(0), Some(1), Some(2), Some(3)]);
+        let second_tiles = vec![Some(4), Some(5), Some(6), Some(7)];
+        let second = make_loaded_tile_data_handle(second_tiles.clone());
+        let entity = world.spawn();
+        world.add_component(entity, empty_tilemap(first, UVec2::new(2, 2)));
+        hydrate_tilemap_tiles_system(&mut world);
+
+        let mut changed = world.get_component::<Tilemap>(entity).unwrap().clone();
+        changed.tile_data = second.clone();
+        changed.tiles = vec![None; 4];
+        world.add_component(entity, changed);
+
+        hydrate_tilemap_tiles_system(&mut world);
+
+        let m = world.get_component::<Tilemap>(entity).unwrap();
+        assert_eq!(m.tiles, second_tiles);
+        let state = world
+            .get_component::<TilemapHydrationState>(entity)
+            .unwrap();
+        assert_eq!(state.tile_data, second.id());
     }
 }

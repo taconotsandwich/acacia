@@ -25,7 +25,9 @@ pub fn build_app() -> App {
     app
 }
 
-fn retain_managed_pinvoke_exports() {
+/// Retain the native FFI surface in host binaries that initialize managed
+/// Acacia scripts in-process.
+pub fn retain_managed_pinvoke_exports() {
     use std::hint::black_box;
 
     macro_rules! retain {
@@ -1003,10 +1005,14 @@ fn collect_pending_managed_script_entries(
         let pending = unsafe { &*(ptr as *const acacia_ecs::PendingScriptFields) };
         let entity_bits = (entity.generation() as u64) << 32 | entity.index() as u64;
         for (script_name, field_toml) in &pending.scripts {
+            let field_toml = normalized_pending_script_toml(script_name, field_toml);
+            let Some(field_toml) = field_toml else {
+                continue;
+            };
             entries.push(PendingManagedScriptEntry {
                 entity_bits,
                 script_name: script_name.clone(),
-                field_toml: field_toml.clone(),
+                field_toml,
             });
         }
     }
@@ -1017,6 +1023,27 @@ fn collect_pending_managed_script_entries(
             .then_with(|| a.script_name.cmp(&b.script_name))
     });
     entries
+}
+
+fn normalized_pending_script_toml(script_name: &str, field_toml: &[u8]) -> Option<Vec<u8>> {
+    let Ok(toml_text) = std::str::from_utf8(field_toml) else {
+        return Some(field_toml.to_vec());
+    };
+    let Ok(mut fields) = toml_text.parse::<toml::Table>() else {
+        return Some(field_toml.to_vec());
+    };
+    if !acacia_node::script_table_enabled(&fields) {
+        tracing::info!("skipping disabled managed script {script_name}");
+        return None;
+    }
+    fields.remove(acacia_node::SCRIPT_METADATA_TABLE);
+    match toml::to_string(&fields) {
+        Ok(text) => Some(text.into_bytes()),
+        Err(err) => {
+            tracing::warn!("failed to normalize script fields for {script_name}: {err}");
+            Some(field_toml.to_vec())
+        }
+    }
 }
 
 fn encode_pending_managed_script_entries(entries: &[PendingManagedScriptEntry]) -> Vec<u8> {

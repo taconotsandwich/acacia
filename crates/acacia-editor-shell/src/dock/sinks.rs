@@ -1,0 +1,2075 @@
+//! Snapshot-to-Slint sink layer.
+//!
+//! Converts the editor's read-only [`EditorPanelSnapshot`] into the row structs
+//! generated from `ui/` and pushes them into the [`EditorBridge`] global, from
+//! which every panel — wherever it is docked — reads its data. [`sync_all`]
+//! refreshes everything; [`sync_hints`] refreshes only the groups a command
+//! touched, mapping each [`EditorRefreshHint`] to its setters.
+//!
+//! Sinks only read the snapshot and write bridge properties. They never borrow
+//! the editor host or mutate the dock tree, so they are reentrancy-safe against
+//! the `run_command` / dock-mutation borrow patterns in `main.rs`.
+
+use std::collections::HashSet;
+
+use acacia_api_desc::{ComponentCategory, ComponentDescriptor};
+use acacia_editor::asset_tree::{self, FolderNode};
+use acacia_editor::service::EditorRefreshHint;
+use acacia_editor::state::{
+    AssetEntry, AssetLifecycleState, ConsoleEntry, ConsoleLevel, EditorPanelSnapshot,
+    InspectorField, InspectorSection, SceneNode, ScriptBehaviorEntry, SectionKind,
+};
+use acacia_profiler::{FrameDetail, FrameSummary, ProfilerSnapshot};
+use slint::{Color, ComponentHandle, Model, ModelRc, SharedString, VecModel};
+
+use crate::thumbnails::ThumbnailCache;
+use crate::{
+    AssetRow, ComponentOptionRow, ConsoleRow, EditorBridge, FloatingPanelWindow, FolderRow,
+    FrameSummaryRow, GpuPassRow, HierarchyRow, InspectorRow, MainWindow, PhaseRow, SpanRow,
+    SystemRow,
+};
+
+const EDITOR_METADATA_COMPONENT: &str = "__editor";
+
+pub trait BridgeSurface: ComponentHandle {
+    fn editor_bridge(&self) -> EditorBridge<'_>;
+}
+
+impl BridgeSurface for MainWindow {
+    fn editor_bridge(&self) -> EditorBridge<'_> {
+        self.global::<EditorBridge>()
+    }
+}
+
+impl BridgeSurface for FloatingPanelWindow {
+    fn editor_bridge(&self) -> EditorBridge<'_> {
+        self.global::<EditorBridge>()
+    }
+}
+
+/// Build every panel model and scalar property from the snapshot. Called at
+/// startup and after any command whose effects are broad. The `thumbs` cache is
+/// consulted while building the asset grid; it lives on the UI thread because it
+/// holds non-`Send` `slint::Image`s.
+pub fn sync_all(
+    window: &impl BridgeSurface,
+    snapshot: &EditorPanelSnapshot,
+    thumbs: &ThumbnailCache,
+) {
+    let bridge = window.editor_bridge();
+    set_hierarchy(&bridge, snapshot);
+    set_inspector(&bridge, snapshot);
+    set_folders(&bridge, snapshot);
+    set_asset_child_folders(&bridge, snapshot);
+    set_assets(&bridge, snapshot, thumbs);
+    set_asset_browser_folder(&bridge, snapshot);
+    set_console(&bridge, snapshot);
+    set_project(&bridge, snapshot);
+    set_history(&bridge, snapshot);
+    set_viewport_status(&bridge, snapshot);
+    set_selection(&bridge, snapshot);
+    set_asset_selection(&bridge, snapshot);
+}
+
+/// Refresh only the panel groups implied by `hints`, reusing the same setters as
+/// [`sync_all`]. Called after a command dispatches.
+pub fn sync_hints(
+    window: &impl BridgeSurface,
+    snapshot: &EditorPanelSnapshot,
+    hints: &[EditorRefreshHint],
+    thumbs: &ThumbnailCache,
+) {
+    let bridge = window.editor_bridge();
+    for hint in hints {
+        match hint {
+            EditorRefreshHint::World => {
+                set_hierarchy(&bridge, snapshot);
+                set_history(&bridge, snapshot);
+                set_viewport_status(&bridge, snapshot);
+                set_selection(&bridge, snapshot);
+            }
+            EditorRefreshHint::History => {
+                set_hierarchy(&bridge, snapshot);
+                set_history(&bridge, snapshot);
+                set_selection(&bridge, snapshot);
+            }
+            EditorRefreshHint::Inspector => {
+                set_inspector(&bridge, snapshot);
+                set_viewport_status(&bridge, snapshot);
+                set_selection(&bridge, snapshot);
+            }
+            EditorRefreshHint::Assets => {
+                set_inspector(&bridge, snapshot);
+                set_folders(&bridge, snapshot);
+                set_asset_child_folders(&bridge, snapshot);
+                set_assets(&bridge, snapshot, thumbs);
+                set_asset_browser_folder(&bridge, snapshot);
+                set_asset_selection(&bridge, snapshot);
+            }
+            EditorRefreshHint::Console => {
+                set_console(&bridge, snapshot);
+            }
+            EditorRefreshHint::Project => {
+                set_project(&bridge, snapshot);
+                set_history(&bridge, snapshot);
+            }
+            // Jobs has no panel in this layout; nothing to refresh.
+            EditorRefreshHint::Jobs => {}
+        }
+    }
+}
+
+fn set_hierarchy(bridge: &EditorBridge, snapshot: &EditorPanelSnapshot) {
+    // The hierarchy view-state lives on the bridge (so it survives every command
+    // refresh); read it back here when rebuilding the rows.
+    let collapsed = id_set(&bridge.get_hierarchy_collapsed());
+    let selected_ids = id_set(&bridge.get_hierarchy_selected_ids());
+    let filter = bridge.get_hierarchy_filter();
+    let rows = flatten_hierarchy(
+        &snapshot.scene_nodes,
+        &snapshot.selected_node_id,
+        &collapsed,
+        &selected_ids,
+        filter.as_str(),
+    );
+    bridge.set_hierarchy_rows(vec_model(rows));
+}
+
+/// Rebuild only the hierarchy rows from the bridge's current view-state. Used by
+/// the view-state callbacks (expand/collapse, filter, selection-set edits) that
+/// change nothing in the editor model but still need the rows recomputed.
+pub fn sync_hierarchy(window: &impl BridgeSurface, snapshot: &EditorPanelSnapshot) {
+    let bridge = window.editor_bridge();
+    set_hierarchy(&bridge, snapshot);
+}
+
+pub fn sync_inspector(window: &impl BridgeSurface, snapshot: &EditorPanelSnapshot) {
+    let bridge = window.editor_bridge();
+    set_inspector(&bridge, snapshot);
+}
+
+/// Collect a Slint `[string]` model into a set of owned ids.
+fn id_set(model: &ModelRc<SharedString>) -> HashSet<String> {
+    model.iter().map(|value| value.to_string()).collect()
+}
+
+fn set_inspector(bridge: &EditorBridge, snapshot: &EditorPanelSnapshot) {
+    // Build the asset/node option models once per sync; every "asset"/"node"
+    // row shares the same picker model via cheap ref-count clones.
+    let options = InspectorOptions::from_snapshot(snapshot);
+    // Flatten the section model into a single row list for the inspector: a
+    // header pseudo-row per section, followed by its field rows unless the
+    // section is collapsed.
+    let mut rows = Vec::new();
+    for section in snapshot
+        .inspector_sections
+        .iter()
+        .filter(|section| snapshot.inspector_debug || !is_internal_node_section(section))
+    {
+        rows.extend(inspector_section_rows_for_mode(
+            section,
+            &options,
+            snapshot.inspector_debug,
+        ));
+    }
+    bridge.set_inspector_rows(vec_model(rows));
+    bridge.set_selected_node_id(SharedString::from(snapshot.selected_node_id.as_str()));
+    bridge.set_selected_node_name(SharedString::from(snapshot.selected_node_name.as_str()));
+    bridge.set_inspector_target_id(SharedString::from(snapshot.inspector_target_id.as_str()));
+    bridge.set_inspector_selection_count(snapshot.inspector_selection_count as i32);
+    bridge.set_inspector_locked(snapshot.inspector_locked);
+    bridge.set_inspector_debug(snapshot.inspector_debug);
+    set_inspector_target(bridge, snapshot);
+    bridge.set_is_prefab_instance(snapshot.selected_is_prefab_instance);
+    bridge.set_prefab_name(SharedString::from(
+        snapshot.selected_prefab_path.as_deref().unwrap_or(""),
+    ));
+    bridge.set_component_options(vec_model(component_options(
+        snapshot,
+        bridge.get_component_filter().as_str(),
+    )));
+    bridge.set_component_picker_message(SharedString::from(component_picker_message(snapshot)));
+}
+
+fn set_inspector_target(bridge: &EditorBridge, snapshot: &EditorPanelSnapshot) {
+    if let Some(node) = snapshot
+        .scene_nodes
+        .iter()
+        .find(|node| node.id == snapshot.inspector_target_id)
+    {
+        bridge.set_has_inspector_selection(true);
+        bridge.set_inspector_target_name(SharedString::from(node.name.as_str()));
+        bridge.set_inspector_target_kind(SharedString::new());
+        bridge.set_inspector_target_source(SharedString::from("World Node"));
+        bridge.set_inspector_target_type(SharedString::from("node"));
+        bridge.set_inspector_target_component_count(
+            node.components
+                .keys()
+                .filter(|key| key.as_str() != EDITOR_METADATA_COMPONENT)
+                .count() as i32,
+        );
+        bridge.set_inspector_target_script_count(node.scripts.len() as i32);
+        bridge.set_inspector_can_rename(true);
+        bridge.set_inspector_has_enabled_toggle(true);
+        bridge.set_inspector_target_enabled(node.active);
+        return;
+    }
+
+    if let Some(asset) = snapshot
+        .assets
+        .iter()
+        .find(|asset| asset.id == snapshot.inspector_target_id)
+    {
+        bridge.set_has_inspector_selection(true);
+        bridge.set_inspector_target_name(SharedString::from(asset.name.as_str()));
+        bridge.set_inspector_target_kind(SharedString::from(asset.kind.as_str()));
+        bridge.set_inspector_target_source(SharedString::from("Asset"));
+        bridge.set_inspector_target_type(SharedString::from("asset"));
+        bridge.set_inspector_target_component_count(0);
+        bridge.set_inspector_target_script_count(0);
+        bridge.set_inspector_can_rename(false);
+        bridge.set_inspector_has_enabled_toggle(false);
+        bridge.set_inspector_target_enabled(true);
+        return;
+    }
+
+    bridge.set_has_inspector_selection(false);
+    bridge.set_inspector_target_id(SharedString::new());
+    bridge.set_inspector_target_name(SharedString::new());
+    bridge.set_inspector_target_kind(SharedString::new());
+    bridge.set_inspector_target_source(SharedString::new());
+    bridge.set_inspector_target_type(SharedString::from("none"));
+    bridge.set_inspector_target_component_count(0);
+    bridge.set_inspector_target_script_count(0);
+    bridge.set_inspector_can_rename(false);
+    bridge.set_inspector_has_enabled_toggle(false);
+    bridge.set_inspector_target_enabled(false);
+}
+
+fn component_options(snapshot: &EditorPanelSnapshot, filter: &str) -> Vec<ComponentOptionRow> {
+    if snapshot.inspector_target_type != "node" {
+        return Vec::new();
+    }
+    let Some(node) = snapshot
+        .scene_nodes
+        .iter()
+        .find(|node| node.id == snapshot.inspector_target_id)
+    else {
+        return Vec::new();
+    };
+
+    let filter = filter.trim().to_lowercase();
+    let mut rows = snapshot
+        .component_descriptors
+        .iter()
+        .filter(|descriptor| {
+            descriptor.classification.authoring
+                && !descriptor.classification.hidden
+                && !node.components.contains_key(&descriptor.name)
+                && component_descriptor_matches(descriptor, &filter)
+        })
+        .map(|descriptor| ComponentOptionRow {
+            name: SharedString::from(component_display_name(descriptor)),
+            path: SharedString::from(format!(
+                "{} / {}",
+                component_category_label(&descriptor.category),
+                component_option_path(descriptor)
+            )),
+            kind: SharedString::from("Component"),
+            value: SharedString::from(descriptor.name.as_str()),
+        })
+        .collect::<Vec<_>>();
+
+    let attached = node
+        .scripts
+        .keys()
+        .map(String::as_str)
+        .collect::<HashSet<_>>();
+    rows.extend(
+        snapshot
+            .script_behaviors
+            .iter()
+            .filter(|behavior| {
+                !attached.contains(behavior.simple_name.as_str())
+                    && !attached.contains(behavior.full_name.as_str())
+                    && script_matches(behavior, &filter)
+            })
+            .map(|behavior| ComponentOptionRow {
+                name: SharedString::from(behavior.simple_name.as_str()),
+                path: SharedString::from(behavior.full_name.as_str()),
+                kind: SharedString::from("Script"),
+                value: SharedString::from(behavior.full_name.as_str()),
+            }),
+    );
+    rows.sort_by(|a, b| {
+        a.kind
+            .as_str()
+            .cmp(b.kind.as_str())
+            .then_with(|| a.name.as_str().cmp(b.name.as_str()))
+            .then_with(|| a.path.as_str().cmp(b.path.as_str()))
+    });
+    rows.dedup_by(|a, b| a.kind == b.kind && a.path == b.path);
+    rows
+}
+
+fn component_display_name(descriptor: &ComponentDescriptor) -> &str {
+    if descriptor.display_name.trim().is_empty() {
+        descriptor.name.as_str()
+    } else {
+        descriptor.display_name.as_str()
+    }
+}
+
+fn component_option_path(descriptor: &ComponentDescriptor) -> String {
+    if descriptor.key.as_str() == descriptor.name {
+        descriptor.name.clone()
+    } else {
+        format!("{} ({})", descriptor.name, descriptor.key)
+    }
+}
+
+fn component_category_label(category: &ComponentCategory) -> String {
+    match category {
+        ComponentCategory::Core => "Core".to_string(),
+        ComponentCategory::Rendering => "Rendering".to_string(),
+        ComponentCategory::Physics => "Physics".to_string(),
+        ComponentCategory::Audio => "Audio".to_string(),
+        ComponentCategory::Animation => "Animation".to_string(),
+        ComponentCategory::Input => "Input".to_string(),
+        ComponentCategory::Ui => "UI".to_string(),
+        ComponentCategory::Scripting => "Script".to_string(),
+        ComponentCategory::Editor => "Editor".to_string(),
+        ComponentCategory::Tooling => "Tooling".to_string(),
+        ComponentCategory::Custom(name) => name.clone(),
+    }
+}
+
+fn component_descriptor_matches(descriptor: &ComponentDescriptor, filter: &str) -> bool {
+    filter.is_empty()
+        || descriptor.name.to_lowercase().contains(filter)
+        || descriptor.display_name.to_lowercase().contains(filter)
+        || descriptor.key.as_str().to_lowercase().contains(filter)
+        || component_category_label(&descriptor.category)
+            .to_lowercase()
+            .contains(filter)
+}
+
+fn script_matches(behavior: &ScriptBehaviorEntry, filter: &str) -> bool {
+    filter.is_empty()
+        || behavior.simple_name.to_lowercase().contains(filter)
+        || behavior.full_name.to_lowercase().contains(filter)
+}
+
+fn component_picker_message(snapshot: &EditorPanelSnapshot) -> String {
+    if snapshot.component_descriptors.is_empty() {
+        if let Some(error) = &snapshot.script_behavior_discovery_error {
+            return error.clone();
+        }
+    }
+    "No attachable components".to_string()
+}
+
+fn is_internal_node_section(section: &InspectorSection) -> bool {
+    section.kind == SectionKind::Intrinsic
+        && !section.fields.is_empty()
+        && section.fields.iter().all(is_internal_node_field)
+}
+
+#[cfg(test)]
+fn inspector_section_rows(
+    section: &InspectorSection,
+    options: &InspectorOptions<'_>,
+) -> Vec<InspectorRow> {
+    inspector_section_rows_for_mode(section, options, false)
+}
+
+fn inspector_section_rows_for_mode(
+    section: &InspectorSection,
+    options: &InspectorOptions<'_>,
+    include_internal: bool,
+) -> Vec<InspectorRow> {
+    if is_internal_node_section(section) {
+        if !include_internal {
+            return Vec::new();
+        }
+    }
+    let mut rows = vec![section_header_row(section)];
+    if !section.collapsed {
+        let fields = section
+            .fields
+            .iter()
+            .filter(|field| include_internal || !is_internal_node_field(field))
+            .collect::<Vec<_>>();
+        let mut emitted_color_prefixes = HashSet::new();
+        for field in fields.iter().copied() {
+            if let Some((prefix, _)) = color_channel_parts(&field.name) {
+                if emitted_color_prefixes.insert(prefix.to_string()) {
+                    if let Some(row) = rgba_row(prefix, &fields) {
+                        rows.push(row);
+                        continue;
+                    }
+                } else {
+                    continue;
+                }
+            }
+            rows.push(inspector_row(field, options));
+        }
+    }
+    rows
+}
+
+fn is_internal_node_field(field: &InspectorField) -> bool {
+    field.group == "Node"
+}
+
+fn color_channel_parts(name: &str) -> Option<(&str, char)> {
+    let (prefix, channel) = name.split_at(name.len().checked_sub(1)?);
+    let channel = channel.chars().next()?;
+    if prefix.is_empty() || !matches!(channel, 'R' | 'G' | 'B' | 'A') {
+        return None;
+    }
+    Some((prefix, channel))
+}
+
+fn find_color_channel<'a>(
+    fields: &'a [&'a InspectorField],
+    prefix: &str,
+    channel: char,
+) -> Option<&'a InspectorField> {
+    fields.iter().copied().find(|field| {
+        color_channel_parts(&field.name)
+            .map(|(candidate, candidate_channel)| {
+                candidate == prefix && candidate_channel == channel
+            })
+            .unwrap_or(false)
+    })
+}
+
+fn rgba_row(prefix: &str, fields: &[&InspectorField]) -> Option<InspectorRow> {
+    let r = find_color_channel(fields, prefix, 'R')?;
+    let g = find_color_channel(fields, prefix, 'G')?;
+    let b = find_color_channel(fields, prefix, 'B')?;
+    let a = find_color_channel(fields, prefix, 'A')?;
+    let value = format!("{}, {}, {}, {}", r.value, g.value, b.value, a.value);
+    let editable = r.editable && g.editable && b.editable && a.editable;
+    Some(InspectorRow {
+        group: SharedString::from(r.group.as_str()),
+        name: SharedString::from(prefix),
+        value: SharedString::from(value.as_str()),
+        editable,
+        field_key: SharedString::from(r.field_key.as_str()),
+        component: SharedString::from(r.component.as_str()),
+        editor_kind: SharedString::from("rgba"),
+        script: r.is_script,
+        variants: vec_model(Vec::new()),
+        value_x: SharedString::from(r.value.as_str()),
+        value_y: SharedString::from(g.value.as_str()),
+        value_z: SharedString::from(b.value.as_str()),
+        value_w: SharedString::from(a.value.as_str()),
+        field_key_x: SharedString::from(r.field_key.as_str()),
+        field_key_y: SharedString::from(g.field_key.as_str()),
+        field_key_z: SharedString::from(b.field_key.as_str()),
+        field_key_w: SharedString::from(a.field_key.as_str()),
+        swatch_color: rgba_swatch(&r.value, &g.value, &b.value, &a.value),
+        option_labels: vec_model(Vec::new()),
+        option_values: vec_model(Vec::new()),
+        selected_index: -1,
+        is_overridden: r.is_overridden || g.is_overridden || b.is_overridden || a.is_overridden,
+        revert_value: SharedString::new(),
+        is_modified: false,
+        collapsed: false,
+        is_removable: false,
+        enabled: true,
+    })
+}
+
+/// Shared picker models for the reference editors, built once per inspector
+/// sync. The label/id model pairs are index-aligned so a picker can map its
+/// selected index back to the UUID it must emit. The borrowed asset/node slices
+/// resolve a stored UUID to its display label without an extra allocation.
+struct InspectorOptions<'a> {
+    asset_labels: ModelRc<SharedString>,
+    asset_ids: ModelRc<SharedString>,
+    entity_labels: ModelRc<SharedString>,
+    entity_ids: ModelRc<SharedString>,
+    assets: &'a [AssetEntry],
+    scene_nodes: &'a [SceneNode],
+}
+
+impl<'a> InspectorOptions<'a> {
+    fn from_snapshot(snapshot: &'a EditorPanelSnapshot) -> Self {
+        let asset_labels = snapshot
+            .assets
+            .iter()
+            .map(|asset| SharedString::from(asset_label(asset)))
+            .collect::<Vec<_>>();
+        let asset_ids = snapshot
+            .assets
+            .iter()
+            .map(|asset| SharedString::from(asset.id.as_str()))
+            .collect::<Vec<_>>();
+        let entity_labels = snapshot
+            .scene_nodes
+            .iter()
+            .map(|node| SharedString::from(entity_label(node)))
+            .collect::<Vec<_>>();
+        let entity_ids = snapshot
+            .scene_nodes
+            .iter()
+            .map(|node| SharedString::from(node.id.as_str()))
+            .collect::<Vec<_>>();
+        Self {
+            asset_labels: vec_model(asset_labels),
+            asset_ids: vec_model(asset_ids),
+            entity_labels: vec_model(entity_labels),
+            entity_ids: vec_model(entity_ids),
+            assets: &snapshot.assets,
+            scene_nodes: &snapshot.scene_nodes,
+        }
+    }
+}
+
+/// Picker label for an asset: "name -- path", degrading to whichever of name
+/// or path is non-empty (and to the id only when both are empty).
+fn asset_label(asset: &AssetEntry) -> String {
+    match (asset.name.trim().is_empty(), asset.path.trim().is_empty()) {
+        (false, false) => format!("{} -- {}", asset.name, asset.path),
+        (false, true) => asset.name.clone(),
+        (true, false) => asset.path.clone(),
+        (true, true) => asset.id.clone(),
+    }
+}
+
+/// Compact label for object-reference fields. The full name/path label remains
+/// in picker options and asset inspection; the inline field itself follows
+/// Unity's object-slot convention and shows the object display name.
+fn asset_object_label(asset: &AssetEntry) -> String {
+    if !asset.name.trim().is_empty() {
+        asset.name.clone()
+    } else if !asset.path.trim().is_empty() {
+        asset.path.clone()
+    } else {
+        asset.id.clone()
+    }
+}
+
+/// Picker label for a world node: its name, falling back to the id when the
+/// name is empty (entities have no filesystem path to show).
+fn entity_label(node: &SceneNode) -> String {
+    if node.name.trim().is_empty() {
+        node.id.clone()
+    } else {
+        node.name.clone()
+    }
+}
+
+/// Parse a "r, g, b[, a]" color field into a Slint color. Components are 0..1
+/// floats split on commas or whitespace; a 3-component value implies alpha 1.0.
+/// Empty or malformed input yields a fully transparent color so a broken value
+/// is visibly distinct from an opaque one rather than silently wrong.
+fn parse_swatch_color(value: &str) -> Color {
+    let parts = value
+        .split([',', ' '])
+        .filter(|part| !part.trim().is_empty())
+        .collect::<Vec<_>>();
+    if parts.len() != 3 && parts.len() != 4 {
+        return Color::from_argb_u8(0, 0, 0, 0);
+    }
+    let mut channels = [0.0_f32; 4];
+    channels[3] = 1.0;
+    for (slot, part) in channels.iter_mut().zip(parts.iter()) {
+        match part.trim().parse::<f32>() {
+            Ok(parsed) => *slot = parsed,
+            Err(_) => return Color::from_argb_u8(0, 0, 0, 0),
+        }
+    }
+    Color::from_argb_f32(channels[3], channels[0], channels[1], channels[2])
+}
+
+fn rgba_swatch(r: &str, g: &str, b: &str, a: &str) -> Color {
+    parse_swatch_color(&format!("{r}, {g}, {b}, {a}"))
+}
+
+/// Build the grid model for the assets directly in the current browser folder,
+/// sorted by name, with a thumbnail per asset.
+fn set_assets(bridge: &EditorBridge, snapshot: &EditorPanelSnapshot, thumbs: &ThumbnailCache) {
+    let mut assets =
+        asset_tree::assets_in_folder(&snapshot.assets, &snapshot.asset_browser_folder, false);
+    assets.sort_by(|a, b| a.name.cmp(&b.name));
+    let rows = assets
+        .into_iter()
+        .map(|asset| {
+            asset_row(
+                asset,
+                &snapshot.selected_asset_id,
+                thumbs,
+                &snapshot.project_path,
+            )
+        })
+        .collect::<Vec<_>>();
+    bridge.set_asset_rows(vec_model(rows));
+}
+
+/// Build the folder-tree model from the derived asset folders.
+fn set_folders(bridge: &EditorBridge, snapshot: &EditorPanelSnapshot) {
+    let rows = asset_tree::folder_tree(&snapshot.assets)
+        .iter()
+        .map(|node| folder_row(node, &snapshot.asset_browser_folder))
+        .collect::<Vec<_>>();
+    bridge.set_folder_rows(vec_model(rows));
+}
+
+/// Build the folder items shown in the asset browser's right pane. This mirrors
+/// Unity's Project pane: selecting a folder shows both immediate child folders
+/// and direct assets inside that folder.
+fn set_asset_child_folders(bridge: &EditorBridge, snapshot: &EditorPanelSnapshot) {
+    let selected = asset_tree::normalize_folder_arg(&snapshot.asset_browser_folder);
+    let rows = asset_tree::folder_tree(&snapshot.assets)
+        .iter()
+        .filter(|node| {
+            !node.path.is_empty() && asset_tree::asset_parent_folder(&node.path) == selected
+        })
+        .map(|node| folder_row(node, ""))
+        .collect::<Vec<_>>();
+    bridge.set_asset_child_folder_rows(vec_model(rows));
+}
+
+/// Mirror the current browser folder for the breadcrumb.
+fn set_asset_browser_folder(bridge: &EditorBridge, snapshot: &EditorPanelSnapshot) {
+    bridge.set_asset_browser_folder(SharedString::from(snapshot.asset_browser_folder.as_str()));
+}
+
+fn set_console(bridge: &EditorBridge, snapshot: &EditorPanelSnapshot) {
+    let rows = snapshot
+        .console_entries
+        .iter()
+        .map(console_row)
+        .collect::<Vec<_>>();
+    bridge.set_console_rows(vec_model(rows));
+}
+
+fn set_project(bridge: &EditorBridge, snapshot: &EditorPanelSnapshot) {
+    bridge.set_project_name(project_label(snapshot));
+}
+
+fn set_history(bridge: &EditorBridge, snapshot: &EditorPanelSnapshot) {
+    bridge.set_can_save(snapshot.can_save_world);
+    bridge.set_can_undo(snapshot.can_undo);
+    bridge.set_can_redo(snapshot.can_redo);
+    bridge.set_undo_label(SharedString::from(snapshot.undo_label.as_str()));
+    bridge.set_redo_label(SharedString::from(snapshot.redo_label.as_str()));
+}
+
+fn set_viewport_status(bridge: &EditorBridge, snapshot: &EditorPanelSnapshot) {
+    bridge.set_viewport_status(SharedString::from(snapshot.viewport_status.as_str()));
+}
+
+/// Mirror whether a world node is currently selected. Drives the enabled state
+/// of the selection-dependent hierarchy/inspector actions in the UI.
+fn set_selection(bridge: &EditorBridge, snapshot: &EditorPanelSnapshot) {
+    bridge.set_has_selection(!snapshot.selected_node_id.is_empty());
+}
+
+/// Mirror whether an asset is currently selected and expose its name. Drives the
+/// enabled state of the selection-dependent asset actions and seeds the rename
+/// field. The snapshot has no `selected_asset_name`, so it is derived here by
+/// matching the selected id against the asset list.
+fn set_asset_selection(bridge: &EditorBridge, snapshot: &EditorPanelSnapshot) {
+    bridge.set_has_asset_selection(!snapshot.selected_asset_id.is_empty());
+    let (name, kind, path, state) = snapshot
+        .assets
+        .iter()
+        .find(|asset| asset.id == snapshot.selected_asset_id)
+        .map(|asset| {
+            (
+                asset.name.as_str(),
+                asset.kind.as_str(),
+                asset.path.as_str(),
+                asset_state_label(&asset.lifecycle_state),
+            )
+        })
+        .unwrap_or_default();
+    bridge.set_selected_asset_name(SharedString::from(name));
+    bridge.set_selected_asset_kind(SharedString::from(kind));
+    bridge.set_selected_asset_path(SharedString::from(path));
+    bridge.set_selected_asset_state(SharedString::from(state));
+}
+
+/// Project name decorated with a dirty marker so the chrome reflects unsaved
+/// edits without a dedicated property.
+fn project_label(snapshot: &EditorPanelSnapshot) -> SharedString {
+    if snapshot.is_project_dirty {
+        SharedString::from(format!("{} *", snapshot.project_name))
+    } else {
+        SharedString::from(snapshot.project_name.as_str())
+    }
+}
+
+fn inspector_row(field: &InspectorField, options: &InspectorOptions) -> InspectorRow {
+    let variants = field
+        .enum_variants
+        .iter()
+        .map(|variant| SharedString::from(variant.as_str()))
+        .collect::<Vec<_>>();
+    let mut editor_kind = field.editor_kind.clone();
+    let mut selected_index = field
+        .enum_variants
+        .iter()
+        .position(|variant| variant == &field.value)
+        .map(|index| index as i32)
+        .unwrap_or(-1);
+
+    // Reference editors override the displayed value (UUID -> human label) and
+    // attach a shared picker model; the color editor derives a swatch preview.
+    // Every other kind keeps the raw value with empty option models.
+    let mut value = SharedString::from(field.value.as_str());
+    let mut option_labels: ModelRc<SharedString> = vec_model(Vec::new());
+    let mut option_values: ModelRc<SharedString> = vec_model(Vec::new());
+    let mut swatch_color = Color::from_argb_u8(0, 0, 0, 0);
+    let mut values = split_scalar_values(&field.value);
+
+    match field.editor_kind.as_str() {
+        "color" => {
+            swatch_color = parse_swatch_color(&field.value);
+            editor_kind = "rgba".to_string();
+            if values.len() == 3 {
+                values.push("1".to_string());
+            }
+        }
+        "asset" => {
+            selected_index = options
+                .assets
+                .iter()
+                .position(|asset| asset.id == field.value)
+                .map(|index| index as i32)
+                .unwrap_or(-1);
+            option_labels = options.asset_labels.clone();
+            option_values = options.asset_ids.clone();
+            value = SharedString::from(resolve_reference_label(
+                &field.value,
+                options
+                    .assets
+                    .iter()
+                    .map(|asset| (asset.id.as_str(), asset)),
+                asset_object_label,
+            ));
+        }
+        "node" => {
+            selected_index = options
+                .scene_nodes
+                .iter()
+                .position(|node| node.id == field.value)
+                .map(|index| index as i32)
+                .unwrap_or(-1);
+            option_labels = options.entity_labels.clone();
+            option_values = options.entity_ids.clone();
+            value = SharedString::from(resolve_reference_label(
+                &field.value,
+                options
+                    .scene_nodes
+                    .iter()
+                    .map(|node| (node.id.as_str(), node)),
+                entity_label,
+            ));
+        }
+        _ => {}
+    }
+
+    if !matches!(field.editor_kind.as_str(), "asset" | "node")
+        && field.group != "Asset"
+        && !field.value.is_empty()
+    {
+        if let Some(index) = options
+            .assets
+            .iter()
+            .position(|asset| asset.id == field.value)
+        {
+            selected_index = index as i32;
+            option_labels = options.asset_labels.clone();
+            option_values = options.asset_ids.clone();
+            value = SharedString::from(asset_object_label(&options.assets[index]));
+            editor_kind = "asset".to_string();
+        }
+    }
+
+    if field.group == "Transform" && matches!(field.field_key.as_str(), "position" | "scale") {
+        editor_kind = "vec3".to_string();
+    } else if field.group == "Transform" && field.field_key == "rotation" {
+        editor_kind = "quat".to_string();
+    }
+
+    values.resize(4, String::new());
+
+    InspectorRow {
+        group: SharedString::from(field.group.as_str()),
+        name: SharedString::from(field.name.as_str()),
+        value,
+        editable: field.editable,
+        field_key: SharedString::from(field.field_key.as_str()),
+        component: SharedString::from(field.component.as_str()),
+        editor_kind: SharedString::from(editor_kind.as_str()),
+        script: field.is_script,
+        variants: vec_model(variants),
+        value_x: SharedString::from(values[0].as_str()),
+        value_y: SharedString::from(values[1].as_str()),
+        value_z: SharedString::from(values[2].as_str()),
+        value_w: SharedString::from(values[3].as_str()),
+        field_key_x: SharedString::from(field.field_key.as_str()),
+        field_key_y: SharedString::from(field.field_key.as_str()),
+        field_key_z: SharedString::from(field.field_key.as_str()),
+        field_key_w: SharedString::from(field.field_key.as_str()),
+        swatch_color,
+        option_labels,
+        option_values,
+        selected_index,
+        is_overridden: field.is_overridden,
+        revert_value: SharedString::from(field.revert_value.as_deref().unwrap_or("")),
+        is_modified: false,
+        collapsed: false,
+        is_removable: false,
+        enabled: true,
+    }
+}
+
+fn split_scalar_values(value: &str) -> Vec<String> {
+    value
+        .split([',', ' '])
+        .filter_map(|part| {
+            let trimmed = part.trim();
+            (!trimmed.is_empty()).then(|| trimmed.to_string())
+        })
+        .collect()
+}
+
+/// Build the pseudo-row that renders a collapsible section header. `field_key`
+/// carries the section fold key the toggle callback reports.
+fn section_header_row(section: &InspectorSection) -> InspectorRow {
+    InspectorRow {
+        group: SharedString::from(section.title.as_str()),
+        name: SharedString::new(),
+        value: SharedString::new(),
+        editable: false,
+        field_key: SharedString::from(section.fold_key.as_str()),
+        component: SharedString::from(section.component.as_str()),
+        editor_kind: SharedString::from("section-header"),
+        script: matches!(section.kind, SectionKind::Script),
+        variants: vec_model(Vec::new()),
+        value_x: SharedString::new(),
+        value_y: SharedString::new(),
+        value_z: SharedString::new(),
+        value_w: SharedString::new(),
+        field_key_x: SharedString::new(),
+        field_key_y: SharedString::new(),
+        field_key_z: SharedString::new(),
+        field_key_w: SharedString::new(),
+        swatch_color: Color::from_argb_u8(0, 0, 0, 0),
+        option_labels: vec_model(Vec::new()),
+        option_values: vec_model(Vec::new()),
+        selected_index: -1,
+        is_overridden: false,
+        revert_value: SharedString::new(),
+        is_modified: section.is_modified,
+        collapsed: section.collapsed,
+        is_removable: section.is_removable,
+        enabled: section.enabled,
+    }
+}
+
+/// Resolve a stored reference UUID to its display label. When no candidate's id
+/// matches (a dangling or unknown reference) the raw id is surfaced as
+/// "missing: <id>" so the bare UUID only ever appears in this exception path.
+fn resolve_reference_label<'a, T: 'a>(
+    id: &str,
+    candidates: impl Iterator<Item = (&'a str, &'a T)>,
+    label: impl Fn(&T) -> String,
+) -> String {
+    for (candidate_id, item) in candidates {
+        if candidate_id == id {
+            return label(item);
+        }
+    }
+    format!("missing: {id}")
+}
+
+fn asset_row(
+    asset: &AssetEntry,
+    selected_asset_id: &str,
+    thumbs: &ThumbnailCache,
+    project_path: &str,
+) -> AssetRow {
+    AssetRow {
+        id: SharedString::from(asset.id.as_str()),
+        name: SharedString::from(asset.name.as_str()),
+        kind: SharedString::from(asset.kind.as_str()),
+        state: SharedString::from(asset_state_label(&asset.lifecycle_state)),
+        path: SharedString::from(asset.path.as_str()),
+        thumbnail: thumbs.thumbnail_for(asset, project_path),
+        selected: !selected_asset_id.is_empty() && asset.id == selected_asset_id,
+    }
+}
+
+/// Convert a derived folder node into a UI row. The root's display name is
+/// "Assets" so the tree has a sensible labeled top node.
+fn folder_row(node: &FolderNode, selected_folder: &str) -> FolderRow {
+    let name = if node.path.is_empty() {
+        "Assets".to_string()
+    } else {
+        node.name.clone()
+    };
+    FolderRow {
+        path: SharedString::from(node.path.as_str()),
+        name: SharedString::from(name),
+        depth: node.depth,
+        asset_count: node.asset_count as i32,
+        selected: node.path == selected_folder,
+    }
+}
+
+fn console_row(entry: &ConsoleEntry) -> ConsoleRow {
+    ConsoleRow {
+        level: SharedString::from(console_level_label(&entry.level)),
+        message: SharedString::from(entry.message.as_str()),
+        source: SharedString::from(entry.source.as_str()),
+    }
+}
+
+/// Short, stable display strings for asset lifecycle states.
+fn asset_state_label(state: &AssetLifecycleState) -> &'static str {
+    match state {
+        AssetLifecycleState::Registered => "Registered",
+        AssetLifecycleState::Imported => "Imported",
+        AssetLifecycleState::ImportStale => "Stale",
+        AssetLifecycleState::SourceMissing => "Missing",
+    }
+}
+
+/// Short display strings for console levels. The Slint side matches on these
+/// exact words ("Error"/"Warn") to pick row colors.
+fn console_level_label(level: &ConsoleLevel) -> &'static str {
+    match level {
+        ConsoleLevel::Info => "Info",
+        ConsoleLevel::Warn => "Warn",
+        ConsoleLevel::Error => "Error",
+    }
+}
+
+/// Flatten the world-node tree into the rows the hierarchy panel renders.
+///
+/// With an empty `filter`, this is a pre-order, depth-annotated, order-respecting
+/// tree that stops descending into any node in `collapsed`. With a non-empty
+/// `filter` it degrades to a flat list of matching nodes (depth 0): a plain
+/// substring match on the node name, or an `s:<script>` prefix to match attached
+/// script names.
+///
+/// A row is highlighted when it is the active node (`active_id`) or, when the
+/// active node is itself part of the multi-selection set, any member of that set.
+/// Gating on "the set contains the active node" means a stale set left over from
+/// an unrelated command is ignored until the next explicit selection.
+fn flatten_hierarchy(
+    nodes: &[SceneNode],
+    active_id: &str,
+    collapsed: &HashSet<String>,
+    selected_ids: &HashSet<String>,
+    filter: &str,
+) -> Vec<HierarchyRow> {
+    let use_set = !active_id.is_empty() && selected_ids.contains(active_id);
+    let is_selected = |id: &str| id == active_id || (use_set && selected_ids.contains(id));
+
+    let filter = filter.trim();
+    if !filter.is_empty() {
+        let filter_lc = filter.to_lowercase();
+        let script_query = filter_lc
+            .strip_prefix("s:")
+            .map(|query| query.trim().to_string());
+        let mut rows = Vec::new();
+        for index in preorder_indices(nodes) {
+            let node = &nodes[index];
+            let matches = if let Some(query) = &script_query {
+                node.scripts
+                    .keys()
+                    .any(|script| script.to_lowercase().contains(query.as_str()))
+            } else {
+                node.name.to_lowercase().contains(filter_lc.as_str())
+                    || node
+                        .scripts
+                        .keys()
+                        .any(|script| script.to_lowercase().contains(filter_lc.as_str()))
+            };
+            if matches {
+                let row_index = rows.len() as i32;
+                rows.push(HierarchyRow {
+                    id: SharedString::from(node.id.as_str()),
+                    name: SharedString::from(node.name.as_str()),
+                    depth: 0,
+                    selected: is_selected(&node.id),
+                    index: row_index,
+                    has_children: false,
+                    expanded: true,
+                    active: node.active,
+                    script_count: node.scripts.len() as i32,
+                });
+            }
+        }
+        return rows;
+    }
+
+    let mut rows = Vec::with_capacity(nodes.len());
+    let mut stack: Vec<(usize, i32)> = root_indices_sorted(nodes)
+        .into_iter()
+        .rev()
+        .map(|index| (index, 0))
+        .collect();
+
+    while let Some((index, depth)) = stack.pop() {
+        let node = &nodes[index];
+        let children = child_indices_sorted(nodes, &node.id);
+        let has_children = !children.is_empty();
+        let expanded = !collapsed.contains(&node.id);
+        let row_index = rows.len() as i32;
+        rows.push(HierarchyRow {
+            id: SharedString::from(node.id.as_str()),
+            name: SharedString::from(node.name.as_str()),
+            depth,
+            selected: is_selected(&node.id),
+            index: row_index,
+            has_children,
+            expanded,
+            active: node.active,
+            script_count: node.scripts.len() as i32,
+        });
+
+        // Push children in reverse sorted order so they pop in ascending order;
+        // a collapsed node contributes no rows for its subtree.
+        if expanded {
+            for child_index in children.into_iter().rev() {
+                stack.push((child_index, depth + 1));
+            }
+        }
+    }
+
+    rows
+}
+
+/// Full pre-order traversal of the world-node tree (ignoring collapse), used to keep
+/// filtered results in a stable, tree-like order.
+fn preorder_indices(nodes: &[SceneNode]) -> Vec<usize> {
+    let mut out = Vec::with_capacity(nodes.len());
+    let mut stack: Vec<usize> = root_indices_sorted(nodes).into_iter().rev().collect();
+    while let Some(index) = stack.pop() {
+        out.push(index);
+        for child_index in child_indices_sorted(nodes, &nodes[index].id)
+            .into_iter()
+            .rev()
+        {
+            stack.push(child_index);
+        }
+    }
+    out
+}
+
+fn root_indices_sorted(nodes: &[SceneNode]) -> Vec<usize> {
+    let mut indices = nodes
+        .iter()
+        .enumerate()
+        .filter(|(_, node)| node.parent_id.is_none())
+        .map(|(index, _)| index)
+        .collect::<Vec<_>>();
+    indices.sort_by_key(|&index| (nodes[index].order, index));
+    indices
+}
+
+fn child_indices_sorted(nodes: &[SceneNode], parent_id: &str) -> Vec<usize> {
+    let mut indices = nodes
+        .iter()
+        .enumerate()
+        .filter(|(_, node)| node.parent_id.as_deref() == Some(parent_id))
+        .map(|(index, _)| index)
+        .collect::<Vec<_>>();
+    indices.sort_by_key(|&index| (nodes[index].order, index));
+    indices
+}
+
+fn vec_model<T: Clone + 'static>(rows: Vec<T>) -> ModelRc<T> {
+    ModelRc::new(VecModel::from(rows))
+}
+
+// --- Profiler panel ---------------------------------------------------------
+//
+// Unlike the panels above, the profiler is NOT snapshot-driven: its data is live
+// engine telemetry read from the viewport renderer each tick (see `main.rs`), so
+// it has no `EditorRefreshHint` and is not wired into `sync_all`/`sync_hints`.
+
+/// One-frame budget at 60 fps; frames above this color their bar red.
+const FRAME_BUDGET_US: f64 = 16_600.0;
+
+/// Push a profiler snapshot into the bridge's panel models. `follow_live`/
+/// `enabled` re-assert the control checkboxes each tick so they track the shell's
+/// state. The Profiler panel (wherever it is docked) reads these directly.
+pub fn sync_profiler(
+    window: &impl BridgeSurface,
+    snap: &ProfilerSnapshot,
+    follow_live: bool,
+    enabled: bool,
+) {
+    let bridge = window.editor_bridge();
+    let selected = snap.selected_detail.as_ref().map(|d| d.frame_number);
+    bridge.set_frame_summary_rows(vec_model(frame_summary_rows(&snap.summaries, selected)));
+
+    match snap.selected_detail.as_ref() {
+        Some(detail) => {
+            bridge.set_phase_rows(vec_model(phase_rows(detail)));
+            bridge.set_system_rows(vec_model(system_rows(detail)));
+            bridge.set_span_rows(vec_model(span_rows(detail)));
+            bridge.set_gpu_pass_rows(vec_model(gpu_pass_rows(detail)));
+            bridge.set_profiler_status(SharedString::from(profiler_status(detail)));
+        }
+        None => {
+            bridge.set_phase_rows(vec_model(Vec::<PhaseRow>::new()));
+            bridge.set_system_rows(vec_model(Vec::<SystemRow>::new()));
+            bridge.set_span_rows(vec_model(Vec::<SpanRow>::new()));
+            bridge.set_gpu_pass_rows(vec_model(Vec::<GpuPassRow>::new()));
+            bridge.set_profiler_status(SharedString::from("No frames captured"));
+        }
+    }
+
+    bridge.set_profiler_follow_live(follow_live);
+    bridge.set_profiler_enabled(enabled);
+}
+
+/// Format microseconds as a millisecond string (µs-precision, so sub-ms systems
+/// remain legible).
+fn fmt_ms(us: f64) -> String {
+    format!("{:.3} ms", us / 1000.0)
+}
+
+/// Timeline bars for the recent frames. Heights normalize to the tallest frame
+/// in the window; over-budget frames flag red; `selected` marks the pinned bar.
+fn frame_summary_rows(summaries: &[FrameSummary], selected: Option<u64>) -> Vec<FrameSummaryRow> {
+    let max_us = summaries
+        .iter()
+        .map(|s| s.total_us)
+        .fold(0.0_f64, f64::max)
+        .max(1.0);
+    summaries
+        .iter()
+        .map(|s| FrameSummaryRow {
+            frame: s.frame_number as i32,
+            height_frac: (s.total_us / max_us).clamp(0.0, 1.0) as f32,
+            over_budget: s.total_us > FRAME_BUDGET_US,
+            selected: selected == Some(s.frame_number),
+        })
+        .collect()
+}
+
+/// The 7 scheduler phases with bars normalized to the longest phase.
+fn phase_rows(detail: &FrameDetail) -> Vec<PhaseRow> {
+    let max_us = detail
+        .phases
+        .iter()
+        .map(|(_, us)| us)
+        .fold(0.0_f64, f64::max)
+        .max(1.0);
+    detail
+        .phases
+        .iter()
+        .map(|(name, us)| PhaseRow {
+            name: SharedString::from(name),
+            ms_text: SharedString::from(fmt_ms(us)),
+            frac: (us / max_us).clamp(0.0, 1.0) as f32,
+        })
+        .collect()
+}
+
+/// Per-system timings, longest-first, bars normalized to the longest system.
+fn system_rows(detail: &FrameDetail) -> Vec<SystemRow> {
+    let mut systems = detail.systems.clone();
+    systems.sort_by(|a, b| {
+        b.duration_us
+            .partial_cmp(&a.duration_us)
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
+    let max_us = systems
+        .iter()
+        .map(|s| s.duration_us)
+        .fold(0.0_f64, f64::max)
+        .max(1.0);
+    systems
+        .iter()
+        .map(|s| SystemRow {
+            name: SharedString::from(s.name.as_str()),
+            phase: SharedString::from(s.phase.as_str()),
+            ms_text: SharedString::from(fmt_ms(s.duration_us)),
+            frac: (s.duration_us / max_us).clamp(0.0, 1.0) as f32,
+        })
+        .collect()
+}
+
+/// Custom spans in recorded order, depth preserved for tree indentation.
+fn span_rows(detail: &FrameDetail) -> Vec<SpanRow> {
+    detail
+        .spans
+        .iter()
+        .map(|s| SpanRow {
+            name: SharedString::from(s.name.as_str()),
+            depth: s.depth as i32,
+            ms_text: SharedString::from(fmt_ms(s.duration_us)),
+        })
+        .collect()
+}
+
+/// GPU pass timings (empty in v1 until the render path emits them).
+fn gpu_pass_rows(detail: &FrameDetail) -> Vec<GpuPassRow> {
+    detail
+        .gpu_passes
+        .iter()
+        .map(|p| GpuPassRow {
+            name: SharedString::from(p.name.as_str()),
+            ms_text: SharedString::from(fmt_ms(p.duration_us)),
+        })
+        .collect()
+}
+
+/// Selected-frame summary line, e.g. "Frame 1234 | 16.20 ms (61 fps)".
+fn profiler_status(detail: &FrameDetail) -> String {
+    let ms = detail.total_us / 1000.0;
+    let fps = if detail.total_us > 0.0 {
+        1_000_000.0 / detail.total_us
+    } else {
+        0.0
+    };
+    format!(
+        "Frame {} | {:.2} ms ({:.0} fps)",
+        detail.frame_number, ms, fps
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use acacia_editor::state::{InspectorField, SectionKind};
+    use slint::Model;
+
+    fn node(id: &str, name: &str, parent: Option<&str>, order: i32) -> SceneNode {
+        SceneNode::new(id, name)
+            .with_parent_id(parent.map(str::to_string))
+            .with_order(order)
+    }
+
+    fn node_with_scripts(
+        id: &str,
+        name: &str,
+        parent: Option<&str>,
+        order: i32,
+        scripts: &[&str],
+    ) -> SceneNode {
+        let mut node = node(id, name, parent, order);
+        for script in scripts {
+            node.scripts.insert(
+                (*script).to_string(),
+                toml::Value::Table(toml::Table::new()),
+            );
+        }
+        node
+    }
+
+    /// Build an `InspectorOptions` over the given asset/node slices, mirroring
+    /// what `from_snapshot` produces but without needing a full snapshot.
+    fn options<'a>(assets: &'a [AssetEntry], scene_nodes: &'a [SceneNode]) -> InspectorOptions<'a> {
+        let asset_labels = assets
+            .iter()
+            .map(|asset| SharedString::from(asset_label(asset)))
+            .collect::<Vec<_>>();
+        let asset_ids = assets
+            .iter()
+            .map(|asset| SharedString::from(asset.id.as_str()))
+            .collect::<Vec<_>>();
+        let entity_labels = scene_nodes
+            .iter()
+            .map(|node| SharedString::from(entity_label(node)))
+            .collect::<Vec<_>>();
+        let entity_ids = scene_nodes
+            .iter()
+            .map(|node| SharedString::from(node.id.as_str()))
+            .collect::<Vec<_>>();
+        InspectorOptions {
+            asset_labels: vec_model(asset_labels),
+            asset_ids: vec_model(asset_ids),
+            entity_labels: vec_model(entity_labels),
+            entity_ids: vec_model(entity_ids),
+            assets,
+            scene_nodes,
+        }
+    }
+
+    fn ref_field(editor_kind: &str, value: &str) -> InspectorField {
+        let mut field = InspectorField::new("TypedSample", "Field", value);
+        field.editable = true;
+        field.field_key = "field".to_string();
+        field.component = "TypedSample".to_string();
+        field.editor_kind = editor_kind.to_string();
+        field
+    }
+
+    fn model_strings(model: &ModelRc<SharedString>) -> Vec<String> {
+        model
+            .iter()
+            .map(|value| value.as_str().to_string())
+            .collect()
+    }
+
+    #[test]
+    fn component_options_use_native_components_and_compiled_scripts_not_script_assets() {
+        let mut state = acacia_editor::state::EditorState::default();
+        state.set_scene_nodes(vec![node("node-1", "Player", None, 0)]);
+        state.select_node("node-1");
+        state.set_assets(vec![AssetEntry::new(
+            "script-asset",
+            "Fake.cs",
+            "Script",
+            "assets/scripts/Fake.cs",
+        )]);
+        state.set_script_behavior_manifest(
+            vec![ScriptBehaviorEntry {
+                full_name: "Game.RealBehavior".to_string(),
+                simple_name: "RealBehavior".to_string(),
+                type_id: 1,
+                callback_mask: 0,
+            }],
+            None,
+        );
+        let mut descriptor = ComponentDescriptor::new(
+            acacia_api_desc::DescriptorKey::new("game.Health").unwrap(),
+            "Health",
+            "Health",
+            ComponentCategory::Core,
+            acacia_api_desc::ComponentClassification::authoring(),
+        );
+        descriptor
+            .fields
+            .push(acacia_api_desc::FieldDescriptor::new(
+                "value",
+                "Value",
+                acacia_api_desc::FieldType::F32,
+            ));
+        let mut manifest = acacia_api_desc::DescriptorManifest::new();
+        manifest.components.push(descriptor);
+        state.set_component_manifest(manifest);
+        let snapshot = state.snapshot();
+
+        let rows = component_options(&snapshot, "");
+
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[0].kind.as_str(), "Component");
+        assert_eq!(rows[0].name.as_str(), "Health");
+        assert_eq!(rows[0].value.as_str(), "Health");
+        assert_eq!(rows[1].kind.as_str(), "Script");
+        assert_eq!(rows[1].name.as_str(), "RealBehavior");
+        assert_eq!(rows[1].path.as_str(), "Game.RealBehavior");
+        assert_eq!(rows[1].value.as_str(), "Game.RealBehavior");
+        assert_eq!(
+            component_picker_message(&snapshot),
+            "No attachable components"
+        );
+    }
+
+    #[test]
+    fn component_options_use_locked_inspector_target_not_active_selection() {
+        let mut active = node("active", "Active", None, 1);
+        active
+            .components
+            .insert("Health".to_string(), toml::Value::Table(toml::Table::new()));
+        let mut state = acacia_editor::state::EditorState::default();
+        state.set_scene_nodes(vec![node("locked", "Locked", None, 0), active]);
+        state.select_node("locked");
+        state.set_inspector_locked(true);
+        state.select_node("active");
+
+        let mut descriptor = ComponentDescriptor::new(
+            acacia_api_desc::DescriptorKey::new("game.Health").unwrap(),
+            "Health",
+            "Health",
+            ComponentCategory::Core,
+            acacia_api_desc::ComponentClassification::authoring(),
+        );
+        descriptor
+            .fields
+            .push(acacia_api_desc::FieldDescriptor::new(
+                "value",
+                "Value",
+                acacia_api_desc::FieldType::F32,
+            ));
+        let mut manifest = acacia_api_desc::DescriptorManifest::new();
+        manifest.components.push(descriptor);
+        state.set_component_manifest(manifest);
+
+        let snapshot = state.snapshot();
+        let rows = component_options(&snapshot, "");
+
+        assert_eq!(snapshot.selected_node_id, "active");
+        assert_eq!(snapshot.inspector_target_id, "locked");
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].name.as_str(), "Health");
+    }
+
+    #[test]
+    fn component_picker_message_surfaces_manifest_errors_when_no_components_exist() {
+        let mut state = acacia_editor::state::EditorState::default();
+        state.set_scene_nodes(vec![node("node-1", "Player", None, 0)]);
+        state.select_node("node-1");
+        state.set_script_behavior_manifest(
+            Vec::new(),
+            Some("compiled script manifest was not found".to_string()),
+        );
+        let snapshot = state.snapshot();
+
+        assert!(component_options(&snapshot, "").is_empty());
+        assert_eq!(
+            component_picker_message(&snapshot),
+            "compiled script manifest was not found"
+        );
+    }
+
+    #[test]
+    fn section_header_row_marks_kind_rollup_and_fold() {
+        let section = InspectorSection {
+            title: "Health".to_string(),
+            component: "Health".to_string(),
+            fold_key: "Health".to_string(),
+            kind: SectionKind::Component,
+            fields: Vec::new(),
+            is_modified: true,
+            is_removable: true,
+            enabled: true,
+            collapsed: true,
+        };
+        let row = section_header_row(&section);
+        assert_eq!(row.editor_kind.as_str(), "section-header");
+        assert_eq!(row.group.as_str(), "Health");
+        // field-key carries the fold key the toggle callback reports.
+        assert_eq!(row.field_key.as_str(), "Health");
+        assert!(row.is_modified);
+        assert!(row.collapsed);
+        assert!(row.is_removable);
+        assert!(!row.script);
+
+        let script_section = InspectorSection {
+            title: "PlayerController".to_string(),
+            component: "PlayerController".to_string(),
+            fold_key: "script:PlayerController".to_string(),
+            kind: SectionKind::Script,
+            fields: Vec::new(),
+            is_modified: false,
+            is_removable: true,
+            enabled: false,
+            collapsed: false,
+        };
+        let row = section_header_row(&script_section);
+        assert!(row.script);
+        assert!(!row.enabled);
+        assert_eq!(row.group.as_str(), "PlayerController");
+    }
+
+    #[test]
+    fn inspector_section_rows_omits_internal_node_fields() {
+        let mut internal = InspectorField::new("Node", "Id", "node-1");
+        internal.field_key = "id".to_string();
+
+        let visible = ref_field("text", "0, 0, 0");
+        let section = InspectorSection {
+            title: "Transform".to_string(),
+            component: String::new(),
+            fold_key: "transform".to_string(),
+            kind: SectionKind::Transform,
+            fields: vec![internal, visible],
+            is_modified: false,
+            is_removable: false,
+            enabled: true,
+            collapsed: false,
+        };
+
+        let rows = inspector_section_rows(&section, &options(&[], &[]));
+
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[0].editor_kind.as_str(), "section-header");
+        assert_eq!(rows[1].group.as_str(), "TypedSample");
+        assert_eq!(rows[1].name.as_str(), "Field");
+    }
+
+    #[test]
+    fn selected_plain_node_flattens_visible_transform_rows() {
+        let mut state = acacia_editor::state::EditorState::default();
+        state.set_scene_nodes(vec![node("node-1", "Player", None, 0)]);
+        state.select_node("node-1");
+        let snapshot = state.snapshot();
+        let options = InspectorOptions::from_snapshot(&snapshot);
+
+        let rows = snapshot
+            .inspector_sections
+            .iter()
+            .flat_map(|section| inspector_section_rows(section, &options))
+            .collect::<Vec<_>>();
+        let labels = rows
+            .iter()
+            .map(|row| {
+                if row.editor_kind.as_str() == "section-header" {
+                    row.group.as_str().to_string()
+                } else {
+                    row.name.as_str().to_string()
+                }
+            })
+            .collect::<Vec<_>>();
+
+        assert_eq!(
+            labels,
+            vec![
+                "Transform".to_string(),
+                "Position".to_string(),
+                "Rotation".to_string(),
+                "Scale".to_string(),
+            ],
+            "plain selected nodes must show Transform fields, not just folded section headers",
+        );
+        assert!(rows.iter().any(|row| row.field_key.as_str() == "position"));
+        assert!(rows.iter().any(|row| row.field_key.as_str() == "rotation"));
+        assert!(rows.iter().any(|row| row.field_key.as_str() == "scale"));
+    }
+
+    #[test]
+    fn debug_inspector_mode_includes_internal_node_section() {
+        let mut state = acacia_editor::state::EditorState::default();
+        state.set_scene_nodes(vec![node("node-1", "Player", None, 0)]);
+        state.select_node("node-1");
+        let normal = state.snapshot();
+        let options = InspectorOptions::from_snapshot(&normal);
+        let normal_labels = normal
+            .inspector_sections
+            .iter()
+            .flat_map(|section| inspector_section_rows_for_mode(section, &options, false))
+            .map(|row| row.group.as_str().to_string())
+            .collect::<Vec<_>>();
+        assert!(!normal_labels.iter().any(|label| label == "Node"));
+
+        state.set_inspector_debug(true);
+        let debug = state.snapshot();
+        let options = InspectorOptions::from_snapshot(&debug);
+        let debug_labels = debug
+            .inspector_sections
+            .iter()
+            .flat_map(|section| inspector_section_rows_for_mode(section, &options, true))
+            .map(|row| {
+                if row.editor_kind.as_str() == "section-header" {
+                    row.group.as_str().to_string()
+                } else {
+                    row.name.as_str().to_string()
+                }
+            })
+            .collect::<Vec<_>>();
+
+        assert!(debug_labels.iter().any(|label| label == "Node"));
+        assert!(debug_labels.iter().any(|label| label == "Id"));
+        assert!(debug_labels.iter().any(|label| label == "Parent"));
+        assert!(debug_labels.iter().any(|label| label == "Order"));
+    }
+
+    #[test]
+    fn overridden_field_row_carries_revert_value() {
+        let mut field = ref_field("text", "50");
+        field.is_overridden = true;
+        field.revert_value = Some("100".to_string());
+        let row = inspector_row(&field, &options(&[], &[]));
+        assert!(row.is_overridden);
+        assert_eq!(row.revert_value.as_str(), "100");
+    }
+
+    #[test]
+    fn plain_field_row_is_not_overridden() {
+        let row = inspector_row(&ref_field("text", "1"), &options(&[], &[]));
+        assert!(!row.is_overridden);
+        assert_eq!(row.revert_value.as_str(), "");
+        assert_eq!(row.selected_index, -1);
+    }
+
+    #[test]
+    fn enum_row_carries_selected_variant_index() {
+        let mut field = ref_field("enum", "Smooth");
+        field.enum_variants = vec!["Linear".to_string(), "Smooth".to_string()];
+        let row = inspector_row(&field, &options(&[], &[]));
+
+        assert_eq!(row.selected_index, 1);
+    }
+
+    #[test]
+    fn folder_row_labels_root_as_assets_and_marks_selection() {
+        let root = FolderNode {
+            path: String::new(),
+            name: String::new(),
+            depth: 0,
+            asset_count: 3,
+            has_children: true,
+        };
+        // The root's display name is substituted for the empty segment, and it is
+        // selected when the browser is scoped to "".
+        let row = folder_row(&root, "");
+        assert_eq!(row.path.as_str(), "");
+        assert_eq!(row.name.as_str(), "Assets");
+        assert_eq!(row.asset_count, 3);
+        assert!(row.selected);
+
+        let child = FolderNode {
+            path: "textures/ui".to_string(),
+            name: "ui".to_string(),
+            depth: 2,
+            asset_count: 2,
+            has_children: false,
+        };
+        // A nested folder keeps its own name and is selected only when it is the
+        // scoped folder.
+        let row = folder_row(&child, "textures/ui");
+        assert_eq!(row.path.as_str(), "textures/ui");
+        assert_eq!(row.name.as_str(), "ui");
+        assert_eq!(row.depth, 2);
+        assert!(row.selected);
+        assert!(!folder_row(&child, "textures").selected);
+    }
+
+    #[test]
+    fn parse_swatch_color_handles_rgba_rgb_and_invalid() {
+        assert_eq!(
+            parse_swatch_color("0.2, 0.4, 0.6, 1"),
+            Color::from_argb_f32(1.0, 0.2, 0.4, 0.6)
+        );
+        assert_eq!(
+            parse_swatch_color("0.2, 0.4, 0.6"),
+            Color::from_argb_f32(1.0, 0.2, 0.4, 0.6)
+        );
+        let transparent = Color::from_argb_u8(0, 0, 0, 0);
+        assert_eq!(parse_swatch_color(""), transparent);
+        assert_eq!(parse_swatch_color("0.2, oops, 0.6"), transparent);
+        assert_eq!(parse_swatch_color("0.1, 0.2"), transparent);
+    }
+
+    #[test]
+    fn color_row_derives_swatch_and_keeps_raw_value() {
+        let field = ref_field("color", "0.2, 0.4, 0.6, 1");
+        let row = inspector_row(&field, &options(&[], &[]));
+
+        assert_eq!(row.value.as_str(), "0.2, 0.4, 0.6, 1");
+        assert_eq!(row.swatch_color, Color::from_argb_f32(1.0, 0.2, 0.4, 0.6));
+        assert!(model_strings(&row.option_labels).is_empty());
+        assert!(model_strings(&row.option_values).is_empty());
+    }
+
+    #[test]
+    fn asset_row_resolves_label_and_populates_options() {
+        let assets = vec![
+            AssetEntry::new("asset-1", "Hero", "Texture", "art/hero.png"),
+            AssetEntry::new("asset-2", "Brick", "Texture", "art/brick.png"),
+        ];
+        let field = ref_field("asset", "asset-2");
+        let row = inspector_row(&field, &options(&assets, &[]));
+
+        assert_eq!(row.value.as_str(), "Brick");
+        assert_eq!(
+            model_strings(&row.option_labels),
+            vec![
+                "Hero -- art/hero.png".to_string(),
+                "Brick -- art/brick.png".to_string(),
+            ]
+        );
+        assert_eq!(
+            model_strings(&row.option_values),
+            vec!["asset-1".to_string(), "asset-2".to_string()]
+        );
+        assert_eq!(row.selected_index, 1);
+    }
+
+    #[test]
+    fn asset_row_marks_dangling_reference() {
+        let assets = vec![AssetEntry::new(
+            "asset-1",
+            "Hero",
+            "Texture",
+            "art/hero.png",
+        )];
+        let field = ref_field("asset", "ghost-id");
+        let row = inspector_row(&field, &options(&assets, &[]));
+
+        assert!(
+            row.value.as_str().starts_with("missing:"),
+            "dangling asset id should surface as a missing marker, got {:?}",
+            row.value.as_str()
+        );
+        assert_eq!(
+            model_strings(&row.option_values),
+            vec!["asset-1".to_string()]
+        );
+        assert_eq!(row.selected_index, -1);
+    }
+
+    #[test]
+    fn entity_row_resolves_name_and_populates_options() {
+        let nodes = vec![
+            node("node-1", "Camera", None, 0),
+            node("node-2", "Light", None, 1),
+        ];
+        let field = ref_field("node", "node-2");
+        let row = inspector_row(&field, &options(&[], &nodes));
+
+        assert_eq!(row.value.as_str(), "Light");
+        assert_eq!(
+            model_strings(&row.option_labels),
+            vec!["Camera".to_string(), "Light".to_string()]
+        );
+        assert_eq!(
+            model_strings(&row.option_values),
+            vec!["node-1".to_string(), "node-2".to_string()]
+        );
+        assert_eq!(row.selected_index, 1);
+    }
+
+    #[test]
+    fn entity_row_marks_dangling_reference() {
+        let nodes = vec![node("node-1", "Camera", None, 0)];
+        let field = ref_field("node", "ghost-id");
+        let row = inspector_row(&field, &options(&[], &nodes));
+
+        assert!(
+            row.value.as_str().starts_with("missing:"),
+            "dangling node id should surface as a missing marker, got {:?}",
+            row.value.as_str()
+        );
+        assert_eq!(
+            model_strings(&row.option_values),
+            vec!["node-1".to_string()]
+        );
+        assert_eq!(row.selected_index, -1);
+    }
+
+    #[test]
+    fn script_field_sets_script_flag_on_row() {
+        let mut field = ref_field("text", "3");
+        field.is_script = true;
+        let row = inspector_row(&field, &options(&[], &[]));
+
+        assert!(row.script);
+        assert_eq!(row.editor_kind.as_str(), "text");
+        assert_eq!(row.value.as_str(), "3");
+    }
+
+    #[test]
+    fn component_field_leaves_script_flag_clear_on_row() {
+        let field = ref_field("text", "3");
+        let row = inspector_row(&field, &options(&[], &[]));
+
+        assert!(!row.script);
+    }
+
+    #[test]
+    fn flatten_is_pre_order_depth_annotated_and_order_respecting() {
+        let nodes = vec![
+            node("root", "Root", None, 0),
+            node("child-b", "ChildB", Some("root"), 1),
+            node("child-a", "ChildA", Some("root"), 0),
+            node("grandchild", "Grandchild", Some("child-b"), 0),
+        ];
+
+        let rows = flatten_hierarchy(&nodes, "", &HashSet::new(), &HashSet::new(), "");
+
+        let observed = rows
+            .iter()
+            .map(|row| (row.id.as_str().to_string(), row.depth))
+            .collect::<Vec<_>>();
+        assert_eq!(
+            observed,
+            vec![
+                ("root".to_string(), 0),
+                ("child-a".to_string(), 1),
+                ("child-b".to_string(), 1),
+                ("grandchild".to_string(), 2),
+            ],
+            "expected pre-order traversal with siblings sorted by order and correct depths"
+        );
+        // Index mirrors visible position; has-children is set on the branch nodes.
+        assert_eq!(
+            rows.iter().map(|row| row.index).collect::<Vec<_>>(),
+            vec![0, 1, 2, 3]
+        );
+        let has_children = rows
+            .iter()
+            .filter(|row| row.has_children)
+            .map(|row| row.id.as_str().to_string())
+            .collect::<Vec<_>>();
+        assert_eq!(
+            has_children,
+            vec!["root".to_string(), "child-b".to_string()]
+        );
+    }
+
+    #[test]
+    fn flatten_marks_selected_node() {
+        let nodes = vec![
+            node("root", "Root", None, 0),
+            node("child", "Child", Some("root"), 0),
+        ];
+
+        let rows = flatten_hierarchy(&nodes, "child", &HashSet::new(), &HashSet::new(), "");
+
+        let selected = rows
+            .iter()
+            .filter(|row| row.selected)
+            .map(|row| row.id.as_str().to_string())
+            .collect::<Vec<_>>();
+        assert_eq!(selected, vec!["child".to_string()]);
+    }
+
+    #[test]
+    fn flatten_skips_collapsed_subtrees() {
+        let nodes = vec![
+            node("root", "Root", None, 0),
+            node("branch", "Branch", Some("root"), 0),
+            node("leaf", "Leaf", Some("branch"), 0),
+        ];
+        let collapsed = HashSet::from(["branch".to_string()]);
+
+        let rows = flatten_hierarchy(&nodes, "", &collapsed, &HashSet::new(), "");
+
+        let ids = rows
+            .iter()
+            .map(|row| row.id.as_str().to_string())
+            .collect::<Vec<_>>();
+        assert_eq!(ids, vec!["root".to_string(), "branch".to_string()]);
+        let branch = rows.iter().find(|row| row.id.as_str() == "branch").unwrap();
+        assert!(
+            branch.has_children,
+            "a collapsed node still reports it has children"
+        );
+        assert!(
+            !branch.expanded,
+            "the collapsed node is marked not-expanded"
+        );
+    }
+
+    #[test]
+    fn flatten_multi_selection_highlights_set_when_active_is_a_member() {
+        let nodes = vec![
+            node("root", "Root", None, 0),
+            node("a", "A", Some("root"), 0),
+            node("b", "B", Some("root"), 1),
+        ];
+        let selected = HashSet::from(["a".to_string(), "b".to_string()]);
+
+        // Active node `a` is in the set, so both members highlight.
+        let rows = flatten_hierarchy(&nodes, "a", &HashSet::new(), &selected, "");
+        let highlighted = rows
+            .iter()
+            .filter(|row| row.selected)
+            .map(|row| row.id.as_str().to_string())
+            .collect::<Vec<_>>();
+        assert_eq!(highlighted, vec!["a".to_string(), "b".to_string()]);
+
+        // A stale set whose members exclude the active node is ignored; only the
+        // active node highlights.
+        let rows = flatten_hierarchy(&nodes, "root", &HashSet::new(), &selected, "");
+        let highlighted = rows
+            .iter()
+            .filter(|row| row.selected)
+            .map(|row| row.id.as_str().to_string())
+            .collect::<Vec<_>>();
+        assert_eq!(highlighted, vec!["root".to_string()]);
+    }
+
+    #[test]
+    fn flatten_filter_matches_name_and_scripts_as_flat_list() {
+        let nodes = vec![
+            SceneNode::new("root", "Root")
+                .with_parent_id(None)
+                .with_order(0),
+            node_with_scripts("cam", "MainCamera", Some("root"), 0, &["CameraDriver"]),
+            node_with_scripts("light", "KeyLight", Some("root"), 1, &["LightRig"]),
+        ];
+
+        // Name substring (case-insensitive), flattened to depth 0.
+        let rows = flatten_hierarchy(&nodes, "", &HashSet::new(), &HashSet::new(), "cam");
+        let ids = rows
+            .iter()
+            .map(|row| (row.id.as_str().to_string(), row.depth))
+            .collect::<Vec<_>>();
+        assert_eq!(ids, vec![("cam".to_string(), 0)]);
+
+        // `s:` prefix matches attached script names.
+        let rows = flatten_hierarchy(&nodes, "", &HashSet::new(), &HashSet::new(), "s:light");
+        let ids = rows
+            .iter()
+            .map(|row| row.id.as_str().to_string())
+            .collect::<Vec<_>>();
+        assert_eq!(ids, vec!["light".to_string()]);
+    }
+
+    #[test]
+    fn flatten_filter_matches_scripts_and_reports_script_count() {
+        let nodes = vec![
+            node("root", "Root", None, 0),
+            node_with_scripts(
+                "scripted",
+                "ControllerHost",
+                Some("root"),
+                0,
+                &["PlayerController", "InventoryView"],
+            ),
+            node("plain", "Plain", Some("root"), 1),
+        ];
+
+        let rows = flatten_hierarchy(&nodes, "", &HashSet::new(), &HashSet::new(), "s:player");
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].id.as_str(), "scripted");
+        assert_eq!(rows[0].script_count, 2);
+
+        let rows = flatten_hierarchy(&nodes, "", &HashSet::new(), &HashSet::new(), "inventory");
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].id.as_str(), "scripted");
+        assert_eq!(rows[0].script_count, 2);
+    }
+
+    #[test]
+    fn flatten_filter_still_honors_multi_selection_highlight() {
+        let nodes = vec![
+            node("root", "Root", None, 0),
+            node("ax", "Alpha", Some("root"), 0),
+            node("ay", "Alphabet", Some("root"), 1),
+        ];
+        let selected = HashSet::from(["ax".to_string(), "ay".to_string()]);
+
+        // Filter narrows to the two "alpha*" matches; the multi-selection set is
+        // honored within the filtered flat list when active is a member.
+        let rows = flatten_hierarchy(&nodes, "ax", &HashSet::new(), &selected, "alpha");
+        let highlighted = rows
+            .iter()
+            .filter(|row| row.selected)
+            .map(|row| row.id.as_str().to_string())
+            .collect::<Vec<_>>();
+        assert_eq!(highlighted, vec!["ax".to_string(), "ay".to_string()]);
+    }
+
+    // --- Profiler row builders ---
+
+    use acacia_profiler::{PhaseTimings, SpanRecord, SystemTiming};
+    use std::time::Duration;
+
+    fn phases(update_us: f64, render_us: f64) -> PhaseTimings {
+        PhaseTimings {
+            early_update: Duration::ZERO,
+            fixed_update: Duration::ZERO,
+            update: Duration::from_secs_f64(update_us / 1_000_000.0),
+            late_update: Duration::ZERO,
+            pre_render: Duration::ZERO,
+            render: Duration::from_secs_f64(render_us / 1_000_000.0),
+            post_render: Duration::ZERO,
+            fixed_update_iterations: 0,
+        }
+    }
+
+    fn detail() -> FrameDetail {
+        FrameDetail {
+            frame_number: 42,
+            total_us: 16_000.0,
+            phases: phases(4000.0, 10000.0),
+            systems: vec![
+                SystemTiming {
+                    name: "movement".into(),
+                    phase: "Update".into(),
+                    duration_us: 1500.0,
+                    thread_index: 0,
+                },
+                SystemTiming {
+                    name: "render_prep".into(),
+                    phase: "PreRender".into(),
+                    duration_us: 3000.0,
+                    thread_index: 0,
+                },
+            ],
+            spans: vec![
+                SpanRecord {
+                    name: "ai".into(),
+                    start_us: 0.0,
+                    duration_us: 900.0,
+                    depth: 0,
+                    thread_id: 0,
+                },
+                SpanRecord {
+                    name: "pathfind".into(),
+                    start_us: 0.0,
+                    duration_us: 400.0,
+                    depth: 1,
+                    thread_id: 0,
+                },
+            ],
+            gpu_passes: vec![],
+        }
+    }
+
+    #[test]
+    fn frame_summary_rows_normalize_mark_budget_and_selection() {
+        let summaries = vec![
+            FrameSummary {
+                frame_number: 1,
+                total_us: 8_000.0,
+            },
+            FrameSummary {
+                frame_number: 2,
+                total_us: 20_000.0,
+            },
+        ];
+        let rows = frame_summary_rows(&summaries, Some(2));
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[0].frame, 1);
+        // Tallest frame fills the bar; others scale against it.
+        assert!((rows[1].height_frac - 1.0).abs() < 1e-6);
+        assert!((rows[0].height_frac - 0.4).abs() < 1e-6);
+        assert!(!rows[0].over_budget);
+        assert!(rows[1].over_budget);
+        assert!(rows[1].selected);
+        assert!(!rows[0].selected);
+    }
+
+    #[test]
+    fn phase_rows_cover_seven_phases_with_longest_full_bar() {
+        let rows = phase_rows(&detail());
+        assert_eq!(rows.len(), 7);
+        let render = rows.iter().find(|r| r.name.as_str() == "Render").unwrap();
+        assert!((render.frac - 1.0).abs() < 1e-6);
+        assert_eq!(render.ms_text.as_str(), "10.000 ms");
+        let update = rows.iter().find(|r| r.name.as_str() == "Update").unwrap();
+        assert!((update.frac - 0.4).abs() < 1e-6);
+    }
+
+    #[test]
+    fn system_rows_sorted_longest_first_and_normalized() {
+        let rows = system_rows(&detail());
+        assert_eq!(rows[0].name.as_str(), "render_prep");
+        assert!((rows[0].frac - 1.0).abs() < 1e-6);
+        assert!((rows[1].frac - 0.5).abs() < 1e-6);
+        assert_eq!(rows[0].ms_text.as_str(), "3.000 ms");
+    }
+
+    #[test]
+    fn span_rows_preserve_depth_and_order() {
+        let rows = span_rows(&detail());
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[0].depth, 0);
+        assert_eq!(rows[1].name.as_str(), "pathfind");
+        assert_eq!(rows[1].depth, 1);
+    }
+
+    #[test]
+    fn gpu_pass_rows_empty_when_none_captured() {
+        assert!(gpu_pass_rows(&detail()).is_empty());
+    }
+
+    #[test]
+    fn profiler_status_reports_frame_ms_and_fps() {
+        let status = profiler_status(&detail());
+        assert!(status.contains("Frame 42"), "got {status:?}");
+        assert!(status.contains("16.00 ms"), "got {status:?}");
+        assert!(status.contains("fps"), "got {status:?}");
+    }
+}

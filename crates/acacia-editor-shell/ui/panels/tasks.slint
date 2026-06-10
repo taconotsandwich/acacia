@@ -1,0 +1,27 @@
+import { Theme } from "../theme.slint";
+
+export component TasksPanel inherits Rectangle {
+    background: Theme.panel-bg;
+
+    VerticalLayout {
+        padding: 8px;
+        spacing: 6px;
+        Text {
+            text: "No queued tasks";
+            color: Theme.dim-text;
+            font-size: 12px;
+            font-family: Theme.ui-font;
+            vertical-alignment: center;
+        }
+        Rectangle {
+            height: 1px;
+            background: Theme.border;
+        }
+        Text {
+            text: "Imports, builds, and saves appear here";
+            color: Theme.dim-text;
+            font-size: 11px;
+            font-family: Theme.ui-font;
+        }
+    }
+}

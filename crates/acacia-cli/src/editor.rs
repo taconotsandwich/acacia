@@ -60,8 +60,8 @@ fn editor_host_with_manifest() -> EditorHost {
 
 pub fn cmd_editor(project: Option<&Path>, action: EditorAction) -> Result<(), CliError> {
     let mut host = editor_host_with_manifest();
-    // Drive real headless play mode (load scene into a live world, step frames,
-    // read state back) rather than the authoring-only state-string fallback.
+    // Drive real headless play mode: load the current world document, step
+    // frames, and read state back.
     host.set_play_backend(Box::new(acacia_editor_runtime::RuntimePlayBackend::new()));
     if let Some(project) = project {
         let response = host.dispatch(
@@ -231,9 +231,9 @@ mod tests {
                     r#"{{"api":"Acacia.Editor.Launcher.Launcher.OpenProject","arguments":{{"path":"{}"}}}}"#,
                     project.display()
                 ),
-                r#"{"api":"Acacia.Editor.Scene.SceneHierarchy.CreateEntity","arguments":{"name":"SessionTestNode"}}"#,
+                r#"{"api":"Acacia.Editor.World.WorldNodes.CreateNode","arguments":{"name":"SessionTestNode"}}"#,
                 r#"{"api":"Acacia.Editor.Headless.Snapshot"}"#,
-                r#"{"api":"Acacia.Editor.EditorApplication.SaveCurrentScene","command":true}"#,
+                r#"{"api":"Acacia.Editor.EditorApplication.SaveCurrentWorld","command":true}"#,
             ],
         );
 
@@ -245,12 +245,12 @@ mod tests {
 
         // The snapshot taken AFTER the create reflects the new node, proving the
         // mutation persisted across requests within one session.
-        let scene_nodes = responses[2]["value"]["sceneNodes"].as_array().unwrap();
+        let world_nodes = responses[2]["value"]["worldNodes"].as_array().unwrap();
         assert!(
-            scene_nodes
+            world_nodes
                 .iter()
                 .any(|node| node["name"] == "SessionTestNode"),
-            "created node missing from later snapshot: {scene_nodes:?}"
+            "created node missing from later snapshot: {world_nodes:?}"
         );
 
         // The save wrote the mutation through to disk.
@@ -297,19 +297,27 @@ mod tests {
                     r#"{{"api":"Acacia.Editor.Launcher.Launcher.OpenProject","arguments":{{"path":"{}"}}}}"#,
                     project.display()
                 ),
-                r#"{"api":"Acacia.Editor.Scene.SceneHierarchy.CreateEntity","arguments":{"name":"AttachProbe"}}"#,
+                r#"{"api":"Acacia.Editor.World.WorldNodes.CreateNode","arguments":{"name":"AttachProbe"}}"#,
             ],
         );
-        assert!(responses[0]["error"].is_null(), "open project: {}", responses[0]);
-        assert!(responses[1]["error"].is_null(), "create entity: {}", responses[1]);
-        let entity_id = responses[1]["value"]
+        assert!(
+            responses[0]["error"].is_null(),
+            "open project: {}",
+            responses[0]
+        );
+        assert!(
+            responses[1]["error"].is_null(),
+            "create node: {}",
+            responses[1]
+        );
+        let node_id = responses[1]["value"]
             .as_str()
-            .expect("CreateEntity returns the new node id");
+            .expect("CreateNode returns the new node id");
 
         let attach = run_lines(
             &mut host,
             &[&format!(
-                r#"{{"api":"Acacia.Editor.Inspection.Inspector.GetAttachableComponents","arguments":{{"entity":"{entity_id}"}}}}"#
+                r#"{{"api":"Acacia.Editor.Inspection.Inspector.GetAttachableComponents","arguments":{{"node":"{node_id}"}}}}"#
             )],
         );
         assert!(attach[0]["error"].is_null(), "attachable: {}", attach[0]);
@@ -317,7 +325,11 @@ mod tests {
             .as_array()
             .expect("GetAttachableComponents returns a list")
             .iter()
-            .filter_map(|schema| schema["componentType"]["stableId"].as_str().map(str::to_string))
+            .filter_map(|schema| {
+                schema["componentType"]["stableId"]
+                    .as_str()
+                    .map(str::to_string)
+            })
             .collect();
         for expected in [
             "acacia.terrain.Terrain",
@@ -345,10 +357,19 @@ mod tests {
         let request = r#"{"api":"Acacia.Editor.Authoring.Navigation.Bake","arguments":{"vertices":[-10.0,0.0,-10.0,10.0,0.0,-10.0,10.0,0.0,10.0,-10.0,0.0,10.0],"indices":[0,2,1,0,3,2]}}"#;
         let responses = run_lines(&mut host, &[request]);
 
-        assert!(responses[0]["error"].is_null(), "bake error: {}", responses[0]);
+        assert!(
+            responses[0]["error"].is_null(),
+            "bake error: {}",
+            responses[0]
+        );
         let value = &responses[0]["value"];
-        let polygons = value["polygonCount"].as_u64().expect("polygonCount present");
-        assert!(polygons >= 1, "expected at least one navmesh polygon; got {value}");
+        let polygons = value["polygonCount"]
+            .as_u64()
+            .expect("polygonCount present");
+        assert!(
+            polygons >= 1,
+            "expected at least one navmesh polygon; got {value}"
+        );
         assert!(
             value["vertexCount"].as_u64().expect("vertexCount present") >= 3,
             "expected baked vertices; got {value}"

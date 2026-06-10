@@ -3,8 +3,9 @@ use std::path::Path;
 
 use acacia_api_desc::{ComponentDescriptor, DescriptorManifest, DescriptorValue, FieldType};
 use acacia_node::{
-    expand_instance, NodeData, NodeError, NodeFile, NodeHeader, NodeSettings, PrefabResolver,
-    Transform2DData, Transform3DData,
+    expand_instance, script_table_enabled, set_script_table_enabled, NodeData, NodeError, NodeFile,
+    NodeHeader, NodeSettings, PrefabResolver, Transform2DData, Transform3DData,
+    SCRIPT_METADATA_TABLE,
 };
 use uuid::Uuid;
 
@@ -13,10 +14,10 @@ const EDITOR_METADATA_COMPONENT: &str = "__editor";
 
 #[derive(Debug, thiserror::Error)]
 pub enum EditorStateError {
-    #[error("no editable scene document is loaded")]
+    #[error("no editable world document is loaded")]
     NoSceneDocument,
 
-    #[error("no scene node is selected")]
+    #[error("no world node is selected")]
     NoSelectedNode,
 
     #[error("invalid node id '{0}'")]
@@ -25,7 +26,7 @@ pub enum EditorStateError {
     #[error("invalid parent node id '{0}'")]
     InvalidParentNodeId(String),
 
-    #[error("scene must contain exactly one root node, found {0}")]
+    #[error("world must contain at least one root node, found {0}")]
     InvalidRootCount(usize),
 
     #[error("node id '{0}' appears more than once")]
@@ -49,8 +50,14 @@ pub enum EditorStateError {
     #[error("invalid script name '{0}'")]
     InvalidScriptName(String),
 
-    #[error("script asset '{0}' was not found")]
-    MissingScriptAsset(String),
+    #[error("compiled script '{0}' was not found in the script manifest")]
+    MissingScriptBehavior(String),
+
+    #[error("compiled script short name '{short_name}' is ambiguous: {matches}")]
+    AmbiguousScriptBehavior { short_name: String, matches: String },
+
+    #[error("compiled script discovery is unavailable: {0}")]
+    ScriptBehaviorDiscoveryUnavailable(String),
 
     #[error("component '{0}' is not in the descriptor manifest")]
     UnknownComponent(String),
@@ -71,6 +78,9 @@ pub enum EditorStateError {
 
     #[error("script '{script}' is not attached to the selected node")]
     UnknownScript { script: String },
+
+    #[error("script '{script}' is not stored as a field table")]
+    InvalidScriptTable { script: String },
 
     #[error("script '{script}' has no field '{field}'")]
     UnknownScriptField { script: String, field: String },
@@ -156,9 +166,9 @@ pub struct InspectorField {
     /// `node.components` table key. Empty for Transform/intrinsic rows, which
     /// routes the UI to `edit-transform-field` instead of `edit-component-field`.
     pub component: String,
-    /// Which Slint widget renders this row: "bool", "enum", "text", "color",
-    /// "asset", "entity", or "none" (read-only). Derived from the field's
-    /// [`FieldType`].
+    /// Which Slint widget renders this row: "bool", "enum", "text", vector
+    /// kinds, "color", "asset", "node", or "none" (read-only). Derived from
+    /// the field's [`FieldType`].
     pub editor_kind: String,
     /// Variant labels for an "enum" row; empty otherwise.
     pub enum_variants: Vec<String>,
@@ -221,14 +231,14 @@ fn editor_kind_for_field(ty: &FieldType) -> (&'static str, Vec<String>, bool) {
         | FieldType::U64
         | FieldType::F32
         | FieldType::F64
-        | FieldType::String
-        | FieldType::Vec2
-        | FieldType::Vec3
-        | FieldType::Vec4
-        | FieldType::Quat => ("text", Vec::new(), true),
+        | FieldType::String => ("text", Vec::new(), true),
+        FieldType::Vec2 => ("vec2", Vec::new(), true),
+        FieldType::Vec3 => ("vec3", Vec::new(), true),
+        FieldType::Vec4 => ("vec4", Vec::new(), true),
+        FieldType::Quat => ("quat", Vec::new(), true),
         FieldType::Color => ("color", Vec::new(), true),
         FieldType::AssetRef { .. } => ("asset", Vec::new(), true),
-        FieldType::EntityRef => ("entity", Vec::new(), true),
+        FieldType::EntityRef => ("node", Vec::new(), true),
         FieldType::Table { .. }
         | FieldType::Array { .. }
         | FieldType::Bytes
@@ -280,6 +290,9 @@ pub struct InspectorSection {
     pub is_modified: bool,
     /// The section can be removed (components) or detached (scripts).
     pub is_removable: bool,
+    /// Script sections can be enabled/disabled independently of their field
+    /// values. Non-script sections are always enabled.
+    pub enabled: bool,
     /// Whether the section is currently collapsed in the UI.
     pub collapsed: bool,
 }
@@ -288,9 +301,7 @@ pub struct InspectorSection {
 pub struct SceneNode {
     pub id: String,
     pub name: String,
-    pub kind: String,
     pub active: bool,
-    pub tag: Option<String>,
     pub parent_id: Option<String>,
     pub order: i32,
     pub position: [f32; 3],
@@ -305,13 +316,11 @@ pub struct SceneNode {
 }
 
 impl SceneNode {
-    pub fn new(id: impl Into<String>, name: impl Into<String>, kind: impl Into<String>) -> Self {
+    pub fn new(id: impl Into<String>, name: impl Into<String>) -> Self {
         let mut node = Self {
             id: id.into(),
             name: name.into(),
-            kind: kind.into(),
             active: true,
-            tag: None,
             parent_id: None,
             order: 0,
             position: [0.0, 0.0, 0.0],
@@ -330,13 +339,10 @@ impl SceneNode {
 
     pub fn from_node_data(node: NodeData) -> Self {
         let active = editor_metadata_bool(&node.components, "active").unwrap_or(true);
-        let tag = editor_metadata_string(&node.components, "tag");
         let mut scene_node = Self {
             id: node.id.to_string(),
             name: node.name,
-            kind: "Node".to_string(),
             active,
-            tag,
             parent_id: node.parent.map(|value| value.to_string()),
             order: node.order,
             position: node.transform_3d.position,
@@ -431,12 +437,20 @@ impl SceneNode {
         ];
     }
 
-    fn name_or_fallback(&self) -> String {
+    fn label_for_status(&self) -> String {
         if self.name.is_empty() {
-            "node".to_string()
+            format!("node {}", self.id)
         } else {
             self.name.clone()
         }
+    }
+
+    pub fn script_enabled(&self, script_name: &str) -> bool {
+        self.scripts
+            .get(script_name)
+            .and_then(toml::Value::as_table)
+            .map(script_table_enabled)
+            .unwrap_or(true)
     }
 }
 
@@ -547,6 +561,14 @@ impl ConsoleEntry {
     }
 }
 
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ScriptBehaviorEntry {
+    pub full_name: String,
+    pub simple_name: String,
+    pub type_id: u64,
+    pub callback_mask: u8,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct EditorPanelSnapshot {
     pub project_name: String,
@@ -554,6 +576,9 @@ pub struct EditorPanelSnapshot {
     pub scene_nodes: Vec<SceneNode>,
     pub inspector_fields: Vec<InspectorField>,
     pub assets: Vec<AssetEntry>,
+    pub component_descriptors: Vec<ComponentDescriptor>,
+    pub script_behaviors: Vec<ScriptBehaviorEntry>,
+    pub script_behavior_discovery_error: Option<String>,
     pub console_entries: Vec<ConsoleEntry>,
     pub selected_node_id: String,
     /// The full multi-selection set (includes the active `selected_node_id`).
@@ -563,17 +588,28 @@ pub struct EditorPanelSnapshot {
     pub selected_node_rotation: String,
     pub selected_node_scale: String,
     pub selected_asset_id: String,
+    /// The object currently displayed by the Inspector. When the Inspector is
+    /// unlocked this mirrors the active selection; when locked it stays on the
+    /// locked node/asset while the editor selection can move elsewhere.
+    pub inspector_target_id: String,
+    /// `"node"`, `"asset"`, or `"none"` for the Inspector target.
+    pub inspector_target_type: String,
+    /// Number of nodes represented by the Inspector target. This is the active
+    /// multi-selection count while unlocked, and 1 for a locked node.
+    pub inspector_selection_count: usize,
+    pub inspector_locked: bool,
+    pub inspector_debug: bool,
     /// Folder the asset browser is currently scoped to (`""` = assets root).
     pub asset_browser_folder: String,
     pub active_tool: EditorTool,
     pub viewport_status: String,
     pub dirty_state: EditorDirtyState,
-    pub is_scene_dirty: bool,
+    pub is_world_dirty: bool,
     pub is_asset_registry_dirty: bool,
     pub is_project_settings_dirty: bool,
     pub are_scripts_dirty: bool,
     pub is_project_dirty: bool,
-    pub can_save_scene: bool,
+    pub can_save_world: bool,
     pub can_undo: bool,
     pub can_redo: bool,
     pub undo_label: String,
@@ -624,7 +660,7 @@ pub struct EditorState {
     project_name: String,
     project_path: String,
     scene_document: Option<SceneDocumentMetadata>,
-    /// Authored scene nodes. Prefab instances are stored as a single node
+    /// Authored world nodes. Prefab instances are stored as a single node
     /// carrying `instance` + `overrides`; their descendants live in the prefab.
     /// This is the list that is saved and snapshotted for undo.
     scene_nodes: Vec<SceneNode>,
@@ -640,6 +676,8 @@ pub struct EditorState {
     saved_scene_nodes: Vec<SceneNode>,
     assets: Vec<AssetEntry>,
     saved_assets: Vec<AssetEntry>,
+    script_behaviors: Vec<ScriptBehaviorEntry>,
+    script_behavior_discovery_error: Option<String>,
     project_settings_dirty: bool,
     scripts_dirty: bool,
     console_entries: Vec<ConsoleEntry>,
@@ -648,6 +686,8 @@ pub struct EditorState {
     /// primary). Collapses to the active on any single-selection change.
     selected_node_ids: Vec<String>,
     selected_asset_id: String,
+    inspector_locked_target: Option<SelectionState>,
+    inspector_debug: bool,
     asset_browser_folder: String,
     active_tool: EditorTool,
     viewport_status: String,
@@ -655,7 +695,7 @@ pub struct EditorState {
     component_manifest: Option<DescriptorManifest>,
     /// Collapsed inspector sections, keyed by section fold key (per
     /// component-type, so the fold state is sticky across node selection). Pure
-    /// UI state: never part of the undo history or the saved scene.
+    /// UI state: never part of the undo history or the saved world.
     collapsed_sections: HashSet<String>,
 }
 
@@ -672,15 +712,19 @@ impl Default for EditorState {
             saved_scene_nodes: Vec::new(),
             assets: Vec::new(),
             saved_assets: Vec::new(),
+            script_behaviors: Vec::new(),
+            script_behavior_discovery_error: None,
             project_settings_dirty: false,
             scripts_dirty: false,
             console_entries: Vec::new(),
             selected_node_id: String::new(),
             selected_node_ids: Vec::new(),
             selected_asset_id: String::new(),
+            inspector_locked_target: None,
+            inspector_debug: false,
             asset_browser_folder: String::new(),
             active_tool: EditorTool::Select,
-            viewport_status: "No scene loaded.".to_string(),
+            viewport_status: "No world loaded.".to_string(),
             history: CommandHistory::default(),
             component_manifest: None,
             collapsed_sections: HashSet::new(),
@@ -709,6 +753,8 @@ impl EditorState {
         self.saved_scene_nodes.clear();
         self.assets.clear();
         self.saved_assets.clear();
+        self.script_behaviors.clear();
+        self.script_behavior_discovery_error = None;
         self.project_settings_dirty = false;
         self.scripts_dirty = false;
         self.history.clear();
@@ -741,11 +787,12 @@ impl EditorState {
         {
             self.selected_node_id.clear();
         }
+        self.clear_stale_inspector_lock();
     }
 
-    /// Replace the active scene document with a freshly-built empty scene (a
-    /// single `Root` node), in memory. Nothing is written until the scene is
-    /// saved, so this is the editor's "New Scene".
+    /// Replace the active world document with a freshly-built empty world (a
+    /// single `Root` node), in memory. Nothing is written until the world is
+    /// saved, so this is the editor's "New World".
     pub fn new_scene(&mut self, relative_path: impl Into<String>) {
         let relative_path = relative_path.into();
         let header = NodeHeader {
@@ -769,6 +816,8 @@ impl EditorState {
         self.set_scene_document(relative_path, &header);
         self.set_scene_nodes(vec![SceneNode::from_node_data(root)]);
         self.selected_node_id.clear();
+        self.selected_node_ids.clear();
+        self.inspector_locked_target = None;
     }
 
     /// Replace the active scene document with one loaded from disk (Open Scene /
@@ -783,6 +832,8 @@ impl EditorState {
                 .collect(),
         );
         self.selected_node_id.clear();
+        self.selected_node_ids.clear();
+        self.inspector_locked_target = None;
     }
 
     /// Point the active scene document at a new project-relative path (Save As).
@@ -791,17 +842,41 @@ impl EditorState {
         &mut self,
         relative_path: impl Into<String>,
     ) -> Result<(), EditorStateError> {
+        let relative_path = relative_path.into();
         match &mut self.scene_document {
             Some(document) => {
-                document.relative_path = relative_path.into();
+                document.name = scene_name_from_path(&relative_path);
+                document.relative_path = relative_path;
                 Ok(())
             }
             None => Err(EditorStateError::NoSceneDocument),
         }
     }
 
+    pub fn close_world_document(&mut self) {
+        self.scene_document = None;
+        self.scene_nodes.clear();
+        self.expanded_nodes.clear();
+        self.expansion.clear();
+        self.prefab_sources.clear();
+        self.saved_scene_nodes.clear();
+        self.selected_node_id.clear();
+        self.selected_node_ids.clear();
+        self.history.clear();
+        self.viewport_status = "No world document loaded.".to_string();
+    }
+
     pub fn set_component_manifest(&mut self, manifest: DescriptorManifest) {
         self.component_manifest = Some(manifest);
+    }
+
+    pub fn set_script_behavior_manifest(
+        &mut self,
+        behaviors: Vec<ScriptBehaviorEntry>,
+        discovery_error: Option<String>,
+    ) {
+        self.script_behaviors = behaviors;
+        self.script_behavior_discovery_error = discovery_error;
     }
 
     pub fn component_manifest(&self) -> Option<&DescriptorManifest> {
@@ -816,6 +891,12 @@ impl EditorState {
         self.scene_document
             .as_ref()
             .map(|document| document.relative_path.as_str())
+    }
+
+    pub fn world_document_name(&self) -> Option<&str> {
+        self.scene_document
+            .as_ref()
+            .map(|document| document.name.as_str())
     }
 
     /// Build a standalone [`NodeFile`] from the subtree rooted at `node_id` (the
@@ -898,6 +979,7 @@ impl EditorState {
         self.history.clear();
         self.clear_stale_asset_selection();
         self.clear_stale_asset_browser_folder();
+        self.clear_stale_inspector_lock();
     }
 
     pub fn set_assets_dirty(&mut self, assets: Vec<AssetEntry>) {
@@ -1031,6 +1113,31 @@ impl EditorState {
         &self.selected_node_ids
     }
 
+    pub fn set_inspector_locked(&mut self, locked: bool) {
+        if !locked {
+            self.inspector_locked_target = None;
+            return;
+        }
+        let target = self.current_selection();
+        if target == SelectionState::empty() {
+            return;
+        }
+        self.inspector_locked_target = Some(target);
+        self.clear_stale_inspector_lock();
+    }
+
+    pub fn inspector_locked(&self) -> bool {
+        self.validated_inspector_lock().is_some()
+    }
+
+    pub fn set_inspector_debug(&mut self, debug: bool) {
+        self.inspector_debug = debug;
+    }
+
+    pub fn inspector_debug(&self) -> bool {
+        self.inspector_debug
+    }
+
     pub fn select_asset(&mut self, id: &str) {
         let Some(asset) = self.assets.iter().find(|asset| asset.id == id) else {
             self.console_entries.push(ConsoleEntry::warn(
@@ -1122,8 +1229,8 @@ impl EditorState {
     ) -> Result<String, EditorStateError> {
         if self.scene_document.is_none() {
             self.console_entries.push(ConsoleEntry::warn(
-                "Open a scene before creating nodes.",
-                "hierarchy",
+                "Open a world before creating nodes.",
+                "world nodes",
             ));
             return Err(EditorStateError::NoSceneDocument);
         }
@@ -1134,7 +1241,7 @@ impl EditorState {
                 if !self.scene_nodes.iter().any(|node| node.id == parent_id) {
                     self.console_entries.push(ConsoleEntry::warn(
                         format!("Parent node '{parent_id}' no longer exists."),
-                        "hierarchy",
+                        "world nodes",
                     ));
                     return Err(EditorStateError::InvalidParentNodeId(parent_id.to_string()));
                 }
@@ -1145,7 +1252,7 @@ impl EditorState {
                 Ok(parent_id) => parent_id,
                 Err(err) => {
                     self.console_entries
-                        .push(ConsoleEntry::warn(err.to_string(), "hierarchy"));
+                        .push(ConsoleEntry::warn(err.to_string(), "world nodes"));
                     return Err(err);
                 }
             },
@@ -1160,7 +1267,7 @@ impl EditorState {
         validate_scene_node_name(&node_id, &node_name)?;
         let (position, rotation, scale) =
             transform.unwrap_or(([0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 1.0], [1.0, 1.0, 1.0]));
-        let node = SceneNode::new(node_id.clone(), node_name.clone(), "Node")
+        let node = SceneNode::new(node_id.clone(), node_name.clone())
             .with_parent_id(parent_id)
             .with_order(order)
             .with_transform(position, rotation, scale);
@@ -1189,7 +1296,7 @@ impl EditorState {
         else {
             self.console_entries.push(ConsoleEntry::warn(
                 "Select a node before duplicating.",
-                "hierarchy",
+                "world nodes",
             ));
             return;
         };
@@ -1249,7 +1356,7 @@ impl EditorState {
         if self.selected_node_id.is_empty() {
             self.console_entries.push(ConsoleEntry::warn(
                 "Select a node before deleting.",
-                "hierarchy",
+                "world nodes",
             ));
             return;
         }
@@ -1262,7 +1369,7 @@ impl EditorState {
         else {
             self.console_entries.push(ConsoleEntry::warn(
                 "Selected node no longer exists.",
-                "hierarchy",
+                "world nodes",
             ));
             return;
         };
@@ -1270,7 +1377,7 @@ impl EditorState {
         if node.parent_id.is_none() && self.root_node_ids().len() == 1 {
             self.console_entries.push(ConsoleEntry::warn(
                 "Root node cannot be deleted.",
-                "hierarchy",
+                "world nodes",
             ));
             return;
         }
@@ -1312,7 +1419,7 @@ impl EditorState {
         if targets.is_empty() {
             self.console_entries.push(ConsoleEntry::warn(
                 "Select a node before deleting.",
-                "hierarchy",
+                "world nodes",
             ));
             return Ok(());
         }
@@ -1336,7 +1443,7 @@ impl EditorState {
         if had_root && !keeps_root {
             self.console_entries.push(ConsoleEntry::warn(
                 "Cannot delete every root node.",
-                "hierarchy",
+                "world nodes",
             ));
             return Ok(());
         }
@@ -1395,14 +1502,14 @@ impl EditorState {
         else {
             self.console_entries.push(ConsoleEntry::warn(
                 format!("Node '{source_id}' no longer exists."),
-                "hierarchy",
+                "world nodes",
             ));
             return Err(EditorStateError::InvalidNodeId(source_id.to_string()));
         };
         let Some(target) = self.scene_nodes.iter().find(|node| node.id == target_id) else {
             self.console_entries.push(ConsoleEntry::warn(
                 format!("Node '{target_id}' no longer exists."),
-                "hierarchy",
+                "world nodes",
             ));
             return Err(EditorStateError::InvalidNodeId(target_id.to_string()));
         };
@@ -1442,7 +1549,7 @@ impl EditorState {
         .min(ordered_ids.len());
         ordered_ids.insert(insert_at, source_id.to_string());
 
-        let source_name = self.scene_nodes[source_index].name_or_fallback();
+        let source_name = self.scene_nodes[source_index].label_for_status();
         let mut after = self.current_scene_state();
         if let Some(node) = after.nodes.iter_mut().find(|node| node.id == source_id) {
             node.parent_id = new_parent.clone();
@@ -1469,24 +1576,32 @@ impl EditorState {
     }
 
     pub fn rename_selected_node(&mut self, name: &str) -> Result<(), EditorStateError> {
-        let name = name.trim();
-        let Some(index) = self
-            .scene_nodes
-            .iter()
-            .position(|node| node.id == self.selected_node_id)
-        else {
+        if self.selected_node_id.is_empty() {
             self.console_entries.push(ConsoleEntry::warn(
                 "Select a node before renaming.",
                 "inspector",
             ));
             return Err(EditorStateError::NoSelectedNode);
+        }
+        let node_id = self.selected_node_id.clone();
+        self.rename_node(&node_id, name)
+    }
+
+    pub fn rename_node(&mut self, node_id: &str, name: &str) -> Result<(), EditorStateError> {
+        let name = name.trim();
+        let Some(index) = self.scene_nodes.iter().position(|node| node.id == node_id) else {
+            self.console_entries.push(ConsoleEntry::warn(
+                format!("Node '{node_id}' no longer exists."),
+                "inspector",
+            ));
+            return Err(EditorStateError::InvalidNodeId(node_id.to_string()));
         };
 
         if self.scene_nodes[index].name == name {
             return Ok(());
         }
 
-        validate_scene_node_name(&self.selected_node_id, name)?;
+        validate_scene_node_name(node_id, name)?;
 
         let old_name = self.scene_nodes[index].name.clone();
         let mut after = self.current_scene_state();
@@ -1510,7 +1625,7 @@ impl EditorState {
         let Some(index) = self.scene_nodes.iter().position(|node| node.id == child_id) else {
             self.console_entries.push(ConsoleEntry::warn(
                 format!("Node '{child_id}' no longer exists."),
-                "hierarchy",
+                "world nodes",
             ));
             return Err(EditorStateError::InvalidNodeId(child_id.to_string()));
         };
@@ -1519,7 +1634,7 @@ impl EditorState {
             if !self.scene_nodes.iter().any(|node| node.id == new_parent_id) {
                 self.console_entries.push(ConsoleEntry::warn(
                     format!("Parent node '{new_parent_id}' no longer exists."),
-                    "hierarchy",
+                    "world nodes",
                 ));
                 return Err(EditorStateError::InvalidParentNodeId(
                     new_parent_id.to_string(),
@@ -1532,7 +1647,7 @@ impl EditorState {
         }
 
         let order = self.next_sibling_order(new_parent_id);
-        let child_name = self.scene_nodes[index].name_or_fallback();
+        let child_name = self.scene_nodes[index].label_for_status();
 
         let mut after = self.current_scene_state();
         after.nodes[index].parent_id = new_parent_id.map(str::to_string);
@@ -1557,12 +1672,12 @@ impl EditorState {
         let Some(index) = self.scene_nodes.iter().position(|node| node.id == node_id) else {
             self.console_entries.push(ConsoleEntry::warn(
                 format!("Node '{node_id}' no longer exists."),
-                "hierarchy",
+                "world nodes",
             ));
             return Err(EditorStateError::InvalidNodeId(node_id.to_string()));
         };
         let parent_id = self.scene_nodes[index].parent_id.clone();
-        let node_name = self.scene_nodes[index].name_or_fallback();
+        let node_name = self.scene_nodes[index].label_for_status();
         let mut sibling_ids = self
             .scene_nodes
             .iter()
@@ -1631,7 +1746,7 @@ impl EditorState {
         }
 
         next_node.refresh_inspector_fields();
-        let label_name = self.scene_nodes[index].name_or_fallback();
+        let label_name = self.scene_nodes[index].label_for_status();
         let mut after = self.current_scene_state();
         after.nodes[index] = next_node;
         after.selection = SelectionState::node(node_id.to_string());
@@ -1658,7 +1773,7 @@ impl EditorState {
         set_editor_metadata_bool(&mut next_node.components, "active", active);
         next_node.refresh_inspector_fields();
 
-        let label_name = self.scene_nodes[index].name_or_fallback();
+        let label_name = self.scene_nodes[index].label_for_status();
         let mut after = self.current_scene_state();
         after.nodes[index] = next_node;
         after.viewport_status = format!("Set {label_name} active state to {active}.");
@@ -1701,7 +1816,7 @@ impl EditorState {
         );
         next_node.refresh_inspector_fields();
 
-        let label_name = self.scene_nodes[index].name_or_fallback();
+        let label_name = self.scene_nodes[index].label_for_status();
         let mut after = self.current_scene_state();
         after.nodes[index] = next_node;
         after.selection = SelectionState::node(node_id.to_string());
@@ -1742,7 +1857,7 @@ impl EditorState {
         next_node.components.remove(&descriptor.name);
         next_node.refresh_inspector_fields();
 
-        let label_name = self.scene_nodes[index].name_or_fallback();
+        let label_name = self.scene_nodes[index].label_for_status();
         let mut after = self.current_scene_state();
         after.nodes[index] = next_node;
         after.selection = SelectionState::node(node_id.to_string());
@@ -1788,7 +1903,7 @@ impl EditorState {
         );
         next_node.refresh_inspector_fields();
 
-        let label_name = self.scene_nodes[index].name_or_fallback();
+        let label_name = self.scene_nodes[index].label_for_status();
         let mut after = self.current_scene_state();
         after.nodes[index] = next_node;
         after.selection = SelectionState::node(node_id.to_string());
@@ -1807,16 +1922,29 @@ impl EditorState {
         field: &str,
         value: &str,
     ) -> Result<(), EditorStateError> {
-        let Some(index) = self
-            .scene_nodes
-            .iter()
-            .position(|node| node.id == self.selected_node_id)
-        else {
+        if self.selected_node_id.is_empty() {
             self.console_entries.push(ConsoleEntry::warn(
                 "Select a node before editing transform.",
                 "inspector",
             ));
             return Err(EditorStateError::NoSelectedNode);
+        };
+        let node_id = self.selected_node_id.clone();
+        self.set_node_transform_field(&node_id, field, value)
+    }
+
+    pub fn set_node_transform_field(
+        &mut self,
+        node_id: &str,
+        field: &str,
+        value: &str,
+    ) -> Result<(), EditorStateError> {
+        let Some(index) = self.scene_nodes.iter().position(|node| node.id == node_id) else {
+            self.console_entries.push(ConsoleEntry::warn(
+                format!("Node '{node_id}' no longer exists."),
+                "inspector",
+            ));
+            return Err(EditorStateError::InvalidNodeId(node_id.to_string()));
         };
 
         let mut next_node = self.scene_nodes[index].clone();
@@ -1851,13 +1979,13 @@ impl EditorState {
         after.nodes[index] = next_node;
         after.viewport_status = format!(
             "Edited {} transform.",
-            self.scene_nodes[index].name_or_fallback()
+            self.scene_nodes[index].label_for_status()
         );
 
         self.execute_command(EditorCommand::Scene {
             label: format!(
                 "Edit {} transform",
-                self.scene_nodes[index].name_or_fallback()
+                self.scene_nodes[index].label_for_status()
             ),
             before: self.current_scene_state(),
             after,
@@ -1867,6 +1995,24 @@ impl EditorState {
 
     pub fn set_selected_node_component_field(
         &mut self,
+        component: &str,
+        field: &str,
+        value: &str,
+    ) -> Result<(), EditorStateError> {
+        if self.selected_node_id.is_empty() {
+            self.console_entries.push(ConsoleEntry::warn(
+                "Select a node before editing components.",
+                "inspector",
+            ));
+            return Err(EditorStateError::NoSelectedNode);
+        }
+        let node_id = self.selected_node_id.clone();
+        self.set_node_component_field(&node_id, component, field, value)
+    }
+
+    pub fn set_node_component_field(
+        &mut self,
+        node_id: &str,
         component: &str,
         field: &str,
         value: &str,
@@ -1889,7 +2035,7 @@ impl EditorState {
 
         // Editing a field on an expanded prefab-instance member records a
         // delta on the owning instance root rather than mutating the node.
-        if let Some(meta) = self.expansion.get(&self.selected_node_id).cloned() {
+        if let Some(meta) = self.expansion.get(node_id).cloned() {
             if nested {
                 return Err(invalid_component_input(
                     component,
@@ -1901,16 +2047,12 @@ impl EditorState {
             return self.set_instance_override_field(&meta, component, field, value);
         }
 
-        let Some(index) = self
-            .scene_nodes
-            .iter()
-            .position(|node| node.id == self.selected_node_id)
-        else {
+        let Some(index) = self.scene_nodes.iter().position(|node| node.id == node_id) else {
             self.console_entries.push(ConsoleEntry::warn(
-                "Select a node before editing components.",
+                format!("Node '{node_id}' no longer exists."),
                 "inspector",
             ));
-            return Err(EditorStateError::NoSelectedNode);
+            return Err(EditorStateError::InvalidNodeId(node_id.to_string()));
         };
 
         // Resolve the leaf value's type: the root field's type for a flat edit,
@@ -1952,7 +2094,7 @@ impl EditorState {
         }
         next_node.refresh_inspector_fields();
 
-        let label_name = self.scene_nodes[index].name_or_fallback();
+        let label_name = self.scene_nodes[index].label_for_status();
         let mut after = self.current_scene_state();
         after.nodes[index] = next_node;
         after.viewport_status = format!("Edited {label_name} {component}.");
@@ -2066,7 +2208,7 @@ impl EditorState {
         }
         next_node.refresh_inspector_fields();
 
-        let label_name = self.scene_nodes[index].name_or_fallback();
+        let label_name = self.scene_nodes[index].label_for_status();
         let mut after = self.current_scene_state();
         after.nodes[index] = next_node;
         after.viewport_status = format!("Edited {label_name} {component}.");
@@ -2173,7 +2315,7 @@ impl EditorState {
         let mut next_root = self.scene_nodes[index].clone();
         next_root.overrides = None;
         next_root.refresh_inspector_fields();
-        let label_name = self.scene_nodes[index].name_or_fallback();
+        let label_name = self.scene_nodes[index].label_for_status();
         let mut after = self.current_scene_state();
         after.nodes[index] = next_root;
         after.viewport_status = format!("Reverted all overrides on {label_name}.");
@@ -2199,7 +2341,10 @@ impl EditorState {
         let Some(index) = self.scene_nodes.iter().position(|node| node.id == root_id) else {
             return Err(EditorStateError::NoSelectedNode);
         };
-        let mut overrides = self.scene_nodes[index].overrides.clone().unwrap_or_default();
+        let mut overrides = self.scene_nodes[index]
+            .overrides
+            .clone()
+            .unwrap_or_default();
         match value {
             Some(value) => set_override_field(&mut overrides, node_key, component, field, value),
             None => remove_override_field(&mut overrides, node_key, component, field),
@@ -2216,7 +2361,7 @@ impl EditorState {
         let mut next_root = self.scene_nodes[index].clone();
         next_root.overrides = next_overrides;
         next_root.refresh_inspector_fields();
-        let label_name = self.scene_nodes[index].name_or_fallback();
+        let label_name = self.scene_nodes[index].label_for_status();
         let mut after = self.current_scene_state();
         after.nodes[index] = next_root;
         after.viewport_status = format!("{verb} {label_name} {component}.{field}.");
@@ -2228,12 +2373,12 @@ impl EditorState {
         Ok(())
     }
 
-    /// Insert a new prefab instance node referencing `prefab_path`, optionally
+    /// Insert a new node-asset instance referencing `node_asset_path`, optionally
     /// parented to `parent_id`, select it, and record an undoable command.
     /// Returns the new node id.
-    pub fn instantiate_prefab(
+    pub fn instantiate_node_asset(
         &mut self,
-        prefab_path: &str,
+        node_asset_path: &str,
         parent_id: Option<String>,
     ) -> Result<String, EditorStateError> {
         if self.scene_document.is_none() {
@@ -2248,18 +2393,18 @@ impl EditorState {
             }
         }
         let new_id = Uuid::new_v4().to_string();
-        let name = prefab_instance_name(prefab_path);
-        let mut node = SceneNode::new(&new_id, name, "Node");
+        let name = node_asset_instance_name(node_asset_path);
+        let mut node = SceneNode::new(&new_id, name);
         node.parent_id = parent_id;
-        node.instance = Some(prefab_path.to_string());
+        node.instance = Some(node_asset_path.to_string());
         node.refresh_inspector_fields();
 
         let mut after = self.current_scene_state();
         after.nodes.push(node);
         after.selection = SelectionState::node(new_id.clone());
-        after.viewport_status = format!("Instantiated prefab {prefab_path}.");
+        after.viewport_status = format!("Instantiated node asset {node_asset_path}.");
         self.execute_command(EditorCommand::Scene {
-            label: format!("Instantiate prefab {prefab_path}"),
+            label: format!("Instantiate node asset {node_asset_path}"),
             before: self.current_scene_state(),
             after,
         });
@@ -2286,16 +2431,30 @@ impl EditorState {
         field: &str,
         value: &str,
     ) -> Result<(), EditorStateError> {
-        let Some(index) = self
-            .scene_nodes
-            .iter()
-            .position(|node| node.id == self.selected_node_id)
-        else {
+        if self.selected_node_id.is_empty() {
             self.console_entries.push(ConsoleEntry::warn(
                 "Select a node before editing scripts.",
                 "inspector",
             ));
             return Err(EditorStateError::NoSelectedNode);
+        }
+        let node_id = self.selected_node_id.clone();
+        self.set_node_script_field(&node_id, script, field, value)
+    }
+
+    pub fn set_node_script_field(
+        &mut self,
+        node_id: &str,
+        script: &str,
+        field: &str,
+        value: &str,
+    ) -> Result<(), EditorStateError> {
+        let Some(index) = self.scene_nodes.iter().position(|node| node.id == node_id) else {
+            self.console_entries.push(ConsoleEntry::warn(
+                format!("Node '{node_id}' no longer exists."),
+                "inspector",
+            ));
+            return Err(EditorStateError::InvalidNodeId(node_id.to_string()));
         };
 
         let existing = {
@@ -2330,7 +2489,7 @@ impl EditorState {
         }
         next_node.refresh_inspector_fields();
 
-        let label_name = self.scene_nodes[index].name_or_fallback();
+        let label_name = self.scene_nodes[index].label_for_status();
         let mut after = self.current_scene_state();
         after.nodes[index] = next_node;
         after.viewport_status = format!("Edited {label_name} {script}.");
@@ -2358,19 +2517,17 @@ impl EditorState {
         self.attach_script_to_node(&node_id, script_name)
     }
 
-    /// Attach a C# script (by class name or short name) to a specific node,
-    /// mirroring [`Self::attach_component_to_node`]. The script is resolved
-    /// against the project's `.cs` script assets and serialized into the
-    /// node's `scripts` table, which the runtime instantiates on play.
+    /// Attach a compiled C# script (by full or short type name) to a specific
+    /// node, mirroring [`Self::attach_component_to_node`]. The script is
+    /// resolved against the generated script manifest, not source
+    /// filenames, and serialized into the node's `scripts` table.
     pub fn attach_script_to_node(
         &mut self,
         node_id: &str,
         script_name: &str,
     ) -> Result<(), EditorStateError> {
         let script_name = normalize_script_name(script_name)?;
-        let Some(script_name) = self.resolve_script_asset_name(&script_name) else {
-            return Err(EditorStateError::MissingScriptAsset(script_name));
-        };
+        let script_name = self.resolve_script_behavior_name(&script_name)?;
         let Some(index) = self.scene_nodes.iter().position(|node| node.id == node_id) else {
             self.console_entries.push(ConsoleEntry::warn(
                 format!("Node '{node_id}' no longer exists."),
@@ -2393,7 +2550,7 @@ impl EditorState {
             .insert(script_name.clone(), toml::Value::Table(toml::Table::new()));
         next_node.refresh_inspector_fields();
 
-        let label_name = self.scene_nodes[index].name_or_fallback();
+        let label_name = self.scene_nodes[index].label_for_status();
         let mut after = self.current_scene_state();
         after.nodes[index] = next_node;
         after.selection = SelectionState::node(node_id.to_string());
@@ -2423,26 +2580,17 @@ impl EditorState {
             return Err(EditorStateError::InvalidNodeId(node_id.to_string()));
         };
 
-        let attached_key = if self.scene_nodes[index].scripts.contains_key(&script_name) {
-            script_name.clone()
-        } else {
-            let short = script_name
-                .rsplit('.')
-                .next()
-                .unwrap_or(script_name.as_str())
-                .to_string();
-            if self.scene_nodes[index].scripts.contains_key(&short) {
-                short
-            } else {
-                return Err(EditorStateError::UnknownScript { script: script_name });
-            }
+        let Some(attached_key) = attached_script_key(&self.scene_nodes[index], &script_name) else {
+            return Err(EditorStateError::UnknownScript {
+                script: script_name,
+            });
         };
 
         let mut next_node = self.scene_nodes[index].clone();
         next_node.scripts.remove(&attached_key);
         next_node.refresh_inspector_fields();
 
-        let label_name = self.scene_nodes[index].name_or_fallback();
+        let label_name = self.scene_nodes[index].label_for_status();
         let mut after = self.current_scene_state();
         after.nodes[index] = next_node;
         after.selection = SelectionState::node(node_id.to_string());
@@ -2456,8 +2604,76 @@ impl EditorState {
         Ok(())
     }
 
-    /// List `.cs` script assets that can still be attached to the given node
-    /// (i.e. not already present in the node's `scripts` table), sorted.
+    pub fn set_script_enabled_on_node(
+        &mut self,
+        node_id: &str,
+        script_name: &str,
+        enabled: bool,
+    ) -> Result<(), EditorStateError> {
+        let script_name = normalize_script_name(script_name)?;
+        let Some(index) = self.scene_nodes.iter().position(|node| node.id == node_id) else {
+            self.console_entries.push(ConsoleEntry::warn(
+                format!("Node '{node_id}' no longer exists."),
+                "inspector",
+            ));
+            return Err(EditorStateError::InvalidNodeId(node_id.to_string()));
+        };
+        let Some(attached_key) = attached_script_key(&self.scene_nodes[index], &script_name) else {
+            return Err(EditorStateError::UnknownScript {
+                script: script_name,
+            });
+        };
+
+        let Some(current_table) = self.scene_nodes[index]
+            .scripts
+            .get(&attached_key)
+            .and_then(toml::Value::as_table)
+        else {
+            return Err(EditorStateError::InvalidScriptTable {
+                script: attached_key,
+            });
+        };
+        if script_table_enabled(current_table) == enabled {
+            return Ok(());
+        }
+
+        let mut next_node = self.scene_nodes[index].clone();
+        let Some(next_table) = next_node
+            .scripts
+            .get_mut(&attached_key)
+            .and_then(toml::Value::as_table_mut)
+        else {
+            return Err(EditorStateError::InvalidScriptTable {
+                script: attached_key,
+            });
+        };
+        set_script_table_enabled(next_table, enabled);
+        next_node.refresh_inspector_fields();
+
+        let label_name = self.scene_nodes[index].label_for_status();
+        let mut after = self.current_scene_state();
+        after.nodes[index] = next_node;
+        after.selection = SelectionState::node(node_id.to_string());
+        after.viewport_status = if enabled {
+            format!("Enabled script {attached_key} on {label_name}.")
+        } else {
+            format!("Disabled script {attached_key} on {label_name}.")
+        };
+
+        self.execute_command(EditorCommand::Scene {
+            label: if enabled {
+                format!("Enable script {attached_key} on {label_name}")
+            } else {
+                format!("Disable script {attached_key} on {label_name}")
+            },
+            before: self.current_scene_state(),
+            after,
+        });
+        Ok(())
+    }
+
+    /// List compiled script types that can still be attached to the given
+    /// node (i.e. not already present in the node's `scripts` table), sorted.
     pub fn attachable_scripts(&self, node_id: &str) -> Vec<String> {
         let attached: HashSet<&str> = self
             .scene_nodes
@@ -2466,40 +2682,53 @@ impl EditorState {
             .map(|node| node.scripts.keys().map(String::as_str).collect())
             .unwrap_or_default();
         let mut names: Vec<String> = self
-            .assets
+            .script_behaviors
             .iter()
-            .filter(|asset| asset.path.ends_with(".cs"))
-            .filter_map(|asset| {
-                asset
-                    .path
-                    .rsplit('/')
-                    .next()
-                    .and_then(|name| name.strip_suffix(".cs"))
-                    .map(str::to_string)
+            .filter(|behavior| {
+                !attached.contains(behavior.simple_name.as_str())
+                    && !attached.contains(behavior.full_name.as_str())
             })
-            .filter(|stem| !attached.contains(stem.as_str()))
+            .map(|behavior| behavior.full_name.clone())
             .collect();
         names.sort();
         names.dedup();
         names
     }
 
-    fn resolve_script_asset_name(&self, script_name: &str) -> Option<String> {
+    fn resolve_script_behavior_name(&self, script_name: &str) -> Result<String, EditorStateError> {
+        if let Some(reason) = &self.script_behavior_discovery_error {
+            return Err(EditorStateError::ScriptBehaviorDiscoveryUnavailable(
+                reason.clone(),
+            ));
+        }
         let short_name = script_name.rsplit('.').next().unwrap_or(script_name);
-        self.assets.iter().find_map(|asset| {
-            if !asset.path.ends_with(".cs") {
-                return None;
-            }
-            let Some(stem) = asset
-                .path
-                .rsplit('/')
-                .next()
-                .and_then(|name| name.strip_suffix(".cs"))
-            else {
-                return None;
-            };
-            (stem == script_name || stem == short_name).then(|| stem.to_string())
-        })
+        if let Some(behavior) = self
+            .script_behaviors
+            .iter()
+            .find(|behavior| behavior.full_name == script_name)
+        {
+            return Ok(behavior.simple_name.clone());
+        }
+
+        let matches = self
+            .script_behaviors
+            .iter()
+            .filter(|behavior| behavior.simple_name == short_name)
+            .collect::<Vec<_>>();
+        match matches.as_slice() {
+            [behavior] => Ok(behavior.simple_name.clone()),
+            [] => Err(EditorStateError::MissingScriptBehavior(
+                script_name.to_string(),
+            )),
+            many => Err(EditorStateError::AmbiguousScriptBehavior {
+                short_name: short_name.to_string(),
+                matches: many
+                    .iter()
+                    .map(|behavior| behavior.full_name.as_str())
+                    .collect::<Vec<_>>()
+                    .join(", "),
+            }),
+        }
     }
 
     pub fn flush_selected_node_inspector(
@@ -2540,7 +2769,7 @@ impl EditorState {
 
         next_node.refresh_inspector_fields();
         let mut after = self.current_scene_state();
-        let label_name = self.scene_nodes[index].name_or_fallback();
+        let label_name = self.scene_nodes[index].label_for_status();
         after.nodes[index] = next_node;
         after.viewport_status = format!("Edited {label_name} inspector.");
 
@@ -2555,8 +2784,8 @@ impl EditorState {
     pub fn mark_scene_saved(&mut self) {
         self.saved_scene_nodes = self.scene_nodes.clone();
         self.console_entries
-            .push(ConsoleEntry::info("Scene saved.", "project"));
-        self.viewport_status = "Scene saved.".to_string();
+            .push(ConsoleEntry::info("World saved.", "project"));
+        self.viewport_status = "World saved.".to_string();
     }
 
     pub fn report_error(&mut self, message: impl Into<String>, source: impl Into<String>) {
@@ -2614,12 +2843,41 @@ impl EditorState {
             project_settings: self.project_settings_dirty,
             scripts: self.scripts_dirty,
         };
+        let inspector_target = self.inspector_target();
+        let inspector_target_id = if !inspector_target.node_id.is_empty() {
+            inspector_target.node_id.clone()
+        } else {
+            inspector_target.asset_id.clone()
+        };
+        let inspector_target_type = if !inspector_target.node_id.is_empty() {
+            "node"
+        } else if !inspector_target.asset_id.is_empty() {
+            "asset"
+        } else {
+            "none"
+        };
+        let inspector_selection_count = if inspector_target_type == "node" {
+            if self.inspector_locked() {
+                1
+            } else {
+                self.selected_node_ids.len()
+            }
+        } else {
+            0
+        };
         EditorPanelSnapshot {
             project_name: self.project_name.clone(),
             project_path: self.project_path.clone(),
             scene_nodes: self.expanded_nodes.clone(),
-            inspector_fields: self.current_inspector_fields(),
+            inspector_fields: self.inspector_fields_for_target(&inspector_target),
             assets: self.assets.clone(),
+            component_descriptors: self
+                .component_manifest
+                .as_ref()
+                .map(|manifest| manifest.components.clone())
+                .unwrap_or_default(),
+            script_behaviors: self.script_behaviors.clone(),
+            script_behavior_discovery_error: self.script_behavior_discovery_error.clone(),
             console_entries: self.console_entries.clone(),
             selected_node_id: self.selected_node_id.clone(),
             selected_node_ids: self.selected_node_ids.clone(),
@@ -2648,27 +2906,32 @@ impl EditorState {
                 .map(|node| format_vec3_lossless(node.scale))
                 .unwrap_or_default(),
             selected_asset_id: self.selected_asset_id.clone(),
+            inspector_target_id,
+            inspector_target_type: inspector_target_type.to_string(),
+            inspector_selection_count,
+            inspector_locked: self.inspector_locked(),
+            inspector_debug: self.inspector_debug,
             asset_browser_folder: self.asset_browser_folder.clone(),
             active_tool: self.active_tool.clone(),
             viewport_status: self.viewport_status.clone(),
-            is_scene_dirty: dirty_state.scene,
+            is_world_dirty: dirty_state.scene,
             is_asset_registry_dirty: dirty_state.asset_registry,
             is_project_settings_dirty: dirty_state.project_settings,
             are_scripts_dirty: dirty_state.scripts,
             is_project_dirty: dirty_state.any(),
             dirty_state,
-            can_save_scene: self.scene_document.is_some(),
+            can_save_world: self.scene_document.is_some(),
             can_undo: self.history.can_undo(),
             instance_baselines: self
                 .expansion
                 .iter()
                 .map(|(id, meta)| (id.clone(), meta.prefab_baseline_components.clone()))
                 .collect(),
-            inspector_sections: self.current_inspector_sections(),
-            selected_is_prefab_instance: self.expansion.contains_key(&self.selected_node_id),
+            inspector_sections: self.inspector_sections_for_target(&inspector_target),
+            selected_is_prefab_instance: self.expansion.contains_key(&inspector_target.node_id),
             selected_prefab_path: self
                 .expansion
-                .get(&self.selected_node_id)
+                .get(&inspector_target.node_id)
                 .map(|meta| meta.prefab_path.clone()),
             can_redo: self.history.can_redo(),
             undo_label: self.history.undo_label().unwrap_or_default().to_string(),
@@ -2683,38 +2946,55 @@ impl EditorState {
         fields
     }
 
-    fn current_inspector_fields(&self) -> Vec<InspectorField> {
+    fn inspector_fields_for_target(&self, target: &SelectionState) -> Vec<InspectorField> {
         if let Some(node) = self
             .expanded_nodes
             .iter()
-            .find(|node| node.id == self.selected_node_id)
+            .find(|node| node.id == target.node_id)
         {
             return self.node_inspector_fields(node);
         }
 
-        if let Some(asset) = self
-            .assets
-            .iter()
-            .find(|asset| asset.id == self.selected_asset_id)
-        {
+        if let Some(asset) = self.assets.iter().find(|asset| asset.id == target.asset_id) {
             return asset.inspector_fields.clone();
         }
 
         Vec::new()
     }
 
-    /// The selected node's inspector rows grouped into collapsible sections
-    /// (one per component / the Transform block / each attached script). Empty
-    /// when an asset (not a node) is selected.
+    /// The Inspector target's rows grouped into collapsible sections. World
+    /// nodes include Node/Transform/component/script sections; assets use their
+    /// registry/import metadata sections.
     fn current_inspector_sections(&self) -> Vec<InspectorSection> {
-        let Some(node) = self
+        self.inspector_sections_for_target(&self.inspector_target())
+    }
+
+    fn inspector_sections_for_target(&self, target: &SelectionState) -> Vec<InspectorSection> {
+        if let Some(node) = self
             .expanded_nodes
             .iter()
-            .find(|node| node.id == self.selected_node_id)
-        else {
-            return Vec::new();
-        };
-        group_fields_into_sections(self.node_inspector_fields(node), &self.collapsed_sections)
+            .find(|node| node.id == target.node_id)
+        {
+            let mut sections = group_fields_into_sections(
+                self.node_inspector_fields(node),
+                &self.collapsed_sections,
+            );
+            for section in &mut sections {
+                if section.kind == SectionKind::Script {
+                    section.enabled = node.script_enabled(&section.component);
+                }
+            }
+            return sections;
+        }
+
+        if let Some(asset) = self.assets.iter().find(|asset| asset.id == target.asset_id) {
+            return group_fields_into_sections(
+                asset.inspector_fields.clone(),
+                &self.collapsed_sections,
+            );
+        }
+
+        Vec::new()
     }
 
     /// Toggle a section's collapsed state (pure UI state, not undoable).
@@ -2848,24 +3128,26 @@ impl EditorState {
                 continue;
             };
 
-            if table.is_empty() {
-                fields.push(InspectorField {
-                    group: script_name.clone(),
-                    name: "Script".to_string(),
-                    value: "Attached".to_string(),
-                    editable: false,
-                    field_key: String::new(),
-                    component: script_name.clone(),
-                    editor_kind: "none".to_string(),
-                    enum_variants: Vec::new(),
-                    is_script: true,
-                    is_overridden: false,
-                    revert_value: None,
-                });
-                continue;
-            }
+            let visible_fields = table
+                .iter()
+                .filter(|(field_name, _)| field_name.as_str() != SCRIPT_METADATA_TABLE)
+                .collect::<Vec<_>>();
 
-            for (field_name, field_value) in table {
+            fields.push(InspectorField {
+                group: script_name.clone(),
+                name: "Script".to_string(),
+                value: script_name.clone(),
+                editable: false,
+                field_key: String::new(),
+                component: script_name.clone(),
+                editor_kind: "none".to_string(),
+                enum_variants: Vec::new(),
+                is_script: true,
+                is_overridden: false,
+                revert_value: None,
+            });
+
+            for (field_name, field_value) in visible_fields {
                 let (editor_kind, editable) = editor_kind_for_script_value(field_value);
                 fields.push(InspectorField {
                     group: script_name.clone(),
@@ -2903,6 +3185,41 @@ impl EditorState {
         }
 
         SelectionState::empty()
+    }
+
+    fn inspector_target(&self) -> SelectionState {
+        self.validated_inspector_lock()
+            .unwrap_or_else(|| self.current_selection())
+    }
+
+    fn validated_inspector_lock(&self) -> Option<SelectionState> {
+        self.inspector_locked_target
+            .as_ref()
+            .filter(|target| self.target_exists(target))
+            .cloned()
+    }
+
+    fn clear_stale_inspector_lock(&mut self) {
+        if self
+            .inspector_locked_target
+            .as_ref()
+            .is_some_and(|target| !self.target_exists(target))
+        {
+            self.inspector_locked_target = None;
+        }
+    }
+
+    fn target_exists(&self, target: &SelectionState) -> bool {
+        if !target.node_id.is_empty() {
+            return self
+                .expanded_nodes
+                .iter()
+                .any(|node| node.id == target.node_id);
+        }
+        if !target.asset_id.is_empty() {
+            return self.assets.iter().any(|asset| asset.id == target.asset_id);
+        }
+        false
     }
 
     fn apply_selection_state(&mut self, selection: &SelectionState, viewport_status: &str) {
@@ -2971,6 +3288,7 @@ impl EditorState {
         self.scene_nodes = scene_state.nodes.clone();
         self.rebuild_expanded();
         self.apply_selection_state(&scene_state.selection, &scene_state.viewport_status);
+        self.clear_stale_inspector_lock();
     }
 
     /// Rebuild [`Self::expanded_nodes`] and [`Self::expansion`] from the authored
@@ -2999,6 +3317,7 @@ impl EditorState {
         // the non-undoable `set_assets` load path.
         self.clear_stale_asset_browser_folder();
         self.apply_selection_state(&asset_state.selection, &asset_state.viewport_status);
+        self.clear_stale_inspector_lock();
     }
 
     fn validate_scene_graph(&self) -> Result<(), EditorStateError> {
@@ -3019,11 +3338,7 @@ impl EditorState {
             return Ok(Some(self.selected_node_id.clone()));
         }
 
-        let roots = self.root_node_ids();
-        match roots.as_slice() {
-            [root_id] => Ok(Some(root_id.clone())),
-            _ => Err(EditorStateError::InvalidRootCount(roots.len())),
-        }
+        Ok(None)
     }
 
     fn root_node_ids(&self) -> Vec<String> {
@@ -3341,7 +3656,15 @@ fn section_descriptor(field: &InspectorField) -> (String, String, String, Sectio
             true,
         )
     } else if field.component.is_empty() {
-        if field.group == "Transform" {
+        if field.group == "Node" {
+            (
+                "Node".to_string(),
+                "Node".to_string(),
+                String::new(),
+                SectionKind::Intrinsic,
+                false,
+            )
+        } else if field.group == "Transform" {
             (
                 "Transform".to_string(),
                 "Transform".to_string(),
@@ -3351,8 +3674,8 @@ fn section_descriptor(field: &InspectorField) -> (String, String, String, Sectio
             )
         } else {
             (
-                "Node".to_string(),
-                "Node".to_string(),
+                field.group.clone(),
+                field.group.clone(),
                 String::new(),
                 SectionKind::Intrinsic,
                 false,
@@ -3392,21 +3715,22 @@ fn group_fields_into_sections(
                 fields: vec![field],
                 is_modified: overridden,
                 is_removable,
+                enabled: true,
             }),
         }
     }
     sections
 }
 
-/// Derive a display name for a new prefab instance from its source path
-/// (file stem), falling back to "Prefab".
-fn prefab_instance_name(prefab_path: &str) -> String {
-    let trimmed = strip_instance_scheme(prefab_path);
+/// Derive a display name for a new node-asset instance from its source path
+/// (file stem), falling back to "NodeAsset".
+fn node_asset_instance_name(node_asset_path: &str) -> String {
+    let trimmed = strip_instance_scheme(node_asset_path);
     Path::new(&trimmed)
         .file_stem()
         .and_then(|stem| stem.to_str())
         .filter(|stem| !stem.is_empty())
-        .unwrap_or("Prefab")
+        .unwrap_or("NodeAsset")
         .to_string()
 }
 
@@ -3448,7 +3772,12 @@ fn set_override_field(
     component_table.insert(field.to_string(), value);
 }
 
-fn remove_override_field(overrides: &mut toml::Table, node_key: &str, component: &str, field: &str) {
+fn remove_override_field(
+    overrides: &mut toml::Table,
+    node_key: &str,
+    component: &str,
+    field: &str,
+) {
     let components = if node_key == "self" {
         overrides
             .get_mut("components")
@@ -3463,7 +3792,9 @@ fn remove_override_field(overrides: &mut toml::Table, node_key: &str, component:
             .and_then(toml::Value::as_table_mut)
     };
     if let Some(components) = components {
-        if let Some(component_table) = components.get_mut(component).and_then(toml::Value::as_table_mut)
+        if let Some(component_table) = components
+            .get_mut(component)
+            .and_then(toml::Value::as_table_mut)
         {
             component_table.remove(field);
             if component_table.is_empty() {
@@ -3524,16 +3855,6 @@ fn editor_metadata_bool(components: &toml::Table, field: &str) -> Option<bool> {
         .and_then(toml::Value::as_table)
         .and_then(|table| table.get(field))
         .and_then(toml::Value::as_bool)
-}
-
-fn editor_metadata_string(components: &toml::Table, field: &str) -> Option<String> {
-    components
-        .get(EDITOR_METADATA_COMPONENT)
-        .and_then(toml::Value::as_table)
-        .and_then(|table| table.get(field))
-        .and_then(toml::Value::as_str)
-        .map(str::to_string)
-        .filter(|value| !value.is_empty())
 }
 
 fn set_editor_metadata_bool(components: &mut toml::Table, field: &str, value: bool) {
@@ -3786,7 +4107,11 @@ fn set_field_path_value(
     set_value_path(entry, &segs[1..], leaf)
 }
 
-fn set_value_path(value: &mut toml::Value, segs: &[FieldPathSeg], leaf: toml::Value) -> Result<(), String> {
+fn set_value_path(
+    value: &mut toml::Value,
+    segs: &[FieldPathSeg],
+    leaf: toml::Value,
+) -> Result<(), String> {
     match segs.split_first() {
         None => {
             *value = leaf;
@@ -4225,7 +4550,8 @@ impl PrefabResolver for EditorResolver<'_> {
         let path = Path::new(self.project_path).join(relative);
         let content = std::fs::read_to_string(&path).map_err(NodeError::Io)?;
         let node_file: NodeFile = toml::from_str(&content)?;
-        self.cache.insert(source_path.to_string(), node_file.clone());
+        self.cache
+            .insert(source_path.to_string(), node_file.clone());
         Ok(node_file)
     }
 }
@@ -4320,14 +4646,20 @@ fn build_expansion(
 }
 
 fn raw_component_rows(component_name: &str, value: &toml::Value) -> Vec<InspectorField> {
+    fn raw_component_field(component_name: &str, name: &str, value: String) -> InspectorField {
+        let mut field = InspectorField::new(component_name, name, value);
+        field.component = component_name.to_string();
+        field
+    }
+
     match value.as_table() {
         Some(table) if !table.is_empty() => table
             .iter()
             .map(|(key, entry)| {
-                InspectorField::new(component_name, key.as_str(), scalar_toml_string(entry))
+                raw_component_field(component_name, key.as_str(), scalar_toml_string(entry))
             })
             .collect(),
-        _ => vec![InspectorField::new(
+        _ => vec![raw_component_field(
             component_name,
             component_name,
             scalar_toml_string(value),
@@ -4340,13 +4672,16 @@ fn raw_component_rows(component_name: &str, value: &toml::Value) -> Vec<Inspecto
 /// so the type is the only signal we have. Scalars (bool/number/string) and
 /// homogeneous numeric arrays are editable inline; empty, string, mixed, or
 /// nested values render as read-only "none" rows. Script rows never use the
-/// "enum"/"color"/"asset"/"entity" widgets, so the returned kind is only ever
-/// "bool", "text", or "none".
+/// "enum"/"color"/"asset"/"node" widgets, so the returned kind is limited to
+/// scalar text/bool/vector rows or read-only "none".
 fn editor_kind_for_script_value(value: &toml::Value) -> (&'static str, bool) {
     match value {
         toml::Value::Boolean(_) => ("bool", true),
         toml::Value::Integer(_) | toml::Value::Float(_) => ("text", true),
         toml::Value::String(_) => ("text", true),
+        toml::Value::Array(items) if is_numeric_array(items) && items.len() == 2 => ("vec2", true),
+        toml::Value::Array(items) if is_numeric_array(items) && items.len() == 3 => ("vec3", true),
+        toml::Value::Array(items) if is_numeric_array(items) && items.len() == 4 => ("vec4", true),
         toml::Value::Array(items) if is_numeric_array(items) => ("text", true),
         toml::Value::Array(_) | toml::Value::Table(_) | toml::Value::Datetime(_) => ("none", false),
     }
@@ -4393,6 +4728,14 @@ fn normalize_script_name(value: &str) -> Result<String, EditorStateError> {
     Ok(value.to_string())
 }
 
+fn attached_script_key(node: &SceneNode, script_name: &str) -> Option<String> {
+    if node.scripts.contains_key(script_name) {
+        return Some(script_name.to_string());
+    }
+    let short = script_name.rsplit('.').next().unwrap_or(script_name);
+    node.scripts.contains_key(short).then(|| short.to_string())
+}
+
 fn is_csharp_identifier(value: &str) -> bool {
     let mut chars = value.chars();
     let Some(first) = chars.next() else {
@@ -4414,7 +4757,7 @@ fn validate_scene_node_graph(nodes: &[SceneNode]) -> Result<(), EditorStateError
     }
 
     let root_count = nodes.iter().filter(|node| node.parent_id.is_none()).count();
-    if root_count != 1 {
+    if root_count == 0 {
         return Err(EditorStateError::InvalidRootCount(root_count));
     }
 
@@ -4582,7 +4925,7 @@ mod tests {
     }
 
     fn audio_listener_node(id: &str) -> SceneNode {
-        let mut node = SceneNode::new(id, "Audio Core", "Node");
+        let mut node = SceneNode::new(id, "Audio Core");
         let mut listener = toml::Table::new();
         listener.insert("volume".to_string(), toml::Value::Float(1.0));
         node.components
@@ -4617,7 +4960,18 @@ mod tests {
             .push(FieldDescriptor::new("gain", "Gain", FieldType::F32));
         descriptor
             .fields
+            .push(FieldDescriptor::new("uv", "UV", FieldType::Vec2));
+        descriptor
+            .fields
             .push(FieldDescriptor::new("offset", "Offset", FieldType::Vec3));
+        descriptor
+            .fields
+            .push(FieldDescriptor::new("bounds", "Bounds", FieldType::Vec4));
+        descriptor.fields.push(FieldDescriptor::new(
+            "orientation",
+            "Orientation",
+            FieldType::Quat,
+        ));
         descriptor.fields.push(FieldDescriptor::new(
             "samples",
             "Samples",
@@ -4644,7 +4998,7 @@ mod tests {
     }
 
     fn typed_component_node(id: &str) -> SceneNode {
-        let mut node = SceneNode::new(id, "Typed", "Node");
+        let mut node = SceneNode::new(id, "Typed");
         let mut table = toml::Table::new();
         table.insert("enabled".to_string(), toml::Value::Boolean(true));
         table.insert(
@@ -4653,11 +5007,33 @@ mod tests {
         );
         table.insert("gain".to_string(), toml::Value::Float(0.5));
         table.insert(
+            "uv".to_string(),
+            toml::Value::Array(vec![toml::Value::Float(0.25), toml::Value::Float(0.75)]),
+        );
+        table.insert(
             "offset".to_string(),
             toml::Value::Array(vec![
                 toml::Value::Float(1.0),
                 toml::Value::Float(2.0),
                 toml::Value::Float(3.0),
+            ]),
+        );
+        table.insert(
+            "bounds".to_string(),
+            toml::Value::Array(vec![
+                toml::Value::Float(1.0),
+                toml::Value::Float(2.0),
+                toml::Value::Float(3.0),
+                toml::Value::Float(4.0),
+            ]),
+        );
+        table.insert(
+            "orientation".to_string(),
+            toml::Value::Array(vec![
+                toml::Value::Float(0.0),
+                toml::Value::Float(0.0),
+                toml::Value::Float(0.0),
+                toml::Value::Float(1.0),
             ]),
         );
         table.insert(
@@ -4711,7 +5087,7 @@ mod tests {
     }
 
     fn instance_scene_node(id: &str, prefab_path: &str, gain_override: Option<f64>) -> SceneNode {
-        let mut node = SceneNode::new(id, "EnemyInstance", "Node");
+        let mut node = SceneNode::new(id, "EnemyInstance");
         node.instance = Some(prefab_path.to_string());
         if let Some(gain) = gain_override {
             let mut field = toml::Table::new();
@@ -4793,7 +5169,10 @@ mod tests {
             .iter()
             .find(|field| field.field_key == "gain")
             .expect("gain row present");
-        assert!(gain_row.is_overridden, "gain differs from the prefab baseline");
+        assert!(
+            gain_row.is_overridden,
+            "gain differs from the prefab baseline"
+        );
         assert!(gain_row.revert_value.is_some());
         assert_ne!(
             gain_row.revert_value.as_deref(),
@@ -4823,7 +5202,7 @@ mod tests {
             .insert(path.to_string(), typed_prefab_file(100.0));
         attach_scene_document(&mut state);
 
-        let id = state.instantiate_prefab(path, None).unwrap();
+        let id = state.instantiate_node_asset(path, None).unwrap();
         // instantiate selects the new instance; it shows the prefab baseline.
         let baseline_snapshot = state.snapshot();
         let gain = baseline_snapshot
@@ -4885,7 +5264,7 @@ mod tests {
             .prefab_sources
             .insert(path.to_string(), typed_prefab_file(100.0));
         attach_scene_document(&mut state);
-        let id = state.instantiate_prefab(path, None).unwrap();
+        let id = state.instantiate_node_asset(path, None).unwrap();
 
         state
             .set_selected_node_component_field("TypedSample", "gain", "50")
@@ -4920,7 +5299,7 @@ mod tests {
             .prefab_sources
             .insert(path.to_string(), typed_prefab_file(100.0));
         attach_scene_document(&mut state);
-        let id = state.instantiate_prefab(path, None).unwrap();
+        let id = state.instantiate_node_asset(path, None).unwrap();
 
         state
             .set_selected_node_component_field("TypedSample", "gain", "50")
@@ -4960,11 +5339,13 @@ mod tests {
         // Folding is sticky and survives a re-snapshot.
         state.toggle_section_fold(&fold_key);
         let folded = state.snapshot().inspector_sections;
-        assert!(folded
-            .iter()
-            .find(|s| s.fold_key == fold_key)
-            .unwrap()
-            .collapsed);
+        assert!(
+            folded
+                .iter()
+                .find(|s| s.fold_key == fold_key)
+                .unwrap()
+                .collapsed
+        );
 
         // Transform / Node sections are never removable.
         assert!(folded
@@ -4979,6 +5360,36 @@ mod tests {
             .inspector_sections
             .iter()
             .all(|s| !s.collapsed));
+    }
+
+    #[test]
+    fn raw_component_sections_keep_component_identity() {
+        let mut state = EditorState::default();
+        attach_scene_document(&mut state);
+        let id = Uuid::from_u128(0x1).to_string();
+        let mut node = SceneNode::new(id.clone(), "Sprite");
+        let mut sprite = toml::Table::new();
+        sprite.insert("Visible".to_string(), toml::Value::Boolean(true));
+        sprite.insert("SortLayer".to_string(), toml::Value::Integer(1));
+        node.components
+            .insert("SpriteRenderer2D".to_string(), toml::Value::Table(sprite));
+        state.set_scene_nodes(vec![node]);
+        state.select_node(&id);
+
+        let snapshot = state.snapshot();
+        let component = snapshot
+            .inspector_sections
+            .iter()
+            .find(|section| section.fold_key == "SpriteRenderer2D")
+            .expect("raw component section");
+        assert_eq!(component.kind, SectionKind::Component);
+        assert_eq!(component.title, "SpriteRenderer2D");
+        assert_eq!(component.component, "SpriteRenderer2D");
+        assert!(component.is_removable);
+        assert!(component
+            .fields
+            .iter()
+            .all(|field| field.component == "SpriteRenderer2D"));
     }
 
     #[test]
@@ -5010,8 +5421,8 @@ mod tests {
         assert!(snapshot.scene_nodes.is_empty());
         assert!(snapshot.assets.is_empty());
         assert!(snapshot.console_entries.is_empty());
-        assert_eq!(snapshot.viewport_status, "No scene loaded.");
-        assert!(!snapshot.is_scene_dirty);
+        assert_eq!(snapshot.viewport_status, "No world loaded.");
+        assert!(!snapshot.is_world_dirty);
         assert!(!snapshot.is_asset_registry_dirty);
         assert!(!snapshot.is_project_settings_dirty);
         assert!(!snapshot.are_scripts_dirty);
@@ -5032,8 +5443,8 @@ mod tests {
 
         assert_eq!(created_snapshot.scene_nodes.len(), 1);
         assert_eq!(created_snapshot.selected_node_name, "Player");
-        assert!(created_snapshot.can_save_scene);
-        assert!(created_snapshot.is_scene_dirty);
+        assert!(created_snapshot.can_save_world);
+        assert!(created_snapshot.is_world_dirty);
 
         state.delete_selected_node();
         assert_eq!(state.snapshot().scene_nodes.len(), 1);
@@ -5054,22 +5465,22 @@ mod tests {
         let mut state = EditorState::default();
         attach_scene_document(&mut state);
         let root_id = Uuid::new_v4().to_string();
-        state.set_scene_nodes(vec![SceneNode::new(root_id.clone(), "Root", "Node")]);
+        state.set_scene_nodes(vec![SceneNode::new(root_id.clone(), "Root")]);
 
-        assert!(!state.snapshot().is_scene_dirty);
+        assert!(!state.snapshot().is_world_dirty);
 
         state.select_node(&root_id);
         state.rename_selected_node("Player").unwrap();
-        assert!(state.snapshot().is_scene_dirty);
+        assert!(state.snapshot().is_world_dirty);
 
         state.mark_scene_saved();
-        assert!(!state.snapshot().is_scene_dirty);
+        assert!(!state.snapshot().is_world_dirty);
 
         state.rename_selected_node("Camera").unwrap();
-        assert!(state.snapshot().is_scene_dirty);
+        assert!(state.snapshot().is_world_dirty);
 
         state.undo();
-        assert!(!state.snapshot().is_scene_dirty);
+        assert!(!state.snapshot().is_world_dirty);
     }
 
     #[test]
@@ -5078,7 +5489,7 @@ mod tests {
         state.set_assets(vec![AssetEntry::new(
             "asset-1",
             "main.acacia",
-            "Scene",
+            "Node File",
             "assets/scenes/main.acacia",
         )]);
 
@@ -5123,7 +5534,7 @@ mod tests {
         state.set_assets(vec![AssetEntry::new(
             "asset-1",
             "main.acacia",
-            "Scene",
+            "Node File",
             "assets/scenes/main.acacia",
         )]);
         state.select_asset("asset-1");
@@ -5162,11 +5573,11 @@ mod tests {
         let mut state = EditorState::default();
         attach_scene_document(&mut state);
         let root_id = Uuid::new_v4().to_string();
-        state.set_scene_nodes(vec![SceneNode::new(root_id.clone(), "Root", "Node")]);
+        state.set_scene_nodes(vec![SceneNode::new(root_id.clone(), "Root")]);
         state.set_assets(vec![AssetEntry::new(
             "asset-1",
             "main.acacia",
-            "Scene",
+            "Node File",
             "assets/scenes/main.acacia",
         )]);
 
@@ -5179,7 +5590,7 @@ mod tests {
             "assets/scripts/player.cs",
         )]);
 
-        assert!(!state.snapshot().is_scene_dirty);
+        assert!(!state.snapshot().is_world_dirty);
     }
 
     #[test]
@@ -5188,9 +5599,8 @@ mod tests {
         attach_scene_document(&mut state);
         let root_id = Uuid::new_v4().to_string();
         state.set_scene_nodes(vec![
-            SceneNode::new(root_id.clone(), "Root", "Node"),
-            SceneNode::new(Uuid::new_v4().to_string(), "Camera", "Node")
-                .with_parent_id(Some(root_id)),
+            SceneNode::new(root_id.clone(), "Root"),
+            SceneNode::new(Uuid::new_v4().to_string(), "Camera").with_parent_id(Some(root_id)),
         ]);
         let original_id = state.snapshot().scene_nodes[0].id.clone();
 
@@ -5212,11 +5622,11 @@ mod tests {
     }
 
     #[test]
-    fn create_without_selection_adds_child_under_existing_root() {
+    fn create_without_selection_adds_new_world_root() {
         let mut state = EditorState::default();
         attach_scene_document(&mut state);
         let root_id = Uuid::new_v4().to_string();
-        state.set_scene_nodes(vec![SceneNode::new(root_id.clone(), "Root", "Node")]);
+        state.set_scene_nodes(vec![SceneNode::new(root_id.clone(), "Root")]);
 
         state.create_scene_node();
         let snapshot = state.snapshot();
@@ -5228,12 +5638,12 @@ mod tests {
                 .iter()
                 .filter(|node| node.parent_id.is_none())
                 .count(),
-            1
+            2
         );
         assert!(snapshot
             .scene_nodes
             .iter()
-            .any(|node| node.parent_id.as_deref() == Some(root_id.as_str())));
+            .any(|node| node.id == snapshot.selected_node_id && node.parent_id.is_none()));
     }
 
     #[test]
@@ -5243,8 +5653,8 @@ mod tests {
         let root_id = Uuid::new_v4().to_string();
         let child_id = Uuid::new_v4().to_string();
         state.set_scene_nodes(vec![
-            SceneNode::new(root_id.clone(), "Root", "Node"),
-            SceneNode::new(child_id, "Child", "Node").with_parent_id(Some(root_id.clone())),
+            SceneNode::new(root_id.clone(), "Root"),
+            SceneNode::new(child_id, "Child").with_parent_id(Some(root_id.clone())),
         ]);
 
         state.select_node(&root_id);
@@ -5280,17 +5690,17 @@ mod tests {
         let parent_b = Uuid::new_v4().to_string();
         let child_id = Uuid::new_v4().to_string();
         state.set_scene_nodes(vec![
-            SceneNode::new(root_id.clone(), "Root", "Node"),
-            SceneNode::new(parent_a.clone(), "ParentA", "Node")
+            SceneNode::new(root_id.clone(), "Root"),
+            SceneNode::new(parent_a.clone(), "ParentA")
                 .with_parent_id(Some(root_id.clone()))
                 .with_order(0),
-            SceneNode::new(parent_b.clone(), "ParentB", "Node")
+            SceneNode::new(parent_b.clone(), "ParentB")
                 .with_parent_id(Some(root_id.clone()))
                 .with_order(1),
-            SceneNode::new(child_id.clone(), "Child", "Node")
+            SceneNode::new(child_id.clone(), "Child")
                 .with_parent_id(Some(parent_a.clone()))
                 .with_order(0),
-            SceneNode::new(Uuid::new_v4().to_string(), "Sibling", "Node")
+            SceneNode::new(Uuid::new_v4().to_string(), "Sibling")
                 .with_parent_id(Some(parent_b.clone()))
                 .with_order(7),
         ]);
@@ -5318,14 +5728,14 @@ mod tests {
         let parent_b = Uuid::new_v4().to_string();
         let child_id = Uuid::new_v4().to_string();
         state.set_scene_nodes(vec![
-            SceneNode::new(root_id.clone(), "Root", "Node"),
-            SceneNode::new(parent_a.clone(), "ParentA", "Node")
+            SceneNode::new(root_id.clone(), "Root"),
+            SceneNode::new(parent_a.clone(), "ParentA")
                 .with_parent_id(Some(root_id.clone()))
                 .with_order(0),
-            SceneNode::new(parent_b.clone(), "ParentB", "Node")
+            SceneNode::new(parent_b.clone(), "ParentB")
                 .with_parent_id(Some(root_id.clone()))
                 .with_order(1),
-            SceneNode::new(child_id.clone(), "Child", "Node")
+            SceneNode::new(child_id.clone(), "Child")
                 .with_parent_id(Some(parent_a.clone()))
                 .with_order(3),
         ]);
@@ -5359,8 +5769,8 @@ mod tests {
         let root_id = Uuid::new_v4().to_string();
         let child_id = Uuid::new_v4().to_string();
         state.set_scene_nodes(vec![
-            SceneNode::new(root_id.clone(), "Root", "Node"),
-            SceneNode::new(child_id.clone(), "Child", "Node")
+            SceneNode::new(root_id.clone(), "Root"),
+            SceneNode::new(child_id.clone(), "Child")
                 .with_parent_id(Some(root_id.clone()))
                 .with_order(0),
         ]);
@@ -5382,14 +5792,14 @@ mod tests {
         let child_id = Uuid::new_v4().to_string();
         let grandchild_id = Uuid::new_v4().to_string();
         state.set_scene_nodes(vec![
-            SceneNode::new(root_id.clone(), "Root", "Node"),
-            SceneNode::new(parent_id.clone(), "Parent", "Node")
+            SceneNode::new(root_id.clone(), "Root"),
+            SceneNode::new(parent_id.clone(), "Parent")
                 .with_parent_id(Some(root_id.clone()))
                 .with_order(0),
-            SceneNode::new(child_id.clone(), "Child", "Node")
+            SceneNode::new(child_id.clone(), "Child")
                 .with_parent_id(Some(parent_id.clone()))
                 .with_order(0),
-            SceneNode::new(grandchild_id.clone(), "Grandchild", "Node")
+            SceneNode::new(grandchild_id.clone(), "Grandchild")
                 .with_parent_id(Some(child_id.clone()))
                 .with_order(0),
         ]);
@@ -5409,8 +5819,8 @@ mod tests {
         let root_id = Uuid::new_v4().to_string();
         let child_id = Uuid::new_v4().to_string();
         state.set_scene_nodes(vec![
-            SceneNode::new(root_id.clone(), "Root", "Node"),
-            SceneNode::new(child_id.clone(), "Child", "Node")
+            SceneNode::new(root_id.clone(), "Root"),
+            SceneNode::new(child_id.clone(), "Child")
                 .with_parent_id(Some(root_id.clone()))
                 .with_order(5),
         ]);
@@ -5424,24 +5834,26 @@ mod tests {
     }
 
     #[test]
-    fn reparent_to_root_is_rejected_by_single_root_rule() {
+    fn reparent_to_root_allows_multiple_world_roots() {
         let mut state = EditorState::default();
         attach_scene_document(&mut state);
         let root_id = Uuid::new_v4().to_string();
         let child_id = Uuid::new_v4().to_string();
         state.set_scene_nodes(vec![
-            SceneNode::new(root_id.clone(), "Root", "Node"),
-            SceneNode::new(child_id.clone(), "Child", "Node")
+            SceneNode::new(root_id.clone(), "Root"),
+            SceneNode::new(child_id.clone(), "Child")
                 .with_parent_id(Some(root_id.clone()))
                 .with_order(0),
         ]);
-        let before = state.snapshot().scene_nodes;
-
         let result = state.reparent_node(&child_id, None);
 
-        assert!(matches!(result, Err(EditorStateError::InvalidRootCount(2))));
-        assert_eq!(state.snapshot().scene_nodes, before);
-        assert!(!state.snapshot().can_undo);
+        assert!(result.is_ok());
+        let snapshot = state.snapshot();
+        assert!(snapshot
+            .scene_nodes
+            .iter()
+            .any(|node| node.id == child_id && node.parent_id.is_none()));
+        assert!(snapshot.can_undo);
     }
 
     #[test]
@@ -5449,7 +5861,7 @@ mod tests {
         let mut state = EditorState::default();
         attach_scene_document(&mut state);
         let root_id = Uuid::new_v4().to_string();
-        state.set_scene_nodes(vec![SceneNode::new(root_id.clone(), "Root", "Node")]);
+        state.set_scene_nodes(vec![SceneNode::new(root_id.clone(), "Root")]);
 
         let result = state.reparent_node("missing-id", Some(&root_id));
 
@@ -5467,8 +5879,8 @@ mod tests {
         let root_id = Uuid::new_v4().to_string();
         let child_id = Uuid::new_v4().to_string();
         state.set_scene_nodes(vec![
-            SceneNode::new(root_id.clone(), "Root", "Node"),
-            SceneNode::new(child_id.clone(), "Child", "Node")
+            SceneNode::new(root_id.clone(), "Root"),
+            SceneNode::new(child_id.clone(), "Child")
                 .with_parent_id(Some(root_id.clone()))
                 .with_order(0),
         ]);
@@ -5491,14 +5903,14 @@ mod tests {
         let a_child = Uuid::new_v4().to_string();
         let b = Uuid::new_v4().to_string();
         state.set_scene_nodes(vec![
-            SceneNode::new(root.clone(), "Root", "Node"),
-            SceneNode::new(a.clone(), "A", "Node")
+            SceneNode::new(root.clone(), "Root"),
+            SceneNode::new(a.clone(), "A")
                 .with_parent_id(Some(root.clone()))
                 .with_order(0),
-            SceneNode::new(a_child.clone(), "AChild", "Node")
+            SceneNode::new(a_child.clone(), "AChild")
                 .with_parent_id(Some(a.clone()))
                 .with_order(0),
-            SceneNode::new(b.clone(), "B", "Node")
+            SceneNode::new(b.clone(), "B")
                 .with_parent_id(Some(root.clone()))
                 .with_order(1),
         ]);
@@ -5527,11 +5939,11 @@ mod tests {
         let parent = Uuid::new_v4().to_string();
         let child = Uuid::new_v4().to_string();
         state.set_scene_nodes(vec![
-            SceneNode::new(root.clone(), "Root", "Node"),
-            SceneNode::new(parent.clone(), "Parent", "Node")
+            SceneNode::new(root.clone(), "Root"),
+            SceneNode::new(parent.clone(), "Parent")
                 .with_parent_id(Some(root.clone()))
                 .with_order(0),
-            SceneNode::new(child.clone(), "Child", "Node")
+            SceneNode::new(child.clone(), "Child")
                 .with_parent_id(Some(parent.clone()))
                 .with_order(0),
         ]);
@@ -5555,8 +5967,8 @@ mod tests {
         let root = Uuid::new_v4().to_string();
         let child = Uuid::new_v4().to_string();
         state.set_scene_nodes(vec![
-            SceneNode::new(root.clone(), "Root", "Node"),
-            SceneNode::new(child.clone(), "Child", "Node")
+            SceneNode::new(root.clone(), "Root"),
+            SceneNode::new(child.clone(), "Child")
                 .with_parent_id(Some(root.clone()))
                 .with_order(0),
         ]);
@@ -5577,14 +5989,14 @@ mod tests {
         let b = Uuid::new_v4().to_string();
         let c = Uuid::new_v4().to_string();
         state.set_scene_nodes(vec![
-            SceneNode::new(root.clone(), "Root", "Node"),
-            SceneNode::new(a.clone(), "A", "Node")
+            SceneNode::new(root.clone(), "Root"),
+            SceneNode::new(a.clone(), "A")
                 .with_parent_id(Some(root.clone()))
                 .with_order(0),
-            SceneNode::new(b.clone(), "B", "Node")
+            SceneNode::new(b.clone(), "B")
                 .with_parent_id(Some(root.clone()))
                 .with_order(1),
-            SceneNode::new(c.clone(), "C", "Node")
+            SceneNode::new(c.clone(), "C")
                 .with_parent_id(Some(root.clone()))
                 .with_order(2),
         ]);
@@ -5615,11 +6027,11 @@ mod tests {
         let a = Uuid::new_v4().to_string();
         let b = Uuid::new_v4().to_string();
         state.set_scene_nodes(vec![
-            SceneNode::new(root.clone(), "Root", "Node"),
-            SceneNode::new(a.clone(), "A", "Node")
+            SceneNode::new(root.clone(), "Root"),
+            SceneNode::new(a.clone(), "A")
                 .with_parent_id(Some(root.clone()))
                 .with_order(0),
-            SceneNode::new(b.clone(), "B", "Node")
+            SceneNode::new(b.clone(), "B")
                 .with_parent_id(Some(root.clone()))
                 .with_order(1),
         ]);
@@ -5644,11 +6056,11 @@ mod tests {
         let parent = Uuid::new_v4().to_string();
         let child = Uuid::new_v4().to_string();
         state.set_scene_nodes(vec![
-            SceneNode::new(root.clone(), "Root", "Node"),
-            SceneNode::new(parent.clone(), "Parent", "Node")
+            SceneNode::new(root.clone(), "Root"),
+            SceneNode::new(parent.clone(), "Parent")
                 .with_parent_id(Some(root.clone()))
                 .with_order(0),
-            SceneNode::new(child.clone(), "Child", "Node")
+            SceneNode::new(child.clone(), "Child")
                 .with_parent_id(Some(parent.clone()))
                 .with_order(0),
         ]);
@@ -5670,14 +6082,14 @@ mod tests {
         let b = Uuid::new_v4().to_string();
         let c = Uuid::new_v4().to_string();
         state.set_scene_nodes(vec![
-            SceneNode::new(root.clone(), "Root", "Node"),
-            SceneNode::new(a.clone(), "A", "Node")
+            SceneNode::new(root.clone(), "Root"),
+            SceneNode::new(a.clone(), "A")
                 .with_parent_id(Some(root.clone()))
                 .with_order(0),
-            SceneNode::new(b.clone(), "B", "Node")
+            SceneNode::new(b.clone(), "B")
                 .with_parent_id(Some(root.clone()))
                 .with_order(1),
-            SceneNode::new(c.clone(), "C", "Node")
+            SceneNode::new(c.clone(), "C")
                 .with_parent_id(Some(root.clone()))
                 .with_order(2),
         ]);
@@ -5711,20 +6123,20 @@ mod tests {
         let y = Uuid::new_v4().to_string();
         let z = Uuid::new_v4().to_string();
         state.set_scene_nodes(vec![
-            SceneNode::new(root.clone(), "Root", "Node"),
-            SceneNode::new(p.clone(), "P", "Node")
+            SceneNode::new(root.clone(), "Root"),
+            SceneNode::new(p.clone(), "P")
                 .with_parent_id(Some(root.clone()))
                 .with_order(0),
-            SceneNode::new(q.clone(), "Q", "Node")
+            SceneNode::new(q.clone(), "Q")
                 .with_parent_id(Some(root.clone()))
                 .with_order(1),
-            SceneNode::new(x.clone(), "X", "Node")
+            SceneNode::new(x.clone(), "X")
                 .with_parent_id(Some(p.clone()))
                 .with_order(0),
-            SceneNode::new(y.clone(), "Y", "Node")
+            SceneNode::new(y.clone(), "Y")
                 .with_parent_id(Some(p.clone()))
                 .with_order(1),
-            SceneNode::new(z.clone(), "Z", "Node")
+            SceneNode::new(z.clone(), "Z")
                 .with_parent_id(Some(q.clone()))
                 .with_order(0),
         ]);
@@ -5754,24 +6166,25 @@ mod tests {
     }
 
     #[test]
-    fn move_node_before_root_is_rejected_as_second_root() {
+    fn move_node_before_root_allows_multiple_world_roots() {
         let mut state = EditorState::default();
         attach_scene_document(&mut state);
         let root = Uuid::new_v4().to_string();
         let child = Uuid::new_v4().to_string();
         state.set_scene_nodes(vec![
-            SceneNode::new(root.clone(), "Root", "Node"),
-            SceneNode::new(child.clone(), "Child", "Node")
+            SceneNode::new(root.clone(), "Root"),
+            SceneNode::new(child.clone(), "Child")
                 .with_parent_id(Some(root.clone()))
                 .with_order(0),
         ]);
-        let before = state.snapshot().scene_nodes;
-
-        // Dropping before the single root would make the child a second root.
         let result = state.move_node(&child, &root, DropPosition::Before);
-        assert!(matches!(result, Err(EditorStateError::InvalidRootCount(2))));
-        assert_eq!(state.snapshot().scene_nodes, before);
-        assert!(!state.snapshot().can_undo);
+        assert!(result.is_ok());
+        let snapshot = state.snapshot();
+        assert!(snapshot
+            .scene_nodes
+            .iter()
+            .any(|node| node.id == child && node.parent_id.is_none()));
+        assert!(snapshot.can_undo);
     }
 
     #[test]
@@ -5780,7 +6193,7 @@ mod tests {
         attach_scene_document(&mut state);
         let root_id = Uuid::new_v4().to_string();
         let long_name = "a".repeat(MAX_NODE_NAME_LEN);
-        state.set_scene_nodes(vec![SceneNode::new(root_id.clone(), long_name, "Node")]);
+        state.set_scene_nodes(vec![SceneNode::new(root_id.clone(), long_name)]);
 
         state.select_node(&root_id);
         state.duplicate_selected_node();
@@ -5800,7 +6213,7 @@ mod tests {
         let mut state = EditorState::default();
         attach_scene_document(&mut state);
         let root_id = Uuid::new_v4().to_string();
-        state.set_scene_nodes(vec![SceneNode::new(root_id.clone(), "Root", "Node")]);
+        state.set_scene_nodes(vec![SceneNode::new(root_id.clone(), "Root")]);
 
         state.select_node(&root_id);
         state.delete_selected_node();
@@ -5815,28 +6228,24 @@ mod tests {
     }
 
     #[test]
-    fn to_node_file_rejects_invalid_root_count() {
+    fn to_node_file_allows_multiple_world_roots() {
         let mut state = EditorState::default();
         attach_scene_document(&mut state);
         state.set_scene_nodes(vec![
-            SceneNode::new(Uuid::new_v4().to_string(), "Root", "Node"),
-            SceneNode::new(Uuid::new_v4().to_string(), "Second Root", "Node"),
+            SceneNode::new(Uuid::new_v4().to_string(), "Root"),
+            SceneNode::new(Uuid::new_v4().to_string(), "Second Root"),
         ]);
 
         let result = state.to_node_file();
 
-        assert!(matches!(result, Err(EditorStateError::InvalidRootCount(2))));
+        assert_eq!(result.unwrap().nodes.len(), 2);
     }
 
     #[test]
     fn to_node_file_rejects_loader_invalid_node_name() {
         let mut state = EditorState::default();
         attach_scene_document(&mut state);
-        state.set_scene_nodes(vec![SceneNode::new(
-            Uuid::new_v4().to_string(),
-            "bad/name",
-            "Node",
-        )]);
+        state.set_scene_nodes(vec![SceneNode::new(Uuid::new_v4().to_string(), "bad/name")]);
 
         let result = state.to_node_file();
 
@@ -5850,12 +6259,8 @@ mod tests {
     fn to_node_file_rejects_nonfinite_transform() {
         let mut state = EditorState::default();
         attach_scene_document(&mut state);
-        state.set_scene_nodes(vec![SceneNode::new(
-            Uuid::new_v4().to_string(),
-            "Root",
-            "Node",
-        )
-        .with_transform([f32::NAN, 0.0, 0.0], [0.0, 0.0, 0.0, 1.0], [1.0, 1.0, 1.0])]);
+        state.set_scene_nodes(vec![SceneNode::new(Uuid::new_v4().to_string(), "Root")
+            .with_transform([f32::NAN, 0.0, 0.0], [0.0, 0.0, 0.0, 1.0], [1.0, 1.0, 1.0])]);
 
         let result = state.to_node_file();
 
@@ -5869,12 +6274,8 @@ mod tests {
     fn to_node_file_rejects_zero_rotation() {
         let mut state = EditorState::default();
         attach_scene_document(&mut state);
-        state.set_scene_nodes(vec![SceneNode::new(
-            Uuid::new_v4().to_string(),
-            "Root",
-            "Node",
-        )
-        .with_transform([0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 1.0, 1.0])]);
+        state.set_scene_nodes(vec![SceneNode::new(Uuid::new_v4().to_string(), "Root")
+            .with_transform([0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0], [1.0, 1.0, 1.0])]);
 
         let result = state.to_node_file();
 
@@ -5888,12 +6289,8 @@ mod tests {
     fn to_node_file_accepts_loader_valid_small_rotation() {
         let mut state = EditorState::default();
         attach_scene_document(&mut state);
-        state.set_scene_nodes(vec![SceneNode::new(
-            Uuid::new_v4().to_string(),
-            "Root",
-            "Node",
-        )
-        .with_transform([0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0001], [1.0, 1.0, 1.0])]);
+        state.set_scene_nodes(vec![SceneNode::new(Uuid::new_v4().to_string(), "Root")
+            .with_transform([0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0001], [1.0, 1.0, 1.0])]);
 
         let result = state.to_node_file();
 
@@ -5905,7 +6302,7 @@ mod tests {
         let mut state = EditorState::default();
         attach_scene_document(&mut state);
         let root_id = Uuid::new_v4().to_string();
-        state.set_scene_nodes(vec![SceneNode::new(root_id.clone(), "Root", "Node")]);
+        state.set_scene_nodes(vec![SceneNode::new(root_id.clone(), "Root")]);
         state.select_node(&root_id);
 
         let result = state.rename_selected_node("");
@@ -5921,7 +6318,7 @@ mod tests {
         let mut state = EditorState::default();
         attach_scene_document(&mut state);
         let node_id = Uuid::new_v4();
-        state.set_scene_nodes(vec![SceneNode::new(node_id.to_string(), "Player", "Node")
+        state.set_scene_nodes(vec![SceneNode::new(node_id.to_string(), "Player")
             .with_transform([1.0, 2.0, 3.0], [0.0, 0.0, 0.0, 1.0], [2.0, 2.0, 2.0])]);
 
         let node_file = state.to_node_file().unwrap();
@@ -5937,7 +6334,7 @@ mod tests {
         let mut state = EditorState::default();
         attach_scene_document(&mut state);
         let node_id = Uuid::new_v4().to_string();
-        state.set_scene_nodes(vec![SceneNode::new(node_id.clone(), "Player", "Node")]);
+        state.set_scene_nodes(vec![SceneNode::new(node_id.clone(), "Player")]);
         state.select_node(&node_id);
 
         state
@@ -5961,7 +6358,7 @@ mod tests {
         let mut state = EditorState::default();
         attach_scene_document(&mut state);
         let node_id = Uuid::new_v4().to_string();
-        state.set_scene_nodes(vec![SceneNode::new(node_id.clone(), "Player", "Node")]);
+        state.set_scene_nodes(vec![SceneNode::new(node_id.clone(), "Player")]);
         state.select_node(&node_id);
 
         let result = state.set_selected_node_transform_field("scale", "1, nope, 3");
@@ -5978,7 +6375,7 @@ mod tests {
         let mut state = EditorState::default();
         attach_scene_document(&mut state);
         let node_id = Uuid::new_v4().to_string();
-        state.set_scene_nodes(vec![SceneNode::new(node_id.clone(), "Player", "Node")]);
+        state.set_scene_nodes(vec![SceneNode::new(node_id.clone(), "Player")]);
         state.select_node(&node_id);
 
         state
@@ -6012,13 +6409,11 @@ mod tests {
         let mut state = EditorState::default();
         attach_scene_document(&mut state);
         let node_id = Uuid::new_v4().to_string();
-        state.set_scene_nodes(vec![SceneNode::new(node_id.clone(), "Player", "Node")]);
-        state.set_assets(vec![AssetEntry::new(
-            "script-1",
-            "PlayerController.cs",
-            "Script",
-            "assets/scripts/PlayerController.cs",
-        )]);
+        state.set_scene_nodes(vec![SceneNode::new(node_id.clone(), "Player")]);
+        state.set_script_behavior_manifest(
+            vec![script_behavior("SampleProject.Scripts.PlayerController")],
+            None,
+        );
         state.select_node(&node_id);
 
         state
@@ -6032,7 +6427,7 @@ mod tests {
         assert!(state.snapshot().inspector_fields.iter().any(|field| {
             field.group == "PlayerController"
                 && field.name == "Script"
-                && field.value == "Attached"
+                && field.value == "PlayerController"
                 && field.is_script
                 && !field.editable
         }));
@@ -6081,7 +6476,7 @@ mod tests {
         nested.insert("y".to_string(), toml::Value::Integer(2));
         fields.insert("origin".to_string(), toml::Value::Table(nested));
 
-        let mut node = SceneNode::new(id, "Player", "Node");
+        let mut node = SceneNode::new(id, "Player");
         node.scripts
             .insert("PlayerController".to_string(), toml::Value::Table(fields));
         node.refresh_inspector_fields();
@@ -6110,6 +6505,67 @@ mod tests {
     }
 
     #[test]
+    fn inspector_lock_keeps_target_when_selection_changes() {
+        let a = Uuid::new_v4().to_string();
+        let b = Uuid::new_v4().to_string();
+        let mut state = EditorState::default();
+        state.set_scene_nodes(vec![
+            SceneNode::new(a.clone(), "A"),
+            SceneNode::new(b.clone(), "B"),
+        ]);
+
+        state.select_node(&a);
+        state.set_inspector_locked(true);
+        state.select_node(&b);
+
+        let snapshot = state.snapshot();
+        assert_eq!(snapshot.selected_node_id, b);
+        assert_eq!(snapshot.selected_node_name, "B");
+        assert_eq!(snapshot.inspector_target_id, a);
+        assert_eq!(snapshot.inspector_target_type, "node");
+        assert_eq!(snapshot.inspector_selection_count, 1);
+        assert!(snapshot.inspector_locked);
+        assert!(snapshot.inspector_fields.iter().any(|field| {
+            field.group == "Node"
+                && field.name == "Id"
+                && field.value == snapshot.inspector_target_id
+        }));
+    }
+
+    #[test]
+    fn locked_inspector_script_edit_targets_locked_node_without_selecting_it() {
+        let a = Uuid::new_v4().to_string();
+        let b = Uuid::new_v4().to_string();
+        let mut state = EditorState::default();
+        state.set_scene_nodes(vec![scripted_node(&a), SceneNode::new(b.clone(), "B")]);
+
+        state.select_node(&a);
+        state.set_inspector_locked(true);
+        state.select_node(&b);
+        state
+            .set_node_script_field(&a, "PlayerController", "lives", "7")
+            .unwrap();
+
+        let snapshot = state.snapshot();
+        assert_eq!(snapshot.selected_node_id, b);
+        assert_eq!(snapshot.inspector_target_id, a);
+        let scripted = snapshot
+            .scene_nodes
+            .iter()
+            .find(|node| node.id == snapshot.inspector_target_id)
+            .unwrap();
+        assert_eq!(
+            scripted
+                .scripts
+                .get("PlayerController")
+                .and_then(toml::Value::as_table)
+                .and_then(|table| table.get("lives"))
+                .and_then(toml::Value::as_integer),
+            Some(7)
+        );
+    }
+
+    #[test]
     fn editor_kind_for_script_value_maps_each_base_type() {
         assert_eq!(
             editor_kind_for_script_value(&toml::Value::Boolean(true)),
@@ -6132,14 +6588,31 @@ mod tests {
                 toml::Value::Integer(1),
                 toml::Value::Integer(2),
             ])),
-            ("text", true)
+            ("vec2", true)
         );
         assert_eq!(
             editor_kind_for_script_value(&toml::Value::Array(vec![
                 toml::Value::Float(1.0),
                 toml::Value::Float(2.0),
             ])),
-            ("text", true)
+            ("vec2", true)
+        );
+        assert_eq!(
+            editor_kind_for_script_value(&toml::Value::Array(vec![
+                toml::Value::Float(1.0),
+                toml::Value::Float(2.0),
+                toml::Value::Float(3.0),
+            ])),
+            ("vec3", true)
+        );
+        assert_eq!(
+            editor_kind_for_script_value(&toml::Value::Array(vec![
+                toml::Value::Float(1.0),
+                toml::Value::Float(2.0),
+                toml::Value::Float(3.0),
+                toml::Value::Float(4.0),
+            ])),
+            ("vec4", true)
         );
         assert_eq!(
             editor_kind_for_script_value(&toml::Value::Array(Vec::new())),
@@ -6169,6 +6642,14 @@ mod tests {
         let (state, _) = scripted_state();
         let snapshot = state.snapshot();
 
+        let script = script_row(&snapshot, "Script");
+        assert_eq!(script.editor_kind, "none");
+        assert_eq!(script.value, "PlayerController");
+        assert!(!script.editable);
+        assert!(script.is_script);
+        assert_eq!(script.component, "PlayerController");
+        assert!(script.field_key.is_empty());
+
         let enabled = script_row(&snapshot, "enabled");
         assert_eq!(enabled.editor_kind, "bool");
         assert_eq!(enabled.value, "true");
@@ -6193,12 +6674,12 @@ mod tests {
         assert!(title.editable);
 
         let scores = script_row(&snapshot, "scores");
-        assert_eq!(scores.editor_kind, "text");
+        assert_eq!(scores.editor_kind, "vec2");
         assert_eq!(scores.value, "1, 2");
         assert!(scores.editable);
 
         let weights = script_row(&snapshot, "weights");
-        assert_eq!(weights.editor_kind, "text");
+        assert_eq!(weights.editor_kind, "vec2");
         assert_eq!(weights.value, "0.5, 1.5");
         assert!(weights.editable);
 
@@ -6222,13 +6703,14 @@ mod tests {
         assert_eq!(origin.value, "{2 fields}");
         assert!(!origin.editable);
 
-        // Every script row carries the script flag and never a stale "Script"
-        // placeholder once fields exist.
+        // Every script row carries the script flag, including the read-only
+        // identity row Unity-style script components show above serialized
+        // fields.
         assert!(snapshot
             .inspector_fields
             .iter()
             .filter(|field| field.group == "PlayerController")
-            .all(|field| field.is_script && field.name != "Script"));
+            .all(|field| field.is_script));
     }
 
     #[test]
@@ -6393,13 +6875,11 @@ mod tests {
         let mut state = EditorState::default();
         attach_scene_document(&mut state);
         let node_id = Uuid::new_v4().to_string();
-        state.set_scene_nodes(vec![SceneNode::new(node_id.clone(), "Player", "Node")]);
-        state.set_assets(vec![AssetEntry::new(
-            "script-1",
-            "PlayerController.cs",
-            "Script",
-            "assets/scripts/PlayerController.cs",
-        )]);
+        state.set_scene_nodes(vec![SceneNode::new(node_id.clone(), "Player")]);
+        state.set_script_behavior_manifest(
+            vec![script_behavior("SampleProject.Scripts.PlayerController")],
+            None,
+        );
         state.select_node(&node_id);
 
         state
@@ -6419,7 +6899,7 @@ mod tests {
         let mut state = EditorState::default();
         attach_scene_document(&mut state);
         let node_id = Uuid::new_v4().to_string();
-        state.set_scene_nodes(vec![SceneNode::new(node_id.clone(), "Player", "Node")]);
+        state.set_scene_nodes(vec![SceneNode::new(node_id.clone(), "Player")]);
         state.set_assets(vec![AssetEntry::new(
             "script-1",
             "PlayerController.cs",
@@ -6437,45 +6917,87 @@ mod tests {
     }
 
     #[test]
-    fn attach_script_rejects_missing_script_assets() {
+    fn attach_script_rejects_missing_compiled_behavior() {
         let mut state = EditorState::default();
         attach_scene_document(&mut state);
         let node_id = Uuid::new_v4().to_string();
-        state.set_scene_nodes(vec![SceneNode::new(node_id.clone(), "Player", "Node")]);
+        state.set_scene_nodes(vec![SceneNode::new(node_id.clone(), "Player")]);
         state.select_node(&node_id);
 
         let result = state.attach_script_to_selected_node("PlayerController");
 
         assert!(matches!(
             result,
-            Err(EditorStateError::MissingScriptAsset(name)) if name == "PlayerController"
+            Err(EditorStateError::MissingScriptBehavior(name)) if name == "PlayerController"
         ));
     }
 
-    fn scene_with_script_assets(stems: &[&str]) -> (EditorState, String) {
+    #[test]
+    fn attach_script_rejects_unavailable_behavior_discovery() {
         let mut state = EditorState::default();
         attach_scene_document(&mut state);
         let node_id = Uuid::new_v4().to_string();
-        state.set_scene_nodes(vec![SceneNode::new(node_id.clone(), "Player", "Node")]);
-        let assets = stems
+        state.set_scene_nodes(vec![SceneNode::new(node_id.clone(), "Player")]);
+        state.set_script_behavior_manifest(
+            Vec::new(),
+            Some("compiled script manifest was not found".to_string()),
+        );
+        state.select_node(&node_id);
+
+        let result = state.attach_script_to_selected_node("PlayerController");
+
+        assert!(matches!(
+            result,
+            Err(EditorStateError::ScriptBehaviorDiscoveryUnavailable(reason))
+                if reason.contains("compiled script manifest")
+        ));
+    }
+
+    #[test]
+    fn attach_script_rejects_ambiguous_behavior_short_name() {
+        let (mut state, node_id) =
+            scene_with_script_behaviors(&["Game.PlayerController", "Tools.PlayerController"]);
+
+        let result = state.attach_script_to_node(&node_id, "PlayerController");
+
+        assert!(matches!(
+            result,
+            Err(EditorStateError::AmbiguousScriptBehavior { short_name, matches })
+                if short_name == "PlayerController"
+                    && matches.contains("Game.PlayerController")
+                    && matches.contains("Tools.PlayerController")
+        ));
+    }
+
+    fn script_behavior(full_name: &str) -> ScriptBehaviorEntry {
+        ScriptBehaviorEntry {
+            full_name: full_name.to_string(),
+            simple_name: full_name
+                .rsplit('.')
+                .next()
+                .unwrap_or(full_name)
+                .to_string(),
+            type_id: 1,
+            callback_mask: 0,
+        }
+    }
+
+    fn scene_with_script_behaviors(full_names: &[&str]) -> (EditorState, String) {
+        let mut state = EditorState::default();
+        attach_scene_document(&mut state);
+        let node_id = Uuid::new_v4().to_string();
+        state.set_scene_nodes(vec![SceneNode::new(node_id.clone(), "Player")]);
+        let behaviors = full_names
             .iter()
-            .enumerate()
-            .map(|(index, stem)| {
-                AssetEntry::new(
-                    format!("script-{index}"),
-                    format!("{stem}.cs"),
-                    "Script",
-                    format!("assets/scripts/{stem}.cs"),
-                )
-            })
+            .map(|full_name| script_behavior(full_name))
             .collect();
-        state.set_assets(assets);
+        state.set_script_behavior_manifest(behaviors, None);
         (state, node_id)
     }
 
     #[test]
     fn attach_script_to_node_writes_and_detach_removes() {
-        let (mut state, node_id) = scene_with_script_assets(&["SampleBehaviour"]);
+        let (mut state, node_id) = scene_with_script_behaviors(&["Game.SampleBehaviour"]);
 
         state
             .attach_script_to_node(&node_id, "SampleBehaviour")
@@ -6491,8 +7013,47 @@ mod tests {
     }
 
     #[test]
+    fn set_script_enabled_on_node_is_undoable_and_hidden_from_fields() {
+        let (mut state, node_id) = scene_with_script_behaviors(&["Game.SampleBehaviour"]);
+        state
+            .attach_script_to_node(&node_id, "SampleBehaviour")
+            .unwrap();
+
+        state
+            .set_script_enabled_on_node(&node_id, "SampleBehaviour", false)
+            .unwrap();
+
+        let node_file = state.to_node_file().unwrap();
+        let script = node_file.nodes[0].scripts["SampleBehaviour"]
+            .as_table()
+            .expect("script table");
+        assert!(!script_table_enabled(script));
+        assert!(script.contains_key(SCRIPT_METADATA_TABLE));
+
+        let snapshot = state.snapshot();
+        let section = snapshot
+            .inspector_sections
+            .iter()
+            .find(|section| section.component == "SampleBehaviour")
+            .expect("script section");
+        assert!(!section.enabled);
+        assert!(!snapshot.inspector_fields.iter().any(|field| {
+            field.group == "SampleBehaviour" && field.name == SCRIPT_METADATA_TABLE
+        }));
+
+        state.undo();
+
+        let node_file = state.to_node_file().unwrap();
+        let script = node_file.nodes[0].scripts["SampleBehaviour"]
+            .as_table()
+            .expect("script table");
+        assert!(script_table_enabled(script));
+        assert!(!script.contains_key(SCRIPT_METADATA_TABLE));
+    }
+
+    #[test]
     fn attach_script_to_missing_node_is_rejected() {
-        let (mut state, _node_id) = scene_with_script_assets(&["SampleBehaviour"]);
+        let (mut state, _node_id) = scene_with_script_behaviors(&["Game.SampleBehaviour"]);
 
         let result = state.attach_script_to_node("does-not-exist", "SampleBehaviour");
         assert!(matches!(result, Err(EditorStateError::InvalidNodeId(_))));
@@ -6500,7 +7061,7 @@ mod tests {
 
     #[test]
     fn detach_script_rejects_unattached_script() {
-        let (mut state, node_id) = scene_with_script_assets(&["SampleBehaviour"]);
+        let (mut state, node_id) = scene_with_script_behaviors(&["Game.SampleBehaviour"]);
 
         let result = state.detach_script_from_node(&node_id, "Ghost");
         assert!(matches!(
@@ -6510,34 +7071,25 @@ mod tests {
     }
 
     #[test]
-    fn attachable_scripts_lists_unattached_cs_assets() {
-        let (mut state, node_id) = scene_with_script_assets(&["Alpha", "Beta"]);
-        // A non-script asset must be ignored.
-        let mut assets = state.snapshot().assets.clone();
-        assets.push(AssetEntry::new(
-            "mat-1",
-            "wood.acaciadata",
-            "Material",
-            "assets/materials/wood.acaciadata",
-        ));
-        state.set_assets(assets);
+    fn attachable_scripts_lists_unattached_compiled_behaviors() {
+        let (mut state, node_id) = scene_with_script_behaviors(&["Game.Alpha", "Game.Beta"]);
 
         assert_eq!(
             state.attachable_scripts(&node_id),
-            vec!["Alpha".to_string(), "Beta".to_string()]
+            vec!["Game.Alpha".to_string(), "Game.Beta".to_string()]
         );
 
         state.attach_script_to_node(&node_id, "Alpha").unwrap();
         assert_eq!(
             state.attachable_scripts(&node_id),
-            vec!["Beta".to_string()]
+            vec!["Game.Beta".to_string()]
         );
     }
 
     #[test]
     fn node_selection_updates_selection_inspector_and_console() {
         let mut state = EditorState::default();
-        state.set_scene_nodes(vec![SceneNode::new("node-1", "Camera", "Node")
+        state.set_scene_nodes(vec![SceneNode::new("node-1", "Camera")
             .with_inspector_fields(vec![InspectorField::new(
                 "Transform",
                 "Position",
@@ -6557,9 +7109,41 @@ mod tests {
     }
 
     #[test]
+    fn asset_selection_populates_inspector_sections_from_asset_fields() {
+        let mut state = EditorState::default();
+        state.set_assets(vec![AssetEntry::new(
+            "asset-1",
+            "hero.png",
+            "Texture2D",
+            "textures/hero.png",
+        )
+        .with_inspector_fields(vec![
+            InspectorField::new("Asset", "Id", "asset-1"),
+            InspectorField::new("Asset", "Kind", "Texture2D"),
+            InspectorField::new("Import", "State", "Imported"),
+        ])]);
+
+        state.select_asset("asset-1");
+        let snapshot = state.snapshot();
+
+        assert!(snapshot.selected_node_id.is_empty());
+        assert_eq!(snapshot.selected_asset_id, "asset-1");
+        assert_eq!(
+            snapshot
+                .inspector_sections
+                .iter()
+                .map(|section| section.title.as_str())
+                .collect::<Vec<_>>(),
+            vec!["Asset", "Import"]
+        );
+        assert_eq!(snapshot.inspector_sections[0].fields.len(), 2);
+        assert_eq!(snapshot.inspector_sections[1].fields[0].name, "State");
+    }
+
+    #[test]
     fn intrinsic_transform_rows_are_editable_with_field_keys() {
         let mut state = EditorState::default();
-        state.set_scene_nodes(vec![SceneNode::new("node-1", "Player", "Node")]);
+        state.set_scene_nodes(vec![SceneNode::new("node-1", "Player")]);
         state.select_node("node-1");
         let fields = state.snapshot().inspector_fields;
 
@@ -6587,11 +7171,11 @@ mod tests {
     #[test]
     fn asset_selection_clears_node_selection() {
         let mut state = EditorState::default();
-        state.set_scene_nodes(vec![SceneNode::new("node-1", "Camera", "Node")]);
+        state.set_scene_nodes(vec![SceneNode::new("node-1", "Camera")]);
         state.set_assets(vec![AssetEntry::new(
             "asset-1",
             "main.acacia",
-            "Scene",
+            "Node File",
             "assets/scenes/main.acacia",
         )]);
 
@@ -6621,11 +7205,11 @@ mod tests {
     #[test]
     fn selection_commands_support_undo_and_redo() {
         let mut state = EditorState::default();
-        state.set_scene_nodes(vec![SceneNode::new("node-1", "Camera", "Node")]);
+        state.set_scene_nodes(vec![SceneNode::new("node-1", "Camera")]);
         state.set_assets(vec![AssetEntry::new(
             "asset-1",
             "main.acacia",
-            "Scene",
+            "Node File",
             "assets/scenes/main.acacia",
         )]);
 
@@ -6663,10 +7247,10 @@ mod tests {
     #[test]
     fn replacing_scene_data_clears_history() {
         let mut state = EditorState::default();
-        state.set_scene_nodes(vec![SceneNode::new("node-1", "Camera", "Node")]);
+        state.set_scene_nodes(vec![SceneNode::new("node-1", "Camera")]);
         state.select_node("node-1");
 
-        state.set_scene_nodes(vec![SceneNode::new("node-2", "Light", "Node")]);
+        state.set_scene_nodes(vec![SceneNode::new("node-2", "Light")]);
         let snapshot = state.snapshot();
 
         assert!(snapshot.selected_node_id.is_empty());
@@ -6680,7 +7264,7 @@ mod tests {
         state.set_assets(vec![AssetEntry::new(
             "asset-1",
             "main.acacia",
-            "Scene",
+            "Node File",
             "assets/scenes/main.acacia",
         )]);
         state.select_asset("asset-1");
@@ -6776,11 +7360,29 @@ mod tests {
         assert!(gain.editable);
         assert_eq!(gain.field_key, "gain");
 
+        let uv = row("UV");
+        assert_eq!(uv.editor_kind, "vec2");
+        assert!(uv.editable);
+        assert_eq!(uv.field_key, "uv");
+        assert_eq!(uv.value, "0.25, 0.75");
+
         let offset = row("Offset");
-        assert_eq!(offset.editor_kind, "text");
+        assert_eq!(offset.editor_kind, "vec3");
         assert!(offset.editable);
         assert_eq!(offset.field_key, "offset");
         assert_eq!(offset.value, "1, 2, 3");
+
+        let bounds = row("Bounds");
+        assert_eq!(bounds.editor_kind, "vec4");
+        assert!(bounds.editable);
+        assert_eq!(bounds.field_key, "bounds");
+        assert_eq!(bounds.value, "1, 2, 3, 4");
+
+        let orientation = row("Orientation");
+        assert_eq!(orientation.editor_kind, "quat");
+        assert!(orientation.editable);
+        assert_eq!(orientation.field_key, "orientation");
+        assert_eq!(orientation.value, "0, 0, 0, 1");
 
         let samples = row("Samples");
         assert_eq!(samples.editor_kind, "none");
@@ -6804,7 +7406,7 @@ mod tests {
         assert_eq!(texture.value, "11111111-1111-1111-1111-111111111111");
 
         let target = row("Target");
-        assert_eq!(target.editor_kind, "entity");
+        assert_eq!(target.editor_kind, "node");
         assert!(target.editable);
         assert_eq!(target.component, "TypedSample");
         assert_eq!(target.field_key, "target");
@@ -6974,7 +7576,7 @@ mod field_path_tests {
 
     #[test]
     fn set_field_path_value_traverses_existing_tables_and_arrays() {
-        let mut speed = |v: f64| {
+        let speed = |v: f64| {
             let mut t = toml::Table::new();
             t.insert("speed".into(), toml::Value::Float(v));
             toml::Value::Table(t)
@@ -7073,8 +7675,8 @@ mod selection_tests {
         let b = Uuid::new_v4().to_string();
         let mut state = EditorState::default();
         state.set_scene_nodes(vec![
-            SceneNode::new(a.clone(), "A", "Node"),
-            SceneNode::new(b.clone(), "B", "Node"),
+            SceneNode::new(a.clone(), "A"),
+            SceneNode::new(b.clone(), "B"),
         ]);
 
         // Multi-select: both tracked, the first is the active node.

@@ -62,11 +62,15 @@ impl ShellProxy {
         line.push('\n');
         {
             let stream = conn.get_mut();
-            stream.write_all(line.as_bytes()).map_err(|err| err.to_string())?;
+            stream
+                .write_all(line.as_bytes())
+                .map_err(|err| err.to_string())?;
             stream.flush().map_err(|err| err.to_string())?;
         }
         let mut response = String::new();
-        let read = conn.read_line(&mut response).map_err(|err| err.to_string())?;
+        let read = conn
+            .read_line(&mut response)
+            .map_err(|err| err.to_string())?;
         if read == 0 {
             return Err("editor closed the control connection".to_string());
         }

@@ -113,7 +113,12 @@ impl<'a> OverrideDelta<'a> {
 
     /// Component/script field deltas for a node (`is_root` selects the
     /// top-level section vs the `nodes.<uuid>` section).
-    pub fn section_for(&self, is_root: bool, node_id: Uuid, section: &str) -> Option<&'a toml::Table> {
+    pub fn section_for(
+        &self,
+        is_root: bool,
+        node_id: Uuid,
+        section: &str,
+    ) -> Option<&'a toml::Table> {
         if is_root {
             self.root_section(section)
         } else {
@@ -238,10 +243,7 @@ pub fn expand_instance(
     resolver: &mut dyn PrefabResolver,
     cycle_guard: &mut HashSet<String>,
 ) -> Result<ExpandedSubtree, NodeError> {
-    let source_path = instance_node
-        .instance
-        .clone()
-        .unwrap_or_default();
+    let source_path = instance_node.instance.clone().unwrap_or_default();
     let mut subtree = ExpandedSubtree {
         nodes: Vec::new(),
         prefab_to_expanded: HashMap::new(),
@@ -489,7 +491,11 @@ fn warn_orphan_node_overrides(
     source_path: &str,
     out: &mut ExpandedSubtree,
 ) {
-    let Some(nodes) = delta.table.and_then(|t| t.get("nodes")).and_then(toml::Value::as_table) else {
+    let Some(nodes) = delta
+        .table
+        .and_then(|t| t.get("nodes"))
+        .and_then(toml::Value::as_table)
+    else {
         return;
     };
     let known: HashSet<Uuid> = prefab.nodes.iter().map(|n| n.id).collect();
@@ -586,7 +592,8 @@ mod tests {
     }
 
     fn with_component(mut n: NodeData, comp: &str, fields: toml::Table) -> NodeData {
-        n.components.insert(comp.to_string(), toml::Value::Table(fields));
+        n.components
+            .insert(comp.to_string(), toml::Value::Table(fields));
         n
     }
 
@@ -654,7 +661,8 @@ mod tests {
         let mut inst = inst;
         inst.overrides = Some(overrides);
 
-        let result = expand_instance(&inst, &prefab, &mut no_resolver(), &mut HashSet::new()).unwrap();
+        let result =
+            expand_instance(&inst, &prefab, &mut no_resolver(), &mut HashSet::new()).unwrap();
         assert_eq!(result.nodes.len(), 1);
         let health = result.nodes[0].components["Health"].as_table().unwrap();
         assert_eq!(health["max_hp"].as_integer(), Some(50));
@@ -693,7 +701,8 @@ mod tests {
         );
         inst.overrides = Some(overrides);
 
-        let result = expand_instance(&inst, &prefab, &mut no_resolver(), &mut HashSet::new()).unwrap();
+        let result =
+            expand_instance(&inst, &prefab, &mut no_resolver(), &mut HashSet::new()).unwrap();
         assert_eq!(result.nodes.len(), 2);
         let child = result
             .nodes
@@ -706,7 +715,10 @@ mod tests {
         );
         // child reparented under the instance root and remapped
         assert_eq!(child.parent, Some(inst.id));
-        assert_eq!(child.id, remap_descendant_id(inst.id, Uuid::from_u128(0x11)));
+        assert_eq!(
+            child.id,
+            remap_descendant_id(inst.id, Uuid::from_u128(0x11))
+        );
     }
 
     #[test]
@@ -717,7 +729,8 @@ mod tests {
         };
         let mut inst = instance_of("p", 0xF0);
         inst.transform_3d.position = [5.0, 6.0, 7.0];
-        let result = expand_instance(&inst, &prefab, &mut no_resolver(), &mut HashSet::new()).unwrap();
+        let result =
+            expand_instance(&inst, &prefab, &mut no_resolver(), &mut HashSet::new()).unwrap();
         assert_eq!(result.nodes[0].transform_3d.position, [5.0, 6.0, 7.0]);
     }
 
@@ -744,7 +757,8 @@ mod tests {
             )])),
         );
         inst.overrides = Some(overrides);
-        let result = expand_instance(&inst, &prefab, &mut no_resolver(), &mut HashSet::new()).unwrap();
+        let result =
+            expand_instance(&inst, &prefab, &mut no_resolver(), &mut HashSet::new()).unwrap();
         assert!(!result.nodes[0].components.contains_key("Speed"));
     }
 
@@ -768,7 +782,8 @@ mod tests {
             )])),
         );
         inst.overrides = Some(overrides);
-        let result = expand_instance(&inst, &prefab, &mut no_resolver(), &mut HashSet::new()).unwrap();
+        let result =
+            expand_instance(&inst, &prefab, &mut no_resolver(), &mut HashSet::new()).unwrap();
         assert_eq!(result.nodes.len(), 1);
         assert_eq!(result.nodes[0].name, "Root");
     }
@@ -853,7 +868,8 @@ mod tests {
             )])),
         );
         inst.overrides = Some(overrides);
-        let result = expand_instance(&inst, &prefab, &mut no_resolver(), &mut HashSet::new()).unwrap();
+        let result =
+            expand_instance(&inst, &prefab, &mut no_resolver(), &mut HashSet::new()).unwrap();
         assert_eq!(result.warnings.len(), 1);
         assert!(result.warnings[0].contains("not in the prefab"));
     }
@@ -870,10 +886,14 @@ mod tests {
         let mut overrides = toml::Table::new();
         overrides.insert(
             "structural".into(),
-            toml::Value::Table(table(&[("added_nodes", toml::Value::Array(vec![added_value]))])),
+            toml::Value::Table(table(&[(
+                "added_nodes",
+                toml::Value::Array(vec![added_value]),
+            )])),
         );
         inst.overrides = Some(overrides);
-        let result = expand_instance(&inst, &prefab, &mut no_resolver(), &mut HashSet::new()).unwrap();
+        let result =
+            expand_instance(&inst, &prefab, &mut no_resolver(), &mut HashSet::new()).unwrap();
         let extra = result.nodes.iter().find(|n| n.name == "Extra").unwrap();
         assert_eq!(extra.parent, Some(inst.id));
     }

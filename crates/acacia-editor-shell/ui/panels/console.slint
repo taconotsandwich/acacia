@@ -1,0 +1,95 @@
+import { Theme, ConsoleRow } from "../theme.slint";
+import { Icons } from "../icons.slint";
+import { AlignedIcon, FlatField, FlatButton } from "../widgets.slint";
+import { ListView } from "std-widgets.slint";
+
+// Console panel: a clear action, a command input, and the level-colored log
+// list. Content only.
+export component ConsolePanel inherits Rectangle {
+    background: Theme.panel-bg;
+
+    in property <[ConsoleRow]> rows;
+
+    callback clear-console();
+    callback submit-command(string);
+
+    VerticalLayout {
+        width: 100%;
+        height: 100%;
+        // Action strip: clear the console log.
+        Rectangle {
+            height: Theme.toolbar-height;
+            background: Theme.header-bg;
+            VerticalLayout {
+                padding-left: 4px;
+                padding-right: 4px;
+                padding-top: 2px;
+                padding-bottom: 2px;
+                HorizontalLayout {
+                    spacing: 4px;
+                    FlatButton {
+                        text: "Clear";
+                        icon: Icons.trash;
+                        tooltip: "Clear console log";
+                        clicked => {
+                            root.clear-console();
+                        }
+                    }
+                    FlatField {
+                        placeholder: "command (e.g. help, spawn-empty)";
+                        horizontal-stretch: 1;
+                        clear-on-accept: true;
+                        accepted(text) => {
+                            root.submit-command(text);
+                        }
+                    }
+                }
+            }
+        }
+
+        ListView {
+            vertical-stretch: 1;
+            for row in root.rows: Rectangle {
+                width: parent.width;
+                height: Theme.row-height;
+                HorizontalLayout {
+                    padding-left: 8px;
+                    padding-right: 8px;
+                    spacing: 6px;
+                    AlignedIcon {
+                        source: row.level == "Error"
+                            ? Icons.error
+                            : (row.level == "Warn" ? Icons.warn : Icons.info);
+                        tint: row.level == "Error"
+                            ? Theme.error-text
+                            : (row.level == "Warn" ? Theme.warn-text : Theme.dim-text);
+                        width: 14px;
+                        height: 100%;
+                        icon-size: 14px;
+                        y-nudge: -1px;
+                    }
+                    Text {
+                        text: row.message;
+                        color: row.level == "Error"
+                            ? Theme.error-text
+                            : (row.level == "Warn" ? Theme.warn-text : Theme.text);
+                        font-size: 12px;
+                        font-family: Theme.ui-font;
+                        vertical-alignment: center;
+                        overflow: elide;
+                        horizontal-stretch: 1;
+                    }
+                    Text {
+                        text: row.source;
+                        color: Theme.dim-text;
+                        font-size: 11px;
+                        font-family: Theme.ui-font;
+                        vertical-alignment: center;
+                        width: 120px;
+                        horizontal-alignment: right;
+                    }
+                }
+            }
+        }
+    }
+}
