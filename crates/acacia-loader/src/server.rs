@@ -1250,6 +1250,26 @@ impl AssetServer {
         }
     }
 
+    /// Release a tracked asset: drop its CPU-side entry and emit the `Removed`
+    /// event downstream caches (e.g. the GPU mesh cache) evict on. Returns
+    /// `true` if an entry was present and removed, `false` if the id was already
+    /// gone.
+    ///
+    /// Unlike [`mark_missing`](Self::mark_missing), which keeps the handle alive
+    /// in a `Missing` state for hot-reload, this fully forgets the asset so a
+    /// later lookup or reload sees an unregistered id. It backs the
+    /// script-facing `Mesh.Release` path: geometry created from script data has
+    /// no source file to reload from, so the entry should disappear outright.
+    pub fn release(&self, asset_id: AssetId) -> bool {
+        let removed = self.handles.remove(&asset_id).is_some();
+        if removed {
+            self.load_records.remove(&asset_id);
+            self.priorities.remove(&asset_id);
+            self.push_event_sync(AssetEvent::Removed { id: asset_id });
+        }
+        removed
+    }
+
     /// Queue a hot-reload request. The hot_reload_system will process it.
     pub fn request_reload(&self, asset_id: AssetId, new_bytes: Vec<u8>) {
         let mut reloads = self.reload_requests.lock().expect("reload lock poisoned");
