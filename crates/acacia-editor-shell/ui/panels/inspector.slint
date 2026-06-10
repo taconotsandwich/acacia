@@ -408,9 +408,9 @@ component InspectorHeader inherits Rectangle {
 
     if root.asset-target: Rectangle {
         x: root.icon-x;
-        y: root.field-y + (22px - self.height) / 2;
-        width: 26px;
-        height: 26px;
+        y: root.field-y;
+        width: 22px;
+        height: 22px;
         background: #0f0f0f;
         border-color: Theme.soft-border;
         border-width: 1px;
@@ -454,9 +454,10 @@ component InspectorHeader inherits Rectangle {
 
     if root.has-target: FlatButton {
         x: root.width - 66px;
-        y: 6px;
-        width: 28px;
-        height: 28px;
+        y: root.field-y;
+        width: 22px;
+        height: 22px;
+        control-height: 22px;
         icon: Icons.lock;
         active: EditorBridge.inspector-locked;
         tooltip: EditorBridge.inspector-locked ? "Unlock Inspector" : "Lock Inspector to this target";
@@ -467,9 +468,10 @@ component InspectorHeader inherits Rectangle {
 
     if root.has-target: FlatButton {
         x: root.width - 34px;
-        y: 6px;
-        width: 28px;
-        height: 28px;
+        y: root.field-y;
+        width: 22px;
+        height: 22px;
+        control-height: 22px;
         icon: Icons.info;
         active: EditorBridge.inspector-debug;
         tooltip: EditorBridge.inspector-debug ? "Show normal Inspector" : "Show Debug Inspector";

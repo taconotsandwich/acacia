@@ -25,11 +25,14 @@ export component ProfilerPanel inherits Rectangle {
                 padding-top: Theme.panel-pad-v;
                 padding-bottom: Theme.panel-pad-v;
                 HorizontalLayout {
-                    alignment: center;
                     spacing: Theme.spacing-loose;
+                    // Every direct child shares Theme.field-height so the strip's
+                    // boxed controls line up edge-to-edge and the row centers
+                    // cleanly; the status Text (below) stretches and centers too.
                     MonoCheck {
                         text: "Profiling";
                         tooltip: "Collect profiler samples";
+                        control-height: Theme.field-height;
                         checked: EditorBridge.profiler-enabled;
                         toggled(value) => {
                             EditorBridge.toggle-profiling(value);
@@ -38,6 +41,7 @@ export component ProfilerPanel inherits Rectangle {
                     MonoCheck {
                         text: "Live";
                         tooltip: "Follow latest profiler frame";
+                        control-height: Theme.field-height;
                         checked: EditorBridge.profiler-follow-live;
                         toggled(value) => {
                             EditorBridge.toggle-follow-live(value);
@@ -47,6 +51,7 @@ export component ProfilerPanel inherits Rectangle {
                         text: "Export Trace";
                         icon: Icons.save;
                         tooltip: "Export profiler trace";
+                        control-height: Theme.field-height;
                         clicked => {
                             EditorBridge.export-trace();
                         }
