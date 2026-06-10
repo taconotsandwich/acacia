@@ -1,9 +1,84 @@
 use acacia_ecs::transform3d::{GlobalTransform3D, LocalTransform3D};
+use acacia_ecs::world::World;
 
 use crate::error_buffer::set_last_error;
 use crate::ffi::{access, world_ptr::with_world};
 use crate::status::StatusCode;
 use crate::types::{FfiEntity, FfiQuat, FfiTransform3D, FfiVec3};
+
+/// Read-through world transform for the global-space getters.
+///
+/// During deferred dispatch a script's own writes are recorded in the local
+/// transform overlay (see [`acacia_entity_set_position_3d`] /
+/// [`acacia_entity_set_transform_3d`]). The world-space getters
+/// (`GlobalTransform3D`) are otherwise only refreshed by transform propagation,
+/// which runs in a later phase, so without this they would return the
+/// start-of-phase (stale) world value within the same frame.
+///
+/// When `entity` has a pending local overlay, recompute its world transform from
+/// the overlaid local transform composed with the parent's last-known global
+/// (or identity for a root). This delivers read-your-writes for the entity's own
+/// world-space writes (and reads derived from them, e.g. Forward from
+/// WorldRotation), recomputed via the same affine composition transform
+/// propagation uses.
+///
+/// Returns `None` when not in deferred mode, when the entity has no overlay
+/// entry, or when the entity has no live `GlobalTransform3D` (in which case the
+/// caller preserves the live-component / `ComponentNotFound` semantics).
+///
+/// Known limitation (out of scope, by design): this is per-entity. Moving a
+/// PARENT and reading a CHILD's world position in the same frame still returns
+/// the child's start-of-phase world value — the parent's overlay does not
+/// propagate to children until the next propagation phase.
+fn overlaid_global_transform_3d(
+    world: &World,
+    entity: acacia_core::Entity,
+) -> Option<GlobalTransform3D> {
+    if !crate::script_commands::is_deferred() {
+        return None;
+    }
+    // Only the entity's OWN pending write triggers a recompute; untouched
+    // entities keep reading their live global directly.
+    let pending = crate::script_commands::overlay_get(entity)?;
+    // The read-through only overlays a *live* component; if the entity has no
+    // GlobalTransform3D the caller reports ComponentNotFound, unchanged.
+    world.get_component::<GlobalTransform3D>(entity)?;
+
+    // Effective local = overlay fields merged over the live local transform
+    // (or identity if the entity somehow lacks a live local).
+    let mut effective_local = world
+        .get_component::<LocalTransform3D>(entity)
+        .copied()
+        .unwrap_or_else(LocalTransform3D::identity);
+    if let Some(p) = pending.position {
+        effective_local.position = p;
+    }
+    if let Some(r) = pending.rotation {
+        effective_local.rotation = r;
+    }
+    if let Some(s) = pending.scale {
+        effective_local.scale = s;
+    }
+
+    // Resolve the parent, consulting the parent overlay first (mirrors
+    // `acacia_entity_get_parent`), then the live `Parent` component. The parent's
+    // global is its start-of-phase value (see the known-limitation note above).
+    let parent = crate::script_commands::overlay_get_parent(entity).unwrap_or_else(|| {
+        world
+            .get_component::<acacia_ecs::hierarchy::Parent>(entity)
+            .map(|p| p.0)
+    });
+
+    let parent_global = match parent {
+        Some(p) => world
+            .get_component::<GlobalTransform3D>(p)
+            .copied()
+            .unwrap_or_else(GlobalTransform3D::identity),
+        None => GlobalTransform3D::identity(),
+    };
+
+    Some(parent_global.combined_with_local(&effective_local))
+}
 
 /// Copy the entity's `LocalTransform3D` into `out`.
 ///
@@ -228,6 +303,16 @@ pub unsafe extern "C" fn acacia_entity_get_global_transform_3d(
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
+        if let Some(gt) = overlaid_global_transform_3d(world, e) {
+            unsafe {
+                *out = FfiTransform3D {
+                    position: FfiVec3::from(gt.position),
+                    rotation: FfiQuat::from(gt.rotation),
+                    scale: FfiVec3::from(gt.scale),
+                }
+            };
+            return StatusCode::Ok;
+        }
         match world.get_component::<GlobalTransform3D>(e) {
             Some(gt) => {
                 unsafe {
@@ -273,6 +358,10 @@ pub unsafe extern "C" fn acacia_entity_get_global_position_3d(
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
         }
+        if let Some(gt) = overlaid_global_transform_3d(world, e) {
+            unsafe { *out = FfiVec3::from(gt.position) };
+            return StatusCode::Ok;
+        }
         match world.get_component::<GlobalTransform3D>(e) {
             Some(gt) => {
                 unsafe { *out = FfiVec3::from(gt.position) };
@@ -311,6 +400,10 @@ pub unsafe extern "C" fn acacia_entity_get_global_rotation_3d(
         if !world.is_alive(e) {
             set_last_error("entity is not alive");
             return StatusCode::EntityDead;
+        }
+        if let Some(gt) = overlaid_global_transform_3d(world, e) {
+            unsafe { *out = FfiQuat::from(gt.rotation) };
+            return StatusCode::Ok;
         }
         match world.get_component::<GlobalTransform3D>(e) {
             Some(gt) => {
@@ -985,6 +1078,431 @@ mod dual_path_tests {
         };
         let get_status = unsafe { acacia_entity_get_transform_3d(entity, &mut out) };
         assert_eq!(get_status, StatusCode::ComponentNotFound);
+
+        end_script_overlay();
+        exit_deferred();
+        let _ = take_commands();
+        clear_world_ptr();
+    }
+}
+
+#[cfg(test)]
+mod world_space_read_your_writes_tests {
+    //! Read-your-writes for the WORLD-space transform getters. The local getters
+    //! already merge the per-field overlay (see the `tests` module above); these
+    //! tests guard that a script's own write to a world-space property is visible
+    //! to a same-frame read of that property (and of derived reads like Forward),
+    //! recomputed from the overlaid local transform combined with the parent's
+    //! last global. Cross-entity staleness (move a PARENT, read the CHILD same
+    //! frame) is an explicit known limitation, documented by
+    //! `world_read_of_child_is_stale_when_parent_moved_known_limitation`.
+
+    use super::*;
+    use crate::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
+    use crate::script_commands::{
+        begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred, take_commands,
+    };
+    use acacia_ecs::hierarchy::Parent;
+    use acacia_ecs::world::World;
+    use glam::{Quat, Vec3};
+
+    /// Build a world with the transform + hierarchy components registered.
+    fn fresh_world() -> World {
+        clear_world_ptr();
+        exit_deferred();
+        let _ = take_commands();
+        end_script_overlay();
+
+        let mut world = World::new();
+        world.register_component::<LocalTransform3D>("LocalTransform3D");
+        world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+        world.register_component::<Parent>("Parent");
+        world
+    }
+
+    /// Spawn a root entity with the given local transform and a matching global
+    /// (as transform propagation would have produced at start-of-phase).
+    fn spawn_root(world: &mut World, local: LocalTransform3D) -> FfiEntity {
+        let e = world.spawn();
+        world.add_component(e, local);
+        world.add_component(
+            e,
+            GlobalTransform3D {
+                position: local.position,
+                rotation: local.rotation,
+                scale: local.scale,
+            },
+        );
+        FfiEntity::from(e)
+    }
+
+    fn set_position(entity: FfiEntity, x: f32, y: f32, z: f32) {
+        let pos = FfiVec3 { x, y, z };
+        let status = unsafe { acacia_entity_set_position_3d(entity, &pos) };
+        assert_eq!(status, StatusCode::Ok);
+    }
+
+    fn set_transform(entity: FfiEntity, t: FfiTransform3D) {
+        let status = unsafe { acacia_entity_set_transform_3d(entity, &t) };
+        assert_eq!(status, StatusCode::Ok);
+    }
+
+    fn get_global_position(entity: FfiEntity) -> Vec3 {
+        let mut out = FfiVec3 {
+            x: f32::NAN,
+            y: f32::NAN,
+            z: f32::NAN,
+        };
+        let status = unsafe { acacia_entity_get_global_position_3d(entity, &mut out) };
+        assert_eq!(status, StatusCode::Ok);
+        Vec3::new(out.x, out.y, out.z)
+    }
+
+    fn get_global_rotation(entity: FfiEntity) -> Quat {
+        let mut out = FfiQuat {
+            x: f32::NAN,
+            y: f32::NAN,
+            z: f32::NAN,
+            w: f32::NAN,
+        };
+        let status = unsafe { acacia_entity_get_global_rotation_3d(entity, &mut out) };
+        assert_eq!(status, StatusCode::Ok);
+        Quat::from_xyzw(out.x, out.y, out.z, out.w)
+    }
+
+    fn get_global_transform(entity: FfiEntity) -> (Vec3, Quat, Vec3) {
+        let mut out = FfiTransform3D {
+            position: FfiVec3 {
+                x: f32::NAN,
+                y: f32::NAN,
+                z: f32::NAN,
+            },
+            rotation: FfiQuat {
+                x: f32::NAN,
+                y: f32::NAN,
+                z: f32::NAN,
+                w: f32::NAN,
+            },
+            scale: FfiVec3 {
+                x: f32::NAN,
+                y: f32::NAN,
+                z: f32::NAN,
+            },
+        };
+        let status = unsafe { acacia_entity_get_global_transform_3d(entity, &mut out) };
+        assert_eq!(status, StatusCode::Ok);
+        (
+            Vec3::new(out.position.x, out.position.y, out.position.z),
+            Quat::from_xyzw(
+                out.rotation.x,
+                out.rotation.y,
+                out.rotation.z,
+                out.rotation.w,
+            ),
+            Vec3::new(out.scale.x, out.scale.y, out.scale.z),
+        )
+    }
+
+    fn assert_vec3_eq(actual: Vec3, expected: Vec3, what: &str) {
+        assert!(
+            (actual - expected).length() < 1e-4,
+            "{what}: expected {expected:?}, got {actual:?}"
+        );
+    }
+
+    fn assert_quat_eq(actual: Quat, expected: Quat, what: &str) {
+        // Quaternions q and -q represent the same rotation.
+        let dot = actual.dot(expected).abs();
+        assert!(
+            dot > 0.9999,
+            "{what}: expected {expected:?}, got {actual:?} (|dot|={dot})"
+        );
+    }
+
+    /// FAILING-FIRST repro for engine finding #48: a root entity's own
+    /// same-frame world-position write must be visible to a same-frame
+    /// world-position read.
+    #[test]
+    fn root_world_position_read_your_writes() {
+        let mut world = fresh_world();
+        let e = spawn_root(&mut world, LocalTransform3D::identity());
+        set_world_ptr(&mut world as *mut World);
+        enter_deferred();
+        begin_script_overlay();
+
+        // C#'s WorldPosition setter on a root translates to a local-position write.
+        set_position(e, 5.0, 6.0, 7.0);
+        let got = get_global_position(e);
+
+        assert_vec3_eq(
+            got,
+            Vec3::new(5.0, 6.0, 7.0),
+            "same-frame world-position read must observe own write",
+        );
+
+        end_script_overlay();
+        exit_deferred();
+        let _ = take_commands();
+        clear_world_ptr();
+    }
+
+    /// World-rotation same-frame read-back, plus the derived Forward (+Z) read
+    /// that C#'s `Forward` property computes from `WorldRotation`.
+    #[test]
+    fn root_world_rotation_and_forward_read_your_writes() {
+        let mut world = fresh_world();
+        let e = spawn_root(&mut world, LocalTransform3D::identity());
+        set_world_ptr(&mut world as *mut World);
+        enter_deferred();
+        begin_script_overlay();
+
+        // C#'s WorldRotation setter on a root translates to a full local-transform
+        // write (LocalRotation reads the local transform then re-sets it).
+        let rot = Quat::from_rotation_y(std::f32::consts::FRAC_PI_2);
+        set_transform(
+            e,
+            FfiTransform3D {
+                position: FfiVec3 {
+                    x: 0.0,
+                    y: 0.0,
+                    z: 0.0,
+                },
+                rotation: FfiQuat::from(rot),
+                scale: FfiVec3 {
+                    x: 1.0,
+                    y: 1.0,
+                    z: 1.0,
+                },
+            },
+        );
+
+        assert_quat_eq(
+            get_global_rotation(e),
+            rot,
+            "same-frame world-rotation read must observe own write",
+        );
+
+        // Forward = rotate local +Z by WorldRotation. Rotating +Z by +90deg about
+        // Y yields +X.
+        let forward = Quat::from(FfiQuat::from(get_global_rotation(e))) * Vec3::Z;
+        assert_vec3_eq(
+            forward,
+            Vec3::X,
+            "derived Forward must reflect the just-written world rotation",
+        );
+
+        end_script_overlay();
+        exit_deferred();
+        let _ = take_commands();
+        clear_world_ptr();
+    }
+
+    /// Mixed sequence: a LOCAL position write on a root must also be visible to a
+    /// same-frame WORLD position read (root local == world), and the full global
+    /// transform must merge the overlaid field over the live rotation/scale.
+    #[test]
+    fn local_write_then_world_read_is_coherent_on_root() {
+        let mut world = fresh_world();
+        let e = spawn_root(
+            &mut world,
+            LocalTransform3D {
+                position: Vec3::ZERO,
+                rotation: Quat::from_rotation_z(0.5),
+                scale: Vec3::new(2.0, 2.0, 2.0),
+            },
+        );
+        set_world_ptr(&mut world as *mut World);
+        enter_deferred();
+        begin_script_overlay();
+
+        set_position(e, 1.0, 2.0, 3.0);
+        let (pos, rot, scale) = get_global_transform(e);
+
+        assert_vec3_eq(
+            pos,
+            Vec3::new(1.0, 2.0, 3.0),
+            "overlaid local position must read through to the world transform",
+        );
+        assert_quat_eq(
+            rot,
+            Quat::from_rotation_z(0.5),
+            "untouched world rotation must come from the live transform",
+        );
+        assert_vec3_eq(
+            scale,
+            Vec3::new(2.0, 2.0, 2.0),
+            "untouched world scale must come from the live transform",
+        );
+
+        end_script_overlay();
+        exit_deferred();
+        let _ = take_commands();
+        clear_world_ptr();
+    }
+
+    /// After the frame boundary the deferred write lands in the live world, and a
+    /// next-frame world read (post-propagation) agrees with the same-frame
+    /// overlaid read. No divergence across the boundary.
+    #[test]
+    fn world_read_back_agrees_across_frame_boundary() {
+        let mut world = fresh_world();
+        let e = spawn_root(&mut world, LocalTransform3D::identity());
+        let entity = acacia_core::Entity::from(e);
+        set_world_ptr(&mut world as *mut World);
+        enter_deferred();
+
+        begin_script_overlay();
+        set_position(e, 9.0, 8.0, 7.0);
+        let same_frame = get_global_position(e);
+        end_script_overlay();
+
+        clear_world_ptr();
+        exit_deferred();
+        crate::script_commands::flush_core_commands(&mut world);
+        // Propagation recomputes GlobalTransform3D from the now-live local write.
+        world.propagate_transforms_3d();
+
+        let next_frame = world
+            .get_component::<GlobalTransform3D>(entity)
+            .unwrap()
+            .position;
+        assert_vec3_eq(
+            next_frame,
+            same_frame,
+            "next-frame world position must match the same-frame overlaid read",
+        );
+        assert_vec3_eq(next_frame, Vec3::new(9.0, 8.0, 7.0), "write must be live");
+    }
+
+    /// A PARENTED entity's own world-position write reads back correctly: the
+    /// overlay must NOT double-apply the parent transform. C#'s WorldPosition
+    /// setter computes the local from the parent's world, writes local; the world
+    /// getter recombines parent-global with overlaid-local to reproduce the value.
+    #[test]
+    fn parented_world_position_own_read_your_writes() {
+        let mut world = fresh_world();
+        // Parent translated to (10,0,0), rotated +90deg about Y, uniform scale 2.
+        let parent_rot = Quat::from_rotation_y(std::f32::consts::FRAC_PI_2);
+        let parent = world.spawn();
+        let parent_local = LocalTransform3D {
+            position: Vec3::new(10.0, 0.0, 0.0),
+            rotation: parent_rot,
+            scale: Vec3::new(2.0, 2.0, 2.0),
+        };
+        world.add_component(parent, parent_local);
+        world.add_component(
+            parent,
+            GlobalTransform3D {
+                position: parent_local.position,
+                rotation: parent_local.rotation,
+                scale: parent_local.scale,
+            },
+        );
+
+        // Child under that parent, starting at local origin.
+        let child = world.spawn();
+        world.add_component(child, LocalTransform3D::identity());
+        world.add_component(child, GlobalTransform3D::identity());
+        world.add_component(child, Parent(parent));
+        // Establish the child's start-of-phase global via real propagation.
+        world.propagate_transforms_3d();
+
+        let child_ffi = FfiEntity::from(child);
+        let parent_global = *world.get_component::<GlobalTransform3D>(parent).unwrap();
+
+        set_world_ptr(&mut world as *mut World);
+        enter_deferred();
+        begin_script_overlay();
+
+        // Emulate C#'s WorldPosition setter for a parented node: compute local
+        // from desired world and the parent's world, then write local.
+        let desired_world = Vec3::new(3.0, 4.0, 5.0);
+        let unrotated = parent_global.rotation.inverse() * (desired_world - parent_global.position);
+        let local = unrotated / parent_global.scale;
+        set_position(child_ffi, local.x, local.y, local.z);
+
+        let got = get_global_position(child_ffi);
+        assert_vec3_eq(
+            got,
+            desired_world,
+            "parented own world-write must read back as the written world value (no double parent math)",
+        );
+
+        end_script_overlay();
+        exit_deferred();
+        let _ = take_commands();
+        clear_world_ptr();
+    }
+
+    /// KNOWN LIMITATION (out of scope, documented): moving a PARENT and reading a
+    /// CHILD's world position in the SAME frame returns the child's
+    /// start-of-phase world value, because the overlay is per-entity and the
+    /// child's parent-derived world is only recomputed at propagation. This test
+    /// pins the current (stale) behavior so a future cross-entity campaign can
+    /// flip it deliberately.
+    #[test]
+    fn world_read_of_child_is_stale_when_parent_moved_known_limitation() {
+        let mut world = fresh_world();
+        let parent = world.spawn();
+        world.add_component(parent, LocalTransform3D::identity());
+        world.add_component(parent, GlobalTransform3D::identity());
+
+        let child = world.spawn();
+        world.add_component(child, LocalTransform3D::identity());
+        world.add_component(child, GlobalTransform3D::identity());
+        world.add_component(child, Parent(parent));
+        world.propagate_transforms_3d();
+
+        let parent_ffi = FfiEntity::from(parent);
+        let child_ffi = FfiEntity::from(child);
+
+        set_world_ptr(&mut world as *mut World);
+        enter_deferred();
+        begin_script_overlay();
+
+        // Move the PARENT this frame.
+        set_position(parent_ffi, 100.0, 0.0, 0.0);
+
+        // The CHILD (untouched by this script) still reads its start-of-phase
+        // world position: the overlay does not propagate to children.
+        let child_world = get_global_position(child_ffi);
+        assert_vec3_eq(
+            child_world,
+            Vec3::ZERO,
+            "known limitation: child world is stale until propagation (parent move not seen same-frame)",
+        );
+
+        end_script_overlay();
+        exit_deferred();
+        let _ = take_commands();
+        clear_world_ptr();
+    }
+
+    /// An entity the script did not touch (no overlay entry) reads the live
+    /// GlobalTransform3D unchanged: the read-through must not perturb the
+    /// non-overlaid path.
+    #[test]
+    fn untouched_entity_reads_live_global_unchanged() {
+        let mut world = fresh_world();
+        let e = spawn_root(
+            &mut world,
+            LocalTransform3D {
+                position: Vec3::new(1.0, 2.0, 3.0),
+                rotation: Quat::IDENTITY,
+                scale: Vec3::ONE,
+            },
+        );
+        set_world_ptr(&mut world as *mut World);
+        enter_deferred();
+        begin_script_overlay();
+
+        // No write for `e`.
+        let got = get_global_position(e);
+        assert_vec3_eq(
+            got,
+            Vec3::new(1.0, 2.0, 3.0),
+            "untouched entity must read its live global position",
+        );
 
         end_script_overlay();
         exit_deferred();
