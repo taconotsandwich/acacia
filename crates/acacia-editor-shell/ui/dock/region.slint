@@ -139,7 +139,10 @@ export component DockLeaf inherits Rectangle {
                             color: tab.active ? Theme.text : Theme.dim-text;
                             font-size: Theme.font-body;
                             font-family: Theme.ui-font;
-                            font-weight: tab.active ? 600 : 400;
+                            // Constant weight so the active/inactive switch never
+                            // shifts the rendered baseline; active vs inactive
+                            // stays distinguished by color and tab background.
+                            font-weight: 600;
                             vertical-alignment: center;
                             horizontal-stretch: 1;
                             overflow: elide;

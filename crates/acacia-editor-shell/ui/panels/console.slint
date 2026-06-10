@@ -26,6 +26,7 @@ export component ConsolePanel inherits Rectangle {
                 padding-top: Theme.panel-pad-v;
                 padding-bottom: Theme.panel-pad-v;
                 HorizontalLayout {
+                    alignment: center;
                     spacing: Theme.spacing-tight;
                     FlatButton {
                         text: "Clear";
@@ -38,6 +39,7 @@ export component ConsolePanel inherits Rectangle {
                     FlatField {
                         placeholder: "command (e.g. help, spawn-empty)";
                         horizontal-stretch: 1;
+                        text-y-nudge: Theme.baseline-nudge;
                         clear-on-accept: true;
                         // Command input: clicking away must not submit a
                         // half-typed command; only Enter submits.
@@ -85,11 +87,12 @@ export component ConsolePanel inherits Rectangle {
                     Text {
                         text: row.source;
                         color: Theme.dim-text;
-                        font-size: Theme.font-body;
+                        font-size: Theme.font-label;
                         font-family: Theme.ui-font;
                         vertical-alignment: center;
                         width: 120px;
                         horizontal-alignment: right;
+                        overflow: elide;
                     }
                 }
             }

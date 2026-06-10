@@ -425,6 +425,7 @@ export component AssetsPanel inherits Rectangle {
                             color: Theme.text;
                             font-size: Theme.font-body;
                             font-family: Theme.ui-font;
+                            height: 18px;
                             horizontal-alignment: center;
                             vertical-alignment: center;
                             overflow: elide;
@@ -435,6 +436,7 @@ export component AssetsPanel inherits Rectangle {
                             color: Theme.dim-text;
                             font-size: Theme.font-caption;
                             font-family: Theme.ui-font;
+                            height: 18px;
                             horizontal-alignment: center;
                             vertical-alignment: center;
                             overflow: elide;
@@ -463,17 +465,23 @@ export component AssetsPanel inherits Rectangle {
                     VerticalLayout {
                         padding: 6px;
                         spacing: Theme.spacing-tight;
-                        Image {
-                            source: tile.thumbnail;
-                            image-fit: contain;
-                            height: 60px;
+                        Rectangle {
                             width: 100%;
+                            height: 60px;
+                            Image {
+                                source: tile.thumbnail;
+                                image-fit: contain;
+                                width: 100%;
+                                height: parent.height;
+                                y: (parent.height - self.height) / 2;
+                            }
                         }
                         Text {
                             text: tile.name;
                             color: Theme.text;
                             font-size: Theme.font-body;
                             font-family: Theme.ui-font;
+                            height: 18px;
                             horizontal-alignment: center;
                             vertical-alignment: center;
                             overflow: elide;
@@ -484,6 +492,7 @@ export component AssetsPanel inherits Rectangle {
                             color: Theme.dim-text;
                             font-size: Theme.font-caption;
                             font-family: Theme.ui-font;
+                            height: 18px;
                             horizontal-alignment: center;
                             vertical-alignment: center;
                             overflow: elide;
@@ -494,8 +503,8 @@ export component AssetsPanel inherits Rectangle {
                 AssetActionsButton {
                     asset: tile;
                     visible: tile.selected || grid-touch.has-hover;
-                    x: parent.width - self.width - 4px;
-                    y: 4px;
+                    x: parent.width - self.width - Theme.spacing-tight;
+                    y: Theme.spacing-tight;
                     open-menu => {
                         asset-item-menu.show();
                     }

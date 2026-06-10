@@ -91,12 +91,21 @@ export component HierarchyPanel inherits Rectangle {
                 padding-top: Theme.panel-pad-v;
                 padding-bottom: Theme.panel-pad-v;
                 spacing: Theme.spacing-norm;
-                Icon {
-                    source: Icons.search;
-                    tint: Theme.dim-text;
+                // Center the search glyph on the field's content box (the row's
+                // padded interior) rather than the full strip, so the icon and the
+                // field text share a midline. The wrapper takes the layout-assigned
+                // height; the icon centers within it (with the JetBrains baseline
+                // nudge).
+                Rectangle {
                     width: 14px;
-                    height: 14px;
-                    y: (parent.height - self.height) / 2 + Theme.baseline-nudge;
+                    Icon {
+                        source: Icons.search;
+                        tint: Theme.dim-text;
+                        width: 14px;
+                        height: 14px;
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2 + Theme.baseline-nudge;
+                    }
                 }
                 FlatField {
                     placeholder: "Filter  (name, s:script)";
