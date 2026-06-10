@@ -253,6 +253,16 @@ export global EditorBridge {
     callback reimport-asset();
     callback reimport-stale-assets();
     callback refresh-assets();
+    // Asset-browser "Create" menu. Each creates a new asset under a fixed folder
+    // with a uniquified default name, then scopes the browser to that folder and
+    // selects the new asset so the user can rename it inline. create-primitive-mesh
+    // takes the shape ("cube"|"sphere"|"plane"|"capsule").
+    callback create-folder();
+    callback create-material();
+    callback create-animation-clip();
+    callback create-ui-document();
+    callback create-script();
+    callback create-primitive-mesh(string);
     callback rename-asset(string);
     callback move-asset();
     callback delete-asset();

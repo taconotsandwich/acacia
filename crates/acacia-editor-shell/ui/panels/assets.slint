@@ -21,7 +21,7 @@ component AssetBrowserActionsButton inherits Rectangle {
     browser-menu := PopupWindow {
         close-policy: close-on-click-outside;
         width: 218px;
-        height: 154px;
+        height: 407px;
         Rectangle {
             width: 100%;
             height: 100%;
@@ -33,6 +33,104 @@ component AssetBrowserActionsButton inherits Rectangle {
             VerticalLayout {
                 padding-top: 6px;
                 padding-bottom: 6px;
+                MenuActionRow {
+                    width: 100%;
+                    text: "New Folder";
+                    tooltip: "Create a new asset folder";
+                    icon: Icons.folder;
+                    clicked => {
+                        EditorBridge.create-folder();
+                        browser-menu.close();
+                    }
+                }
+                MenuActionRow {
+                    width: 100%;
+                    text: "New Material";
+                    tooltip: "Create a new material asset";
+                    icon: Icons.plus;
+                    clicked => {
+                        EditorBridge.create-material();
+                        browser-menu.close();
+                    }
+                }
+                MenuActionRow {
+                    width: 100%;
+                    text: "New Animation Clip";
+                    tooltip: "Create a new animation clip asset";
+                    icon: Icons.plus;
+                    clicked => {
+                        EditorBridge.create-animation-clip();
+                        browser-menu.close();
+                    }
+                }
+                MenuActionRow {
+                    width: 100%;
+                    text: "New UI Document";
+                    tooltip: "Create a new UI document asset";
+                    icon: Icons.plus;
+                    clicked => {
+                        EditorBridge.create-ui-document();
+                        browser-menu.close();
+                    }
+                }
+                MenuActionRow {
+                    width: 100%;
+                    text: "New Script";
+                    tooltip: "Create a new C# script asset";
+                    icon: Icons.plus;
+                    clicked => {
+                        EditorBridge.create-script();
+                        browser-menu.close();
+                    }
+                }
+                Rectangle {
+                    height: 1px;
+                    background: Theme.border;
+                }
+                MenuActionRow {
+                    width: 100%;
+                    text: "New Cube";
+                    tooltip: "Create a new cube mesh asset";
+                    icon: Icons.plus;
+                    clicked => {
+                        EditorBridge.create-primitive-mesh("cube");
+                        browser-menu.close();
+                    }
+                }
+                MenuActionRow {
+                    width: 100%;
+                    text: "New Sphere";
+                    tooltip: "Create a new sphere mesh asset";
+                    icon: Icons.plus;
+                    clicked => {
+                        EditorBridge.create-primitive-mesh("sphere");
+                        browser-menu.close();
+                    }
+                }
+                MenuActionRow {
+                    width: 100%;
+                    text: "New Plane";
+                    tooltip: "Create a new plane mesh asset";
+                    icon: Icons.plus;
+                    clicked => {
+                        EditorBridge.create-primitive-mesh("plane");
+                        browser-menu.close();
+                    }
+                }
+                MenuActionRow {
+                    width: 100%;
+                    text: "New Capsule";
+                    tooltip: "Create a new capsule mesh asset";
+                    icon: Icons.plus;
+                    clicked => {
+                        EditorBridge.create-primitive-mesh("capsule");
+                        browser-menu.close();
+                    }
+                }
+                Rectangle {
+                    height: 1px;
+                    background: Theme.border;
+                }
                 MenuActionRow {
                     width: 100%;
                     text: "Import Asset";

@@ -3,9 +3,11 @@ use std::path::Path;
 use acacia_api_desc::DescriptorManifest;
 
 use crate::{
+    asset_tree::{join_asset_folder, normalize_folder_arg},
     project::{self, EditorProjectError, LoadedProjectInfo},
     state::{DropPosition, EditorPanelSnapshot, EditorState, EditorStateError},
 };
+use std::path::PathBuf;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum EditorCommandStatus {
@@ -1080,6 +1082,67 @@ impl EditorService {
                 None,
             ),
         }
+    }
+
+    /// Create an asset folder named `name` under the project-relative `parent`
+    /// folder, creating intermediate folders as needed. The resolved folder is
+    /// the normalized join of `parent` and `name` (no `assets/` prefix). Returns
+    /// the command result; the folder path is carried in the message.
+    pub fn create_asset_folder(&mut self, parent: &str, name: &str) -> EditorCommandResult {
+        let folder = normalize_folder_arg(&join_asset_folder(parent, name));
+        let folder_path = match self.resolve_asset_folder_path(&folder) {
+            Ok(path) => path,
+            Err(result) => return result,
+        };
+        match std::fs::create_dir_all(&folder_path) {
+            Ok(()) => EditorCommandResult::succeeded(
+                format!("Created asset folder {folder}."),
+                "assets",
+                vec![EditorRefreshHint::Assets],
+            ),
+            Err(err) => EditorCommandResult::failed(
+                format!("Create asset folder failed: {err}"),
+                "assets",
+                EditorCommandErrorKind::Io,
+                Vec::new(),
+            ),
+        }
+    }
+
+    /// Resolve a normalized project-relative asset `folder` (no `assets/`
+    /// prefix) to an absolute filesystem path under the open project's `assets/`
+    /// directory. Rejects empty folders, missing projects, and `.`/`..`
+    /// segments, mirroring the headless `EditorAssets.CreateFolder` route.
+    fn resolve_asset_folder_path(&self, folder: &str) -> Result<PathBuf, EditorCommandResult> {
+        if folder.is_empty() {
+            return Err(EditorCommandResult::failed(
+                "Asset folder path cannot be empty.",
+                "assets",
+                EditorCommandErrorKind::Validation,
+                Vec::new(),
+            ));
+        }
+        let project_path = self.state.project_path();
+        if project_path.is_empty() {
+            return Err(EditorCommandResult::failed(
+                "No project is open.",
+                "assets",
+                EditorCommandErrorKind::Project,
+                Vec::new(),
+            ));
+        }
+        if folder
+            .split('/')
+            .any(|part| !part.is_empty() && (part == "." || part == ".."))
+        {
+            return Err(EditorCommandResult::failed(
+                format!("Invalid asset folder path '{folder}'."),
+                "assets",
+                EditorCommandErrorKind::Validation,
+                Vec::new(),
+            ));
+        }
+        Ok(PathBuf::from(project_path).join("assets").join(folder))
     }
 
     pub fn attach_script_to_selected_node(&mut self, script_name: &str) -> EditorCommandResult {
@@ -2472,6 +2535,70 @@ mod tests {
             refreshed.lifecycle_state,
             crate::state::AssetLifecycleState::Imported
         );
+    }
+
+    #[test]
+    fn service_creates_asset_folder_on_disk() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let (mut service, _) = EditorService::create_project(&project_dir).unwrap();
+
+        let result = service.create_asset_folder("textures", "ui");
+
+        assert_eq!(result.status, EditorCommandStatus::Succeeded);
+        assert_eq!(result.message, "Created asset folder textures/ui.");
+        assert!(result.refresh_hints.contains(&EditorRefreshHint::Assets));
+        assert!(project_dir.join("assets/textures/ui").is_dir());
+    }
+
+    #[test]
+    fn service_create_asset_folder_into_root_creates_named_folder() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let (mut service, _) = EditorService::create_project(&project_dir).unwrap();
+
+        let result = service.create_asset_folder("", "headless");
+
+        assert_eq!(result.status, EditorCommandStatus::Succeeded);
+        assert_eq!(result.message, "Created asset folder headless.");
+        assert!(project_dir.join("assets/headless").is_dir());
+    }
+
+    #[test]
+    fn service_create_asset_folder_rejects_empty_name() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let (mut service, _) = EditorService::create_project(&project_dir).unwrap();
+
+        let result = service.create_asset_folder("", "");
+
+        assert_eq!(result.status, EditorCommandStatus::Failed);
+        assert_eq!(result.error_kind, Some(EditorCommandErrorKind::Validation));
+        assert_eq!(result.message, "Asset folder path cannot be empty.");
+    }
+
+    #[test]
+    fn service_create_asset_folder_rejects_traversal_segments() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let (mut service, _) = EditorService::create_project(&project_dir).unwrap();
+
+        let result = service.create_asset_folder("textures", "..");
+
+        assert_eq!(result.status, EditorCommandStatus::Failed);
+        assert_eq!(result.error_kind, Some(EditorCommandErrorKind::Validation));
+        assert!(result.message.starts_with("Invalid asset folder path"));
+    }
+
+    #[test]
+    fn service_create_asset_folder_requires_open_project() {
+        let mut service = EditorService::new();
+
+        let result = service.create_asset_folder("", "headless");
+
+        assert_eq!(result.status, EditorCommandStatus::Failed);
+        assert_eq!(result.error_kind, Some(EditorCommandErrorKind::Project));
+        assert_eq!(result.message, "No project is open.");
     }
 
     #[test]

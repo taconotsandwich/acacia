@@ -7,11 +7,16 @@ use std::time::{Duration, Instant};
 use base64::Engine as _;
 
 use acacia_console::{CommandResult, ConsoleTracingLayer, LogCollector, LogEntry, LogLevel};
+use acacia_editor::asset_tree::{asset_parent_folder, immediate_child_folder, join_asset_folder};
 use acacia_editor::host::{overlay_live_transforms, EditorHost};
 use acacia_editor::play::PlayModeBackend;
 use acacia_editor::protocol;
-use acacia_editor::service::{EditorCommandResult, EditorRefreshHint, EditorService};
-use acacia_editor::state::{ConsoleEntry, DropPosition, EditorPanelSnapshot, SectionKind};
+use acacia_editor::service::{
+    EditorCommandResult, EditorCommandStatus, EditorRefreshHint, EditorService,
+};
+use acacia_editor::state::{
+    AssetEntry, ConsoleEntry, DropPosition, EditorPanelSnapshot, SectionKind,
+};
 use acacia_node::NodeFile;
 use glam::Vec3;
 use slint::{
@@ -1868,6 +1873,16 @@ fn wire_floating_action_forwarders(floating: &FloatingPanelWindow, window: &Main
     forward0!(on_reimport_asset, invoke_reimport_asset);
     forward0!(on_reimport_stale_assets, invoke_reimport_stale_assets);
     forward0!(on_refresh_assets, invoke_refresh_assets);
+    forward0!(on_create_folder, invoke_create_folder);
+    forward0!(on_create_material, invoke_create_material);
+    forward0!(on_create_animation_clip, invoke_create_animation_clip);
+    forward0!(on_create_ui_document, invoke_create_ui_document);
+    forward0!(on_create_script, invoke_create_script);
+    forward1!(
+        on_create_primitive_mesh,
+        invoke_create_primitive_mesh,
+        shape
+    );
     forward1!(on_rename_asset, invoke_rename_asset, name);
     forward0!(on_move_asset, invoke_move_asset);
     forward0!(on_delete_asset, invoke_delete_asset);
@@ -1906,6 +1921,52 @@ fn run_command(
     // Borrow released above; `apply_refresh` re-borrows to snapshot + repaint.
     apply_refresh(window, host, &result.refresh_hints);
     result
+}
+
+/// After a "Create" command lands a new asset, scope the browser to its fixed
+/// `folder` (prefix-less stored form) and select it by `asset_id`, folding the
+/// follow-up commands' refresh hints into `base` so the single `run_command`
+/// sync repaints everything at once. The new asset becomes visible and selected
+/// so the selection-strip rename field is ready for inline rename. A no-op when
+/// the create failed or no id resolved.
+fn reveal_created_asset(
+    service: &mut EditorService,
+    mut base: EditorCommandResult,
+    folder: &str,
+    asset_id: &str,
+) -> EditorCommandResult {
+    if base.status == EditorCommandStatus::Failed {
+        return base;
+    }
+    merge_command_hints(&mut base, service.set_asset_browser_folder(folder));
+    if !asset_id.is_empty() {
+        merge_command_hints(&mut base, service.select_asset(asset_id));
+    }
+    base
+}
+
+/// Append `source`'s refresh hints onto `target`, skipping duplicates. Lets a
+/// wire chain several service calls under one `run_command` and still sync each
+/// touched surface exactly once.
+fn merge_command_hints(target: &mut EditorCommandResult, source: EditorCommandResult) {
+    for hint in source.refresh_hints {
+        if !target.refresh_hints.contains(&hint) {
+            target.refresh_hints.push(hint);
+        }
+    }
+}
+
+/// Resolve the registered asset id for a project-relative `path` in the freshly
+/// refreshed snapshot. Used by the clip / UI-document / script create wires,
+/// whose service methods return the new path rather than the id.
+fn asset_id_for_path(service: &EditorService, path: &str) -> String {
+    service
+        .snapshot()
+        .assets
+        .into_iter()
+        .find(|asset| asset.path == path)
+        .map(|asset| asset.id)
+        .unwrap_or_default()
 }
 
 /// Repaint the panels named by `hints` and reflect a scene-affecting edit into the
@@ -3046,6 +3107,125 @@ fn wire_actions(
         }
     });
 
+    // "Create" menu. Each wire creates an asset under a fixed folder with a
+    // uniquified default name, then scopes the browser to that folder and selects
+    // the new asset so the user can rename it inline via the selection strip.
+    bridge.on_create_folder({
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        move || {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let snapshot = host.borrow().service().snapshot();
+            let parent = snapshot.asset_browser_folder.clone();
+            let name = unique_folder_name(&snapshot.assets, &parent, "NewFolder");
+            let folder = join_asset_folder(&parent, &name);
+            run_command(&host, &window, move |service| {
+                let mut result = service.create_asset_folder(&parent, &name);
+                if result.status != EditorCommandStatus::Failed {
+                    merge_command_hints(&mut result, service.set_asset_browser_folder(&folder));
+                }
+                result
+            });
+        }
+    });
+
+    bridge.on_create_material({
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        move || {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let assets = host.borrow().service().snapshot().assets;
+            let name = unique_asset_stem(&assets, "materials", "Material");
+            run_command(&host, &window, move |service| {
+                let (result, asset_id) = service.create_material(&name, [1.0, 1.0, 1.0, 1.0]);
+                reveal_created_asset(service, result, "materials", &asset_id.unwrap_or_default())
+            });
+        }
+    });
+
+    bridge.on_create_animation_clip({
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        move || {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let assets = host.borrow().service().snapshot().assets;
+            let name = unique_asset_stem(&assets, "animations", "AnimationClip");
+            run_command(&host, &window, move |service| {
+                let (result, path) = service.create_animation_clip(&name, 1.0, 30.0);
+                let asset_id = path
+                    .map(|path| asset_id_for_path(service, &path))
+                    .unwrap_or_default();
+                reveal_created_asset(service, result, "animations", &asset_id)
+            });
+        }
+    });
+
+    bridge.on_create_ui_document({
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        move || {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let assets = host.borrow().service().snapshot().assets;
+            let name = unique_asset_stem(&assets, "ui", "UIDocument");
+            run_command(&host, &window, move |service| {
+                let (result, path) = service.create_ui_document(&name);
+                let asset_id = path
+                    .map(|path| asset_id_for_path(service, &path))
+                    .unwrap_or_default();
+                reveal_created_asset(service, result, "ui", &asset_id)
+            });
+        }
+    });
+
+    bridge.on_create_script({
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        move || {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let assets = host.borrow().service().snapshot().assets;
+            let name = unique_asset_stem(&assets, "scripts", "NewScript");
+            run_command(&host, &window, move |service| {
+                let result = service.create_script_asset(&name);
+                let asset_id = asset_id_for_path(service, &format!("assets/scripts/{name}.cs"));
+                reveal_created_asset(service, result, "scripts", &asset_id)
+            });
+        }
+    });
+
+    bridge.on_create_primitive_mesh({
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        move |shape| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let shape = shape.to_string();
+            let base = match shape.as_str() {
+                "cube" => "Cube",
+                "sphere" => "Sphere",
+                "plane" => "Plane",
+                "capsule" => "Capsule",
+                _ => "Mesh",
+            };
+            let assets = host.borrow().service().snapshot().assets;
+            let name = unique_asset_stem(&assets, "meshes", base);
+            run_command(&host, &window, move |service| {
+                let (result, asset_id) = service.create_primitive_mesh(&shape, &name);
+                reveal_created_asset(service, result, "meshes", &asset_id.unwrap_or_default())
+            });
+        }
+    });
+
     bridge.on_rename_asset({
         let host = Rc::clone(host);
         let weak = window.as_weak();
@@ -3891,6 +4071,70 @@ fn active_after_selection(next: &[String], clicked: &str) -> String {
 
 /// Convert an absolute path chosen via the native dialog into a project-relative,
 /// forward-slashed string, or None if it falls outside `project_root`.
+/// Pick a collision-free asset stem under the fixed target `folder` (the
+/// prefix-less stored form, e.g. `"materials"`). The "Create" menu calls
+/// `service.create_*` with a default name, and none of those methods uniquify --
+/// a name clash returns `AssetPathExists`. This scans the registered `assets`
+/// for immediate children of `folder` and returns the first of `base`, `base2`,
+/// `base3`, ... whose stem is unused. Comparison is case-insensitive so the
+/// default name does not clash on case-insensitive filesystems.
+fn unique_asset_stem(assets: &[AssetEntry], folder: &str, base: &str) -> String {
+    let prefix = format!("assets/{folder}/");
+    let taken: std::collections::HashSet<String> = assets
+        .iter()
+        .filter_map(|asset| asset.path.strip_prefix(&prefix))
+        .filter(|rest| !rest.contains('/'))
+        .map(|file| {
+            file.rsplit_once('.')
+                .map(|(stem, _)| stem)
+                .unwrap_or(file)
+                .to_ascii_lowercase()
+        })
+        .collect();
+    let mut index = 1u32;
+    loop {
+        let candidate = if index == 1 {
+            base.to_string()
+        } else {
+            format!("{base}{index}")
+        };
+        if !taken.contains(&candidate.to_ascii_lowercase()) {
+            return candidate;
+        }
+        index += 1;
+    }
+}
+
+/// Pick a collision-free folder name under `parent` (prefix-less stored form).
+/// New folders are derived from asset paths, so this scans the registered
+/// `assets` for the immediate child folder segments of `parent` and returns the
+/// first of `base`, `base2`, ... that is unused (case-insensitive).
+fn unique_folder_name(assets: &[AssetEntry], parent: &str, base: &str) -> String {
+    let taken: std::collections::HashSet<String> = assets
+        .iter()
+        .filter_map(|asset| immediate_child_folder(parent, &asset_parent_folder(&asset.path)))
+        .filter_map(|child| {
+            child
+                .rsplit_once('/')
+                .map(|(_, name)| name.to_string())
+                .or(Some(child))
+        })
+        .map(|name| name.to_ascii_lowercase())
+        .collect();
+    let mut index = 1u32;
+    loop {
+        let candidate = if index == 1 {
+            base.to_string()
+        } else {
+            format!("{base}{index}")
+        };
+        if !taken.contains(&candidate.to_ascii_lowercase()) {
+            return candidate;
+        }
+        index += 1;
+    }
+}
+
 fn project_relative_path(project_root: &Path, picked: &Path) -> Option<String> {
     picked
         .strip_prefix(project_root)
@@ -3971,9 +4215,65 @@ mod tests {
     use super::{
         active_after_selection, compute_selection, encode_png, parse_live_route,
         play_view_render_metrics_for_aspect, project_relative_path, reparent_mark_status,
-        LiveRoute, PlayAction, ViewportSurfaceMetrics,
+        unique_asset_stem, unique_folder_name, AssetEntry, LiveRoute, PlayAction,
+        ViewportSurfaceMetrics,
     };
     use std::path::{Path, PathBuf};
+
+    fn asset_at(path: &str) -> AssetEntry {
+        AssetEntry::new(format!("id-{path}"), "name", "TextAsset", path)
+    }
+
+    #[test]
+    fn unique_asset_stem_uses_base_when_folder_is_empty() {
+        assert_eq!(unique_asset_stem(&[], "materials", "Material"), "Material");
+    }
+
+    #[test]
+    fn unique_asset_stem_skips_taken_stems_ignoring_extension_and_case() {
+        let assets = [
+            asset_at("assets/materials/Material.acaciadata"),
+            asset_at("assets/materials/material2.acaciadata"),
+            asset_at("assets/meshes/Material.mesh"),
+        ];
+        // Material + Material2 are taken under materials/ (case-insensitively);
+        // the meshes/ entry does not count. Mesh extension is ignored.
+        assert_eq!(
+            unique_asset_stem(&assets, "materials", "Material"),
+            "Material3"
+        );
+    }
+
+    #[test]
+    fn unique_asset_stem_ignores_assets_in_nested_subfolders() {
+        let assets = [asset_at("assets/meshes/sub/Cube.mesh")];
+        // The nested asset is not an immediate child of meshes/, so Cube is free.
+        assert_eq!(unique_asset_stem(&assets, "meshes", "Cube"), "Cube");
+    }
+
+    #[test]
+    fn unique_folder_name_skips_existing_sibling_folders() {
+        let assets = [
+            asset_at("assets/NewFolder/a.txt"),
+            asset_at("assets/NewFolder2/b.txt"),
+        ];
+        assert_eq!(unique_folder_name(&assets, "", "NewFolder"), "NewFolder3");
+    }
+
+    #[test]
+    fn unique_folder_name_scopes_to_parent_folder() {
+        let assets = [
+            asset_at("assets/textures/NewFolder/a.txt"),
+            asset_at("assets/other/NewFolder/b.txt"),
+        ];
+        // Only textures/NewFolder counts under parent "textures"; the root-level
+        // sibling NewFolder is free again under a different parent.
+        assert_eq!(
+            unique_folder_name(&assets, "textures", "NewFolder"),
+            "NewFolder2"
+        );
+        assert_eq!(unique_folder_name(&assets, "", "NewFolder"), "NewFolder");
+    }
 
     #[test]
     fn parse_live_route_recognizes_render_and_play() {

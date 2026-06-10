@@ -1870,26 +1870,7 @@ impl EditorHost {
             Ok(name) => name,
             Err(response) => return response,
         };
-        let snapshot = self.service.snapshot();
-        let folder = normalize_folder_arg(&join_asset_folder(&parent, &name));
-        let folder_path = match asset_folder_path(&snapshot, &folder) {
-            Ok(path) => path,
-            Err(response) => return response,
-        };
-        match std::fs::create_dir_all(&folder_path) {
-            Ok(()) => command_response(
-                EditorCommandResult::succeeded(
-                    format!("Created asset folder {folder}."),
-                    "assets",
-                    vec![crate::service::EditorRefreshHint::Assets],
-                ),
-                None,
-            ),
-            Err(err) => EditorHostResponse::error(
-                EditorHostErrorKind::Io,
-                format!("Create asset folder failed: {err}"),
-            ),
-        }
+        command_response(self.service.create_asset_folder(&parent, &name), None)
     }
 
     fn delete_asset_folder_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
