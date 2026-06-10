@@ -85,6 +85,7 @@ const SUPPORTED_ROUTES: &[&str] = &[
     "Acacia.Editor.Assets.EditorAssets.CreateDataAsset",
     "Acacia.Editor.Assets.EditorAssets.CreateUIDocument",
     "Acacia.Editor.Assets.EditorAssets.CreateAnimationClip",
+    "Acacia.Editor.Assets.EditorAssets.CreateTimeline",
     "Acacia.Editor.Assets.AssetImporterRegistry.GetImporters",
     "Acacia.Editor.Assets.ManagedAssetImporter.Commit",
     "Acacia.Editor.Assets.EditorAssets.Refresh",
@@ -1461,6 +1462,9 @@ impl EditorHost {
             "Acacia.Editor.Assets.EditorAssets.CreateAnimationClip" => {
                 self.assets_create_animation_clip_route(&request)
             }
+            "Acacia.Editor.Assets.EditorAssets.CreateTimeline" => {
+                self.assets_create_timeline_route(&request)
+            }
             "Acacia.Editor.Assets.AssetImporterRegistry.GetImporters" => {
                 EditorHostResponse::success(Some(EditorHostValue::List(
                     acacia_import::ImporterRegistry::with_defaults()
@@ -1960,6 +1964,16 @@ impl EditorHost {
         let (result, path) = self
             .service
             .create_animation_clip(&name, duration, sample_rate);
+        command_response(result, path.map(EditorHostValue::String))
+    }
+
+    fn assets_create_timeline_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
+        let name = match string_arg(request, "name") {
+            Ok(name) => name,
+            Err(response) => return response,
+        };
+        let duration = request_number(request, "duration").unwrap_or(5.0) as f32;
+        let (result, path) = self.service.create_timeline(&name, duration);
         command_response(result, path.map(EditorHostValue::String))
     }
 
@@ -6426,6 +6440,30 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
             ],
             "string path",
             vec!["Errors if the name is invalid or assets/animations/<name>.acclip already exists."],
+        ),
+        "Acacia.Editor.Assets.EditorAssets.CreateTimeline" => route_descriptor(
+            route,
+            "command+value",
+            "Create an empty timeline asset for the timeline editor at assets/timelines/<name>.actimeline.",
+            vec![
+                route_arg(
+                    "name",
+                    "string",
+                    true,
+                    "Asset file stem; written to assets/timelines/<name>.actimeline.",
+                ),
+                route_arg(
+                    "duration",
+                    "f64",
+                    false,
+                    "Timeline duration in seconds (default 5.0).",
+                ),
+            ],
+            "string path",
+            vec![
+                "The created file contains a [timeline] document with empty tracks, signals, and groups.",
+                "The Timeline inspector exposes duration editing and read-only counts.",
+            ],
         ),
         "Acacia.Editor.Assets.AssetImporterRegistry.GetImporters" => route_descriptor(
             route,
