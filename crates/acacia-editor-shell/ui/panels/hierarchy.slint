@@ -301,7 +301,7 @@ export component HierarchyPanel inherits Rectangle {
         node-menu := PopupWindow {
             close-policy: close-on-click-outside;
             width: 204px;
-            height: 178px;
+            height: 206px;
             Rectangle {
                 width: 100%;
                 height: 100%;
@@ -334,6 +334,17 @@ export component HierarchyPanel inherits Rectangle {
                         icon: Icons.duplicate;
                         clicked => {
                             EditorBridge.duplicate-node();
+                            node-menu.close();
+                        }
+                    }
+                    MenuActionRow {
+                        width: 100%;
+                        text: "Save as Node Asset";
+                        tooltip: "Save this node's subtree as a reusable node asset";
+                        icon: Icons.save;
+                        enabled: EditorBridge.inspector-selection-count == 1;
+                        clicked => {
+                            EditorBridge.save-node-asset();
                             node-menu.close();
                         }
                     }

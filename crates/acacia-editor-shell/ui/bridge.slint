@@ -210,6 +210,9 @@ export global EditorBridge {
     callback hierarchy-filter-changed(string);
     callback create-node();
     callback duplicate-node();
+    // Snapshot the selected node's subtree into a reusable node asset under
+    // assets/node-assets/, then reveal it in the asset browser.
+    callback save-node-asset();
     callback delete-node();
     callback rename-node(string);
     callback edit-transform-field(string, string);
@@ -267,6 +270,9 @@ export global EditorBridge {
     callback move-asset();
     callback delete-asset();
     callback open-asset();
+    // Instantiate the selected node-asset into the scene, parented under the
+    // single selected node when there is one, otherwise as a root.
+    callback instantiate-node-asset();
     callback clear-console();
     callback submit-command(string);
     // Profiler panel actions wired in main.rs. These bypass the editor command

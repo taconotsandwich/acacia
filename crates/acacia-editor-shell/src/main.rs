@@ -1807,6 +1807,7 @@ fn wire_floating_action_forwarders(floating: &FloatingPanelWindow, window: &Main
     );
     forward0!(on_create_node, invoke_create_node);
     forward0!(on_duplicate_node, invoke_duplicate_node);
+    forward0!(on_save_node_asset, invoke_save_node_asset);
     forward0!(on_delete_node, invoke_delete_node);
     forward1!(on_rename_node, invoke_rename_node, name);
     forward2!(
@@ -1887,6 +1888,7 @@ fn wire_floating_action_forwarders(floating: &FloatingPanelWindow, window: &Main
     forward0!(on_move_asset, invoke_move_asset);
     forward0!(on_delete_asset, invoke_delete_asset);
     forward0!(on_open_asset, invoke_open_asset);
+    forward0!(on_instantiate_node_asset, invoke_instantiate_node_asset);
     forward0!(on_clear_console, invoke_clear_console);
     forward1!(on_submit_command, invoke_submit_command, text);
     forward1!(on_select_frame, invoke_select_frame, frame);
@@ -2376,6 +2378,40 @@ fn wire_actions(
                 return;
             };
             run_command(&host, &window, |service| service.duplicate_selected_node());
+        }
+    });
+
+    // Snapshot the selected node's subtree into a reusable node asset under
+    // `assets/node-assets/`, then reveal it in the browser so the user can rename
+    // it inline. The default stem is the node's name normalized to a valid asset
+    // stem and uniquified against the folder. A no-op when no node is selected
+    // (the menu entry is also gated on a single selection).
+    bridge.on_save_node_asset({
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        move || {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let (node_id, assets, node_name) = {
+                let snapshot = host.borrow().service().snapshot();
+                (
+                    snapshot.selected_node_id,
+                    snapshot.assets,
+                    snapshot.selected_node_name,
+                )
+            };
+            if node_id.is_empty() {
+                return;
+            }
+            let name = unique_asset_stem(&assets, "node-assets", &node_asset_stem(&node_name));
+            run_command(&host, &window, move |service| {
+                let (result, path) = service.create_node_asset(&node_id, &name);
+                let asset_id = path
+                    .map(|path| asset_id_for_path(service, &path))
+                    .unwrap_or_default();
+                reveal_created_asset(service, result, "node-assets", &asset_id)
+            });
         }
     });
 
@@ -3307,6 +3343,48 @@ fn wire_actions(
         }
     });
 
+    // Instantiate the selected node-asset into the scene. When exactly one node is
+    // selected it becomes the parent; otherwise the instance is created as a root.
+    // On success the new node is selected and the world is refreshed so it appears
+    // in the hierarchy and viewport. The menu entry is gated on a Node File asset.
+    bridge.on_instantiate_node_asset({
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        move || {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let (asset_path, asset_kind, selected_node) = {
+                let snapshot = host.borrow().service().snapshot();
+                let (path, kind) = snapshot
+                    .assets
+                    .iter()
+                    .find(|asset| asset.id == snapshot.selected_asset_id)
+                    .map(|asset| (asset.path.clone(), asset.kind.clone()))
+                    .unwrap_or_default();
+                (path, kind, snapshot.selected_node_id)
+            };
+            if asset_path.is_empty() || asset_kind != "Node File" {
+                return;
+            }
+            let parent = (!selected_node.is_empty()).then_some(selected_node);
+            run_command(&host, &window, move |service| {
+                match service.instantiate_node_asset(&asset_path, parent) {
+                    Ok(new_node_id) => {
+                        let mut result = EditorCommandResult::succeeded(
+                            format!("Instantiated node asset {asset_path}."),
+                            "world",
+                            vec![EditorRefreshHint::World, EditorRefreshHint::Console],
+                        );
+                        merge_command_hints(&mut result, service.select_node(&new_node_id));
+                        result
+                    }
+                    Err(result) => result,
+                }
+            });
+        }
+    });
+
     bridge.on_clear_console({
         let host = Rc::clone(host);
         let weak = window.as_weak();
@@ -4105,6 +4183,23 @@ fn unique_asset_stem(assets: &[AssetEntry], folder: &str, base: &str) -> String 
     }
 }
 
+/// Normalize a node name into a valid node-asset file stem: drop the path /
+/// extension separators (`/`, `\`, `.`) the asset writer would choke on, collapse
+/// the surrounding whitespace, and fall back to `"NodeAsset"` when nothing usable
+/// remains. The caller still uniquifies the result against `assets/node-assets/`.
+fn node_asset_stem(node_name: &str) -> String {
+    let cleaned: String = node_name
+        .chars()
+        .filter(|ch| !matches!(ch, '/' | '\\' | '.'))
+        .collect();
+    let trimmed = cleaned.trim();
+    if trimmed.is_empty() {
+        "NodeAsset".to_string()
+    } else {
+        trimmed.to_string()
+    }
+}
+
 /// Pick a collision-free folder name under `parent` (prefix-less stored form).
 /// New folders are derived from asset paths, so this scans the registered
 /// `assets` for the immediate child folder segments of `parent` and returns the
@@ -4213,7 +4308,7 @@ fn center_pixel(bytes: &[u8], width: u32, height: u32) -> [u8; 4] {
 #[cfg(test)]
 mod tests {
     use super::{
-        active_after_selection, compute_selection, encode_png, parse_live_route,
+        active_after_selection, compute_selection, encode_png, node_asset_stem, parse_live_route,
         play_view_render_metrics_for_aspect, project_relative_path, reparent_mark_status,
         unique_asset_stem, unique_folder_name, AssetEntry, LiveRoute, PlayAction,
         ViewportSurfaceMetrics,
@@ -4249,6 +4344,29 @@ mod tests {
         let assets = [asset_at("assets/meshes/sub/Cube.mesh")];
         // The nested asset is not an immediate child of meshes/, so Cube is free.
         assert_eq!(unique_asset_stem(&assets, "meshes", "Cube"), "Cube");
+    }
+
+    #[test]
+    fn node_asset_stem_keeps_a_plain_node_name() {
+        assert_eq!(node_asset_stem("Player"), "Player");
+        // Inner spaces are preserved; only the surrounding whitespace is trimmed.
+        assert_eq!(node_asset_stem("  Enemy Spawner  "), "Enemy Spawner");
+    }
+
+    #[test]
+    fn node_asset_stem_strips_path_and_extension_separators() {
+        // The writer treats `/`, `\\`, and `.` as path/extension separators, so they
+        // are dropped from the default stem.
+        assert_eq!(node_asset_stem("a/b\\c.d"), "abcd");
+        assert_eq!(node_asset_stem("Level.01"), "Level01");
+    }
+
+    #[test]
+    fn node_asset_stem_falls_back_when_nothing_usable_remains() {
+        assert_eq!(node_asset_stem(""), "NodeAsset");
+        assert_eq!(node_asset_stem("   "), "NodeAsset");
+        // A name made entirely of stripped separators also falls back.
+        assert_eq!(node_asset_stem("..//\\"), "NodeAsset");
     }
 
     #[test]
