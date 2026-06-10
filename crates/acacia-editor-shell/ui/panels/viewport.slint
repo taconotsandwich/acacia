@@ -109,6 +109,9 @@ export component ViewportPanel inherits Rectangle {
                 font-size: Theme.font-body;
                 font-family: Theme.ui-font;
                 vertical-alignment: center;
+                // The status owns the strip's free space; without this the
+                // text sits flush against the panel's right edge and clips.
+                horizontal-stretch: 1;
                 overflow: elide;
             }
         }

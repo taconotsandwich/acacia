@@ -238,8 +238,10 @@ export component FlatButton inherits Rectangle {
     property <string> effective-tooltip: root.tooltip != "" ? root.tooltip : root.text;
     property <color> glyph: root.enabled ? Theme.text : Theme.dim-text.darker(0.15);
     // Content-sized via the inner layout (a 28px floor keeps icon-only buttons
-    // aligned with the toolbar grid).
+    // aligned with the toolbar grid). Never absorbs a strip's free space: that
+    // belongs to the stretch field/status next to the button.
     min-width: Theme.icon-button-size;
+    horizontal-stretch: 0;
     height: root.control-height;
     border-radius: Theme.control-radius;
     background: !root.enabled
@@ -296,11 +298,15 @@ export component MonoCheck inherits Rectangle {
 
     height: root.control-height;
     min-width: root.text == "" ? 18px : 86px;
+    horizontal-stretch: 0;
     background: transparent;
 
     HorizontalLayout {
         spacing: Theme.spacing-norm;
-        alignment: center;
+        // Left-aligned: a check row wider than its content (menu rows, the
+        // labelled min-width) must keep its box on the leading edge, not
+        // float the content to the middle.
+        alignment: start;
         Rectangle {
             width: 16px;
             height: 16px;
