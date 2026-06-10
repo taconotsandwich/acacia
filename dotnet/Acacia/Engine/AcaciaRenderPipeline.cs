@@ -405,6 +405,47 @@ public class AcaciaRendererAsset : AcaciaData
         return diagnostics;
     }
 
+    /// <summary>
+    /// Validate the asset for the additive startup merge, where it is layered onto
+    /// the plugin-assembled baseline rather than defining the whole pipeline.
+    /// </summary>
+    /// <remarks>
+    /// Only the checks that hold for a partial, additive asset run here: render
+    /// target sanity, the path being a known one, and each authored feature being
+    /// self-valid (settings + supported id). The self-completeness checks that
+    /// <see cref="Validate"/> applies for a full-replace asset are intentionally
+    /// skipped -- in additive mode the baseline supplies the path-required passes
+    /// (e.g. gbuffer, deferred_lighting) and owns the overall feature ordering, so
+    /// requiring the authored asset to repeat them would reject every legitimate
+    /// "layer one post-process on top" asset. The native merge re-validates the
+    /// resulting pipeline (slots, ordering) and the rendering_path against the real
+    /// baseline, so those invariants are still enforced -- on the merged whole.
+    /// </remarks>
+    public IReadOnlyList<AcaciaRenderPipelineDiagnostic> ValidateForAdditiveMerge()
+    {
+        var diagnostics = new List<AcaciaRenderPipelineDiagnostic>();
+        if (!float.IsFinite(render_scale) || render_scale <= 0.0f)
+        {
+            diagnostics.Add(new AcaciaRenderPipelineDiagnostic(
+                AcaciaRenderPipelineDiagnosticSeverity.Error,
+                "ACRP100",
+                "Renderer render_scale must be finite and greater than zero."));
+        }
+        if (sample_count is not (1 or 2 or 4 or 8))
+        {
+            diagnostics.Add(new AcaciaRenderPipelineDiagnostic(
+                AcaciaRenderPipelineDiagnosticSeverity.Error,
+                "ACRP100",
+                "Renderer sample_count must be 1, 2, 4, or 8."));
+        }
+
+        var loadedFeatures = LoadFeatureAssetsForValidation(diagnostics);
+        ValidatePathAvailability(diagnostics);
+        ValidateFeatureSettings(loadedFeatures, diagnostics);
+        ValidateFeatureIds(loadedFeatures, diagnostics);
+        return diagnostics;
+    }
+
     private IReadOnlyList<AcaciaRenderFeatureDescriptor> LoadFeatureAssetDescriptors()
     {
         var featureAssetIds = feature_assets ?? Array.Empty<string>();
@@ -958,6 +999,11 @@ public class AcaciaRendererAsset : AcaciaData
     {
         var sb = new StringBuilder();
         sb.AppendLine("type = \"AcaciaRendererAsset\"");
+        // Emit the authored rendering path so the additive startup merge can
+        // validate it against the plugin-assembled baseline. The full-replace
+        // path ignores this field (it has no canonical-baseline to compare to).
+        sb.Append("rendering_path = ");
+        sb.AppendLine(((int)rendering_path).ToString(CultureInfo.InvariantCulture));
         AppendRenderTargetSettings(sb);
         foreach (var feature in GetFeatureDescriptors())
         {
@@ -1972,8 +2018,41 @@ public static class AcaciaRenderPipeline
         ApplyConfigToml(renderer.ToPipelineConfigToml());
     }
 
-    public static void ApplyProjectSettings() =>
-        ApplyRenderer(LoadProjectRenderer());
+    /// <summary>
+    /// Merge the authored renderer asset additively into the plugin-assembled
+    /// runtime pipeline (validating, then layering authored features on top of
+    /// the live baseline) instead of replacing it wholesale.
+    /// </summary>
+    public static void ApplyRendererAdditive(AcaciaRendererAsset renderer)
+    {
+        ArgumentNullException.ThrowIfNull(renderer);
+        var errors = renderer.ValidateForAdditiveMerge()
+            .Where(diagnostic => diagnostic.Severity == AcaciaRenderPipelineDiagnosticSeverity.Error)
+            .ToArray();
+        if (errors.Length > 0)
+        {
+            var message = string.Join(
+                Environment.NewLine,
+                errors.Select(error => $"{error.Code}: {error.Message}"));
+            throw new InvalidOperationException($"Renderer asset is invalid:{Environment.NewLine}{message}");
+        }
+
+        ApplyConfigTomlAdditive(renderer.ToPipelineConfigToml());
+    }
+
+    /// <summary>
+    /// Apply the project's configured renderer asset additively on top of the
+    /// plugin-built pipeline. A clean no-op when the project has no renderer
+    /// configured (the baseline stands); a loud failure when one is configured
+    /// but cannot be loaded or merged. Invoked once at startup by the runtime.
+    /// </summary>
+    public static void ApplyProjectSettings()
+    {
+        var renderer = TryLoadProjectRenderer();
+        if (renderer is null)
+            return;
+        ApplyRendererAdditive(renderer);
+    }
 
     public static void ApplyDefaultForward(bool includeUi = true) =>
         ApplyConfigToml(AcaciaRendererAsset.CreateForwardDefaultConfigToml(includeUi));
@@ -1986,13 +2065,27 @@ public static class AcaciaRenderPipeline
 
     public static AcaciaRendererAsset LoadProjectRenderer()
     {
+        var renderer = TryLoadProjectRenderer();
+        if (renderer is null)
+            throw new InvalidOperationException(
+                "Project render pipeline has no default renderer assigned.");
+        return renderer;
+    }
+
+    /// <summary>
+    /// Load the project's configured renderer asset, or <c>null</c> when the
+    /// project has no default renderer assigned. Throws when a renderer IS
+    /// configured but cannot be loaded -- the startup merge surfaces that as a
+    /// hard failure rather than a silent skip.
+    /// </summary>
+    public static AcaciaRendererAsset? TryLoadProjectRenderer()
+    {
         var settingsId = AssetId.FromStableName(ProjectSettingsStableName);
         var settings = DataBridge.GetCached(settingsId) as AcaciaRenderPipelineAsset
             ?? new AcaciaRenderPipelineAsset { Id = settingsId };
         var rendererRef = settings.DefaultRenderer;
         if (rendererRef.IsEmpty)
-            throw new InvalidOperationException(
-                "Project render pipeline has no default renderer assigned.");
+            return null;
 
         using var handle = Assets.Load(rendererRef);
         if (!handle.IsLoaded)
@@ -2021,6 +2114,28 @@ public static class AcaciaRenderPipeline
                 {
                     throw new InvalidOperationException(
                         NativeErrors.Describe("Failed to apply render pipeline config", status));
+                }
+            }
+        }
+    }
+
+    internal static void ApplyConfigTomlAdditive(string configToml)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(configToml);
+
+        var bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(configToml);
+        unsafe
+        {
+            fixed (byte* ptr = bytes)
+            {
+                var status = NativeMethods.acacia_render_pipeline_apply_config_additive(
+                    (IntPtr)ptr,
+                    bytes.Length);
+                if (status != StatusCode.Ok)
+                {
+                    throw new InvalidOperationException(
+                        NativeErrors.Describe(
+                            "Failed to merge authored render pipeline config", status));
                 }
             }
         }

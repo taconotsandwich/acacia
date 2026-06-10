@@ -122,6 +122,22 @@ public class TomlReaderTests
     }
 
     [Fact]
+    public void Parse_StopsAtTableHeader()
+    {
+        // The flat reader models only root-level key=value pairs. A table header ends the root
+        // section: the top-level type and flat fields above it are read, and the nested tables
+        // below (parsed natively by the consuming asset type) are ignored rather than throwing.
+        var toml = "type = \"InputActionMapAsset\"\n"
+            + "[maps.Gameplay.actions.Move]\n"
+            + "type = \"Vector2\"\n"
+            + "[[maps.Gameplay.actions.Move.bindings]]\n"
+            + "composite = \"Wasd\"";
+        var (typeName, fields) = TomlReader.Parse(toml);
+        Assert.Equal("InputActionMapAsset", typeName);
+        Assert.Empty(fields);
+    }
+
+    [Fact]
     public void Parse_MultipleFields()
     {
         var toml = "type = \"WeaponStats\"\nDamage = 25.0\nFireRate = 2.5\nRange = 50.0\nAutomatic = true";

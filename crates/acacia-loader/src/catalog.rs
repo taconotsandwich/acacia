@@ -37,6 +37,68 @@ pub struct GroupDescriptor {
 }
 
 // ---------------------------------------------------------------------------
+// Key normalization
+// ---------------------------------------------------------------------------
+
+/// Normalize a catalog-key query (or stored key) to its project-relative form
+/// by stripping a leading `project://assets/`, `assets://`, or `assets/`
+/// prefix and any leading slashes.
+///
+/// Returns `None` when the input has no such prefix or when stripping leaves
+/// an empty string. This single implementation is shared by the catalog
+/// builders (which insert the normalized form as a lookup alias) and by
+/// `AssetServer::resolve_catalog_key` (which uses it as a query fallback).
+pub(crate) fn project_relative_catalog_key(key: &str) -> Option<String> {
+    let stripped = key
+        .strip_prefix("project://assets/")
+        .or_else(|| key.strip_prefix("assets://"))
+        .or_else(|| key.strip_prefix("assets/"))?;
+    let stripped = stripped.trim_start_matches('/');
+    if stripped.is_empty() {
+        None
+    } else {
+        Some(stripped.to_string())
+    }
+}
+
+/// Build the `by_key` lookup map for a slice of entries.
+///
+/// Primary (verbatim) keys are inserted first across all entries with strict
+/// duplicate detection — duplicate primary keys are an error. Only after every
+/// primary key is registered are the project-relative normalized aliases added
+/// with a non-erroring, first-wins insert.
+///
+/// This ordering guarantees aliases never trigger the duplicate-key error path
+/// and never shadow a real primary key: a verbatim key always wins over an
+/// alias pointing elsewhere, and alias-vs-alias collisions are silently
+/// ignored. The result makes `resolve_key` prefix-insensitive (both
+/// `project://assets/foo` and `foo` resolve) without changing the catalog's
+/// serialized format.
+pub(crate) fn build_by_key<E>(
+    entries: &[CatalogEntry],
+    duplicate_err: impl Fn(&str, usize, usize) -> E,
+) -> Result<HashMap<String, usize>, E> {
+    let mut by_key = HashMap::new();
+    for (i, entry) in entries.iter().enumerate() {
+        for key in &entry.keys {
+            if let Some(previous) = by_key.insert(key.clone(), i) {
+                return Err(duplicate_err(key, previous, i));
+            }
+        }
+    }
+    for (i, entry) in entries.iter().enumerate() {
+        for key in &entry.keys {
+            if let Some(alias) = project_relative_catalog_key(key) {
+                if alias != *key {
+                    by_key.entry(alias).or_insert(i);
+                }
+            }
+        }
+    }
+    Ok(by_key)
+}
+
+// ---------------------------------------------------------------------------
 // CatalogEntry
 // ---------------------------------------------------------------------------
 
@@ -112,7 +174,6 @@ impl TomlCatalog {
         groups: Vec<GroupDescriptor>,
     ) -> Result<TomlCatalog, toml::de::Error> {
         let mut by_id = HashMap::new();
-        let mut by_key = HashMap::new();
         let mut by_label: HashMap<String, Vec<usize>> = HashMap::new();
 
         for (i, entry) in entries.iter().enumerate() {
@@ -122,17 +183,16 @@ impl TomlCatalog {
                     entry.asset_id
                 )));
             }
-            for key in &entry.keys {
-                if let Some(previous) = by_key.insert(key.clone(), i) {
-                    return Err(toml::de::Error::custom(format!(
-                        "duplicate catalog key {key:?} at entries {previous} and {i}"
-                    )));
-                }
-            }
             for label in &entry.labels {
                 by_label.entry(label.clone()).or_default().push(i);
             }
         }
+
+        let by_key = build_by_key(&entries, |key, previous, i| {
+            toml::de::Error::custom(format!(
+                "duplicate catalog key {key:?} at entries {previous} and {i}"
+            ))
+        })?;
 
         let mut by_group = HashMap::new();
         for (i, group) in groups.iter().enumerate() {
@@ -528,6 +588,87 @@ keys = ["shared"]
             Err(err) => err,
         };
         assert!(err.to_string().contains("duplicate catalog key"));
+    }
+
+    #[test]
+    fn toml_catalog_resolve_key_prefix_insensitive() {
+        let id = AssetId::new();
+        let toml_str = format!(
+            r#"
+[[entries]]
+asset_id = "{id}"
+type_name = "Texture"
+content_group = 1
+offset = 0
+compressed_size = 1
+uncompressed_size = 1
+keys = ["assets/ui/crosshair.png"]
+"#,
+        );
+
+        let catalog = TomlCatalog::from_toml(&toml_str).expect("parse failed");
+
+        // Verbatim stored key still resolves.
+        assert_eq!(
+            catalog
+                .resolve_key("assets/ui/crosshair.png")
+                .expect("verbatim should resolve")
+                .asset_id,
+            id
+        );
+        // Project-relative normalized alias resolves.
+        assert_eq!(
+            catalog
+                .resolve_key("ui/crosshair.png")
+                .expect("relative alias should resolve")
+                .asset_id,
+            id
+        );
+    }
+
+    #[test]
+    fn toml_catalog_alias_does_not_shadow_primary_key() {
+        // Entry A's verbatim key normalizes to "ui/crosshair.png"; entry B has
+        // that exact string as its PRIMARY key. The primary key must win over
+        // A's alias, and the alias collision must not error.
+        let id_a = AssetId::new();
+        let id_b = AssetId::new();
+        let toml_str = format!(
+            r#"
+[[entries]]
+asset_id = "{id_a}"
+type_name = "Texture"
+content_group = 1
+offset = 0
+compressed_size = 1
+uncompressed_size = 1
+keys = ["assets/ui/crosshair.png"]
+
+[[entries]]
+asset_id = "{id_b}"
+type_name = "Texture"
+content_group = 1
+offset = 1
+compressed_size = 1
+uncompressed_size = 1
+keys = ["ui/crosshair.png"]
+"#,
+        );
+
+        let catalog = TomlCatalog::from_toml(&toml_str).expect("parse failed");
+        // Primary key wins over the alias.
+        assert_eq!(
+            catalog.resolve_key("ui/crosshair.png").unwrap().asset_id,
+            id_b
+        );
+        // Entry A still resolvable by its verbatim key.
+        assert_eq!(
+            catalog
+                .resolve_key("assets/ui/crosshair.png")
+                .unwrap()
+                .asset_id,
+            id_a
+        );
     }
 
     #[test]

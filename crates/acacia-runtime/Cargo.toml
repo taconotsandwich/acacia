@@ -62,6 +62,7 @@ acacia-terrain = { path = "../acacia-terrain" }
 acacia-tilemap = { path = "../acacia-tilemap" }
 acacia-tween = { path = "../acacia-tween" }
 acacia-ui = { path = "../acacia-ui" }
+acacia-vfx = { path = "../acacia-vfx" }
 acacia-window = { path = "../acacia-window" }
 acacia-winit = { path = "../acacia-winit" }
 

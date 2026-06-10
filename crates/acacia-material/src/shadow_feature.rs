@@ -776,7 +776,7 @@ pub fn prepare_shadows(
 
     if let (Some((camera, cam_transform)), Some((_, light_transform))) = (active_camera, csm_light)
     {
-        let light_dir = (light_transform.rotation * Vec3::NEG_Z).normalize();
+        let light_dir = (light_transform.rotation * Vec3::Z).normalize();
         state.light_direction = light_dir;
 
         let near = camera.near();
@@ -834,7 +834,7 @@ pub fn prepare_shadows(
             break;
         }
 
-        let direction = transform.rotation * -Vec3::Z;
+        let direction = transform.rotation * Vec3::Z;
         let mut gpu_light = GpuLight {
             position_range: [0.0, 0.0, 0.0, 0.0],
             direction_type: [direction.x, direction.y, direction.z, 0.0],
@@ -951,7 +951,7 @@ pub fn prepare_shadows(
 
         let light_index = gpu_lights.len() as u32;
         let position = transform.position;
-        let direction = transform.rotation * -Vec3::Z;
+        let direction = transform.rotation * Vec3::Z;
         let mut gpu_light = GpuLight {
             position_range: [position.x, position.y, position.z, light.range],
             direction_type: [direction.x, direction.y, direction.z, 2.0],

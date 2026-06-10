@@ -8,6 +8,7 @@ acacia-reflect = { path = "../acacia-reflect" }
 uuid.workspace = true
 serde.workspace = true
 thiserror.workspace = true
+sha2.workspace = true
 
 [dev-dependencies]
 toml.workspace = true

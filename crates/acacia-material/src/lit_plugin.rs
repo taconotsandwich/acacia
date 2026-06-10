@@ -83,8 +83,8 @@ pub fn prepare_lights(
         if lights.len() >= MAX_LIGHTS {
             break;
         }
-        // Forward direction is -Z in local space, rotated by the entity's rotation
-        let direction = transform.rotation * -Vec3::Z;
+        // Forward direction is +Z in local space, rotated by the entity's rotation
+        let direction = transform.rotation * Vec3::Z;
         lights.push(GpuLight {
             position_range: [0.0, 0.0, 0.0, 0.0],
             direction_type: [direction.x, direction.y, direction.z, 0.0],
@@ -119,7 +119,7 @@ pub fn prepare_lights(
             break;
         }
         let pos = transform.position;
-        let direction = transform.rotation * -Vec3::Z;
+        let direction = transform.rotation * Vec3::Z;
         lights.push(GpuLight {
             position_range: [pos.x, pos.y, pos.z, light.range],
             direction_type: [direction.x, direction.y, direction.z, 2.0],
@@ -157,15 +157,15 @@ mod tests {
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
         };
-        // Forward is -Z rotated by identity = (0, 0, -1)
-        let direction = transform.rotation * -Vec3::Z;
+        // Forward is +Z rotated by identity = (0, 0, 1)
+        let direction = transform.rotation * Vec3::Z;
         let gpu_light = GpuLight {
             position_range: [0.0, 0.0, 0.0, 0.0],
             direction_type: [direction.x, direction.y, direction.z, 0.0],
             color_intensity: [light.color.x, light.color.y, light.color.z, light.intensity],
             spot_angles: [0.0, 0.0, 0.0, 0.0],
         };
-        assert_eq!(gpu_light.direction_type, [0.0, 0.0, -1.0, 0.0]);
+        assert_eq!(gpu_light.direction_type, [0.0, 0.0, 1.0, 0.0]);
         assert_eq!(gpu_light.color_intensity, [1.0, 0.9, 0.8, 2.0]);
     }
 

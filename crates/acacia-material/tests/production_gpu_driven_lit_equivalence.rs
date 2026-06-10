@@ -424,7 +424,11 @@ fn render_scene(
         camera_entity,
         GlobalTransform3D {
             position: cam_pos,
-            rotation: Quat::IDENTITY,
+            // Node forward is local +Z; rotating 180 deg about Y reconstructs the
+            // exact view matrix the old -Z-forward identity camera produced (look
+            // from +z toward the origin), so screen-space pixel positions of the
+            // instances are unchanged.
+            rotation: Quat::from_rotation_y(std::f32::consts::PI),
             scale: Vec3::ONE,
         },
     );
@@ -439,9 +443,9 @@ fn render_scene(
                 intensity,
             } => {
                 // `prepare_lights` derives the world direction from the entity's
-                // rotation applied to local -Z; build a rotation that maps -Z to
+                // rotation applied to local +Z; build a rotation that maps +Z to
                 // `dir` so the resulting GpuLight direction equals `dir`.
-                let rotation = Quat::from_rotation_arc(-Vec3::Z, dir.normalize());
+                let rotation = Quat::from_rotation_arc(Vec3::Z, dir.normalize());
                 app.world.add_component(
                     entity,
                     DirectionalLight {

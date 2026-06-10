@@ -18,20 +18,22 @@ public sealed partial class BillboardRenderer3D : Renderer3D
         }
     }
 
-    /// <summary>The material rendered on the billboard quad.</summary>
-    public Material Material
+    /// <summary>
+    /// The material drawn on the billboard quad. Assign an authored material asset by
+    /// reference (the engine loads it on demand), or a runtime-created material via
+    /// <see cref="Material.ToAssetRef"/>. Material property mutation (e.g. tinting
+    /// <see cref="Material.BaseColor"/>) is done on a <see cref="Material"/> object you
+    /// created and hold; reading back a mutable <see cref="Material"/> from an
+    /// authored-asset reference is intentionally not part of this surface.
+    /// </summary>
+    public AssetRef<MaterialAsset> Material
     {
-        get
-        {
-            FfiBillboardRenderer data = ReadData();
-            var (lo, hi) = global::Acacia.Engine.Material.GuidToLoHi(data.Material.ToGuid());
-            return global::Acacia.Engine.Material.Wrap(lo, hi);
-        }
+        get => AssetRef<MaterialAsset>.From(ReadData().Material.ToGuid());
         set
         {
-            ArgumentNullException.ThrowIfNull(value);
+            RuntimeReferenceGuards.RequireAssetId(value.Id, nameof(value));
             FfiBillboardRenderer data = ReadData();
-            data.Material = FfiAssetRef.FromGuid(global::Acacia.Engine.Material.LoHiToGuid(value.IdLo, value.IdHi));
+            data.Material = FfiAssetRef.FromGuid(value.Id.Value);
             WriteData(data);
         }
     }

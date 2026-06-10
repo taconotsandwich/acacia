@@ -516,13 +516,17 @@ internal static partial class NativeMethods
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_camera3d_clear_overlays(Entity entity);
 
-    /// <summary>Project a world-space point to screen coordinates.</summary>
+    /// <summary>Project a world-space point to screen pixels; the result's z is the view-space depth in world units.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_camera3d_world_to_screen(Entity entity, IntPtr world_point, float viewport_w, float viewport_h, IntPtr @out);
 
-    /// <summary>Unproject a screen-space point to world coordinates.</summary>
+    /// <summary>Unproject a screen point to world space; the screen point's z is the view-space depth in world units.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_camera3d_screen_to_world(Entity entity, IntPtr screen_point, float viewport_w, float viewport_h, IntPtr @out);
+
+    /// <summary>Build a world-space picking ray through a screen point: origin on the near plane, normalized direction into the scene.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_camera3d_screen_point_to_ray(Entity entity, float screen_x, float screen_y, float viewport_w, float viewport_h, IntPtr out_origin, IntPtr out_direction);
 
     /// <summary>Get the camera's culling mask bitmask.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
@@ -2332,6 +2336,10 @@ internal static partial class NativeMethods
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern int acacia_physics_overlap_capsule(Vec3 point_a, Vec3 point_b, float radius, FfiPhysicsQuery query, IntPtr out_buf, int buf_len);
 
+    /// <summary>Find all colliders containing a world-space point.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern int acacia_physics_point_inside(Vec3 point, FfiPhysicsQuery query, IntPtr out_buf, int buf_len);
+
     /// <summary>Get the current physics gravity vector for the given world id (0 = default world).</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_physics_2d_get_gravity(uint world_id, IntPtr out_gravity);
@@ -2419,6 +2427,10 @@ internal static partial class NativeMethods
     /// <summary>Replace the native render pipeline from a TOML PipelineConfig.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_render_pipeline_apply_config(IntPtr config_ptr, int config_len);
+
+    /// <summary>Merge an authored renderer config additively into the live pipeline. Preserves the plugin-assembled baseline features, lets authored config win for features already present, inserts absent-but-known features at their canonical position, and loudly errors on unknown ids or a rendering_path that does not match the baseline.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_render_pipeline_apply_config_additive(IntPtr config_ptr, int config_len);
 
     /// <summary>Read the Rigidbody3D component from an entity.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]

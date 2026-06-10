@@ -501,7 +501,11 @@ fn gpu_driven_multi_draw_uses_per_batch_gpu_culled_counts() {
     };
     let cam_transform = GlobalTransform3D {
         position: cam_pos,
-        rotation: Quat::IDENTITY,
+        // Node forward is local +Z, so an identity-rotated camera at +z looks
+        // away from the origin. Rotate 180 deg about Y so the frustum derived
+        // from this transform looks back along -Z at the geometry, matching the
+        // explicit look_at_rh view built for the camera uniform above.
+        rotation: Quat::from_rotation_y(std::f32::consts::PI),
         scale: Vec3::ONE,
     };
     let frustum = cam.frustum(&cam_transform);

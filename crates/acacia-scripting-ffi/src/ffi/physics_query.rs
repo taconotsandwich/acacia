@@ -674,6 +674,50 @@ pub unsafe extern "C" fn acacia_physics_overlap_capsule(
     }
 }
 
+/// Find all entities whose colliders contain a world-space point.
+///
+/// Returns the number of entities written (capped at `buf_len`). If `out_buf`
+/// is null or `buf_len` <= 0, returns 0.
+///
+/// # Safety
+///
+/// `out_buf` must point to a writable array of at least `buf_len` `FfiEntity`
+/// elements.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_physics_point_inside(
+    point: FfiVec3,
+    query: FfiPhysicsQuery,
+    out_buf: *mut FfiEntity,
+    buf_len: i32,
+) -> i32 {
+    let point = match vec3_from_ffi_checked(point, "point") {
+        Ok(value) => value,
+        Err(_) => return 0,
+    };
+    if validate_query(query).is_err() {
+        return 0;
+    }
+
+    if out_buf.is_null() || buf_len <= 0 {
+        return 0;
+    }
+
+    let hits = with_world(|world| {
+        let query = match physics_query_filter(world, query) {
+            Ok(value) => value,
+            Err(_) => return None,
+        };
+        world
+            .get_resource::<PhysicsWorld>()
+            .map(|pw| pw.point_inside(point, query.layer_mask))
+    });
+
+    match hits {
+        Some(Some(hits)) => copy_overlaps_to_buf(hits, out_buf, buf_len),
+        _ => 0,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -843,6 +887,51 @@ mod tests {
             acacia_physics_overlap_sphere(origin(), 5.0, query(), std::ptr::null_mut(), 8)
         };
         assert_eq!(count, 0);
+    }
+
+    #[test]
+    fn point_inside_without_physics_world_returns_zero() {
+        let mut buf = [FfiEntity(0); 8];
+        let count = unsafe {
+            acacia_physics_point_inside(origin(), query(), buf.as_mut_ptr(), buf.len() as i32)
+        };
+        assert_eq!(count, 0);
+    }
+
+    #[test]
+    fn point_inside_null_buf_returns_zero() {
+        let count =
+            unsafe { acacia_physics_point_inside(origin(), query(), std::ptr::null_mut(), 8) };
+        assert_eq!(count, 0);
+    }
+
+    #[test]
+    fn point_inside_invalid_query_sets_last_error_and_returns_zero() {
+        let mut buf = [FfiEntity(0); 8];
+        acacia_scripting_core::error_buffer::acacia_clear_error();
+        let mut invalid_query = query();
+        invalid_query.trigger_mode = 255;
+        let count = unsafe {
+            acacia_physics_point_inside(origin(), invalid_query, buf.as_mut_ptr(), buf.len() as i32)
+        };
+        assert_eq!(count, 0);
+        assert!(last_error().contains("invalid QueryTriggerMode"));
+    }
+
+    #[test]
+    fn point_inside_non_finite_point_sets_last_error_and_returns_zero() {
+        let mut buf = [FfiEntity(0); 8];
+        acacia_scripting_core::error_buffer::acacia_clear_error();
+        let bad_point = FfiVec3 {
+            x: f32::NAN,
+            y: 0.0,
+            z: 0.0,
+        };
+        let count = unsafe {
+            acacia_physics_point_inside(bad_point, query(), buf.as_mut_ptr(), buf.len() as i32)
+        };
+        assert_eq!(count, 0);
+        assert!(last_error().contains("point"));
     }
 
     #[test]

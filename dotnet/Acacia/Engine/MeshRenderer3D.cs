@@ -16,21 +16,21 @@ public sealed partial class MeshRenderer3D : Renderer3D
     }
 
     /// <summary>
-    /// The material assigned to this mesh renderer.
+    /// The material drawn by this mesh renderer. Assign an authored material asset by
+    /// reference (the engine loads it on demand), or a runtime-created material via
+    /// <see cref="Material.ToAssetRef"/>. Material property mutation (e.g. tinting
+    /// <see cref="Material.BaseColor"/>) is done on a <see cref="Material"/> object you
+    /// created and hold; reading back a mutable <see cref="Material"/> from an
+    /// authored-asset reference is intentionally not part of this surface.
     /// </summary>
-    public Material Material
+    public AssetRef<MaterialAsset> Material
     {
-        get
-        {
-            FfiMeshRenderer data = ReadData();
-            var (lo, hi) = global::Acacia.Engine.Material.GuidToLoHi(data.Material.ToGuid());
-            return global::Acacia.Engine.Material.Wrap(lo, hi);
-        }
+        get => AssetRef<MaterialAsset>.From(ReadData().Material.ToGuid());
         set
         {
-            ArgumentNullException.ThrowIfNull(value);
+            RuntimeReferenceGuards.RequireAssetId(value.Id, nameof(value));
             FfiMeshRenderer data = ReadData();
-            data.Material = FfiAssetRef.FromGuid(global::Acacia.Engine.Material.LoHiToGuid(value.IdLo, value.IdHi));
+            data.Material = FfiAssetRef.FromGuid(value.Id.Value);
             WriteData(data);
         }
     }
@@ -74,17 +74,17 @@ public sealed partial class MeshRenderer3D : Renderer3D
     /// <summary>Add or replace the mesh renderer component on an entity.</summary>
     internal static MeshRenderer3D Add(
         EntityRef entity,
-        Material material,
+        AssetRef<MaterialAsset> material,
         bool enabled = true,
         byte sortingLayer = 0,
         ushort sortingOrder = 0,
         bool castShadows = true)
     {
-        ArgumentNullException.ThrowIfNull(material);
+        RuntimeReferenceGuards.RequireAssetId(material.Id, nameof(material));
 
         var data = new FfiMeshRenderer
         {
-            Material = FfiAssetRef.FromGuid(global::Acacia.Engine.Material.LoHiToGuid(material.IdLo, material.IdHi)),
+            Material = FfiAssetRef.FromGuid(material.Id.Value),
             SortOrder = sortingOrder,
             Enabled = enabled ? (byte)1 : (byte)0,
             SortLayer = sortingLayer,

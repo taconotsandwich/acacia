@@ -169,6 +169,28 @@ public class PhysicsApiTests
             typeof(Vector3),
             typeof(float),
             typeof(PhysicsQuery3D));
+
+        AssertPublicStaticMethod(
+            typeof(Physics3D),
+            nameof(Physics3D.PointInside),
+            typeof(PhysicsOverlap3D[]),
+            typeof(Vector3),
+            typeof(PhysicsQuery3D));
+
+        AssertPublicStaticMethod(
+            typeof(Physics3D),
+            nameof(Physics3D.PointInside),
+            typeof(int),
+            typeof(Vector3),
+            typeof(Span<PhysicsOverlap3D>),
+            typeof(PhysicsQuery3D));
+
+        AssertPublicStaticMethod(
+            typeof(Physics3D),
+            nameof(Physics3D.CheckPoint),
+            typeof(bool),
+            typeof(Vector3),
+            typeof(PhysicsQuery3D));
     }
 
     [Fact]
@@ -306,6 +328,10 @@ public class PhysicsApiTests
             () => Physics3D.SphereCast(Vector3.Zero, 0f, Vector3.UnitX, out PhysicsHit3D _));
         Assert.Throws<ArgumentOutOfRangeException>(
             () => Physics3D.OverlapBox(Vector3.Zero, new Vector3(1f, float.NaN, 1f), Span<PhysicsOverlap3D>.Empty));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => Physics3D.CheckPoint(new Vector3(float.NaN, 0f, 0f)));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => Physics3D.PointInside(new Vector3(0f, float.PositiveInfinity, 0f)));
     }
 
     [Fact]

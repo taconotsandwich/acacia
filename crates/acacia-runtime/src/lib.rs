@@ -112,6 +112,11 @@ fn add_platform_plugins(app: &mut App) {
     // wiring lives in a separate `TerrainRenderPlugin` that lands
     // with the render slice and runs after `RenderGraphPlugin`.
     app.add_plugin(acacia_terrain::TerrainPlugin);
+    // `VfxPlugin` needs only the `AssetServer` (for effect resolution, set up
+    // by `AssetLoaderPlugin`) and registers the `ParticleEmitter` component
+    // descriptors before the startup scene loads. Render wiring lives in a
+    // separate `VfxRenderPlugin` that runs after the geometry render plugins.
+    app.add_plugin(acacia_vfx::VfxPlugin);
     app.add_plugin(acacia_render::RenderGraphPlugin);
     app.add_plugin(acacia_gpu::GpuPlugin);
     app.add_plugin(acacia_material::UnlitPlugin);
@@ -122,6 +127,11 @@ fn add_platform_plugins(app: &mut App) {
     // It registers the GBuffer/shadow/debug render features and the
     // `EarlyUpdate` lazy GPU-pipeline init system.
     app.add_plugin(acacia_terrain::TerrainRenderPlugin);
+    // `VfxRenderPlugin` appends the vfx billboard feature after the geometry
+    // passes that produce the `"depth"` slot (the GBuffer from `UnlitPlugin` /
+    // `TerrainRenderPlugin`) and before the UI features, so particles
+    // depth-test against the scene and draw under the HUD.
+    app.add_plugin(acacia_vfx::VfxRenderPlugin);
     app.add_plugin(acacia_ui::UiPlugin);
     app.add_plugin(acacia_winit::WinitPlugin);
 }
@@ -251,8 +261,29 @@ fn boot_project(app: &mut App) {
     // Ordering: must run after load_managed_scripts (DataBridge needs its
     // RegisterDataType calls) and before load_startup_node / script attach.
     acacia_scripting::ffi::data_asset::pre_cache_acaciadata(&mut app.world, None);
+    // Cache C#-consumed project settings (e.g. the render pipeline asset) into the
+    // managed DataBridge under their `settings://<stem>` stable ids. Native settings
+    // were already applied as resources by `load_all_settings`, but settings with no
+    // native provider are not in the asset catalog and would otherwise never reach
+    // `ProjectSettings.Get<T>()`. Must run before the renderer merge below, which
+    // resolves the project's configured renderer through that managed lookup.
+    acacia_scripting::ffi::data_asset::pre_cache_project_settings(&mut app.world, &data_dir);
+    // Additive startup merge: layer the project's authored renderer asset onto
+    // the plugin-assembled pipeline. Runs after the asset cache is populated (so
+    // the renderer + feature assets resolve out of `DataBridge.GetCached`) and
+    // before the startup node / first frame. A clean no-op when no renderer is
+    // configured; a loud, fatal-looking error on mismatch/unknown feature.
+    apply_project_renderer_merge(&mut app.world);
     load_startup_node(app, &data_dir, &config);
-    attach_pending_managed_scripts(app);
+    attach_pending_managed_scripts(&mut app.world);
+    // Node assets spawned at runtime carry the same PendingScriptFields the
+    // boot pass above drains; drain again at end of frame so their authored
+    // scripts attach. PostRender runs after every script dispatch phase, so a
+    // spawn from any lifecycle callback is picked up the same frame.
+    app.add_exclusive_system(
+        acacia_ecs::Phase::PostRender,
+        attach_pending_managed_scripts,
+    );
     ensure_visible_scene(app);
 }
 
@@ -738,19 +769,26 @@ struct PendingManagedScriptEntry {
     field_toml: Vec<u8>,
 }
 
-fn attach_pending_managed_scripts(app: &mut App) {
-    let Some(play) = app
-        .world
+/// Instantiate and attach managed scripts authored in node data, consuming the
+/// `PendingScriptFields` the node loader stamped on spawned entities. Called
+/// once at boot after `load_startup_node`, and again every frame at
+/// `Phase::PostRender` so node assets spawned at runtime (`World.Spawn` from a
+/// script) get their authored scripts too; Awake/Start then fire on the next
+/// script dispatch. Failures are log-and-move-on: the pending fields are
+/// consumed up front so a bad entry is reported once, not retried every frame.
+fn attach_pending_managed_scripts(world: &mut acacia_ecs::World) {
+    let Some(play) = world
         .get_resource::<acacia_scripting::dispatch::ManagedPlayDispatcher>()
         .copied()
     else {
         return;
     };
 
-    let entries = collect_pending_managed_script_entries(&app.world);
+    let entries = collect_pending_managed_script_entries(world);
     if entries.is_empty() {
         return;
     }
+    consume_pending_script_fields(world);
 
     let buffer = encode_pending_managed_script_entries(&entries);
     if buffer.len() > i32::MAX as usize {
@@ -766,9 +804,9 @@ fn attach_pending_managed_scripts(app: &mut App) {
     let mut attached = 0usize;
     let mut failed = 0usize;
     {
-        let Some(_world_guard) = acacia_scripting::ffi::world_ptr::enter_world_ptr(
-            &mut app.world as *mut acacia_ecs::World,
-        ) else {
+        let Some(_world_guard) =
+            acacia_scripting::ffi::world_ptr::enter_world_ptr(world as *mut acacia_ecs::World)
+        else {
             tracing::error!("failed to enter world pointer while attaching managed scripts");
             unsafe { (play.free)(out_ptr) };
             return;
@@ -834,6 +872,59 @@ fn attach_pending_managed_scripts(app: &mut App) {
             "attached {attached}/{} managed scripts from node data ({failed} failed)",
             entries.len()
         );
+    }
+}
+
+/// Run the additive startup merge once: invoke the managed
+/// `ApplyProjectRenderer` entry, which loads the project's authored renderer
+/// asset and merges its features onto the plugin-assembled `RenderPipeline`.
+///
+/// Called once during boot, after `pre_cache_acaciadata` (so the renderer and
+/// its feature assets resolve from the managed `DataBridge` cache without
+/// re-entering FFI) and before the first frame. A clean no-op when the project
+/// has no managed runtime (e.g. headless tests) or no callback resolved. On a
+/// non-zero return the merge failed (unloadable renderer, unknown feature id,
+/// rendering-path mismatch, ...); the managed side already wrote the detail to
+/// stderr, and this surfaces it loudly at `error` level.
+fn apply_project_renderer_merge(world: &mut acacia_ecs::World) {
+    let Some(apply) = world
+        .get_resource::<acacia_scripting::dispatch::ManagedPlayDispatcher>()
+        .and_then(|play| play.apply_project_renderer)
+    else {
+        return;
+    };
+
+    let Some(_world_guard) =
+        acacia_scripting::ffi::world_ptr::enter_world_ptr(world as *mut acacia_ecs::World)
+    else {
+        tracing::error!("failed to enter world pointer while applying the project renderer");
+        return;
+    };
+
+    // Safety: `apply` was resolved from an `[UnmanagedCallersOnly]` method with
+    // the `() -> i32` signature.
+    let rc = unsafe { apply() };
+    if rc == 0 {
+        tracing::info!("applied project renderer asset (additive startup merge)");
+    } else {
+        tracing::error!(
+            "project renderer additive merge failed (code {rc}); the authored renderer asset \
+             was not applied -- see the managed error above"
+        );
+    }
+}
+
+/// Remove `PendingScriptFields` from every entity that carries it. The attach
+/// pass runs once per frame; without this the same authored scripts would be
+/// re-instantiated every frame.
+fn consume_pending_script_fields(world: &mut acacia_ecs::World) {
+    let type_id = acacia_core::ComponentTypeId::of::<acacia_ecs::PendingScriptFields>();
+    let entities: Vec<_> = world
+        .iter_component_by_id(type_id)
+        .map(|(entity, _)| entity)
+        .collect();
+    for entity in entities {
+        world.remove_component::<acacia_ecs::PendingScriptFields>(entity);
     }
 }
 
@@ -1145,6 +1236,53 @@ mod tests {
             tilemap < sprite,
             "runtime 2D group must render tilemaps before sprites; features: {features:?}"
         );
+    }
+
+    #[test]
+    fn attach_pending_managed_scripts_consumes_pending_fields() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
+        static ENTER_CALLS: AtomicUsize = AtomicUsize::new(0);
+
+        unsafe extern "C" fn fake_enter(
+            _buf_ptr: *const u8,
+            _buf_len: i32,
+            _out_buf_ptr: *mut *mut u8,
+            _out_buf_len: *mut i32,
+        ) -> i32 {
+            ENTER_CALLS.fetch_add(1, Ordering::SeqCst);
+            0
+        }
+        unsafe extern "C" fn fake_free(_ptr: *mut u8) {}
+
+        let mut world = acacia_ecs::World::new();
+        world.insert_resource(acacia_scripting::dispatch::ManagedPlayDispatcher {
+            enter: fake_enter,
+            exit: None,
+            free: fake_free,
+            apply_project_renderer: None,
+        });
+
+        let entity = world.spawn();
+        world.register_component::<acacia_ecs::PendingScriptFields>("PendingScriptFields");
+        let mut pending = acacia_ecs::PendingScriptFields::default();
+        pending
+            .scripts
+            .insert("Game.Scripts.Spawned".to_string(), Vec::new());
+        world.add_component(entity, pending);
+
+        attach_pending_managed_scripts(&mut world);
+        assert_eq!(ENTER_CALLS.load(Ordering::SeqCst), 1);
+        assert!(
+            world
+                .get_component::<acacia_ecs::PendingScriptFields>(entity)
+                .is_none(),
+            "pending script fields must be consumed by the attach pass"
+        );
+
+        // The per-frame drain must not re-enter managed code once consumed.
+        attach_pending_managed_scripts(&mut world);
+        assert_eq!(ENTER_CALLS.load(Ordering::SeqCst), 1);
     }
 
     #[test]

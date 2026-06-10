@@ -148,7 +148,8 @@ mod tests {
         let frustum = camera.frustum(&cam_transform);
 
         let entity_transform = GlobalTransform3D {
-            position: Vec3::new(0.0, 0.0, -5.0),
+            // +Z is in front of the camera under the node-forward convention.
+            position: Vec3::new(0.0, 0.0, 5.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
         };
@@ -168,7 +169,8 @@ mod tests {
         let frustum = camera.frustum(&cam_transform);
 
         let entity_transform = GlobalTransform3D {
-            position: Vec3::new(0.0, 0.0, 50.0),
+            // -Z is behind the camera under the node-forward convention.
+            position: Vec3::new(0.0, 0.0, -50.0),
             rotation: Quat::IDENTITY,
             scale: Vec3::ONE,
         };

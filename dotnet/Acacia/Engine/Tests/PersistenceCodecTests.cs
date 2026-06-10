@@ -81,6 +81,101 @@ public class PersistenceCodecTests
     }
 
     [Fact]
+    public void Decoders_Accept_Widened_Storage_Kinds()
+    {
+        // The on-disk form is TOML, which has only 64-bit integers / floats and no enum type, so
+        // narrow fields round-trip back tagged with the wider storage kind. The decoders must
+        // narrow them rather than reject them (regression: int/float/enum saves were unreadable).
+        var widenedInt = new PersistenceCodec.FieldPayload(
+            PersistenceCodec.PersistenceFieldType.Int64,
+            BitConverter.GetBytes(1337L));
+        Assert.Equal(1337, PersistenceCodec.DecodeInt32(widenedInt));
+
+        var widenedFloat = new PersistenceCodec.FieldPayload(
+            PersistenceCodec.PersistenceFieldType.Float64,
+            BitConverter.GetBytes((double)7.5f));
+        Assert.Equal(7.5f, PersistenceCodec.DecodeFloat32(widenedFloat));
+
+        var widenedEnum = new PersistenceCodec.FieldPayload(
+            PersistenceCodec.PersistenceFieldType.String,
+            System.Text.Encoding.UTF8.GetBytes("Forest"));
+        Assert.Equal("Forest", PersistenceCodec.DecodeEnum(widenedEnum));
+
+        // A widened Int64 that does not fit in Int32 is still rejected.
+        var overflow = new PersistenceCodec.FieldPayload(
+            PersistenceCodec.PersistenceFieldType.Int64,
+            BitConverter.GetBytes((long)int.MaxValue + 1));
+        Assert.Throws<InvalidDataException>(() => PersistenceCodec.DecodeInt32(overflow));
+    }
+
+    [Fact]
+    public void Codec_Survives_Storage_Canonicalization_Of_A_Full_Save()
+    {
+        // Mirror what the native toml bridge does on read-back: an encoded save goes to TOML and
+        // comes back with every Int32 widened to Int64, every Float32 to Float64, and every enum
+        // to a plain string -- recursively through arrays and nested objects. The generated
+        // Decode<T> must reconstruct the original DTO from that canonicalized form.
+        var save = new TestSaveData
+        {
+            CurrentLevel = "forest",
+            PlaytimeSeconds = 12.5f,
+            HardMode = true,
+            UnlockedAchievements = new[] { 1, 3, 5 },
+            Stats = new TestStats { Health = 80, MaxHealth = 100, Xp = 42.25 },
+        };
+
+        SaveSystem.Register<TestSaveData>(1);
+        var codec = PersistenceRegistry.GetSave<TestSaveData>();
+
+        byte[] storageForm = SimulateStorageCanonicalization(codec.Encode(save));
+        var decoded = codec.Decode(storageForm);
+
+        Assert.Equal(save.CurrentLevel, decoded.CurrentLevel);
+        Assert.Equal(save.PlaytimeSeconds, decoded.PlaytimeSeconds);
+        Assert.Equal(save.HardMode, decoded.HardMode);
+        Assert.Equal(save.UnlockedAchievements, decoded.UnlockedAchievements);
+        Assert.Equal(save.Stats.Health, decoded.Stats.Health);
+        Assert.Equal(save.Stats.MaxHealth, decoded.Stats.MaxHealth);
+        Assert.Equal(save.Stats.Xp, decoded.Stats.Xp);
+    }
+
+    // Re-encode a field map the way the native TOML bridge does: TOML widens Int32->Int64 and
+    // Float32->Float64 and has no enum type (enums become strings). Recurses into arrays/objects.
+    private static byte[] SimulateStorageCanonicalization(byte[] encoded)
+    {
+        var map = PersistenceCodec.DecodeFieldMap(encoded);
+        var widened = new Dictionary<string, PersistenceCodec.FieldPayload>(map.Count);
+        foreach (var pair in map)
+            widened[pair.Key] = WidenField(pair.Value);
+        return PersistenceCodec.EncodeFieldMap(widened);
+    }
+
+    private static PersistenceCodec.FieldPayload WidenField(PersistenceCodec.FieldPayload field)
+    {
+        switch (field.Type)
+        {
+            case PersistenceCodec.PersistenceFieldType.Int32:
+                return PersistenceCodec.EncodeInt64(BitConverter.ToInt32(field.Payload));
+            case PersistenceCodec.PersistenceFieldType.Float32:
+                return PersistenceCodec.EncodeFloat64(BitConverter.ToSingle(field.Payload));
+            case PersistenceCodec.PersistenceFieldType.Enum:
+                return new PersistenceCodec.FieldPayload(
+                    PersistenceCodec.PersistenceFieldType.String, field.Payload);
+            case PersistenceCodec.PersistenceFieldType.Array:
+                var items = PersistenceCodec.DecodeArray(field);
+                var widenedItems = new List<PersistenceCodec.FieldPayload>(items.Count);
+                foreach (var item in items)
+                    widenedItems.Add(WidenField(item));
+                return PersistenceCodec.EncodeArray(widenedItems);
+            case PersistenceCodec.PersistenceFieldType.Object:
+                return PersistenceCodec.EncodeObject(
+                    SimulateStorageCanonicalization(PersistenceCodec.DecodeObject(field)));
+            default:
+                return field;
+        }
+    }
+
+    [Fact]
     public void Codec_Rejects_Invalid_Bool_And_Field_Map_Shapes()
     {
         var invalidBool = new PersistenceCodec.FieldPayload(

@@ -10,6 +10,11 @@ use crate::pipeline::RenderPipeline;
 pub struct PipelineConfig {
     #[serde(rename = "type", default)]
     pub asset_type: Option<String>,
+    /// Authored rendering path (0=Forward, 1=ForwardPlus, 2=Deferred). Only
+    /// consumed by the additive startup merge, which validates it against the
+    /// plugin-assembled baseline shape. The full-replace path ignores it.
+    #[serde(default)]
+    pub rendering_path: Option<i64>,
     #[serde(default)]
     pub render_target: RenderTargetConfig,
     #[serde(default)]
@@ -139,6 +144,7 @@ mod tests {
     fn pipeline_config_roundtrip() {
         let config = PipelineConfig {
             asset_type: Some("RenderPipelineData".into()),
+            rendering_path: None,
             render_target: RenderTargetConfig::default(),
             features: vec![
                 FeatureConfig {
@@ -178,6 +184,7 @@ mod tests {
 
         let config = PipelineConfig {
             asset_type: None,
+            rendering_path: None,
             render_target: RenderTargetConfig::default(),
             features: vec![
                 FeatureConfig {
@@ -207,6 +214,7 @@ mod tests {
         let registry = FeatureRegistry::new();
         let config = PipelineConfig {
             asset_type: None,
+            rendering_path: None,
             render_target: RenderTargetConfig::default(),
             features: vec![FeatureConfig {
                 id: "nonexistent".into(),

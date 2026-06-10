@@ -143,3 +143,14 @@ params = [
     { name = "buf_len", type = "i32" },
 ]
 doc = "Find all entities overlapping a capsule defined by two points and radius. Returns the number found."
+
+[[functions]]
+name = "acacia_physics_point_inside"
+returns = "i32"
+params = [
+    { name = "point", type = "Vec3" },
+    { name = "query", type = "PhysicsQueryFfi" },
+    { name = "out_buf", type = "*mut Entity" },
+    { name = "buf_len", type = "i32" },
+]
+doc = "Find all colliders containing a world-space point."

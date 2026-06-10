@@ -280,7 +280,7 @@ fn compress_mip_on_worker(
     // ceil(h/4) blocks, but reads a full 4x4 pixel tile for each — including
     // the partial blocks on the right/bottom edges. Without padding it
     // dereferences memory past the input buffer, which has historically
-    // crashed `ctt-bc7enc-rdo` with EXC_BAD_ACCESS on large mip pyramids.
+    // crashed block encoders with EXC_BAD_ACCESS.
     //
     // Pad the input to (ceil(w/4)*4, ceil(h/4)*4) with replicated edge
     // pixels so every block tile is fully populated. The compressed output
@@ -435,6 +435,64 @@ mod tests {
         .unwrap();
         assert_eq!(result.format, FORMAT_BC7);
         assert_eq!(result.data.len(), 16);
+    }
+
+    /// Build a multi-block RGBA8 tile with sharply varied colours so the BC7
+    /// encoder exercises its full partition search (modes 1-3/7), not just the
+    /// trivial single-colour fast path.
+    fn varied_opaque_rgba(width: u32, height: u32) -> Vec<u8> {
+        let mut data = Vec::with_capacity((width * height * 4) as usize);
+        for y in 0..height {
+            for x in 0..width {
+                let pick = (x.wrapping_mul(7).wrapping_add(y.wrapping_mul(13))) % 4;
+                let (r, g, b) = match pick {
+                    0 => (10u8, 200, 30),
+                    1 => (220, 20, 40),
+                    2 => (30, 40, 210),
+                    _ => (240, 230, 10),
+                };
+                data.extend_from_slice(&[r, g, b, 255]);
+            }
+        }
+        data
+    }
+
+    #[test]
+    fn bc7_encodes_varied_opaque_tile_without_overrun() {
+        // Regression: a multi-block, sharply varied *opaque* tile must encode
+        // without the block encoder reading past the input buffer. A 32x32 tile
+        // is 8x8 = 64 blocks at 16 bytes each.
+        let data = varied_opaque_rgba(32, 32);
+        let result = compress_mip(
+            &data,
+            32,
+            32,
+            TextureFormatOverride::Bc,
+            InputColorSpace::Srgb,
+        )
+        .unwrap();
+        assert_eq!(result.format, FORMAT_BC7);
+        assert_eq!(result.data.len(), 64 * 16);
+    }
+
+    #[test]
+    fn bc7_encodes_varied_translucent_tile_without_overrun() {
+        // Same as above but with per-pixel alpha, exercising the alpha block
+        // path in addition to the opaque partition search.
+        let mut data = varied_opaque_rgba(32, 32);
+        for (i, pixel) in data.chunks_exact_mut(4).enumerate() {
+            pixel[3] = ((i * 17) % 256) as u8;
+        }
+        let result = compress_mip(
+            &data,
+            32,
+            32,
+            TextureFormatOverride::Bc,
+            InputColorSpace::Srgb,
+        )
+        .unwrap();
+        assert_eq!(result.format, FORMAT_BC7);
+        assert_eq!(result.data.len(), 64 * 16);
     }
 
     #[test]
@@ -646,7 +704,7 @@ mod tests {
     fn bc_format_handles_non_multiple_of_four_dims() {
         // Regression: large flare-game tileset mip levels routinely arrive
         // here with dimensions like 1090x2766 or 5x5. Prior to the padding
-        // fix, ctt-bc7enc-rdo dereferenced past the input buffer and
+        // fix, the block encoder dereferenced past the input buffer and
         // SIGSEGV'd. This exercises the smallest non-aligned case.
         let data = vec![255u8; 5 * 5 * 4];
         let result = compress_mip(

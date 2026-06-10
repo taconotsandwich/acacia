@@ -493,7 +493,11 @@ fn render_scene(gpu: &'static GpuDevice, items: &[SceneItem], gpu_driven: bool) 
     };
     let cam_transform = GlobalTransform3D {
         position: cam_pos,
-        rotation: glam::Quat::IDENTITY,
+        // Node forward is local +Z, so an identity-rotated camera at +z looks
+        // away from the origin. Rotate 180 deg about Y so the frustum derived
+        // from this transform looks back along -Z at the geometry, matching the
+        // explicit look_at_rh view built for the camera uniform above.
+        rotation: glam::Quat::from_rotation_y(std::f32::consts::PI),
         scale: Vec3::ONE,
     };
     let camera_entity = world.spawn();

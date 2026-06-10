@@ -5,10 +5,10 @@ use super::hostfxr::{discover_hostfxr, Hostfxr};
 use super::runtime::{CoreClrRuntime, ScriptingError};
 use crate::data_dispatch::{DataDispatcher, DataEvictFn, DataLoadFn, DataReloadFn};
 use crate::dispatch::{
-    ManagedPlayDispatcher, ManagedPlayEnterFn, ManagedPlayExitFn, ManagedPlayFreeFn, OnAwakeFn,
-    OnCollisionFn, OnDestroyFn, OnDisableFn, OnEnableFn, OnFixedUpdateFn, OnLateUpdateFn,
-    OnStartFn, OnSyncFromEcsFn, OnSyncToEcsFn, OnTriggerFn, OnUpdateFn, ScriptDispatcher,
-    SwapEventsFn,
+    ManagedApplyProjectRendererFn, ManagedPlayDispatcher, ManagedPlayEnterFn, ManagedPlayExitFn,
+    ManagedPlayFreeFn, OnAwakeFn, OnCollisionFn, OnDestroyFn, OnDisableFn, OnEnableFn,
+    OnFixedUpdateFn, OnLateUpdateFn, OnStartFn, OnSyncFromEcsFn, OnSyncToEcsFn, OnTriggerFn,
+    OnUpdateFn, ScriptDispatcher, SwapEventsFn,
 };
 
 type ManagedBootstrapFn = unsafe extern "C" fn() -> i32;
@@ -59,7 +59,19 @@ impl CoreClrHost {
                 .ok();
         let free =
             resolve_callback::<ManagedPlayFreeFn>(&self.runtime, engine_dll, play_type, "Free")?;
-        Ok(ManagedPlayDispatcher { enter, exit, free })
+        let apply_project_renderer = resolve_callback::<ManagedApplyProjectRendererFn>(
+            &self.runtime,
+            engine_dll,
+            play_type,
+            "ApplyProjectRenderer",
+        )
+        .ok();
+        Ok(ManagedPlayDispatcher {
+            enter,
+            exit,
+            free,
+            apply_project_renderer,
+        })
     }
 
     pub fn resolve_project_dispatchers(
@@ -185,6 +197,16 @@ impl CoreClrHost {
             &bootstrap_type,
             "NativePlayFree",
         )?;
+        // The additive startup-merge entry lives on the hand-written
+        // `PlayModeRuntime` (not the generated bootstrap), so resolve it there.
+        // `.ok()` keeps older managed assemblies that predate it loadable.
+        let apply_project_renderer = resolve_callback::<ManagedApplyProjectRendererFn>(
+            &self.runtime,
+            assembly,
+            "Acacia.Engine.PlayModeRuntime, Acacia.Engine",
+            "ApplyProjectRenderer",
+        )
+        .ok();
 
         Ok((
             ScriptDispatcher {
@@ -211,6 +233,7 @@ impl CoreClrHost {
                 enter: play_enter,
                 exit: Some(play_exit),
                 free: play_free,
+                apply_project_renderer,
             },
         ))
     }

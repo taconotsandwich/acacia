@@ -130,7 +130,7 @@ params = [
     { name = "viewport_h", type = "f32" },
     { name = "out", type = "*mut Vec3" },
 ]
-doc = "Project a world-space point to screen coordinates."
+doc = "Project a world-space point to screen pixels; the result's z is the view-space depth in world units."
 
 [[functions]]
 name = "acacia_camera3d_screen_to_world"
@@ -142,7 +142,21 @@ params = [
     { name = "viewport_h", type = "f32" },
     { name = "out", type = "*mut Vec3" },
 ]
-doc = "Unproject a screen-space point to world coordinates."
+doc = "Unproject a screen point to world space; the screen point's z is the view-space depth in world units."
+
+[[functions]]
+name = "acacia_camera3d_screen_point_to_ray"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "screen_x", type = "f32" },
+    { name = "screen_y", type = "f32" },
+    { name = "viewport_w", type = "f32" },
+    { name = "viewport_h", type = "f32" },
+    { name = "out_origin", type = "*mut Vec3" },
+    { name = "out_direction", type = "*mut Vec3" },
+]
+doc = "Build a world-space picking ray through a screen point: origin on the near plane, normalized direction into the scene."
 
 [[functions]]
 name = "acacia_camera3d_get_culling_mask"

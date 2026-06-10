@@ -71,5 +71,9 @@ public class CameraOutputApiTests
             () => camera.WorldToScreenPoint(Vector3.Zero, 0f, 100f));
         Assert.Throws<ArgumentOutOfRangeException>(
             () => camera.ScreenToWorldPoint(new Vector3(float.NaN, 0f, 0f), 100f, 100f));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => camera.ScreenPointToRay(new Vector2(float.NaN, 0f), 100f, 100f));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => camera.ScreenPointToRay(new Vector2(50f, 50f), 100f, 0f));
     }
 }

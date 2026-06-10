@@ -105,6 +105,7 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_camera3d_get_overlay();
         fn acacia_camera3d_get_overlay_count();
         fn acacia_camera3d_remove_overlay();
+        fn acacia_camera3d_screen_point_to_ray();
         fn acacia_camera3d_screen_to_world();
         fn acacia_camera3d_set();
         fn acacia_camera3d_set_culling_mask();
@@ -512,6 +513,16 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_options_load();
         fn acacia_options_reset();
         fn acacia_options_save();
+        fn acacia_particle_emitter_2d_clear();
+        fn acacia_particle_emitter_2d_emit();
+        fn acacia_particle_emitter_2d_get();
+        fn acacia_particle_emitter_2d_get_particle_count();
+        fn acacia_particle_emitter_2d_is_playing();
+        fn acacia_particle_emitter_2d_pause();
+        fn acacia_particle_emitter_2d_play();
+        fn acacia_particle_emitter_2d_restart();
+        fn acacia_particle_emitter_2d_set();
+        fn acacia_particle_emitter_2d_stop();
         fn acacia_particle_emitter_clear();
         fn acacia_particle_emitter_emit();
         fn acacia_particle_emitter_get();
@@ -539,6 +550,7 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_physics_overlap_box();
         fn acacia_physics_overlap_capsule();
         fn acacia_physics_overlap_sphere();
+        fn acacia_physics_point_inside();
         fn acacia_physics_raycast();
         fn acacia_physics_raycast_all();
         fn acacia_physics_set_gravity();
@@ -556,6 +568,7 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_readback_release();
         fn acacia_readback_request_buffer();
         fn acacia_render_pipeline_apply_config();
+        fn acacia_render_pipeline_apply_config_additive();
         fn acacia_render_pipeline_get_feature_count();
         fn acacia_render_pipeline_get_feature_enabled();
         fn acacia_render_pipeline_get_feature_id();
@@ -841,6 +854,7 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_camera3d_get_overlay as *const () as usize);
     black_box(acacia_camera3d_get_overlay_count as *const () as usize);
     black_box(acacia_camera3d_remove_overlay as *const () as usize);
+    black_box(acacia_camera3d_screen_point_to_ray as *const () as usize);
     black_box(acacia_camera3d_screen_to_world as *const () as usize);
     black_box(acacia_camera3d_set as *const () as usize);
     black_box(acacia_camera3d_set_culling_mask as *const () as usize);
@@ -1248,6 +1262,16 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_options_load as *const () as usize);
     black_box(acacia_options_reset as *const () as usize);
     black_box(acacia_options_save as *const () as usize);
+    black_box(acacia_particle_emitter_2d_clear as *const () as usize);
+    black_box(acacia_particle_emitter_2d_emit as *const () as usize);
+    black_box(acacia_particle_emitter_2d_get as *const () as usize);
+    black_box(acacia_particle_emitter_2d_get_particle_count as *const () as usize);
+    black_box(acacia_particle_emitter_2d_is_playing as *const () as usize);
+    black_box(acacia_particle_emitter_2d_pause as *const () as usize);
+    black_box(acacia_particle_emitter_2d_play as *const () as usize);
+    black_box(acacia_particle_emitter_2d_restart as *const () as usize);
+    black_box(acacia_particle_emitter_2d_set as *const () as usize);
+    black_box(acacia_particle_emitter_2d_stop as *const () as usize);
     black_box(acacia_particle_emitter_clear as *const () as usize);
     black_box(acacia_particle_emitter_emit as *const () as usize);
     black_box(acacia_particle_emitter_get as *const () as usize);
@@ -1275,6 +1299,7 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_physics_overlap_box as *const () as usize);
     black_box(acacia_physics_overlap_capsule as *const () as usize);
     black_box(acacia_physics_overlap_sphere as *const () as usize);
+    black_box(acacia_physics_point_inside as *const () as usize);
     black_box(acacia_physics_raycast as *const () as usize);
     black_box(acacia_physics_raycast_all as *const () as usize);
     black_box(acacia_physics_set_gravity as *const () as usize);
@@ -1292,6 +1317,7 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_readback_release as *const () as usize);
     black_box(acacia_readback_request_buffer as *const () as usize);
     black_box(acacia_render_pipeline_apply_config as *const () as usize);
+    black_box(acacia_render_pipeline_apply_config_additive as *const () as usize);
     black_box(acacia_render_pipeline_get_feature_count as *const () as usize);
     black_box(acacia_render_pipeline_get_feature_enabled as *const () as usize);
     black_box(acacia_render_pipeline_get_feature_id as *const () as usize);

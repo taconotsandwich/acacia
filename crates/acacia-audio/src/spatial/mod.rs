@@ -17,7 +17,7 @@ impl Default for ListenerState {
     fn default() -> Self {
         Self {
             position: Vec3::ZERO,
-            forward: Vec3::NEG_Z,
+            forward: Vec3::Z,
             up: Vec3::Y,
             velocity: Vec3::ZERO,
         }

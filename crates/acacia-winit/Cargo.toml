@@ -17,6 +17,8 @@ acacia-gpu = { path = "../acacia-gpu" }
 acacia-input = { path = "../acacia-input" }
 acacia-render = { path = "../acacia-render" }
 winit = { workspace = true, features = ["android-native-activity"] }
+wgpu = { workspace = true }
+png = "0.18"
 thiserror.workspace = true
 
 [dev-dependencies]

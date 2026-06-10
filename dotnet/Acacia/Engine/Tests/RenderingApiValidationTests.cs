@@ -40,6 +40,61 @@ public class RenderingApiValidationTests
     }
 
     [Fact]
+    public void Material_ToAssetRef_WrapsTheMaterialIdAndIsAssignableToRendererSlots()
+    {
+        // A runtime-created material's id lives in the MaterialStore, not the asset
+        // registry, but ToAssetRef still yields a non-empty reference assignable to a
+        // renderer's AssetRef<MaterialAsset> material slot.
+        var material = new UnlitMaterial(1, 1);
+
+        AssetRef<MaterialAsset> reference = material.ToAssetRef();
+        Assert.False(reference.IsEmpty);
+        Assert.Equal(Material.LoHiToGuid(material.IdLo, material.IdHi), reference.Id.Value);
+
+        // The renderer material slot is the same AssetRef<MaterialAsset> type, so the
+        // runtime material's reference type-checks into it.
+        AssetRef<MaterialAsset> slot = reference;
+        Assert.Equal(reference, slot);
+    }
+
+    [Fact]
+    public void RendererMaterialSlot_RoundTripsAGuidThroughTheReference()
+    {
+        Guid id = Guid.NewGuid();
+
+        AssetRef<MaterialAsset> reference = AssetRef<MaterialAsset>.From(id);
+        Assert.False(reference.IsEmpty);
+        Assert.Equal(id, reference.Id.Value);
+    }
+
+    [Fact]
+    public void MeshRenderer3D_RejectsEmptyMaterialBeforeNativeCall()
+    {
+        var renderer = new MeshRenderer3D(TestEntity(91));
+
+        Assert.Throws<ArgumentException>(
+            () => renderer.Material = AssetRef<MaterialAsset>.Empty);
+    }
+
+    [Fact]
+    public void BillboardRenderer3D_RejectsEmptyMaterialBeforeNativeCall()
+    {
+        var renderer = new BillboardRenderer3D(TestEntity(92));
+
+        Assert.Throws<ArgumentException>(
+            () => renderer.Material = AssetRef<MaterialAsset>.Empty);
+    }
+
+    [Fact]
+    public void SkinnedMeshRenderer3D_RejectsEmptyMaterialBeforeNativeCall()
+    {
+        var renderer = new SkinnedMeshRenderer3D(TestEntity(93));
+
+        Assert.Throws<ArgumentException>(
+            () => renderer.Material = AssetRef<MaterialAsset>.Empty);
+    }
+
+    [Fact]
     public void ComputeBuffer_RejectsInvalidTypeBeforeNativeCall()
     {
         Assert.Throws<ArgumentOutOfRangeException>(

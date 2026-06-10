@@ -444,7 +444,15 @@ fn ssr_uses_world_space_normals_with_camera_rotation() {
     // Non-identity rotation: 60 degrees around +Y. This is the whole point
     // of the regression - any non-identity rotation must propagate through
     // the world->view normal transform inside `shaders/post/ssr.wgsl`.
-    let rotation = Quat::from_rotation_y(std::f32::consts::FRAC_PI_3);
+    //
+    // Node forward is local +Z, so we add a 180-degree +Y turn on top of the
+    // 60-degree test rotation. That makes `Camera3D::view_matrix` reproduce the
+    // exact view matrix the old -Z-forward camera produced for a plain
+    // `from_rotation_y(PI/3)`, so the centre-pixel world view direction is
+    // `(-sin60, 0, -cos60)` and the discriminator derivation in the module
+    // docstring stays valid (otherwise the +Z-forward camera negates the view
+    // direction and the reflection lands on the +X red face instead of -X green).
+    let rotation = Quat::from_rotation_y(std::f32::consts::FRAC_PI_3 + std::f32::consts::PI);
     world.add_component(
         camera,
         GlobalTransform3D {

@@ -400,7 +400,11 @@ fn render_scene(
         camera_entity,
         GlobalTransform3D {
             position: cam_pos,
-            rotation: Quat::IDENTITY,
+            // Node forward is local +Z; rotating 180 deg about Y reconstructs the
+            // exact view matrix the old -Z-forward identity camera produced (look
+            // from +z toward the origin), so screen-space pixel positions of the
+            // instances are unchanged.
+            rotation: Quat::from_rotation_y(std::f32::consts::PI),
             scale: Vec3::ONE,
         },
     );

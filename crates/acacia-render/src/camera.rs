@@ -284,7 +284,9 @@ impl Camera3D {
     }
 
     pub fn view_matrix(&self, transform: &GlobalTransform3D) -> Mat4 {
-        let forward = transform.rotation * Vec3::NEG_Z;
+        // Local +Z is the node's forward direction (matches the C#
+        // Transform3D.Forward convention); the camera looks along it.
+        let forward = transform.rotation * Vec3::Z;
         let up = transform.rotation * Vec3::Y;
         Mat4::look_at_rh(transform.position, transform.position + forward, up)
     }
@@ -422,12 +424,12 @@ mod tests {
     }
 
     #[test]
-    fn view_matrix_at_origin_looking_neg_z() {
+    fn view_matrix_at_origin_looking_pos_z() {
         let cam = default_camera();
         let transform = identity_transform();
         let view = cam.view_matrix(&transform);
-        // At identity, view should be approximately identity
-        let expected = Mat4::look_at_rh(Vec3::ZERO, Vec3::NEG_Z, Vec3::Y);
+        // At identity the camera looks along +Z (the node-forward convention).
+        let expected = Mat4::look_at_rh(Vec3::ZERO, Vec3::Z, Vec3::Y);
         for i in 0..4 {
             for j in 0..4 {
                 assert!(
@@ -452,8 +454,8 @@ mod tests {
         let cam = default_camera();
         let transform = identity_transform();
         let frustum = cam.frustum(&transform);
-        // Sphere at -5 Z (in front of camera) should be visible
-        assert!(frustum.contains_sphere(Vec3::new(0.0, 0.0, -5.0), 1.0));
+        // Sphere at +5 Z (in front of the camera) should be visible
+        assert!(frustum.contains_sphere(Vec3::new(0.0, 0.0, 5.0), 1.0));
     }
 
     #[test]
@@ -461,8 +463,8 @@ mod tests {
         let cam = default_camera();
         let transform = identity_transform();
         let frustum = cam.frustum(&transform);
-        // Sphere behind camera at +100 Z should be rejected
-        assert!(!frustum.contains_sphere(Vec3::new(0.0, 0.0, 100.0), 1.0));
+        // Sphere behind the camera at -100 Z should be rejected
+        assert!(!frustum.contains_sphere(Vec3::new(0.0, 0.0, -100.0), 1.0));
     }
 
     #[test]

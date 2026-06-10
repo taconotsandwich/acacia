@@ -672,8 +672,8 @@ fn bus_id_out_of_range_no_panic() {
     );
     assert_eq!(
         listener.forward,
-        Vec3::NEG_Z,
-        "default listener forward must be -Z"
+        Vec3::Z,
+        "default listener forward must be +Z"
     );
     assert_eq!(listener.up, Vec3::Y, "default listener up must be +Y");
 }

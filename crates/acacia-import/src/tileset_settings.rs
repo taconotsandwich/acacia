@@ -221,7 +221,7 @@ impl SlicingMode {
 ///
 /// When omitted, the per-platform profile chooses the format (BC on
 /// desktop, ASTC on mobile, ETC2 on web). Projects that hit encoder
-/// bugs on a specific atlas — for instance, ctt-bc7enc-rdo crashes on
+/// bugs on a specific atlas — for instance, some encoders crash on
 /// very large multi-source composites with many solid-alpha blocks —
 /// can pin `format = "original"` to ship the texture uncompressed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]

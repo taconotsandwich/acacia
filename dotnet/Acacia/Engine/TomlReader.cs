@@ -6,10 +6,18 @@ namespace Acacia.Engine;
 /// <summary>
 /// Minimal TOML parser for the flat key=value subset used by .acaciadata files.
 /// </summary>
+/// <remarks>
+/// Only root-level <c>key = value</c> pairs are read. A TOML table header (<c>[table]</c> or
+/// <c>[[array]]</c>) marks the end of the flat subset: in TOML all root-level keys precede the
+/// first table header, so parsing stops there and the table sections are ignored. Asset types
+/// whose schema includes nested tables (for example <c>InputActionMapAsset</c>) carry their full
+/// structure to the native loader, which parses the raw TOML itself; the managed side only needs
+/// the top-level <c>type</c> (and any flat fields) to construct and cache the instance.
+/// </remarks>
 [EditorBrowsable(EditorBrowsableState.Never)]
 public static class TomlReader
 {
-    /// <summary>Parses a flat TOML string into a type name and field dictionary.</summary>
+    /// <summary>Parses the flat (root-level) portion of a TOML string into a type name and field dictionary.</summary>
     public static (string typeName, Dictionary<string, object> fields) Parse(string toml)
     {
         ArgumentNullException.ThrowIfNull(toml);
@@ -22,6 +30,12 @@ public static class TomlReader
             var line = rawLine.Trim();
             if (line.Length == 0 || line[0] == '#')
                 continue;
+
+            // A table header ([table] / [[array]]) ends the flat root section. Everything below it
+            // belongs to tables, which this flat reader does not model; the consuming asset type
+            // (e.g. an input action map, parsed natively) handles that structure from the raw TOML.
+            if (line[0] == '[')
+                break;
 
             var eqIndex = line.IndexOf('=');
             if (eqIndex < 0)

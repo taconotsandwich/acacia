@@ -9,6 +9,7 @@ pub mod events;
 pub mod gpu;
 pub mod instance;
 pub mod kill;
+pub mod loader;
 pub mod lod;
 pub mod modifier;
 pub mod node_descriptors;
@@ -46,6 +47,7 @@ pub use instance::{
     DEFAULT_PARTICLE_SIZE, FULL_UV_RECT,
 };
 pub use kill::{kill_distant, kill_expired, kill_expired_with_events};
+pub use loader::ParticleEffectLoader;
 pub use lod::{lod_spawn_scale, LodConfig};
 pub use modifier::{InheritMode, Modifier, ModifierContext, SubEmitterEvent};
 pub use node_descriptors::{
