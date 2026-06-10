@@ -14,6 +14,7 @@ use acacia_editor::protocol;
 use acacia_editor::service::{
     EditorCommandResult, EditorCommandStatus, EditorRefreshHint, EditorService,
 };
+use acacia_editor::settings_fields::SettingsCategory;
 use acacia_editor::state::{
     AssetEntry, ComponentArrayOp, ConsoleEntry, DropPosition, EditorPanelSnapshot, SectionKind,
 };
@@ -432,14 +433,75 @@ fn smoke_assert_inspector_paths(
         ));
     }
 
+    // Project-settings probe: the Window-menu action switches the inspector to
+    // the project-settings target, populated from the injected provider
+    // categories (Player/Layers/Physics/Physics 2D/Audio Mixer). The selection
+    // clears the prior node/asset target and surfaces the fixed "Project
+    // Settings" header.
+    let result = run_command(host, window, move |service| {
+        service.select_project_settings()
+    });
+    if !result.is_success() {
+        return Err(smoke_error(format!(
+            "project-settings selection failed: {}",
+            result.message
+        )));
+    }
+
+    let settings_snapshot = host.borrow().service().snapshot();
+    let settings_bridge_rows = slint::Model::row_count(&bridge.get_inspector_rows());
+    let settings_field_rows: usize = settings_snapshot
+        .inspector_sections
+        .iter()
+        .map(|section| section.fields.len())
+        .sum();
+
+    if settings_snapshot.inspector_target_type != "project-settings" {
+        return Err(smoke_error(
+            "project-settings selection did not reach the service snapshot",
+        ));
+    }
+    if !settings_snapshot.selected_node_id.is_empty()
+        || !settings_snapshot.selected_asset_id.is_empty()
+    {
+        return Err(smoke_error(
+            "project-settings selection should clear the node/asset target",
+        ));
+    }
+    if settings_snapshot.inspector_sections.is_empty() || settings_bridge_rows == 0 {
+        return Err(smoke_error(
+            "project-settings selection should populate Inspector rows",
+        ));
+    }
+    if bridge.get_inspector_target_type().as_str() != "project-settings" {
+        return Err(smoke_error(
+            "Inspector target type did not identify project settings",
+        ));
+    }
+    if bridge.get_inspector_target_name().as_str() != "Project Settings" {
+        return Err(smoke_error(
+            "Inspector target name did not identify project settings",
+        ));
+    }
+    if !bridge.get_has_inspector_selection()
+        || bridge.get_inspector_can_rename()
+        || bridge.get_inspector_has_enabled_toggle()
+    {
+        return Err(smoke_error(
+            "project-settings Inspector target affordances should be read-only",
+        ));
+    }
+
     println!(
         "acacia-editor-shell smoke: inspector project=\"{project_name}\" node=\"{node_name}\" \
          node_sections={node_sections} node_fields={node_field_rows} node_bridge_rows={node_bridge_rows} \
          script_sections={script_sections} script_rows={script_rows} asset=\"{asset_name}\" \
          asset_kind=\"{asset_kind}\" asset_sections={asset_sections} asset_fields={asset_field_rows} \
-         asset_bridge_rows={asset_bridge_rows}",
+         asset_bridge_rows={asset_bridge_rows} settings_sections={settings_sections} \
+         settings_fields={settings_field_rows} settings_bridge_rows={settings_bridge_rows}",
         node_sections = node_snapshot.inspector_sections.len(),
         asset_sections = asset_snapshot.inspector_sections.len(),
+        settings_sections = settings_snapshot.inspector_sections.len(),
     );
     Ok(())
 }
@@ -1860,6 +1922,12 @@ fn wire_floating_action_forwarders(floating: &FloatingPanelWindow, window: &Main
         value
     );
     forward2!(on_edit_asset_field, invoke_edit_asset_field, field, value);
+    forward2!(
+        on_edit_project_setting,
+        invoke_edit_project_setting,
+        field,
+        value
+    );
     forward1!(on_set_inspector_locked, invoke_set_inspector_locked, locked);
     forward1!(on_set_inspector_debug, invoke_set_inspector_debug, debug);
     forward1!(
@@ -2804,6 +2872,29 @@ fn wire_actions(
         }
     });
 
+    // Inline edits of a project-settings field from the inspector. The inspector
+    // target is the project-settings target (empty target id), so the field-key
+    // already carries the category prefix editor-core assigned
+    // (`"physics/gravity"`, indexed `"layers/layer_names[3]"`) and is forwarded
+    // verbatim. The service validates/clamps against the field's schema, rewrites
+    // just the edited key in the provider's `ProjectSettings/<key>.acaciadata`
+    // file, journals it for undo/redo, and reports bad input to the console
+    // without mutating.
+    bridge.on_edit_project_setting({
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        move |field, value| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let field = field.to_string();
+            let value = value.to_string();
+            run_command(&host, &window, move |service| {
+                service.set_project_setting(&field, &value)
+            });
+        }
+    });
+
     bridge.on_set_inspector_locked({
         let host = Rc::clone(host);
         let weak = window.as_weak();
@@ -3192,6 +3283,23 @@ fn wire_actions(
             };
             let id = id.to_string();
             run_command(&host, &window, move |service| service.select_asset(&id));
+        }
+    });
+
+    // Switch the inspector to the project-settings target from the Window menu.
+    // This is plain view-mode state in editor-core: it repopulates the inspector
+    // with one section per injected settings category and survives a refresh; a
+    // later node/asset selection clears it and restores the normal inspector.
+    bridge.on_select_project_settings({
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        move || {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            run_command(&host, &window, move |service| {
+                service.select_project_settings()
+            });
         }
     });
 
@@ -4425,9 +4533,54 @@ fn build_host(project_root: &Path) -> Result<EditorHost, Box<dyn std::error::Err
             ),
         )
     })?;
+    let service = service.with_settings_categories(project_settings_categories());
     let mut host = EditorHost::with_service(service);
     host.set_component_manifest(build_builtin_manifest());
     Ok(host)
+}
+
+/// The project-settings categories the Project Settings inspector renders, one
+/// per settings provider the shell links. editor-core stays decoupled from the
+/// provider crates and is handed this concrete `(key, label, schema)` list at
+/// construction; each entry's `key`/`label` come from the provider's
+/// `SettingsProvider::KEY`/`DISPLAY_NAME` and its `schema()` describes the
+/// editable fields.
+///
+/// Only providers already reachable from the shell's dependency tree are
+/// included (no new dependency is pulled in for settings). `acacia-input`
+/// (`InputSettings`) and `acacia-navigation` (`NavigationConfig`) are *not*
+/// shell dependencies, so they are intentionally omitted here; Terrain has no
+/// Rust provider. Order: Player first (the most-edited category), then the rest
+/// roughly by domain.
+fn project_settings_categories() -> Vec<SettingsCategory> {
+    use acacia_app::SettingsProvider as _;
+    vec![
+        SettingsCategory::new(
+            acacia_app::PlayerConfig::KEY,
+            acacia_app::PlayerConfig::DISPLAY_NAME,
+            acacia_app::PlayerConfig::schema(),
+        ),
+        SettingsCategory::new(
+            acacia_app::LayerSettings::KEY,
+            acacia_app::LayerSettings::DISPLAY_NAME,
+            acacia_app::LayerSettings::schema(),
+        ),
+        SettingsCategory::new(
+            acacia_physics::PhysicsConfig::KEY,
+            acacia_physics::PhysicsConfig::DISPLAY_NAME,
+            acacia_physics::PhysicsConfig::schema(),
+        ),
+        SettingsCategory::new(
+            acacia_physics2d::Physics2DConfig::KEY,
+            acacia_physics2d::Physics2DConfig::DISPLAY_NAME,
+            acacia_physics2d::Physics2DConfig::schema(),
+        ),
+        SettingsCategory::new(
+            acacia_audio::AudioConfig::KEY,
+            acacia_audio::AudioConfig::DISPLAY_NAME,
+            acacia_audio::AudioConfig::schema(),
+        ),
+    ]
 }
 
 /// Resolve the startup project. `ACACIA_EDITOR_PROJECT` is the explicit launch
@@ -4460,9 +4613,9 @@ mod tests {
     use super::{
         active_after_selection, array_path_from_field_key, component_array_op_from,
         compute_selection, encode_png, node_asset_stem, parse_labels, parse_live_route,
-        play_view_render_metrics_for_aspect, project_relative_path, reparent_mark_status,
-        unique_asset_stem, unique_folder_name, AssetEntry, ComponentArrayOp, EditorRefreshHint,
-        EditorService, LiveRoute, PlayAction, ViewportSurfaceMetrics,
+        play_view_render_metrics_for_aspect, project_relative_path, project_settings_categories,
+        reparent_mark_status, unique_asset_stem, unique_folder_name, AssetEntry, ComponentArrayOp,
+        EditorRefreshHint, EditorService, LiveRoute, PlayAction, ViewportSurfaceMetrics,
     };
     use std::path::{Path, PathBuf};
 
@@ -4849,6 +5002,86 @@ mod tests {
         assert!(
             !rejected.is_success(),
             "unknown asset field should be rejected, not applied"
+        );
+    }
+
+    /// The Window-menu `on_select_project_settings` handler and the inspector's
+    /// `on_edit_project_setting` handler dispatch to
+    /// `EditorService::select_project_settings` / `set_project_setting`, with the
+    /// shell's real injected provider categories. This walks that exact path:
+    /// the shell injects `project_settings_categories`, selects the
+    /// project-settings target (so the inspector renders one section per
+    /// category), then commits a physics-gravity edit through the qualified
+    /// field-key the inspector row carries verbatim. The edit must succeed,
+    /// refresh the inspector, and reach the on-disk physics settings file — the
+    /// flow the user drives by hand (open Project Settings, edit gravity, check
+    /// `ProjectSettings/physics.acaciadata`).
+    #[test]
+    fn project_settings_dispatch_selects_and_rewrites_physics_gravity() {
+        let temp = tempfile::tempdir().expect("tempdir");
+        let project_dir = temp.path().join("settings-project");
+        let (service, _info) = EditorService::create_project(&project_dir).expect("create project");
+        // Exactly what `build_host` injects: the production provider categories.
+        let mut service = service.with_settings_categories(project_settings_categories());
+
+        // `on_select_project_settings` switches the inspector to the settings
+        // target; the sections it renders are the injected categories, so Physics
+        // (a shell-linked provider) must be present.
+        let select = service.select_project_settings();
+        assert!(
+            select.is_success(),
+            "select project settings should succeed"
+        );
+        let snapshot = service.snapshot();
+        assert_eq!(snapshot.inspector_target_type, "project-settings");
+        assert!(
+            snapshot
+                .inspector_sections
+                .iter()
+                .any(|section| section.title == "Physics"),
+            "the injected Physics category should render a settings section: {:?}",
+            snapshot
+                .inspector_sections
+                .iter()
+                .map(|section| section.title.clone())
+                .collect::<Vec<_>>()
+        );
+
+        // The precise call `on_edit_project_setting` makes: the category-qualified
+        // field key the inspector row carries (`physics/gravity`) and the committed
+        // value. Gravity is a Vec3 row, committed as a comma-separated triple.
+        let result = service.set_project_setting("physics/gravity", "0, -20, 0");
+        assert!(
+            result.is_success(),
+            "project-setting dispatch should succeed: {}",
+            result.message
+        );
+        assert!(
+            result.refresh_hints.contains(&EditorRefreshHint::Inspector)
+                && result.refresh_hints.contains(&EditorRefreshHint::Console)
+                && result.refresh_hints.contains(&EditorRefreshHint::History),
+            "project-setting dispatch should request the surfaces the apply path refreshes: {:?}",
+            result.refresh_hints
+        );
+
+        // The edit lands in the provider's settings file, creating it if the fresh
+        // project did not scaffold one.
+        let settings_path = project_dir
+            .join("ProjectSettings")
+            .join("physics.acaciadata");
+        let source = std::fs::read_to_string(&settings_path)
+            .expect("physics settings file should exist after the edit");
+        assert!(
+            source.contains("gravity"),
+            "edited gravity should be written to the physics settings file: {source}"
+        );
+
+        // An unknown qualified key is rejected without mutating, matching the
+        // handler's reliance on the service to validate.
+        let rejected = service.set_project_setting("physics/not_a_field", "1");
+        assert!(
+            !rejected.is_success(),
+            "unknown project-setting field should be rejected, not applied"
         );
     }
 }
@@ -5392,5 +5625,100 @@ mod screenshot_harness {
         ]));
         dock.push_models(&ui);
         capture("editor-material-inspector.png");
+
+        // Project settings inspection: flip the inspector to the project-settings
+        // target (empty id, "Project Settings" header) and seed one section per
+        // category with the widget kinds settings rows use (vec3, text, bool,
+        // enum). Field keys are category-qualified, component empty, editable, so
+        // the rows route their commits to `edit-project-setting` because
+        // `inspector-target-type == "project-settings"`.
+        bridge.set_inspector_target_id(s(""));
+        bridge.set_inspector_target_name(s("Project Settings"));
+        bridge.set_inspector_target_kind(s(""));
+        bridge.set_inspector_target_source(s("Project"));
+        bridge.set_inspector_target_type(s("project-settings"));
+        bridge.set_inspector_target_component_count(0);
+        bridge.set_inspector_target_script_count(0);
+        bridge.set_inspector_selection_count(0);
+        bridge.set_inspector_can_rename(false);
+        bridge.set_inspector_has_enabled_toggle(false);
+        let set_field =
+            |group: &str, name: &str, key: &str, value: &str, kind: &str| InspectorRow {
+                group: s(group),
+                name: s(name),
+                value: s(value),
+                editable: true,
+                field_key: s(key),
+                component: s(""),
+                editor_kind: s(kind),
+                enabled: true,
+                array_index: -1,
+                ..Default::default()
+            };
+        let set_enum = |group: &str, name: &str, key: &str, value: &str, variants: &[&str]| {
+            let mut row = set_field(group, name, key, value, "enum");
+            row.variants = model(variants.iter().map(|v| s(v)).collect());
+            row
+        };
+        let mut gravity = set_field(
+            "Physics",
+            "Gravity",
+            "physics/gravity",
+            "0, -9.81, 0",
+            "vec3",
+        );
+        gravity.value_x = s("0");
+        gravity.value_y = s("-9.81");
+        gravity.value_z = s("0");
+        bridge.set_inspector_rows(model(vec![
+            header("Player", "player"),
+            set_field(
+                "Player",
+                "Default Width",
+                "player/default_width",
+                "1600",
+                "text",
+            ),
+            set_field(
+                "Player",
+                "Default Height",
+                "player/default_height",
+                "900",
+                "text",
+            ),
+            set_enum(
+                "Player",
+                "Fullscreen Mode",
+                "player/fullscreen_mode",
+                "Windowed",
+                &["Windowed", "Fullscreen", "Borderless"],
+            ),
+            header("Physics", "physics"),
+            gravity,
+            set_field(
+                "Physics",
+                "Fixed Timestep",
+                "physics/fixed_timestep",
+                "0.0167",
+                "text",
+            ),
+            set_field(
+                "Physics",
+                "CCD Enabled",
+                "physics/ccd_enabled",
+                "true",
+                "bool",
+            ),
+            header("Audio Mixer", "audio_mixer"),
+            set_field(
+                "Audio Mixer",
+                "Master Volume",
+                "audio_mixer/master_volume",
+                "1.0",
+                "text",
+            ),
+        ]));
+        dock.push_models(&ui);
+        capture("editor-project-settings-inspector.png");
     }
 }

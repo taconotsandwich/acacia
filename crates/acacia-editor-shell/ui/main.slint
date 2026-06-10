@@ -178,11 +178,12 @@ component WindowMenuButton inherits Rectangle {
         // Row geometry mirrored from WindowMenuRow / PopupActionRow (26px each).
         property <length> row-height: 26px;
         // Scroll the registered-panel entries past a ceiling so adding panels
-        // never silently clips them; the Reset Layout action stays pinned below.
+        // never silently clips them; the pinned Project Settings / Reset Layout
+        // actions stay below the separator.
         property <length> entries-height: Math.min(8 * self.row-height, EditorBridge.window-menu.length * self.row-height);
 
         width: 220px;
-        height: self.entries-height + self.row-height + 13px;
+        height: self.entries-height + 2 * self.row-height + 13px;
         Rectangle {
             width: 100%;
             height: 100%;
@@ -208,6 +209,15 @@ component WindowMenuButton inherits Rectangle {
                 Rectangle {
                     height: 1px;
                     background: Theme.border;
+                }
+                PopupActionRow {
+                    width: 100%;
+                    text: "Project Settings";
+                    tooltip: "Inspect and edit the project's settings";
+                    selected => {
+                        EditorBridge.select-project-settings();
+                        menu.close();
+                    }
                 }
                 PopupActionRow {
                     width: 100%;

@@ -221,6 +221,25 @@ fn set_inspector_rows_preserving(bridge: &EditorBridge, rows: Vec<InspectorRow>)
 }
 
 fn set_inspector_target(bridge: &EditorBridge, snapshot: &EditorPanelSnapshot) {
+    // The project-settings target carries an empty target id (the category lives
+    // in each row's `field_key`), so it can't be resolved against a node/asset.
+    // Drive the header from the target type directly: a fixed "Project Settings"
+    // name, no kind/source/rename/enable affordances, and the project-settings
+    // type so the inspector widgets route edits to `edit-project-setting`.
+    if snapshot.inspector_target_type == "project-settings" {
+        bridge.set_has_inspector_selection(true);
+        bridge.set_inspector_target_name(SharedString::from("Project Settings"));
+        bridge.set_inspector_target_kind(SharedString::new());
+        bridge.set_inspector_target_source(SharedString::from("Project"));
+        bridge.set_inspector_target_type(SharedString::from("project-settings"));
+        bridge.set_inspector_target_component_count(0);
+        bridge.set_inspector_target_script_count(0);
+        bridge.set_inspector_can_rename(false);
+        bridge.set_inspector_has_enabled_toggle(false);
+        bridge.set_inspector_target_enabled(true);
+        return;
+    }
+
     if let Some(node) = snapshot
         .scene_nodes
         .iter()
@@ -1616,6 +1635,107 @@ mod tests {
         assert_eq!(key_of("alpha_mode").editor_kind.as_str(), "text");
         assert_eq!(key_of("albedo_texture").editor_kind.as_str(), "asset");
         assert_eq!(key_of("double_sided").editor_kind.as_str(), "bool");
+    }
+
+    #[test]
+    fn project_settings_rows_reach_the_bridge_editable_with_qualified_keys() {
+        // Selecting the project-settings target makes editor-core emit one
+        // inspector section per injected category, each row category-qualified in
+        // `field_key` (`<category>/<field>`) with an empty `component`. The sink
+        // must surface every settings widget kind (vec3, float/text, bool, enum)
+        // as an editable row whose qualified key passes through verbatim and whose
+        // empty component does not promote it to a node/component edit — so the
+        // shell routes each commit to `edit-project-setting` for the
+        // project-settings target.
+        use acacia_app::{SettingsFieldDef, SettingsFieldType, SettingsSchema, SettingsSection};
+        use acacia_editor::settings_fields::SettingsCategory;
+
+        let field = |key: &str, label: &str, field_type: SettingsFieldType| SettingsFieldDef {
+            key: key.to_string(),
+            label: label.to_string(),
+            field_type,
+            tooltip: None,
+            range: None,
+            variants: None,
+        };
+        let enum_field = SettingsFieldDef {
+            variants: Some(vec!["Opaque".to_string(), "Blend".to_string()]),
+            ..field("alpha_mode", "Alpha Mode", SettingsFieldType::Enum)
+        };
+        let schema = SettingsSchema {
+            sections: vec![SettingsSection {
+                title: "Simulation".to_string(),
+                fields: vec![
+                    field("gravity", "Gravity", SettingsFieldType::Vec3),
+                    field("fixed_timestep", "Fixed Timestep", SettingsFieldType::Float),
+                    field("ccd_enabled", "CCD Enabled", SettingsFieldType::Bool),
+                    enum_field,
+                ],
+            }],
+        };
+
+        let mut state = acacia_editor::state::EditorState::default();
+        state.set_settings_categories(vec![SettingsCategory::new("physics", "Physics", schema)]);
+        state.select_project_settings();
+        let snapshot = state.snapshot();
+        assert_eq!(snapshot.inspector_target_type, "project-settings");
+
+        let options = InspectorOptions::from_snapshot(&snapshot);
+        let rows = snapshot
+            .inspector_sections
+            .iter()
+            .flat_map(|section| inspector_section_rows(section, &options))
+            .collect::<Vec<_>>();
+
+        // The section header carries the category label, deliberately not "Asset"
+        // (which would trip the auto-promote guard).
+        let header = rows
+            .iter()
+            .find(|row| row.editor_kind.as_str() == "section-header")
+            .expect("a settings section header row");
+        assert_eq!(header.group.as_str(), "Physics");
+
+        let value_rows: Vec<_> = rows
+            .iter()
+            .filter(|row| row.editor_kind.as_str() != "section-header")
+            .collect();
+        for row in &value_rows {
+            assert!(
+                row.editable,
+                "settings row {} must reach the UI editable",
+                row.field_key
+            );
+            assert_eq!(
+                row.component.as_str(),
+                "",
+                "settings row {} must carry no component",
+                row.field_key
+            );
+            assert!(
+                !row.script,
+                "settings row {} must not be a script row",
+                row.field_key
+            );
+            assert!(
+                row.field_key.as_str().starts_with("physics/"),
+                "settings row field_key must be category-qualified, got {}",
+                row.field_key
+            );
+        }
+
+        let key_of = |field_key: &str| {
+            value_rows
+                .iter()
+                .find(|row| row.field_key.as_str() == field_key)
+                .unwrap_or_else(|| panic!("missing settings row for {field_key}"))
+        };
+        assert_eq!(key_of("physics/gravity").editor_kind.as_str(), "vec3");
+        assert_eq!(
+            key_of("physics/fixed_timestep").editor_kind.as_str(),
+            "text"
+        );
+        assert_eq!(key_of("physics/ccd_enabled").editor_kind.as_str(), "bool");
+        assert_eq!(key_of("physics/alpha_mode").editor_kind.as_str(), "enum");
     }
 
     #[test]

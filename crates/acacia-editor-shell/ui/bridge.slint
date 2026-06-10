@@ -227,6 +227,14 @@ export global EditorBridge {
     // section prefix. Routed only when `inspector-target-type == "asset"`; node
     // targets keep using the transform/component/script callbacks above.
     callback edit-asset-field(string, string);
+    // Commit an inline edit of a project-settings field from the inspector:
+    // (field-key, value). The inspector target is the project-settings target
+    // (empty `inspector-target-id`), so the field-key is already category-
+    // qualified by editor-core (`"physics/gravity"`, indexed
+    // `"layers/layer_names[3]"`) and is forwarded verbatim. Routed only when
+    // `inspector-target-type == "project-settings"`; node/asset targets keep
+    // using their own edit callbacks above.
+    callback edit-project-setting(string, string);
     // Structure-edit an expanded component array field from the inspector:
     // (node-id, component, field-key, op, index). `op` is one of "insert" /
     // "remove" / "move-up" / "move-down". `field-key` always names the ARRAY
@@ -322,6 +330,10 @@ export global EditorBridge {
     callback dock-out-panel(string);
     // Return a native floating panel to the main dock tree.
     callback dock-floating-panel(string);
+    // Switch the inspector to the project-settings target (the engine's
+    // per-provider `ProjectSettings/<key>.acaciadata` files become inspectable
+    // and editable). A node/asset selection later restores the normal inspector.
+    callback select-project-settings();
     // Reset to the factory dock layout.
     callback reset-layout();
     // Persist the current layout (e.g. at the end of a splitter drag).
