@@ -1,12 +1,13 @@
-import { Theme, HierarchyRow, AssetRow, ConsoleRow, InspectorRow, ComponentOptionRow } from "theme.slint";
+import { Theme, HierarchyRow, AssetRow, ConsoleRow, InspectorRow, ComponentOptionRow, ReferenceOptionRow } from "theme.slint";
 import { Icons } from "icons.slint";
 import { EditorBridge, LeafSlot, SplitterSlot, TabSlot, WindowMenuEntry } from "bridge.slint";
 import { DockLeaf, SplitHandle, FloatingPanelWindow } from "dock/region.slint";
 import { AlignedIcon, MonoCheck, TooltipBubble } from "widgets.slint";
+import { ListView } from "std-widgets.slint";
 
 // Re-export the row + dock structs so `slint::include_modules!()` generates the
 // Rust types the sink + bind layers construct by name.
-export { HierarchyRow, AssetRow, ConsoleRow, InspectorRow, ComponentOptionRow, LeafSlot, SplitterSlot, TabSlot, WindowMenuEntry, EditorBridge, FloatingPanelWindow }
+export { HierarchyRow, AssetRow, ConsoleRow, InspectorRow, ComponentOptionRow, ReferenceOptionRow, LeafSlot, SplitterSlot, TabSlot, WindowMenuEntry, EditorBridge, FloatingPanelWindow }
 
 // Flat toolbar button (Unity chrome, not a Material widget): a hover/active fill
 // over a centered glyph/label. Used for the transform-tool segmented group,
@@ -170,8 +171,14 @@ component WindowMenuButton inherits Rectangle {
 
     menu := PopupWindow {
         close-policy: close-on-click-outside;
+        // Row geometry mirrored from WindowMenuRow / PopupActionRow (26px each).
+        property <length> row-height: 26px;
+        // Scroll the registered-panel entries past a ceiling so adding panels
+        // never silently clips them; the Reset Layout action stays pinned below.
+        property <length> entries-height: Math.min(8 * self.row-height, EditorBridge.window-menu.length * self.row-height);
+
         width: 220px;
-        height: 266px;
+        height: self.entries-height + self.row-height + 13px;
         Rectangle {
             width: 100%;
             height: 100%;
@@ -183,12 +190,15 @@ component WindowMenuButton inherits Rectangle {
             VerticalLayout {
                 padding-top: 6px;
                 padding-bottom: 6px;
-                for entry in EditorBridge.window-menu: WindowMenuRow {
-                    width: 100%;
-                    entry: entry;
-                    selected(panel-id) => {
-                        EditorBridge.toggle-panel(panel-id);
-                        menu.close();
+                ListView {
+                    height: menu.entries-height;
+                    for entry in EditorBridge.window-menu: WindowMenuRow {
+                        width: parent.width;
+                        entry: entry;
+                        selected(panel-id) => {
+                            EditorBridge.toggle-panel(panel-id);
+                            menu.close();
+                        }
                     }
                 }
                 Rectangle {

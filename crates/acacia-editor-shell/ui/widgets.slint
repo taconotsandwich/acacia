@@ -3,6 +3,7 @@
 
 import { Theme } from "theme.slint";
 import { Icons, Icon } from "icons.slint";
+import { ListView } from "std-widgets.slint";
 
 export component TooltipBubble inherits Rectangle {
     in property <string> text;
@@ -327,6 +328,40 @@ export component MonoCheck inherits Rectangle {
     }
 }
 
+// One option row in the ComboField dropdown; highlighted when it is the
+// currently selected value.
+component ComboOptionItem inherits Rectangle {
+    in property <string> label;
+    in property <bool> selected: false;
+    in property <length> text-size: 12px;
+    callback clicked;
+
+    height: 26px;
+    background: option-touch.has-hover
+        ? Theme.hover-bg
+        : (root.selected ? Theme.selection-bg-dim : transparent);
+
+    AlignedText {
+        x: 8px;
+        width: Math.max(0px, parent.width - 16px);
+        height: 100%;
+        text: root.label;
+        color: Theme.text;
+        label-font-size: root.text-size;
+        font-weight: root.selected ? 700 : 400;
+        overflow: elide;
+    }
+
+    option-touch := TouchArea {
+        width: 100%;
+        height: 100%;
+        mouse-cursor: MouseCursor.pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
 export component ComboField inherits Rectangle {
     in property <string> current-value;
     in property <[string]> options;
@@ -339,11 +374,6 @@ export component ComboField inherits Rectangle {
     in property <length> icon-y-nudge: -1px;
     callback selected(string, int);
 
-    property <int> next-index: root.options.length == 0
-        ? -1
-        : ((root.selected-index < 0 || root.selected-index + 1 >= root.options.length)
-            ? 0
-            : root.selected-index + 1);
     property <string> effective-tooltip: root.tooltip != "" ? root.tooltip : "Choose option";
 
     height: root.control-height;
@@ -373,8 +403,8 @@ export component ComboField inherits Rectangle {
     touch := TouchArea {
         mouse-cursor: root.enabled ? MouseCursor.pointer : MouseCursor.default;
         clicked => {
-            if (root.enabled && root.next-index >= 0) {
-                root.selected(root.options[root.next-index], root.next-index);
+            if (root.enabled && root.options.length > 0) {
+                menu.show();
             }
         }
     }
@@ -383,6 +413,40 @@ export component ComboField inherits Rectangle {
         y: root.tooltip-above ? -self.height - 5px : root.height + 5px;
         text: root.effective-tooltip;
         shown: touch.has-hover;
+    }
+
+    menu := PopupWindow {
+        close-policy: close-on-click-outside;
+        x: 0;
+        y: root.height + 4px;
+        width: Math.max(120px, root.width);
+        // Enum sets are small; size to the options with a sane ceiling.
+        height: Math.min(260px, root.options.length * 26px + 2px);
+
+        Rectangle {
+            width: 100%;
+            height: 100%;
+            background: #070707;
+            border-color: Theme.loud-border;
+            border-width: 1px;
+            clip: true;
+
+            ListView {
+                width: 100%;
+                height: 100%;
+
+                for option[index] in root.options: ComboOptionItem {
+                    width: parent.width;
+                    label: option;
+                    text-size: root.text-size;
+                    selected: index == root.selected-index;
+                    clicked => {
+                        root.selected(option, index);
+                        menu.close();
+                    }
+                }
+            }
+        }
     }
 }
 

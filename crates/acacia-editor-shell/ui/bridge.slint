@@ -1,4 +1,4 @@
-import { HierarchyRow, AssetRow, FolderRow, ConsoleRow, InspectorRow, ComponentOptionRow, FrameSummaryRow, PhaseRow, SystemRow, SpanRow, GpuPassRow } from "theme.slint";
+import { HierarchyRow, AssetRow, FolderRow, ConsoleRow, InspectorRow, ComponentOptionRow, ReferenceOptionRow, FrameSummaryRow, PhaseRow, SystemRow, SpanRow, GpuPassRow } from "theme.slint";
 
 // One tab within a dock leaf's header strip.
 export struct TabSlot {
@@ -59,6 +59,13 @@ export global EditorBridge {
     in property <[InspectorRow]> inspector-rows;
     in property <[ComponentOptionRow]> component-options;
     in property <string> component-picker-message;
+    // Searchable asset/node reference picker. `reference-kind` is "asset" or
+    // "node"; an open picker writes it from the row's editor-kind. The filter is
+    // applied Rust-side (Slint strings have no substring search), so the option
+    // list is re-pushed whenever `reference-filter-changed` fires.
+    in property <[ReferenceOptionRow]> reference-options;
+    in-out property <string> reference-filter;
+    in-out property <string> reference-kind;
 
     // --- Profiler panel data (live engine telemetry, NOT snapshot-driven) ---
     // Pushed each tick by dock::sinks::sync_profiler from the live engine ring
@@ -211,6 +218,9 @@ export global EditorBridge {
     callback set-inspector-locked(bool);
     callback set-inspector-debug(bool);
     callback component-filter-changed(string);
+    // The asset/node reference picker's search text changed; the handler re-pushes
+    // `reference-options` filtered against `reference-kind`/`reference-filter`.
+    callback reference-filter-changed(string);
     callback attach-component(string, string);
     callback remove-component(string);
     callback reset-component(string);

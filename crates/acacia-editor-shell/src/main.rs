@@ -1308,6 +1308,8 @@ fn copy_bridge_view_state(source: &EditorBridge<'_>, target: &EditorBridge<'_>) 
     target.set_hierarchy_drag_zone(source.get_hierarchy_drag_zone());
     target.set_assets_list_view(source.get_assets_list_view());
     target.set_component_filter(source.get_component_filter());
+    target.set_reference_filter(source.get_reference_filter());
+    target.set_reference_kind(source.get_reference_kind());
     target.set_active_tool(source.get_active_tool());
     target.set_reparent_mark_status(source.get_reparent_mark_status());
     target.set_is_playing(source.get_is_playing());
@@ -1827,6 +1829,11 @@ fn wire_floating_action_forwarders(floating: &FloatingPanelWindow, window: &Main
     forward1!(
         on_component_filter_changed,
         invoke_component_filter_changed,
+        value
+    );
+    forward1!(
+        on_reference_filter_changed,
+        invoke_reference_filter_changed,
         value
     );
     forward2!(on_attach_component, invoke_attach_component, kind, value);
@@ -2602,6 +2609,19 @@ fn wire_actions(
                 return;
             };
             window.global::<EditorBridge>().set_component_filter(value);
+            let snapshot = host.borrow().service().snapshot();
+            sync_inspector_surfaces(&window, &snapshot);
+        }
+    });
+
+    bridge.on_reference_filter_changed({
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        move |value| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            window.global::<EditorBridge>().set_reference_filter(value);
             let snapshot = host.borrow().service().snapshot();
             sync_inspector_surfaces(&window, &snapshot);
         }

@@ -27,8 +27,8 @@ use crate::dock::bind::replace_model_rows;
 use crate::thumbnails::ThumbnailCache;
 use crate::{
     AssetRow, ComponentOptionRow, ConsoleRow, EditorBridge, FloatingPanelWindow, FolderRow,
-    FrameSummaryRow, GpuPassRow, HierarchyRow, InspectorRow, MainWindow, PhaseRow, SpanRow,
-    SystemRow,
+    FrameSummaryRow, GpuPassRow, HierarchyRow, InspectorRow, MainWindow, PhaseRow,
+    ReferenceOptionRow, SpanRow, SystemRow,
 };
 
 const EDITOR_METADATA_COMPONENT: &str = "__editor";
@@ -191,6 +191,11 @@ fn set_inspector(bridge: &EditorBridge, snapshot: &EditorPanelSnapshot) {
         bridge.get_component_filter().as_str(),
     )));
     bridge.set_component_picker_message(SharedString::from(component_picker_message(snapshot)));
+    bridge.set_reference_options(vec_model(reference_options(
+        snapshot,
+        bridge.get_reference_kind().as_str(),
+        bridge.get_reference_filter().as_str(),
+    )));
 }
 
 /// Push the inspector rows while preserving the bridge's backing model handle.
@@ -334,6 +339,56 @@ fn component_options(snapshot: &EditorPanelSnapshot, filter: &str) -> Vec<Compon
     });
     rows.dedup_by(|a, b| a.kind == b.kind && a.path == b.path);
     rows
+}
+
+/// Build the searchable option list for an asset/node reference picker. `kind`
+/// selects the source list ("asset" -> assets, "node" -> scene nodes); any other
+/// value yields just the "None" row. The list always leads with a "None" entry
+/// whose empty value clears the reference (the backend accepts `""`). The filter
+/// is a case-insensitive substring match against the option label, mirroring
+/// `component_descriptor_matches`.
+fn reference_options(
+    snapshot: &EditorPanelSnapshot,
+    kind: &str,
+    filter: &str,
+) -> Vec<ReferenceOptionRow> {
+    let filter = filter.trim().to_lowercase();
+    let mut rows = vec![ReferenceOptionRow {
+        label: SharedString::from("None"),
+        value: SharedString::new(),
+    }];
+    match kind {
+        "asset" => rows.extend(
+            snapshot
+                .assets
+                .iter()
+                .map(|asset| (asset_label(asset), asset.id.as_str()))
+                .filter(|(label, _)| reference_label_matches(label, &filter))
+                .map(|(label, id)| ReferenceOptionRow {
+                    label: SharedString::from(label),
+                    value: SharedString::from(id),
+                }),
+        ),
+        "node" => rows.extend(
+            snapshot
+                .scene_nodes
+                .iter()
+                .map(|node| (entity_label(node), node.id.as_str()))
+                .filter(|(label, _)| reference_label_matches(label, &filter))
+                .map(|(label, id)| ReferenceOptionRow {
+                    label: SharedString::from(label),
+                    value: SharedString::from(id),
+                }),
+        ),
+        _ => {}
+    }
+    rows
+}
+
+/// Case-insensitive substring match against an already-lowercased filter. An
+/// empty filter matches everything.
+fn reference_label_matches(label: &str, filter: &str) -> bool {
+    filter.is_empty() || label.to_lowercase().contains(filter)
 }
 
 fn component_display_name(descriptor: &ComponentDescriptor) -> &str {
@@ -495,8 +550,7 @@ fn rgba_row(prefix: &str, fields: &[&InspectorField]) -> Option<InspectorRow> {
         field_key_z: SharedString::from(b.field_key.as_str()),
         field_key_w: SharedString::from(a.field_key.as_str()),
         swatch_color: rgba_swatch(&r.value, &g.value, &b.value, &a.value),
-        option_labels: vec_model(Vec::new()),
-        option_values: vec_model(Vec::new()),
+        raw_value: SharedString::new(),
         selected_index: -1,
         is_overridden: r.is_overridden || g.is_overridden || b.is_overridden || a.is_overridden,
         revert_value: SharedString::new(),
@@ -507,46 +561,18 @@ fn rgba_row(prefix: &str, fields: &[&InspectorField]) -> Option<InspectorRow> {
     })
 }
 
-/// Shared picker models for the reference editors, built once per inspector
-/// sync. The label/id model pairs are index-aligned so a picker can map its
-/// selected index back to the UUID it must emit. The borrowed asset/node slices
-/// resolve a stored UUID to its display label without an extra allocation.
+/// The asset/node lists a reference row resolves against. The searchable picker
+/// itself reads `reference_options` from the bridge; these borrowed slices only
+/// resolve a stored UUID to its display label (and detect bare asset references)
+/// while building each row, without an extra allocation.
 struct InspectorOptions<'a> {
-    asset_labels: ModelRc<SharedString>,
-    asset_ids: ModelRc<SharedString>,
-    entity_labels: ModelRc<SharedString>,
-    entity_ids: ModelRc<SharedString>,
     assets: &'a [AssetEntry],
     scene_nodes: &'a [SceneNode],
 }
 
 impl<'a> InspectorOptions<'a> {
     fn from_snapshot(snapshot: &'a EditorPanelSnapshot) -> Self {
-        let asset_labels = snapshot
-            .assets
-            .iter()
-            .map(|asset| SharedString::from(asset_label(asset)))
-            .collect::<Vec<_>>();
-        let asset_ids = snapshot
-            .assets
-            .iter()
-            .map(|asset| SharedString::from(asset.id.as_str()))
-            .collect::<Vec<_>>();
-        let entity_labels = snapshot
-            .scene_nodes
-            .iter()
-            .map(|node| SharedString::from(entity_label(node)))
-            .collect::<Vec<_>>();
-        let entity_ids = snapshot
-            .scene_nodes
-            .iter()
-            .map(|node| SharedString::from(node.id.as_str()))
-            .collect::<Vec<_>>();
         Self {
-            asset_labels: vec_model(asset_labels),
-            asset_ids: vec_model(asset_ids),
-            entity_labels: vec_model(entity_labels),
-            entity_ids: vec_model(entity_ids),
             assets: &snapshot.assets,
             scene_nodes: &snapshot.scene_nodes,
         }
@@ -736,7 +762,9 @@ fn inspector_row(field: &InspectorField, options: &InspectorOptions) -> Inspecto
         .map(|variant| SharedString::from(variant.as_str()))
         .collect::<Vec<_>>();
     let mut editor_kind = field.editor_kind.clone();
-    let mut selected_index = field
+    // Enum rows highlight the selected variant by index; reference rows use
+    // `raw_value` instead, so this stays -1 for them.
+    let selected_index = field
         .enum_variants
         .iter()
         .position(|variant| variant == &field.value)
@@ -744,11 +772,11 @@ fn inspector_row(field: &InspectorField, options: &InspectorOptions) -> Inspecto
         .unwrap_or(-1);
 
     // Reference editors override the displayed value (UUID -> human label) and
-    // attach a shared picker model; the color editor derives a swatch preview.
-    // Every other kind keeps the raw value with empty option models.
+    // carry the raw UUID in `raw_value` so the searchable picker can highlight
+    // the selected option; the color editor derives a swatch preview. Every
+    // other kind keeps the raw value with an empty `raw_value`.
     let mut value = SharedString::from(field.value.as_str());
-    let mut option_labels: ModelRc<SharedString> = vec_model(Vec::new());
-    let mut option_values: ModelRc<SharedString> = vec_model(Vec::new());
+    let mut raw_value = SharedString::new();
     let mut swatch_color = Color::from_argb_u8(0, 0, 0, 0);
     let mut values = split_scalar_values(&field.value);
 
@@ -761,14 +789,7 @@ fn inspector_row(field: &InspectorField, options: &InspectorOptions) -> Inspecto
             }
         }
         "asset" => {
-            selected_index = options
-                .assets
-                .iter()
-                .position(|asset| asset.id == field.value)
-                .map(|index| index as i32)
-                .unwrap_or(-1);
-            option_labels = options.asset_labels.clone();
-            option_values = options.asset_ids.clone();
+            raw_value = SharedString::from(field.value.as_str());
             value = SharedString::from(resolve_reference_label(
                 &field.value,
                 options
@@ -779,14 +800,7 @@ fn inspector_row(field: &InspectorField, options: &InspectorOptions) -> Inspecto
             ));
         }
         "node" => {
-            selected_index = options
-                .scene_nodes
-                .iter()
-                .position(|node| node.id == field.value)
-                .map(|index| index as i32)
-                .unwrap_or(-1);
-            option_labels = options.entity_labels.clone();
-            option_values = options.entity_ids.clone();
+            raw_value = SharedString::from(field.value.as_str());
             value = SharedString::from(resolve_reference_label(
                 &field.value,
                 options
@@ -808,9 +822,7 @@ fn inspector_row(field: &InspectorField, options: &InspectorOptions) -> Inspecto
             .iter()
             .position(|asset| asset.id == field.value)
         {
-            selected_index = index as i32;
-            option_labels = options.asset_labels.clone();
-            option_values = options.asset_ids.clone();
+            raw_value = SharedString::from(field.value.as_str());
             value = SharedString::from(asset_object_label(&options.assets[index]));
             editor_kind = "asset".to_string();
         }
@@ -843,8 +855,7 @@ fn inspector_row(field: &InspectorField, options: &InspectorOptions) -> Inspecto
         field_key_z: SharedString::from(field.field_key.as_str()),
         field_key_w: SharedString::from(field.field_key.as_str()),
         swatch_color,
-        option_labels,
-        option_values,
+        raw_value,
         selected_index,
         is_overridden: field.is_overridden,
         revert_value: SharedString::from(field.revert_value.as_deref().unwrap_or("")),
@@ -887,8 +898,7 @@ fn section_header_row(section: &InspectorSection) -> InspectorRow {
         field_key_z: SharedString::new(),
         field_key_w: SharedString::new(),
         swatch_color: Color::from_argb_u8(0, 0, 0, 0),
-        option_labels: vec_model(Vec::new()),
-        option_values: vec_model(Vec::new()),
+        raw_value: SharedString::new(),
         selected_index: -1,
         is_overridden: false,
         revert_value: SharedString::new(),
@@ -1299,27 +1309,7 @@ mod tests {
     /// Build an `InspectorOptions` over the given asset/node slices, mirroring
     /// what `from_snapshot` produces but without needing a full snapshot.
     fn options<'a>(assets: &'a [AssetEntry], scene_nodes: &'a [SceneNode]) -> InspectorOptions<'a> {
-        let asset_labels = assets
-            .iter()
-            .map(|asset| SharedString::from(asset_label(asset)))
-            .collect::<Vec<_>>();
-        let asset_ids = assets
-            .iter()
-            .map(|asset| SharedString::from(asset.id.as_str()))
-            .collect::<Vec<_>>();
-        let entity_labels = scene_nodes
-            .iter()
-            .map(|node| SharedString::from(entity_label(node)))
-            .collect::<Vec<_>>();
-        let entity_ids = scene_nodes
-            .iter()
-            .map(|node| SharedString::from(node.id.as_str()))
-            .collect::<Vec<_>>();
         InspectorOptions {
-            asset_labels: vec_model(asset_labels),
-            asset_ids: vec_model(asset_ids),
-            entity_labels: vec_model(entity_labels),
-            entity_ids: vec_model(entity_ids),
             assets,
             scene_nodes,
         }
@@ -1334,10 +1324,10 @@ mod tests {
         field
     }
 
-    fn model_strings(model: &ModelRc<SharedString>) -> Vec<String> {
-        model
-            .iter()
-            .map(|value| value.as_str().to_string())
+    /// Flatten a reference-option list into `(label, value)` pairs for assertions.
+    fn ref_option_pairs(rows: &[ReferenceOptionRow]) -> Vec<(String, String)> {
+        rows.iter()
+            .map(|row| (row.label.to_string(), row.value.to_string()))
             .collect()
     }
 
@@ -1679,12 +1669,12 @@ mod tests {
 
         assert_eq!(row.value.as_str(), "0.2, 0.4, 0.6, 1");
         assert_eq!(row.swatch_color, Color::from_argb_f32(1.0, 0.2, 0.4, 0.6));
-        assert!(model_strings(&row.option_labels).is_empty());
-        assert!(model_strings(&row.option_values).is_empty());
+        // Non-reference rows never carry a raw reference value.
+        assert_eq!(row.raw_value.as_str(), "");
     }
 
     #[test]
-    fn asset_row_resolves_label_and_populates_options() {
+    fn asset_row_resolves_label_and_carries_raw_value() {
         let assets = vec![
             AssetEntry::new("asset-1", "Hero", "Texture", "art/hero.png"),
             AssetEntry::new("asset-2", "Brick", "Texture", "art/brick.png"),
@@ -1692,19 +1682,10 @@ mod tests {
         let field = ref_field("asset", "asset-2");
         let row = inspector_row(&field, &options(&assets, &[]));
 
+        // The inline slot shows the human label; `raw_value` carries the UUID the
+        // searchable picker highlights.
         assert_eq!(row.value.as_str(), "Brick");
-        assert_eq!(
-            model_strings(&row.option_labels),
-            vec![
-                "Hero -- art/hero.png".to_string(),
-                "Brick -- art/brick.png".to_string(),
-            ]
-        );
-        assert_eq!(
-            model_strings(&row.option_values),
-            vec!["asset-1".to_string(), "asset-2".to_string()]
-        );
-        assert_eq!(row.selected_index, 1);
+        assert_eq!(row.raw_value.as_str(), "asset-2");
     }
 
     #[test]
@@ -1723,15 +1704,13 @@ mod tests {
             "dangling asset id should surface as a missing marker, got {:?}",
             row.value.as_str()
         );
-        assert_eq!(
-            model_strings(&row.option_values),
-            vec!["asset-1".to_string()]
-        );
-        assert_eq!(row.selected_index, -1);
+        // The raw (unresolved) id is still carried so the picker reflects the
+        // dangling selection rather than silently showing "None".
+        assert_eq!(row.raw_value.as_str(), "ghost-id");
     }
 
     #[test]
-    fn entity_row_resolves_name_and_populates_options() {
+    fn entity_row_resolves_name_and_carries_raw_value() {
         let nodes = vec![
             node("node-1", "Camera", None, 0),
             node("node-2", "Light", None, 1),
@@ -1740,15 +1719,7 @@ mod tests {
         let row = inspector_row(&field, &options(&[], &nodes));
 
         assert_eq!(row.value.as_str(), "Light");
-        assert_eq!(
-            model_strings(&row.option_labels),
-            vec!["Camera".to_string(), "Light".to_string()]
-        );
-        assert_eq!(
-            model_strings(&row.option_values),
-            vec!["node-1".to_string(), "node-2".to_string()]
-        );
-        assert_eq!(row.selected_index, 1);
+        assert_eq!(row.raw_value.as_str(), "node-2");
     }
 
     #[test]
@@ -1762,11 +1733,77 @@ mod tests {
             "dangling node id should surface as a missing marker, got {:?}",
             row.value.as_str()
         );
+        assert_eq!(row.raw_value.as_str(), "ghost-id");
+    }
+
+    #[test]
+    fn reference_options_switch_source_list_on_kind() {
+        let mut state = acacia_editor::state::EditorState::default();
+        state.set_scene_nodes(vec![
+            node("node-1", "Camera", None, 0),
+            node("node-2", "Light", None, 1),
+        ]);
+        state.set_assets(vec![AssetEntry::new(
+            "asset-1",
+            "Hero",
+            "Texture",
+            "art/hero.png",
+        )]);
+        let snapshot = state.snapshot();
+
+        // "asset" -> the asset list (after the leading None); "node" -> the nodes.
         assert_eq!(
-            model_strings(&row.option_values),
-            vec!["node-1".to_string()]
+            ref_option_pairs(&reference_options(&snapshot, "asset", "")),
+            vec![
+                ("None".to_string(), String::new()),
+                ("Hero -- art/hero.png".to_string(), "asset-1".to_string()),
+            ]
         );
-        assert_eq!(row.selected_index, -1);
+        assert_eq!(
+            ref_option_pairs(&reference_options(&snapshot, "node", "")),
+            vec![
+                ("None".to_string(), String::new()),
+                ("Camera".to_string(), "node-1".to_string()),
+                ("Light".to_string(), "node-2".to_string()),
+            ]
+        );
+        // An unknown kind yields only the None row, so the picker can still clear.
+        assert_eq!(
+            ref_option_pairs(&reference_options(&snapshot, "", "")),
+            vec![("None".to_string(), String::new())]
+        );
+    }
+
+    #[test]
+    fn reference_options_filter_is_case_insensitive_substring_and_keeps_none() {
+        let mut state = acacia_editor::state::EditorState::default();
+        state.set_scene_nodes(vec![
+            node("node-1", "Camera", None, 0),
+            node("node-2", "Light", None, 1),
+        ]);
+        let snapshot = state.snapshot();
+
+        // The None row is always present; the filter matches the label, ignoring
+        // case, as a substring.
+        assert_eq!(
+            ref_option_pairs(&reference_options(&snapshot, "node", "lig")),
+            vec![
+                ("None".to_string(), String::new()),
+                ("Light".to_string(), "node-2".to_string()),
+            ]
+        );
+        assert_eq!(
+            ref_option_pairs(&reference_options(&snapshot, "node", "CAM")),
+            vec![
+                ("None".to_string(), String::new()),
+                ("Camera".to_string(), "node-1".to_string()),
+            ]
+        );
+        // A filter that matches nothing still leaves the None row to clear with.
+        assert_eq!(
+            ref_option_pairs(&reference_options(&snapshot, "node", "zzz")),
+            vec![("None".to_string(), String::new())]
+        );
     }
 
     #[test]

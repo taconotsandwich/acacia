@@ -1,4 +1,4 @@
-import { Theme, InspectorRow, ComponentOptionRow } from "../theme.slint";
+import { Theme, InspectorRow, ComponentOptionRow, ReferenceOptionRow } from "../theme.slint";
 import { Icons } from "../icons.slint";
 import { AlignedIcon, AlignedText, FlatField, FlatButton, MonoCheck, ComboField, MenuActionRow, TooltipBubble } from "../widgets.slint";
 import { EditorBridge } from "../bridge.slint";
@@ -154,23 +154,60 @@ component ChannelField inherits Rectangle {
     }
 }
 
+// One row in the searchable asset/node reference picker. Highlighted when its
+// value is the field's current (raw) reference; the leading "None" entry stays
+// highlighted while the reference is unset.
+component ReferenceOptionItem inherits Rectangle {
+    in property <ReferenceOptionRow> option;
+    in property <bool> selected: false;
+    callback clicked;
+
+    height: 26px;
+    background: option-touch.has-hover
+        ? Theme.hover-bg
+        : (root.selected ? Theme.selection-bg-dim : transparent);
+
+    AlignedText {
+        x: 10px;
+        width: Math.max(0px, parent.width - 18px);
+        height: 100%;
+        text: root.option.value == "" ? "None" : root.option.label;
+        color: root.option.value == "" ? Theme.dim-text : Theme.text;
+        label-font-size: 11px;
+        font-weight: root.selected ? 700 : 400;
+        overflow: elide;
+    }
+
+    option-touch := TouchArea {
+        width: 100%;
+        height: 100%;
+        mouse-cursor: MouseCursor.pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+// Unity-style object slot: shows the resolved reference label and opens a
+// searchable dropdown of candidate assets/nodes on click. Selecting an option
+// commits its raw value (the empty "None" value clears the reference).
 component ObjectReferenceField inherits Rectangle {
     in property <string> current-value;
-    in property <[string]> options;
-    in property <int> selected-index: -1;
+    // The unresolved reference value (UUID, or "" when unset); used to highlight
+    // the matching option and the "None" state in the popup.
+    in property <string> raw-value;
+    // "asset" or "node": picked up as the bridge `reference-kind` on open so the
+    // sink fills `reference-options` from the right source list.
+    in property <string> editor-kind;
     in property <bool> enabled: true;
     in property <image> icon;
     in property <string> tooltip;
     in property <bool> tooltip-above: false;
     in property <length> control-height: 24px;
     in property <length> text-size: 11px;
-    callback selected(string, int);
+    // Emits the chosen option's raw value ("" clears the reference).
+    callback selected(string);
 
-    property <int> next-index: root.options.length == 0
-        ? -1
-        : ((root.selected-index < 0 || root.selected-index + 1 >= root.options.length)
-            ? 0
-            : root.selected-index + 1);
     property <string> effective-tooltip: root.tooltip != "" ? root.tooltip : root.current-value;
 
     height: root.control-height;
@@ -221,8 +258,14 @@ component ObjectReferenceField inherits Rectangle {
     touch := TouchArea {
         mouse-cursor: root.enabled ? MouseCursor.pointer : MouseCursor.default;
         clicked => {
-            if (root.enabled && root.next-index >= 0) {
-                root.selected(root.options[root.next-index], root.next-index);
+            if (root.enabled) {
+                // Point the shared picker at this field's source list and reset
+                // the search, mirroring the component picker (set the property and
+                // fire the callback so the sink re-pushes the option list).
+                EditorBridge.reference-kind = root.editor-kind;
+                EditorBridge.reference-filter = "";
+                EditorBridge.reference-filter-changed("");
+                picker.show();
             }
         }
     }
@@ -232,6 +275,75 @@ component ObjectReferenceField inherits Rectangle {
         y: root.tooltip-above ? -self.height - 5px : root.height + 5px;
         text: root.effective-tooltip;
         shown: touch.has-hover;
+    }
+
+    picker := PopupWindow {
+        close-policy: close-on-click-outside;
+        x: 0;
+        y: root.height + 4px;
+        width: Math.max(240px, root.width);
+        height: 300px;
+
+        Rectangle {
+            width: 100%;
+            height: 100%;
+            background: #070707;
+            border-color: Theme.loud-border;
+            border-width: 1px;
+            clip: true;
+
+            FlatField {
+                x: 8px;
+                y: 8px;
+                width: Math.max(0px, parent.width - 16px);
+                placeholder: "Search " + (root.editor-kind == "asset" ? "assets" : "nodes");
+                text: EditorBridge.reference-filter;
+                control-height: 26px;
+                text-size: 11px;
+                // Live filter: `edited` already drives the result list; clicking
+                // away must not fire a commit.
+                commit-on-blur: false;
+                edited(value) => {
+                    EditorBridge.reference-filter = value;
+                    EditorBridge.reference-filter-changed(value);
+                }
+                accepted(value) => {
+                    EditorBridge.reference-filter = value;
+                    EditorBridge.reference-filter-changed(value);
+                }
+            }
+
+            Rectangle {
+                x: 8px;
+                y: 42px;
+                width: Math.max(0px, parent.width - 16px);
+                height: 1px;
+                background: Theme.border;
+            }
+
+            Rectangle {
+                x: 8px;
+                y: 48px;
+                width: Math.max(0px, parent.width - 16px);
+                height: Math.max(0px, parent.height - 56px);
+                clip: true;
+
+                ListView {
+                    width: 100%;
+                    height: 100%;
+
+                    for option in EditorBridge.reference-options: ReferenceOptionItem {
+                        width: parent.width;
+                        option: option;
+                        selected: option.value == root.raw-value;
+                        clicked => {
+                            root.selected(option.value);
+                            picker.close();
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -1036,16 +1148,16 @@ component FieldEditorRow inherits Rectangle {
         control-height: root.field-height;
         text-size: 11px;
         icon: root.item.editor-kind == "asset" ? Icons.folder : Icons.info;
-        options: root.item.option-labels;
+        editor-kind: root.item.editor-kind;
         current-value: root.item.value;
-        selected-index: root.item.selected-index;
+        raw-value: root.item.raw-value;
         enabled: root.row-editable;
         tooltip: root.row-editable ? "Choose " + root.item.name : root.item.name;
-        selected(value, index) => {
+        selected(value) => {
             if (root.item.script) {
-                EditorBridge.edit-script-field(root.item.component, root.item.field-key, root.item.option-values[index]);
+                EditorBridge.edit-script-field(root.item.component, root.item.field-key, value);
             } else {
-                EditorBridge.edit-component-field(root.item.component, root.item.field-key, root.item.option-values[index]);
+                EditorBridge.edit-component-field(root.item.component, root.item.field-key, value);
             }
         }
     }

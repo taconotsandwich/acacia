@@ -89,14 +89,12 @@ export struct InspectorRow {
     field-key-w: string,
     // Swatch preview color for a "color" row; transparent otherwise.
     swatch-color: color,
-    // Display labels for an "asset"/"node" picker; empty otherwise. The
-    // option at a given index pairs with `option-values` at the same index.
-    option-labels: [string],
-    // Backing UUIDs for an "asset"/"node" picker; the value emitted on commit
-    // is `option-values[selected-index]`. Empty otherwise.
-    option-values: [string],
-    // Current index for enum/asset/node picker rows. -1 means the current value
-    // is missing from the available option list.
+    // Unresolved reference value for an "asset"/"node" row (the raw UUID, or ""
+    // for an unset reference). The searchable picker uses it to highlight the
+    // currently-selected option and the "None" entry. Empty for other kinds.
+    raw-value: string,
+    // Current index for enum picker rows. -1 means the current value is missing
+    // from the variant list. Reference rows use `raw-value` instead.
     selected-index: int,
     // Prefab-instance override: the field differs from the prefab baseline.
     // Renders the label bold with an accent gutter and a revert affordance.
@@ -116,6 +114,13 @@ export struct ComponentOptionRow {
     name: string,
     path: string,
     kind: string,
+    value: string,
+}
+
+// One entry in the searchable asset/node reference picker: the display label
+// and the raw value committed when it is chosen ("" for the "None" entry).
+export struct ReferenceOptionRow {
+    label: string,
     value: string,
 }
 
