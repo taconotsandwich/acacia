@@ -128,6 +128,8 @@ export global EditorBridge {
     in property <string> selected-asset-kind;
     in property <string> selected-asset-path;
     in property <string> selected-asset-state;
+    // The selected asset's labels, joined with ", "; empty when none/no selection.
+    in property <string> selected-asset-labels;
     in property <string> inspector-target-name;
     in property <string> inspector-target-kind;
     in property <string> inspector-target-source;
@@ -267,6 +269,8 @@ export global EditorBridge {
     callback create-script();
     callback create-primitive-mesh(string);
     callback rename-asset(string);
+    // Set the selected asset's labels from a comma-separated string.
+    callback set-asset-labels(string);
     callback move-asset();
     callback delete-asset();
     callback open-asset();

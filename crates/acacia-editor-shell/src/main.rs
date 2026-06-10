@@ -1885,6 +1885,7 @@ fn wire_floating_action_forwarders(floating: &FloatingPanelWindow, window: &Main
         shape
     );
     forward1!(on_rename_asset, invoke_rename_asset, name);
+    forward1!(on_set_asset_labels, invoke_set_asset_labels, labels);
     forward0!(on_move_asset, invoke_move_asset);
     forward0!(on_delete_asset, invoke_delete_asset);
     forward0!(on_open_asset, invoke_open_asset);
@@ -1969,6 +1970,18 @@ fn asset_id_for_path(service: &EditorService, path: &str) -> String {
         .find(|asset| asset.path == path)
         .map(|asset| asset.id)
         .unwrap_or_default()
+}
+
+/// Split a comma-separated labels string into individual labels: trim each entry
+/// and drop the empties so trailing commas or stray whitespace never produce a
+/// blank label. The service normalizes (dedupes/sorts) on its side.
+fn parse_labels(input: &str) -> Vec<String> {
+    input
+        .split(',')
+        .map(str::trim)
+        .filter(|label| !label.is_empty())
+        .map(str::to_string)
+        .collect()
 }
 
 /// Repaint the panels named by `hints` and reflect a scene-affecting edit into the
@@ -3280,6 +3293,24 @@ fn wire_actions(
         }
     });
 
+    bridge.on_set_asset_labels({
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        move |labels| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let asset_id = host.borrow().service().snapshot().selected_asset_id;
+            if asset_id.is_empty() {
+                return;
+            }
+            let labels = parse_labels(labels.as_str());
+            run_command(&host, &window, move |service| {
+                service.set_asset_labels(&asset_id, labels)
+            });
+        }
+    });
+
     // Move opens a native save dialog seeded with the current asset name. The
     // chosen destination is rebased to a project-relative path; an outside-project
     // pick is passed through so the service rejects it and reports to the console.
@@ -4308,10 +4339,10 @@ fn center_pixel(bytes: &[u8], width: u32, height: u32) -> [u8; 4] {
 #[cfg(test)]
 mod tests {
     use super::{
-        active_after_selection, compute_selection, encode_png, node_asset_stem, parse_live_route,
-        play_view_render_metrics_for_aspect, project_relative_path, reparent_mark_status,
-        unique_asset_stem, unique_folder_name, AssetEntry, LiveRoute, PlayAction,
-        ViewportSurfaceMetrics,
+        active_after_selection, compute_selection, encode_png, node_asset_stem, parse_labels,
+        parse_live_route, play_view_render_metrics_for_aspect, project_relative_path,
+        reparent_mark_status, unique_asset_stem, unique_folder_name, AssetEntry, LiveRoute,
+        PlayAction, ViewportSurfaceMetrics,
     };
     use std::path::{Path, PathBuf};
 
@@ -4367,6 +4398,22 @@ mod tests {
         assert_eq!(node_asset_stem("   "), "NodeAsset");
         // A name made entirely of stripped separators also falls back.
         assert_eq!(node_asset_stem("..//\\"), "NodeAsset");
+    }
+
+    #[test]
+    fn parse_labels_trims_and_drops_empties() {
+        assert_eq!(
+            parse_labels(" hero ,  enemy,prop "),
+            vec!["hero".to_string(), "enemy".to_string(), "prop".to_string()]
+        );
+        // Trailing/leading commas and whitespace-only entries never yield a blank
+        // label; an all-empty input collapses to no labels (clears them).
+        assert_eq!(
+            parse_labels("a,,b, ,"),
+            vec!["a".to_string(), "b".to_string()]
+        );
+        assert!(parse_labels("").is_empty());
+        assert!(parse_labels("   ,  , ").is_empty());
     }
 
     #[test]
@@ -4835,6 +4882,14 @@ mod screenshot_harness {
             arow("c", "Marble.acaciadata", "material", false),
             arow("d", "Wood.acaciadata", "material", false),
         ]));
+        // Show the asset selection strip (name | labels | kind | state | path) so
+        // its boxed controls are visible in the captured shot.
+        bridge.set_has_asset_selection(true);
+        bridge.set_selected_asset_name(s("King.glb"));
+        bridge.set_selected_asset_labels(s("piece, white"));
+        bridge.set_selected_asset_kind(s("model"));
+        bridge.set_selected_asset_state(s("Imported"));
+        bridge.set_selected_asset_path(s("assets/models/King.glb"));
         bridge.set_console_rows(model(vec![
             ConsoleRow {
                 level: s("Info"),

@@ -325,6 +325,14 @@ export component AssetsPanel inherits Rectangle {
                     EditorBridge.rename-asset(value);
                 }
             }
+            FlatField {
+                text: EditorBridge.selected-asset-labels;
+                placeholder: "labels, comma, separated";
+                width: 160px;
+                accepted(value) => {
+                    EditorBridge.set-asset-labels(value);
+                }
+            }
             AlignedText {
                 text: EditorBridge.selected-asset-kind;
                 color: Theme.dim-text;
@@ -343,7 +351,7 @@ export component AssetsPanel inherits Rectangle {
                 text: EditorBridge.selected-asset-path;
                 color: Theme.dim-text;
                 label-font-size: Theme.font-caption;
-                width: 240px;
+                width: 200px;
                 overflow: elide;
                 horizontal-alignment: right;
             }

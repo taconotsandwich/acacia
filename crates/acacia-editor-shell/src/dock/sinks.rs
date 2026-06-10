@@ -726,23 +726,40 @@ fn set_selection(bridge: &EditorBridge, snapshot: &EditorPanelSnapshot) {
 /// matching the selected id against the asset list.
 fn set_asset_selection(bridge: &EditorBridge, snapshot: &EditorPanelSnapshot) {
     bridge.set_has_asset_selection(!snapshot.selected_asset_id.is_empty());
-    let (name, kind, path, state) = snapshot
+    let fields = selected_asset_fields(snapshot);
+    bridge.set_selected_asset_name(SharedString::from(fields.name.as_str()));
+    bridge.set_selected_asset_kind(SharedString::from(fields.kind.as_str()));
+    bridge.set_selected_asset_path(SharedString::from(fields.path.as_str()));
+    bridge.set_selected_asset_state(SharedString::from(fields.state.as_str()));
+    bridge.set_selected_asset_labels(SharedString::from(fields.labels.as_str()));
+}
+
+/// The selection-strip strings for the currently selected asset. The snapshot has
+/// no precomputed `selected_asset_*`, so each is derived here by matching the
+/// selected id against the asset list; everything is empty when nothing matches.
+/// `labels` joins the asset's (already normalized) labels with ", ".
+#[derive(Default)]
+struct SelectedAssetFields {
+    name: String,
+    kind: String,
+    path: String,
+    state: String,
+    labels: String,
+}
+
+fn selected_asset_fields(snapshot: &EditorPanelSnapshot) -> SelectedAssetFields {
+    snapshot
         .assets
         .iter()
         .find(|asset| asset.id == snapshot.selected_asset_id)
-        .map(|asset| {
-            (
-                asset.name.as_str(),
-                asset.kind.as_str(),
-                asset.path.as_str(),
-                asset_state_label(&asset.lifecycle_state),
-            )
+        .map(|asset| SelectedAssetFields {
+            name: asset.name.clone(),
+            kind: asset.kind.clone(),
+            path: asset.path.clone(),
+            state: asset_state_label(&asset.lifecycle_state).to_string(),
+            labels: asset.labels.join(", "),
         })
-        .unwrap_or_default();
-    bridge.set_selected_asset_name(SharedString::from(name));
-    bridge.set_selected_asset_kind(SharedString::from(kind));
-    bridge.set_selected_asset_path(SharedString::from(path));
-    bridge.set_selected_asset_state(SharedString::from(state));
+        .unwrap_or_default()
 }
 
 /// Project name decorated with a dirty marker so the chrome reflects unsaved
@@ -1644,6 +1661,53 @@ mod tests {
         assert_eq!(row.depth, 2);
         assert!(row.selected);
         assert!(!folder_row(&child, "textures").selected);
+    }
+
+    #[test]
+    fn selected_asset_fields_derives_strip_strings_including_joined_labels() {
+        let mut state = acacia_editor::state::EditorState::default();
+        state.set_assets(vec![
+            AssetEntry::new("asset-1", "Hero", "Texture", "art/hero.png")
+                .with_labels(vec!["enemy".to_string(), "boss".to_string()]),
+            AssetEntry::new("asset-2", "Brick", "Texture", "art/brick.png"),
+        ]);
+        state.select_asset("asset-1");
+        let snapshot = state.snapshot();
+
+        let fields = selected_asset_fields(&snapshot);
+        assert_eq!(fields.name, "Hero");
+        assert_eq!(fields.kind, "Texture");
+        assert_eq!(fields.path, "art/hero.png");
+        // `with_labels` normalizes (sorts/dedupes); the strip joins with ", ".
+        assert_eq!(fields.labels, "boss, enemy");
+    }
+
+    #[test]
+    fn selected_asset_fields_are_empty_for_no_labels_and_no_selection() {
+        let mut state = acacia_editor::state::EditorState::default();
+        state.set_assets(vec![AssetEntry::new(
+            "asset-1",
+            "Brick",
+            "Texture",
+            "art/brick.png",
+        )]);
+
+        // A selected asset with no labels yields an empty labels string.
+        state.select_asset("asset-1");
+        let snapshot = state.snapshot();
+        let fields = selected_asset_fields(&snapshot);
+        assert_eq!(fields.name, "Brick");
+        assert_eq!(fields.labels, "");
+
+        // No selection yields all-empty fields.
+        state.clear_selection();
+        let snapshot = state.snapshot();
+        let fields = selected_asset_fields(&snapshot);
+        assert_eq!(fields.name, "");
+        assert_eq!(fields.kind, "");
+        assert_eq!(fields.path, "");
+        assert_eq!(fields.state, "");
+        assert_eq!(fields.labels, "");
     }
 
     #[test]
