@@ -90,6 +90,11 @@ component ChannelField inherits Rectangle {
     in property <length> control-height: Theme.inspector-field-height;
     callback accepted(string);
 
+    // Set while the user has typed since the field gained focus (or since the
+    // last commit); see FlatField in widgets.slint for why blur-commit must
+    // not rely on text comparison alone.
+    property <bool> user-edited: false;
+
     height: root.control-height;
     background: root.enabled ? Theme.field-bg : Theme.panel-bg;
     border-color: input.has-focus ? Theme.accent : Theme.soft-border;
@@ -133,13 +138,26 @@ component ChannelField inherits Rectangle {
         single-line: true;
         read-only: !root.enabled;
         accepted => {
+            root.user-edited = false;
             root.accepted(self.text);
         }
-        // Commit on blur, but only when the edit differs from the bound value
-        // so clicking between channels never pushes a redundant edit command.
+        edited => {
+            root.user-edited = true;
+        }
+        // Commit on blur, but only an edit the user actually typed: the
+        // backend can change the value under a focused field (undo, a
+        // sibling-channel commit re-normalizing this channel), and a blur
+        // must not re-commit that stale text as a fresh edit.
         changed has-focus => {
-            if (!self.has-focus && self.text != root.text) {
-                root.accepted(self.text);
+            if (self.has-focus) {
+                root.user-edited = false;
+            } else {
+                if (root.user-edited && self.text != root.text) {
+                    root.accepted(self.text);
+                } else {
+                    self.text = root.text;
+                }
+                root.user-edited = false;
             }
         }
         // Escape abandons the edit: restore the bound value and drop focus.

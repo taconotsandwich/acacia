@@ -120,6 +120,13 @@ export component FlatField inherits Rectangle {
     callback accepted(string);
     callback edited(string);
 
+    // Set while the user has typed since the field gained focus (or since the
+    // last commit). Blur only commits dirty fields: a focused field's text can
+    // also diverge from the bound value when the backend changes underneath it
+    // (undo, external edit), and committing that stale text would silently
+    // reapply what the user just undid.
+    property <bool> user-edited: false;
+
     height: root.control-height;
     border-radius: Theme.control-radius;
     border-width: 1px;
@@ -156,20 +163,31 @@ export component FlatField inherits Rectangle {
                 single-line: true;
                 read-only: !root.enabled;
                 accepted => {
+                    root.user-edited = false;
                     root.accepted(self.text);
                     if (root.clear-on-accept) {
                         self.text = "";
                     }
                 }
                 edited => {
+                    root.user-edited = true;
                     root.edited(self.text);
                 }
-                // Commit on blur: clicking away commits the pending edit, but
-                // only when it actually differs from the bound value so no-op
-                // focus changes never push a redundant edit command.
+                // Commit on blur: clicking away commits a pending user edit,
+                // but only an edit the user actually typed. Text merely
+                // differing from the bound value is not enough — the backend
+                // can change the value under a focused field (undo, external
+                // edit), and a blur must not re-commit that stale text.
                 changed has-focus => {
-                    if (root.commit-on-blur && !self.has-focus && self.text != root.text) {
-                        root.accepted(self.text);
+                    if (self.has-focus) {
+                        root.user-edited = false;
+                    } else if (root.commit-on-blur) {
+                        if (root.user-edited && self.text != root.text) {
+                            root.accepted(self.text);
+                        } else {
+                            self.text = root.text;
+                        }
+                        root.user-edited = false;
                     }
                 }
                 // Escape abandons the edit: restore the bound value and drop
