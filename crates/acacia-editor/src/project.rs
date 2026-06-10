@@ -11,8 +11,10 @@ use acacia_node::{read_node_file, write_node_file, NodeFile};
 use acacia_project::{manifest::ProjectManifest, scaffold};
 use serde::Deserialize;
 
+use crate::material_fields::{material_fields, MaterialFieldDescriptor};
 use crate::state::{
-    AssetEntry, AssetLifecycleState, EditorState, InspectorField, SceneNode, ScriptBehaviorEntry,
+    editor_kind_for_field, format_component_toml, parse_component_field_value, AssetEntry,
+    AssetLifecycleState, EditorState, InspectorField, SceneNode, ScriptBehaviorEntry,
 };
 
 const EDITOR_SCRIPT_OUTPUT_DIR: &str = "build/editor/debug/scripts-native";
@@ -38,6 +40,24 @@ pub struct AssetFilesystemOperation {
     before_registry_toml: String,
     after_registry_toml: String,
     moves: Vec<AssetFileMove>,
+    /// In-place file rewrites snapshotted with their before/after bytes. Used by
+    /// `set_asset_field` to journal a material source edit; empty for the
+    /// move/rename/delete operations, which mutate the registry and file paths
+    /// instead. On undo the `before` bytes are restored; on redo the `after`
+    /// bytes are reapplied. Each rewritten asset is reimported afterwards.
+    rewrites: Vec<AssetFileRewrite>,
+}
+
+/// An in-place rewrite of a single asset source file, capturing the bytes before
+/// and after the edit so undo/redo can restore either state exactly.
+#[derive(Clone, Debug, Eq, PartialEq)]
+struct AssetFileRewrite {
+    /// Absolute path to the rewritten file.
+    file: PathBuf,
+    /// The asset id whose source this file is, so undo/redo can reimport it.
+    asset_id: AssetId,
+    before_bytes: Vec<u8>,
+    after_bytes: Vec<u8>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -88,7 +108,12 @@ struct BehaviorManifestEntry {
 
 impl AssetFilesystemOperation {
     pub fn has_effect(&self) -> bool {
-        self.before_registry_toml != self.after_registry_toml || !self.moves.is_empty()
+        self.before_registry_toml != self.after_registry_toml
+            || !self.moves.is_empty()
+            || self
+                .rewrites
+                .iter()
+                .any(|rewrite| rewrite.before_bytes != rewrite.after_bytes)
     }
 
     pub fn undo(&self) -> Result<(), EditorProjectError> {
@@ -103,6 +128,10 @@ impl AssetFilesystemOperation {
             self.project_dir.join("assets.registry"),
             &self.before_registry_toml,
         )?;
+        for rewrite in &self.rewrites {
+            write_project_file_atomically(&rewrite.file, &rewrite.before_bytes)?;
+            self.reimport_rewritten(rewrite)?;
+        }
         Ok(())
     }
 
@@ -112,6 +141,23 @@ impl AssetFilesystemOperation {
             self.project_dir.join("assets.registry"),
             &self.after_registry_toml,
         )?;
+        for rewrite in &self.rewrites {
+            write_project_file_atomically(&rewrite.file, &rewrite.after_bytes)?;
+            self.reimport_rewritten(rewrite)?;
+        }
+        Ok(())
+    }
+
+    /// Reimport a rewritten asset source so a running viewport observes the
+    /// restored/reapplied bytes. Best-effort: an import failure (e.g. the asset
+    /// has no importer) is not fatal to the undo/redo itself.
+    fn reimport_rewritten(&self, rewrite: &AssetFileRewrite) -> Result<(), EditorProjectError> {
+        let _ = rewrite.asset_id;
+        let _ = import_project_file(
+            &self.project_dir,
+            &rewrite.file,
+            ProjectImportOptions::new(true),
+        );
         Ok(())
     }
 }
@@ -183,6 +229,18 @@ pub enum EditorProjectError {
 
     #[error("invalid asset name '{0}'")]
     InvalidAssetName(String),
+
+    #[error("asset '{0}' is not an editable material")]
+    NotEditableMaterial(String),
+
+    #[error("unknown material field '{field}' for material type '{material_type}'")]
+    UnknownMaterialField {
+        material_type: String,
+        field: String,
+    },
+
+    #[error("invalid value for material field '{field}': {message}")]
+    InvalidMaterialFieldValue { field: String, message: String },
 
     #[error("script file already exists: {0}")]
     ScriptExists(String),
@@ -574,6 +632,7 @@ pub fn move_project_asset_journaled(
             before_registry_toml: before_registry_toml.clone(),
             after_registry_toml: before_registry_toml,
             moves: Vec::new(),
+            rewrites: Vec::new(),
         });
     }
 
@@ -604,6 +663,7 @@ pub fn move_project_asset_journaled(
         before_registry_toml,
         after_registry_toml,
         moves: vec![file_move],
+        rewrites: Vec::new(),
     })
 }
 
@@ -629,6 +689,187 @@ pub fn set_project_asset_labels(
     );
     state.report_info(format!("Updated labels for asset {asset_id}"), "assets");
     Ok(())
+}
+
+/// Edit one parameter of a material asset's `.acaciadata` source file in place.
+///
+/// `field_key` is the descriptor key, which equals the TOML key in the material
+/// file (the inspector "Material" section uses these keys verbatim as its
+/// `field_key`). The value is validated and parsed against the descriptor's type
+/// before the document is rewritten; the rest of the file (comments, ordering,
+/// the `type` header, untouched keys) is preserved via `toml_edit`. The write is
+/// atomic and snapshotted into the returned [`AssetFilesystemOperation`] so
+/// undo/redo can restore the exact prior/next bytes. After a successful write the
+/// asset is reimported so a running viewport observes the change.
+pub fn set_project_asset_field_journaled(
+    state: &mut EditorState,
+    asset_id: &str,
+    field_key: &str,
+    value: &str,
+) -> Result<AssetFilesystemOperation, EditorProjectError> {
+    let project_dir = open_project_dir_from_state(state)?;
+    let registry = read_asset_registry(&project_dir.join("assets.registry"))?;
+    let id = parse_asset_id(asset_id)?;
+    let entry = registry
+        .lookup(id)
+        .ok_or_else(|| EditorProjectError::AssetNotFound(asset_id.to_string()))?;
+
+    let source_path = source_path_from_registry_path(&entry.path);
+    let source_file = resolve_asset_source_file(&project_dir, &source_path)?
+        .ok_or_else(|| EditorProjectError::NotEditableMaterial(asset_id.to_string()))?;
+    let before_bytes = std::fs::read(&source_file)?;
+    let text = String::from_utf8(before_bytes.clone())
+        .map_err(|_| EditorProjectError::NotEditableMaterial(asset_id.to_string()))?;
+
+    let mut document = text
+        .parse::<toml_edit::DocumentMut>()
+        .map_err(|_| EditorProjectError::NotEditableMaterial(asset_id.to_string()))?;
+    let material_type = document
+        .get("type")
+        .and_then(toml_edit::Item::as_str)
+        .ok_or_else(|| EditorProjectError::NotEditableMaterial(asset_id.to_string()))?
+        .to_string();
+    let descriptors = material_fields(&material_type)
+        .ok_or_else(|| EditorProjectError::NotEditableMaterial(asset_id.to_string()))?;
+    let descriptor = descriptors
+        .iter()
+        .find(|descriptor| descriptor.key == field_key)
+        .ok_or_else(|| EditorProjectError::UnknownMaterialField {
+            material_type: material_type.clone(),
+            field: field_key.to_string(),
+        })?;
+
+    apply_material_field_edit(&mut document, descriptor, value)?;
+
+    let after_text = document.to_string();
+    let after_bytes = after_text.into_bytes();
+    if after_bytes == before_bytes {
+        return Ok(AssetFilesystemOperation {
+            label: format!("Edit material {asset_id}.{field_key}"),
+            project_dir,
+            before_registry_toml: registry.to_toml()?,
+            after_registry_toml: registry.to_toml()?,
+            moves: Vec::new(),
+            rewrites: Vec::new(),
+        });
+    }
+
+    write_project_file_atomically(&source_file, &after_bytes)?;
+    let _ = import_project_file(&project_dir, &source_file, ProjectImportOptions::new(true));
+
+    let registry_toml = registry.to_toml()?;
+    state.replace_assets_undoable(
+        format!("Edit material {asset_id}.{field_key}"),
+        asset_entries_from_registry(&project_dir, &registry, AssetLifecycleScan::Fast)?,
+    );
+    state.report_info(format!("Edited material {asset_id}.{field_key}."), "assets");
+
+    Ok(AssetFilesystemOperation {
+        label: format!("Edit material {asset_id}.{field_key}"),
+        project_dir,
+        before_registry_toml: registry_toml.clone(),
+        after_registry_toml: registry_toml,
+        moves: Vec::new(),
+        rewrites: vec![AssetFileRewrite {
+            file: source_file,
+            asset_id: id,
+            before_bytes,
+            after_bytes,
+        }],
+    })
+}
+
+/// Validate `value` against `descriptor` and apply it onto `document`. Texture
+/// references and other string fields clear the key when given an empty value;
+/// `alpha_mode` is validated against the loader's grammar; every other field is
+/// parsed with the shared component value parser and written as TOML.
+fn apply_material_field_edit(
+    document: &mut toml_edit::DocumentMut,
+    descriptor: &MaterialFieldDescriptor,
+    value: &str,
+) -> Result<(), EditorProjectError> {
+    use acacia_api_desc::FieldType;
+
+    let key = descriptor.key;
+
+    // `alpha_mode` is a free-form string with a restricted grammar.
+    if key == "alpha_mode" {
+        let trimmed = value.trim();
+        validate_alpha_mode(trimmed).map_err(|message| {
+            EditorProjectError::InvalidMaterialFieldValue {
+                field: key.to_string(),
+                message,
+            }
+        })?;
+        document[key] = toml_edit::value(trimmed.to_string());
+        return Ok(());
+    }
+
+    // Texture references (and any other string field) clear the key when empty.
+    if matches!(
+        descriptor.ty,
+        FieldType::AssetRef { .. } | FieldType::String
+    ) {
+        let trimmed = value.trim();
+        if trimmed.is_empty() {
+            document.as_table_mut().remove(key);
+        } else {
+            document[key] = toml_edit::value(trimmed.to_string());
+        }
+        return Ok(());
+    }
+
+    let parsed =
+        parse_component_field_value(&descriptor.ty, value, "material", key).map_err(|err| {
+            EditorProjectError::InvalidMaterialFieldValue {
+                field: key.to_string(),
+                message: err.to_string(),
+            }
+        })?;
+    document[key] = toml_value_to_item(&parsed);
+    Ok(())
+}
+
+/// Mirror of `parse_alpha_mode` in `crates/acacia-material/src/loader.rs`: legal
+/// values are `opaque`, `blend`, or `cutoff:<float>` (empty counts as opaque).
+fn validate_alpha_mode(value: &str) -> Result<(), String> {
+    if value.is_empty() || value == "opaque" || value == "blend" {
+        return Ok(());
+    }
+    if let Some(threshold) = value.strip_prefix("cutoff:") {
+        return threshold
+            .parse::<f32>()
+            .map(|_| ())
+            .map_err(|err| format!("invalid cutoff threshold: {err}"));
+    }
+    Err(format!(
+        "expected 'opaque', 'blend', or 'cutoff:<float>', got '{value}'"
+    ))
+}
+
+/// Convert a parsed [`toml::Value`] into a `toml_edit` item for in-place writes.
+/// Material fields only ever produce scalars and float arrays (vecs/colors).
+fn toml_value_to_item(value: &toml::Value) -> toml_edit::Item {
+    match value {
+        toml::Value::String(text) => toml_edit::value(text.clone()),
+        toml::Value::Integer(number) => toml_edit::value(*number),
+        toml::Value::Float(number) => toml_edit::value(*number),
+        toml::Value::Boolean(flag) => toml_edit::value(*flag),
+        toml::Value::Array(items) => {
+            let mut array = toml_edit::Array::new();
+            for item in items {
+                match item {
+                    toml::Value::Float(number) => array.push(*number),
+                    toml::Value::Integer(number) => array.push(*number),
+                    toml::Value::Boolean(flag) => array.push(*flag),
+                    toml::Value::String(text) => array.push(text.clone()),
+                    _ => {}
+                }
+            }
+            toml_edit::value(array)
+        }
+        other => toml_edit::value(other.to_string()),
+    }
 }
 
 pub fn delete_project_asset(
@@ -706,6 +947,7 @@ pub fn delete_project_asset_journaled(
         before_registry_toml,
         after_registry_toml,
         moves,
+        rewrites: Vec::new(),
     })
 }
 
@@ -1368,23 +1610,91 @@ fn asset_entry_from_registry_entry(
         .get_for_profile(entry.id, &PlatformProfile::default().name)
         .map(|manifest_entry| manifest_entry.input_fingerprint.clone())
         .unwrap_or_default();
-    Ok(AssetEntry::new(
-        entry.id.to_string(),
-        asset_name(&path),
-        kind.clone(),
-        path.clone(),
-    )
-    .with_labels(entry.labels.clone())
-    .with_lifecycle_state(lifecycle_state.clone())
-    .with_import_fingerprint(import_fingerprint)
-    .with_inspector_fields(vec![
+    let mut inspector_fields = vec![
         InspectorField::new("Asset", "Id", entry.id.to_string()),
-        InspectorField::new("Asset", "Kind", kind),
-        InspectorField::new("Asset", "Path", path),
+        InspectorField::new("Asset", "Kind", kind.clone()),
+        InspectorField::new("Asset", "Path", path.clone()),
         InspectorField::new("Asset", "Key", key),
         InspectorField::new("Asset", "Labels", entry.labels.join(", ")),
         InspectorField::new("Import", "State", lifecycle_state.label()),
-    ]))
+    ];
+    inspector_fields.extend(material_inspector_fields(project_dir, &entry.path));
+
+    Ok(
+        AssetEntry::new(entry.id.to_string(), asset_name(&path), kind, path)
+            .with_labels(entry.labels.clone())
+            .with_lifecycle_state(lifecycle_state.clone())
+            .with_import_fingerprint(import_fingerprint)
+            .with_inspector_fields(inspector_fields),
+    )
+}
+
+/// If the registry entry resolves to a material `.acaciadata` source file, parse
+/// it and build one editable inspector row per descriptor field. The section
+/// group is "Material" — deliberately NOT "Asset", which the shell auto-promotes.
+/// Any read/parse failure yields no extra rows (the asset stays inspectable).
+fn material_inspector_fields(project_dir: &Path, registry_path: &str) -> Vec<InspectorField> {
+    let Some((material_type, table)) = read_material_document(project_dir, registry_path) else {
+        return Vec::new();
+    };
+    let Some(descriptors) = material_fields(&material_type) else {
+        return Vec::new();
+    };
+
+    descriptors
+        .iter()
+        .map(|descriptor| material_inspector_field(descriptor, &table))
+        .collect()
+}
+
+/// Read the material source for `registry_path` and return its `type` header plus
+/// the parsed TOML table, or `None` if the file is not a known material variant
+/// (or cannot be read/parsed).
+fn read_material_document(
+    project_dir: &Path,
+    registry_path: &str,
+) -> Option<(String, toml::Table)> {
+    let source_path = source_path_from_registry_path(registry_path);
+    if !source_path.ends_with(".acaciadata") {
+        return None;
+    }
+    let source_file = resolve_asset_source_file(project_dir, &source_path)
+        .ok()
+        .flatten()?;
+    let text = std::fs::read_to_string(&source_file).ok()?;
+    let table: toml::Table = toml::from_str(&text).ok()?;
+    let material_type = table.get("type").and_then(toml::Value::as_str)?.to_string();
+    if material_fields(&material_type).is_none() {
+        return None;
+    }
+    Some((material_type, table))
+}
+
+/// Build one editable "Material" inspector row for `descriptor`, reading its
+/// current value (if present) out of the parsed material `table`.
+fn material_inspector_field(
+    descriptor: &MaterialFieldDescriptor,
+    table: &toml::Table,
+) -> InspectorField {
+    let (editor_kind, enum_variants, _editable) = editor_kind_for_field(&descriptor.ty);
+    let value = table
+        .get(descriptor.key)
+        .map(|stored| format_component_toml(&descriptor.ty, stored))
+        .unwrap_or_default();
+    InspectorField {
+        group: "Material".to_string(),
+        name: descriptor.label.to_string(),
+        value,
+        editable: true,
+        field_key: descriptor.key.to_string(),
+        component: String::new(),
+        editor_kind: editor_kind.to_string(),
+        enum_variants,
+        is_script: false,
+        is_overridden: false,
+        revert_value: None,
+        array_index: -1,
+    }
 }
 
 fn asset_lifecycle_state(
@@ -3181,5 +3491,163 @@ startup_scene = "assets/scenes/outside-link.acacia"
     fn script_namespace_from_project_name_is_csharp_valid() {
         assert_eq!(project_script_namespace("123-project"), "Acacia123Project");
         assert_eq!(project_script_namespace("sample-project"), "SampleProject");
+    }
+
+    /// Create a project plus a single unlit material, returning the project dir,
+    /// state, the material's asset id, and the absolute material source file.
+    fn project_with_material() -> (tempfile::TempDir, EditorState, String, PathBuf) {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let mut state = EditorState::default();
+        create_project_into_state(&mut state, &project_dir).unwrap();
+        let (relative_path, asset_id) =
+            create_material_asset(&mut state, "metal", [1.0, 1.0, 1.0, 1.0]).unwrap();
+        let source_file = project_dir.join(&relative_path);
+        assert!(source_file.exists());
+        (temp, state, asset_id.to_string(), source_file)
+    }
+
+    #[test]
+    fn material_asset_exposes_editable_material_section() {
+        let (_temp, state, asset_id, _file) = project_with_material();
+        let asset = state
+            .snapshot()
+            .assets
+            .into_iter()
+            .find(|asset| asset.id == asset_id)
+            .unwrap();
+        let material_rows = asset
+            .inspector_fields
+            .iter()
+            .filter(|field| field.group == "Material")
+            .collect::<Vec<_>>();
+        // One editable row per unlit descriptor field.
+        assert_eq!(material_rows.len(), 5);
+        assert!(material_rows.iter().all(|field| field.editable));
+        // Section group is "Material", NOT "Asset" (the shell auto-promotes "Asset").
+        assert!(material_rows.iter().all(|field| field.group != "Asset"));
+        let base_color = material_rows
+            .iter()
+            .find(|field| field.field_key == "base_color")
+            .unwrap();
+        assert_eq!(base_color.editor_kind, "color");
+        assert_eq!(base_color.value, "1, 1, 1, 1");
+    }
+
+    #[test]
+    fn set_asset_field_rewrites_material_file() {
+        let (_temp, mut state, asset_id, source_file) = project_with_material();
+        let before = std::fs::read_to_string(&source_file).unwrap();
+        assert!(before.contains("type = \"acacia.material.unlit\""));
+
+        let op =
+            set_project_asset_field_journaled(&mut state, &asset_id, "base_color", "1, 0, 0, 1")
+                .unwrap();
+        assert!(op.has_effect());
+
+        let after = std::fs::read_to_string(&source_file).unwrap();
+        // The edited key is rewritten and the type header (and the rest) is kept.
+        assert!(after.contains("base_color = [1.0, 0.0, 0.0, 1.0]"));
+        assert!(after.contains("type = \"acacia.material.unlit\""));
+        assert!(after.contains("alpha_mode = \"opaque\""));
+    }
+
+    #[test]
+    fn set_asset_field_can_set_absent_key() {
+        let (_temp, mut state, asset_id, source_file) = project_with_material();
+        // `tiling` is absent from a freshly-created unlit material.
+        assert!(!std::fs::read_to_string(&source_file)
+            .unwrap()
+            .contains("tiling"));
+
+        set_project_asset_field_journaled(&mut state, &asset_id, "tiling", "2, 3").unwrap();
+
+        let after = std::fs::read_to_string(&source_file).unwrap();
+        assert!(after.contains("tiling = [2.0, 3.0]"));
+    }
+
+    #[test]
+    fn set_asset_field_undo_restores_exact_prior_bytes() {
+        let (_temp, mut state, asset_id, source_file) = project_with_material();
+        let before = std::fs::read(&source_file).unwrap();
+
+        let op = set_project_asset_field_journaled(
+            &mut state,
+            &asset_id,
+            "base_color",
+            "0.2, 0.4, 0.6, 1",
+        )
+        .unwrap();
+        let after_edit = std::fs::read(&source_file).unwrap();
+        assert_ne!(after_edit, before);
+
+        op.undo().unwrap();
+        assert_eq!(std::fs::read(&source_file).unwrap(), before);
+
+        op.redo().unwrap();
+        assert_eq!(std::fs::read(&source_file).unwrap(), after_edit);
+    }
+
+    #[test]
+    fn set_asset_field_rejects_invalid_value() {
+        let (_temp, mut state, asset_id, source_file) = project_with_material();
+        let before = std::fs::read(&source_file).unwrap();
+
+        // base_color is a color (3 or 4 numeric components); a single token is invalid.
+        let err =
+            set_project_asset_field_journaled(&mut state, &asset_id, "base_color", "not-a-color")
+                .unwrap_err();
+        assert!(matches!(
+            err,
+            EditorProjectError::InvalidMaterialFieldValue { .. }
+        ));
+        // The file is untouched on a rejected edit.
+        assert_eq!(std::fs::read(&source_file).unwrap(), before);
+
+        // An unknown field key is rejected too.
+        let err = set_project_asset_field_journaled(&mut state, &asset_id, "bogus_field", "1")
+            .unwrap_err();
+        assert!(matches!(
+            err,
+            EditorProjectError::UnknownMaterialField { .. }
+        ));
+    }
+
+    #[test]
+    fn set_asset_field_rejects_invalid_alpha_mode() {
+        let (_temp, mut state, asset_id, _file) = project_with_material();
+        let err = set_project_asset_field_journaled(&mut state, &asset_id, "alpha_mode", "ghostly")
+            .unwrap_err();
+        assert!(matches!(
+            err,
+            EditorProjectError::InvalidMaterialFieldValue { .. }
+        ));
+        // A valid cutoff grammar is accepted.
+        set_project_asset_field_journaled(&mut state, &asset_id, "alpha_mode", "cutoff:0.5")
+            .unwrap();
+    }
+
+    #[test]
+    fn set_asset_field_rejects_non_material_asset() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let mut state = EditorState::default();
+        create_project_into_state(&mut state, &project_dir).unwrap();
+        std::fs::create_dir_all(project_dir.join("assets/custom")).unwrap();
+        std::fs::write(project_dir.join("assets/custom/player.prefab"), "prefab").unwrap();
+        register_project_asset(&mut state, "assets/custom/player.prefab").unwrap();
+        let asset_id = state
+            .snapshot()
+            .assets
+            .iter()
+            .find(|asset| asset.path == "assets/custom/player.prefab")
+            .unwrap()
+            .id
+            .clone();
+
+        let err =
+            set_project_asset_field_journaled(&mut state, &asset_id, "base_color", "1, 1, 1, 1")
+                .unwrap_err();
+        assert!(matches!(err, EditorProjectError::NotEditableMaterial(_)));
     }
 }

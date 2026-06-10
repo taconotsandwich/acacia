@@ -226,7 +226,7 @@ impl InspectorField {
 /// variants (empty unless the type is an enum), and whether the row is editable.
 /// Inline-uneditable types (`Table`/`Array`/`Bytes`/`Custom`) degrade to a
 /// read-only "none" row so their presence is never hidden.
-fn editor_kind_for_field(ty: &FieldType) -> (&'static str, Vec<String>, bool) {
+pub(crate) fn editor_kind_for_field(ty: &FieldType) -> (&'static str, Vec<String>, bool) {
     match ty {
         FieldType::Bool => ("bool", Vec::new(), true),
         FieldType::Enum { variants } => ("enum", variants.clone(), true),
@@ -4301,7 +4301,7 @@ fn array_at_path<'a>(
         .ok_or_else(|| "field path does not point to an array".to_string())
 }
 
-fn parse_component_field_value(
+pub(crate) fn parse_component_field_value(
     ty: &FieldType,
     value: &str,
     component: &str,
@@ -4546,7 +4546,7 @@ fn format_component_field(
     }
 }
 
-fn format_component_toml(ty: &FieldType, value: &toml::Value) -> String {
+pub(crate) fn format_component_toml(ty: &FieldType, value: &toml::Value) -> String {
     match ty {
         FieldType::Vec2
         | FieldType::Vec3

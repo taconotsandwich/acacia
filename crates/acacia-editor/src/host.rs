@@ -91,6 +91,7 @@ const SUPPORTED_ROUTES: &[&str] = &[
     "Acacia.Editor.Assets.EditorAssets.DeleteFolder",
     "Acacia.Editor.Assets.EditorAssets.GetLabels",
     "Acacia.Editor.Assets.EditorAssets.SetLabels",
+    "Acacia.Editor.Assets.EditorAssets.SetField",
     "Acacia.Editor.Assets.EditorAssets.StartAssetEditing",
     "Acacia.Editor.Assets.EditorAssets.StopAssetEditing",
     "Acacia.Editor.Undo.EditorUndo.CanUndo",
@@ -1146,6 +1147,7 @@ impl EditorHost {
             }
             "Acacia.Editor.Assets.EditorAssets.GetLabels" => self.asset_labels_route(&request),
             "Acacia.Editor.Assets.EditorAssets.SetLabels" => self.set_asset_labels_route(&request),
+            "Acacia.Editor.Assets.EditorAssets.SetField" => self.set_asset_field_route(&request),
             "Acacia.Editor.Assets.EditorAssets.StartAssetEditing"
             | "Acacia.Editor.Assets.EditorAssets.StopAssetEditing" => command_response(
                 EditorCommandResult::no_op(
@@ -1798,6 +1800,22 @@ impl EditorHost {
             Err(response) => return response,
         };
         command_response(self.service.set_asset_labels(&id, labels), None)
+    }
+
+    fn set_asset_field_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
+        let id = match string_arg(request, "id") {
+            Ok(id) => id,
+            Err(response) => return response,
+        };
+        let field = match string_arg(request, "field") {
+            Ok(field) => field,
+            Err(response) => return response,
+        };
+        let value = match string_arg(request, "value") {
+            Ok(value) => value,
+            Err(response) => return response,
+        };
+        command_response(self.service.set_asset_field(&id, &field, &value), None)
     }
 
     fn asset_path_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
@@ -5691,6 +5709,23 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
             ],
             "command result",
             Vec::new(),
+        ),
+        "Acacia.Editor.Assets.EditorAssets.SetField" => route_descriptor(
+            route,
+            "command",
+            "Edit one editable parameter of an asset (currently material sources).",
+            vec![
+                route_arg("id", "string AssetId", true, "Asset id."),
+                route_arg(
+                    "field",
+                    "string",
+                    true,
+                    "Field key (the inspector 'Material' row's field_key, equal to the TOML key).",
+                ),
+                route_arg("value", "string", true, "Serialized field value."),
+            ],
+            "command result",
+            vec!["Errors when the asset is not an editable material, the field is unknown, or the value is invalid. Journaled for undo/redo and reimports the asset."],
         ),
         "Acacia.Editor.Assets.EditorAssets.StartAssetEditing"
         | "Acacia.Editor.Assets.EditorAssets.StopAssetEditing" => route_descriptor(

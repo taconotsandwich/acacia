@@ -891,6 +891,50 @@ impl EditorService {
         }
     }
 
+    /// Edit one parameter of an editable asset (currently material `.acaciadata`
+    /// sources). `field_key` is the inspector row's `field_key` (the TOML key in
+    /// the material file); the "Material" section is implied because every
+    /// editable asset field is flat. The edit is journaled for undo/redo and
+    /// reimports the asset on apply/undo/redo so a running viewport updates.
+    pub fn set_asset_field(
+        &mut self,
+        asset_id: &str,
+        field_key: &str,
+        value: &str,
+    ) -> EditorCommandResult {
+        match project::set_project_asset_field_journaled(
+            &mut self.state,
+            asset_id,
+            field_key,
+            value,
+        ) {
+            Ok(operation) => {
+                let refresh_hints = vec![
+                    EditorRefreshHint::World,
+                    EditorRefreshHint::Assets,
+                    EditorRefreshHint::Inspector,
+                    EditorRefreshHint::Console,
+                    EditorRefreshHint::History,
+                ];
+                if operation.has_effect() {
+                    self.asset_journal.push(operation);
+                    EditorCommandResult::succeeded(
+                        format!("Edited {asset_id}.{field_key}."),
+                        "assets",
+                        refresh_hints,
+                    )
+                } else {
+                    EditorCommandResult::no_op(
+                        format!("Asset {asset_id}.{field_key} already has that value."),
+                        "assets",
+                        refresh_hints,
+                    )
+                }
+            }
+            Err(err) => self.report_project_error("Asset field edit failed", "assets", err),
+        }
+    }
+
     pub fn open_selected_asset(&mut self) -> EditorCommandResult {
         let snapshot = self.snapshot();
         if let Some(asset) = snapshot
@@ -2258,6 +2302,7 @@ fn project_error_kind(err: &EditorProjectError) -> EditorCommandErrorKind {
         | EditorProjectError::EmptyAssetPath
         | EditorProjectError::InvalidAssetPath(_)
         | EditorProjectError::AssetPathExists(_)
+        | EditorProjectError::NotEditableMaterial(_)
         | EditorProjectError::AssetEncodeFailed(_) => EditorCommandErrorKind::Asset,
         EditorProjectError::InvalidPath(_)
         | EditorProjectError::EmptyPath
@@ -2265,6 +2310,8 @@ fn project_error_kind(err: &EditorProjectError) -> EditorCommandErrorKind {
         | EditorProjectError::InvalidScriptName(_)
         | EditorProjectError::ScriptExists(_)
         | EditorProjectError::UnsupportedPrimitive(_)
+        | EditorProjectError::UnknownMaterialField { .. }
+        | EditorProjectError::InvalidMaterialFieldValue { .. }
         | EditorProjectError::InvalidAssetName(_) => EditorCommandErrorKind::Validation,
         EditorProjectError::EnginePathsUnavailable
         | EditorProjectError::DotnetBuildFailed(_)

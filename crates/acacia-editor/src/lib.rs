@@ -1,5 +1,6 @@
 pub mod asset_tree;
 pub mod host;
+pub mod material_fields;
 pub mod play;
 pub mod project;
 pub mod protocol;
