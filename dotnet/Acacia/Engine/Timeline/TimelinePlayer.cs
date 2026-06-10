@@ -171,8 +171,10 @@ public class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
                 break;
 
             default:
-                newTime = AdvanceOnce(effectiveDelta, out finished);
-                break;
+                throw new ArgumentOutOfRangeException(
+                    nameof(WrapMode),
+                    WrapMode,
+                    "Unsupported timeline wrap mode.");
         }
 
         EvaluateValueTracks(newTime);

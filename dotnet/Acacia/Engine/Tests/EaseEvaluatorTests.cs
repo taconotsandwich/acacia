@@ -41,6 +41,14 @@ public class EaseEvaluatorTests
     }
 
     [Fact]
+    public void Evaluate_RejectsInvalidInputs()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => EaseEvaluator.Evaluate((Ease)200, 0.5f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => EaseEvaluator.Evaluate(Ease.Linear, float.NaN));
+        Assert.Throws<ArgumentOutOfRangeException>(() => EaseEvaluator.Evaluate(Ease.Linear, float.PositiveInfinity));
+    }
+
+    [Fact]
     public void InQuad_Midpoint_IsQuarter()
     {
         Assert.Equal(0.25f, EaseEvaluator.Evaluate(Ease.InQuad, 0.5f), Tol);

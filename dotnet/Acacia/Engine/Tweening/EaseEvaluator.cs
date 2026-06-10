@@ -35,36 +35,42 @@ public static class EaseEvaluator
     private const float BounceD1 = 2.75f;
 
     /// <summary>Evaluate the easing function for <paramref name="ease"/> at <paramref name="t"/>.</summary>
-    public static float Evaluate(Ease ease, float t) => ease switch
+    public static float Evaluate(Ease ease, float t)
     {
-        Ease.Linear => t,
-        Ease.InSine => 1f - MathF.Cos(t * Pi / 2f),
-        Ease.OutSine => MathF.Sin(t * Pi / 2f),
-        Ease.InOutSine => -(MathF.Cos(Pi * t) - 1f) / 2f,
-        Ease.InQuad => t * t,
-        Ease.OutQuad => OutQuad(t),
-        Ease.InOutQuad => InOutQuad(t),
-        Ease.InCubic => t * t * t,
-        Ease.OutCubic => OutCubic(t),
-        Ease.InOutCubic => InOutCubic(t),
-        Ease.InQuart => t * t * t * t,
-        Ease.OutQuart => OutQuart(t),
-        Ease.InOutQuart => InOutQuart(t),
-        Ease.InExpo => InExpo(t),
-        Ease.OutExpo => OutExpo(t),
-        Ease.InOutExpo => InOutExpo(t),
-        Ease.InBack => BackC3 * t * t * t - BackC1 * t * t,
-        Ease.OutBack => OutBack(t),
-        Ease.InOutBack => InOutBack(t),
-        Ease.InElastic => InElastic(t),
-        Ease.OutElastic => OutElastic(t),
-        Ease.InOutElastic => InOutElastic(t),
-        Ease.InBounce => 1f - OutBounce(1f - t),
-        Ease.OutBounce => OutBounce(t),
-        Ease.InOutBounce => InOutBounce(t),
-        Ease.Spring => Spring(t),
-        _ => t,
-    };
+        if (!float.IsFinite(t))
+            throw new ArgumentOutOfRangeException(nameof(t), t, "Ease input must be finite.");
+
+        return ease switch
+        {
+            Ease.Linear => t,
+            Ease.InSine => 1f - MathF.Cos(t * Pi / 2f),
+            Ease.OutSine => MathF.Sin(t * Pi / 2f),
+            Ease.InOutSine => -(MathF.Cos(Pi * t) - 1f) / 2f,
+            Ease.InQuad => t * t,
+            Ease.OutQuad => OutQuad(t),
+            Ease.InOutQuad => InOutQuad(t),
+            Ease.InCubic => t * t * t,
+            Ease.OutCubic => OutCubic(t),
+            Ease.InOutCubic => InOutCubic(t),
+            Ease.InQuart => t * t * t * t,
+            Ease.OutQuart => OutQuart(t),
+            Ease.InOutQuart => InOutQuart(t),
+            Ease.InExpo => InExpo(t),
+            Ease.OutExpo => OutExpo(t),
+            Ease.InOutExpo => InOutExpo(t),
+            Ease.InBack => BackC3 * t * t * t - BackC1 * t * t,
+            Ease.OutBack => OutBack(t),
+            Ease.InOutBack => InOutBack(t),
+            Ease.InElastic => InElastic(t),
+            Ease.OutElastic => OutElastic(t),
+            Ease.InOutElastic => InOutElastic(t),
+            Ease.InBounce => 1f - OutBounce(1f - t),
+            Ease.OutBounce => OutBounce(t),
+            Ease.InOutBounce => InOutBounce(t),
+            Ease.Spring => Spring(t),
+            _ => throw new ArgumentOutOfRangeException(nameof(ease), ease, "Unsupported ease value."),
+        };
+    }
 
     private static float OutQuad(float t) { float u = 1f - t; return 1f - u * u; }
 

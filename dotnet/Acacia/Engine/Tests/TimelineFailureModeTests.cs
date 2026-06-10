@@ -99,13 +99,12 @@ public class TimelineFailureModeTests
         var c2 = new TimelineAnimationOverrideClip(1f, 1f, curve, "speed");
 
         var binder = new AnimationOverrideBinder();
-        // Empty entity short-circuits the FFI write but the snapshot bookkeeping still runs.
-        binder.OnClipEnter(default, c1);
+        Assert.Throws<InvalidOperationException>(() => binder.OnClipEnter(default, c1));
         Assert.Null(c1.Snapshot);  // no entity -> null snapshot (documented contract)
         binder.OnClipExit(default, c1);
         Assert.Null(c1.Snapshot);
 
-        binder.OnClipEnter(default, c2);
+        Assert.Throws<InvalidOperationException>(() => binder.OnClipEnter(default, c2));
         Assert.Null(c2.Snapshot);
         // c1's snapshot is independent of c2's; both clear on their own exits.
         Assert.Null(c1.Snapshot);

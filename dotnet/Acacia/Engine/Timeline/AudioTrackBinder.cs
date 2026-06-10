@@ -10,8 +10,7 @@ namespace Acacia.Engine.Timeline;
 /// <para>
 /// The binder assumes the audio asset is already loaded (the timeline's asset-pipeline
 /// integration is responsible for preloading every referenced clip when the timeline asset
-/// loads). If the asset is not yet resident the binder silently skips playback rather than
-/// blocking on a synchronous load.
+/// loads). Missing assets are treated as authoring/runtime errors instead of being ignored.
 /// </para>
 /// <para>
 /// Spec: the design notes section 4.5. Hand-written rather than generated because the
@@ -34,10 +33,14 @@ public sealed class AudioTrackBinder : ITrackBinder
         if (clip is not TimelineAudioClip audioClip) return;
         if (audioClip.Sound.IsEmpty) return;
 
-        if (!Assets.TryGetLoaded(audioClip.Sound, out var asset) || asset is null) return;
+        if (!Assets.TryGetLoaded(audioClip.Sound, out var asset) || asset is null)
+            throw new InvalidOperationException(
+                $"Timeline audio clip references an unloaded asset '{audioClip.Sound}'.");
 
         var component = new Node(entity.Inner).Get<AudioSource3D>();
-        if (component is null) return;
+        if (component is null)
+            throw new InvalidOperationException(
+                "Timeline audio clip target does not have an AudioSource3D component.");
 
         component.SetSound(asset);
         component.Play();
@@ -50,7 +53,9 @@ public sealed class AudioTrackBinder : ITrackBinder
         if (clip is not TimelineAudioClip audioClip) return;
 
         var component = new Node(entity.Inner).Get<AudioSource3D>();
-        if (component is null) return;
+        if (component is null)
+            throw new InvalidOperationException(
+                "Timeline audio clip target does not have an AudioSource3D component.");
 
         component.StopAll(audioClip.FadeOutSeconds);
     }

@@ -50,6 +50,15 @@ public class TimelinePlayerTests
     }
 
     [Fact]
+    public void Tick_RejectsUndefinedWrapMode()
+    {
+        var p = MakePlayer(MakeAsset(), (WrapMode)200);
+        p.Play();
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => p.Tick(0.1f));
+    }
+
+    [Fact]
     public void Pause_FreezesTimeUntilResumed()
     {
         var p = MakePlayer(MakeAsset());
