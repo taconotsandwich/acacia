@@ -1799,10 +1799,35 @@ impl EditorService {
         path: &str,
         op: crate::state::ComponentArrayOp,
     ) -> EditorCommandResult {
-        match self
+        let result = self
             .state
-            .mutate_selected_node_component_array(component, path, op)
-        {
+            .mutate_selected_node_component_array(component, path, op);
+        self.component_array_result(component, path, result)
+    }
+
+    /// Insert / remove / reorder an element of an array field on the named node's
+    /// component, without changing the selection. The selected variant delegates
+    /// here after resolving the active node.
+    pub fn mutate_node_component_array(
+        &mut self,
+        node_id: &str,
+        component: &str,
+        path: &str,
+        op: crate::state::ComponentArrayOp,
+    ) -> EditorCommandResult {
+        let result = self
+            .state
+            .mutate_node_component_array(node_id, component, path, op);
+        self.component_array_result(component, path, result)
+    }
+
+    fn component_array_result(
+        &mut self,
+        component: &str,
+        path: &str,
+        result: Result<(), EditorStateError>,
+    ) -> EditorCommandResult {
+        match result {
             Ok(()) => EditorCommandResult::succeeded(
                 format!("Edited {component}.{path} array."),
                 "inspector",

@@ -2721,11 +2721,10 @@ impl EditorHost {
                 ))
             }
         };
-        // Edits target the selected node; select the entity first (as SetValue does).
-        self.service.select_node(&entity);
+        // Edits target the request's `node` directly; no selection side effect.
         command_response(
             self.service
-                .mutate_selected_node_component_array(&component, &path, op),
+                .mutate_node_component_array(&entity, &component, &path, op),
             None,
         )
     }
@@ -4638,6 +4637,7 @@ fn inspector_field_value(field: InspectorField) -> EditorHostValue {
             ),
         ),
         ("isScript", field.is_script.into()),
+        ("arrayIndex", EditorHostValue::I64(field.array_index as i64)),
     ])
 }
 

@@ -183,6 +183,10 @@ pub struct InspectorField {
     /// The prefab baseline value (formatted) shown when reverting an override;
     /// `None` unless `is_overridden` is true.
     pub revert_value: Option<String>,
+    /// For an expanded array element row, the element's index in the array
+    /// (`0`-based); the array-header row and every non-array row use `-1`. The
+    /// shell pairs this with `field_key`'s `name[i]` path to route element edits.
+    pub array_index: i32,
 }
 
 impl InspectorField {
@@ -203,6 +207,7 @@ impl InspectorField {
             is_script: false,
             is_overridden: false,
             revert_value: None,
+            array_index: -1,
         }
     }
 
@@ -2117,6 +2122,27 @@ impl EditorState {
         path: &str,
         op: ComponentArrayOp,
     ) -> Result<(), EditorStateError> {
+        if self.selected_node_id.is_empty() {
+            self.console_entries.push(ConsoleEntry::warn(
+                "Select a node before editing components.",
+                "inspector",
+            ));
+            return Err(EditorStateError::NoSelectedNode);
+        }
+        let node_id = self.selected_node_id.clone();
+        self.mutate_node_component_array(&node_id, component, path, op)
+    }
+
+    /// Insert / remove / reorder an element of an array field inside the named
+    /// node's component, without changing the current selection. The selected
+    /// variant delegates here after resolving the active node.
+    pub fn mutate_node_component_array(
+        &mut self,
+        node_id: &str,
+        component: &str,
+        path: &str,
+        op: ComponentArrayOp,
+    ) -> Result<(), EditorStateError> {
         let segments = parse_field_path(path)
             .ok_or_else(|| invalid_component_input(component, path, "", "malformed field path"))?;
         let FieldPathSeg::Key(root_field) = segments[0].clone() else {
@@ -2127,7 +2153,7 @@ impl EditorState {
                 "field path must start with a field name",
             ));
         };
-        if self.expansion.contains_key(&self.selected_node_id) {
+        if self.expansion.contains_key(node_id) {
             return Err(invalid_component_input(
                 component,
                 path,
@@ -2135,16 +2161,12 @@ impl EditorState {
                 "array editing on prefab instances is not supported yet",
             ));
         }
-        let Some(index) = self
-            .scene_nodes
-            .iter()
-            .position(|node| node.id == self.selected_node_id)
-        else {
+        let Some(index) = self.scene_nodes.iter().position(|node| node.id == node_id) else {
             self.console_entries.push(ConsoleEntry::warn(
-                "Select a node before editing components.",
+                format!("Node '{node_id}' no longer exists."),
                 "inspector",
             ));
-            return Err(EditorStateError::NoSelectedNode);
+            return Err(EditorStateError::InvalidNodeId(node_id.to_string()));
         };
 
         // Resolve the array's element type for default-valued inserts.
@@ -3057,6 +3079,56 @@ impl EditorState {
                     field.display_name.as_str()
                 };
                 let (editor_kind, enum_variants, editable) = editor_kind_for_field(&field.ty);
+
+                // An array of an inline-editable element type expands into one
+                // header row (element count) plus one editable row per element,
+                // so each element can be edited in place via `name[i]`. This is
+                // gated to non-instance nodes because nested writes on prefab
+                // members are not supported yet (mirrors the write-path guard in
+                // `set_node_component_field`). Arrays of non-editable elements
+                // (nested arrays, tables, bytes, custom) and instance members
+                // keep the single read-only summary row below.
+                if let FieldType::Array { element } = &field.ty {
+                    let (elem_kind, elem_variants, elem_editable) = editor_kind_for_field(element);
+                    if elem_editable && !self.expansion.contains_key(&node.id) {
+                        let elements = stored.and_then(toml::Value::as_array);
+                        let count = elements.map(Vec::len).unwrap_or(0);
+                        fields.push(InspectorField {
+                            group: group.to_string(),
+                            name: name.to_string(),
+                            value: count.to_string(),
+                            editable: true,
+                            field_key: field.name.clone(),
+                            component: component_name.clone(),
+                            editor_kind: "array-header".to_string(),
+                            enum_variants: Vec::new(),
+                            is_script: false,
+                            is_overridden: false,
+                            revert_value: None,
+                            array_index: -1,
+                        });
+                        if let Some(items) = elements {
+                            for (index, item) in items.iter().enumerate() {
+                                fields.push(InspectorField {
+                                    group: group.to_string(),
+                                    name: format!("[{index}]"),
+                                    value: format_component_toml(element, item),
+                                    editable: elem_editable,
+                                    field_key: format!("{}[{index}]", field.name),
+                                    component: component_name.clone(),
+                                    editor_kind: elem_kind.to_string(),
+                                    enum_variants: elem_variants.clone(),
+                                    is_script: false,
+                                    is_overridden: false,
+                                    revert_value: None,
+                                    array_index: index as i32,
+                                });
+                            }
+                        }
+                        continue;
+                    }
+                }
+
                 // Override status: compare the effective value against the prefab
                 // baseline for this expanded node (only set for instance members).
                 let (is_overridden, revert_value) = self
@@ -3094,6 +3166,7 @@ impl EditorState {
                     is_script: false,
                     is_overridden,
                     revert_value,
+                    array_index: -1,
                 });
             }
         }
@@ -3124,6 +3197,7 @@ impl EditorState {
                     is_script: true,
                     is_overridden: false,
                     revert_value: None,
+                    array_index: -1,
                 });
                 continue;
             };
@@ -3145,6 +3219,7 @@ impl EditorState {
                 is_script: true,
                 is_overridden: false,
                 revert_value: None,
+                array_index: -1,
             });
 
             for (field_name, field_value) in visible_fields {
@@ -3161,6 +3236,7 @@ impl EditorState {
                     is_script: true,
                     is_overridden: false,
                     revert_value: None,
+                    array_index: -1,
                 });
             }
         }
@@ -4977,6 +5053,25 @@ mod tests {
             "Samples",
             FieldType::Array {
                 element: Box::new(FieldType::F32),
+            },
+        ));
+        // An array of an editable composite element (Vec3) expands per-element.
+        descriptor.fields.push(FieldDescriptor::new(
+            "waypoints",
+            "Waypoints",
+            FieldType::Array {
+                element: Box::new(FieldType::Vec3),
+            },
+        ));
+        // A nested array element is not inline-editable, so this stays a single
+        // read-only summary row (no expansion).
+        descriptor.fields.push(FieldDescriptor::new(
+            "indices",
+            "Indices",
+            FieldType::Array {
+                element: Box::new(FieldType::Array {
+                    element: Box::new(FieldType::U32),
+                }),
             },
         ));
         descriptor
@@ -7384,10 +7479,29 @@ mod tests {
         assert_eq!(orientation.field_key, "orientation");
         assert_eq!(orientation.value, "0, 0, 0, 1");
 
+        // An array of an editable element type expands into a header row; the
+        // fixture stores no `samples` value, so the count is 0 with no element
+        // rows. The header is editable (structural ops) and keeps the field name.
         let samples = row("Samples");
-        assert_eq!(samples.editor_kind, "none");
-        assert!(!samples.editable);
+        assert_eq!(samples.editor_kind, "array-header");
+        assert!(samples.editable);
         assert_eq!(samples.field_key, "samples");
+        assert_eq!(samples.value, "0");
+        assert_eq!(samples.array_index, -1);
+        assert!(
+            !fields
+                .iter()
+                .any(|field| field.group == "Typed Sample" && field.name == "[0]"),
+            "empty array emits no element rows"
+        );
+
+        // A nested array (Array<Array<U32>>) is not inline-editable, so it keeps
+        // the single read-only summary row with no header/element expansion.
+        let indices = row("Indices");
+        assert_eq!(indices.editor_kind, "none");
+        assert!(!indices.editable);
+        assert_eq!(indices.field_key, "indices");
+        assert_eq!(indices.array_index, -1);
 
         let tint = row("Tint");
         assert_eq!(tint.editor_kind, "color");
@@ -7421,6 +7535,277 @@ mod tests {
         assert_eq!(position.editor_kind, "text");
         assert!(position.component.is_empty());
         assert_eq!(position.field_key, "position");
+    }
+
+    /// A node whose TypedSample component carries populated `samples` (Array<F32>)
+    /// and `waypoints` (Array<Vec3>) arrays.
+    fn typed_array_node(id: &str) -> SceneNode {
+        let mut node = typed_component_node(id);
+        let table = node
+            .components
+            .get_mut("TypedSample")
+            .and_then(toml::Value::as_table_mut)
+            .unwrap();
+        table.insert(
+            "samples".to_string(),
+            toml::Value::Array(vec![
+                toml::Value::Float(0.5),
+                toml::Value::Float(1.5),
+                toml::Value::Float(2.5),
+            ]),
+        );
+        table.insert(
+            "waypoints".to_string(),
+            toml::Value::Array(vec![
+                toml::Value::Array(vec![
+                    toml::Value::Float(1.0),
+                    toml::Value::Float(2.0),
+                    toml::Value::Float(3.0),
+                ]),
+                toml::Value::Array(vec![
+                    toml::Value::Float(4.0),
+                    toml::Value::Float(5.0),
+                    toml::Value::Float(6.0),
+                ]),
+            ]),
+        );
+        node
+    }
+
+    fn typed_array_state(node_id: &str) -> EditorState {
+        let mut state = EditorState::default();
+        attach_scene_document(&mut state);
+        state.set_component_manifest(typed_component_manifest());
+        state.set_scene_nodes(vec![typed_array_node(node_id)]);
+        state.select_node(node_id);
+        state
+    }
+
+    #[test]
+    fn scalar_array_expands_into_header_and_element_rows() {
+        let node_id = Uuid::from_u128(0x1).to_string();
+        let state = typed_array_state(&node_id);
+        let fields = state.snapshot().inspector_fields;
+        let typed = |label: &str| {
+            fields
+                .iter()
+                .find(|field| field.group == "Typed Sample" && field.name == label)
+                .unwrap_or_else(|| panic!("missing Typed Sample/{label} row"))
+        };
+
+        // Header row: count as value, "array-header" kind, editable, field name.
+        let header = typed("Samples");
+        assert_eq!(header.editor_kind, "array-header");
+        assert!(header.editable);
+        assert_eq!(header.field_key, "samples");
+        assert_eq!(header.value, "3");
+        assert_eq!(header.array_index, -1);
+        assert_eq!(header.component, "TypedSample");
+
+        // One editable text row per element, keyed `samples[i]`, value formatted
+        // like a top-level F32 field.
+        for (index, expected) in ["0.5", "1.5", "2.5"].iter().enumerate() {
+            let element = typed(&format!("[{index}]"));
+            assert_eq!(element.editor_kind, "text");
+            assert!(element.editable);
+            assert_eq!(element.field_key, format!("samples[{index}]"));
+            assert_eq!(element.value, *expected);
+            assert_eq!(element.array_index, index as i32);
+            assert_eq!(element.component, "TypedSample");
+            assert!(!element.is_overridden);
+        }
+    }
+
+    #[test]
+    fn composite_array_elements_format_like_top_level_fields() {
+        let node_id = Uuid::from_u128(0x1).to_string();
+        let state = typed_array_state(&node_id);
+        let fields = state.snapshot().inspector_fields;
+
+        // Build the same rows a top-level Vec3 field would emit so the element
+        // value formatting is verified against the canonical formatter.
+        let waypoints: Vec<_> = fields
+            .iter()
+            .filter(|field| field.field_key.starts_with("waypoints"))
+            .collect();
+        assert_eq!(waypoints[0].editor_kind, "array-header");
+        assert_eq!(waypoints[0].value, "2");
+
+        let first = fields
+            .iter()
+            .find(|field| field.field_key == "waypoints[0]")
+            .unwrap();
+        assert_eq!(first.editor_kind, "vec3");
+        assert!(first.editable);
+        assert_eq!(first.array_index, 0);
+        assert_eq!(first.value, "1, 2, 3");
+        let second = fields
+            .iter()
+            .find(|field| field.field_key == "waypoints[1]")
+            .unwrap();
+        assert_eq!(second.value, "4, 5, 6");
+        assert_eq!(second.array_index, 1);
+    }
+
+    #[test]
+    fn empty_array_emits_only_a_header_row() {
+        let node_id = Uuid::from_u128(0x1).to_string();
+        let mut state = EditorState::default();
+        attach_scene_document(&mut state);
+        state.set_component_manifest(typed_component_manifest());
+        // `typed_component_node` stores no `samples` value at all.
+        state.set_scene_nodes(vec![typed_component_node(&node_id)]);
+        state.select_node(&node_id);
+
+        let fields = state.snapshot().inspector_fields;
+        let samples: Vec<_> = fields
+            .iter()
+            .filter(|field| field.field_key == "samples" || field.name == "[0]")
+            .collect();
+        assert_eq!(samples.len(), 1, "only the header row is present");
+        assert_eq!(samples[0].editor_kind, "array-header");
+        assert_eq!(samples[0].value, "0");
+    }
+
+    #[test]
+    fn instance_member_array_stays_a_single_summary_row() {
+        let path = "prefab://typed";
+        let mut state = EditorState::default();
+        state.set_component_manifest(typed_component_manifest());
+        state
+            .prefab_sources
+            .insert(path.to_string(), typed_prefab_file(100.0));
+        attach_scene_document(&mut state);
+        let id = state.instantiate_node_asset(path, None).unwrap();
+
+        // The instance is a prefab member (tracked in `expansion`), so its array
+        // fields must not expand even though their element type is editable.
+        assert!(state.expansion.contains_key(&id));
+        let fields = state.snapshot().inspector_fields;
+        let samples = fields
+            .iter()
+            .find(|field| field.field_key == "samples")
+            .expect("samples row present");
+        assert_eq!(samples.editor_kind, "none");
+        assert!(!samples.editable);
+        assert!(
+            !fields
+                .iter()
+                .any(|field| field.field_key == "samples[0]" || field.name == "[0]"),
+            "instance arrays emit no element rows"
+        );
+    }
+
+    #[test]
+    fn mutate_node_component_array_edits_a_non_selected_node_and_records_undo() {
+        let target_id = Uuid::from_u128(0x1).to_string();
+        let other_id = Uuid::from_u128(0x2).to_string();
+        let mut state = EditorState::default();
+        attach_scene_document(&mut state);
+        state.set_component_manifest(typed_component_manifest());
+        state.set_scene_nodes(vec![
+            typed_array_node(&target_id),
+            SceneNode::new(&other_id, "Other"),
+        ]);
+        // Select a DIFFERENT node; the mutation must target `target_id` directly.
+        state.select_node(&other_id);
+
+        let array_len = |state: &EditorState| {
+            state
+                .scene_nodes
+                .iter()
+                .find(|node| node.id == target_id)
+                .unwrap()
+                .components["TypedSample"]
+                .as_table()
+                .unwrap()["samples"]
+                .as_array()
+                .unwrap()
+                .len()
+        };
+
+        assert_eq!(array_len(&state), 3);
+        state
+            .mutate_node_component_array(
+                &target_id,
+                "TypedSample",
+                "samples",
+                ComponentArrayOp::Insert,
+            )
+            .unwrap();
+        assert_eq!(array_len(&state), 4);
+        // The selection is untouched by the node-id variant.
+        assert_eq!(state.selected_node_id, other_id);
+        assert!(state.snapshot().can_undo);
+
+        state
+            .mutate_node_component_array(
+                &target_id,
+                "TypedSample",
+                "samples",
+                ComponentArrayOp::Remove(0),
+            )
+            .unwrap();
+        assert_eq!(array_len(&state), 3);
+
+        state
+            .mutate_node_component_array(
+                &target_id,
+                "TypedSample",
+                "samples",
+                ComponentArrayOp::Move { from: 0, to: 2 },
+            )
+            .unwrap();
+        assert_eq!(array_len(&state), 3);
+
+        // Undo unwinds the move, then the remove, then the insert.
+        state.undo();
+        assert_eq!(array_len(&state), 3);
+        state.undo();
+        assert_eq!(array_len(&state), 4);
+        state.undo();
+        assert_eq!(array_len(&state), 3);
+    }
+
+    #[test]
+    fn mutate_selected_node_component_array_delegates_to_the_node_variant() {
+        let node_id = Uuid::from_u128(0x1).to_string();
+        let mut state = typed_array_state(&node_id);
+
+        state
+            .mutate_selected_node_component_array(
+                "TypedSample",
+                "samples",
+                ComponentArrayOp::Insert,
+            )
+            .unwrap();
+        let header = state
+            .snapshot()
+            .inspector_fields
+            .into_iter()
+            .find(|field| field.field_key == "samples")
+            .unwrap();
+        assert_eq!(header.value, "4", "selected delegation appended an element");
+    }
+
+    #[test]
+    fn element_edit_is_reflected_in_the_expanded_rows() {
+        let node_id = Uuid::from_u128(0x1).to_string();
+        let mut state = typed_array_state(&node_id);
+
+        // Edit element 1 through the nested write path on a non-selected-bound
+        // call; the next snapshot's `samples[1]` row carries the new value.
+        state
+            .set_node_component_field(&node_id, "TypedSample", "samples[1]", "9.0")
+            .unwrap();
+        let element = state
+            .snapshot()
+            .inspector_fields
+            .into_iter()
+            .find(|field| field.field_key == "samples[1]")
+            .unwrap();
+        assert_eq!(element.value, "9");
+        assert_eq!(element.array_index, 1);
     }
 
     #[test]
