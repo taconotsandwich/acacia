@@ -191,6 +191,47 @@ impl AssetFilesystemOperation {
     }
 }
 
+/// An undoable in-place rewrite of a single `ProjectSettings/<key>.acaciadata`
+/// file. Parallel to [`AssetFileRewrite`] but with no registry or reimport:
+/// settings files are plain TOML the runtime loads per provider, so undo/redo
+/// only restore the file bytes (or delete a file the edit created). The `label`
+/// matches the engine command-history entry [`EditorState::record_settings_edit`]
+/// stamped, so the service journal fires this in lockstep with `state.undo()`.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SettingsFileRewrite {
+    pub label: String,
+    /// Absolute path to the rewritten `.acaciadata` file.
+    file: PathBuf,
+    /// Whether the edit *created* `file` (it did not exist before). On undo a
+    /// created file is deleted rather than restored to empty bytes, mirroring the
+    /// sidecar `created` semantics.
+    created: bool,
+    before_bytes: Vec<u8>,
+    after_bytes: Vec<u8>,
+}
+
+impl SettingsFileRewrite {
+    pub fn has_effect(&self) -> bool {
+        self.before_bytes != self.after_bytes
+    }
+
+    pub fn undo(&self) -> Result<(), EditorProjectError> {
+        if self.created {
+            if self.file.exists() {
+                std::fs::remove_file(&self.file)?;
+            }
+        } else {
+            write_project_file_atomically(&self.file, &self.before_bytes)?;
+        }
+        Ok(())
+    }
+
+    pub fn redo(&self) -> Result<(), EditorProjectError> {
+        write_project_file_atomically(&self.file, &self.after_bytes)?;
+        Ok(())
+    }
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 struct AssetFileMove {
     from: PathBuf,
@@ -279,6 +320,18 @@ pub enum EditorProjectError {
 
     #[error("invalid value for import field '{field}': {message}")]
     InvalidImportFieldValue { field: String, message: String },
+
+    #[error("setting field key '{0}' is not '<category>/<field>'")]
+    InvalidSettingFieldKey(String),
+
+    #[error("unknown settings category '{0}'")]
+    UnknownSettingsCategory(String),
+
+    #[error("unknown settings field '{field}' for category '{category}'")]
+    UnknownSettingsField { category: String, field: String },
+
+    #[error("invalid value for settings field '{field}': {message}")]
+    InvalidSettingsFieldValue { field: String, message: String },
 
     #[error("script file already exists: {0}")]
     ScriptExists(String),
@@ -727,6 +780,174 @@ pub fn set_project_asset_labels(
     );
     state.report_info(format!("Updated labels for asset {asset_id}"), "assets");
     Ok(())
+}
+
+/// Edit one project-settings field and journal the file rewrite for undo/redo.
+///
+/// `field_key` is the qualified inspector key the settings rows report:
+/// `<category>/<field>` (e.g. `player/default_width`), optionally suffixed `[i]`
+/// for an indexed CSV slot (e.g. `layers/layer_names[3]`). The category resolves
+/// the `ProjectSettings/<category>.acaciadata` file and the schema; the schema's
+/// [`SettingsFieldDef`](acacia_app::SettingsFieldDef) drives validation and
+/// numeric clamping. The TOML is rewritten in place via `toml_edit` so unrelated
+/// keys, comments, and ordering survive, written atomically, and the file (and
+/// `ProjectSettings/` dir) is created if absent. The edit records a command in
+/// the engine history (label-matched to the returned [`SettingsFileRewrite`]) so
+/// `EditorService::undo` reaches the file journal in order.
+pub fn set_project_setting_journaled(
+    state: &mut EditorState,
+    field_key: &str,
+    value: &str,
+) -> Result<SettingsFileRewrite, EditorProjectError> {
+    use crate::settings_fields::{
+        indexed_csv_len, normalize_scalar_value, parse_indexed_field_key, parse_qualified_field_key,
+    };
+
+    let project_dir = open_project_dir_from_state(state)?;
+
+    let (category_key, field_part) = parse_qualified_field_key(field_key)
+        .ok_or_else(|| EditorProjectError::InvalidSettingFieldKey(field_key.to_string()))?;
+
+    // Resolve the category schema from the injected list. Cloning the field def
+    // releases the immutable borrow on `state` so the recorder can borrow it
+    // mutably below.
+    let category = state
+        .settings_categories()
+        .iter()
+        .find(|category| category.key == category_key)
+        .ok_or_else(|| EditorProjectError::UnknownSettingsCategory(category_key.to_string()))?;
+
+    // The base field key (without any `[i]` index) keys the schema lookup.
+    let (base_field_key, slot_index) = match parse_indexed_field_key(field_part) {
+        Some((base, index)) => (base.to_string(), Some(index)),
+        None => (field_part.to_string(), None),
+    };
+
+    let field_def = category
+        .schema
+        .sections
+        .iter()
+        .flat_map(|section| &section.fields)
+        .find(|field| field.key == base_field_key)
+        .cloned()
+        .ok_or_else(|| EditorProjectError::UnknownSettingsField {
+            category: category_key.to_string(),
+            field: base_field_key.clone(),
+        })?;
+
+    let category_key = category_key.to_string();
+    let indexed_len = slot_index.and_then(|_| indexed_csv_len(&category_key, &base_field_key));
+
+    let settings_path = project_dir
+        .join("ProjectSettings")
+        .join(format!("{category_key}.acaciadata"));
+    let (before_bytes, created) = match std::fs::read(&settings_path) {
+        Ok(bytes) => (bytes, false),
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => (Vec::new(), true),
+        Err(err) => return Err(EditorProjectError::Io(err)),
+    };
+    let before_text = String::from_utf8(before_bytes.clone()).map_err(|_| {
+        EditorProjectError::InvalidSettingsFieldValue {
+            field: base_field_key.clone(),
+            message: "existing settings file is not valid UTF-8".to_string(),
+        }
+    })?;
+    let mut document = before_text
+        .parse::<toml_edit::DocumentMut>()
+        .map_err(|err| EditorProjectError::InvalidSettingsFieldValue {
+            field: base_field_key.clone(),
+            message: format!("existing settings file is not valid TOML: {err}"),
+        })?;
+
+    match (slot_index, indexed_len) {
+        (Some(index), Some(len)) => {
+            // Indexed CSV slot: read the current comma-separated value, splice the
+            // new token into slot `index`, and rejoin into exactly `len` tokens so
+            // the fixed-size array stays the right shape. Slot tokens are stored
+            // verbatim (trimmed); they are not numeric/range-validated.
+            if index >= len {
+                return Err(EditorProjectError::InvalidSettingsFieldValue {
+                    field: field_part.to_string(),
+                    message: format!("index {index} out of range (max {})", len - 1),
+                });
+            }
+            let current = document
+                .get(&base_field_key)
+                .and_then(toml_edit::Item::as_str)
+                .unwrap_or_default();
+            let mut slots: Vec<String> = if current.is_empty() {
+                Vec::new()
+            } else {
+                current
+                    .split(',')
+                    .map(|part| part.trim().to_string())
+                    .collect()
+            };
+            slots.resize_with(len, String::new);
+            slots.truncate(len);
+            slots[index] = value.trim().to_string();
+            document[&base_field_key] = toml_edit::value(slots.join(","));
+        }
+        _ => {
+            let normalized = normalize_scalar_value(&field_def, value).map_err(|message| {
+                EditorProjectError::InvalidSettingsFieldValue {
+                    field: base_field_key.clone(),
+                    message,
+                }
+            })?;
+            document[&base_field_key] = normalized_value_to_item(&normalized);
+        }
+    }
+
+    let after_bytes = document.to_string().into_bytes();
+    let label = format!("Edit setting {category_key}/{field_part}");
+
+    if after_bytes == before_bytes {
+        // No-op: the file already holds this value (and was not freshly created,
+        // since a created file starts empty and differs from any written bytes).
+        return Ok(SettingsFileRewrite {
+            label,
+            file: settings_path,
+            created: false,
+            before_bytes: after_bytes.clone(),
+            after_bytes,
+        });
+    }
+
+    write_project_file_atomically(&settings_path, &after_bytes)?;
+    state.record_settings_edit(label.clone());
+    state.report_info(
+        format!("Edited setting {category_key}/{field_part}."),
+        "settings",
+    );
+
+    Ok(SettingsFileRewrite {
+        label,
+        file: settings_path,
+        created,
+        before_bytes,
+        after_bytes,
+    })
+}
+
+/// Convert a validated [`NormalizedValue`](crate::settings_fields::NormalizedValue)
+/// into a `toml_edit` item for an in-place settings write. Float arrays (vec2/vec3)
+/// become TOML float arrays.
+fn normalized_value_to_item(value: &crate::settings_fields::NormalizedValue) -> toml_edit::Item {
+    use crate::settings_fields::NormalizedValue;
+    match value {
+        NormalizedValue::Bool(flag) => toml_edit::value(*flag),
+        NormalizedValue::Int(number) => toml_edit::value(*number),
+        NormalizedValue::Float(number) => toml_edit::value(*number),
+        NormalizedValue::Str(text) => toml_edit::value(text.clone()),
+        NormalizedValue::FloatArray(items) => {
+            let mut array = toml_edit::Array::new();
+            for item in items {
+                array.push(*item);
+            }
+            toml_edit::value(array)
+        }
+    }
 }
 
 /// Edit one editable parameter of an asset, dispatching on the asset kind.
@@ -4345,5 +4566,209 @@ startup_scene = "assets/scenes/outside-link.acacia"
         let parsed: SpriteImportSettings =
             toml::from_str(&std::fs::read_to_string(&sidecar).unwrap()).unwrap();
         assert_eq!(parsed.texture.filter, None);
+    }
+
+    // -- Project-settings write path --------------------------------------
+
+    use crate::settings_fields::SettingsCategory;
+    use acacia_app::{
+        SettingsFieldDef, SettingsFieldType, SettingsRange, SettingsSchema, SettingsSection,
+    };
+
+    fn field(
+        key: &str,
+        field_type: SettingsFieldType,
+        range: Option<SettingsRange>,
+    ) -> SettingsFieldDef {
+        SettingsFieldDef {
+            key: key.to_string(),
+            label: key.to_string(),
+            field_type,
+            tooltip: None,
+            range,
+            variants: None,
+        }
+    }
+
+    /// A project state with `player` (int with a range, bool) and `layers`
+    /// (CSV string) settings categories, rooted at a fresh temp dir. No
+    /// `ProjectSettings/` files exist yet.
+    fn state_with_settings() -> (tempfile::TempDir, EditorState) {
+        let temp = tempfile::tempdir().unwrap();
+        let mut state = EditorState::default();
+        state.set_project("Sample", temp.path().to_string_lossy().to_string(), "ready");
+        let player = SettingsCategory::new(
+            "player",
+            "Player",
+            SettingsSchema {
+                sections: vec![SettingsSection {
+                    title: "Window".to_string(),
+                    fields: vec![
+                        field(
+                            "default_width",
+                            SettingsFieldType::Int,
+                            Some(SettingsRange {
+                                min: 320.0,
+                                max: 7680.0,
+                            }),
+                        ),
+                        field("vsync", SettingsFieldType::Bool, None),
+                    ],
+                }],
+            },
+        );
+        let layers = SettingsCategory::new(
+            "layers",
+            "Layers",
+            SettingsSchema {
+                sections: vec![SettingsSection {
+                    title: "Layers".to_string(),
+                    fields: vec![field("layer_names", SettingsFieldType::String, None)],
+                }],
+            },
+        );
+        state.set_settings_categories(vec![player, layers]);
+        (temp, state)
+    }
+
+    fn settings_path(dir: &Path, key: &str) -> PathBuf {
+        dir.join("ProjectSettings")
+            .join(format!("{key}.acaciadata"))
+    }
+
+    #[test]
+    fn set_project_setting_creates_file_and_writes_value() {
+        let (temp, mut state) = state_with_settings();
+        let path = settings_path(temp.path(), "player");
+        assert!(!path.exists());
+
+        let op = set_project_setting_journaled(&mut state, "player/default_width", "2560").unwrap();
+        assert!(op.has_effect());
+
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(text.contains("default_width = 2560"));
+        // The history recorded the matching label.
+        assert_eq!(
+            state.next_undo_label(),
+            Some("Edit setting player/default_width")
+        );
+    }
+
+    #[test]
+    fn set_project_setting_preserves_unrelated_keys() {
+        let (temp, mut state) = state_with_settings();
+        let path = settings_path(temp.path(), "player");
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, "default_width = 1280\nvsync = true\n").unwrap();
+
+        set_project_setting_journaled(&mut state, "player/default_width", "1920").unwrap();
+
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(text.contains("default_width = 1920"));
+        // The untouched key survives.
+        assert!(text.contains("vsync = true"));
+    }
+
+    #[test]
+    fn set_project_setting_clamps_into_range() {
+        let (temp, mut state) = state_with_settings();
+        let path = settings_path(temp.path(), "player");
+
+        // Above-max clamps down to 7680.
+        set_project_setting_journaled(&mut state, "player/default_width", "99999").unwrap();
+        assert!(std::fs::read_to_string(&path)
+            .unwrap()
+            .contains("default_width = 7680"));
+
+        // Below-min clamps up to 320.
+        set_project_setting_journaled(&mut state, "player/default_width", "10").unwrap();
+        assert!(std::fs::read_to_string(&path)
+            .unwrap()
+            .contains("default_width = 320"));
+    }
+
+    #[test]
+    fn set_project_setting_layer_names_indexed_write() {
+        let (temp, mut state) = state_with_settings();
+        let path = settings_path(temp.path(), "layers");
+
+        // Writing slot 0 then slot 3 produces a 32-token CSV with both set.
+        set_project_setting_journaled(&mut state, "layers/layer_names[0]", "Default").unwrap();
+        set_project_setting_journaled(&mut state, "layers/layer_names[3]", "UI").unwrap();
+
+        let document = std::fs::read_to_string(&path)
+            .unwrap()
+            .parse::<toml::Table>()
+            .unwrap();
+        let csv = document
+            .get("layer_names")
+            .and_then(toml::Value::as_str)
+            .unwrap();
+        let slots: Vec<&str> = csv.split(',').collect();
+        assert_eq!(slots.len(), 32);
+        assert_eq!(slots[0], "Default");
+        assert_eq!(slots[3], "UI");
+        assert_eq!(slots[1], "");
+    }
+
+    #[test]
+    fn set_project_setting_undo_restores_prior_bytes() {
+        let (temp, mut state) = state_with_settings();
+        let path = settings_path(temp.path(), "player");
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, "default_width = 1280\n").unwrap();
+        let before = std::fs::read(&path).unwrap();
+
+        let op = set_project_setting_journaled(&mut state, "player/default_width", "1920").unwrap();
+        let after_edit = std::fs::read(&path).unwrap();
+        assert_ne!(after_edit, before);
+
+        op.undo().unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), before);
+
+        op.redo().unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), after_edit);
+    }
+
+    #[test]
+    fn set_project_setting_undo_deletes_created_file() {
+        let (temp, mut state) = state_with_settings();
+        let path = settings_path(temp.path(), "player");
+        assert!(!path.exists());
+
+        let op = set_project_setting_journaled(&mut state, "player/default_width", "2560").unwrap();
+        assert!(op.created);
+        assert!(path.exists());
+
+        // Undoing the very first edit (which created the file) removes it again.
+        op.undo().unwrap();
+        assert!(!path.exists());
+    }
+
+    #[test]
+    fn set_project_setting_rejects_unknown_category_and_field() {
+        let (_temp, mut state) = state_with_settings();
+
+        assert!(matches!(
+            set_project_setting_journaled(&mut state, "ghost/foo", "1"),
+            Err(EditorProjectError::UnknownSettingsCategory(_))
+        ));
+        assert!(matches!(
+            set_project_setting_journaled(&mut state, "player/missing", "1"),
+            Err(EditorProjectError::UnknownSettingsField { .. })
+        ));
+        assert!(matches!(
+            set_project_setting_journaled(&mut state, "noslash", "1"),
+            Err(EditorProjectError::InvalidSettingFieldKey(_))
+        ));
+    }
+
+    #[test]
+    fn set_project_setting_rejects_invalid_numeric_value() {
+        let (_temp, mut state) = state_with_settings();
+        assert!(matches!(
+            set_project_setting_journaled(&mut state, "player/default_width", "not-a-number"),
+            Err(EditorProjectError::InvalidSettingsFieldValue { .. })
+        ));
     }
 }

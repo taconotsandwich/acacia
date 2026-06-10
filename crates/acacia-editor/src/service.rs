@@ -223,12 +223,72 @@ impl AssetOperationJournal {
     }
 }
 
+/// Undo/redo journal for project-settings file edits. Parallel to
+/// [`AssetOperationJournal] but for `ProjectSettings/<key>.acaciadata` files,
+/// which are *not* registry assets and need no reimport: each operation just
+/// restores the prior bytes (or deletes a file the edit created). Like the asset
+/// journal, an undo/redo only fires when the engine command journal's next label
+/// matches the operation that recorded it, so the two journals stay in lockstep.
+#[derive(Debug, Default)]
+struct SettingsOperationJournal {
+    undo_stack: Vec<project::SettingsFileRewrite>,
+    redo_stack: Vec<project::SettingsFileRewrite>,
+}
+
+impl SettingsOperationJournal {
+    fn push(&mut self, operation: project::SettingsFileRewrite) {
+        self.undo_stack.push(operation);
+        self.redo_stack.clear();
+    }
+
+    fn undo_if_matches(&mut self, label: Option<&str>) -> Result<bool, EditorProjectError> {
+        let Some(label) = label else {
+            return Ok(false);
+        };
+        let Some(operation) = self.undo_stack.last() else {
+            return Ok(false);
+        };
+        if operation.label != label {
+            return Ok(false);
+        }
+        let operation = operation.clone();
+        operation.undo()?;
+        let operation = self
+            .undo_stack
+            .pop()
+            .expect("last operation checked above should exist");
+        self.redo_stack.push(operation);
+        Ok(true)
+    }
+
+    fn redo_if_matches(&mut self, label: Option<&str>) -> Result<bool, EditorProjectError> {
+        let Some(label) = label else {
+            return Ok(false);
+        };
+        let Some(operation) = self.redo_stack.last() else {
+            return Ok(false);
+        };
+        if operation.label != label {
+            return Ok(false);
+        }
+        let operation = operation.clone();
+        operation.redo()?;
+        let operation = self
+            .redo_stack
+            .pop()
+            .expect("last operation checked above should exist");
+        self.undo_stack.push(operation);
+        Ok(true)
+    }
+}
+
 #[derive(Debug)]
 pub struct EditorService {
     state: EditorState,
     jobs: Vec<EditorJobSnapshot>,
     job_operations: Vec<(EditorJobId, EditorJobOperation)>,
     asset_journal: AssetOperationJournal,
+    settings_journal: SettingsOperationJournal,
     next_job_id: u64,
 }
 
@@ -239,6 +299,7 @@ impl Default for EditorService {
             jobs: Vec::new(),
             job_operations: Vec::new(),
             asset_journal: AssetOperationJournal::default(),
+            settings_journal: SettingsOperationJournal::default(),
             next_job_id: 1,
         }
     }
@@ -254,6 +315,36 @@ impl EditorService {
             state,
             ..Self::default()
         }
+    }
+
+    /// Install the project-settings schemas the inspector renders when the
+    /// project-settings target is active, one per registered settings provider.
+    /// editor-core stays decoupled from the provider crates: the *shell* builds
+    /// this list from the engine's `SettingsRegistry` (each
+    /// [`SettingsCategory`](crate::settings_fields::SettingsCategory) carries the
+    /// file stem `key`, the display `label`, and the provider's
+    /// [`SettingsSchema`](acacia_app::SettingsSchema)) and supplies it here at
+    /// construction. The list is empty by default, so an editor-core test or a
+    /// shell that registers no providers simply renders no settings sections.
+    ///
+    /// Builder form for the common construct-then-configure path; see
+    /// [`Self::set_settings_categories`] for the in-place setter.
+    pub fn with_settings_categories(
+        mut self,
+        categories: Vec<crate::settings_fields::SettingsCategory>,
+    ) -> Self {
+        self.state.set_settings_categories(categories);
+        self
+    }
+
+    /// Replace the injected project-settings schemas in place. See
+    /// [`Self::with_settings_categories`] for the builder form and the shape of
+    /// the list.
+    pub fn set_settings_categories(
+        &mut self,
+        categories: Vec<crate::settings_fields::SettingsCategory>,
+    ) {
+        self.state.set_settings_categories(categories);
     }
 
     pub fn open_project(
@@ -643,6 +734,23 @@ impl EditorService {
         )
     }
 
+    /// Switch the Inspector to the project-settings target so it renders the
+    /// schema-driven settings sections instead of a node or asset. The shell
+    /// invokes this from a "Project Settings" entry; selecting a node or asset
+    /// afterwards restores the normal inspector.
+    pub fn select_project_settings(&mut self) -> EditorCommandResult {
+        self.state.select_project_settings();
+        EditorCommandResult::succeeded(
+            "Project settings selected.",
+            "editor",
+            vec![
+                EditorRefreshHint::Inspector,
+                EditorRefreshHint::Console,
+                EditorRefreshHint::History,
+            ],
+        )
+    }
+
     pub fn set_asset_browser_folder(&mut self, folder: &str) -> EditorCommandResult {
         self.state.set_asset_browser_folder(folder);
         EditorCommandResult::succeeded(
@@ -932,6 +1040,39 @@ impl EditorService {
                 }
             }
             Err(err) => self.report_project_error("Asset field edit failed", "assets", err),
+        }
+    }
+
+    /// Edit one project-settings field, identified by the qualified `field_key`
+    /// (`<category>/<field>`, optionally suffixed `[i]` for an indexed CSV slot)
+    /// the inspector row reports. The value is validated and clamped against the
+    /// category's schema, the `ProjectSettings/<category>.acaciadata` TOML is
+    /// rewritten in place (preserving unrelated keys), and the edit is journaled
+    /// so undo restores the prior bytes (or deletes a file the edit created).
+    pub fn set_project_setting(&mut self, field_key: &str, value: &str) -> EditorCommandResult {
+        match project::set_project_setting_journaled(&mut self.state, field_key, value) {
+            Ok(operation) => {
+                let refresh_hints = vec![
+                    EditorRefreshHint::Inspector,
+                    EditorRefreshHint::Console,
+                    EditorRefreshHint::History,
+                ];
+                if operation.has_effect() {
+                    self.settings_journal.push(operation);
+                    EditorCommandResult::succeeded(
+                        format!("Edited setting {field_key}."),
+                        "settings",
+                        refresh_hints,
+                    )
+                } else {
+                    EditorCommandResult::no_op(
+                        format!("Setting {field_key} already has that value."),
+                        "settings",
+                        refresh_hints,
+                    )
+                }
+            }
+            Err(err) => self.report_project_error("Setting edit failed", "settings", err),
         }
     }
 
@@ -2230,8 +2371,12 @@ impl EditorService {
     }
 
     pub fn undo(&mut self) -> EditorCommandResult {
-        let asset_label = self.state.next_undo_label().map(str::to_string);
-        match self.asset_journal.undo_if_matches(asset_label.as_deref()) {
+        let next_label = self.state.next_undo_label().map(str::to_string);
+        match self.asset_journal.undo_if_matches(next_label.as_deref()) {
+            Ok(_) => {}
+            Err(err) => return self.report_project_error("Undo failed", "history", err),
+        }
+        match self.settings_journal.undo_if_matches(next_label.as_deref()) {
             Ok(_) => {
                 self.state.undo();
             }
@@ -2250,8 +2395,12 @@ impl EditorService {
     }
 
     pub fn redo(&mut self) -> EditorCommandResult {
-        let asset_label = self.state.next_redo_label().map(str::to_string);
-        match self.asset_journal.redo_if_matches(asset_label.as_deref()) {
+        let next_label = self.state.next_redo_label().map(str::to_string);
+        match self.asset_journal.redo_if_matches(next_label.as_deref()) {
+            Ok(_) => {}
+            Err(err) => return self.report_project_error("Redo failed", "history", err),
+        }
+        match self.settings_journal.redo_if_matches(next_label.as_deref()) {
             Ok(_) => {
                 self.state.redo();
             }
@@ -2315,6 +2464,10 @@ fn project_error_kind(err: &EditorProjectError) -> EditorCommandErrorKind {
         | EditorProjectError::InvalidMaterialFieldValue { .. }
         | EditorProjectError::UnknownImportField { .. }
         | EditorProjectError::InvalidImportFieldValue { .. }
+        | EditorProjectError::InvalidSettingFieldKey(_)
+        | EditorProjectError::UnknownSettingsCategory(_)
+        | EditorProjectError::UnknownSettingsField { .. }
+        | EditorProjectError::InvalidSettingsFieldValue { .. }
         | EditorProjectError::InvalidAssetName(_) => EditorCommandErrorKind::Validation,
         EditorProjectError::EnginePathsUnavailable
         | EditorProjectError::DotnetBuildFailed(_)
@@ -3037,5 +3190,83 @@ mod tests {
         assert_eq!(result.status, EditorCommandStatus::Failed);
         assert_eq!(result.error_kind, Some(EditorCommandErrorKind::Validation));
         assert!(result.refresh_hints.contains(&EditorRefreshHint::Console));
+    }
+
+    // -- Project-settings service surface ---------------------------------
+
+    fn player_settings_categories() -> Vec<crate::settings_fields::SettingsCategory> {
+        use acacia_app::{SettingsFieldDef, SettingsFieldType, SettingsSchema, SettingsSection};
+        vec![crate::settings_fields::SettingsCategory::new(
+            "player",
+            "Player",
+            SettingsSchema {
+                sections: vec![SettingsSection {
+                    title: "Window".to_string(),
+                    fields: vec![SettingsFieldDef {
+                        key: "default_width".to_string(),
+                        label: "Default Width".to_string(),
+                        field_type: SettingsFieldType::Int,
+                        tooltip: None,
+                        range: None,
+                        variants: None,
+                    }],
+                }],
+            },
+        )]
+    }
+
+    #[test]
+    fn with_settings_categories_injects_inspector_sections() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let (service, _) = EditorService::create_project(&project_dir).unwrap();
+        let mut service = service.with_settings_categories(player_settings_categories());
+
+        service.select_project_settings();
+        let snapshot = service.snapshot();
+        assert_eq!(snapshot.inspector_target_type, "project-settings");
+        assert_eq!(snapshot.inspector_sections.len(), 1);
+        assert_eq!(snapshot.inspector_sections[0].title, "Player");
+    }
+
+    #[test]
+    fn service_set_project_setting_writes_and_undo_restores() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let (mut service, _) = EditorService::create_project(&project_dir).unwrap();
+        service.set_settings_categories(player_settings_categories());
+        // A fresh project already scaffolds ProjectSettings/player.acaciadata, so
+        // this edit rewrites an existing file; undo restores its prior bytes.
+        let path = project_dir
+            .join("ProjectSettings")
+            .join("player.acaciadata");
+        let before = std::fs::read(&path).unwrap();
+
+        let result = service.set_project_setting("player/default_width", "2560");
+        assert_eq!(result.status, EditorCommandStatus::Succeeded);
+        let after_edit = std::fs::read(&path).unwrap();
+        assert!(String::from_utf8_lossy(&after_edit).contains("default_width = 2560"));
+        assert_ne!(after_edit, before);
+
+        let undone = service.undo();
+        assert_eq!(undone.status, EditorCommandStatus::Succeeded);
+        assert_eq!(std::fs::read(&path).unwrap(), before);
+
+        // Redo re-applies the edit.
+        let redone = service.redo();
+        assert_eq!(redone.status, EditorCommandStatus::Succeeded);
+        assert_eq!(std::fs::read(&path).unwrap(), after_edit);
+    }
+
+    #[test]
+    fn service_set_project_setting_noop_when_value_unchanged() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let (mut service, _) = EditorService::create_project(&project_dir).unwrap();
+        service.set_settings_categories(player_settings_categories());
+
+        service.set_project_setting("player/default_width", "1600");
+        let again = service.set_project_setting("player/default_width", "1600");
+        assert_eq!(again.status, EditorCommandStatus::NoOp);
     }
 }

@@ -9,7 +9,7 @@ use serde::Serialize;
 // ---------------------------------------------------------------------------
 
 /// Field type used by the settings UI to select the appropriate widget.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 pub enum SettingsFieldType {
     Float,
     Int,
@@ -21,14 +21,14 @@ pub enum SettingsFieldType {
 }
 
 /// Numeric range constraint for a settings field.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct SettingsRange {
     pub min: f64,
     pub max: f64,
 }
 
 /// Description of a single settings field for the editor UI.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct SettingsFieldDef {
     pub key: String,
     pub label: String,
@@ -43,14 +43,14 @@ pub struct SettingsFieldDef {
 }
 
 /// A group of related settings fields.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct SettingsSection {
     pub title: String,
     pub fields: Vec<SettingsFieldDef>,
 }
 
 /// Full schema for a settings category.
-#[derive(Debug, Clone, Default, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
 pub struct SettingsSchema {
     pub sections: Vec<SettingsSection>,
 }

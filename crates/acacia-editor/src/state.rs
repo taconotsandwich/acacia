@@ -692,6 +692,16 @@ pub struct EditorState {
     selected_node_ids: Vec<String>,
     selected_asset_id: String,
     inspector_locked_target: Option<SelectionState>,
+    /// When set, the Inspector targets the project's settings (schema-driven rows
+    /// from [`Self::settings_categories`]) instead of a node or asset. This is a
+    /// separate target *mode*: it survives a refresh (it is plain editor state,
+    /// not rebuilt from the scene/asset set) and is cleared the moment a concrete
+    /// node or asset selection is applied, restoring the normal inspector.
+    project_settings_target: bool,
+    /// Settings schemas injected by the shell at construction, one per registered
+    /// settings provider. editor-core renders one inspector section per category
+    /// when the project-settings target is active. Empty by default.
+    settings_categories: Vec<crate::settings_fields::SettingsCategory>,
     inspector_debug: bool,
     asset_browser_folder: String,
     active_tool: EditorTool,
@@ -726,6 +736,8 @@ impl Default for EditorState {
             selected_node_ids: Vec::new(),
             selected_asset_id: String::new(),
             inspector_locked_target: None,
+            project_settings_target: false,
+            settings_categories: Vec::new(),
             inspector_debug: false,
             asset_browser_folder: String::new(),
             active_tool: EditorTool::Select,
@@ -1015,6 +1027,17 @@ impl EditorState {
         });
     }
 
+    /// Record a project-settings file edit in the command history so undo/redo
+    /// reach the service's settings journal in order. The file bytes were already
+    /// written by the caller; this only stamps `label` into the history (the
+    /// command has no in-memory state to apply, so `execute_command`'s redo is a
+    /// no-op).
+    pub fn record_settings_edit(&mut self, label: impl Into<String>) {
+        self.execute_command(EditorCommand::Settings {
+            label: label.into(),
+        });
+    }
+
     pub fn mark_assets_saved(&mut self) {
         self.saved_assets = self.assets.clone();
     }
@@ -1079,7 +1102,7 @@ impl EditorState {
 
         let before = self.current_selection();
         let after = SelectionState::node(node.id.clone());
-        if before == after {
+        if before == after && !self.project_settings_target {
             return;
         }
 
@@ -1154,7 +1177,7 @@ impl EditorState {
 
         let before = self.current_selection();
         let after = SelectionState::asset(asset.id.clone());
-        if before == after {
+        if before == after && !self.project_settings_target {
             return;
         }
 
@@ -1165,6 +1188,41 @@ impl EditorState {
             after,
             after_status: format!("Selected asset: {}", asset.name),
         });
+    }
+
+    /// Install the settings schemas the inspector renders when the
+    /// project-settings target is active. Called once by the shell at
+    /// construction; each category becomes one inspector section.
+    pub fn set_settings_categories(
+        &mut self,
+        categories: Vec<crate::settings_fields::SettingsCategory>,
+    ) {
+        self.settings_categories = categories;
+    }
+
+    /// The injected settings categories (one per registered settings provider).
+    pub fn settings_categories(&self) -> &[crate::settings_fields::SettingsCategory] {
+        &self.settings_categories
+    }
+
+    /// Switch the Inspector to the project-settings target. This is a view-mode
+    /// toggle (not undoable, like inspector lock): it clears any node/asset
+    /// selection so the inspector shows the schema-driven settings sections, and
+    /// survives a refresh until a concrete node/asset is selected.
+    pub fn select_project_settings(&mut self) {
+        self.project_settings_target = true;
+        self.selected_node_id.clear();
+        self.selected_node_ids.clear();
+        self.selected_asset_id.clear();
+        self.inspector_locked_target = None;
+        self.viewport_status = "Selected project settings.".to_string();
+        self.console_entries
+            .push(ConsoleEntry::info("Selected project settings.", "editor"));
+    }
+
+    /// Whether the Inspector is currently targeting the project settings.
+    pub fn project_settings_target(&self) -> bool {
+        self.project_settings_target
     }
 
     pub fn clear_selection(&mut self) {
@@ -2866,12 +2924,16 @@ impl EditorState {
             scripts: self.scripts_dirty,
         };
         let inspector_target = self.inspector_target();
-        let inspector_target_id = if !inspector_target.node_id.is_empty() {
+        let inspector_target_id = if self.project_settings_target {
+            String::new()
+        } else if !inspector_target.node_id.is_empty() {
             inspector_target.node_id.clone()
         } else {
             inspector_target.asset_id.clone()
         };
-        let inspector_target_type = if !inspector_target.node_id.is_empty() {
+        let inspector_target_type = if self.project_settings_target {
+            "project-settings"
+        } else if !inspector_target.node_id.is_empty() {
             "node"
         } else if !inspector_target.asset_id.is_empty() {
             "asset"
@@ -2968,7 +3030,88 @@ impl EditorState {
         fields
     }
 
+    /// Build the inspector rows for the project-settings target: one section per
+    /// injected settings category (group label = the category's display name),
+    /// one editable row per schema field. Values come from the project's
+    /// `ProjectSettings/<key>.acaciadata` file, falling back to an empty value
+    /// when the file or key is absent (the schema carries no defaults). Fixed-size
+    /// CSV array fields (e.g. the 32 layer-name slots) expand into one indexed
+    /// row per slot.
+    fn settings_inspector_fields(&self) -> Vec<InspectorField> {
+        use crate::settings_fields::{
+            editor_kind_for_settings_field, indexed_csv_len, indexed_field_key, indexed_label,
+            qualified_field_key,
+        };
+
+        let project_dir = Path::new(&self.project_path);
+        let mut fields = Vec::new();
+
+        for category in &self.settings_categories {
+            let table = read_settings_table(project_dir, &category.key);
+            for section in &category.schema.sections {
+                for field in &section.fields {
+                    let (editor_kind, enum_variants, _editable) =
+                        editor_kind_for_settings_field(&field.field_type, &field.variants);
+
+                    if let Some(len) = indexed_csv_len(&category.key, &field.key) {
+                        let slots = settings_csv_slots(table.as_ref(), &field.key, len);
+                        for (index, slot_value) in slots.into_iter().enumerate() {
+                            fields.push(InspectorField {
+                                group: category.label.clone(),
+                                name: indexed_label(&field.label, index),
+                                value: slot_value,
+                                editable: true,
+                                field_key: qualified_field_key(
+                                    &category.key,
+                                    &indexed_field_key(&field.key, index),
+                                ),
+                                // The category lives in `field_key`; `component`
+                                // stays empty so the row groups as a plain
+                                // (non-removable) settings section, not a
+                                // removable component.
+                                component: String::new(),
+                                editor_kind: editor_kind.to_string(),
+                                enum_variants: enum_variants.clone(),
+                                is_script: false,
+                                is_overridden: false,
+                                revert_value: None,
+                                array_index: index as i32,
+                            });
+                        }
+                        continue;
+                    }
+
+                    let value = table
+                        .as_ref()
+                        .and_then(|table| table.get(&field.key))
+                        .map(format_settings_value)
+                        .unwrap_or_default();
+                    fields.push(InspectorField {
+                        group: category.label.clone(),
+                        name: field.label.clone(),
+                        value,
+                        editable: true,
+                        field_key: qualified_field_key(&category.key, &field.key),
+                        component: String::new(),
+                        editor_kind: editor_kind.to_string(),
+                        enum_variants,
+                        is_script: false,
+                        is_overridden: false,
+                        revert_value: None,
+                        array_index: -1,
+                    });
+                }
+            }
+        }
+
+        fields
+    }
+
     fn inspector_fields_for_target(&self, target: &SelectionState) -> Vec<InspectorField> {
+        if self.project_settings_target {
+            return self.settings_inspector_fields();
+        }
+
         if let Some(node) = self
             .expanded_nodes
             .iter()
@@ -2992,6 +3135,13 @@ impl EditorState {
     }
 
     fn inspector_sections_for_target(&self, target: &SelectionState) -> Vec<InspectorSection> {
+        if self.project_settings_target {
+            return group_fields_into_sections(
+                self.settings_inspector_fields(),
+                &self.collapsed_sections,
+            );
+        }
+
         if let Some(node) = self
             .expanded_nodes
             .iter()
@@ -3331,6 +3481,12 @@ impl EditorState {
             return;
         }
 
+        // Applying any concrete node/asset selection restores the normal
+        // inspector, leaving the project-settings target mode.
+        if !selection.node_id.is_empty() || !selection.asset_id.is_empty() {
+            self.project_settings_target = false;
+        }
+
         self.selected_node_id = selection.node_id.clone();
         self.selected_asset_id = selection.asset_id.clone();
         // Any selection change collapses the multi-selection set to the new
@@ -3602,6 +3758,12 @@ enum EditorCommand {
         before: AssetState,
         after: AssetState,
     },
+    /// A project-settings file edit. The undo/redo of the *file bytes* lives in
+    /// the service's settings journal (keyed off this command's `label`); the
+    /// command itself carries no in-memory state because the settings inspector
+    /// re-reads the file on every refresh. It exists only to record the label in
+    /// the engine command history so undo/redo reach the file journal in order.
+    Settings { label: String },
 }
 
 impl EditorCommand {
@@ -3610,7 +3772,8 @@ impl EditorCommand {
             Self::Selection { label, .. }
             | Self::Tool { label, .. }
             | Self::Scene { label, .. }
-            | Self::Assets { label, .. } => label,
+            | Self::Assets { label, .. }
+            | Self::Settings { label, .. } => label,
         }
     }
 
@@ -3630,6 +3793,9 @@ impl EditorCommand {
             Self::Assets { before, .. } => {
                 state.apply_asset_state(before);
             }
+            // The file restore is the settings journal's job; the inspector
+            // re-reads the file, so there is no in-memory state to roll back.
+            Self::Settings { .. } => {}
         }
     }
 
@@ -3649,7 +3815,58 @@ impl EditorCommand {
             Self::Assets { after, .. } => {
                 state.apply_asset_state(after);
             }
+            Self::Settings { .. } => {}
         }
+    }
+}
+
+/// Read and parse `ProjectSettings/<key>.acaciadata` from `project_dir`, or
+/// `None` if no project is open, the file is absent, or it fails to parse. The
+/// inspector falls back to empty values in that case.
+fn read_settings_table(project_dir: &Path, key: &str) -> Option<toml::Table> {
+    if project_dir.as_os_str().is_empty() {
+        return None;
+    }
+    let path = project_dir
+        .join("ProjectSettings")
+        .join(format!("{key}.acaciadata"));
+    let text = std::fs::read_to_string(path).ok()?;
+    text.parse::<toml::Table>().ok()
+}
+
+/// Split the comma-separated value of `key` (a fixed-size CSV array field) into
+/// exactly `len` slot strings, padding absent slots with the empty string. A
+/// missing key or non-string value yields all-empty slots.
+fn settings_csv_slots(table: Option<&toml::Table>, key: &str, len: usize) -> Vec<String> {
+    let csv = table
+        .and_then(|table| table.get(key))
+        .and_then(toml::Value::as_str)
+        .unwrap_or_default();
+    let mut slots: Vec<String> = if csv.is_empty() {
+        Vec::new()
+    } else {
+        csv.split(',').map(|part| part.trim().to_string()).collect()
+    };
+    slots.resize_with(len, String::new);
+    slots.truncate(len);
+    slots
+}
+
+/// Format a settings TOML value for display in an inspector row. Scalars render
+/// as their bare value; arrays render as comma-separated components (matching the
+/// vec2/vec3 widget input format).
+fn format_settings_value(value: &toml::Value) -> String {
+    match value {
+        toml::Value::String(text) => text.clone(),
+        toml::Value::Integer(number) => number.to_string(),
+        toml::Value::Float(number) => format_f32_lossless(*number as f32),
+        toml::Value::Boolean(flag) => flag.to_string(),
+        toml::Value::Array(items) => items
+            .iter()
+            .map(format_settings_value)
+            .collect::<Vec<_>>()
+            .join(", "),
+        other => other.to_string(),
     }
 }
 
@@ -7926,6 +8143,155 @@ mod tests {
             .find(|field| field.group == "AudioListener" && field.name == "volume")
             .expect("raw component row should be present");
         assert_eq!(raw.value, "1");
+    }
+
+    // -- Project-settings inspector target --------------------------------
+
+    use crate::settings_fields::SettingsCategory;
+    use acacia_app::{SettingsFieldDef, SettingsFieldType, SettingsSchema, SettingsSection};
+
+    fn settings_field(key: &str, label: &str, field_type: SettingsFieldType) -> SettingsFieldDef {
+        SettingsFieldDef {
+            key: key.to_string(),
+            label: label.to_string(),
+            field_type,
+            tooltip: None,
+            range: None,
+            variants: None,
+        }
+    }
+
+    /// A two-section "player"-like category plus a single-field "layers" category
+    /// (CSV) so tests exercise both the plain and indexed-CSV row paths.
+    fn sample_settings_categories() -> Vec<SettingsCategory> {
+        let player = SettingsCategory::new(
+            "player",
+            "Player",
+            SettingsSchema {
+                sections: vec![SettingsSection {
+                    title: "Window".to_string(),
+                    fields: vec![
+                        settings_field("default_width", "Default Width", SettingsFieldType::Int),
+                        settings_field("vsync", "VSync", SettingsFieldType::Bool),
+                    ],
+                }],
+            },
+        );
+        let layers = SettingsCategory::new(
+            "layers",
+            "Layers",
+            SettingsSchema {
+                sections: vec![SettingsSection {
+                    title: "Layers".to_string(),
+                    fields: vec![settings_field(
+                        "layer_names",
+                        "Layer Names",
+                        SettingsFieldType::String,
+                    )],
+                }],
+            },
+        );
+        vec![player, layers]
+    }
+
+    fn state_with_settings(project_dir: &std::path::Path) -> EditorState {
+        let mut state = EditorState::default();
+        state.set_project("Sample", project_dir.to_string_lossy().to_string(), "ready");
+        state.set_settings_categories(sample_settings_categories());
+        state
+    }
+
+    #[test]
+    fn project_settings_target_type_and_sections_from_schema() {
+        let temp = tempfile::tempdir().unwrap();
+        let mut state = state_with_settings(temp.path());
+        state.select_project_settings();
+
+        let snapshot = state.snapshot();
+        assert_eq!(snapshot.inspector_target_type, "project-settings");
+        assert!(snapshot.inspector_target_id.is_empty());
+
+        // One section per category (group = category label), in injection order.
+        let titles: Vec<&str> = snapshot
+            .inspector_sections
+            .iter()
+            .map(|section| section.title.as_str())
+            .collect();
+        assert_eq!(titles, vec!["Player", "Layers"]);
+        // No section is named "Asset" (the shell auto-promote guard).
+        assert!(!titles.iter().any(|title| *title == "Asset"));
+
+        // The layers category expands into 32 indexed slot rows.
+        let layer_rows: Vec<&InspectorField> = snapshot
+            .inspector_fields
+            .iter()
+            .filter(|field| field.group == "Layers")
+            .collect();
+        assert_eq!(layer_rows.len(), 32);
+        assert_eq!(layer_rows[0].field_key, "layers/layer_names[0]");
+        assert_eq!(layer_rows[3].field_key, "layers/layer_names[3]");
+        // Settings rows carry no component, so they group as non-removable
+        // sections, not removable components.
+        assert!(layer_rows.iter().all(|field| field.component.is_empty()));
+    }
+
+    #[test]
+    fn project_settings_value_merges_file_over_default_and_falls_back_when_absent() {
+        let temp = tempfile::tempdir().unwrap();
+        let settings_dir = temp.path().join("ProjectSettings");
+        std::fs::create_dir_all(&settings_dir).unwrap();
+        std::fs::write(
+            settings_dir.join("player.acaciadata"),
+            "default_width = 1280\n",
+        )
+        .unwrap();
+
+        let mut state = state_with_settings(temp.path());
+        state.select_project_settings();
+        let fields = state.snapshot().inspector_fields;
+
+        // File value is surfaced.
+        let width = fields
+            .iter()
+            .find(|field| field.field_key == "player/default_width")
+            .unwrap();
+        assert_eq!(width.value, "1280");
+        // Absent key falls back to empty (the schema carries no default).
+        let vsync = fields
+            .iter()
+            .find(|field| field.field_key == "player/vsync")
+            .unwrap();
+        assert_eq!(vsync.value, "");
+    }
+
+    #[test]
+    fn selecting_node_after_settings_restores_node_inspector() {
+        let temp = tempfile::tempdir().unwrap();
+        let mut state = state_with_settings(temp.path());
+        attach_scene_document(&mut state);
+        let node_id = Uuid::new_v4().to_string();
+        state.set_scene_nodes(vec![SceneNode::new(node_id.clone(), "Player")]);
+
+        state.select_project_settings();
+        assert!(state.project_settings_target());
+
+        state.select_node(&node_id);
+        assert!(!state.project_settings_target());
+        let snapshot = state.snapshot();
+        assert_eq!(snapshot.inspector_target_type, "node");
+        assert_eq!(snapshot.inspector_target_id, node_id);
+    }
+
+    #[test]
+    fn settings_target_survives_inspector_refresh() {
+        let temp = tempfile::tempdir().unwrap();
+        let mut state = state_with_settings(temp.path());
+        state.select_project_settings();
+        // A second snapshot (a refresh) still renders the settings sections.
+        let _ = state.snapshot();
+        let snapshot = state.snapshot();
+        assert_eq!(snapshot.inspector_target_type, "project-settings");
+        assert_eq!(snapshot.inspector_sections.len(), 2);
     }
 }
 

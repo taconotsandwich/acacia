@@ -11,6 +11,7 @@ crate-type = ["rlib", "cdylib"]
 [dependencies]
 acacia-animation = { path = "../acacia-animation" }
 acacia-api-desc = { path = "../acacia-api-desc" }
+acacia-app = { path = "../acacia-app" }
 acacia-asset = { path = "../acacia-asset" }
 acacia-core = { path = "../acacia-core" }
 acacia-import = { path = "../acacia-import" }
