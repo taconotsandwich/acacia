@@ -149,6 +149,9 @@ export component PlayViewPanel inherits Rectangle {
                 MonoCheck {
                     checked: EditorBridge.play-view-stats;
                     text: "Stats";
+                    // Match the strip's 28px segment buttons so the check row
+                    // shares their top/bottom edges instead of riding high.
+                    control-height: Theme.icon-button-size;
                     tooltip: "Show Play View camera stats";
                     toggled(value) => {
                         EditorBridge.play-view-stats = value;

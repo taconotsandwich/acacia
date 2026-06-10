@@ -88,8 +88,10 @@ export component HierarchyPanel inherits Rectangle {
             HorizontalLayout {
                 padding-left: Theme.panel-pad-h;
                 padding-right: Theme.panel-pad-h;
-                padding-top: Theme.panel-pad-v;
-                padding-bottom: Theme.panel-pad-v;
+                // Fixed-height layout children pin to padding-top, so split the
+                // strip's slack evenly to center the field box.
+                padding-top: (Theme.toolbar-height - Theme.field-height) / 2;
+                padding-bottom: (Theme.toolbar-height - Theme.field-height) / 2;
                 spacing: Theme.spacing-norm;
                 // Center the search glyph on the field's content box (the row's
                 // padded interior) rather than the full strip, so the icon and the
