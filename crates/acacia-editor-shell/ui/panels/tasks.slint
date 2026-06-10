@@ -1,27 +1,45 @@
 import { Theme } from "../theme.slint";
 
+// Background-task panel: queued imports/builds/saves will list here. Until the
+// queue lands this is an empty state centered in the body with an explanatory
+// footer strip pinned to the panel bottom (the inspector footer convention).
 export component TasksPanel inherits Rectangle {
     background: Theme.panel-bg;
 
     VerticalLayout {
-        padding: 8px;
-        spacing: Theme.spacing-norm;
-        Text {
-            text: "No queued tasks";
-            color: Theme.dim-text;
-            font-size: Theme.font-label;
-            font-family: Theme.ui-font;
-            vertical-alignment: center;
+        Rectangle {
+            vertical-stretch: 1;
+            Text {
+                width: 100%;
+                height: 100%;
+                text: "No queued tasks";
+                color: Theme.dim-text;
+                font-size: Theme.font-label;
+                font-family: Theme.ui-font;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
         }
         Rectangle {
-            height: 1px;
-            background: Theme.border;
-        }
-        Text {
-            text: "Imports, builds, and saves appear here";
-            color: Theme.dim-text;
-            font-size: Theme.font-body;
-            font-family: Theme.ui-font;
+            height: Theme.toolbar-height;
+            background: Theme.header-bg;
+            Rectangle {
+                y: 0;
+                height: 1px;
+                background: Theme.border;
+            }
+            HorizontalLayout {
+                padding-left: Theme.panel-pad-h;
+                padding-right: Theme.panel-pad-h;
+                Text {
+                    text: "Imports, builds, and saves appear here";
+                    color: Theme.dim-text;
+                    font-size: Theme.font-body;
+                    font-family: Theme.ui-font;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+            }
         }
     }
 }

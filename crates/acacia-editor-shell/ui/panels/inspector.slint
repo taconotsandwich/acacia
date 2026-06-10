@@ -311,9 +311,11 @@ component ObjectReferenceField inherits Rectangle {
             clip: true;
 
             FlatField {
-                x: 8px;
+                // 5px box inset + 5px inner padding = text at 10px, sharing
+                // the option rows' text column below.
+                x: 5px;
                 y: 8px;
-                width: Math.max(0px, parent.width - 16px);
+                width: Math.max(0px, parent.width - 10px);
                 placeholder: "Search " + (root.editor-kind == "asset" ? "assets" : "nodes");
                 text: EditorBridge.reference-filter;
                 control-height: 26px;
@@ -382,7 +384,10 @@ component InspectorHeader inherits Rectangle {
     property <length> meta-field-width: Math.max(58px, (root.field-width - root.meta-label-width * 2 - root.meta-gap - 4px) / 2);
     property <length> meta-second-x: root.field-x + root.meta-label-width + root.meta-field-width + root.meta-gap;
 
-    height: root.asset-target ? 84px : 76px;
+    // Node and asset headers carry a meta sub-row below the name row; the
+    // project-settings / empty header ends at the name row (y 9..31), so it
+    // closes symmetrically at 40px instead of leaving a dead band.
+    height: root.asset-target ? 84px : (root.node-target ? 76px : 40px);
     background: Theme.header-bg;
 
     Rectangle {
@@ -813,7 +818,9 @@ component FieldEditorRow inherits Rectangle {
     property <length> label-y: root.stacked-value ? 3px : root.control-y;
     property <length> label-height: root.stacked-value ? 20px : root.field-height;
     property <length> label-column: root.width < 520px ? 118px : 132px;
-    property <length> leading-padding: root.target-type == "asset" ? 16px : 24px;
+    // One inset for every target type: the label column must not jump when the
+    // selection moves between a node, an asset, and the project settings.
+    property <length> leading-padding: 16px;
     property <length> gutter-x: root.leading-padding;
     property <length> label-x: root.leading-padding + 6px;
     property <length> value-x: root.stacked-value
@@ -1618,7 +1625,7 @@ export component InspectorPanel inherits Rectangle {
     property <bool> node-target: EditorBridge.inspector-target-type == "node";
     property <bool> asset-target: EditorBridge.inspector-target-type == "asset";
     property <bool> show-prefab: root.node-target && EditorBridge.is-prefab-instance;
-    property <length> header-height: root.asset-target ? 84px : 76px;
+    property <length> header-height: root.asset-target ? 84px : (root.node-target ? 76px : 40px);
     property <length> prefab-height: Theme.row-height + 8px;
     property <length> footer-height: 40px;
     property <length> actual-prefab-height: root.show-prefab ? root.prefab-height : 0px;
