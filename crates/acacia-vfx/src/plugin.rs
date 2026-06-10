@@ -19,10 +19,11 @@
 //!
 //! The engine has no generic `Assets<T>` resource — runtime asset data is
 //! reached through [`AssetServer`] + `Handle<T>`. "Registering the asset type"
-//! therefore means making sure an [`AssetServer`] resource is present; the
-//! `ParticleEffect` *loader* (TOML → asset) is a separate unit, so none is
-//! registered here. The simulate systems resolve effects defensively and skip
-//! emitters whose effect is not yet loaded.
+//! therefore means making sure an [`AssetServer`] resource is present; this
+//! plugin also registers the [`ParticleEffectLoader`](crate::loader::ParticleEffectLoader)
+//! so authored `.acaciadata` particle effects resolve to [`ParticleEffect`]
+//! assets through the `AssetServer`. The simulate systems resolve effects
+//! defensively and skip emitters whose effect is not yet loaded.
 
 use acacia_app::{App, Plugin};
 use acacia_ecs::Phase;
@@ -74,9 +75,14 @@ impl Plugin for VfxPlugin {
         }
 
         // Ensure an AssetServer exists so ParticleEffect handles can be
-        // resolved at runtime. The effect loader lands in a later unit.
+        // resolved at runtime, then register the effect loader so authored
+        // `.acaciadata` particle effects deserialize into ParticleEffect assets.
         if app.world.get_resource::<AssetServer>().is_none() {
             app.add_resource(AssetServer::new());
+        }
+        {
+            let server = app.world.resource_mut::<AssetServer>();
+            server.register_loader(crate::loader::ParticleEffectLoader);
         }
 
         // Global particle budget, shared by all emitters (spec default 100k).
@@ -180,6 +186,31 @@ mod tests {
         app.world.add_component(e, ParticleEmitter::default());
         app.world.add_component(e, ParticleEmitter2D::default());
         assert!(app.world.get_component::<ParticleEmitter>(e).is_some());
+    }
+
+    #[test]
+    fn plugin_registers_effect_loader() {
+        // After VfxPlugin::build the AssetServer must resolve an authored
+        // `.acaciadata` particle effect through the registered loader.
+        use acacia_core::AssetId;
+        use acacia_loader::handle::HandleState;
+
+        let mut app = App::new();
+        app.add_plugin(VfxPlugin);
+
+        let server = app.world.get_resource::<AssetServer>().unwrap();
+        let bytes = br#"
+type = "acacia.vfx.ParticleEffect"
+spawn_rate = 0.0
+speed_range = [1.0, 2.0]
+lifetime_range = [0.5, 1.0]
+max_particles = 16
+"#;
+        let handle = server.load_from_bytes::<crate::effect::ParticleEffect>(AssetId::new(), bytes);
+        assert_eq!(handle.state(), HandleState::Loaded);
+        let effect = handle.get().expect("loaded effect must be readable");
+        assert_eq!(effect.max_particles, 16);
+        assert_eq!(effect.speed_range, (1.0, 2.0));
     }
 
     #[test]

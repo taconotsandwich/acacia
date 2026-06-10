@@ -112,6 +112,11 @@ fn add_platform_plugins(app: &mut App) {
     // wiring lives in a separate `TerrainRenderPlugin` that lands
     // with the render slice and runs after `RenderGraphPlugin`.
     app.add_plugin(acacia_terrain::TerrainPlugin);
+    // `VfxPlugin` needs only the `AssetServer` (for effect resolution, set up
+    // by `AssetLoaderPlugin`) and registers the `ParticleEmitter` component
+    // descriptors before the startup scene loads. Render wiring lives in a
+    // separate `VfxRenderPlugin` that runs after the geometry render plugins.
+    app.add_plugin(acacia_vfx::VfxPlugin);
     app.add_plugin(acacia_render::RenderGraphPlugin);
     app.add_plugin(acacia_gpu::GpuPlugin);
     app.add_plugin(acacia_material::UnlitPlugin);
@@ -122,6 +127,11 @@ fn add_platform_plugins(app: &mut App) {
     // It registers the GBuffer/shadow/debug render features and the
     // `EarlyUpdate` lazy GPU-pipeline init system.
     app.add_plugin(acacia_terrain::TerrainRenderPlugin);
+    // `VfxRenderPlugin` appends the vfx billboard feature after the geometry
+    // passes that produce the `"depth"` slot (the GBuffer from `UnlitPlugin` /
+    // `TerrainRenderPlugin`) and before the UI features, so particles
+    // depth-test against the scene and draw under the HUD.
+    app.add_plugin(acacia_vfx::VfxRenderPlugin);
     app.add_plugin(acacia_ui::UiPlugin);
     app.add_plugin(acacia_winit::WinitPlugin);
 }

@@ -1552,6 +1552,10 @@ fn catalog_type_aliases(short_type_name: &str) -> &'static [&'static str] {
         "LitMaterial" => &["Material"],
         "PbrMaterial" => &["Material", "acacia.material.pbr"],
         "StylizedMaterial" => &["acacia.material.stylized"],
+        // Authored particle effects use the namespaced type string emitted by
+        // the importer reading the `.acaciadata` envelope's `type = "..."`
+        // header.
+        "ParticleEffect" => &["acacia.vfx.ParticleEffect"],
         _ => &[],
     }
 }
@@ -1837,6 +1841,16 @@ keys = ["asset.txt"]
         let names = registered_type_names::<Image>();
         assert!(names.iter().any(|name| name == "Image"));
         assert!(names.iter().any(|name| name == "Texture"));
+    }
+
+    #[test]
+    fn catalog_type_aliases_map_particle_effect() {
+        // Authored particle effects resolve via the namespaced type string the
+        // importer writes into the `.acaciadata` envelope.
+        assert_eq!(
+            catalog_type_aliases("ParticleEffect"),
+            &["acacia.vfx.ParticleEffect"]
+        );
     }
 
     #[test]

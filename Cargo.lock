@@ -776,6 +776,7 @@ dependencies = [
  "acacia-tilemap",
  "acacia-tween",
  "acacia-ui",
+ "acacia-vfx",
  "acacia-window",
  "acacia-winit",
  "glam 0.30.10",
