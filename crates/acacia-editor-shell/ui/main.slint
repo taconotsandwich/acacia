@@ -21,6 +21,9 @@ component ToolButton inherits Rectangle {
     in property <color> active-bg: Theme.tool-active-bg;
     // When opaque, overrides the glyph colour (e.g. accent for a dirty Save).
     in property <color> tint-override: transparent;
+    // Box height. The segmented tool group overrides this so the buttons fit
+    // inside its 2px-padded wash instead of overflowing the toolbar strip.
+    in property <length> control-height: Theme.icon-button-size;
     callback clicked;
     property <color> glyph: root.tint-override != transparent
         ? root.tint-override
@@ -28,7 +31,8 @@ component ToolButton inherits Rectangle {
     property <bool> has-icon: root.icon.width > 0;
     property <string> effective-tooltip: root.tooltip != "" ? root.tooltip : root.label;
     min-width: 28px;
-    height: Theme.icon-button-size;
+    horizontal-stretch: 0;
+    height: root.control-height;
     border-radius: Theme.control-radius;
     background: root.active
         ? root.active-bg
@@ -116,12 +120,6 @@ component WindowMenuRow inherits Rectangle {
             }
         }
     }
-    TooltipBubble {
-        x: 8px;
-        y: root.height + 4px;
-        text: root.entry.open ? "Hide " + root.entry.title : "Show " + root.entry.title;
-        shown: row-touch.has-hover;
-    }
 }
 
 component PopupActionRow inherits Rectangle {
@@ -150,12 +148,6 @@ component PopupActionRow inherits Rectangle {
         clicked => {
             root.selected();
         }
-    }
-    TooltipBubble {
-        x: 8px;
-        y: root.height + 4px;
-        text: root.tooltip != "" ? root.tooltip : root.text;
-        shown: touch.has-hover;
     }
 }
 
@@ -272,6 +264,7 @@ export component MainWindow inherits Window {
                         spacing: 1px;
                         ToolButton {
                             icon: Icons.select;
+                            control-height: Theme.icon-button-size - 4px;
                             tooltip: "Select tool";
                             usable: !EditorBridge.is-playing;
                             active: EditorBridge.active-tool == 0;
@@ -281,6 +274,7 @@ export component MainWindow inherits Window {
                         }
                         ToolButton {
                             icon: Icons.move;
+                            control-height: Theme.icon-button-size - 4px;
                             tooltip: "Move tool";
                             usable: !EditorBridge.is-playing;
                             active: EditorBridge.active-tool == 1;
@@ -290,6 +284,7 @@ export component MainWindow inherits Window {
                         }
                         ToolButton {
                             icon: Icons.rotate;
+                            control-height: Theme.icon-button-size - 4px;
                             tooltip: "Rotate tool";
                             usable: !EditorBridge.is-playing;
                             active: EditorBridge.active-tool == 2;
@@ -299,6 +294,7 @@ export component MainWindow inherits Window {
                         }
                         ToolButton {
                             icon: Icons.scale;
+                            control-height: Theme.icon-button-size - 4px;
                             tooltip: "Scale tool";
                             usable: !EditorBridge.is-playing;
                             active: EditorBridge.active-tool == 3;
