@@ -59,7 +59,7 @@ component InspectorText inherits Rectangle {
 
 component ReadOnlyValue inherits Rectangle {
     in property <string> text;
-    in property <length> control-height: 22px;
+    in property <length> control-height: Theme.inspector-field-height;
     in property <length> text-size: Theme.font-body;
     in property <length> text-y-nudge: 0px;
 
@@ -87,7 +87,7 @@ component ChannelField inherits Rectangle {
     in property <string> axis;
     in property <string> text;
     in property <bool> enabled: true;
-    in property <length> control-height: 22px;
+    in property <length> control-height: Theme.inspector-field-height;
     callback accepted(string);
 
     height: root.control-height;
@@ -390,7 +390,7 @@ component InspectorHeader inherits Rectangle {
 
     if root.node-target: Rectangle {
         x: root.icon-x;
-        y: 8px;
+        y: root.field-y;
         width: 22px;
         height: 22px;
         background: #0f0f0f;
@@ -408,7 +408,7 @@ component InspectorHeader inherits Rectangle {
 
     if root.asset-target: Rectangle {
         x: root.icon-x;
-        y: 10px;
+        y: root.field-y + (22px - self.height) / 2;
         width: 26px;
         height: 26px;
         background: #0f0f0f;
@@ -441,7 +441,6 @@ component InspectorHeader inherits Rectangle {
         enabled: EditorBridge.inspector-can-rename && !root.multi-node-target;
         control-height: 22px;
         text-size: Theme.font-body;
-        text-y-nudge: -1px;
         placeholder: "No selection";
         text: root.has-target
             ? (root.multi-node-target ? "Multiple Nodes" : EditorBridge.inspector-target-name)
@@ -513,7 +512,7 @@ component InspectorHeader inherits Rectangle {
     if root.node-target: ReadOnlyValue {
         x: root.meta-second-x + root.meta-label-width;
         y: root.meta-y;
-        width: Math.max(58px, root.width - root.meta-second-x - root.meta-label-width - 12px);
+        width: root.meta-field-width;
         control-height: 22px;
         text-size: Theme.font-caption;
         text: root.multi-node-target
@@ -760,7 +759,7 @@ component FieldEditorRow inherits Rectangle {
     property <length> vec2-cell-width: Math.max(0px, (root.value-width - 4px) / 2);
     property <length> vec3-cell-width: Math.max(0px, (root.value-width - 8px) / 3);
     property <length> vec4-cell-width: Math.max(0px, (root.value-width - 12px) / 4);
-    property <length> rgba-cell-width: Math.max(0px, (root.value-width - 34px) / 4);
+    property <length> rgba-cell-width: Math.max(0px, (root.value-width - 38px) / 4);
     property <bool> row-editable: root.item.editable && !(root.target-type == "node" && EditorBridge.inspector-selection-count > 1);
 
     height: root.row-height;
@@ -1021,7 +1020,7 @@ component FieldEditorRow inherits Rectangle {
 
         Rectangle {
             x: 0;
-            y: (parent.height - self.height) / 2;
+            y: (root.field-height - self.height) / 2;
             width: 18px;
             height: 18px;
             background: root.item.swatch-color;
@@ -1112,9 +1111,9 @@ component FieldEditorRow inherits Rectangle {
 
     if root.item.editor-kind == "color": Rectangle {
         x: root.value-x;
-        y: 0;
+        y: root.control-y;
         width: root.value-width;
-        height: root.height;
+        height: root.field-height;
 
         Rectangle {
             x: 0;
@@ -1128,7 +1127,7 @@ component FieldEditorRow inherits Rectangle {
 
         FlatField {
             x: 24px;
-            y: root.control-y;
+            y: 0;
             width: Math.max(0px, parent.width - 24px);
             control-height: root.field-height;
             text-size: Theme.font-body;
@@ -1422,7 +1421,7 @@ export component InspectorPanel inherits Rectangle {
     property <bool> show-prefab: root.node-target && EditorBridge.is-prefab-instance;
     property <length> header-height: root.asset-target ? 84px : 76px;
     property <length> prefab-height: Theme.row-height + 8px;
-    property <length> footer-height: 38px;
+    property <length> footer-height: 40px;
     property <length> actual-prefab-height: root.show-prefab ? root.prefab-height : 0px;
     property <length> actual-footer-height: root.node-target || root.asset-target ? root.footer-height : 0px;
     property <length> content-y: root.header-height + root.actual-prefab-height;
