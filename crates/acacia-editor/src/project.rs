@@ -6,11 +6,17 @@ use acacia_asset::{
     AssetKey, ImportManifest, PlatformProfile,
 };
 use acacia_core::AssetId;
+use acacia_import::audio_importer::AudioImportSettings;
+use acacia_import::sprite_settings::SpriteImportSettings;
 use acacia_import::{compute_input_fingerprint, ImportOptions, ImportOutcome, ImporterRegistry};
 use acacia_node::{read_node_file, write_node_file, NodeFile};
 use acacia_project::{manifest::ProjectManifest, scaffold};
 use serde::Deserialize;
 
+use crate::import_fields::{
+    import_fields_for_extension, import_kind_for_extension, ImportFieldDescriptor, ImportKind,
+    ImportSection,
+};
 use crate::material_fields::{material_fields, MaterialFieldDescriptor};
 use crate::state::{
     editor_kind_for_field, format_component_toml, parse_component_field_value, AssetEntry,
@@ -48,14 +54,26 @@ pub struct AssetFilesystemOperation {
     rewrites: Vec<AssetFileRewrite>,
 }
 
-/// An in-place rewrite of a single asset source file, capturing the bytes before
-/// and after the edit so undo/redo can restore either state exactly.
+/// An in-place rewrite of a single asset file, capturing the bytes before and
+/// after the edit so undo/redo can restore either state exactly.
+///
+/// The rewritten `file` is either a material `.acaciadata` source (edited in
+/// place) or an import-settings sidecar (`.spriteimport` / `.audioimport`) that
+/// sits *next to* the source. `reimport_file` names the file whose importer must
+/// re-run after the rewrite — equal to `file` for materials, but the *source*
+/// asset for sidecars, since the importer keys off the source, not the sidecar.
 #[derive(Clone, Debug, Eq, PartialEq)]
 struct AssetFileRewrite {
-    /// Absolute path to the rewritten file.
+    /// Absolute path to the rewritten file (source or sidecar).
     file: PathBuf,
+    /// Absolute path to reimport after the rewrite (the source asset).
+    reimport_file: PathBuf,
     /// The asset id whose source this file is, so undo/redo can reimport it.
     asset_id: AssetId,
+    /// Whether the rewrite *created* `file` (it did not exist before). On undo a
+    /// created file is deleted rather than restored to its (empty) prior bytes,
+    /// so undoing the very first sidecar edit leaves no stray sidecar behind.
+    created: bool,
     before_bytes: Vec<u8>,
     after_bytes: Vec<u8>,
 }
@@ -129,7 +147,16 @@ impl AssetFilesystemOperation {
             &self.before_registry_toml,
         )?;
         for rewrite in &self.rewrites {
-            write_project_file_atomically(&rewrite.file, &rewrite.before_bytes)?;
+            if rewrite.created {
+                // The edit created this file (a fresh sidecar). Undo removes it
+                // rather than leaving an empty file, restoring the "no sidecar"
+                // state exactly.
+                if rewrite.file.exists() {
+                    std::fs::remove_file(&rewrite.file)?;
+                }
+            } else {
+                write_project_file_atomically(&rewrite.file, &rewrite.before_bytes)?;
+            }
             self.reimport_rewritten(rewrite)?;
         }
         Ok(())
@@ -148,14 +175,16 @@ impl AssetFilesystemOperation {
         Ok(())
     }
 
-    /// Reimport a rewritten asset source so a running viewport observes the
-    /// restored/reapplied bytes. Best-effort: an import failure (e.g. the asset
-    /// has no importer) is not fatal to the undo/redo itself.
+    /// Reimport the source asset behind a rewritten file so a running viewport
+    /// observes the restored/reapplied bytes. For a sidecar rewrite this is the
+    /// *source* asset (the importer keys off the source, not the sidecar).
+    /// Best-effort: an import failure (e.g. the asset has no importer) is not
+    /// fatal to the undo/redo itself.
     fn reimport_rewritten(&self, rewrite: &AssetFileRewrite) -> Result<(), EditorProjectError> {
         let _ = rewrite.asset_id;
         let _ = import_project_file(
             &self.project_dir,
-            &rewrite.file,
+            &rewrite.reimport_file,
             ProjectImportOptions::new(true),
         );
         Ok(())
@@ -233,6 +262,9 @@ pub enum EditorProjectError {
     #[error("asset '{0}' is not an editable material")]
     NotEditableMaterial(String),
 
+    #[error("asset '{0}' has no editable fields")]
+    NotEditableAsset(String),
+
     #[error("unknown material field '{field}' for material type '{material_type}'")]
     UnknownMaterialField {
         material_type: String,
@@ -241,6 +273,12 @@ pub enum EditorProjectError {
 
     #[error("invalid value for material field '{field}': {message}")]
     InvalidMaterialFieldValue { field: String, message: String },
+
+    #[error("unknown import field '{field}' for sidecar '.{import_kind}'")]
+    UnknownImportField { import_kind: String, field: String },
+
+    #[error("invalid value for import field '{field}': {message}")]
+    InvalidImportFieldValue { field: String, message: String },
 
     #[error("script file already exists: {0}")]
     ScriptExists(String),
@@ -691,16 +729,16 @@ pub fn set_project_asset_labels(
     Ok(())
 }
 
-/// Edit one parameter of a material asset's `.acaciadata` source file in place.
+/// Edit one editable parameter of an asset, dispatching on the asset kind.
 ///
-/// `field_key` is the descriptor key, which equals the TOML key in the material
-/// file (the inspector "Material" section uses these keys verbatim as its
-/// `field_key`). The value is validated and parsed against the descriptor's type
-/// before the document is rewritten; the rest of the file (comments, ordering,
-/// the `type` header, untouched keys) is preserved via `toml_edit`. The write is
-/// atomic and snapshotted into the returned [`AssetFilesystemOperation`] so
-/// undo/redo can restore the exact prior/next bytes. After a successful write the
-/// asset is reimported so a running viewport observes the change.
+/// `field_key` is the inspector row's `field_key`, which equals the raw TOML key
+/// (no section prefix), consistent with the "Material" and "Import" sections.
+/// Material `.acaciadata` sources route to the material editor (editing the
+/// source in place); sprite/texture and audio sources route to the import-
+/// settings editor (editing the `.spriteimport` / `.audioimport` sidecar). The
+/// edit is journaled into the returned [`AssetFilesystemOperation`] so undo/redo
+/// restore the exact prior state, and the source asset is reimported so a running
+/// viewport observes the change.
 pub fn set_project_asset_field_journaled(
     state: &mut EditorState,
     asset_id: &str,
@@ -716,7 +754,57 @@ pub fn set_project_asset_field_journaled(
 
     let source_path = source_path_from_registry_path(&entry.path);
     let source_file = resolve_asset_source_file(&project_dir, &source_path)?
-        .ok_or_else(|| EditorProjectError::NotEditableMaterial(asset_id.to_string()))?;
+        .ok_or_else(|| EditorProjectError::NotEditableAsset(asset_id.to_string()))?;
+
+    // Dispatch on the source extension: sprite/texture and audio assets carry an
+    // import-settings sidecar; everything else (materials) is edited in place.
+    let extension = source_file
+        .extension()
+        .and_then(|ext| ext.to_str())
+        .map(|ext| ext.to_ascii_lowercase())
+        .unwrap_or_default();
+    if let Some((import_kind, descriptors)) = import_fields_for_extension(&extension) {
+        return set_project_asset_import_field_journaled(
+            state,
+            &project_dir,
+            &registry,
+            id,
+            asset_id,
+            &source_file,
+            import_kind,
+            &descriptors,
+            field_key,
+            value,
+        );
+    }
+
+    set_project_material_field_journaled(
+        state,
+        project_dir,
+        registry,
+        id,
+        asset_id,
+        source_file,
+        field_key,
+        value,
+    )
+}
+
+/// Material `.acaciadata` source edit: rewrite one TOML key in place via
+/// `toml_edit`, preserving comments, ordering, the `type` header, and untouched
+/// keys. The write is atomic and snapshotted for undo/redo; the asset is
+/// reimported afterwards.
+#[allow(clippy::too_many_arguments)]
+fn set_project_material_field_journaled(
+    state: &mut EditorState,
+    project_dir: PathBuf,
+    registry: AssetRegistry,
+    id: AssetId,
+    asset_id: &str,
+    source_file: PathBuf,
+    field_key: &str,
+    value: &str,
+) -> Result<AssetFilesystemOperation, EditorProjectError> {
     let before_bytes = std::fs::read(&source_file)?;
     let text = String::from_utf8(before_bytes.clone())
         .map_err(|_| EditorProjectError::NotEditableMaterial(asset_id.to_string()))?;
@@ -771,8 +859,10 @@ pub fn set_project_asset_field_journaled(
         after_registry_toml: registry_toml,
         moves: Vec::new(),
         rewrites: vec![AssetFileRewrite {
-            file: source_file,
+            file: source_file.clone(),
+            reimport_file: source_file,
             asset_id: id,
+            created: false,
             before_bytes,
             after_bytes,
         }],
@@ -870,6 +960,198 @@ fn toml_value_to_item(value: &toml::Value) -> toml_edit::Item {
         }
         other => toml_edit::value(other.to_string()),
     }
+}
+
+/// Edit one import-settings field of a sprite/texture or audio asset by writing
+/// the explicit value into the `.spriteimport` / `.audioimport` sidecar next to
+/// the source (creating the sidecar if absent). The rest of the sidecar
+/// (comments, ordering, other keys, `[platform.*]` overrides) is preserved via
+/// `toml_edit`. The edited sidecar is validated by deserializing it back through
+/// the real `acacia-import` settings struct, then written atomically and
+/// snapshotted for undo/redo (a freshly created sidecar is deleted on undo). The
+/// source asset is reimported so a running viewport observes the change.
+#[allow(clippy::too_many_arguments)]
+fn set_project_asset_import_field_journaled(
+    state: &mut EditorState,
+    project_dir: &Path,
+    registry: &AssetRegistry,
+    id: AssetId,
+    asset_id: &str,
+    source_file: &Path,
+    import_kind: ImportKind,
+    descriptors: &[ImportFieldDescriptor],
+    field_key: &str,
+    value: &str,
+) -> Result<AssetFilesystemOperation, EditorProjectError> {
+    let descriptor = descriptors
+        .iter()
+        .find(|descriptor| descriptor.key == field_key)
+        .ok_or_else(|| EditorProjectError::UnknownImportField {
+            import_kind: import_kind.sidecar_extension().to_string(),
+            field: field_key.to_string(),
+        })?;
+
+    let sidecar = source_file.with_file_name(format!(
+        "{}.{}",
+        source_file
+            .file_name()
+            .and_then(|name| name.to_str())
+            .ok_or_else(|| EditorProjectError::NotEditableAsset(asset_id.to_string()))?,
+        import_kind.sidecar_extension(),
+    ));
+
+    let existed = sidecar.exists();
+    let before_bytes = if existed {
+        std::fs::read(&sidecar)?
+    } else {
+        Vec::new()
+    };
+    let text = String::from_utf8(before_bytes.clone())
+        .map_err(|_| EditorProjectError::NotEditableAsset(asset_id.to_string()))?;
+    let mut document = text.parse::<toml_edit::DocumentMut>().map_err(|err| {
+        EditorProjectError::InvalidImportFieldValue {
+            field: field_key.to_string(),
+            message: format!("existing sidecar is not valid TOML: {err}"),
+        }
+    })?;
+
+    apply_import_field_edit(&mut document, descriptor, value)?;
+
+    // Validate the whole edited sidecar by round-tripping it through the real
+    // `acacia-import` settings struct, so a bad combination is rejected before
+    // it ever lands on disk.
+    let after_text = document.to_string();
+    validate_import_sidecar(import_kind, &after_text, field_key)?;
+    let after_bytes = after_text.into_bytes();
+
+    if existed && after_bytes == before_bytes {
+        return Ok(AssetFilesystemOperation {
+            label: format!("Edit import {asset_id}.{field_key}"),
+            project_dir: project_dir.to_path_buf(),
+            before_registry_toml: registry.to_toml()?,
+            after_registry_toml: registry.to_toml()?,
+            moves: Vec::new(),
+            rewrites: Vec::new(),
+        });
+    }
+
+    write_project_file_atomically(&sidecar, &after_bytes)?;
+    let _ = import_project_file(project_dir, source_file, ProjectImportOptions::new(true));
+
+    let registry_toml = registry.to_toml()?;
+    state.replace_assets_undoable(
+        format!("Edit import {asset_id}.{field_key}"),
+        asset_entries_from_registry(project_dir, registry, AssetLifecycleScan::Fast)?,
+    );
+    state.report_info(format!("Edited import {asset_id}.{field_key}."), "assets");
+
+    Ok(AssetFilesystemOperation {
+        label: format!("Edit import {asset_id}.{field_key}"),
+        project_dir: project_dir.to_path_buf(),
+        before_registry_toml: registry_toml.clone(),
+        after_registry_toml: registry_toml,
+        moves: Vec::new(),
+        rewrites: vec![AssetFileRewrite {
+            file: sidecar,
+            reimport_file: source_file.to_path_buf(),
+            asset_id: id,
+            created: !existed,
+            before_bytes,
+            after_bytes,
+        }],
+    })
+}
+
+/// Validate `value` against `descriptor` and apply it onto the import-settings
+/// `document`, writing into the descriptor's section table (creating the table
+/// if absent). An empty value for a string/enum field clears the key, restoring
+/// the inherited default.
+fn apply_import_field_edit(
+    document: &mut toml_edit::DocumentMut,
+    descriptor: &ImportFieldDescriptor,
+    value: &str,
+) -> Result<(), EditorProjectError> {
+    use acacia_api_desc::FieldType;
+
+    let key = descriptor.key;
+    let trimmed = value.trim();
+
+    // An empty string/enum value clears the key (inherit the importer default).
+    let clears_on_empty = matches!(descriptor.ty, FieldType::String | FieldType::Enum { .. });
+    if clears_on_empty && trimmed.is_empty() {
+        import_section_remove(document, descriptor.section, key);
+        return Ok(());
+    }
+
+    let parsed =
+        parse_component_field_value(&descriptor.ty, value, "import", key).map_err(|err| {
+            EditorProjectError::InvalidImportFieldValue {
+                field: key.to_string(),
+                message: err.to_string(),
+            }
+        })?;
+    let item = toml_value_to_item(&parsed);
+    import_section_table_mut(document, descriptor.section)[key] = item;
+    Ok(())
+}
+
+/// Mutable access to the section table the descriptor writes into, creating it
+/// (as an implicit/dotted-free standard table) if it does not yet exist. For the
+/// audio root section this is the document's root table.
+fn import_section_table_mut<'a>(
+    document: &'a mut toml_edit::DocumentMut,
+    section: ImportSection,
+) -> &'a mut toml_edit::Table {
+    match section.table_key() {
+        None => document.as_table_mut(),
+        Some(table_key) => {
+            if document.get(table_key).is_none() {
+                document[table_key] = toml_edit::Item::Table(toml_edit::Table::new());
+            }
+            document[table_key]
+                .as_table_mut()
+                .expect("import section is a table")
+        }
+    }
+}
+
+/// Remove `key` from the descriptor's section table if present. Empty sections
+/// left behind are harmless (they deserialize back to defaults).
+fn import_section_remove(document: &mut toml_edit::DocumentMut, section: ImportSection, key: &str) {
+    match section.table_key() {
+        None => {
+            document.as_table_mut().remove(key);
+        }
+        Some(table_key) => {
+            if let Some(table) = document
+                .get_mut(table_key)
+                .and_then(|item| item.as_table_mut())
+            {
+                table.remove(key);
+            }
+        }
+    }
+}
+
+/// Reject a sidecar edit whose result no longer deserializes into the real
+/// `acacia-import` settings struct (the source of truth for the schema).
+fn validate_import_sidecar(
+    import_kind: ImportKind,
+    text: &str,
+    field_key: &str,
+) -> Result<(), EditorProjectError> {
+    let result: Result<(), String> = match import_kind {
+        ImportKind::Sprite => toml::from_str::<SpriteImportSettings>(text)
+            .map(|_| ())
+            .map_err(|err| err.to_string()),
+        ImportKind::Audio => toml::from_str::<AudioImportSettings>(text)
+            .map(|_| ())
+            .map_err(|err| err.to_string()),
+    };
+    result.map_err(|message| EditorProjectError::InvalidImportFieldValue {
+        field: field_key.to_string(),
+        message,
+    })
 }
 
 pub fn delete_project_asset(
@@ -1619,6 +1901,7 @@ fn asset_entry_from_registry_entry(
         InspectorField::new("Import", "State", lifecycle_state.label()),
     ];
     inspector_fields.extend(material_inspector_fields(project_dir, &entry.path));
+    inspector_fields.extend(import_inspector_fields(project_dir, &entry.path));
 
     Ok(
         AssetEntry::new(entry.id.to_string(), asset_name(&path), kind, path)
@@ -1683,6 +1966,148 @@ fn material_inspector_field(
         .unwrap_or_default();
     InspectorField {
         group: "Material".to_string(),
+        name: descriptor.label.to_string(),
+        value,
+        editable: true,
+        field_key: descriptor.key.to_string(),
+        component: String::new(),
+        editor_kind: editor_kind.to_string(),
+        enum_variants,
+        is_script: false,
+        is_overridden: false,
+        revert_value: None,
+        array_index: -1,
+    }
+}
+
+/// If the registry entry resolves to a sprite/texture or audio source, build one
+/// editable "Import" inspector row per import-settings descriptor, showing the
+/// EFFECTIVE value (the importer default merged with the sidecar's explicit
+/// values — `merge_from` semantics). The section group is "Import"
+/// (deliberately NOT "Asset", which the shell auto-promotes); it shares the group
+/// with the read-only "State" row. Any read/parse failure yields no extra rows.
+fn import_inspector_fields(project_dir: &Path, registry_path: &str) -> Vec<InspectorField> {
+    let source_path = source_path_from_registry_path(registry_path);
+    let extension = Path::new(&source_path)
+        .extension()
+        .and_then(|ext| ext.to_str())
+        .map(|ext| ext.to_ascii_lowercase())
+        .unwrap_or_default();
+    let Some(import_kind) = import_kind_for_extension(&extension) else {
+        return Vec::new();
+    };
+    let descriptors = match import_kind {
+        ImportKind::Sprite => crate::import_fields::sprite_import_fields(),
+        ImportKind::Audio => crate::import_fields::audio_import_fields(),
+    };
+
+    // The effective value of each field is read out of per-section tables built
+    // from the resolved (defaults-merged) settings struct.
+    let Some(section_tables) = effective_import_tables(project_dir, &source_path, import_kind)
+    else {
+        return Vec::new();
+    };
+
+    descriptors
+        .iter()
+        .map(|descriptor| import_inspector_field(descriptor, &section_tables))
+        .collect()
+}
+
+/// Resolve the effective import settings for a source and serialize them back
+/// into one `toml::Table` per [`ImportSection`], so each descriptor's effective
+/// value can be read by key. Returns `None` if the source file cannot be located
+/// or its sidecar cannot be parsed.
+fn effective_import_tables(
+    project_dir: &Path,
+    source_path: &str,
+    import_kind: ImportKind,
+) -> Option<EffectiveImportTables> {
+    let source_file = resolve_asset_source_file(project_dir, source_path)
+        .ok()
+        .flatten()?;
+    match import_kind {
+        ImportKind::Sprite => {
+            // Resolve against the importer defaults via the real struct's
+            // `merge_from`-based resolver, then serialize the merged sub-structs.
+            let settings = SpriteImportSettings::load_for_source(&source_file)
+                .ok()?
+                .unwrap_or_default();
+            let resolved = settings.resolve_for_profile(&PlatformProfile::default().name);
+            let texture = toml::Value::try_from(&resolved.texture)
+                .ok()
+                .and_then(|value| value.as_table().cloned())
+                .unwrap_or_default();
+            let sprite = toml::Value::try_from(&resolved.sprite)
+                .ok()
+                .and_then(|value| value.as_table().cloned())
+                .unwrap_or_default();
+            Some(EffectiveImportTables {
+                texture,
+                sprite,
+                audio_root: toml::Table::new(),
+            })
+        }
+        ImportKind::Audio => {
+            let settings = load_audio_import_settings(&source_file)?;
+            let audio_root = toml::Value::try_from(&settings)
+                .ok()
+                .and_then(|value| value.as_table().cloned())
+                .unwrap_or_default();
+            Some(EffectiveImportTables {
+                texture: toml::Table::new(),
+                sprite: toml::Table::new(),
+                audio_root,
+            })
+        }
+    }
+}
+
+/// Effective import settings serialized into one table per section, so each
+/// descriptor's value can be looked up by key.
+struct EffectiveImportTables {
+    texture: toml::Table,
+    sprite: toml::Table,
+    audio_root: toml::Table,
+}
+
+impl EffectiveImportTables {
+    fn table(&self, section: ImportSection) -> &toml::Table {
+        match section {
+            ImportSection::Texture => &self.texture,
+            ImportSection::Sprite => &self.sprite,
+            ImportSection::AudioRoot => &self.audio_root,
+        }
+    }
+}
+
+/// Read and parse an audio `.audioimport` sidecar next to `source_file`,
+/// defaulting to an empty (all-inherited) settings struct when no sidecar is
+/// present. Returns `None` only if the sidecar exists but cannot be parsed.
+fn load_audio_import_settings(source_file: &Path) -> Option<AudioImportSettings> {
+    let sidecar = acacia_import::audio_importer::audio_sidecar_path(source_file)?;
+    if !sidecar.exists() {
+        return Some(AudioImportSettings::default());
+    }
+    let text = std::fs::read_to_string(&sidecar).ok()?;
+    toml::from_str(&text).ok()
+}
+
+/// Build one editable "Import" inspector row for `descriptor`, reading its
+/// effective value (if set) out of the descriptor's section table. A field that
+/// is `None`/inherited renders as an empty value.
+fn import_inspector_field(
+    descriptor: &ImportFieldDescriptor,
+    tables: &EffectiveImportTables,
+) -> InspectorField {
+    let (editor_kind, enum_variants, _editable) = editor_kind_for_field(&descriptor.ty);
+    let value = tables
+        .table(descriptor.section)
+        .get(descriptor.key)
+        .map(|stored| format_component_toml(&descriptor.ty, stored))
+        .unwrap_or_default();
+    InspectorField {
+        group: "Import".to_string(),
         name: descriptor.label.to_string(),
         value,
         editable: true,
@@ -3649,5 +4074,276 @@ startup_scene = "assets/scenes/outside-link.acacia"
             set_project_asset_field_journaled(&mut state, &asset_id, "base_color", "1, 1, 1, 1")
                 .unwrap_err();
         assert!(matches!(err, EditorProjectError::NotEditableMaterial(_)));
+    }
+
+    // ---- Import-settings sidecar editing (sprite/texture + audio) ----
+
+    /// Create a project plus a registered source asset at `assets/<rel>` with the
+    /// given placeholder bytes, returning the project dir, state, the asset id,
+    /// and the absolute source file path.
+    fn project_with_source(
+        rel: &str,
+        bytes: &[u8],
+    ) -> (tempfile::TempDir, EditorState, String, PathBuf) {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let mut state = EditorState::default();
+        create_project_into_state(&mut state, &project_dir).unwrap();
+        let abs = project_dir.join("assets").join(rel);
+        std::fs::create_dir_all(abs.parent().unwrap()).unwrap();
+        std::fs::write(&abs, bytes).unwrap();
+        register_project_asset(&mut state, &format!("assets/{rel}")).unwrap();
+        let asset_id = state
+            .snapshot()
+            .assets
+            .iter()
+            .find(|asset| asset.path == format!("assets/{rel}"))
+            .unwrap()
+            .id
+            .clone();
+        (temp, state, asset_id, abs)
+    }
+
+    fn import_rows(state: &EditorState, asset_id: &str) -> Vec<InspectorField> {
+        state
+            .snapshot()
+            .assets
+            .into_iter()
+            .find(|asset| asset.id == asset_id)
+            .unwrap()
+            .inspector_fields
+            .into_iter()
+            .filter(|field| field.group == "Import" && field.editable)
+            .collect()
+    }
+
+    #[test]
+    fn sprite_asset_exposes_editable_import_section() {
+        let (_temp, state, asset_id, _file) = project_with_source("sprites/hero.png", b"png");
+        let rows = import_rows(&state, &asset_id);
+        // One editable row per sprite import descriptor.
+        assert_eq!(
+            rows.len(),
+            crate::import_fields::sprite_import_fields().len()
+        );
+        // Section is "Import", NOT "Asset" (the shell auto-promotes "Asset").
+        assert!(rows.iter().all(|field| field.group == "Import"));
+        // With no sidecar, every effective value is the inherited default (empty).
+        assert!(rows.iter().all(|field| field.value.is_empty()));
+        let filter = rows.iter().find(|f| f.field_key == "filter").unwrap();
+        assert_eq!(filter.editor_kind, "enum");
+        assert!(filter
+            .enum_variants
+            .iter()
+            .any(|variant| variant == "nearest"));
+        let max_size = rows.iter().find(|f| f.field_key == "max_size").unwrap();
+        assert_eq!(max_size.editor_kind, "text");
+    }
+
+    #[test]
+    fn audio_asset_exposes_editable_import_section() {
+        let (_temp, state, asset_id, _file) = project_with_source("audio/music.wav", b"wav");
+        let rows = import_rows(&state, &asset_id);
+        assert_eq!(rows.len(), 2);
+        assert!(rows.iter().all(|field| field.group == "Import"));
+        let load_type = rows.iter().find(|f| f.field_key == "load_type").unwrap();
+        assert_eq!(load_type.editor_kind, "enum");
+        assert_eq!(
+            load_type.enum_variants,
+            vec!["buffer".to_string(), "streaming".to_string()]
+        );
+    }
+
+    #[test]
+    fn import_section_shows_effective_value_from_existing_sidecar() {
+        let (_temp, state, asset_id, source_file) = project_with_source("sprites/hero.png", b"png");
+        // Author a sidecar with one explicit override and re-snapshot.
+        std::fs::write(
+            source_file.with_file_name("hero.png.spriteimport"),
+            "[texture]\nmax_size = 2048\ncompression = \"bc7\"\n",
+        )
+        .unwrap();
+        let mut state = state;
+        // Re-load the registry so the inspector re-reads the sidecar.
+        let project_dir = source_file.ancestors().nth(3).unwrap().to_path_buf();
+        state.set_assets(load_asset_registry(&project_dir).unwrap());
+
+        let rows = import_rows(&state, &asset_id);
+        let max_size = rows.iter().find(|f| f.field_key == "max_size").unwrap();
+        assert_eq!(max_size.value, "2048");
+        let compression = rows.iter().find(|f| f.field_key == "compression").unwrap();
+        assert_eq!(compression.value, "bc7");
+        // Unset fields stay inherited (empty).
+        let filter = rows.iter().find(|f| f.field_key == "filter").unwrap();
+        assert!(filter.value.is_empty());
+    }
+
+    #[test]
+    fn edit_sprite_field_creates_sidecar_with_only_the_explicit_key() {
+        let (_temp, mut state, asset_id, source_file) =
+            project_with_source("sprites/hero.png", b"png");
+        let sidecar = source_file.with_file_name("hero.png.spriteimport");
+        assert!(!sidecar.exists());
+
+        let op =
+            set_project_asset_field_journaled(&mut state, &asset_id, "max_size", "1024").unwrap();
+        assert!(op.has_effect());
+        assert!(sidecar.exists());
+
+        let written = std::fs::read_to_string(&sidecar).unwrap();
+        assert!(written.contains("max_size = 1024"));
+        assert!(written.contains("[texture]"));
+        // Only the explicit key is pinned; nothing else is.
+        assert!(!written.contains("filter"));
+        assert!(!written.contains("[sprite]"));
+        assert!(!written.contains("platform"));
+    }
+
+    #[test]
+    fn edit_sprite_field_updates_existing_sidecar_preserving_other_keys() {
+        let (_temp, mut state, asset_id, source_file) =
+            project_with_source("sprites/hero.png", b"png");
+        let sidecar = source_file.with_file_name("hero.png.spriteimport");
+        std::fs::write(
+            &sidecar,
+            "[texture]\ncompression = \"bc7\"\n\n[sprite]\nmode = \"grid\"\n",
+        )
+        .unwrap();
+
+        set_project_asset_field_journaled(&mut state, &asset_id, "max_size", "512").unwrap();
+
+        let written = std::fs::read_to_string(&sidecar).unwrap();
+        // The new key lands in [texture]; pre-existing keys survive.
+        assert!(written.contains("max_size = 512"));
+        assert!(written.contains("compression = \"bc7\""));
+        assert!(written.contains("mode = \"grid\""));
+    }
+
+    #[test]
+    fn edit_sprite_field_writes_into_the_sprite_table() {
+        let (_temp, mut state, asset_id, source_file) =
+            project_with_source("sprites/hero.png", b"png");
+        let sidecar = source_file.with_file_name("hero.png.spriteimport");
+
+        set_project_asset_field_journaled(&mut state, &asset_id, "pixels_per_unit", "32").unwrap();
+
+        let parsed: SpriteImportSettings =
+            toml::from_str(&std::fs::read_to_string(&sidecar).unwrap()).unwrap();
+        assert_eq!(parsed.sprite.pixels_per_unit, Some(32.0));
+        assert!(parsed.texture.is_empty());
+    }
+
+    #[test]
+    fn edit_audio_field_creates_root_sidecar() {
+        let (_temp, mut state, asset_id, source_file) =
+            project_with_source("audio/music.wav", b"wav");
+        let sidecar = source_file.with_file_name("music.wav.audioimport");
+        assert!(!sidecar.exists());
+
+        set_project_asset_field_journaled(&mut state, &asset_id, "load_type", "streaming").unwrap();
+
+        let parsed: AudioImportSettings =
+            toml::from_str(&std::fs::read_to_string(&sidecar).unwrap()).unwrap();
+        assert_eq!(
+            parsed.load_type,
+            Some(acacia_import::audio_importer::AudioImportLoadType::Streaming)
+        );
+        assert_eq!(parsed.streaming_threshold_seconds, None);
+    }
+
+    #[test]
+    fn undo_deletes_a_freshly_created_sidecar() {
+        let (_temp, mut state, asset_id, source_file) =
+            project_with_source("sprites/hero.png", b"png");
+        let sidecar = source_file.with_file_name("hero.png.spriteimport");
+
+        let op =
+            set_project_asset_field_journaled(&mut state, &asset_id, "max_size", "1024").unwrap();
+        assert!(sidecar.exists());
+
+        op.undo().unwrap();
+        // A sidecar that did not exist before is removed on undo.
+        assert!(!sidecar.exists());
+
+        op.redo().unwrap();
+        assert!(sidecar.exists());
+        assert!(std::fs::read_to_string(&sidecar)
+            .unwrap()
+            .contains("max_size = 1024"));
+    }
+
+    #[test]
+    fn undo_restores_prior_sidecar_bytes() {
+        let (_temp, mut state, asset_id, source_file) =
+            project_with_source("sprites/hero.png", b"png");
+        let sidecar = source_file.with_file_name("hero.png.spriteimport");
+        std::fs::write(&sidecar, "[texture]\ncompression = \"bc7\"\n").unwrap();
+        let before = std::fs::read(&sidecar).unwrap();
+
+        let op =
+            set_project_asset_field_journaled(&mut state, &asset_id, "max_size", "1024").unwrap();
+        let after_edit = std::fs::read(&sidecar).unwrap();
+        assert_ne!(after_edit, before);
+
+        op.undo().unwrap();
+        assert_eq!(std::fs::read(&sidecar).unwrap(), before);
+
+        op.redo().unwrap();
+        assert_eq!(std::fs::read(&sidecar).unwrap(), after_edit);
+    }
+
+    #[test]
+    fn edit_import_field_rejects_invalid_value() {
+        let (_temp, mut state, asset_id, source_file) =
+            project_with_source("sprites/hero.png", b"png");
+        let sidecar = source_file.with_file_name("hero.png.spriteimport");
+
+        // max_size is a U32; a non-numeric value is rejected.
+        let err = set_project_asset_field_journaled(&mut state, &asset_id, "max_size", "huge")
+            .unwrap_err();
+        assert!(matches!(
+            err,
+            EditorProjectError::InvalidImportFieldValue { .. }
+        ));
+        // An out-of-grammar enum value is rejected.
+        let err = set_project_asset_field_journaled(&mut state, &asset_id, "filter", "fuzzy")
+            .unwrap_err();
+        assert!(matches!(
+            err,
+            EditorProjectError::InvalidImportFieldValue { .. }
+        ));
+        // An unknown field key is rejected.
+        let err = set_project_asset_field_journaled(&mut state, &asset_id, "bogus_field", "1")
+            .unwrap_err();
+        assert!(matches!(err, EditorProjectError::UnknownImportField { .. }));
+        // No sidecar was created by any rejected edit.
+        assert!(!sidecar.exists());
+    }
+
+    #[test]
+    fn edit_audio_field_validates_enum_grammar() {
+        let (_temp, mut state, asset_id, _file) = project_with_source("audio/music.wav", b"wav");
+        let err = set_project_asset_field_journaled(&mut state, &asset_id, "load_type", "lazy")
+            .unwrap_err();
+        assert!(matches!(
+            err,
+            EditorProjectError::InvalidImportFieldValue { .. }
+        ));
+        // A valid token is accepted.
+        set_project_asset_field_journaled(&mut state, &asset_id, "load_type", "buffer").unwrap();
+    }
+
+    #[test]
+    fn clearing_an_enum_field_removes_the_key() {
+        let (_temp, mut state, asset_id, source_file) =
+            project_with_source("sprites/hero.png", b"png");
+        let sidecar = source_file.with_file_name("hero.png.spriteimport");
+        std::fs::write(&sidecar, "[texture]\nfilter = \"nearest\"\n").unwrap();
+
+        set_project_asset_field_journaled(&mut state, &asset_id, "filter", "").unwrap();
+
+        let parsed: SpriteImportSettings =
+            toml::from_str(&std::fs::read_to_string(&sidecar).unwrap()).unwrap();
+        assert_eq!(parsed.texture.filter, None);
     }
 }

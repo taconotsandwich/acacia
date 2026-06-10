@@ -5,9 +5,11 @@ use std::path::Path;
 use acacia_asset::{hash_file, AssetRegistryError, ImportContext, ImportResult, Importer};
 use acacia_audio::stream::imported::write_imported_audio_header;
 use acacia_audio::{AudioClipLoadType, AudioCodec};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
-const DEFAULT_STREAMING_THRESHOLD_SECONDS: f64 = 2.0;
+/// Default streaming threshold (seconds): clips longer than this stream unless
+/// the sidecar pins an explicit `load_type`.
+pub const DEFAULT_STREAMING_THRESHOLD_SECONDS: f64 = 2.0;
 
 /// Supported audio source formats.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -25,19 +27,29 @@ impl AudioFormat {
     }
 }
 
-#[derive(Debug, Default, Deserialize)]
-struct AudioImportSettings {
-    #[serde(default)]
-    load_type: Option<AudioImportLoadType>,
-    #[serde(default)]
-    streaming_threshold_seconds: Option<f64>,
+/// Sidecar schema for the `.audioimport` file format. Each field is `Option<T>`:
+/// `None` means inherit the importer default (streaming is auto-decided from the
+/// clip duration against [`DEFAULT_STREAMING_THRESHOLD_SECONDS`]).
+#[derive(Debug, Default, Clone, PartialEq, Deserialize, Serialize)]
+pub struct AudioImportSettings {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub load_type: Option<AudioImportLoadType>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub streaming_threshold_seconds: Option<f64>,
 }
 
-#[derive(Debug, Clone, Copy, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
-enum AudioImportLoadType {
+pub enum AudioImportLoadType {
     Buffer,
     Streaming,
+}
+
+/// Compute the sidecar path for an audio source file: `music.wav` →
+/// `music.wav.audioimport`. Returns `None` when the source has no file name.
+pub fn audio_sidecar_path(source: &Path) -> Option<std::path::PathBuf> {
+    let file_name = source.file_name().and_then(|name| name.to_str())?;
+    Some(source.with_file_name(format!("{file_name}.audioimport")))
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -164,10 +176,9 @@ impl Importer for AudioImporter {
 }
 
 fn read_audio_import_settings(source: &Path) -> Result<AudioImportSettings, AssetRegistryError> {
-    let Some(file_name) = source.file_name().and_then(|name| name.to_str()) else {
+    let Some(sidecar) = audio_sidecar_path(source) else {
         return Ok(AudioImportSettings::default());
     };
-    let sidecar = source.with_file_name(format!("{file_name}.audioimport"));
     if !sidecar.exists() {
         return Ok(AudioImportSettings::default());
     }
@@ -354,6 +365,31 @@ mod tests {
 
         fs::remove_dir_all(&source_dir).ok();
         fs::remove_dir_all(&cache_dir).ok();
+    }
+
+    #[test]
+    fn audio_settings_serialize_round_trip_skips_unset() {
+        // Full sidecar round-trips deserialize -> serialize -> deserialize equal.
+        let toml_str = "load_type = \"streaming\"\nstreaming_threshold_seconds = 4.0\n";
+        let parsed: AudioImportSettings = toml::from_str(toml_str).expect("parse");
+        let serialized = toml::to_string(&parsed).expect("serialize");
+        let reparsed: AudioImportSettings = toml::from_str(&serialized).expect("reparse");
+        assert_eq!(parsed, reparsed);
+        assert_eq!(reparsed.load_type, Some(AudioImportLoadType::Streaming));
+        assert_eq!(reparsed.streaming_threshold_seconds, Some(4.0));
+
+        // Unset fields are skipped: only the explicit key is written.
+        let sparse = AudioImportSettings {
+            load_type: Some(AudioImportLoadType::Buffer),
+            streaming_threshold_seconds: None,
+        };
+        let serialized = toml::to_string(&sparse).expect("serialize sparse");
+        assert!(serialized.contains("load_type = \"buffer\""));
+        assert!(!serialized.contains("streaming_threshold_seconds"));
+
+        // Empty settings serialize to an empty document.
+        let empty = toml::to_string(&AudioImportSettings::default()).expect("serialize default");
+        assert!(empty.trim().is_empty(), "got: {empty:?}");
     }
 
     #[test]

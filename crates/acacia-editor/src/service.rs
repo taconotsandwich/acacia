@@ -2303,6 +2303,7 @@ fn project_error_kind(err: &EditorProjectError) -> EditorCommandErrorKind {
         | EditorProjectError::InvalidAssetPath(_)
         | EditorProjectError::AssetPathExists(_)
         | EditorProjectError::NotEditableMaterial(_)
+        | EditorProjectError::NotEditableAsset(_)
         | EditorProjectError::AssetEncodeFailed(_) => EditorCommandErrorKind::Asset,
         EditorProjectError::InvalidPath(_)
         | EditorProjectError::EmptyPath
@@ -2312,6 +2313,8 @@ fn project_error_kind(err: &EditorProjectError) -> EditorCommandErrorKind {
         | EditorProjectError::UnsupportedPrimitive(_)
         | EditorProjectError::UnknownMaterialField { .. }
         | EditorProjectError::InvalidMaterialFieldValue { .. }
+        | EditorProjectError::UnknownImportField { .. }
+        | EditorProjectError::InvalidImportFieldValue { .. }
         | EditorProjectError::InvalidAssetName(_) => EditorCommandErrorKind::Validation,
         EditorProjectError::EnginePathsUnavailable
         | EditorProjectError::DotnetBuildFailed(_)
