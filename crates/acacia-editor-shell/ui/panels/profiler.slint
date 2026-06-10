@@ -22,8 +22,10 @@ export component ProfilerPanel inherits Rectangle {
             VerticalLayout {
                 padding-left: Theme.panel-pad-h;
                 padding-right: Theme.panel-pad-h;
-                padding-top: Theme.panel-pad-v;
-                padding-bottom: Theme.panel-pad-v;
+                // Fixed-height layout children pin to padding-top, so split the
+                // strip's slack evenly to center the control boxes.
+                padding-top: (Theme.toolbar-height - Theme.field-height) / 2;
+                padding-bottom: (Theme.toolbar-height - Theme.field-height) / 2;
                 HorizontalLayout {
                     spacing: Theme.spacing-loose;
                     // Every direct child shares Theme.field-height so the strip's
@@ -105,7 +107,7 @@ export component ProfilerPanel inherits Rectangle {
 
             // Phases (fixed 7) with proportional bars.
             VerticalLayout {
-                width: 240px;
+                width: 220px;
                 Text {
                     text: "Phases";
                     color: Theme.dim-text;
@@ -158,53 +160,63 @@ export component ProfilerPanel inherits Rectangle {
                 }
             }
 
-            // Systems (scrollable), longest-first.
-            VerticalLayout {
-                horizontal-stretch: 1;
-                Text {
-                    text: "Systems";
-                    color: Theme.dim-text;
-                    font-size: Theme.font-body;
-                    font-family: Theme.ui-font;
-                    font-weight: 700;
-                    height: Theme.row-height;
-                    vertical-alignment: center;
-                    x: Theme.spacing-tight;
-                }
-                ListView {
-                    vertical-stretch: 1;
-                    for row in EditorBridge.system-rows: Rectangle {
-                        width: parent.width;
+            // Systems (scrollable), longest-first. The widest stretch share:
+            // system names are long Rust paths and this is the column the
+            // panel exists for; Spans/GPU shrink to their floors first. The
+            // stretch lives on a plain Rectangle because a layout element
+            // derives its stretch from its children and ignores an explicit
+            // factor.
+            Rectangle {
+                horizontal-stretch: 3;
+                min-width: 160px;
+                VerticalLayout {
+                    Text {
+                        text: "Systems";
+                        color: Theme.dim-text;
+                        font-size: Theme.font-body;
+                        font-family: Theme.ui-font;
+                        font-weight: 700;
                         height: Theme.row-height;
-                        HorizontalLayout {
-                            padding-left: 4px;
-                            padding-right: 4px;
-                            spacing: Theme.spacing-norm;
-                            Text {
-                                text: row.name;
-                                color: Theme.text;
-                                font-size: Theme.font-body;
-                                font-family: Theme.ui-font;
-                                vertical-alignment: center;
-                                horizontal-stretch: 1;
-                                overflow: elide;
-                            }
-                            Text {
-                                text: row.phase;
-                                color: Theme.dim-text;
-                                font-size: Theme.font-body;
-                                font-family: Theme.ui-font;
-                                vertical-alignment: center;
-                                width: 80px;
-                            }
-                            Text {
-                                text: row.ms-text;
-                                color: Theme.dim-text;
-                                font-size: Theme.font-body;
-                                font-family: Theme.ui-font;
-                                vertical-alignment: center;
-                                width: 56px;
-                                horizontal-alignment: right;
+                        vertical-alignment: center;
+                        x: Theme.spacing-tight;
+                    }
+                    ListView {
+                        vertical-stretch: 1;
+                        for row in EditorBridge.system-rows: Rectangle {
+                            width: parent.width;
+                            height: Theme.row-height;
+                            HorizontalLayout {
+                                padding-left: 4px;
+                                padding-right: 4px;
+                                spacing: Theme.spacing-norm;
+                                Text {
+                                    text: row.name;
+                                    color: Theme.text;
+                                    font-size: Theme.font-body;
+                                    font-family: Theme.ui-font;
+                                    vertical-alignment: center;
+                                    horizontal-stretch: 1;
+                                    overflow: elide;
+                                }
+                                Text {
+                                    // Widest phase names ("EarlyUpdate",
+                                    // "FixedUpdate") are 11 mono chars = 73px.
+                                    text: row.phase;
+                                    color: Theme.dim-text;
+                                    font-size: Theme.font-body;
+                                    font-family: Theme.ui-font;
+                                    vertical-alignment: center;
+                                    width: 76px;
+                                }
+                                Text {
+                                    text: row.ms-text;
+                                    color: Theme.dim-text;
+                                    font-size: Theme.font-body;
+                                    font-family: Theme.ui-font;
+                                    vertical-alignment: center;
+                                    width: 56px;
+                                    horizontal-alignment: right;
+                                }
                             }
                         }
                     }
@@ -212,109 +224,123 @@ export component ProfilerPanel inherits Rectangle {
             }
 
             // Custom spans (scrollable), indented by depth.
-            VerticalLayout {
-                width: 200px;
-                Text {
-                    text: "Spans";
-                    color: Theme.dim-text;
-                    font-size: Theme.font-body;
-                    font-family: Theme.ui-font;
-                    font-weight: 700;
-                    height: Theme.row-height;
-                    vertical-alignment: center;
-                    x: Theme.spacing-tight;
-                }
-                ListView {
-                    vertical-stretch: 1;
-                    for row in EditorBridge.span-rows: Rectangle {
-                        width: parent.width;
+            Rectangle {
+                horizontal-stretch: 1;
+                min-width: 120px;
+                VerticalLayout {
+                    Text {
+                        text: "Spans";
+                        color: Theme.dim-text;
+                        font-size: Theme.font-body;
+                        font-family: Theme.ui-font;
+                        font-weight: 700;
                         height: Theme.row-height;
-                        HorizontalLayout {
-                            padding-left: 4px + row.depth * Theme.indent-step;
-                            padding-right: 4px;
-                            spacing: Theme.spacing-norm;
-                            Text {
-                                text: row.name;
-                                color: Theme.text;
-                                font-size: Theme.font-body;
-                                font-family: Theme.ui-font;
-                                vertical-alignment: center;
-                                horizontal-stretch: 1;
-                                overflow: elide;
-                            }
-                            Text {
-                                text: row.ms-text;
-                                color: Theme.dim-text;
-                                font-size: Theme.font-body;
-                                font-family: Theme.ui-font;
-                                vertical-alignment: center;
-                                width: 56px;
-                                horizontal-alignment: right;
+                        vertical-alignment: center;
+                        x: Theme.spacing-tight;
+                    }
+                    ListView {
+                        vertical-stretch: 1;
+                        for row in EditorBridge.span-rows: Rectangle {
+                            width: parent.width;
+                            height: Theme.row-height;
+                            HorizontalLayout {
+                                padding-left: 4px + row.depth * Theme.indent-step;
+                                padding-right: 4px;
+                                spacing: Theme.spacing-norm;
+                                Text {
+                                    text: row.name;
+                                    color: Theme.text;
+                                    font-size: Theme.font-body;
+                                    font-family: Theme.ui-font;
+                                    vertical-alignment: center;
+                                    horizontal-stretch: 1;
+                                    overflow: elide;
+                                }
+                                Text {
+                                    text: row.ms-text;
+                                    color: Theme.dim-text;
+                                    font-size: Theme.font-body;
+                                    font-family: Theme.ui-font;
+                                    vertical-alignment: center;
+                                    width: 56px;
+                                    horizontal-alignment: right;
+                                }
                             }
                         }
                     }
-                }
-                Text {
-                    text: EditorBridge.span-rows.length == 0 ? "No spans recorded" : "";
-                    color: Theme.dim-text;
-                    font-size: Theme.font-caption;
-                    font-family: Theme.ui-font;
-                    height: EditorBridge.span-rows.length == 0 ? Theme.row-height : 0px;
-                    vertical-alignment: center;
+                    Text {
+                        text: EditorBridge.span-rows.length == 0 ? "No spans recorded" : "";
+                        color: Theme.dim-text;
+                        font-size: Theme.font-caption;
+                        font-family: Theme.ui-font;
+                        height: EditorBridge.span-rows.length == 0 ? Theme.row-height : 0px;
+                        vertical-alignment: center;
+                        // Share the rows' left inset; elide keeps the caption from
+                        // inflating the now-stretchy column's minimum width.
+                        x: Theme.spacing-tight;
+                        overflow: elide;
+                    }
                 }
             }
 
             // GPU passes (scrollable); empty until the render path emits
             // GpuPassTiming (a v1 follow-up).
-            VerticalLayout {
-                width: 170px;
-                Text {
-                    text: "GPU";
-                    color: Theme.dim-text;
-                    font-size: Theme.font-body;
-                    font-family: Theme.ui-font;
-                    font-weight: 700;
-                    height: Theme.row-height;
-                    vertical-alignment: center;
-                    x: Theme.spacing-tight;
-                }
-                ListView {
-                    vertical-stretch: 1;
-                    for row in EditorBridge.gpu-pass-rows: Rectangle {
-                        width: parent.width;
+            Rectangle {
+                horizontal-stretch: 1;
+                min-width: 120px;
+                VerticalLayout {
+                    Text {
+                        text: "GPU";
+                        color: Theme.dim-text;
+                        font-size: Theme.font-body;
+                        font-family: Theme.ui-font;
+                        font-weight: 700;
                         height: Theme.row-height;
-                        HorizontalLayout {
-                            padding-left: 4px;
-                            padding-right: 4px;
-                            spacing: Theme.spacing-norm;
-                            Text {
-                                text: row.name;
-                                color: Theme.text;
-                                font-size: Theme.font-body;
-                                font-family: Theme.ui-font;
-                                vertical-alignment: center;
-                                horizontal-stretch: 1;
-                                overflow: elide;
-                            }
-                            Text {
-                                text: row.ms-text;
-                                color: Theme.dim-text;
-                                font-size: Theme.font-body;
-                                font-family: Theme.ui-font;
-                                vertical-alignment: center;
-                                width: 56px;
-                                horizontal-alignment: right;
+                        vertical-alignment: center;
+                        x: Theme.spacing-tight;
+                    }
+                    ListView {
+                        vertical-stretch: 1;
+                        for row in EditorBridge.gpu-pass-rows: Rectangle {
+                            width: parent.width;
+                            height: Theme.row-height;
+                            HorizontalLayout {
+                                padding-left: 4px;
+                                padding-right: 4px;
+                                spacing: Theme.spacing-norm;
+                                Text {
+                                    text: row.name;
+                                    color: Theme.text;
+                                    font-size: Theme.font-body;
+                                    font-family: Theme.ui-font;
+                                    vertical-alignment: center;
+                                    horizontal-stretch: 1;
+                                    overflow: elide;
+                                }
+                                Text {
+                                    text: row.ms-text;
+                                    color: Theme.dim-text;
+                                    font-size: Theme.font-body;
+                                    font-family: Theme.ui-font;
+                                    vertical-alignment: center;
+                                    width: 56px;
+                                    horizontal-alignment: right;
+                                }
                             }
                         }
                     }
+                    Text {
+                        text: EditorBridge.gpu-pass-rows.length == 0 ? "No GPU timing captured" : "";
+                        color: Theme.dim-text;
+                        font-size: Theme.font-caption;
+                        font-family: Theme.ui-font;
+                        height: EditorBridge.gpu-pass-rows.length == 0 ? Theme.row-height : 0px;
+                        vertical-alignment: center;
+                        // Share the rows' left inset; elide keeps the caption from
+                        // inflating the now-stretchy column's minimum width.
+                        x: Theme.spacing-tight;
+                        overflow: elide;
                 }
-                Text {
-                    text: EditorBridge.gpu-pass-rows.length == 0 ? "No GPU timing captured" : "";
-                    color: Theme.dim-text;
-                    font-size: Theme.font-caption;
-                    font-family: Theme.ui-font;
-                    height: EditorBridge.gpu-pass-rows.length == 0 ? Theme.row-height : 0px;
-                    vertical-alignment: center;
                 }
             }
         }

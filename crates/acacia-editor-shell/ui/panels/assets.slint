@@ -298,16 +298,24 @@ export component AssetsPanel inherits Rectangle {
                 label-font-size: Theme.font-caption;
             }
             AssetBrowserActionsButton {
+                // Fixed-height layout children pin to padding-top; center the
+                // 24px button in the strip explicitly.
+                y: (parent.height - self.height) / 2;
             }
         }
     }
 
+    // Selection strip: rename + labels fields with kind/state captions. The
+    // asset's path is NOT repeated here -- the inspector header already shows
+    // it, and the fixed columns must fit the content pane without pushing
+    // anything past the panel edge.
     if EditorBridge.has-asset-selection: Rectangle {
         x: root.folder-pane-width;
         y: Theme.toolbar-height;
         width: root.content-width;
         height: 34px;
         background: Theme.header-bg;
+        clip: true;
         Rectangle {
             y: parent.height - 1px;
             height: 1px;
@@ -316,6 +324,10 @@ export component AssetsPanel inherits Rectangle {
         HorizontalLayout {
             padding-left: 8px;
             padding-right: 8px;
+            // Fixed-height layout children pin to padding-top, so split the
+            // strip's slack evenly to center the 26px field boxes.
+            padding-top: 4px;
+            padding-bottom: 4px;
             spacing: 10px;
             FlatField {
                 text: EditorBridge.selected-asset-name;
@@ -346,14 +358,6 @@ export component AssetsPanel inherits Rectangle {
                 label-font-size: Theme.font-body;
                 width: 74px;
                 overflow: elide;
-            }
-            AlignedText {
-                text: EditorBridge.selected-asset-path;
-                color: Theme.dim-text;
-                label-font-size: Theme.font-caption;
-                width: 200px;
-                overflow: elide;
-                horizontal-alignment: right;
             }
         }
     }
