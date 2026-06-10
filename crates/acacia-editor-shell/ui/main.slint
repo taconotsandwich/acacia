@@ -38,7 +38,7 @@ component ToolButton inherits Rectangle {
         alignment: center;
         padding-left: 8px;
         padding-right: 8px;
-        spacing: 6px;
+        spacing: Theme.spacing-norm;
         if root.has-icon: Rectangle {
             width: Theme.icon-size;
             height: Theme.icon-size;
@@ -49,13 +49,13 @@ component ToolButton inherits Rectangle {
                 width: Theme.icon-size;
                 height: Theme.icon-size;
                 icon-size: Theme.icon-size;
-                y-nudge: root.label != "" ? -1px : 0px;
+                y-nudge: root.label != "" ? Theme.baseline-nudge : 0px;
             }
         }
         if root.label != "": Text {
             text: root.label;
             color: root.glyph;
-            font-size: 12px;
+            font-size: Theme.font-label;
             font-family: Theme.ui-font;
             vertical-alignment: center;
         }
@@ -78,9 +78,13 @@ component ToolButton inherits Rectangle {
 
 component ToolbarSeparator inherits Rectangle {
     width: 1px;
-    height: Theme.icon-button-size - 10px;
-    y: 5px;
-    background: Theme.border;
+    background: transparent;
+    Rectangle {
+        width: 1px;
+        height: Theme.icon-button-size - 10px;
+        y: (parent.height - self.height) / 2;
+        background: Theme.border;
+    }
 }
 
 component WindowMenuRow inherits Rectangle {
@@ -134,7 +138,7 @@ component PopupActionRow inherits Rectangle {
         Text {
             text: root.text;
             color: Theme.text;
-            font-size: 12px;
+            font-size: Theme.font-label;
             font-family: Theme.ui-font;
             vertical-alignment: center;
             overflow: elide;
@@ -242,11 +246,11 @@ export component MainWindow inherits Window {
                 background: Theme.border;
             }
             HorizontalLayout {
-                padding-left: 6px;
-                padding-right: 6px;
-                padding-top: 2px;
-                padding-bottom: 2px;
-                spacing: 6px;
+                padding-left: Theme.panel-pad-h;
+                padding-right: Theme.panel-pad-h;
+                padding-top: Theme.panel-pad-v;
+                padding-bottom: Theme.panel-pad-v;
+                spacing: Theme.spacing-norm;
 
                 // LEFT: transform-tool segmented group, gated off during play.
                 Rectangle {
@@ -303,7 +307,7 @@ export component MainWindow inherits Window {
                         height: 100%;
                         text: EditorBridge.has-inspector-selection ? EditorBridge.inspector-target-name : "World";
                         color: Theme.dim-text;
-                        font-size: 11px;
+                        font-size: Theme.font-body;
                         font-family: Theme.ui-font;
                         vertical-alignment: center;
                         overflow: elide;
@@ -339,7 +343,7 @@ export component MainWindow inherits Window {
                 HorizontalLayout {
                     horizontal-stretch: 0;
                     alignment: end;
-                    spacing: 4px;
+                    spacing: Theme.spacing-norm;
                     ToolButton {
                         icon: Icons.save;
                         tooltip: "Save current world";
@@ -422,7 +426,7 @@ export component MainWindow inherits Window {
                 Text {
                     text: EditorBridge.has-inspector-selection ? EditorBridge.inspector-target-name : "No selection";
                     color: Theme.dim-text;
-                    font-size: 11px;
+                    font-size: Theme.font-body;
                     font-family: Theme.ui-font;
                     vertical-alignment: center;
                     overflow: elide;
@@ -430,14 +434,14 @@ export component MainWindow inherits Window {
                 Text {
                     text: EditorBridge.is-playing ? "Playing" : "";
                     color: Theme.accent;
-                    font-size: 11px;
+                    font-size: Theme.font-body;
                     font-family: Theme.ui-font;
                     vertical-alignment: center;
                 }
                 Text {
                     text: EditorBridge.viewport-status;
                     color: Theme.dim-text;
-                    font-size: 11px;
+                    font-size: Theme.font-body;
                     font-family: Theme.ui-font;
                     vertical-alignment: center;
                     horizontal-alignment: right;

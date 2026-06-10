@@ -20,12 +20,12 @@ export component ProfilerPanel inherits Rectangle {
             height: Theme.toolbar-height;
             background: Theme.header-bg;
             VerticalLayout {
-                padding-left: 4px;
-                padding-right: 4px;
-                padding-top: 2px;
-                padding-bottom: 2px;
+                padding-left: Theme.panel-pad-h;
+                padding-right: Theme.panel-pad-h;
+                padding-top: Theme.panel-pad-v;
+                padding-bottom: Theme.panel-pad-v;
                 HorizontalLayout {
-                    spacing: 8px;
+                    spacing: Theme.spacing-loose;
                     MonoCheck {
                         text: "Profiling";
                         tooltip: "Collect profiler samples";
@@ -53,7 +53,7 @@ export component ProfilerPanel inherits Rectangle {
                     Text {
                         text: EditorBridge.profiler-status;
                         color: Theme.dim-text;
-                        font-size: 11px;
+                        font-size: Theme.font-body;
                         font-family: Theme.ui-font;
                         vertical-alignment: center;
                         horizontal-stretch: 1;
@@ -95,7 +95,7 @@ export component ProfilerPanel inherits Rectangle {
         HorizontalLayout {
             vertical-stretch: 1;
             padding: 2px;
-            spacing: 4px;
+            spacing: Theme.spacing-tight;
 
             // Phases (fixed 7) with proportional bars.
             VerticalLayout {
@@ -103,7 +103,7 @@ export component ProfilerPanel inherits Rectangle {
                 Text {
                     text: "Phases";
                     color: Theme.dim-text;
-                    font-size: 11px;
+                    font-size: Theme.font-body;
                     font-family: Theme.ui-font;
                     font-weight: 700;
                     height: Theme.row-height;
@@ -117,11 +117,11 @@ export component ProfilerPanel inherits Rectangle {
                         HorizontalLayout {
                             padding-left: 4px;
                             padding-right: 4px;
-                            spacing: 6px;
+                            spacing: Theme.spacing-norm;
                             Text {
                                 text: row.name;
                                 color: Theme.text;
-                                font-size: 11px;
+                                font-size: Theme.font-body;
                                 font-family: Theme.ui-font;
                                 vertical-alignment: center;
                                 width: 84px;
@@ -140,7 +140,7 @@ export component ProfilerPanel inherits Rectangle {
                             Text {
                                 text: row.ms-text;
                                 color: Theme.dim-text;
-                                font-size: 11px;
+                                font-size: Theme.font-body;
                                 font-family: Theme.ui-font;
                                 vertical-alignment: center;
                                 width: 56px;
@@ -157,7 +157,7 @@ export component ProfilerPanel inherits Rectangle {
                 Text {
                     text: "Systems";
                     color: Theme.dim-text;
-                    font-size: 11px;
+                    font-size: Theme.font-body;
                     font-family: Theme.ui-font;
                     font-weight: 700;
                     height: Theme.row-height;
@@ -171,11 +171,11 @@ export component ProfilerPanel inherits Rectangle {
                         HorizontalLayout {
                             padding-left: 4px;
                             padding-right: 4px;
-                            spacing: 6px;
+                            spacing: Theme.spacing-norm;
                             Text {
                                 text: row.name;
                                 color: Theme.text;
-                                font-size: 11px;
+                                font-size: Theme.font-body;
                                 font-family: Theme.ui-font;
                                 vertical-alignment: center;
                                 horizontal-stretch: 1;
@@ -184,7 +184,7 @@ export component ProfilerPanel inherits Rectangle {
                             Text {
                                 text: row.phase;
                                 color: Theme.dim-text;
-                                font-size: 10px;
+                                font-size: Theme.font-body;
                                 font-family: Theme.ui-font;
                                 vertical-alignment: center;
                                 width: 80px;
@@ -192,7 +192,7 @@ export component ProfilerPanel inherits Rectangle {
                             Text {
                                 text: row.ms-text;
                                 color: Theme.dim-text;
-                                font-size: 11px;
+                                font-size: Theme.font-body;
                                 font-family: Theme.ui-font;
                                 vertical-alignment: center;
                                 width: 56px;
@@ -209,7 +209,7 @@ export component ProfilerPanel inherits Rectangle {
                 Text {
                     text: "Spans";
                     color: Theme.dim-text;
-                    font-size: 11px;
+                    font-size: Theme.font-body;
                     font-family: Theme.ui-font;
                     font-weight: 700;
                     height: Theme.row-height;
@@ -221,13 +221,13 @@ export component ProfilerPanel inherits Rectangle {
                         width: parent.width;
                         height: Theme.row-height;
                         HorizontalLayout {
-                            padding-left: 4px + row.depth * 12px;
+                            padding-left: 4px + row.depth * Theme.indent-step;
                             padding-right: 4px;
-                            spacing: 6px;
+                            spacing: Theme.spacing-norm;
                             Text {
                                 text: row.name;
                                 color: Theme.text;
-                                font-size: 11px;
+                                font-size: Theme.font-body;
                                 font-family: Theme.ui-font;
                                 vertical-alignment: center;
                                 horizontal-stretch: 1;
@@ -236,7 +236,7 @@ export component ProfilerPanel inherits Rectangle {
                             Text {
                                 text: row.ms-text;
                                 color: Theme.dim-text;
-                                font-size: 11px;
+                                font-size: Theme.font-body;
                                 font-family: Theme.ui-font;
                                 vertical-alignment: center;
                                 width: 52px;
@@ -248,7 +248,7 @@ export component ProfilerPanel inherits Rectangle {
                 Text {
                     text: EditorBridge.span-rows.length == 0 ? "No spans recorded" : "";
                     color: Theme.dim-text;
-                    font-size: 10px;
+                    font-size: Theme.font-caption;
                     font-family: Theme.ui-font;
                     height: EditorBridge.span-rows.length == 0 ? Theme.row-height : 0px;
                     vertical-alignment: center;
@@ -262,7 +262,7 @@ export component ProfilerPanel inherits Rectangle {
                 Text {
                     text: "GPU";
                     color: Theme.dim-text;
-                    font-size: 11px;
+                    font-size: Theme.font-body;
                     font-family: Theme.ui-font;
                     font-weight: 700;
                     height: Theme.row-height;
@@ -276,11 +276,11 @@ export component ProfilerPanel inherits Rectangle {
                         HorizontalLayout {
                             padding-left: 4px;
                             padding-right: 4px;
-                            spacing: 6px;
+                            spacing: Theme.spacing-norm;
                             Text {
                                 text: row.name;
                                 color: Theme.text;
-                                font-size: 11px;
+                                font-size: Theme.font-body;
                                 font-family: Theme.ui-font;
                                 vertical-alignment: center;
                                 horizontal-stretch: 1;
@@ -289,7 +289,7 @@ export component ProfilerPanel inherits Rectangle {
                             Text {
                                 text: row.ms-text;
                                 color: Theme.dim-text;
-                                font-size: 11px;
+                                font-size: Theme.font-body;
                                 font-family: Theme.ui-font;
                                 vertical-alignment: center;
                                 width: 52px;
@@ -301,7 +301,7 @@ export component ProfilerPanel inherits Rectangle {
                 Text {
                     text: EditorBridge.gpu-pass-rows.length == 0 ? "No GPU timing captured" : "";
                     color: Theme.dim-text;
-                    font-size: 10px;
+                    font-size: Theme.font-caption;
                     font-family: Theme.ui-font;
                     height: EditorBridge.gpu-pass-rows.length == 0 ? Theme.row-height : 0px;
                     vertical-alignment: center;

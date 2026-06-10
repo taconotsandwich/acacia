@@ -210,4 +210,34 @@ export global Theme {
     out property <length> inspector-width: 360px;
     out property <length> bottom-height: 220px;
     out property <string> ui-font: "JetBrains Mono";
+
+    // Typography scale. Caption for dim sub-labels and badges, body for most
+    // panel text, label for control/row names.
+    out property <length> font-caption: 10px;
+    out property <length> font-body: 11px;
+    out property <length> font-label: 12px;
+
+    // Spacing scale for gaps between siblings in a row/column.
+    out property <length> spacing-tight: 4px;
+    out property <length> spacing-norm: 6px;
+    out property <length> spacing-loose: 8px;
+
+    // Header/toolbar strip insets (the dense action strips atop each panel).
+    out property <length> panel-pad-h: 6px;
+    out property <length> panel-pad-v: 2px;
+
+    // List-row horizontal inset (folder/console/hierarchy rows).
+    out property <length> row-pad-h: 6px;
+    // One depth step of indentation in a tree row.
+    out property <length> indent-step: 12px;
+
+    // JetBrains Mono icon/text baseline compensation: the glyph metrics sit a
+    // pixel low, so centered icons/text next to it get nudged up by this.
+    out property <length> baseline-nudge: -1px;
+
+    // Compact inspector control height (distinct from `field-height` used by
+    // standalone fields).
+    out property <length> inspector-field-height: 24px;
+    // Asset list-view row height (holds a 22px thumbnail).
+    out property <length> asset-grid-row-height: 30px;
 }

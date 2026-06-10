@@ -21,12 +21,12 @@ export component ConsolePanel inherits Rectangle {
             height: Theme.toolbar-height;
             background: Theme.header-bg;
             VerticalLayout {
-                padding-left: 4px;
-                padding-right: 4px;
-                padding-top: 2px;
-                padding-bottom: 2px;
+                padding-left: Theme.panel-pad-h;
+                padding-right: Theme.panel-pad-h;
+                padding-top: Theme.panel-pad-v;
+                padding-bottom: Theme.panel-pad-v;
                 HorizontalLayout {
-                    spacing: 4px;
+                    spacing: Theme.spacing-tight;
                     FlatButton {
                         text: "Clear";
                         icon: Icons.trash;
@@ -56,9 +56,9 @@ export component ConsolePanel inherits Rectangle {
                 width: parent.width;
                 height: Theme.row-height;
                 HorizontalLayout {
-                    padding-left: 8px;
-                    padding-right: 8px;
-                    spacing: 6px;
+                    padding-left: Theme.row-pad-h;
+                    padding-right: Theme.row-pad-h;
+                    spacing: Theme.spacing-norm;
                     AlignedIcon {
                         source: row.level == "Error"
                             ? Icons.error
@@ -69,14 +69,14 @@ export component ConsolePanel inherits Rectangle {
                         width: 14px;
                         height: 100%;
                         icon-size: 14px;
-                        y-nudge: -1px;
+                        y-nudge: Theme.baseline-nudge;
                     }
                     Text {
                         text: row.message;
                         color: row.level == "Error"
                             ? Theme.error-text
                             : (row.level == "Warn" ? Theme.warn-text : Theme.text);
-                        font-size: 12px;
+                        font-size: Theme.font-label;
                         font-family: Theme.ui-font;
                         vertical-alignment: center;
                         overflow: elide;
@@ -85,7 +85,7 @@ export component ConsolePanel inherits Rectangle {
                     Text {
                         text: row.source;
                         color: Theme.dim-text;
-                        font-size: 11px;
+                        font-size: Theme.font-body;
                         font-family: Theme.ui-font;
                         vertical-alignment: center;
                         width: 120px;

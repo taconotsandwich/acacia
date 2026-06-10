@@ -5,11 +5,11 @@ export component TasksPanel inherits Rectangle {
 
     VerticalLayout {
         padding: 8px;
-        spacing: 6px;
+        spacing: Theme.spacing-norm;
         Text {
             text: "No queued tasks";
             color: Theme.dim-text;
-            font-size: 12px;
+            font-size: Theme.font-label;
             font-family: Theme.ui-font;
             vertical-alignment: center;
         }
@@ -20,7 +20,7 @@ export component TasksPanel inherits Rectangle {
         Text {
             text: "Imports, builds, and saves appear here";
             color: Theme.dim-text;
-            font-size: 11px;
+            font-size: Theme.font-body;
             font-family: Theme.ui-font;
         }
     }

@@ -151,22 +151,22 @@ export component AssetsPanel inherits Rectangle {
                         EditorBridge.select-folder(row.path);
                     }
                     HorizontalLayout {
-                        padding-left: 6px + row.depth * 12px;
-                        padding-right: 6px;
-                        spacing: 5px;
+                        padding-left: Theme.row-pad-h + row.depth * Theme.indent-step;
+                        padding-right: Theme.row-pad-h;
+                        spacing: Theme.spacing-norm;
                         IconTextRow {
                             icon: Icons.folder;
                             text: row.name;
                             content-color: Theme.text;
                             icon-size: 14px;
-                            label-font-size: 12px;
+                            label-font-size: Theme.font-label;
                             gap: 5px;
                             horizontal-stretch: 1;
                         }
                         AlignedText {
                             text: row.asset-count > 0 ? "\{row.asset-count}" : "";
                             color: Theme.dim-text;
-                            label-font-size: 11px;
+                            label-font-size: Theme.font-body;
                         }
                     }
                 }
@@ -182,22 +182,22 @@ export component AssetsPanel inherits Rectangle {
         background: Theme.header-bg;
         clip: true;
         HorizontalLayout {
-            padding-left: 8px;
-            padding-right: 4px;
-            padding-top: 2px;
-            padding-bottom: 2px;
-            spacing: 6px;
+            padding-left: Theme.panel-pad-h;
+            padding-right: Theme.panel-pad-h;
+            padding-top: Theme.panel-pad-v;
+            padding-bottom: Theme.panel-pad-v;
+            spacing: Theme.spacing-norm;
             AlignedText {
                 text: EditorBridge.asset-browser-folder == "" ? "Assets" : "Assets / " + EditorBridge.asset-browser-folder;
                 color: Theme.dim-text;
-                label-font-size: 11px;
+                label-font-size: Theme.font-body;
                 overflow: elide;
                 horizontal-stretch: 1;
             }
             AlignedText {
                 text: EditorBridge.assets-list-view ? "List" : "Grid";
                 color: Theme.dim-text;
-                label-font-size: 10px;
+                label-font-size: Theme.font-caption;
             }
             AssetBrowserActionsButton {
             }
@@ -230,21 +230,21 @@ export component AssetsPanel inherits Rectangle {
             AlignedText {
                 text: EditorBridge.selected-asset-kind;
                 color: Theme.dim-text;
-                label-font-size: 11px;
+                label-font-size: Theme.font-body;
                 width: 92px;
                 overflow: elide;
             }
             AlignedText {
                 text: EditorBridge.selected-asset-state;
                 color: Theme.dim-text;
-                label-font-size: 11px;
+                label-font-size: Theme.font-body;
                 width: 74px;
                 overflow: elide;
             }
             AlignedText {
                 text: EditorBridge.selected-asset-path;
                 color: Theme.dim-text;
-                label-font-size: 10px;
+                label-font-size: Theme.font-caption;
                 width: 240px;
                 overflow: elide;
                 horizontal-alignment: right;
@@ -263,7 +263,7 @@ export component AssetsPanel inherits Rectangle {
         if EditorBridge.assets-list-view: list-canvas := Rectangle {
             width: 100%;
             height: 100%;
-            property <length> row-h: 30px;
+            property <length> row-h: Theme.asset-grid-row-height;
             property <int> folder-count: EditorBridge.asset-child-folder-rows.length;
             property <int> item-count: EditorBridge.asset-child-folder-rows.length + EditorBridge.asset-rows.length;
 
@@ -284,34 +284,34 @@ export component AssetsPanel inherits Rectangle {
                     HorizontalLayout {
                         padding-left: 8px;
                         padding-right: 8px;
-                        spacing: 8px;
+                        spacing: Theme.spacing-loose;
                         IconTextRow {
                             icon: Icons.folder;
                             text: folder.name;
                             content-color: Theme.text;
                             icon-size: 14px;
-                            label-font-size: 12px;
+                            label-font-size: Theme.font-label;
                             gap: 8px;
                             horizontal-stretch: 1;
                         }
                         AlignedText {
                             text: "Folder";
                             color: Theme.dim-text;
-                            label-font-size: 11px;
+                            label-font-size: Theme.font-body;
                             width: 92px;
                             overflow: elide;
                         }
                         AlignedText {
                             text: folder.asset-count > 0 ? "\{folder.asset-count}" : "";
                             color: Theme.dim-text;
-                            label-font-size: 11px;
+                            label-font-size: Theme.font-body;
                             width: 74px;
                             overflow: elide;
                         }
                         AlignedText {
                             text: folder.path;
                             color: Theme.dim-text;
-                            label-font-size: 10px;
+                            label-font-size: Theme.font-caption;
                             horizontal-alignment: right;
                             width: 220px;
                             overflow: elide;
@@ -339,7 +339,7 @@ export component AssetsPanel inherits Rectangle {
                     HorizontalLayout {
                         padding-left: 8px;
                         padding-right: 8px;
-                        spacing: 8px;
+                        spacing: Theme.spacing-loose;
                         Image {
                             source: tile.thumbnail;
                             image-fit: contain;
@@ -350,28 +350,28 @@ export component AssetsPanel inherits Rectangle {
                         AlignedText {
                             text: tile.name;
                             color: Theme.text;
-                            label-font-size: 12px;
+                            label-font-size: Theme.font-label;
                             overflow: elide;
                             horizontal-stretch: 1;
                         }
                         AlignedText {
                             text: tile.kind;
                             color: Theme.dim-text;
-                            label-font-size: 11px;
+                            label-font-size: Theme.font-body;
                             width: 92px;
                             overflow: elide;
                         }
                         AlignedText {
                             text: tile.state;
                             color: Theme.dim-text;
-                            label-font-size: 11px;
+                            label-font-size: Theme.font-body;
                             width: 74px;
                             overflow: elide;
                         }
                         AlignedText {
                             text: tile.path;
                             color: Theme.dim-text;
-                            label-font-size: 10px;
+                            label-font-size: Theme.font-caption;
                             horizontal-alignment: right;
                             width: 220px;
                             overflow: elide;
@@ -412,7 +412,7 @@ export component AssetsPanel inherits Rectangle {
                     }
                     VerticalLayout {
                         padding: 6px;
-                        spacing: 4px;
+                        spacing: Theme.spacing-tight;
                         AlignedIcon {
                             source: Icons.folder;
                             tint: Theme.text;
@@ -423,7 +423,7 @@ export component AssetsPanel inherits Rectangle {
                         Text {
                             text: folder.name;
                             color: Theme.text;
-                            font-size: 11px;
+                            font-size: Theme.font-body;
                             font-family: Theme.ui-font;
                             horizontal-alignment: center;
                             vertical-alignment: center;
@@ -433,7 +433,7 @@ export component AssetsPanel inherits Rectangle {
                         Text {
                             text: folder.asset-count > 0 ? "\{folder.asset-count} assets" : "Folder";
                             color: Theme.dim-text;
-                            font-size: 9px;
+                            font-size: Theme.font-caption;
                             font-family: Theme.ui-font;
                             horizontal-alignment: center;
                             vertical-alignment: center;
@@ -462,7 +462,7 @@ export component AssetsPanel inherits Rectangle {
                     }
                     VerticalLayout {
                         padding: 6px;
-                        spacing: 4px;
+                        spacing: Theme.spacing-tight;
                         Image {
                             source: tile.thumbnail;
                             image-fit: contain;
@@ -472,7 +472,7 @@ export component AssetsPanel inherits Rectangle {
                         Text {
                             text: tile.name;
                             color: Theme.text;
-                            font-size: 11px;
+                            font-size: Theme.font-body;
                             font-family: Theme.ui-font;
                             horizontal-alignment: center;
                             vertical-alignment: center;
@@ -482,7 +482,7 @@ export component AssetsPanel inherits Rectangle {
                         Text {
                             text: tile.kind + " / " + tile.state;
                             color: Theme.dim-text;
-                            font-size: 9px;
+                            font-size: Theme.font-caption;
                             font-family: Theme.ui-font;
                             horizontal-alignment: center;
                             vertical-alignment: center;

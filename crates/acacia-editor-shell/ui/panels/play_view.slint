@@ -23,7 +23,7 @@ component SegmentButton inherits Rectangle {
         height: 100%;
         text: root.text;
         color: root.active ? Theme.text : Theme.dim-text;
-        font-size: 11px;
+        font-size: Theme.font-body;
         font-family: Theme.ui-font;
         horizontal-alignment: center;
         vertical-alignment: center;
@@ -104,11 +104,11 @@ export component PlayViewPanel inherits Rectangle {
                 background: Theme.border;
             }
             HorizontalLayout {
-                padding-left: 6px;
-                padding-right: 6px;
-                padding-top: 2px;
-                padding-bottom: 2px;
-                spacing: 5px;
+                padding-left: Theme.panel-pad-h;
+                padding-right: Theme.panel-pad-h;
+                padding-top: Theme.panel-pad-v;
+                padding-bottom: Theme.panel-pad-v;
+                spacing: Theme.spacing-norm;
 
                 IconTransport {
                     tooltip: EditorBridge.is-playing ? "Stop play mode" : "Enter play mode";
@@ -159,7 +159,7 @@ export component PlayViewPanel inherits Rectangle {
                         ? (EditorBridge.is-playing ? "Play" : "Edit")
                         : EditorBridge.play-view-camera-status;
                     color: Theme.dim-text;
-                    font-size: 11px;
+                    font-size: Theme.font-body;
                     font-family: Theme.ui-font;
                     vertical-alignment: center;
                     horizontal-alignment: right;
@@ -267,7 +267,7 @@ export component PlayViewPanel inherits Rectangle {
                     Text {
                         text: EditorBridge.play-view-camera-status;
                         color: Theme.text;
-                        font-size: 11px;
+                        font-size: Theme.font-body;
                         font-family: Theme.ui-font;
                         vertical-alignment: center;
                         overflow: elide;
@@ -276,7 +276,7 @@ export component PlayViewPanel inherits Rectangle {
                     Text {
                         text: EditorBridge.is-playing ? "Runtime input active" : "Runtime input idle";
                         color: Theme.dim-text;
-                        font-size: 11px;
+                        font-size: Theme.font-body;
                         font-family: Theme.ui-font;
                         vertical-alignment: center;
                         horizontal-alignment: right;

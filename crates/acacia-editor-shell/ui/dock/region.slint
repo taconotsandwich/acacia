@@ -132,12 +132,12 @@ export component DockLeaf inherits Rectangle {
                         height: parent.height;
                         padding-left: 8px;
                         padding-right: 4px;
-                        spacing: 4px;
+                        spacing: Theme.spacing-tight;
 
                         label := Text {
                             text: tab.title;
                             color: tab.active ? Theme.text : Theme.dim-text;
-                            font-size: 11px;
+                            font-size: Theme.font-body;
                             font-family: Theme.ui-font;
                             font-weight: tab.active ? 600 : 400;
                             vertical-alignment: center;
@@ -261,7 +261,7 @@ export component DockLeaf inherits Rectangle {
                 height: 100%;
                 text: "Drop panels here";
                 color: Theme.dim-text;
-                font-size: 12px;
+                font-size: Theme.font-label;
                 font-family: Theme.ui-font;
                 horizontal-alignment: center;
                 vertical-alignment: center;
@@ -368,11 +368,11 @@ export component FloatingPanelWindow inherits Window {
                     HorizontalLayout {
                         padding-left: 8px;
                         padding-right: 4px;
-                        spacing: 5px;
+                        spacing: Theme.spacing-norm;
                         title-text := Text {
                             text: root.panel-title;
                             color: Theme.text;
-                            font-size: 11px;
+                            font-size: Theme.font-body;
                             font-family: Theme.ui-font;
                             font-weight: 600;
                             vertical-alignment: center;

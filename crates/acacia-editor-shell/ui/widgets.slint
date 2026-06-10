@@ -23,7 +23,7 @@ export component TooltipBubble inherits Rectangle {
         x: 6px;
         text: root.text;
         color: Theme.text;
-        font-size: 11px;
+        font-size: Theme.font-body;
         font-family: Theme.ui-font;
         vertical-alignment: center;
         horizontal-alignment: center;
@@ -51,7 +51,7 @@ export component AlignedIcon inherits Rectangle {
 }
 
 export component AlignedText inherits Text {
-    in property <length> label-font-size: 12px;
+    in property <length> label-font-size: Theme.font-label;
 
     height: 100%;
     font-size: root.label-font-size;
@@ -65,8 +65,8 @@ export component IconTextRow inherits Rectangle {
     in property <string> text;
     in property <color> content-color: Theme.text;
     in property <length> icon-size: Theme.icon-size;
-    in property <length> icon-y-nudge: -1px;
-    in property <length> label-font-size: 12px;
+    in property <length> icon-y-nudge: Theme.baseline-nudge;
+    in property <length> label-font-size: Theme.font-label;
     in property <length> leading-padding: 0px;
     in property <length> trailing-padding: 0px;
     in property <length> gap: 6px;
@@ -109,7 +109,7 @@ export component FlatField inherits Rectangle {
     in property <string> placeholder;
     in property <bool> enabled: true;
     in property <length> control-height: Theme.field-height;
-    in property <length> text-size: 12px;
+    in property <length> text-size: Theme.font-label;
     in property <length> text-y-nudge: 0px;
     // Reset the field to empty after Enter (for command-style inputs).
     in property <bool> clear-on-accept: false;
@@ -233,17 +233,17 @@ export component FlatButton inherits Rectangle {
         alignment: center;
         padding-left: root.has-text ? 8px : 6px;
         padding-right: root.has-text ? 8px : 6px;
-        spacing: 5px;
+        spacing: Theme.spacing-norm;
         if root.has-icon: AlignedIcon {
             source: root.icon;
             tint: root.glyph;
             icon-size: Theme.icon-size;
-            y-nudge: root.has-text ? -1px : 0px;
+            y-nudge: root.has-text ? Theme.baseline-nudge : 0px;
         }
         if root.has-text: AlignedText {
             text: root.text;
             color: root.glyph;
-            label-font-size: 12px;
+            label-font-size: Theme.font-label;
         }
     }
     touch := TouchArea {
@@ -278,7 +278,7 @@ export component MonoCheck inherits Rectangle {
     background: transparent;
 
     HorizontalLayout {
-        spacing: 5px;
+        spacing: Theme.spacing-norm;
         alignment: center;
         Rectangle {
             width: 16px;
@@ -307,7 +307,7 @@ export component MonoCheck inherits Rectangle {
         if root.text != "": AlignedText {
             text: root.text;
             color: root.enabled ? Theme.text : Theme.dim-text;
-            label-font-size: 12px;
+            label-font-size: Theme.font-label;
             overflow: elide;
         }
     }
@@ -333,7 +333,7 @@ export component MonoCheck inherits Rectangle {
 component ComboOptionItem inherits Rectangle {
     in property <string> label;
     in property <bool> selected: false;
-    in property <length> text-size: 12px;
+    in property <length> text-size: Theme.font-label;
     callback clicked;
 
     height: 26px;
@@ -370,8 +370,8 @@ export component ComboField inherits Rectangle {
     in property <string> tooltip;
     in property <bool> tooltip-above: false;
     in property <length> control-height: Theme.field-height;
-    in property <length> text-size: 12px;
-    in property <length> icon-y-nudge: -1px;
+    in property <length> text-size: Theme.font-label;
+    in property <length> icon-y-nudge: Theme.baseline-nudge;
     callback selected(string, int);
 
     property <string> effective-tooltip: root.tooltip != "" ? root.tooltip : "Choose option";
@@ -385,7 +385,7 @@ export component ComboField inherits Rectangle {
     HorizontalLayout {
         padding-left: 8px;
         padding-right: 6px;
-        spacing: 6px;
+        spacing: Theme.spacing-norm;
         AlignedText {
             text: root.current-value;
             color: root.enabled ? Theme.text : Theme.dim-text;
@@ -471,7 +471,7 @@ export component MenuActionRow inherits Rectangle {
         text: root.text;
         content-color: root.glyph;
         icon-size: Theme.icon-size;
-        label-font-size: 12px;
+        label-font-size: Theme.font-label;
         leading-padding: 10px;
         trailing-padding: 10px;
         gap: 8px;

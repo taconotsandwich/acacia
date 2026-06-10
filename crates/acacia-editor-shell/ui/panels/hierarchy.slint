@@ -72,7 +72,7 @@ export component HierarchyPanel inherits Rectangle {
                 Text {
                     text: EditorBridge.reparent-mark-status;
                     color: Theme.dim-text;
-                    font-size: 11px;
+                    font-size: Theme.font-body;
                     font-family: Theme.ui-font;
                     vertical-alignment: center;
                     overflow: elide;
@@ -86,17 +86,17 @@ export component HierarchyPanel inherits Rectangle {
             height: Theme.toolbar-height;
             background: Theme.header-bg;
             HorizontalLayout {
-                padding-left: 6px;
-                padding-right: 4px;
-                padding-top: 2px;
-                padding-bottom: 2px;
-                spacing: 5px;
+                padding-left: Theme.panel-pad-h;
+                padding-right: Theme.panel-pad-h;
+                padding-top: Theme.panel-pad-v;
+                padding-bottom: Theme.panel-pad-v;
+                spacing: Theme.spacing-norm;
                 Icon {
                     source: Icons.search;
                     tint: Theme.dim-text;
                     width: 14px;
                     height: 14px;
-                    y: (parent.height - self.height) / 2 - 1px;
+                    y: (parent.height - self.height) / 2 + Theme.baseline-nudge;
                 }
                 FlatField {
                     placeholder: "Filter  (name, s:script)";
@@ -183,9 +183,9 @@ export component HierarchyPanel inherits Rectangle {
                         }
                     }
                     HorizontalLayout {
-                        padding-left: 6px + row.depth * 14px;
-                        padding-right: 6px;
-                        spacing: 4px;
+                        padding-left: Theme.row-pad-h + row.depth * Theme.indent-step;
+                        padding-right: Theme.row-pad-h;
+                        spacing: Theme.spacing-tight;
                         // Expand/collapse chevron. The clickable area is mounted
                         // only for nodes with children, so the disclosure cell of a
                         // leaf row falls through to the row TouchArea for
@@ -199,7 +199,7 @@ export component HierarchyPanel inherits Rectangle {
                                 width: 12px;
                                 height: 12px;
                                 x: (parent.width - self.width) / 2;
-                                y: (parent.height - self.height) / 2 - 1px;
+                                y: (parent.height - self.height) / 2 + Theme.baseline-nudge;
                             }
                             if row.has-children: TouchArea {
                                 clicked => {
@@ -224,7 +224,7 @@ export component HierarchyPanel inherits Rectangle {
                                 width: 8px;
                                 height: 8px;
                                 x: 2px;
-                                y: (parent.height - self.height) / 2 - 1px;
+                                y: (parent.height - self.height) / 2 + Theme.baseline-nudge;
                                 border-width: 1px;
                                 border-radius: 0px;
                                 border-color: row.active ? Theme.dim-text : Theme.soft-border;
@@ -237,7 +237,7 @@ export component HierarchyPanel inherits Rectangle {
                             text: row.name;
                             // Dim inactive nodes.
                             color: row.active ? Theme.text : Theme.dim-text;
-                            font-size: 12px;
+                            font-size: Theme.font-label;
                             font-family: Theme.ui-font;
                             vertical-alignment: center;
                             horizontal-stretch: 1;
@@ -253,7 +253,7 @@ export component HierarchyPanel inherits Rectangle {
                     }
                 }
                 TooltipBubble {
-                    x: Math.min(root.width - self.width - 6px, 10px + row.depth * 14px);
+                    x: Math.min(root.width - self.width - 6px, 10px + row.depth * Theme.indent-step);
                     y: root.height + 3px;
                     text: row-tooltip;
                     shown: row-touch.has-hover && row-tooltip != "";

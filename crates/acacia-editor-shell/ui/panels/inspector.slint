@@ -22,7 +22,7 @@ component InspectorBadge inherits Rectangle {
         height: 100%;
         text: root.text;
         color: Theme.text;
-        font-size: 10px;
+        font-size: Theme.font-caption;
         font-family: Theme.ui-font;
         horizontal-alignment: center;
         vertical-alignment: center;
@@ -33,7 +33,7 @@ component InspectorBadge inherits Rectangle {
 component InspectorText inherits Rectangle {
     in property <string> text;
     in property <color> content-color: Theme.text;
-    in property <length> text-size: 11px;
+    in property <length> text-size: Theme.font-body;
     in property <int> weight: 400;
     in property <TextHorizontalAlignment> align: left;
     in property <length> x-padding: 0px;
@@ -60,7 +60,7 @@ component InspectorText inherits Rectangle {
 component ReadOnlyValue inherits Rectangle {
     in property <string> text;
     in property <length> control-height: 22px;
-    in property <length> text-size: 11px;
+    in property <length> text-size: Theme.font-body;
     in property <length> text-y-nudge: 0px;
 
     height: root.control-height;
@@ -114,7 +114,7 @@ component ChannelField inherits Rectangle {
         height: 100%;
         text: root.axis;
         color: Theme.dim-text;
-        font-size: 10px;
+        font-size: Theme.font-caption;
         font-family: Theme.ui-font;
         horizontal-alignment: center;
         vertical-alignment: center;
@@ -126,7 +126,7 @@ component ChannelField inherits Rectangle {
         height: 100%;
         text: root.text;
         color: root.enabled ? Theme.text : Theme.dim-text;
-        font-size: 11px;
+        font-size: Theme.font-body;
         font-family: Theme.ui-font;
         horizontal-alignment: right;
         vertical-alignment: center;
@@ -173,7 +173,7 @@ component ReferenceOptionItem inherits Rectangle {
         height: 100%;
         text: root.option.value == "" ? "None" : root.option.label;
         color: root.option.value == "" ? Theme.dim-text : Theme.text;
-        label-font-size: 11px;
+        label-font-size: Theme.font-body;
         font-weight: root.selected ? 700 : 400;
         overflow: elide;
     }
@@ -204,7 +204,7 @@ component ObjectReferenceField inherits Rectangle {
     in property <string> tooltip;
     in property <bool> tooltip-above: false;
     in property <length> control-height: 24px;
-    in property <length> text-size: 11px;
+    in property <length> text-size: Theme.font-body;
     // Emits the chosen option's raw value ("" clears the reference).
     callback selected(string);
 
@@ -299,7 +299,7 @@ component ObjectReferenceField inherits Rectangle {
                 placeholder: "Search " + (root.editor-kind == "asset" ? "assets" : "nodes");
                 text: EditorBridge.reference-filter;
                 control-height: 26px;
-                text-size: 11px;
+                text-size: Theme.font-body;
                 // Live filter: `edited` already drives the result list; clicking
                 // away must not fire a commit.
                 commit-on-blur: false;
@@ -440,7 +440,7 @@ component InspectorHeader inherits Rectangle {
         width: root.field-width;
         enabled: EditorBridge.inspector-can-rename && !root.multi-node-target;
         control-height: 22px;
-        text-size: 11px;
+        text-size: Theme.font-body;
         text-y-nudge: -1px;
         placeholder: "No selection";
         text: root.has-target
@@ -486,7 +486,7 @@ component InspectorHeader inherits Rectangle {
         height: 22px;
         text: root.multi-node-target ? "Active" : "Components";
         content-color: Theme.dim-text;
-        text-size: 10px;
+        text-size: Theme.font-caption;
     }
 
     if root.node-target: ReadOnlyValue {
@@ -494,7 +494,7 @@ component InspectorHeader inherits Rectangle {
         y: root.meta-y;
         width: root.meta-field-width;
         control-height: 22px;
-        text-size: 10px;
+        text-size: Theme.font-caption;
         text: root.multi-node-target
             ? EditorBridge.selected-node-name
             : "" + EditorBridge.inspector-target-component-count;
@@ -507,7 +507,7 @@ component InspectorHeader inherits Rectangle {
         height: 22px;
         text: root.multi-node-target ? "Count" : "Scripts";
         content-color: Theme.dim-text;
-        text-size: 10px;
+        text-size: Theme.font-caption;
     }
 
     if root.node-target: ReadOnlyValue {
@@ -515,7 +515,7 @@ component InspectorHeader inherits Rectangle {
         y: root.meta-y;
         width: Math.max(58px, root.width - root.meta-second-x - root.meta-label-width - 12px);
         control-height: 22px;
-        text-size: 10px;
+        text-size: Theme.font-caption;
         text: root.multi-node-target
             ? ("" + EditorBridge.inspector-selection-count + " nodes")
             : "" + EditorBridge.inspector-target-script-count;
@@ -528,7 +528,7 @@ component InspectorHeader inherits Rectangle {
         height: 18px;
         text: "Type";
         content-color: Theme.dim-text;
-        text-size: 10px;
+        text-size: Theme.font-caption;
     }
 
     if root.asset-target: ReadOnlyValue {
@@ -536,7 +536,7 @@ component InspectorHeader inherits Rectangle {
         y: 40px;
         width: Math.max(0px, root.field-width - 38px);
         control-height: 22px;
-        text-size: 10px;
+        text-size: Theme.font-caption;
         text: EditorBridge.inspector-target-kind;
     }
 
@@ -547,7 +547,7 @@ component InspectorHeader inherits Rectangle {
         height: 18px;
         text: EditorBridge.selected-asset-path;
         content-color: Theme.dim-text;
-        text-size: 10px;
+        text-size: Theme.font-caption;
     }
 }
 
@@ -692,7 +692,7 @@ component SectionHeader inherits Rectangle {
         height: 100%;
         text: root.item.group;
         content-color: root.item.enabled ? Theme.text : Theme.dim-text;
-        text-size: 12px;
+        text-size: Theme.font-label;
         weight: 700;
     }
 
@@ -718,7 +718,7 @@ component SectionHeader inherits Rectangle {
         height: 20px;
         text: "Modified";
         content-color: Theme.dim-text;
-        text-size: 10px;
+        text-size: Theme.font-caption;
         align: right;
     }
 
@@ -744,7 +744,7 @@ component FieldEditorRow inherits Rectangle {
         && root.item.field-key-z == root.item.field-key-w;
     property <bool> stacked-value: root.width < 360px && root.item.editor-kind != "bool";
     property <length> row-height: root.stacked-value ? 54px : 32px;
-    property <length> field-height: 24px;
+    property <length> field-height: Theme.inspector-field-height;
     property <length> control-y: root.stacked-value ? 24px : (root.height - root.field-height) / 2;
     property <length> label-y: root.stacked-value ? 3px : root.control-y;
     property <length> label-height: root.stacked-value ? 20px : root.field-height;
@@ -782,7 +782,7 @@ component FieldEditorRow inherits Rectangle {
         height: root.label-height;
         text: root.item.name;
         content-color: root.item.is-overridden ? Theme.text : Theme.dim-text;
-        text-size: 11px;
+        text-size: Theme.font-body;
         weight: root.item.is-overridden ? 700 : 400;
         y-nudge: 0px;
     }
@@ -809,7 +809,7 @@ component FieldEditorRow inherits Rectangle {
         y: root.control-y;
         width: root.value-width;
         control-height: root.field-height;
-        text-size: 11px;
+        text-size: Theme.font-body;
         icon-y-nudge: 0px;
         options: root.item.variants;
         current-value: root.item.value;
@@ -830,7 +830,7 @@ component FieldEditorRow inherits Rectangle {
         y: root.control-y;
         width: root.value-width;
         control-height: root.field-height;
-        text-size: 11px;
+        text-size: Theme.font-body;
         text-y-nudge: 0px;
         enabled: root.row-editable;
         text: root.item.value;
@@ -1131,7 +1131,7 @@ component FieldEditorRow inherits Rectangle {
             y: root.control-y;
             width: Math.max(0px, parent.width - 24px);
             control-height: root.field-height;
-            text-size: 11px;
+            text-size: Theme.font-body;
             text-y-nudge: 0px;
             text: root.item.value;
             enabled: root.row-editable;
@@ -1146,7 +1146,7 @@ component FieldEditorRow inherits Rectangle {
         y: root.control-y;
         width: root.value-width;
         control-height: root.field-height;
-        text-size: 11px;
+        text-size: Theme.font-body;
         icon: root.item.editor-kind == "asset" ? Icons.folder : Icons.info;
         editor-kind: root.item.editor-kind;
         current-value: root.item.value;
@@ -1167,7 +1167,7 @@ component FieldEditorRow inherits Rectangle {
         y: root.control-y;
         width: root.value-width;
         control-height: root.field-height;
-        text-size: 11px;
+        text-size: Theme.font-body;
         text-y-nudge: 0px;
         text: root.item.value;
     }
@@ -1252,7 +1252,7 @@ component ComponentOptionItem inherits Rectangle {
         height: 16px;
         text: root.option.name;
         color: Theme.text;
-        label-font-size: 12px;
+        label-font-size: Theme.font-label;
         font-weight: 700;
     }
 
@@ -1263,7 +1263,7 @@ component ComponentOptionItem inherits Rectangle {
         height: 14px;
         text: root.option.path;
         color: Theme.dim-text;
-        label-font-size: 10px;
+        label-font-size: Theme.font-caption;
     }
 
     InspectorBadge {
@@ -1334,7 +1334,7 @@ component ComponentPickerButton inherits Rectangle {
                 height: 24px;
                 text: "Add Component";
                 color: Theme.text;
-                label-font-size: 12px;
+                label-font-size: Theme.font-label;
             }
 
             FlatButton {
@@ -1356,7 +1356,7 @@ component ComponentPickerButton inherits Rectangle {
                 placeholder: "Search components";
                 text: EditorBridge.component-filter;
                 control-height: 26px;
-                text-size: 11px;
+                text-size: Theme.font-body;
                 // Live filter: `edited` already drives the result list; clicking
                 // away must not fire a commit.
                 commit-on-blur: false;
@@ -1405,7 +1405,7 @@ component ComponentPickerButton inherits Rectangle {
                     y: (parent.height - self.height) / 2;
                     text: EditorBridge.component-picker-message != "" ? EditorBridge.component-picker-message : "No attachable components";
                     color: EditorBridge.component-picker-message == "" || EditorBridge.component-picker-message == "No attachable components" ? Theme.dim-text : Theme.error-text;
-                    font-size: 11px;
+                    font-size: Theme.font-body;
                     font-family: Theme.ui-font;
                     horizontal-alignment: center;
                     vertical-alignment: center;
@@ -1455,7 +1455,7 @@ export component InspectorPanel inherits Rectangle {
             Text {
                 text: "Asset Source: " + EditorBridge.prefab-name;
                 color: Theme.text;
-                font-size: 12px;
+                font-size: Theme.font-label;
                 font-family: Theme.ui-font;
                 vertical-alignment: center;
                 horizontal-stretch: 1;
@@ -1497,7 +1497,7 @@ export component InspectorPanel inherits Rectangle {
             y: 10px;
             text: "No object selected";
             color: Theme.dim-text;
-            font-size: 12px;
+            font-size: Theme.font-label;
             font-family: Theme.ui-font;
             horizontal-alignment: center;
             vertical-alignment: center;
@@ -1534,7 +1534,7 @@ export component InspectorPanel inherits Rectangle {
                 height: 26px;
                 text: "Component editing disabled for multi-selection";
                 content-color: Theme.dim-text;
-                text-size: 10px;
+                text-size: Theme.font-caption;
                 align: center;
             }
         }
