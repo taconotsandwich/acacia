@@ -80,6 +80,14 @@ fn retain_managed_pinvoke_exports() {
     retain!(acacia_scripting::ffi::sprite_renderer::acacia_sprite_renderer2d_get_sorting_order);
     retain!(acacia_scripting::ffi::particle_events::acacia_particle_death_events_read);
     retain!(acacia_scripting::ffi::particle_events::acacia_particle_collision_events_read);
+    // Terrain tile content surface (hand-written, outside the bindgen API
+    // model). Lets scripts supply tile content into an authored terrain.
+    retain!(acacia_scripting::ffi::terrain::acacia_terrain_create_tile);
+    retain!(acacia_scripting::ffi::terrain::acacia_terrain_update_tile);
+    retain!(acacia_scripting::ffi::terrain::acacia_terrain_write_heights);
+    retain!(acacia_scripting::ffi::terrain::acacia_terrain_read_heights);
+    retain!(acacia_scripting::ffi::terrain::acacia_terrain_release_tile);
+    retain!(acacia_scripting::ffi::terrain::acacia_terrain_get_tile_state);
     retain!(acacia_net::ffi::acacia_net_message_type_id_from_path);
     retain!(acacia_net::ffi::acacia_net_listen);
     retain!(acacia_net::ffi::acacia_net_connect);

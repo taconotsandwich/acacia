@@ -483,6 +483,7 @@ mod tests {
                 dirty_region: None,
                 pending_collider_rebuild: latched,
                 target_mip: 0,
+                scripted: false,
             },
         );
         world.add_component(child, Parent(parent));

@@ -47,14 +47,16 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::FfiEntity;
 use acacia_scripting_core::StatusCode;
+use acacia_terrain::authoring::write_heights_region;
 use acacia_terrain::authoring::{
     BrushFalloff, BrushShape, FlattenTool, HoleAction, HoleTool, LowerTool, PaintTool, RaiseTool,
     SmoothTool, TerrainBrush, TerrainTool,
 };
 use acacia_terrain::{
-    is_hole_at_world_xz, raycast_terrain, try_sample_normal_world_xz, try_sample_splat_world_xz,
-    try_sample_terrain_height_world_xz, HoleMask, Terrain, TerrainTile, TexelRect, TileSampleData,
-    TileSplatSample, TileState, MAX_LAYERS,
+    is_hole_at_world_xz, raycast_terrain, sample_height_nearest, try_sample_normal_world_xz,
+    try_sample_splat_world_xz, try_sample_terrain_height_world_xz, HeightmapFormat, HoleMask,
+    Terrain, TerrainData, TerrainGpuStorage, TerrainTile, TerrainTileData, TexelRect,
+    TileSampleData, TileSplatSample, TileState, MAX_LAYERS,
 };
 use glam::{UVec2, Vec3};
 
@@ -961,6 +963,683 @@ pub extern "C" fn acacia_terrain_editor_set_hole(
     )
 }
 
+// ---------------------------------------------------------------------------
+// Terrain tile content FFI
+// ---------------------------------------------------------------------------
+//
+// Spec the design notes §6/§8: terrain STRUCTURE (grid size, tile size,
+// height range, formats) stays authored in the `TerrainData` asset.
+// These six exports let a C# script supply tile CONTENT into that
+// authored frame at run time — filling an empty grid cell, replacing a
+// tile, writing/reading a height sub-rectangle, evicting a tile, and
+// probing tile state. Script-created tiles are caller-owned: the
+// camera-distance streaming system and the GPU memory-budget evictor
+// both skip them (see `TerrainTile::scripted`), so they stay resident
+// regardless of camera position until the script releases them.
+//
+// The content path reuses the existing invalidation chain: encode
+// heights via the shared `write_heights_region` (the same clamp +
+// R16Unorm range-map / R32Float passthrough the sculpt brushes use),
+// swap the tile asset in via `Handle::reload_with`, mark the tile's
+// `dirty_region` so the upload system streams the affected texels, and
+// (because the dirty region clears) latch `pending_collider_rebuild` so
+// `sync_terrain_colliders_system` rebuilds the Rapier heightfield.
+
+/// Create a script-owned tile at grid cell `(x, y)`, filling it with the
+/// caller-supplied content. The cell must currently be empty (no
+/// resident or in-flight tile); the new tile becomes immediately
+/// resident (`Active`) and rendering/physics-eligible regardless of
+/// camera distance.
+///
+/// `heights_ptr` is `resolution * resolution` world-space `f32` heights
+/// in row-major order (required). `splats_ptr` is optional RGBA8 layer
+/// weights at the splatmap resolution (`splats_len == 0` for the default
+/// single full-weight base layer). `holes_ptr` is an optional
+/// `resolution * resolution` array of `bool` hole flags (`holes_len == 0`
+/// for no holes).
+///
+/// Returns [`StatusCode::Ok`] on success. Status codes:
+/// `EntityDead` (entity dead), `ComponentNotFound` (no `Terrain`),
+/// `InvalidArgument` (coord out of grid, null/short heights, mismatched
+/// optional channel, or `TerrainData` not loaded), `AlreadyExists` (the
+/// cell is already occupied — no silent overwrite), `InternalError` (no
+/// world pointer).
+///
+/// # Safety
+///
+/// `heights_ptr` must point to `heights_len` readable `f32`s.
+/// `splats_ptr` must point to `splats_len` readable `u8`s (or be null
+/// when `splats_len == 0`). `holes_ptr` must point to `holes_len`
+/// readable `bool`s (or be null when `holes_len == 0`).
+#[no_mangle]
+#[allow(clippy::too_many_arguments)]
+pub unsafe extern "C" fn acacia_terrain_create_tile(
+    entity: FfiEntity,
+    x: u32,
+    y: u32,
+    heights_ptr: *const f32,
+    heights_len: u32,
+    splats_ptr: *const u8,
+    splats_len: u32,
+    holes_ptr: *const u8,
+    holes_len: u32,
+) -> StatusCode {
+    write_tile_content(
+        entity,
+        x,
+        y,
+        heights_ptr,
+        heights_len,
+        splats_ptr,
+        splats_len,
+        holes_ptr,
+        holes_len,
+        WriteMode::Create,
+    )
+}
+
+/// Replace the entire content of an already-resident script-created or
+/// streamed tile at `(x, y)`. The tile must be resident (`Loaded` or
+/// `Active`). Parameters mirror [`acacia_terrain_create_tile`].
+///
+/// Returns [`StatusCode::Ok`] on success. Status codes:
+/// `EntityDead`, `ComponentNotFound`, `InvalidArgument` (coord out of
+/// grid, null/short heights, mismatched optional channel, or
+/// `TerrainData` not loaded), `InvalidHandle` (the tile is not
+/// resident), `InternalError` (no world pointer).
+///
+/// # Safety
+///
+/// See [`acacia_terrain_create_tile`].
+#[no_mangle]
+#[allow(clippy::too_many_arguments)]
+pub unsafe extern "C" fn acacia_terrain_update_tile(
+    entity: FfiEntity,
+    x: u32,
+    y: u32,
+    heights_ptr: *const f32,
+    heights_len: u32,
+    splats_ptr: *const u8,
+    splats_len: u32,
+    holes_ptr: *const u8,
+    holes_len: u32,
+) -> StatusCode {
+    write_tile_content(
+        entity,
+        x,
+        y,
+        heights_ptr,
+        heights_len,
+        splats_ptr,
+        splats_len,
+        holes_ptr,
+        holes_len,
+        WriteMode::Update,
+    )
+}
+
+/// Write a sub-rectangle of world-space heights into a resident tile's
+/// heightmap. The tile at `(x, y)` must be resident (`Loaded` or
+/// `Active`); the `[region_x, region_x + region_w) × [region_y,
+/// region_y + region_h)` rectangle must lie fully inside the tile's
+/// `resolution × resolution` grid; `heights_ptr` is
+/// `region_w * region_h` `f32`s row-major.
+///
+/// Marks only the written sub-rectangle dirty, so the upload system
+/// issues a partial `write_texture` and the collider rebuilds on the
+/// next physics tick.
+///
+/// Returns [`StatusCode::Ok`] on success. Status codes: `EntityDead`,
+/// `ComponentNotFound`, `InvalidArgument` (coord/region out of bounds,
+/// null/short heights, or `TerrainData` not loaded), `InvalidHandle`
+/// (tile not resident), `InternalError`.
+///
+/// # Safety
+///
+/// `heights_ptr` must point to `region_w * region_h` readable `f32`s.
+#[no_mangle]
+#[allow(clippy::too_many_arguments)]
+pub unsafe extern "C" fn acacia_terrain_write_heights(
+    entity: FfiEntity,
+    x: u32,
+    y: u32,
+    region_x: u32,
+    region_y: u32,
+    region_w: u32,
+    region_h: u32,
+    heights_ptr: *const f32,
+    heights_len: u32,
+) -> StatusCode {
+    let region = TexelRect::new(region_x, region_y, region_w, region_h);
+    let Some(expected) = (region_w as usize).checked_mul(region_h as usize) else {
+        set_last_error("terrain write_heights region area overflows");
+        return StatusCode::InvalidArgument;
+    };
+    if region.is_empty() {
+        set_last_error("terrain write_heights region must be non-empty");
+        return StatusCode::InvalidArgument;
+    }
+    if heights_ptr.is_null() || heights_len as usize != expected {
+        set_last_error("terrain write_heights expects region_w * region_h heights");
+        return StatusCode::InvalidArgument;
+    }
+    let heights = unsafe { std::slice::from_raw_parts(heights_ptr, heights_len as usize) };
+    if heights.iter().any(|h| !h.is_finite()) {
+        set_last_error("terrain write_heights values must be finite");
+        return StatusCode::InvalidArgument;
+    }
+
+    with_world_mut(|world| {
+        let parts = match resolve_resident_tile_terrain(world, entity, x, y) {
+            Ok(parts) => parts,
+            Err(status) => return status,
+        };
+        if region.x_end() > parts.resolution || region.y_end() > parts.resolution {
+            set_last_error("terrain write_heights region exceeds tile resolution");
+            return StatusCode::InvalidArgument;
+        }
+        let Some((child, handle)) = find_resident_tile(world, &parts.terrain, entity, x, y) else {
+            set_last_error("terrain write_heights target tile is not resident");
+            return StatusCode::InvalidHandle;
+        };
+        let Some(current) = handle.get() else {
+            set_last_error("terrain write_heights target tile data was evicted");
+            return StatusCode::InvalidHandle;
+        };
+        let mut working: TerrainTileData = (*current).clone();
+        write_heights_region(
+            &mut working.heightmap,
+            parts.format,
+            parts.resolution,
+            parts.height_range,
+            region,
+            heights,
+        );
+        if !handle.reload_with(working) {
+            set_last_error("terrain write_heights reload raced a concurrent loader");
+            return StatusCode::InternalError;
+        }
+        if let Some(tile_mut) = world.get_component_mut::<TerrainTile>(child) {
+            tile_mut.mark_dirty(region);
+        }
+        StatusCode::Ok
+    })
+    .unwrap_or_else(|| {
+        set_last_error("no world pointer set");
+        StatusCode::InternalError
+    })
+}
+
+/// Read a sub-rectangle of a resident tile's heightmap into
+/// `out_heights_ptr` as world-space `f32`s, row-major. The tile at
+/// `(x, y)` must be resident; the region must lie fully inside the
+/// tile; `out_heights_len` must equal `region_w * region_h`.
+///
+/// Returns [`StatusCode::Ok`] on success. Status codes mirror
+/// [`acacia_terrain_write_heights`].
+///
+/// # Safety
+///
+/// `out_heights_ptr` must point to `region_w * region_h` writable
+/// `f32`s.
+#[no_mangle]
+#[allow(clippy::too_many_arguments)]
+pub unsafe extern "C" fn acacia_terrain_read_heights(
+    entity: FfiEntity,
+    x: u32,
+    y: u32,
+    region_x: u32,
+    region_y: u32,
+    region_w: u32,
+    region_h: u32,
+    out_heights_ptr: *mut f32,
+    out_heights_len: u32,
+) -> StatusCode {
+    let region = TexelRect::new(region_x, region_y, region_w, region_h);
+    let Some(expected) = (region_w as usize).checked_mul(region_h as usize) else {
+        set_last_error("terrain read_heights region area overflows");
+        return StatusCode::InvalidArgument;
+    };
+    if region.is_empty() {
+        set_last_error("terrain read_heights region must be non-empty");
+        return StatusCode::InvalidArgument;
+    }
+    if out_heights_ptr.is_null() || out_heights_len as usize != expected {
+        set_last_error("terrain read_heights expects region_w * region_h out slots");
+        return StatusCode::InvalidArgument;
+    }
+
+    with_world(|world| {
+        let parts = match resolve_resident_tile_terrain(world, entity, x, y) {
+            Ok(parts) => parts,
+            Err(status) => return status,
+        };
+        if region.x_end() > parts.resolution || region.y_end() > parts.resolution {
+            set_last_error("terrain read_heights region exceeds tile resolution");
+            return StatusCode::InvalidArgument;
+        }
+        let Some((_child, handle)) = find_resident_tile(world, &parts.terrain, entity, x, y) else {
+            set_last_error("terrain read_heights target tile is not resident");
+            return StatusCode::InvalidHandle;
+        };
+        let Some(tile_data) = handle.get() else {
+            set_last_error("terrain read_heights target tile data was evicted");
+            return StatusCode::InvalidHandle;
+        };
+        let out = unsafe { std::slice::from_raw_parts_mut(out_heights_ptr, expected) };
+        for row in 0..region.height {
+            for col in 0..region.width {
+                let idx = (row as usize) * (region.width as usize) + (col as usize);
+                out[idx] = sample_height_nearest(
+                    &tile_data.heightmap,
+                    parts.format,
+                    parts.resolution,
+                    parts.height_range,
+                    region.x + col,
+                    region.y + row,
+                );
+            }
+        }
+        StatusCode::Ok
+    })
+    .unwrap_or_else(|| {
+        set_last_error("no world pointer set");
+        StatusCode::InternalError
+    })
+}
+
+/// Evict a script-created tile at `(x, y)`: drop its CPU data, release
+/// its GPU texture-array slot, and remove its physics collider. This is
+/// the only exit for script-created tiles (streamed tiles are managed by
+/// the camera-distance system). The tile transitions to `Unloaded`;
+/// subsequent writes against it fail until it is re-created.
+///
+/// Returns [`StatusCode::Ok`] on success. Status codes: `EntityDead`,
+/// `ComponentNotFound`, `InvalidArgument` (coord out of grid),
+/// `InvalidHandle` (no script-created tile at the cell), `InternalError`.
+#[no_mangle]
+pub extern "C" fn acacia_terrain_release_tile(entity: FfiEntity, x: u32, y: u32) -> StatusCode {
+    with_world_mut(|world| {
+        let e = acacia_core::Entity::from(entity);
+        if !world.is_alive(e) {
+            set_last_error("terrain entity is dead");
+            return StatusCode::EntityDead;
+        }
+        let Some(terrain) = world.get_component::<Terrain>(e).cloned() else {
+            set_last_error("entity has no Terrain component");
+            return StatusCode::ComponentNotFound;
+        };
+        let coord = UVec2::new(x, y);
+        if !coord_in_grid(coord, terrain.grid_size) {
+            set_last_error("terrain tile coordinate is outside the grid");
+            return StatusCode::InvalidArgument;
+        }
+        let Some(child) = find_tile_child(world, e, coord) else {
+            set_last_error("no tile at the requested coordinate");
+            return StatusCode::InvalidHandle;
+        };
+        let Some(tile) = world.get_component::<TerrainTile>(child).cloned() else {
+            set_last_error("no tile at the requested coordinate");
+            return StatusCode::InvalidHandle;
+        };
+        if !tile.scripted {
+            set_last_error("acacia_terrain_release_tile only evicts script-created tiles");
+            return StatusCode::InvalidHandle;
+        }
+        // Release the GPU slot up front (no-op when the upload system
+        // never assigned one). The collider + marker drop out when the
+        // physics sync next observes the tile leave `Active`.
+        if let Some(storage) = world.get_component_mut::<TerrainGpuStorage>(e) {
+            storage.release_slot(coord);
+        }
+        let mut next = tile;
+        next.state = TileState::Unloaded;
+        next.tile_data = None;
+        next.dirty_region = None;
+        next.pending_collider_rebuild = false;
+        next.scripted = false;
+        next.target_mip = 0;
+        world.add_component(child, next);
+        StatusCode::Ok
+    })
+    .unwrap_or_else(|| {
+        set_last_error("no world pointer set");
+        StatusCode::InternalError
+    })
+}
+
+/// Write the [`TileState`] of the tile at grid cell `(x, y)` into
+/// `out_state` as a `u32`: `0 = Unloaded`, `1 = Loading`, `2 = Loaded`,
+/// `3 = Active`. A cell with no spawned tile entity reports `Unloaded`.
+///
+/// Returns [`StatusCode::Ok`] on success. Status codes: `EntityDead`,
+/// `ComponentNotFound`, `InvalidArgument` (coord out of grid or null
+/// out pointer), `InternalError`.
+///
+/// # Safety
+///
+/// `out_state` must point to one writable `u32`.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_terrain_get_tile_state(
+    entity: FfiEntity,
+    x: u32,
+    y: u32,
+    out_state: *mut u32,
+) -> StatusCode {
+    if out_state.is_null() {
+        set_last_error("null out_state pointer");
+        return StatusCode::InvalidArgument;
+    }
+    with_world(|world| {
+        let e = acacia_core::Entity::from(entity);
+        if !world.is_alive(e) {
+            set_last_error("terrain entity is dead");
+            return StatusCode::EntityDead;
+        }
+        let Some(terrain) = world.get_component::<Terrain>(e).cloned() else {
+            set_last_error("entity has no Terrain component");
+            return StatusCode::ComponentNotFound;
+        };
+        let coord = UVec2::new(x, y);
+        if !coord_in_grid(coord, terrain.grid_size) {
+            set_last_error("terrain tile coordinate is outside the grid");
+            return StatusCode::InvalidArgument;
+        }
+        let state = find_tile_child(world, e, coord)
+            .and_then(|child| world.get_component::<TerrainTile>(child).map(|t| t.state))
+            .unwrap_or(TileState::Unloaded);
+        unsafe {
+            *out_state = tile_state_to_u32(state);
+        }
+        StatusCode::Ok
+    })
+    .unwrap_or_else(|| {
+        set_last_error("no world pointer set");
+        StatusCode::InternalError
+    })
+}
+
+/// Whether `coord` lies inside the `grid_size` tile grid.
+fn coord_in_grid(coord: UVec2, grid_size: UVec2) -> bool {
+    coord.x < grid_size.x && coord.y < grid_size.y
+}
+
+/// Stable wire encoding of [`TileState`] for the C# `TerrainTileState`
+/// mirror. Must match the enum order on the C# side.
+fn tile_state_to_u32(state: TileState) -> u32 {
+    match state {
+        TileState::Unloaded => 0,
+        TileState::Loading => 1,
+        TileState::Loaded => 2,
+        TileState::Active => 3,
+    }
+}
+
+/// Find the `TerrainTile` child entity of `terrain_entity` at `coord`.
+fn find_tile_child(
+    world: &acacia_ecs::world::World,
+    terrain_entity: acacia_core::Entity,
+    coord: UVec2,
+) -> Option<acacia_core::Entity> {
+    let children = world.get_component::<Children>(terrain_entity)?;
+    children
+        .0
+        .iter()
+        .copied()
+        .find(|child| world.get_component::<TerrainTile>(*child).map(|t| t.coord) == Some(coord))
+}
+
+/// Resolve the parent terrain config for a resident-tile operation:
+/// validates entity/component/grid/loaded-data and returns the cloned
+/// `Terrain` plus the unpacked `TerrainData` fields the encode/decode
+/// paths need. On any failure sets the last error and returns the
+/// matching status.
+struct ResidentTileTerrain {
+    terrain: Terrain,
+    /// The loaded parent `TerrainData` asset (blob-length helpers).
+    data: std::sync::Arc<TerrainData>,
+    /// Heightmap texels per tile edge.
+    resolution: u32,
+    /// World-space `(min, max)` height range used for R16Unorm mapping.
+    height_range: (f32, f32),
+    format: HeightmapFormat,
+}
+
+fn resolve_resident_tile_terrain(
+    world: &acacia_ecs::world::World,
+    entity: FfiEntity,
+    x: u32,
+    y: u32,
+) -> Result<ResidentTileTerrain, StatusCode> {
+    let e = acacia_core::Entity::from(entity);
+    if !world.is_alive(e) {
+        set_last_error("terrain entity is dead");
+        return Err(StatusCode::EntityDead);
+    }
+    let Some(terrain) = world.get_component::<Terrain>(e).cloned() else {
+        set_last_error("entity has no Terrain component");
+        return Err(StatusCode::ComponentNotFound);
+    };
+    let coord = UVec2::new(x, y);
+    if !coord_in_grid(coord, terrain.grid_size) {
+        set_last_error("terrain tile coordinate is outside the grid");
+        return Err(StatusCode::InvalidArgument);
+    }
+    let Some(data) = terrain.terrain_data.get() else {
+        set_last_error("Terrain.terrain_data handle is not loaded");
+        return Err(StatusCode::InvalidArgument);
+    };
+    Ok(ResidentTileTerrain {
+        resolution: data.heightmap_resolution,
+        height_range: data.height_range,
+        format: data.heightmap_format,
+        data,
+        terrain,
+    })
+}
+
+/// Find a resident (`Loaded` or `Active`) tile at `coord` and return its
+/// child entity plus a clone of its data handle. `None` when the cell
+/// has no tile or the tile is not resident.
+fn find_resident_tile(
+    world: &acacia_ecs::world::World,
+    terrain: &Terrain,
+    entity: FfiEntity,
+    x: u32,
+    y: u32,
+) -> Option<(acacia_core::Entity, acacia_loader::Handle<TerrainTileData>)> {
+    let _ = terrain;
+    let e = acacia_core::Entity::from(entity);
+    let coord = UVec2::new(x, y);
+    let child = find_tile_child(world, e, coord)?;
+    let tile = world.get_component::<TerrainTile>(child)?;
+    if !matches!(tile.state, TileState::Loaded | TileState::Active) {
+        return None;
+    }
+    let handle = tile.tile_data.clone()?;
+    Some((child, handle))
+}
+
+/// Shared implementation of [`acacia_terrain_create_tile`] /
+/// [`acacia_terrain_update_tile`]. `mode` selects the occupancy
+/// precondition (create requires an empty cell; update requires a
+/// resident tile) and the resulting residency.
+#[allow(clippy::too_many_arguments)]
+unsafe fn write_tile_content(
+    entity: FfiEntity,
+    x: u32,
+    y: u32,
+    heights_ptr: *const f32,
+    heights_len: u32,
+    splats_ptr: *const u8,
+    splats_len: u32,
+    holes_ptr: *const u8,
+    holes_len: u32,
+    mode: WriteMode,
+) -> StatusCode {
+    with_world_mut(|world| {
+        let ResidentTileTerrain {
+            terrain,
+            data,
+            resolution,
+            height_range,
+            format,
+        } = match resolve_resident_tile_terrain(world, entity, x, y) {
+            Ok(parts) => parts,
+            Err(status) => return status,
+        };
+        let e = acacia_core::Entity::from(entity);
+        let coord = UVec2::new(x, y);
+
+        let Some(texels) = (resolution as usize).checked_mul(resolution as usize) else {
+            set_last_error("terrain tile resolution overflows");
+            return StatusCode::InvalidArgument;
+        };
+        if heights_ptr.is_null() || heights_len as usize != texels {
+            set_last_error("terrain tile heights must be resolution * resolution values");
+            return StatusCode::InvalidArgument;
+        }
+        let heights = unsafe { std::slice::from_raw_parts(heights_ptr, texels) };
+        if heights.iter().any(|h| !h.is_finite()) {
+            set_last_error("terrain tile heights must be finite");
+            return StatusCode::InvalidArgument;
+        }
+
+        // Optional splat channel: empty, or exactly one RGBA8 splatmap
+        // at the splat resolution.
+        let splat_blob_len = data.splatmap_blob_len();
+        let splatmaps: Vec<Vec<u8>> = if splats_len == 0 {
+            Vec::new()
+        } else {
+            if splats_ptr.is_null() || splats_len as usize != splat_blob_len {
+                set_last_error(
+                    "terrain tile splats must be empty or one RGBA8 splatmap at the splat resolution",
+                );
+                return StatusCode::InvalidArgument;
+            }
+            let bytes = unsafe { std::slice::from_raw_parts(splats_ptr, splats_len as usize) };
+            vec![bytes.to_vec()]
+        };
+
+        // Optional hole channel: empty, or resolution^2 bools.
+        let mut hole_mask = HoleMask::new(resolution);
+        if holes_len != 0 {
+            if holes_ptr.is_null() || holes_len as usize != texels {
+                set_last_error("terrain tile holes must be empty or resolution * resolution flags");
+                return StatusCode::InvalidArgument;
+            }
+            let flags = unsafe { std::slice::from_raw_parts(holes_ptr, texels) };
+            for (i, flag) in flags.iter().enumerate() {
+                if *flag != 0 {
+                    let hx = (i % resolution as usize) as u32;
+                    let hy = (i / resolution as usize) as u32;
+                    // Bounded by construction; ignore the unreachable
+                    // out-of-bounds error.
+                    let _ = hole_mask.set_hole(hx, hy, true);
+                }
+            }
+        }
+
+        // Encode the heightmap through the shared sculpt-path encoder so
+        // script-authored tiles are byte-identical to brush-authored
+        // ones for the same input + format.
+        let mut heightmap = vec![0u8; data.heightmap_blob_len()];
+        write_heights_region(
+            &mut heightmap,
+            format,
+            resolution,
+            height_range,
+            TexelRect::full(resolution),
+            heights,
+        );
+
+        let tile_data = TerrainTileData {
+            coord,
+            heightmap,
+            heightmap_mips: Vec::new(),
+            splatmaps,
+            hole_mask,
+            detail_density: Vec::new(),
+            normal_map: Vec::new(),
+        };
+
+        match mode {
+            WriteMode::Create => {
+                // The cell must be empty: either no tile entity, or a
+                // spawned-but-`Unloaded` placeholder. A resident or
+                // in-flight tile (`Loading`/`Loaded`/`Active`, whether
+                // streamed or scripted) is an occupied cell — no silent
+                // overwrite.
+                let existing = find_tile_child(world, e, coord);
+                if let Some(child) = existing {
+                    if let Some(tile) = world.get_component::<TerrainTile>(child) {
+                        if tile.state != TileState::Unloaded {
+                            set_last_error("terrain cell is already occupied");
+                            return StatusCode::AlreadyExists;
+                        }
+                    }
+                }
+                let child = match existing {
+                    Some(child) => child,
+                    None => {
+                        let child = world.spawn();
+                        world.add_component(child, TerrainTile::unloaded(coord));
+                        world.set_parent(child, e);
+                        child
+                    }
+                };
+                // Issue a synthetic in-memory handle and drive the tile
+                // through the legal state chain
+                // Unloaded -> Loading -> Loaded -> Active so the upload
+                // and collider-sync systems pick it up next tick.
+                let handle = acacia_loader::Handle::<TerrainTileData>::new(acacia_core::AssetId::new());
+                handle.set_loading();
+                handle.set_loaded(tile_data);
+                let Some(mut tile) = world.get_component::<TerrainTile>(child).cloned() else {
+                    set_last_error("terrain tile vanished during create");
+                    return StatusCode::InternalError;
+                };
+                tile.state = TileState::Active;
+                tile.tile_data = Some(handle);
+                tile.dirty_region = Some(TexelRect::full(resolution));
+                tile.pending_collider_rebuild = false;
+                tile.scripted = true;
+                tile.target_mip = 0;
+                world.add_component(child, tile);
+                StatusCode::Ok
+            }
+            WriteMode::Update => {
+                let Some((child, handle)) = find_resident_tile(world, &terrain, entity, x, y)
+                else {
+                    set_last_error("terrain update_tile target tile is not resident");
+                    return StatusCode::InvalidHandle;
+                };
+                if !handle.reload_with(tile_data) {
+                    set_last_error("terrain update_tile reload raced a concurrent loader");
+                    return StatusCode::InternalError;
+                }
+                if let Some(tile_mut) = world.get_component_mut::<TerrainTile>(child) {
+                    tile_mut.mark_dirty(TexelRect::full(resolution));
+                }
+                StatusCode::Ok
+            }
+        }
+    })
+    .unwrap_or_else(|| {
+        set_last_error("no world pointer set");
+        StatusCode::InternalError
+    })
+}
+
+/// Occupancy mode for [`write_tile_content`].
+#[derive(Clone, Copy)]
+enum WriteMode {
+    /// Fill an empty cell; the cell must not already be occupied.
+    Create,
+    /// Replace a resident tile; the tile must be `Loaded` or `Active`.
+    Update,
+}
+
 /// Construct a [`TerrainBrush`] from the C# `(radius, falloff,
 /// strength)` triple. `falloff` is a scalar selector: `0` ->
 /// constant (sharp), `1` -> linear, anything else -> smooth
@@ -1298,6 +1977,7 @@ mod tests {
                 dirty_region: None,
                 pending_collider_rebuild: false,
                 target_mip: 0,
+                scripted: false,
             },
         );
         world.add_component(child, Parent(parent));
@@ -1885,6 +2565,7 @@ mod tests {
                 dirty_region: None,
                 pending_collider_rebuild: false,
                 target_mip: 0,
+                scripted: false,
             },
         );
         world.add_component(child, Parent(terrain_entity));
@@ -2155,5 +2836,667 @@ mod tests {
             0.0,
         );
         assert_eq!(status, StatusCode::Ok);
+    }
+
+    // -----------------------------------------------------------------
+    // Terrain tile content API (CreateTile / UpdateTile / WriteHeights /
+    // ReadHeights / ReleaseTile / GetTileState)
+    // -----------------------------------------------------------------
+
+    /// 1x1-grid, `resolution`x`resolution` terrain in `format` with an
+    /// empty cell (no tile entity yet). Returns the parent entity.
+    fn spawn_empty_terrain(world: &mut World, format: HeightmapFormat, resolution: u32) -> Entity {
+        let data = TerrainData {
+            grid_size: UVec2::new(1, 1),
+            tile_world_size: 4.0,
+            height_range: (0.0, 100.0),
+            heightmap_resolution: resolution,
+            heightmap_format: format,
+            splatmap_resolution: resolution,
+            layers: Vec::new(),
+            collision_resolution: 0,
+            friction: 1.0,
+            restitution: 0.0,
+            collision_groups_membership: u32::MAX,
+            collision_groups_filter: u32::MAX,
+            tile_path_prefix: String::new(),
+        };
+        let data_handle = Handle::<TerrainData>::new(AssetId::new());
+        data_handle.set_loading();
+        data_handle.set_loaded(data);
+        let terrain_entity = world.spawn();
+        world.add_component(
+            terrain_entity,
+            Terrain {
+                terrain_data: data_handle,
+                grid_size: UVec2::new(1, 1),
+                tile_world_size: 4.0,
+                world_origin_xz: glam::Vec2::ZERO,
+                streaming_config: StreamingConfig {
+                    load_distance: 1_000.0,
+                    hysteresis_margin: 100.0,
+                    memory_budget_mb: 0,
+                    max_concurrent_loads: 0,
+                    mip_streaming: true,
+                    auto_save: false,
+                },
+                clipmap_levels: 6,
+                clipmap_base_resolution: 64,
+                collision_resolution: 0,
+            },
+        );
+        terrain_entity
+    }
+
+    /// A ramp of distinct world heights, `resolution^2` row-major, so
+    /// round-trips that silently collapse rows/cols are caught.
+    fn ramp_heights(resolution: u32, scale: f32) -> Vec<f32> {
+        let n = (resolution * resolution) as usize;
+        (0..n).map(|i| (i as f32) * scale).collect()
+    }
+
+    /// Look up the single child tile of `terrain_entity` (panics if
+    /// absent) and return its (state, scripted, dirty_region) snapshot.
+    fn tile_snapshot(
+        world: &World,
+        terrain_entity: Entity,
+    ) -> (TileState, bool, Option<TexelRect>) {
+        let child = world
+            .get_component::<Children>(terrain_entity)
+            .and_then(|c| c.0.first().copied())
+            .expect("tile child");
+        let tile = world.get_component::<TerrainTile>(child).expect("tile");
+        (tile.state, tile.scripted, tile.dirty_region)
+    }
+
+    #[test]
+    fn create_tile_fills_empty_cell_and_marks_active_scripted() {
+        let res = 4u32;
+        let mut world = World::new();
+        register_components(&mut world);
+        let terrain_entity = spawn_empty_terrain(&mut world, HeightmapFormat::R16Unorm, res);
+        let guard = ScopedWorld::new(&mut world);
+        let entity = FfiEntity::from(terrain_entity);
+
+        let heights = ramp_heights(res, 1.0);
+        let status = unsafe {
+            acacia_terrain_create_tile(
+                entity,
+                0,
+                0,
+                heights.as_ptr(),
+                heights.len() as u32,
+                std::ptr::null(),
+                0,
+                std::ptr::null(),
+                0,
+            )
+        };
+        assert_eq!(status, StatusCode::Ok);
+
+        // Release the FFI world borrow before inspecting the world.
+        drop(guard);
+        let (state, scripted, dirty) = tile_snapshot(&world, terrain_entity);
+        assert_eq!(state, TileState::Active, "created tile must be Active");
+        assert!(scripted, "created tile must be marked scripted");
+        assert_eq!(
+            dirty,
+            Some(TexelRect::full(res)),
+            "whole-tile dirty region drives the first upload",
+        );
+    }
+
+    #[test]
+    fn create_tile_on_occupied_cell_is_already_exists() {
+        let res = 4u32;
+        let mut world = World::new();
+        register_components(&mut world);
+        let terrain_entity = spawn_terrain(&mut world);
+        spawn_active_tile(&mut world, terrain_entity); // occupy cell (0,0)
+        let _guard = ScopedWorld::new(&mut world);
+        let entity = FfiEntity::from(terrain_entity);
+
+        let heights = ramp_heights(res, 1.0);
+        let status = unsafe {
+            acacia_terrain_create_tile(
+                entity,
+                0,
+                0,
+                heights.as_ptr(),
+                heights.len() as u32,
+                std::ptr::null(),
+                0,
+                std::ptr::null(),
+                0,
+            )
+        };
+        assert_eq!(status, StatusCode::AlreadyExists);
+    }
+
+    #[test]
+    fn create_tile_rejects_out_of_grid_and_short_heights() {
+        let res = 4u32;
+        let mut world = World::new();
+        register_components(&mut world);
+        let terrain_entity = spawn_empty_terrain(&mut world, HeightmapFormat::R16Unorm, res);
+        let _guard = ScopedWorld::new(&mut world);
+        let entity = FfiEntity::from(terrain_entity);
+        let heights = ramp_heights(res, 1.0);
+
+        // Coordinate outside the 1x1 grid.
+        let oob = unsafe {
+            acacia_terrain_create_tile(
+                entity,
+                5,
+                0,
+                heights.as_ptr(),
+                heights.len() as u32,
+                std::ptr::null(),
+                0,
+                std::ptr::null(),
+                0,
+            )
+        };
+        assert_eq!(oob, StatusCode::InvalidArgument);
+
+        // Heights too short for resolution^2.
+        let short = unsafe {
+            acacia_terrain_create_tile(
+                entity,
+                0,
+                0,
+                heights.as_ptr(),
+                (heights.len() - 1) as u32,
+                std::ptr::null(),
+                0,
+                std::ptr::null(),
+                0,
+            )
+        };
+        assert_eq!(short, StatusCode::InvalidArgument);
+    }
+
+    #[test]
+    fn create_tile_rejects_mismatched_optional_channels() {
+        let res = 4u32;
+        let mut world = World::new();
+        register_components(&mut world);
+        let terrain_entity = spawn_empty_terrain(&mut world, HeightmapFormat::R16Unorm, res);
+        let _guard = ScopedWorld::new(&mut world);
+        let entity = FfiEntity::from(terrain_entity);
+        let heights = ramp_heights(res, 1.0);
+
+        // Splats present but wrong length (not the RGBA8 splat blob).
+        let bad_splats = [0u8; 3];
+        let status = unsafe {
+            acacia_terrain_create_tile(
+                entity,
+                0,
+                0,
+                heights.as_ptr(),
+                heights.len() as u32,
+                bad_splats.as_ptr(),
+                bad_splats.len() as u32,
+                std::ptr::null(),
+                0,
+            )
+        };
+        assert_eq!(status, StatusCode::InvalidArgument);
+
+        // Holes present but wrong length.
+        let bad_holes = [0u8; 3];
+        let status = unsafe {
+            acacia_terrain_create_tile(
+                entity,
+                0,
+                0,
+                heights.as_ptr(),
+                heights.len() as u32,
+                std::ptr::null(),
+                0,
+                bad_holes.as_ptr(),
+                bad_holes.len() as u32,
+            )
+        };
+        assert_eq!(status, StatusCode::InvalidArgument);
+    }
+
+    /// Round-trip: create a tile from a ramp, read the whole region
+    /// back, and assert every texel survives the encode/decode for both
+    /// heightmap formats.
+    #[test]
+    fn create_then_read_heights_round_trips_both_formats() {
+        for format in [HeightmapFormat::R16Unorm, HeightmapFormat::R32Float] {
+            let res = 4u32;
+            let mut world = World::new();
+            register_components(&mut world);
+            let terrain_entity = spawn_empty_terrain(&mut world, format, res);
+            let _guard = ScopedWorld::new(&mut world);
+            let entity = FfiEntity::from(terrain_entity);
+
+            // Heights inside the (0, 100) range so R16Unorm quantisation
+            // stays small.
+            let heights: Vec<f32> = (0..(res * res)).map(|i| i as f32 * 5.0).collect();
+            let status = unsafe {
+                acacia_terrain_create_tile(
+                    entity,
+                    0,
+                    0,
+                    heights.as_ptr(),
+                    heights.len() as u32,
+                    std::ptr::null(),
+                    0,
+                    std::ptr::null(),
+                    0,
+                )
+            };
+            assert_eq!(status, StatusCode::Ok, "create failed for {format:?}");
+
+            let mut out = vec![0.0f32; (res * res) as usize];
+            let status = unsafe {
+                acacia_terrain_read_heights(
+                    entity,
+                    0,
+                    0,
+                    0,
+                    0,
+                    res,
+                    res,
+                    out.as_mut_ptr(),
+                    out.len() as u32,
+                )
+            };
+            assert_eq!(status, StatusCode::Ok, "read failed for {format:?}");
+
+            // R16Unorm quantises to 1/65535 of the 100-unit range
+            // (~1.5e-3); R32Float is exact.
+            let tol = match format {
+                HeightmapFormat::R16Unorm => 0.01,
+                HeightmapFormat::R32Float => 0.0,
+            };
+            for (i, (got, want)) in out.iter().zip(heights.iter()).enumerate() {
+                assert!(
+                    (got - want).abs() <= tol,
+                    "texel {i} mismatch for {format:?}: got {got}, want {want}",
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn write_heights_marks_only_the_written_region_dirty() {
+        let res = 8u32;
+        let mut world = World::new();
+        register_components(&mut world);
+        let terrain_entity = spawn_empty_terrain(&mut world, HeightmapFormat::R32Float, res);
+        let guard = ScopedWorld::new(&mut world);
+        let entity = FfiEntity::from(terrain_entity);
+
+        let heights = ramp_heights(res, 1.0);
+        unsafe {
+            acacia_terrain_create_tile(
+                entity,
+                0,
+                0,
+                heights.as_ptr(),
+                heights.len() as u32,
+                std::ptr::null(),
+                0,
+                std::ptr::null(),
+                0,
+            );
+        }
+
+        // Overwrite a 2x2 sub-rect at (1, 1) with a constant.
+        let region_heights = [42.0f32; 4];
+        let status = unsafe {
+            acacia_terrain_write_heights(
+                entity,
+                0,
+                0,
+                1,
+                1,
+                2,
+                2,
+                region_heights.as_ptr(),
+                region_heights.len() as u32,
+            )
+        };
+        assert_eq!(status, StatusCode::Ok);
+
+        // Read the 2x2 rect back through the FFI (still holding the
+        // world borrow): every texel is 42.
+        let mut out = vec![0.0f32; 4];
+        let status = unsafe {
+            acacia_terrain_read_heights(
+                entity,
+                0,
+                0,
+                1,
+                1,
+                2,
+                2,
+                out.as_mut_ptr(),
+                out.len() as u32,
+            )
+        };
+        assert_eq!(status, StatusCode::Ok);
+        assert!(out.iter().all(|h| (*h - 42.0).abs() < 1e-4), "got {out:?}");
+
+        // Release the world borrow, then inspect the dirty region. It is
+        // the union of the create (full tile) and the 2x2 write, so the
+        // written rect must be contained.
+        drop(guard);
+        let (_state, _scripted, dirty) = tile_snapshot(&world, terrain_entity);
+        let dirty = dirty.expect("write must leave a dirty region");
+        assert!(dirty.x <= 1 && dirty.y <= 1 && dirty.x_end() >= 3 && dirty.y_end() >= 3);
+    }
+
+    #[test]
+    fn write_heights_rejects_region_outside_tile() {
+        let res = 4u32;
+        let mut world = World::new();
+        register_components(&mut world);
+        let terrain_entity = spawn_empty_terrain(&mut world, HeightmapFormat::R32Float, res);
+        let _guard = ScopedWorld::new(&mut world);
+        let entity = FfiEntity::from(terrain_entity);
+        let heights = ramp_heights(res, 1.0);
+        unsafe {
+            acacia_terrain_create_tile(
+                entity,
+                0,
+                0,
+                heights.as_ptr(),
+                heights.len() as u32,
+                std::ptr::null(),
+                0,
+                std::ptr::null(),
+                0,
+            );
+        }
+        // Region (3,3)+2x2 spills past the 4x4 tile.
+        let region_heights = [1.0f32; 4];
+        let status = unsafe {
+            acacia_terrain_write_heights(
+                entity,
+                0,
+                0,
+                3,
+                3,
+                2,
+                2,
+                region_heights.as_ptr(),
+                region_heights.len() as u32,
+            )
+        };
+        assert_eq!(status, StatusCode::InvalidArgument);
+    }
+
+    #[test]
+    fn write_and_read_heights_require_resident_tile() {
+        let res = 4u32;
+        let mut world = World::new();
+        register_components(&mut world);
+        // Empty cell: no resident tile.
+        let terrain_entity = spawn_empty_terrain(&mut world, HeightmapFormat::R32Float, res);
+        let _guard = ScopedWorld::new(&mut world);
+        let entity = FfiEntity::from(terrain_entity);
+
+        let region_heights = [1.0f32; 4];
+        let write = unsafe {
+            acacia_terrain_write_heights(
+                entity,
+                0,
+                0,
+                0,
+                0,
+                2,
+                2,
+                region_heights.as_ptr(),
+                region_heights.len() as u32,
+            )
+        };
+        assert_eq!(write, StatusCode::InvalidHandle);
+
+        let mut out = vec![0.0f32; 4];
+        let read = unsafe {
+            acacia_terrain_read_heights(
+                entity,
+                0,
+                0,
+                0,
+                0,
+                2,
+                2,
+                out.as_mut_ptr(),
+                out.len() as u32,
+            )
+        };
+        assert_eq!(read, StatusCode::InvalidHandle);
+    }
+
+    #[test]
+    fn update_tile_replaces_resident_content() {
+        let res = 4u32;
+        let mut world = World::new();
+        register_components(&mut world);
+        let terrain_entity = spawn_empty_terrain(&mut world, HeightmapFormat::R32Float, res);
+        let _guard = ScopedWorld::new(&mut world);
+        let entity = FfiEntity::from(terrain_entity);
+
+        let initial = ramp_heights(res, 1.0);
+        unsafe {
+            acacia_terrain_create_tile(
+                entity,
+                0,
+                0,
+                initial.as_ptr(),
+                initial.len() as u32,
+                std::ptr::null(),
+                0,
+                std::ptr::null(),
+                0,
+            );
+        }
+
+        let replacement = vec![7.0f32; (res * res) as usize];
+        let status = unsafe {
+            acacia_terrain_update_tile(
+                entity,
+                0,
+                0,
+                replacement.as_ptr(),
+                replacement.len() as u32,
+                std::ptr::null(),
+                0,
+                std::ptr::null(),
+                0,
+            )
+        };
+        assert_eq!(status, StatusCode::Ok);
+
+        let mut out = vec![0.0f32; (res * res) as usize];
+        unsafe {
+            acacia_terrain_read_heights(
+                entity,
+                0,
+                0,
+                0,
+                0,
+                res,
+                res,
+                out.as_mut_ptr(),
+                out.len() as u32,
+            );
+        }
+        assert!(out.iter().all(|h| (*h - 7.0).abs() < 1e-4), "got {out:?}");
+    }
+
+    #[test]
+    fn update_tile_on_empty_cell_is_invalid_handle() {
+        let res = 4u32;
+        let mut world = World::new();
+        register_components(&mut world);
+        let terrain_entity = spawn_empty_terrain(&mut world, HeightmapFormat::R32Float, res);
+        let _guard = ScopedWorld::new(&mut world);
+        let entity = FfiEntity::from(terrain_entity);
+        let heights = ramp_heights(res, 1.0);
+        let status = unsafe {
+            acacia_terrain_update_tile(
+                entity,
+                0,
+                0,
+                heights.as_ptr(),
+                heights.len() as u32,
+                std::ptr::null(),
+                0,
+                std::ptr::null(),
+                0,
+            )
+        };
+        assert_eq!(status, StatusCode::InvalidHandle);
+    }
+
+    #[test]
+    fn get_tile_state_reports_unloaded_then_active_then_unloaded() {
+        let res = 4u32;
+        let mut world = World::new();
+        register_components(&mut world);
+        let terrain_entity = spawn_empty_terrain(&mut world, HeightmapFormat::R32Float, res);
+        let _guard = ScopedWorld::new(&mut world);
+        let entity = FfiEntity::from(terrain_entity);
+
+        let mut state = u32::MAX;
+        let status = unsafe { acacia_terrain_get_tile_state(entity, 0, 0, &mut state) };
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(state, 0, "empty cell reports Unloaded");
+
+        let heights = ramp_heights(res, 1.0);
+        unsafe {
+            acacia_terrain_create_tile(
+                entity,
+                0,
+                0,
+                heights.as_ptr(),
+                heights.len() as u32,
+                std::ptr::null(),
+                0,
+                std::ptr::null(),
+                0,
+            );
+        }
+        let status = unsafe { acacia_terrain_get_tile_state(entity, 0, 0, &mut state) };
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(state, 3, "created tile reports Active");
+
+        let status = acacia_terrain_release_tile(entity, 0, 0);
+        assert_eq!(status, StatusCode::Ok);
+        let status = unsafe { acacia_terrain_get_tile_state(entity, 0, 0, &mut state) };
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(state, 0, "released tile reports Unloaded");
+    }
+
+    #[test]
+    fn release_tile_only_evicts_scripted_tiles() {
+        let mut world = World::new();
+        register_components(&mut world);
+        // spawn_active_tile seeds a non-scripted Active tile at (0,0).
+        let terrain_entity = spawn_terrain(&mut world);
+        spawn_active_tile(&mut world, terrain_entity);
+        let guard = ScopedWorld::new(&mut world);
+        let entity = FfiEntity::from(terrain_entity);
+
+        let status = acacia_terrain_release_tile(entity, 0, 0);
+        assert_eq!(
+            status,
+            StatusCode::InvalidHandle,
+            "release must refuse to evict a streamed (non-scripted) tile",
+        );
+
+        // The streamed tile is untouched.
+        drop(guard);
+        let (state, scripted, _) = tile_snapshot(&world, terrain_entity);
+        assert_eq!(state, TileState::Active);
+        assert!(!scripted);
+    }
+
+    #[test]
+    fn release_tile_on_empty_cell_is_invalid_handle() {
+        let res = 4u32;
+        let mut world = World::new();
+        register_components(&mut world);
+        let terrain_entity = spawn_empty_terrain(&mut world, HeightmapFormat::R32Float, res);
+        let _guard = ScopedWorld::new(&mut world);
+        let entity = FfiEntity::from(terrain_entity);
+        let status = acacia_terrain_release_tile(entity, 0, 0);
+        assert_eq!(status, StatusCode::InvalidHandle);
+    }
+
+    /// Determinism: encoding the same heights through `CreateTile`
+    /// produces a byte-identical heightmap blob across independent runs,
+    /// for both formats. The content path must be a pure function of the
+    /// inputs (no timestamps, no allocation-address leakage, etc).
+    #[test]
+    fn create_tile_blob_is_byte_identical_across_runs() {
+        for format in [HeightmapFormat::R16Unorm, HeightmapFormat::R32Float] {
+            let res = 8u32;
+            let heights: Vec<f32> = (0..(res * res)).map(|i| (i as f32) * 0.37 + 1.0).collect();
+
+            let encode = || -> Vec<u8> {
+                let mut world = World::new();
+                register_components(&mut world);
+                let terrain_entity = spawn_empty_terrain(&mut world, format, res);
+                let guard = ScopedWorld::new(&mut world);
+                let entity = FfiEntity::from(terrain_entity);
+                let status = unsafe {
+                    acacia_terrain_create_tile(
+                        entity,
+                        0,
+                        0,
+                        heights.as_ptr(),
+                        heights.len() as u32,
+                        std::ptr::null(),
+                        0,
+                        std::ptr::null(),
+                        0,
+                    )
+                };
+                assert_eq!(status, StatusCode::Ok);
+                // Release the FFI world borrow before reading components.
+                drop(guard);
+                let child = world
+                    .get_component::<Children>(terrain_entity)
+                    .and_then(|c| c.0.first().copied())
+                    .unwrap();
+                let handle = world
+                    .get_component::<TerrainTile>(child)
+                    .unwrap()
+                    .tile_data
+                    .clone()
+                    .unwrap();
+                handle.get().unwrap().heightmap.clone()
+            };
+
+            let first = encode();
+            let second = encode();
+            assert_eq!(
+                first, second,
+                "heightmap blob must be byte-identical for {format:?}",
+            );
+            // And it must match the shared sculpt-path encoder directly.
+            let mut reference = vec![0u8; first.len()];
+            write_heights_region(
+                &mut reference,
+                format,
+                res,
+                (0.0, 100.0),
+                TexelRect::full(res),
+                &heights,
+            );
+            assert_eq!(
+                first, reference,
+                "FFI blob must equal the shared encoder output for {format:?}",
+            );
+        }
     }
 }

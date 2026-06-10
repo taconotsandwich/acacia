@@ -42,8 +42,8 @@ pub use hole::{HoleAction, HoleTool};
 pub use paint::{PaintAccumulator, PaintTool, CHANNELS_PER_SPLATMAP, LAYERS_PER_SPLATMAP};
 pub use persistence::{persist_path, persist_tile_edits_system};
 pub use sculpt::{
-    brush_texel_rect, FlattenTool, LowerTool, NoiseTool, RaiseTool, SmoothTool, StampError,
-    StampMode, StampPattern, StampTool, TerrainTool,
+    brush_texel_rect, write_heights_region, FlattenTool, LowerTool, NoiseTool, RaiseTool,
+    SmoothTool, StampError, StampMode, StampPattern, StampTool, TerrainTool,
 };
 pub use undo::{
     crop_heightmap, crop_hole_mask, crop_splatmap, paste_heightmap, paste_hole_mask,

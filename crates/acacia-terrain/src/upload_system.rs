@@ -630,6 +630,7 @@ mod tests {
                 dirty_region: None,
                 pending_collider_rebuild: false,
                 target_mip: 0,
+                scripted: false,
             },
         );
         world.add_component(tile_entity, Parent(terrain_entity));
@@ -735,6 +736,7 @@ mod tests {
                 dirty_region: None,
                 pending_collider_rebuild: false,
                 target_mip: 0,
+                scripted: false,
             },
         );
         world.add_component(tile_entity, Parent(terrain_entity));
@@ -837,6 +839,7 @@ mod tests {
                 dirty_region: Some(TexelRect::full(resolution)),
                 pending_collider_rebuild: false,
                 target_mip: 0,
+                scripted: false,
             },
         );
         world.add_component(tile_entity, Parent(terrain_entity));
@@ -957,6 +960,7 @@ mod tests {
                 dirty_region: None,
                 pending_collider_rebuild: false,
                 target_mip: 0,
+                scripted: false,
             },
         );
         world.add_component(tile_entity, Parent(terrain_entity));
@@ -1073,6 +1077,7 @@ mod tests {
                 dirty_region: None,
                 pending_collider_rebuild: false,
                 target_mip: 0,
+                scripted: false,
             },
         );
         world.add_component(tile_entity, Parent(terrain_entity));
