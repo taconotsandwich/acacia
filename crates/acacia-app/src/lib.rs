@@ -61,6 +61,7 @@ impl PluginGroup for MinimalPlugins {
             app.add_resource(Time::default());
         }
         app.register_settings::<LayerSettings>();
+        app.register_settings::<PlayerConfig>();
         if app
             .world
             .get_resource::<DescriptorRegistryResource>()
@@ -106,5 +107,40 @@ mod plugin_group_tests {
             .world
             .get_resource::<DescriptorRegistryResource>()
             .is_some());
+    }
+
+    #[test]
+    fn minimal_plugins_register_player_settings() {
+        let mut app = App::new();
+        app.add_plugins(MinimalPlugins);
+        let registry = app.world.resource::<SettingsRegistry>();
+        assert!(
+            registry.get(PlayerConfig::KEY).is_some(),
+            "player settings provider should be registered"
+        );
+    }
+
+    #[test]
+    fn minimal_plugins_load_player_settings_from_disk() {
+        let dir = tempfile::tempdir().unwrap();
+        let settings_dir = dir.path().join("ProjectSettings");
+        std::fs::create_dir_all(&settings_dir).unwrap();
+        std::fs::write(
+            settings_dir.join("player.acaciadata"),
+            "default_width = 2560\ndefault_height = 1440\nvsync = false\n",
+        )
+        .unwrap();
+
+        let mut app = App::new();
+        app.add_plugins(MinimalPlugins);
+
+        load_all_settings(&mut app.world, dir.path());
+
+        let config = app.world.resource::<PlayerConfig>();
+        assert_eq!(config.default_width, 2560);
+        assert_eq!(config.default_height, 1440);
+        assert!(!config.vsync);
+        // Fields absent from the file keep their defaults.
+        assert!(config.resizable);
     }
 }
