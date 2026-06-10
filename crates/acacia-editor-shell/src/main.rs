@@ -1859,6 +1859,7 @@ fn wire_floating_action_forwarders(floating: &FloatingPanelWindow, window: &Main
         field,
         value
     );
+    forward2!(on_edit_asset_field, invoke_edit_asset_field, field, value);
     forward1!(on_set_inspector_locked, invoke_set_inspector_locked, locked);
     forward1!(on_set_inspector_debug, invoke_set_inspector_debug, debug);
     forward1!(
@@ -2772,6 +2773,33 @@ fn wire_actions(
             let value = value.to_string();
             run_command(&host, &window, move |service| {
                 service.set_node_script_field(&node_id, &script, &field, &value)
+            });
+        }
+    });
+
+    // Inline edits of an editable asset field from the inspector (currently
+    // material `.acaciadata` sources). The inspector target is the asset, so the
+    // target id is the asset id; `field` is the row's raw TOML key with no
+    // section prefix. The service validates and journals the edit and rejects
+    // bad input to the console without mutating.
+    bridge.on_edit_asset_field({
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        move |field, value| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let asset_id = window
+                .global::<EditorBridge>()
+                .get_inspector_target_id()
+                .to_string();
+            if asset_id.is_empty() {
+                return;
+            }
+            let field = field.to_string();
+            let value = value.to_string();
+            run_command(&host, &window, move |service| {
+                service.set_asset_field(&asset_id, &field, &value)
             });
         }
     });
@@ -4433,8 +4461,8 @@ mod tests {
         active_after_selection, array_path_from_field_key, component_array_op_from,
         compute_selection, encode_png, node_asset_stem, parse_labels, parse_live_route,
         play_view_render_metrics_for_aspect, project_relative_path, reparent_mark_status,
-        unique_asset_stem, unique_folder_name, AssetEntry, ComponentArrayOp, LiveRoute, PlayAction,
-        ViewportSurfaceMetrics,
+        unique_asset_stem, unique_folder_name, AssetEntry, ComponentArrayOp, EditorRefreshHint,
+        EditorService, LiveRoute, PlayAction, ViewportSurfaceMetrics,
     };
     use std::path::{Path, PathBuf};
 
@@ -4759,6 +4787,69 @@ mod tests {
         assert_eq!(component_array_op_from("shuffle", 0), None);
         assert_eq!(component_array_op_from("remove", -1), None);
         assert_eq!(component_array_op_from("move-down", -1), None);
+    }
+
+    /// The inspector's `on_edit_asset_field` handler routes an asset-target edit
+    /// to `EditorService::set_asset_field` with the row's raw `field_key` and the
+    /// committed value. This exercises that exact call against a real material
+    /// project the way the wired handler does: it must rewrite the source file,
+    /// succeed, and return the World/Assets/Inspector/Console/History refresh
+    /// hints the apply path relies on.
+    #[test]
+    fn edit_asset_field_dispatch_rewrites_material_and_refreshes_surfaces() {
+        let temp = tempfile::tempdir().expect("tempdir");
+        let project_dir = temp.path().join("dispatch-project");
+        let (mut service, _info) =
+            EditorService::create_project(&project_dir).expect("create project");
+        let (create_result, material_id) = service.create_material("Metal", [1.0, 1.0, 1.0, 1.0]);
+        assert!(create_result.is_success(), "material create should succeed");
+        let asset_id = material_id.expect("created material id");
+
+        // The shell sets the asset as the inspector target before any field edit;
+        // mirror that so the dispatch context matches the live handler.
+        let select = service.select_asset(&asset_id);
+        assert!(select.is_success(), "asset selection should succeed");
+
+        // This is the precise call `on_edit_asset_field` makes: the raw TOML key
+        // (`base_color`, no "Material" prefix) and the committed value.
+        let result = service.set_asset_field(&asset_id, "base_color", "1, 0, 0, 1");
+        assert!(
+            result.is_success(),
+            "asset-field dispatch should succeed: {}",
+            result.message
+        );
+        assert!(
+            result.refresh_hints.contains(&EditorRefreshHint::World)
+                && result.refresh_hints.contains(&EditorRefreshHint::Assets)
+                && result.refresh_hints.contains(&EditorRefreshHint::Inspector)
+                && result.refresh_hints.contains(&EditorRefreshHint::Console)
+                && result.refresh_hints.contains(&EditorRefreshHint::History),
+            "asset-field dispatch should request every surface the apply path refreshes: {:?}",
+            result.refresh_hints
+        );
+
+        // The edited key reaches the on-disk material source verbatim.
+        let source_rel = service
+            .snapshot()
+            .assets
+            .into_iter()
+            .find(|asset| asset.id == asset_id)
+            .map(|asset| asset.path)
+            .expect("material asset in snapshot");
+        let source = std::fs::read_to_string(project_dir.join(source_rel))
+            .expect("read material source file");
+        assert!(
+            source.contains("base_color = [1.0, 0.0, 0.0, 1.0]"),
+            "edited base_color should be written to the material source: {source}"
+        );
+
+        // An unknown key is rejected to the console without panicking, matching the
+        // handler's reliance on the service to validate rather than the shell.
+        let rejected = service.set_asset_field(&asset_id, "not_a_material_field", "1");
+        assert!(
+            !rejected.is_success(),
+            "unknown asset field should be rejected, not applied"
+        );
     }
 }
 
@@ -5238,5 +5329,68 @@ mod screenshot_harness {
         bridge.set_is_playing(true);
         dock.push_models(&ui);
         capture("editor-play-mode.png");
+
+        // Asset inspection: flip the inspector target to a material asset and seed
+        // the editable "Material" section editor-core emits (color/text/vec2/
+        // asset/bool rows, empty component, no section prefix on field-key). This
+        // captures the asset path through the same dock/layout machinery so the
+        // editable widgets can be eyeballed; the rows route their commits to
+        // `edit-asset-field` because `inspector-target-type == "asset"`.
+        bridge.set_is_playing(false);
+        bridge.set_inspector_target_id(s("mat-marble"));
+        bridge.set_inspector_target_name(s("Marble"));
+        bridge.set_inspector_target_kind(s("material"));
+        bridge.set_inspector_target_source(s("Asset"));
+        bridge.set_inspector_target_type(s("asset"));
+        bridge.set_inspector_target_component_count(0);
+        bridge.set_inspector_target_script_count(0);
+        bridge.set_inspector_selection_count(1);
+        bridge.set_inspector_can_rename(false);
+        bridge.set_inspector_has_enabled_toggle(false);
+        let mat_field = |name: &str, key: &str, value: &str, kind: &str| InspectorRow {
+            group: s("Material"),
+            name: s(name),
+            value: s(value),
+            editable: true,
+            field_key: s(key),
+            component: s(""),
+            editor_kind: s(kind),
+            enabled: true,
+            array_index: -1,
+            ..Default::default()
+        };
+        let mat_color = |name: &str, key: &str, channels: [f32; 4]| {
+            let value = format!(
+                "{}, {}, {}, {}",
+                channels[0], channels[1], channels[2], channels[3]
+            );
+            let mut row = mat_field(name, key, &value, "rgba");
+            row.value_x = s(&channels[0].to_string());
+            row.value_y = s(&channels[1].to_string());
+            row.value_z = s(&channels[2].to_string());
+            row.value_w = s(&channels[3].to_string());
+            row.field_key_x = s(key);
+            row.field_key_y = s(key);
+            row.field_key_z = s(key);
+            row.field_key_w = s(key);
+            row.swatch_color =
+                Color::from_argb_f32(channels[3], channels[0], channels[1], channels[2]);
+            row
+        };
+        let mut tiling = mat_field("Tiling", "tiling", "1, 1", "vec2");
+        tiling.value_x = s("1");
+        tiling.value_y = s("1");
+        bridge.set_inspector_rows(model(vec![
+            header("Material", "material"),
+            mat_color("Base Color", "base_color", [0.8, 0.2, 0.2, 1.0]),
+            mat_field("Metallic", "metallic", "0.5", "text"),
+            mat_field("Roughness", "roughness", "0.3", "text"),
+            tiling,
+            mat_field("Alpha Mode", "alpha_mode", "Opaque", "text"),
+            mat_field("Albedo Texture", "albedo_texture", "Marble.png", "asset"),
+            mat_field("Double Sided", "double_sided", "false", "bool"),
+        ]));
+        dock.push_models(&ui);
+        capture("editor-material-inspector.png");
     }
 }

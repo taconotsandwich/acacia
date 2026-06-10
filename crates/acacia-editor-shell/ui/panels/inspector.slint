@@ -859,6 +859,8 @@ component FieldEditorRow inherits Rectangle {
         toggled(value) => {
             if (root.item.script) {
                 EditorBridge.edit-script-field(root.item.component, root.item.field-key, value ? "true" : "false");
+            } else if (root.target-type == "asset") {
+                EditorBridge.edit-asset-field(root.item.field-key, value ? "true" : "false");
             } else {
                 EditorBridge.edit-component-field(root.item.component, root.item.field-key, value ? "true" : "false");
             }
@@ -880,6 +882,8 @@ component FieldEditorRow inherits Rectangle {
         selected(value, index) => {
             if (root.item.script) {
                 EditorBridge.edit-script-field(root.item.component, root.item.field-key, value);
+            } else if (root.target-type == "asset") {
+                EditorBridge.edit-asset-field(root.item.field-key, value);
             } else {
                 EditorBridge.edit-component-field(root.item.component, root.item.field-key, value);
             }
@@ -898,6 +902,8 @@ component FieldEditorRow inherits Rectangle {
         accepted(value) => {
             if (root.item.script) {
                 EditorBridge.edit-script-field(root.item.component, root.item.field-key, value);
+            } else if (root.target-type == "asset") {
+                EditorBridge.edit-asset-field(root.item.field-key, value);
             } else if (root.item.component == "") {
                 EditorBridge.edit-transform-field(root.item.field-key, value);
             } else {
@@ -921,6 +927,8 @@ component FieldEditorRow inherits Rectangle {
             accepted(value) => {
                 if (root.item.script) {
                     EditorBridge.edit-script-field(root.item.component, root.item.field-key, value + ", " + root.item.value-y);
+                } else if (root.target-type == "asset") {
+                    EditorBridge.edit-asset-field(root.item.field-key, value + ", " + root.item.value-y);
                 } else if (root.item.component == "") {
                     EditorBridge.edit-transform-field(root.item.field-key, value + ", " + root.item.value-y);
                 } else {
@@ -937,6 +945,8 @@ component FieldEditorRow inherits Rectangle {
             accepted(value) => {
                 if (root.item.script) {
                     EditorBridge.edit-script-field(root.item.component, root.item.field-key, root.item.value-x + ", " + value);
+                } else if (root.target-type == "asset") {
+                    EditorBridge.edit-asset-field(root.item.field-key, root.item.value-x + ", " + value);
                 } else if (root.item.component == "") {
                     EditorBridge.edit-transform-field(root.item.field-key, root.item.value-x + ", " + value);
                 } else {
@@ -1099,6 +1109,8 @@ component FieldEditorRow inherits Rectangle {
                 if (root.packed-rgba-row) {
                     if (root.item.script) {
                         EditorBridge.edit-script-field(root.item.component, root.item.field-key, value + ", " + root.item.value-y + ", " + root.item.value-z + ", " + root.item.value-w);
+                    } else if (root.target-type == "asset") {
+                        EditorBridge.edit-asset-field(root.item.field-key, value + ", " + root.item.value-y + ", " + root.item.value-z + ", " + root.item.value-w);
                     } else {
                         EditorBridge.edit-component-field(root.item.component, root.item.field-key, value + ", " + root.item.value-y + ", " + root.item.value-z + ", " + root.item.value-w);
                     }
@@ -1119,6 +1131,8 @@ component FieldEditorRow inherits Rectangle {
                 if (root.packed-rgba-row) {
                     if (root.item.script) {
                         EditorBridge.edit-script-field(root.item.component, root.item.field-key, root.item.value-x + ", " + value + ", " + root.item.value-z + ", " + root.item.value-w);
+                    } else if (root.target-type == "asset") {
+                        EditorBridge.edit-asset-field(root.item.field-key, root.item.value-x + ", " + value + ", " + root.item.value-z + ", " + root.item.value-w);
                     } else {
                         EditorBridge.edit-component-field(root.item.component, root.item.field-key, root.item.value-x + ", " + value + ", " + root.item.value-z + ", " + root.item.value-w);
                     }
@@ -1139,6 +1153,8 @@ component FieldEditorRow inherits Rectangle {
                 if (root.packed-rgba-row) {
                     if (root.item.script) {
                         EditorBridge.edit-script-field(root.item.component, root.item.field-key, root.item.value-x + ", " + root.item.value-y + ", " + value + ", " + root.item.value-w);
+                    } else if (root.target-type == "asset") {
+                        EditorBridge.edit-asset-field(root.item.field-key, root.item.value-x + ", " + root.item.value-y + ", " + value + ", " + root.item.value-w);
                     } else {
                         EditorBridge.edit-component-field(root.item.component, root.item.field-key, root.item.value-x + ", " + root.item.value-y + ", " + value + ", " + root.item.value-w);
                     }
@@ -1159,6 +1175,8 @@ component FieldEditorRow inherits Rectangle {
                 if (root.packed-rgba-row) {
                     if (root.item.script) {
                         EditorBridge.edit-script-field(root.item.component, root.item.field-key, root.item.value-x + ", " + root.item.value-y + ", " + root.item.value-z + ", " + value);
+                    } else if (root.target-type == "asset") {
+                        EditorBridge.edit-asset-field(root.item.field-key, root.item.value-x + ", " + root.item.value-y + ", " + root.item.value-z + ", " + value);
                     } else {
                         EditorBridge.edit-component-field(root.item.component, root.item.field-key, root.item.value-x + ", " + root.item.value-y + ", " + root.item.value-z + ", " + value);
                     }
@@ -1197,7 +1215,11 @@ component FieldEditorRow inherits Rectangle {
             text: root.item.value;
             enabled: root.row-editable;
             accepted(value) => {
-                EditorBridge.edit-component-field(root.item.component, root.item.field-key, value);
+                if (root.target-type == "asset") {
+                    EditorBridge.edit-asset-field(root.item.field-key, value);
+                } else {
+                    EditorBridge.edit-component-field(root.item.component, root.item.field-key, value);
+                }
             }
         }
     }
@@ -1217,6 +1239,8 @@ component FieldEditorRow inherits Rectangle {
         selected(value) => {
             if (root.item.script) {
                 EditorBridge.edit-script-field(root.item.component, root.item.field-key, value);
+            } else if (root.target-type == "asset") {
+                EditorBridge.edit-asset-field(root.item.field-key, value);
             } else {
                 EditorBridge.edit-component-field(root.item.component, root.item.field-key, value);
             }

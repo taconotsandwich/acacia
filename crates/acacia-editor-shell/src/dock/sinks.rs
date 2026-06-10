@@ -1348,6 +1348,19 @@ mod tests {
         field
     }
 
+    /// An editable "Material" inspector field as editor-core emits them on asset
+    /// inspection: `group == "Material"`, empty `component`, `editable == true`,
+    /// and `field_key` equal to the raw TOML key. The empty component is what
+    /// routes the row's widget to the asset-edit callback for an asset target.
+    fn material_field(name: &str, key: &str, value: &str, editor_kind: &str) -> InspectorField {
+        let mut field = InspectorField::new("Material", name, value);
+        field.editable = true;
+        field.field_key = key.to_string();
+        field.component = String::new();
+        field.editor_kind = editor_kind.to_string();
+        field
+    }
+
     /// Flatten a reference-option list into `(label, value)` pairs for assertions.
     fn ref_option_pairs(rows: &[ReferenceOptionRow]) -> Vec<(String, String)> {
         rows.iter()
@@ -1531,6 +1544,78 @@ mod tests {
         assert_eq!(rows[0].editor_kind.as_str(), "section-header");
         assert_eq!(rows[1].group.as_str(), "TypedSample");
         assert_eq!(rows[1].name.as_str(), "Field");
+    }
+
+    #[test]
+    fn material_section_rows_reach_the_bridge_editable_and_unprefixed() {
+        // The asset inspector emits an editable "Material" section whose rows
+        // carry the raw TOML key in `field_key` and an empty `component`. Every
+        // editor kind the material schema produces (color, text, vec2, asset,
+        // bool) must survive the sink as an editable row with the field key
+        // passed through verbatim and no component prefix, so the shell routes
+        // each widget's commit to `set_asset_field` for an asset target.
+        let section = InspectorSection {
+            title: "Material".to_string(),
+            component: String::new(),
+            fold_key: "material".to_string(),
+            kind: SectionKind::Component,
+            fields: vec![
+                material_field("Base Color", "base_color", "1, 1, 1, 1", "color"),
+                material_field("Metallic", "metallic", "0.5", "text"),
+                material_field("Tiling", "tiling", "1, 1", "vec2"),
+                material_field("Alpha Mode", "alpha_mode", "Opaque", "text"),
+                material_field("Albedo Texture", "albedo_texture", "tex-uuid", "asset"),
+                material_field("Double Sided", "double_sided", "false", "bool"),
+            ],
+            is_modified: false,
+            is_removable: false,
+            enabled: true,
+            collapsed: false,
+        };
+
+        let rows = inspector_section_rows(&section, &options(&[], &[]));
+
+        // Section header plus one row per field (base_color folds into a single
+        // packed rgba row, so the six fields yield six value rows).
+        assert_eq!(rows[0].editor_kind.as_str(), "section-header");
+        let value_rows = &rows[1..];
+        assert_eq!(value_rows.len(), 6);
+
+        for row in value_rows {
+            assert!(
+                row.editable,
+                "material row {} must reach the UI editable",
+                row.field_key
+            );
+            assert_eq!(
+                row.component.as_str(),
+                "",
+                "material row {} must carry no component so the asset-edit callback fires",
+                row.field_key
+            );
+            assert_eq!(row.group.as_str(), "Material");
+            assert!(!row.script);
+        }
+
+        // The raw TOML key is forwarded unchanged on every row (no group prefix);
+        // the color field's key survives the rgba fold.
+        let key_of = |field_key: &str| {
+            value_rows
+                .iter()
+                .find(|row| row.field_key.as_str() == field_key)
+                .unwrap_or_else(|| panic!("missing material row for {field_key}"))
+        };
+        let base_color = key_of("base_color");
+        // A standalone color field rewrites to a packed rgba row (all channels
+        // share the one key), which the shell dispatches as a single value edit.
+        assert_eq!(base_color.editor_kind.as_str(), "rgba");
+        assert_eq!(base_color.field_key_x.as_str(), "base_color");
+        assert_eq!(base_color.field_key_w.as_str(), "base_color");
+        assert_eq!(key_of("metallic").editor_kind.as_str(), "text");
+        assert_eq!(key_of("tiling").editor_kind.as_str(), "vec2");
+        assert_eq!(key_of("alpha_mode").editor_kind.as_str(), "text");
+        assert_eq!(key_of("albedo_texture").editor_kind.as_str(), "asset");
+        assert_eq!(key_of("double_sided").editor_kind.as_str(), "bool");
     }
 
     #[test]

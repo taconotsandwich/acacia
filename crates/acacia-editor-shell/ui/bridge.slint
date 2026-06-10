@@ -220,6 +220,13 @@ export global EditorBridge {
     callback edit-transform-field(string, string);
     callback edit-component-field(string, string, string);
     callback edit-script-field(string, string, string);
+    // Commit an inline edit of an editable asset field (currently material
+    // `.acaciadata` sources) from the inspector: (field-key, value). The asset
+    // is the current inspector target, resolved in the Rust handler from
+    // `inspector-target-id`. `field-key` is the row's raw TOML key with no
+    // section prefix. Routed only when `inspector-target-type == "asset"`; node
+    // targets keep using the transform/component/script callbacks above.
+    callback edit-asset-field(string, string);
     // Structure-edit an expanded component array field from the inspector:
     // (node-id, component, field-key, op, index). `op` is one of "insert" /
     // "remove" / "move-up" / "move-down". `field-key` always names the ARRAY
