@@ -412,7 +412,12 @@ public sealed partial class Camera3D : Component3D
         }
     }
 
-    /// <summary>Project a world-space point to screen coordinates.</summary>
+    /// <summary>
+    /// Project a world-space point to screen coordinates (pixels, top-left origin).
+    /// The result's Z is the view-space depth in world units: the distance along the
+    /// camera's forward axis, positive in front of the camera. Round-trips with
+    /// <see cref="ScreenToWorldPoint"/>.
+    /// </summary>
     public System.Numerics.Vector3 WorldToScreenPoint(System.Numerics.Vector3 worldPoint, float viewportWidth, float viewportHeight)
     {
         RuntimeReferenceGuards.RequireFinite(worldPoint, nameof(worldPoint));
@@ -430,7 +435,13 @@ public sealed partial class Camera3D : Component3D
         }
     }
 
-    /// <summary>Unproject a screen-space point to world coordinates.</summary>
+    /// <summary>
+    /// Unproject a screen-space point (pixels, top-left origin) to world coordinates.
+    /// <paramref name="screenPoint"/>.Z is the view-space depth in world units: the
+    /// returned point lies on the ray through the pixel, at that distance along the
+    /// camera's forward axis (Z = 0 is the camera plane). For a picking ray, prefer
+    /// <see cref="ScreenPointToRay"/>.
+    /// </summary>
     public System.Numerics.Vector3 ScreenToWorldPoint(System.Numerics.Vector3 screenPoint, float viewportWidth, float viewportHeight)
     {
         RuntimeReferenceGuards.RequireFinite(screenPoint, nameof(screenPoint));
@@ -445,6 +456,30 @@ public sealed partial class Camera3D : Component3D
                 NativeMethods.acacia_camera3d_screen_to_world(Entity.Inner, (nint)(&_screenPoint), viewportWidth, viewportHeight, (nint)(&_result)),
                 "failed to unproject Camera3D screen point");
             return new System.Numerics.Vector3(_result.X, _result.Y, _result.Z);
+        }
+    }
+
+    /// <summary>
+    /// Build a world-space picking ray through a screen point (pixels, top-left origin).
+    /// The ray origin lies on the near plane; the direction is normalized and points
+    /// into the scene. The screen center is (viewportWidth / 2, viewportHeight / 2).
+    /// </summary>
+    public Ray ScreenPointToRay(System.Numerics.Vector2 screenPoint, float viewportWidth, float viewportHeight)
+    {
+        RuntimeReferenceGuards.RequireFinite(screenPoint, nameof(screenPoint));
+        RuntimeReferenceGuards.RequirePositive(viewportWidth, nameof(viewportWidth));
+        RuntimeReferenceGuards.RequirePositive(viewportHeight, nameof(viewportHeight));
+        EnsureAlive();
+        unsafe
+        {
+            Vec3 _origin;
+            Vec3 _direction;
+            ThrowIfFailed(
+                NativeMethods.acacia_camera3d_screen_point_to_ray(Entity.Inner, screenPoint.X, screenPoint.Y, viewportWidth, viewportHeight, (nint)(&_origin), (nint)(&_direction)),
+                "failed to build Camera3D picking ray");
+            return new Ray(
+                new System.Numerics.Vector3(_origin.X, _origin.Y, _origin.Z),
+                new System.Numerics.Vector3(_direction.X, _direction.Y, _direction.Z));
         }
     }
 

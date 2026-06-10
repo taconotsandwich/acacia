@@ -516,13 +516,17 @@ internal static partial class NativeMethods
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_camera3d_clear_overlays(Entity entity);
 
-    /// <summary>Project a world-space point to screen coordinates.</summary>
+    /// <summary>Project a world-space point to screen pixels; the result's z is the view-space depth in world units.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_camera3d_world_to_screen(Entity entity, IntPtr world_point, float viewport_w, float viewport_h, IntPtr @out);
 
-    /// <summary>Unproject a screen-space point to world coordinates.</summary>
+    /// <summary>Unproject a screen point to world space; the screen point's z is the view-space depth in world units.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_camera3d_screen_to_world(Entity entity, IntPtr screen_point, float viewport_w, float viewport_h, IntPtr @out);
+
+    /// <summary>Build a world-space picking ray through a screen point: origin on the near plane, normalized direction into the scene.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_camera3d_screen_point_to_ray(Entity entity, float screen_x, float screen_y, float viewport_w, float viewport_h, IntPtr out_origin, IntPtr out_direction);
 
     /// <summary>Get the camera's culling mask bitmask.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]

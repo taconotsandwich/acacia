@@ -105,6 +105,7 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_camera3d_get_overlay();
         fn acacia_camera3d_get_overlay_count();
         fn acacia_camera3d_remove_overlay();
+        fn acacia_camera3d_screen_point_to_ray();
         fn acacia_camera3d_screen_to_world();
         fn acacia_camera3d_set();
         fn acacia_camera3d_set_culling_mask();
@@ -851,6 +852,7 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_camera3d_get_overlay as *const () as usize);
     black_box(acacia_camera3d_get_overlay_count as *const () as usize);
     black_box(acacia_camera3d_remove_overlay as *const () as usize);
+    black_box(acacia_camera3d_screen_point_to_ray as *const () as usize);
     black_box(acacia_camera3d_screen_to_world as *const () as usize);
     black_box(acacia_camera3d_set as *const () as usize);
     black_box(acacia_camera3d_set_culling_mask as *const () as usize);

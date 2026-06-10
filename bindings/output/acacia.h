@@ -772,6 +772,7 @@ acacia_status_code acacia_camera3d_remove_overlay(acacia_entity entity, acacia_e
 acacia_status_code acacia_camera3d_clear_overlays(acacia_entity entity);
 acacia_status_code acacia_camera3d_world_to_screen(acacia_entity entity, const acacia_vec3* world_point, float viewport_w, float viewport_h, acacia_vec3* out);
 acacia_status_code acacia_camera3d_screen_to_world(acacia_entity entity, const acacia_vec3* screen_point, float viewport_w, float viewport_h, acacia_vec3* out);
+acacia_status_code acacia_camera3d_screen_point_to_ray(acacia_entity entity, float screen_x, float screen_y, float viewport_w, float viewport_h, acacia_vec3* out_origin, acacia_vec3* out_direction);
 uint32_t acacia_camera3d_get_culling_mask(acacia_entity entity);
 acacia_status_code acacia_camera3d_set_culling_mask(acacia_entity entity, uint32_t mask);
 acacia_status_code acacia_camera2d_get(acacia_entity entity, acacia_camera2_d* out);

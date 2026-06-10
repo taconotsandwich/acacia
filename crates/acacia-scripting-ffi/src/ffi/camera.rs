@@ -742,6 +742,52 @@ pub extern "C" fn acacia_camera3d_clear_overlays(entity: FfiEntity) -> StatusCod
     }
 }
 
+/// Build the world-space ray through a screen point (pixels, top-left origin):
+/// the origin lies on the near plane and the direction is normalized, pointing
+/// into the scene. Near and far are told apart by their distance to the camera
+/// position instead of assuming which clip depth maps to the near plane, so the
+/// ray stays correct under a reversed depth range.
+fn pixel_ray(
+    cam: &acacia_render::Camera3D,
+    gt: &acacia_ecs::GlobalTransform3D,
+    screen_x: f32,
+    screen_y: f32,
+    viewport_w: f32,
+    viewport_h: f32,
+) -> Result<(glam::Vec3, glam::Vec3), &'static str> {
+    let ndc_x = screen_x / viewport_w * 2.0 - 1.0;
+    let ndc_y = 1.0 - screen_y / viewport_h * 2.0;
+
+    let vp = cam.projection_matrix() * cam.view_matrix(gt);
+    if vp.determinant().abs() < 1e-10 {
+        return Err("view-projection matrix is not invertible");
+    }
+    let inv_vp = vp.inverse();
+
+    let near_h = inv_vp * glam::Vec4::new(ndc_x, ndc_y, 0.0, 1.0);
+    let far_h = inv_vp * glam::Vec4::new(ndc_x, ndc_y, 1.0, 1.0);
+    if near_h.w.abs() < 1e-6 || far_h.w.abs() < 1e-6 {
+        return Err("degenerate projection");
+    }
+    let a = near_h.truncate() / near_h.w;
+    let b = far_h.truncate() / far_h.w;
+
+    let (origin, toward) = if a.distance_squared(gt.position) <= b.distance_squared(gt.position) {
+        (a, b)
+    } else {
+        (b, a)
+    };
+    match (toward - origin).try_normalize() {
+        Some(dir) => Ok((origin, dir)),
+        None => Err("degenerate picking ray"),
+    }
+}
+
+/// Project a world-space point to screen coordinates (pixels, top-left origin).
+/// The result's `z` is the view-space depth in world units: the distance along
+/// the camera's forward axis, positive in front of the camera. Mirrors the `z`
+/// that `acacia_camera3d_screen_to_world` accepts, so the two round-trip.
+///
 /// # Safety
 ///
 /// `world_point` must point to a valid, readable `FfiVec3`.
@@ -794,7 +840,8 @@ pub unsafe extern "C" fn acacia_camera3d_world_to_screen(
         let ndc = glam::Vec3::new(clip.x / clip.w, clip.y / clip.w, clip.z / clip.w);
         let screen_x = (ndc.x + 1.0) * 0.5 * viewport_w;
         let screen_y = (1.0 - ndc.y) * 0.5 * viewport_h;
-        let depth = ndc.z;
+        let forward = gt.rotation * glam::Vec3::Z;
+        let depth = (wp - gt.position).dot(forward);
 
         unsafe {
             *out = FfiVec3 {
@@ -813,6 +860,12 @@ pub unsafe extern "C" fn acacia_camera3d_world_to_screen(
     }
 }
 
+/// Unproject a screen-space point (pixels, top-left origin) to world
+/// coordinates. `screen_point.z` is the view-space depth in world units: the
+/// returned point lies on the ray through the pixel, at that distance along the
+/// camera's forward axis (`z = 0` is the camera plane). Round-trips with
+/// `acacia_camera3d_world_to_screen`.
+///
 /// # Safety
 ///
 /// `screen_point` must point to a valid, readable `FfiVec3`.
@@ -852,36 +905,94 @@ pub unsafe extern "C" fn acacia_camera3d_screen_to_world(
         };
 
         let sp: glam::Vec3 = unsafe { (*screen_point).into() };
-        let ndc_x = sp.x / viewport_w * 2.0 - 1.0;
-        let ndc_y = 1.0 - sp.y / viewport_h * 2.0;
-        let depth = sp.z;
+        let (origin, dir) = match pixel_ray(&cam, &gt, sp.x, sp.y, viewport_w, viewport_h) {
+            Ok(ray) => ray,
+            Err(msg) => {
+                set_last_error(msg);
+                return StatusCode::InternalError;
+            }
+        };
 
-        let view = cam.view_matrix(&gt);
-        let proj = cam.projection_matrix();
-        let vp = proj * view;
-
-        if vp.determinant().abs() < 1e-10 {
-            set_last_error("view-projection matrix is not invertible");
+        // View-space depth is affine along the ray, so solve for the point whose
+        // depth matches sp.z; this holds for both perspective and orthographic
+        // projections.
+        let forward = gt.rotation * glam::Vec3::Z;
+        let depth_at_origin = (origin - gt.position).dot(forward);
+        let depth_rate = dir.dot(forward);
+        if depth_rate.abs() < 1e-6 {
+            set_last_error("picking ray is parallel to the camera plane");
             return StatusCode::InternalError;
         }
-
-        let inv_vp = vp.inverse();
-        let clip = glam::Vec4::new(ndc_x, ndc_y, depth, 1.0);
-        let world_h = inv_vp * clip;
-
-        if world_h.w.abs() < 1e-6 {
-            set_last_error("degenerate projection");
-            return StatusCode::InternalError;
-        }
-
-        let world_pos = glam::Vec3::new(
-            world_h.x / world_h.w,
-            world_h.y / world_h.w,
-            world_h.z / world_h.w,
-        );
+        let world_pos = origin + dir * ((sp.z - depth_at_origin) / depth_rate);
 
         unsafe { *out = FfiVec3::from(world_pos) };
         StatusCode::Ok
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+/// Build a world-space picking ray through a screen point (pixels, top-left
+/// origin). The ray origin lies on the near plane; the direction is normalized
+/// and points into the scene.
+///
+/// # Safety
+///
+/// `out_origin` and `out_direction` must point to valid, writable `FfiVec3`s.
+/// Neither must be null.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_camera3d_screen_point_to_ray(
+    entity: FfiEntity,
+    screen_x: f32,
+    screen_y: f32,
+    viewport_w: f32,
+    viewport_h: f32,
+    out_origin: *mut FfiVec3,
+    out_direction: *mut FfiVec3,
+) -> StatusCode {
+    if out_origin.is_null() || out_direction.is_null() {
+        set_last_error("null pointer");
+        return StatusCode::InvalidArgument;
+    }
+
+    match with_world(|world| {
+        let e = acacia_core::Entity::from(entity);
+        if !world.is_alive(e) {
+            set_last_error("entity is not alive");
+            return StatusCode::EntityDead;
+        }
+        let cam = match world.get_component::<acacia_render::Camera3D>(e) {
+            Some(c) => c.clone(),
+            None => {
+                set_last_error("component has no Camera3D");
+                return StatusCode::ComponentNotFound;
+            }
+        };
+        let gt = match world.get_component::<acacia_ecs::GlobalTransform3D>(e) {
+            Some(t) => *t,
+            None => {
+                set_last_error("entity has no GlobalTransform3D");
+                return StatusCode::ComponentNotFound;
+            }
+        };
+
+        match pixel_ray(&cam, &gt, screen_x, screen_y, viewport_w, viewport_h) {
+            Ok((origin, dir)) => {
+                unsafe {
+                    *out_origin = FfiVec3::from(origin);
+                    *out_direction = FfiVec3::from(dir);
+                }
+                StatusCode::Ok
+            }
+            Err(msg) => {
+                set_last_error(msg);
+                StatusCode::InternalError
+            }
+        }
     }) {
         Some(status) => status,
         None => {
@@ -1444,6 +1555,459 @@ mod tests {
                 800.0,
                 600.0,
                 &mut out as *mut FfiVec3,
+            )
+        };
+        assert_eq!(status, StatusCode::InternalError);
+    }
+
+    // --- Picking ray + world-units depth semantics ---
+
+    fn posed_camera_world() -> World {
+        let mut world = setup_world();
+        world.register_component::<acacia_ecs::GlobalTransform3D>("GlobalTransform3D");
+        world
+    }
+
+    fn posed_camera(
+        world: &mut World,
+        cam: FfiCamera3D,
+        position: glam::Vec3,
+        rotation: glam::Quat,
+    ) -> FfiEntity {
+        let entity = acacia_entity_create();
+        let e = acacia_core::Entity::from(entity);
+        world.add_component(e, camera_from_ffi(cam).unwrap());
+        world.add_component(
+            e,
+            acacia_ecs::GlobalTransform3D {
+                position,
+                rotation,
+                scale: glam::Vec3::ONE,
+            },
+        );
+        entity
+    }
+
+    fn ortho_camera(priority: i32) -> FfiCamera3D {
+        FfiCamera3D {
+            fov: 1.0,
+            aspect: 16.0 / 9.0,
+            orthographic_size: 20.0,
+            near: 0.1,
+            far: 1000.0,
+            priority,
+            enabled: 1,
+            projection_type: FfiProjectionType::ORTHOGRAPHIC,
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn world_to_screen_z_is_view_depth_in_world_units() {
+        let mut world = posed_camera_world();
+        set_world_ptr(&mut world as *mut World);
+        let entity = posed_camera(
+            &mut world,
+            perspective_camera(1.0, 1),
+            glam::Vec3::ZERO,
+            glam::Quat::IDENTITY,
+        );
+
+        let wp = FfiVec3 {
+            x: 3.0,
+            y: 2.0,
+            z: 20.0,
+        };
+        let mut screen = FfiVec3 {
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+        };
+        let status = unsafe {
+            acacia_camera3d_world_to_screen(
+                entity,
+                &wp as *const FfiVec3,
+                1600.0,
+                900.0,
+                &mut screen as *mut FfiVec3,
+            )
+        };
+        assert_eq!(status, StatusCode::Ok);
+        // Camera at the origin looking +Z: the point's view depth is its Z.
+        assert!(
+            (screen.z - 20.0).abs() < 1e-3,
+            "z = {}, want 20.0 (view depth in world units)",
+            screen.z
+        );
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn screen_to_world_round_trips_at_world_depth() {
+        let mut world = posed_camera_world();
+        set_world_ptr(&mut world as *mut World);
+        let position = glam::Vec3::new(5.0, 1.0, -2.0);
+        let rotation = glam::Quat::from_rotation_y(std::f32::consts::FRAC_PI_2);
+        let entity = posed_camera(&mut world, perspective_camera(1.0, 1), position, rotation);
+
+        let forward = rotation * glam::Vec3::Z;
+        let p = position + forward * 12.0 + glam::Vec3::Y * 1.5;
+
+        let wp = FfiVec3 {
+            x: p.x,
+            y: p.y,
+            z: p.z,
+        };
+        let mut screen = FfiVec3 {
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+        };
+        let status = unsafe {
+            acacia_camera3d_world_to_screen(
+                entity,
+                &wp as *const FfiVec3,
+                1600.0,
+                900.0,
+                &mut screen as *mut FfiVec3,
+            )
+        };
+        assert_eq!(status, StatusCode::Ok);
+        // The up-offset is perpendicular to forward, so depth is exactly 12.
+        assert!(
+            (screen.z - 12.0).abs() < 1e-3,
+            "depth = {}, want 12.0",
+            screen.z
+        );
+
+        let mut back = FfiVec3 {
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+        };
+        let status = unsafe {
+            acacia_camera3d_screen_to_world(
+                entity,
+                &screen as *const FfiVec3,
+                1600.0,
+                900.0,
+                &mut back as *mut FfiVec3,
+            )
+        };
+        assert_eq!(status, StatusCode::Ok);
+        assert!(
+            (back.x - p.x).abs() < 1e-2
+                && (back.y - p.y).abs() < 1e-2
+                && (back.z - p.z).abs() < 1e-2,
+            "round trip <{}, {}, {}> != <{}, {}, {}>",
+            back.x,
+            back.y,
+            back.z,
+            p.x,
+            p.y,
+            p.z
+        );
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn screen_to_world_depth_zero_is_the_camera_position() {
+        let mut world = posed_camera_world();
+        set_world_ptr(&mut world as *mut World);
+        let position = glam::Vec3::new(7.0, 4.0, 7.0);
+        let entity = posed_camera(
+            &mut world,
+            perspective_camera(1.0, 1),
+            position,
+            glam::Quat::IDENTITY,
+        );
+
+        let sp = FfiVec3 {
+            x: 800.0,
+            y: 450.0,
+            z: 0.0,
+        };
+        let mut back = FfiVec3 {
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+        };
+        let status = unsafe {
+            acacia_camera3d_screen_to_world(
+                entity,
+                &sp as *const FfiVec3,
+                1600.0,
+                900.0,
+                &mut back as *mut FfiVec3,
+            )
+        };
+        assert_eq!(status, StatusCode::Ok);
+        // A perspective pixel ray passes through the camera, where depth is zero.
+        assert!(
+            (back.x - position.x).abs() < 1e-3
+                && (back.y - position.y).abs() < 1e-3
+                && (back.z - position.z).abs() < 1e-3,
+            "depth 0 -> <{}, {}, {}>, want the camera position",
+            back.x,
+            back.y,
+            back.z
+        );
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn screen_point_to_ray_center_matches_camera_forward() {
+        let mut world = posed_camera_world();
+        set_world_ptr(&mut world as *mut World);
+        let entity = posed_camera(
+            &mut world,
+            perspective_camera(1.0, 1),
+            glam::Vec3::ZERO,
+            glam::Quat::IDENTITY,
+        );
+
+        let mut origin = FfiVec3 {
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+        };
+        let mut dir = FfiVec3 {
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+        };
+        let status = unsafe {
+            acacia_camera3d_screen_point_to_ray(
+                entity,
+                800.0,
+                450.0,
+                1600.0,
+                900.0,
+                &mut origin as *mut FfiVec3,
+                &mut dir as *mut FfiVec3,
+            )
+        };
+        assert_eq!(status, StatusCode::Ok);
+        assert!(
+            dir.z > 0.999 && dir.x.abs() < 1e-3 && dir.y.abs() < 1e-3,
+            "center ray dir <{}, {}, {}>, want +Z",
+            dir.x,
+            dir.y,
+            dir.z
+        );
+        let len = (dir.x * dir.x + dir.y * dir.y + dir.z * dir.z).sqrt();
+        assert!((len - 1.0).abs() < 1e-4, "direction not normalized: {len}");
+        // The origin sits on the near plane, not at the camera.
+        assert!(
+            (origin.z - 0.1).abs() < 1e-3 && origin.x.abs() < 1e-3 && origin.y.abs() < 1e-3,
+            "origin <{}, {}, {}>, want <0, 0, 0.1>",
+            origin.x,
+            origin.y,
+            origin.z
+        );
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn screen_point_to_ray_passes_through_projected_point() {
+        let mut world = posed_camera_world();
+        set_world_ptr(&mut world as *mut World);
+        let position = glam::Vec3::new(5.0, 1.0, -2.0);
+        let rotation = glam::Quat::from_rotation_y(std::f32::consts::FRAC_PI_2);
+        let entity = posed_camera(&mut world, perspective_camera(1.0, 1), position, rotation);
+
+        let forward = rotation * glam::Vec3::Z;
+        let right = rotation * glam::Vec3::X;
+        let p = position + forward * 9.0 + right * 2.0 - glam::Vec3::Y * 1.0;
+
+        let wp = FfiVec3 {
+            x: p.x,
+            y: p.y,
+            z: p.z,
+        };
+        let mut screen = FfiVec3 {
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+        };
+        let status = unsafe {
+            acacia_camera3d_world_to_screen(
+                entity,
+                &wp as *const FfiVec3,
+                1600.0,
+                900.0,
+                &mut screen as *mut FfiVec3,
+            )
+        };
+        assert_eq!(status, StatusCode::Ok);
+
+        let mut origin = FfiVec3 {
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+        };
+        let mut dir = FfiVec3 {
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+        };
+        let status = unsafe {
+            acacia_camera3d_screen_point_to_ray(
+                entity,
+                screen.x,
+                screen.y,
+                1600.0,
+                900.0,
+                &mut origin as *mut FfiVec3,
+                &mut dir as *mut FfiVec3,
+            )
+        };
+        assert_eq!(status, StatusCode::Ok);
+
+        let d = glam::Vec3::new(dir.x, dir.y, dir.z);
+        let to_p = p - glam::Vec3::new(origin.x, origin.y, origin.z);
+        assert!(to_p.dot(d) > 0.0, "projected point is behind the ray");
+        let off_axis = to_p.cross(d).length() / to_p.length();
+        assert!(
+            off_axis < 1e-3,
+            "projected point misses its pick ray by sin(angle) = {off_axis}"
+        );
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn orthographic_screen_world_round_trip() {
+        let mut world = posed_camera_world();
+        set_world_ptr(&mut world as *mut World);
+        let entity = posed_camera(
+            &mut world,
+            ortho_camera(1),
+            glam::Vec3::ZERO,
+            glam::Quat::IDENTITY,
+        );
+
+        let wp = FfiVec3 {
+            x: 3.0,
+            y: -2.0,
+            z: 25.0,
+        };
+        let mut screen = FfiVec3 {
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+        };
+        let status = unsafe {
+            acacia_camera3d_world_to_screen(
+                entity,
+                &wp as *const FfiVec3,
+                1600.0,
+                900.0,
+                &mut screen as *mut FfiVec3,
+            )
+        };
+        assert_eq!(status, StatusCode::Ok);
+        assert!(
+            (screen.z - 25.0).abs() < 1e-3,
+            "ortho depth = {}, want 25.0",
+            screen.z
+        );
+
+        let mut back = FfiVec3 {
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+        };
+        let status = unsafe {
+            acacia_camera3d_screen_to_world(
+                entity,
+                &screen as *const FfiVec3,
+                1600.0,
+                900.0,
+                &mut back as *mut FfiVec3,
+            )
+        };
+        assert_eq!(status, StatusCode::Ok);
+        assert!(
+            (back.x - 3.0).abs() < 1e-2
+                && (back.y + 2.0).abs() < 1e-2
+                && (back.z - 25.0).abs() < 1e-2,
+            "ortho round trip <{}, {}, {}> != <3, -2, 25>",
+            back.x,
+            back.y,
+            back.z
+        );
+
+        // Orthographic pixel rays are parallel to the camera forward axis.
+        let mut origin = FfiVec3 {
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+        };
+        let mut dir = FfiVec3 {
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+        };
+        let status = unsafe {
+            acacia_camera3d_screen_point_to_ray(
+                entity,
+                200.0,
+                100.0,
+                1600.0,
+                900.0,
+                &mut origin as *mut FfiVec3,
+                &mut dir as *mut FfiVec3,
+            )
+        };
+        assert_eq!(status, StatusCode::Ok);
+        assert!(
+            dir.z > 0.999,
+            "ortho off-center ray dir <{}, {}, {}>, want +Z",
+            dir.x,
+            dir.y,
+            dir.z
+        );
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn screen_point_to_ray_null_ptrs() {
+        let status = unsafe {
+            acacia_camera3d_screen_point_to_ray(
+                FfiEntity(1),
+                400.0,
+                300.0,
+                800.0,
+                600.0,
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+            )
+        };
+        assert_eq!(status, StatusCode::InvalidArgument);
+    }
+
+    #[test]
+    fn screen_point_to_ray_no_world() {
+        clear_world_ptr();
+        let mut origin = FfiVec3 {
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+        };
+        let mut dir = FfiVec3 {
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+        };
+        let status = unsafe {
+            acacia_camera3d_screen_point_to_ray(
+                FfiEntity(1),
+                400.0,
+                300.0,
+                800.0,
+                600.0,
+                &mut origin as *mut FfiVec3,
+                &mut dir as *mut FfiVec3,
             )
         };
         assert_eq!(status, StatusCode::InternalError);
