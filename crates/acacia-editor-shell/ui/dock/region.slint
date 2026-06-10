@@ -353,59 +353,66 @@ export component FloatingPanelWindow inherits Window {
     default-font-family: Theme.ui-font;
     background: Theme.window-bg;
 
-    VerticalLayout {
+    // Absolute geometry, mirroring DockLeaf: PanelBody sizes its panel children
+    // off its own rect, so it must get a concrete size. Inside a VerticalLayout a
+    // parent-relative height binding resolves against the layout before the layout
+    // itself is sized, collapsing the body to zero — the panel never renders.
+    Rectangle {
+        x: 0;
+        y: 0;
+        width: 100%;
+        height: Theme.tab-height;
+        background: Theme.tab-inactive-bg;
         Rectangle {
-            height: Theme.tab-height;
-            background: Theme.tab-inactive-bg;
+            y: parent.height - 1px;
+            height: 1px;
+            background: Theme.border;
+        }
+        HorizontalLayout {
+            spacing: 0;
             Rectangle {
-                y: parent.height - 1px;
-                height: 1px;
-                background: Theme.border;
-            }
-            HorizontalLayout {
-                spacing: 0;
+                width: 180px;
+                background: Theme.tab-active-bg;
                 Rectangle {
-                    width: 180px;
-                    background: Theme.tab-active-bg;
-                    Rectangle {
-                        y: 0;
-                        height: 2px;
-                        width: 100%;
-                        background: Theme.accent;
+                    y: 0;
+                    height: 2px;
+                    width: 100%;
+                    background: Theme.accent;
+                }
+                HorizontalLayout {
+                    padding-left: 8px;
+                    padding-right: 4px;
+                    spacing: Theme.spacing-norm;
+                    title-text := Text {
+                        text: root.panel-title;
+                        color: Theme.text;
+                        font-size: Theme.font-body;
+                        font-family: Theme.ui-font;
+                        font-weight: 600;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                        overflow: elide;
                     }
-                    HorizontalLayout {
-                        padding-left: 8px;
-                        padding-right: 4px;
-                        spacing: Theme.spacing-norm;
-                        title-text := Text {
-                            text: root.panel-title;
-                            color: Theme.text;
-                            font-size: Theme.font-body;
-                            font-family: Theme.ui-font;
-                            font-weight: 600;
-                            vertical-alignment: center;
-                            horizontal-stretch: 1;
-                            overflow: elide;
-                        }
-                        FlatButton {
-                            icon: Icons.open-external;
-                            tooltip: "Dock " + root.panel-title + " back into the main window";
-                            clicked => {
-                                EditorBridge.dock-floating-panel(root.panel-id);
-                            }
+                    FlatButton {
+                        icon: Icons.open-external;
+                        tooltip: "Dock " + root.panel-title + " back into the main window";
+                        clicked => {
+                            EditorBridge.dock-floating-panel(root.panel-id);
                         }
                     }
                 }
-                Rectangle {
-                    horizontal-stretch: 1;
-                }
+            }
+            Rectangle {
+                horizontal-stretch: 1;
             }
         }
-        PanelBody {
-            vertical-stretch: 1;
-            width: parent.width;
-            height: parent.height - Theme.tab-height;
-            panel-id: root.panel-id;
-        }
+    }
+
+    PanelBody {
+        x: 0;
+        y: Theme.tab-height;
+        width: root.width;
+        height: Math.max(0px, root.height - Theme.tab-height);
+        panel-id: root.panel-id;
     }
 }
