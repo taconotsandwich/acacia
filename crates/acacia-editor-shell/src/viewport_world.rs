@@ -1,16 +1,19 @@
+use std::collections::HashMap;
+
 use acacia_api_desc::DescriptorId;
 use acacia_app::{App, MinimalPlugins};
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::{GlobalTransform3D, World};
 use acacia_gpu::GpuPlugin;
-use acacia_loader::{AssetLoader, LoadContext};
+use acacia_image::{Image, ImageLoader};
+use acacia_loader::{AssetLoader, Handle, LoadContext};
 use acacia_material::{
-    MaterialLoader, MaterialStore, PbrMaterialLoader, StylizedMaterialLoader, UnlitPlugin,
+    Material, MaterialLoader, MaterialStore, PbrMaterialLoader, StylizedMaterialLoader, UnlitPlugin,
 };
 use acacia_mesh::MeshLoader;
 use acacia_node::file::{component_storage_key, encode_component_payload};
 use acacia_node::{NodeComponentRegistry, NodeFile, NodePlugin};
-use acacia_render::components::{MeshFilter, MeshRenderer};
+use acacia_render::components::{MaterialId, MeshFilter, MeshRenderer};
 use acacia_render::{RenderGraphPlugin, RenderPipeline};
 
 pub fn build_editor_viewport_app() -> App {
@@ -158,14 +161,21 @@ pub fn hydrate_mesh_assets(
 /// `resolve` returns the raw `.acaciadata` bytes for a material id (the shell
 /// tries the import cache, then the project's `assets.registry` source path).
 /// Materials already present in the store are left untouched.
+///
+/// `resolve_texture` returns the raw texture bytes for a referenced texture id
+/// (the shell tries the `.tex` import cache, then `.bin`, then the source image
+/// named by `assets.registry`). It is used to hydrate each freshly inserted
+/// material's texture dependencies so the renderer binds real textures instead
+/// of the white fallback.
 pub fn hydrate_material_assets(
     world: &mut World,
     resolve: impl Fn(AssetId) -> Option<Vec<u8>>,
+    resolve_texture: impl Fn(AssetId) -> Option<Vec<u8>>,
 ) -> usize {
     let already_loaded = |world: &mut World, id: AssetId| {
         world
             .get_resource::<MaterialStore>()
-            .is_some_and(|store| store.contains(acacia_render::components::MaterialId(id)))
+            .is_some_and(|store| store.contains(MaterialId(id)))
     };
 
     let pending: Vec<(Entity, AssetId)> = world
@@ -189,28 +199,111 @@ pub fn hydrate_material_assets(
         let Some(bytes) = resolve(asset_id) else {
             continue;
         };
-        if insert_material_from_bytes(world, asset_id, &bytes) {
+        if let Some(dependencies) = insert_material_from_bytes(world, asset_id, &bytes) {
             loaded += 1;
+            hydrate_material_textures(world, asset_id, &dependencies, &resolve_texture);
         }
     }
     loaded
 }
 
+/// Decode each of `dependencies` once and load the resulting [`Image`] onto the
+/// matching texture handles stored inside the material `material_id` holds in
+/// the `MaterialStore`.
+///
+/// Each material loader constructs its own `Arc`-backed `Handle` per slot, so
+/// the same texture id can appear behind several distinct handles. `set_loaded`
+/// must be called on the very handle instance the material stores — calling it
+/// on a fresh `Handle::new(id)` would not affect the rendered material — so this
+/// walks the six texture accessor slots and loads each `Some(handle)` whose id
+/// matches and which is not already loaded. Bytes are decoded at most once per
+/// id (cached) and cloned per handle. Missing or undecodable textures leave the
+/// handle unloaded; the bind-group builder keeps the white fallback for those.
+fn hydrate_material_textures(
+    world: &mut World,
+    material_id: AssetId,
+    dependencies: &[AssetId],
+    resolve_texture: impl Fn(AssetId) -> Option<Vec<u8>>,
+) {
+    if dependencies.is_empty() {
+        return;
+    }
+    let Some(store) = world.get_resource::<MaterialStore>() else {
+        return;
+    };
+    let Some(material) = store.material(MaterialId(material_id)) else {
+        return;
+    };
+
+    // Collect the handles that still need an image, keyed so we only decode each
+    // referenced texture once even when it fills several slots.
+    let mut decoded: HashMap<AssetId, Option<Image>> = HashMap::new();
+    for handle in material_texture_handles(material).into_iter().flatten() {
+        let id = handle.id();
+        if id == AssetId::NIL || !dependencies.contains(&id) || handle.get().is_some() {
+            continue;
+        }
+        let image = decoded
+            .entry(id)
+            .or_insert_with(|| decode_texture(id, &resolve_texture));
+        let Some(image) = image.as_ref() else {
+            continue;
+        };
+        // `set_loading` only succeeds from `NotLoaded`; both transitions return
+        // false benignly when another slot already advanced this handle.
+        handle.set_loading();
+        handle.set_loaded(image.clone());
+    }
+}
+
+/// Resolve and decode a single texture id into an [`Image`], or `None` when the
+/// bytes are missing or fail to decode. `ImageLoader` accepts both the engine's
+/// `ATEX` container (the `.tex` import cache) and raw source images (PNG, JPEG,
+/// ...) named by `assets.registry`, so a single decode path covers both.
+fn decode_texture(
+    id: AssetId,
+    resolve_texture: impl Fn(AssetId) -> Option<Vec<u8>>,
+) -> Option<Image> {
+    let bytes = resolve_texture(id)?;
+    let mut ctx = LoadContext::new(id);
+    match ImageLoader.load(&bytes, &mut ctx) {
+        Ok(image) => Some(image),
+        Err(err) => {
+            tracing::debug!(texture = %id, %err, "editor viewport: texture decode failed");
+            None
+        }
+    }
+}
+
+/// The six optional texture handles a material can carry, in slot order.
+fn material_texture_handles(material: &dyn Material) -> [Option<&Handle<Image>>; 6] {
+    [
+        material.base_texture(),
+        material.normal_texture(),
+        material.metallic_roughness_texture(),
+        material.occlusion_texture(),
+        material.emissive_texture(),
+        material.alpha_texture(),
+    ]
+}
+
 /// Parse the `type = "..."` header from `.acaciadata` bytes, load the matching
 /// material variant, and insert it into the world's `MaterialStore` under
-/// `asset_id`. Returns whether a material was inserted.
+/// `asset_id`. Returns the texture dependencies the loader recorded (the ids of
+/// every referenced texture), or `None` when no material was inserted.
 ///
-/// Texture dependencies are parsed into handles but left unloaded: the viewport
-/// has no load context to hydrate them here, and the bind-group builder falls
-/// back to the white texture for unready handles. Untextured materials (the
-/// scaffold default) render correctly.
-fn insert_material_from_bytes(world: &mut World, asset_id: AssetId, bytes: &[u8]) -> bool {
-    let Some(store) = world.get_resource_mut::<MaterialStore>() else {
-        return false;
-    };
-    let material_id = acacia_render::components::MaterialId(asset_id);
+/// The returned dependencies are hydrated by [`hydrate_material_textures`] so
+/// the material's texture handles carry real images. Untextured materials (the
+/// scaffold default) return an empty dependency list and render unchanged.
+fn insert_material_from_bytes(
+    world: &mut World,
+    asset_id: AssetId,
+    bytes: &[u8],
+) -> Option<Vec<AssetId>> {
+    let store = world.get_resource_mut::<MaterialStore>()?;
+    let material_id = MaterialId(asset_id);
     let mut ctx = LoadContext::new(asset_id);
-    match material_type_header(bytes).as_deref() {
+    let inserted = match material_type_header(bytes).as_deref() {
         Some("acacia.material.pbr") => match PbrMaterialLoader.load(bytes, &mut ctx) {
             Ok(material) => {
                 store.insert(material_id, material);
@@ -234,7 +327,8 @@ fn insert_material_from_bytes(world: &mut World, asset_id: AssetId, bytes: &[u8]
             }
             Err(_) => false,
         },
-    }
+    };
+    inserted.then(|| ctx.dependencies)
 }
 
 /// Read the `type` envelope key from `.acaciadata` material bytes. Returns
@@ -246,4 +340,213 @@ fn material_type_header(bytes: &[u8]) -> Option<String> {
         .get("type")
         .and_then(|value| value.as_str())
         .map(str::to_string)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use acacia_image::ImageFormat;
+    use acacia_render::components::MeshRenderer;
+
+    /// A minimal world carrying a `MaterialStore` resource and a single
+    /// `MeshRenderer` pointing at `material_id`, enough for
+    /// `hydrate_material_assets` to find one pending material.
+    fn world_with_material_renderer(material_id: AssetId) -> World {
+        let mut world = World::new();
+        world.register_component::<MeshRenderer>("MeshRenderer3D");
+        world.insert_resource(MaterialStore::new());
+        let entity = world.spawn();
+        world.add_component(
+            entity,
+            MeshRenderer {
+                material: MaterialId(material_id),
+                ..Default::default()
+            },
+        );
+        world
+    }
+
+    /// A PBR material `.acaciadata` whose albedo slot references `texture_id`.
+    fn pbr_material_with_albedo(texture_id: AssetId) -> Vec<u8> {
+        format!(
+            "type = \"acacia.material.pbr\"\n\n\
+             base_color = [1.0, 1.0, 1.0, 1.0]\n\
+             albedo_texture = \"{texture_id}\"\n"
+        )
+        .into_bytes()
+    }
+
+    /// Encode a 1x1 RGBA8 single-mip ATEX container (the `.tex` import-cache
+    /// shape) with the given pixel.
+    fn atex_1x1(pixel: [u8; 4]) -> Vec<u8> {
+        let mut bytes = Vec::new();
+        bytes.extend_from_slice(b"ATEX");
+        bytes.extend_from_slice(&2u32.to_le_bytes()); // version
+        bytes.extend_from_slice(&1u32.to_le_bytes()); // width
+        bytes.extend_from_slice(&1u32.to_le_bytes()); // height
+        bytes.extend_from_slice(&ImageFormat::Rgba8.stable_id().to_le_bytes());
+        bytes.extend_from_slice(&1u32.to_le_bytes()); // mip count
+        bytes.extend_from_slice(&4u32.to_le_bytes()); // mip 0 length
+        bytes.extend_from_slice(&pixel);
+        bytes
+    }
+
+    /// Encode a 1x1 RGBA PNG, the raw-source shape `assets.registry` points at.
+    fn png_1x1(pixel: [u8; 4]) -> Vec<u8> {
+        let mut buf = std::io::Cursor::new(Vec::new());
+        let img = image::RgbaImage::from_pixel(1, 1, image::Rgba(pixel));
+        image::DynamicImage::ImageRgba8(img)
+            .write_to(&mut buf, image::ImageFormat::Png)
+            .unwrap();
+        buf.into_inner()
+    }
+
+    /// Fetch the albedo (`base_texture`) handle's id-and-loaded state from the
+    /// material stored under `material_id`.
+    fn base_texture_loaded(world: &World, material_id: AssetId) -> bool {
+        let store = world.get_resource::<MaterialStore>().unwrap();
+        let material = store.material(MaterialId(material_id)).unwrap();
+        material
+            .base_texture()
+            .map(|handle| handle.get().is_some())
+            .unwrap_or(false)
+    }
+
+    #[test]
+    fn hydrates_albedo_texture_from_the_tex_cache() {
+        let material_id = AssetId::new();
+        let texture_id = AssetId::new();
+        let material_bytes = pbr_material_with_albedo(texture_id);
+        let tex_bytes = atex_1x1([10, 20, 30, 255]);
+        let mut world = world_with_material_renderer(material_id);
+
+        let loaded = hydrate_material_assets(
+            &mut world,
+            |id| (id == material_id).then(|| material_bytes.clone()),
+            |id| (id == texture_id).then(|| tex_bytes.clone()),
+        );
+
+        assert_eq!(loaded, 1, "the material should hydrate");
+        assert!(
+            base_texture_loaded(&world, material_id),
+            "the albedo handle should carry the decoded ATEX image"
+        );
+        let store = world.get_resource::<MaterialStore>().unwrap();
+        let image = store
+            .material(MaterialId(material_id))
+            .unwrap()
+            .base_texture()
+            .unwrap()
+            .get()
+            .unwrap();
+        assert_eq!((image.width, image.height), (1, 1));
+        assert_eq!(image.data, vec![10, 20, 30, 255]);
+    }
+
+    #[test]
+    fn hydrates_albedo_texture_from_a_raw_png_source() {
+        // The registry/source fallback hands the same loader a raw PNG, which
+        // `ImageLoader` decodes through `image::load_from_memory`.
+        let material_id = AssetId::new();
+        let texture_id = AssetId::new();
+        let material_bytes = pbr_material_with_albedo(texture_id);
+        let png_bytes = png_1x1([200, 100, 50, 255]);
+        let mut world = world_with_material_renderer(material_id);
+
+        let loaded = hydrate_material_assets(
+            &mut world,
+            |id| (id == material_id).then(|| material_bytes.clone()),
+            |id| (id == texture_id).then(|| png_bytes.clone()),
+        );
+
+        assert_eq!(loaded, 1);
+        assert!(
+            base_texture_loaded(&world, material_id),
+            "the albedo handle should carry the decoded PNG image"
+        );
+        let store = world.get_resource::<MaterialStore>().unwrap();
+        let image = store
+            .material(MaterialId(material_id))
+            .unwrap()
+            .base_texture()
+            .unwrap()
+            .get()
+            .unwrap();
+        assert_eq!(image.data, vec![200, 100, 50, 255]);
+    }
+
+    #[test]
+    fn texture_hydration_is_idempotent() {
+        // The material hydrates on the first pass; a second pass finds it
+        // already in the store and skips it, leaving the texture loaded. Once
+        // the material is present the texture resolver is never consulted again,
+        // so a panicking resolver proves the second pass does no texture work.
+        let material_id = AssetId::new();
+        let texture_id = AssetId::new();
+        let material_bytes = pbr_material_with_albedo(texture_id);
+        let tex_bytes = atex_1x1([1, 2, 3, 255]);
+        let mut world = world_with_material_renderer(material_id);
+
+        let first = hydrate_material_assets(
+            &mut world,
+            |id| (id == material_id).then(|| material_bytes.clone()),
+            |id| (id == texture_id).then(|| tex_bytes.clone()),
+        );
+        assert_eq!(first, 1);
+        assert!(base_texture_loaded(&world, material_id));
+
+        let second = hydrate_material_assets(
+            &mut world,
+            |id| (id == material_id).then(|| material_bytes.clone()),
+            |_| panic!("texture resolver must not run once the material is loaded"),
+        );
+        assert_eq!(second, 0, "an already-loaded material is skipped");
+        assert!(
+            base_texture_loaded(&world, material_id),
+            "the texture stays loaded across passes"
+        );
+    }
+
+    #[test]
+    fn missing_texture_leaves_the_handle_unloaded() {
+        // The material itself still hydrates, but its texture is unresolvable;
+        // the handle must stay unloaded (the renderer keeps the white fallback)
+        // without erroring.
+        let material_id = AssetId::new();
+        let texture_id = AssetId::new();
+        let material_bytes = pbr_material_with_albedo(texture_id);
+        let mut world = world_with_material_renderer(material_id);
+
+        let loaded = hydrate_material_assets(
+            &mut world,
+            |id| (id == material_id).then(|| material_bytes.clone()),
+            |_| None,
+        );
+
+        assert_eq!(loaded, 1, "the material still hydrates");
+        assert!(
+            !base_texture_loaded(&world, material_id),
+            "an unresolved texture leaves its handle unloaded"
+        );
+    }
+
+    #[test]
+    fn untextured_material_hydrates_without_textures() {
+        // The scaffold default carries no texture deps; hydration succeeds and
+        // touches no texture resolver.
+        let material_id = AssetId::new();
+        let material_bytes =
+            b"type = \"acacia.material.unlit\"\n\nbase_color = [1.0, 1.0, 1.0, 1.0]\n".to_vec();
+        let mut world = world_with_material_renderer(material_id);
+
+        let loaded = hydrate_material_assets(
+            &mut world,
+            |id| (id == material_id).then(|| material_bytes.clone()),
+            |_| panic!("an untextured material must not resolve any texture"),
+        );
+
+        assert_eq!(loaded, 1);
+        let store = world.get_resource::<MaterialStore>().unwrap();
+        assert!(store.contains(MaterialId(material_id)));
+    }
 }

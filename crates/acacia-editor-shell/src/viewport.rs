@@ -387,12 +387,13 @@ struct PendingViewportReadback {
     unpadded_bytes_per_row: u32,
 }
 
-/// Resolve a material's source `.acaciadata` bytes through the project's
-/// `assets.registry`. Used when the material is absent from the import cache;
-/// `CopyImporter` copies `.acaciadata` verbatim, so the source bytes match what
-/// the cache would hold. Returns `None` when the registry or source file is
-/// missing or unreadable.
-fn read_material_source_from_registry(project_root: &Path, id: AssetId) -> Option<Vec<u8>> {
+/// Read the source bytes an `assets.registry` entry points at for `id`. Used to
+/// resolve both material `.acaciadata` bytes and source texture images that are
+/// absent from the import cache. `CopyImporter` copies `.acaciadata` verbatim,
+/// so a material's source bytes match what its cache entry would hold. Returns
+/// `None` when the registry, the entry, or the source file is missing or
+/// unreadable.
+fn read_source_from_registry(project_root: &Path, id: AssetId) -> Option<Vec<u8>> {
     let registry_text = std::fs::read_to_string(project_root.join("assets.registry")).ok()?;
     let registry = acacia_asset::AssetRegistry::from_toml(&registry_text).ok()?;
     let entry = registry.lookup(id)?;
@@ -758,16 +759,38 @@ impl ViewportRenderer {
         let material_cache = self.mesh_cache_dir.clone();
         let material_root = self.project_root.clone();
         if material_cache.is_some() || material_root.is_some() {
-            hydrate_material_assets(&mut self.app.world, |id| {
-                if let Some(cache) = material_cache.as_ref() {
-                    if let Ok(bytes) = std::fs::read(cache.join(format!("{id}.bin"))) {
-                        return Some(bytes);
+            let texture_cache = material_cache.clone();
+            let texture_root = material_root.clone();
+            hydrate_material_assets(
+                &mut self.app.world,
+                |id| {
+                    if let Some(cache) = material_cache.as_ref() {
+                        if let Ok(bytes) = std::fs::read(cache.join(format!("{id}.bin"))) {
+                            return Some(bytes);
+                        }
                     }
-                }
-                material_root
-                    .as_ref()
-                    .and_then(|root| read_material_source_from_registry(root, id))
-            });
+                    material_root
+                        .as_ref()
+                        .and_then(|root| read_source_from_registry(root, id))
+                },
+                // Texture import-cache files use the `.tex` extension (ATEX
+                // container); fall back to `.bin`, then the source image named
+                // by `assets.registry`. `ImageLoader` decodes ATEX and raw
+                // source formats alike, so a single decode path covers both.
+                |id| {
+                    if let Some(cache) = texture_cache.as_ref() {
+                        if let Ok(bytes) = std::fs::read(cache.join(format!("{id}.tex"))) {
+                            return Some(bytes);
+                        }
+                        if let Ok(bytes) = std::fs::read(cache.join(format!("{id}.bin"))) {
+                            return Some(bytes);
+                        }
+                    }
+                    texture_root
+                        .as_ref()
+                        .and_then(|root| read_source_from_registry(root, id))
+                },
+            );
         }
         if camera_mode == WorldCameraMode::Editor {
             self.disable_world_cameras();
