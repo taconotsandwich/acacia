@@ -134,7 +134,13 @@ public static class TomlReader
         return DescendTable(parent, leaf, headerLine);
     }
 
-    /// <summary>Returns the nested table under <paramref name="key"/>, creating it if absent.</summary>
+    /// <summary>
+    /// Returns the nested table under <paramref name="key"/>, creating it if absent. When
+    /// <paramref name="key"/> is an array-of-tables already opened by a prior <c>[[key]]</c>
+    /// header, a sub-table path walks into the array's most recently appended element -- the TOML
+    /// rule that <c>[a.b.c]</c> after <c>[[a.b]]</c> targets <c>c</c> inside the last <c>b</c>
+    /// entry (e.g. an input action's composite <c>[parts]</c> table under its <c>[[bindings]]</c>).
+    /// </summary>
     private static Dictionary<string, object> DescendTable(
         Dictionary<string, object> parent, string key, string headerLine)
     {
@@ -143,6 +149,11 @@ public static class TomlReader
         {
             if (existing is Dictionary<string, object> table)
                 return table;
+            if (existing is List<object> { Count: > 0 } array &&
+                array[^1] is Dictionary<string, object> last)
+            {
+                return last;
+            }
             throw new FormatException($"TOML table header '{headerLine}' conflicts with key '{key}'.");
         }
 

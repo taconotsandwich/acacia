@@ -212,6 +212,43 @@ public class DataAssetTests
             "atlas = 5\n";
         Assert.Throws<FormatException>(() => DataBridge.CacheDataAsset(id, toml));
     }
+
+    // ---- Native-serde data types must pass through the managed pre-cache without aborting ----
+
+    [Fact]
+    public void Load_InputActionMapAsset_DoesNotAbortPreCacheChain()
+    {
+        // InputActionMapAsset carries dotted-table headers, per-action `type` keys inside tables,
+        // and a composite [parts] sub-table under an [[bindings]] array-of-tables. Its real schema
+        // is parsed natively (the managed class binds no fields); the managed pre-cache must only
+        // parse-and-no-op without throwing, so the native acacia_data_load gate (result == 0) does
+        // not skip the input-interning step. A throw here returns -2 from InvokeLoadDataAsset and
+        // the runtime never interns the action paths -> every action resolves invalid and the game
+        // crashes in interactive mode (api_findings #49). Mirrors blockfood gameplay.acaciadata.
+        DataBridge.ClearCache();
+        var id = AssetId.New();
+        var toml =
+            "type = \"InputActionMapAsset\"\n" +
+            "[maps.Gameplay.actions.Move]\n" +
+            "type = \"Vector2\"\n" +
+            "[[maps.Gameplay.actions.Move.bindings]]\n" +
+            "composite = \"Wasd\"\n" +
+            "[maps.Gameplay.actions.Ascend]\n" +
+            "type = \"Axis\"\n" +
+            "[[maps.Gameplay.actions.Ascend.bindings]]\n" +
+            "composite = \"TwoKey\"\n" +
+            "[maps.Gameplay.actions.Ascend.bindings.parts]\n" +
+            "positive = \"Keyboard/Space\"\n" +
+            "negative = \"Keyboard/LeftShift\"\n" +
+            "[maps.Gameplay.actions.Jump]\n" +
+            "type = \"Button\"\n" +
+            "[[maps.Gameplay.actions.Jump.bindings]]\n" +
+            "path = \"Keyboard/Space\"\n";
+
+        // 0 == managed parse + create + populate succeeded; the native loader proceeds to intern.
+        Assert.Equal(0, DataBridge.CacheDataAsset(id, toml));
+        Assert.IsType<InputActionMapAsset>(DataBridge.GetCached(id));
+    }
 }
 
 // Test-only concrete AcaciaData subclass. The source generator runs against the test assembly

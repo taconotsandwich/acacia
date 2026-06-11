@@ -145,6 +145,61 @@ public class TomlReaderTests
     }
 
     [Fact]
+    public void Parse_SubtablePathWalksIntoLastArrayOfTablesEntry()
+    {
+        // A sub-table path through an array-of-tables targets the most recently appended element:
+        // [a.b.parts] after [[a.b]] opens `parts` inside the last `b` entry. The authored
+        // InputActionMapAsset uses exactly this shape for a TwoKey composite's [parts] table under
+        // its [[bindings]] -- regression guard for the natively-parsed input map (api_findings #49).
+        var toml = "type = \"InputActionMapAsset\"\n"
+            + "[maps.Gameplay.actions.Ascend]\n"
+            + "type = \"Axis\"\n"
+            + "[[maps.Gameplay.actions.Ascend.bindings]]\n"
+            + "composite = \"TwoKey\"\n"
+            + "[maps.Gameplay.actions.Ascend.bindings.parts]\n"
+            + "positive = \"Keyboard/Space\"\n"
+            + "negative = \"Keyboard/LeftShift\"";
+        var (typeName, fields) = TomlReader.Parse(toml);
+        Assert.Equal("InputActionMapAsset", typeName);
+
+        var maps = Assert.IsType<Dictionary<string, object>>(fields["maps"]);
+        var gameplay = Assert.IsType<Dictionary<string, object>>(maps["Gameplay"]);
+        var actions = Assert.IsType<Dictionary<string, object>>(gameplay["actions"]);
+        var ascend = Assert.IsType<Dictionary<string, object>>(actions["Ascend"]);
+        var bindings = Assert.IsType<List<object>>(ascend["bindings"]);
+        var binding = Assert.IsType<Dictionary<string, object>>(Assert.Single(bindings));
+        Assert.Equal("TwoKey", binding["composite"]);
+        var parts = Assert.IsType<Dictionary<string, object>>(binding["parts"]);
+        Assert.Equal("Keyboard/Space", parts["positive"]);
+        Assert.Equal("Keyboard/LeftShift", parts["negative"]);
+    }
+
+    [Fact]
+    public void Parse_MultipleArrayEntriesEachGetTheirOwnSubtable()
+    {
+        // Each [[bindings]] entry gets its own [bindings.parts]: the sub-table must land in the
+        // entry it was authored under, not bleed across array elements.
+        var toml = "type = \"T\"\n"
+            + "[[bindings]]\n"
+            + "id = 1\n"
+            + "[bindings.parts]\n"
+            + "k = \"a\"\n"
+            + "[[bindings]]\n"
+            + "id = 2\n"
+            + "[bindings.parts]\n"
+            + "k = \"b\"";
+        var (_, fields) = TomlReader.Parse(toml);
+        var bindings = Assert.IsType<List<object>>(fields["bindings"]);
+        Assert.Equal(2, bindings.Count);
+        var first = Assert.IsType<Dictionary<string, object>>(bindings[0]);
+        Assert.Equal(1L, first["id"]);
+        Assert.Equal("a", Assert.IsType<Dictionary<string, object>>(first["parts"])["k"]);
+        var second = Assert.IsType<Dictionary<string, object>>(bindings[1]);
+        Assert.Equal(2L, second["id"]);
+        Assert.Equal("b", Assert.IsType<Dictionary<string, object>>(second["parts"])["k"]);
+    }
+
+    [Fact]
     public void Parse_NestedTable()
     {
         var toml = "type = \"T\"\nname = \"root\"\n[atlas]\ncolumns = 4\nrows = 8";
