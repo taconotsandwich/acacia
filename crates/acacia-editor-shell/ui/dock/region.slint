@@ -59,6 +59,9 @@ export component PanelBody inherits Rectangle {
         width: root.width;
         height: root.height;
         rows: EditorBridge.task-rows;
+        cancel-job(id) => {
+            EditorBridge.cancel-job(id);
+        }
         clear-finished-jobs() => {
             EditorBridge.clear-finished-jobs();
         }

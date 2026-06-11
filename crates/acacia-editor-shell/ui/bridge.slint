@@ -381,6 +381,8 @@ export global EditorBridge {
     // Build the project's C# scripts on a background thread, surfacing progress in
     // the Tasks panel. The handler guards against a second concurrent build.
     callback build-scripts();
+    // Cancel a running task by id (kills the in-flight build process).
+    callback cancel-job(int);
     // Drop every terminal (done/failed/cancelled) row from the Tasks panel.
     callback clear-finished-jobs();
     // Select the active viewport transform tool (0=Select,1=Move,2=Rotate,3=Scale).

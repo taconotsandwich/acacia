@@ -40,6 +40,9 @@ export global Icons {
     out property <image> list: @image-url("icons/list-bullet.svg");
     out property <image> more: @image-url("icons/ellipsis-horizontal.svg");
     out property <image> lock: @image-url("icons/lock-closed.svg");
+    // Cancel a running task (Tasks panel). Same vendored Heroicon as the error
+    // glyph, registered under a task-cancel name so the call site reads clearly.
+    out property <image> cancel: @image-url("icons/x-circle.svg");
 
     // Console log levels.
     out property <image> info: @image-url("icons/information-circle.svg");

@@ -1,5 +1,6 @@
 import { Theme, TaskRow } from "../theme.slint";
-import { FlatButton } from "../widgets.slint";
+import { FlatButton, RowIconButton } from "../widgets.slint";
+import { Icons } from "../icons.slint";
 import { ListView } from "std-widgets.slint";
 
 // Background-task panel: queued/running imports, builds, and saves list here,
@@ -11,6 +12,7 @@ export component TasksPanel inherits Rectangle {
 
     in property <[TaskRow]> rows;
 
+    callback cancel-job(int);
     callback clear-finished-jobs();
 
     VerticalLayout {
@@ -96,6 +98,16 @@ export component TasksPanel inherits Rectangle {
                         vertical-alignment: center;
                         overflow: elide;
                         horizontal-stretch: 1;
+                    }
+                    // Per-row cancel: only running tasks can be cancelled, so the
+                    // button is present (and pinned to the right) only while the
+                    // job runs. Clicking kills the in-flight build process.
+                    if row.is-running: RowIconButton {
+                        icon: Icons.cancel;
+                        tooltip: "Cancel task";
+                        clicked => {
+                            root.cancel-job(row.id);
+                        }
                     }
                 }
             }

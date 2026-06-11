@@ -1,5 +1,7 @@
 use std::path::{Component, Path, PathBuf};
-use std::process::Command;
+use std::process::{Child, Command, Output, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 
 use acacia_asset::{
     registry::{AssetRegistry, RegistryEntry},
@@ -348,6 +350,9 @@ pub enum EditorProjectError {
 
     #[error("dotnet build failed: {0}")]
     DotnetBuildFailed(String),
+
+    #[error("script build was cancelled")]
+    BuildCancelled,
 
     #[error("Acacia.FieldScanner failed: {0}")]
     FieldScannerFailed(String),
@@ -1790,21 +1795,196 @@ pub fn prepare_build_scripts_params(
     })
 }
 
+/// Cooperative + forceful cancellation handle for a running script build,
+/// shared between the build worker thread (which polls it) and the UI side
+/// (which trips it when the user clicks Cancel in the Tasks panel).
+///
+/// # Kill design
+///
+/// The build runs several external processes in sequence (`dotnet build`, then
+/// the field-scanner's `dotnet run`). Cancellation has two prongs that together
+/// stop the build promptly without leaking a runaway child:
+///
+/// 1. **`requested`** — an `AtomicBool` the worker checks *between* stages (and
+///    before launching the next process), so a cancel that lands while no child
+///    is live still aborts before more work starts.
+/// 2. **`child`** — the currently-live [`Child`] is parked in a shared slot for
+///    the duration of each external command. [`Self::cancel`] sets `requested`
+///    and calls `child.kill()` on whatever is parked, so a cancel that lands
+///    mid-`dotnet build` terminates that process immediately rather than waiting
+///    for it to finish.
+///
+/// `Child::wait_with_output()` *consumes* the child, which would make it
+/// impossible to also keep it reachable from the canceller. So the worker does
+/// not use `wait_with_output`: [`run_cancellable_command`] parks the `Child` in
+/// the slot, drains its piped stdout/stderr on helper threads (avoiding a
+/// pipe-buffer deadlock), and polls `try_wait()` — leaving the `Child` in the
+/// slot, killable by another thread, until it exits. std alone gives us
+/// everything needed; no extra dependency.
+///
+/// A killed `dotnet build` may leave partial output in the script output dir.
+/// We deliberately do not stage output through a temp dir: MSBuild is tolerant
+/// of interrupted builds (the next build re-resolves and overwrites), and the
+/// cancelled result is never applied to editor state, so a partial tree is
+/// inert until the user runs another build.
+#[derive(Clone, Debug, Default)]
+pub struct BuildCancelHandle {
+    requested: Arc<AtomicBool>,
+    child: Arc<Mutex<Option<Child>>>,
+}
+
+impl BuildCancelHandle {
+    /// Fresh handle for a build that has not been cancelled.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Whether cancellation has been requested. The worker checks this between
+    /// stages to abort before launching the next external process.
+    pub fn is_cancelled(&self) -> bool {
+        self.requested.load(Ordering::SeqCst)
+    }
+
+    /// Trip the handle: mark cancellation requested and kill the live child (if
+    /// any). Safe to call from a thread other than the worker, and idempotent.
+    pub fn cancel(&self) {
+        self.requested.store(true, Ordering::SeqCst);
+        if let Ok(mut guard) = self.child.lock() {
+            if let Some(child) = guard.as_mut() {
+                // Best effort: the child may have already exited, in which case
+                // kill() errors harmlessly.
+                let _ = child.kill();
+            }
+        }
+    }
+
+    /// Park `child` in the shared slot so [`Self::cancel`] can reach it, taking
+    /// out (and dropping, killing) any stale child first. Returns an error only
+    /// if the mutex is poisoned, which we surface as a build failure.
+    fn park(&self, child: Child) -> Result<(), EditorProjectError> {
+        let mut guard = self
+            .child
+            .lock()
+            .map_err(|_| EditorProjectError::DotnetUnavailable("cancel handle poisoned".into()))?;
+        *guard = Some(child);
+        Ok(())
+    }
+
+    /// Remove the parked child from the slot (after it has exited), so a later
+    /// cancel does not try to kill a reaped process.
+    fn unpark(&self) -> Option<Child> {
+        self.child.lock().ok().and_then(|mut guard| guard.take())
+    }
+}
+
+/// Spawn `command` with piped stdout/stderr, park its child in `cancel` so the
+/// UI thread can kill it, drain the pipes on helper threads, and poll until it
+/// exits. Returns the captured [`Output`], or [`EditorProjectError::BuildCancelled`]
+/// if the handle was tripped (the child is killed and reaped before returning).
+///
+/// This is the cancellable replacement for `Command::output()`; it keeps the
+/// same capture semantics (full stdout/stderr collected) while leaving the
+/// `Child` reachable from another thread for the kill path.
+fn run_cancellable_command(
+    mut command: Command,
+    cancel: &BuildCancelHandle,
+    spawn_err: impl Fn(std::io::Error) -> EditorProjectError,
+) -> Result<Output, EditorProjectError> {
+    // A cancel that already landed before we spawn anything: abort now so we do
+    // not launch a process we are about to kill.
+    if cancel.is_cancelled() {
+        return Err(EditorProjectError::BuildCancelled);
+    }
+
+    let mut child = command
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(&spawn_err)?;
+
+    // Take the pipe ends before parking the child so the reader threads own them
+    // independently of the slot; draining concurrently prevents a full pipe
+    // buffer from blocking the child (and thus our try_wait loop).
+    let stdout_pipe = child.stdout.take();
+    let stderr_pipe = child.stderr.take();
+    cancel.park(child)?;
+
+    let stdout_reader = std::thread::spawn(move || drain_pipe(stdout_pipe));
+    let stderr_reader = std::thread::spawn(move || drain_pipe(stderr_pipe));
+
+    // Poll for exit, leaving the child in the slot so cancel() can kill it.
+    let status = loop {
+        let exited = {
+            let mut guard = cancel.child.lock().map_err(|_| {
+                EditorProjectError::DotnetUnavailable("cancel handle poisoned".into())
+            })?;
+            match guard.as_mut() {
+                Some(child) => child.try_wait().map_err(&spawn_err)?,
+                // cancel() killed and could not have removed it, but guard against
+                // a missing child defensively.
+                None => None,
+            }
+        };
+        if let Some(status) = exited {
+            break status;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(15));
+    };
+
+    // Reap the child out of the slot and collect the drained output. The reader
+    // threads finish once their pipe closes (on child exit or kill).
+    let _ = cancel.unpark();
+    let stdout = stdout_reader.join().unwrap_or_default();
+    let stderr = stderr_reader.join().unwrap_or_default();
+
+    if cancel.is_cancelled() {
+        return Err(EditorProjectError::BuildCancelled);
+    }
+
+    Ok(Output {
+        status,
+        stdout,
+        stderr,
+    })
+}
+
+/// Read a child pipe to EOF into a byte buffer, returning whatever was read
+/// (empty on any error or a `None` pipe). Runs on a helper thread so the parent
+/// never blocks on a full pipe buffer.
+fn drain_pipe<R: std::io::Read>(pipe: Option<R>) -> Vec<u8> {
+    let mut buffer = Vec::new();
+    if let Some(mut pipe) = pipe {
+        let _ = pipe.read_to_end(&mut buffer);
+    }
+    buffer
+}
+
 /// Run the blocking C# script build: scaffold/refresh build inputs, shell out to
 /// `dotnet build`, run the field scanner, and load the resulting behavior
 /// manifest. Takes no `EditorState`, so it is safe to call on a background
 /// thread; the success data is returned as a [`BuildOutcome`] for the UI thread
 /// to apply via [`EditorService::apply_script_build_result`].
+///
+/// `cancel` lets the UI abort the build: it is checked between stages and used
+/// to kill the live `dotnet` process (see [`BuildCancelHandle`]). A cancelled
+/// build returns [`EditorProjectError::BuildCancelled`], distinct from a real
+/// failure, so callers can flip the job to `Cancelled` instead of `Failed`.
 pub fn run_build_scripts_blocking(
     params: &BuildScriptsParams,
+    cancel: &BuildCancelHandle,
 ) -> Result<BuildOutcome, EditorProjectError> {
     let project_dir = &params.project_dir;
+    if cancel.is_cancelled() {
+        return Err(EditorProjectError::BuildCancelled);
+    }
     let manifest = ProjectManifest::load(project_dir)?;
     refresh_directory_build_props(project_dir)?;
     let csproj = scaffold::ensure_csproj(project_dir, &manifest.project.name)?;
     let output_dir = project_dir.join(EDITOR_SCRIPT_OUTPUT_DIR);
     std::fs::create_dir_all(&output_dir)?;
-    let output = Command::new("dotnet")
+
+    let mut command = Command::new("dotnet");
+    command
         .arg("build")
         .arg(&csproj)
         .arg("-c")
@@ -1812,9 +1992,10 @@ pub fn run_build_scripts_blocking(
         .arg("-o")
         .arg(&output_dir)
         .arg("-p:GenerateRuntimeConfigurationFiles=true")
-        .current_dir(project_dir)
-        .output()
-        .map_err(|err| EditorProjectError::DotnetUnavailable(err.to_string()))?;
+        .current_dir(project_dir);
+    let output = run_cancellable_command(command, cancel, |err| {
+        EditorProjectError::DotnetUnavailable(err.to_string())
+    })?;
 
     if !output.status.success() {
         let stdout = String::from_utf8_lossy(&output.stdout);
@@ -1830,6 +2011,7 @@ pub fn run_build_scripts_blocking(
         &csproj,
         &output_dir,
         &project_dir.join(".acacia-cache/field-scanner/editor"),
+        cancel,
     )?;
 
     let behaviors = load_script_behavior_manifest(project_dir)?;
@@ -1847,7 +2029,9 @@ pub fn run_build_scripts_blocking(
 /// [`EditorService::apply_script_build_result`].
 pub fn build_project_scripts(state: &mut EditorState) -> Result<(), EditorProjectError> {
     let params = prepare_build_scripts_params(state.project_path())?;
-    let outcome = run_build_scripts_blocking(&params)?;
+    // The synchronous host route is not user-cancellable; hand it a fresh,
+    // never-tripped handle so it behaves exactly as before.
+    let outcome = run_build_scripts_blocking(&params, &BuildCancelHandle::new())?;
     state.report_info(outcome.info_message, "scripting");
     state.set_script_behavior_manifest(outcome.behaviors, None);
     state.mark_scripts_saved();
@@ -2966,7 +3150,11 @@ fn run_field_scanner(
     csproj: &Path,
     output_dir: &Path,
     field_scan_output_dir: &Path,
+    cancel: &BuildCancelHandle,
 ) -> Result<(), EditorProjectError> {
+    if cancel.is_cancelled() {
+        return Err(EditorProjectError::BuildCancelled);
+    }
     let assembly = output_dir.join(format!("{}.dll", managed_assembly_name(csproj)));
     if !assembly.exists() {
         return Err(EditorProjectError::DotnetBuildFailed(format!(
@@ -2983,7 +3171,8 @@ fn run_field_scanner(
     }
 
     std::fs::create_dir_all(field_scan_output_dir)?;
-    let output = Command::new("dotnet")
+    let mut command = Command::new("dotnet");
+    command
         .arg("run")
         .arg("--project")
         .arg(&scanner_project)
@@ -2993,9 +3182,10 @@ fn run_field_scanner(
         .arg("--rust-output")
         .arg(field_scan_output_dir)
         .arg("--bin-output")
-        .arg(output_dir)
-        .output()
-        .map_err(|err| EditorProjectError::DotnetUnavailable(err.to_string()))?;
+        .arg(output_dir);
+    let output = run_cancellable_command(command, cancel, |err| {
+        EditorProjectError::DotnetUnavailable(err.to_string())
+    })?;
 
     if output.status.success() {
         return Ok(());
@@ -5059,5 +5249,87 @@ startup_scene = "assets/scenes/outside-link.acacia"
             set_project_setting_journaled(&mut state, "player/default_width", "not-a-number"),
             Err(EditorProjectError::InvalidSettingsFieldValue { .. })
         ));
+    }
+
+    #[test]
+    fn cancel_handle_starts_uncancelled_and_trips_on_cancel() {
+        let handle = BuildCancelHandle::new();
+        assert!(!handle.is_cancelled());
+        handle.cancel();
+        assert!(handle.is_cancelled());
+        // Idempotent: a second cancel keeps it tripped and does not panic.
+        handle.cancel();
+        assert!(handle.is_cancelled());
+    }
+
+    #[test]
+    fn cancel_handle_clone_shares_state() {
+        let handle = BuildCancelHandle::new();
+        let clone = handle.clone();
+        handle.cancel();
+        // The clone observes the same atomic flag (Arc-shared), so the UI-side
+        // clone tripping cancellation is seen by the worker-side handle.
+        assert!(clone.is_cancelled());
+    }
+
+    #[test]
+    fn run_build_scripts_aborts_before_work_when_already_cancelled() {
+        // A handle tripped before the build starts must short-circuit with the
+        // distinct BuildCancelled outcome, never reaching ProjectManifest::load
+        // (so a bogus project dir is fine — we should never touch it).
+        let handle = BuildCancelHandle::new();
+        handle.cancel();
+        let params = BuildScriptsParams {
+            project_dir: PathBuf::from("/this/path/does/not/exist"),
+        };
+        let result = run_build_scripts_blocking(&params, &handle);
+        assert!(matches!(result, Err(EditorProjectError::BuildCancelled)));
+    }
+
+    #[test]
+    fn run_cancellable_command_captures_output_when_not_cancelled() {
+        // Stand-in for dotnet: `echo hi` writes to stdout and exits 0. The
+        // cancellable runner must capture that output and report success, proving
+        // the spawn + drain + try_wait path matches Command::output() semantics.
+        let handle = BuildCancelHandle::new();
+        let mut command = Command::new("echo");
+        command.arg("hi");
+        let output = run_cancellable_command(command, &handle, |err| {
+            EditorProjectError::DotnetUnavailable(err.to_string())
+        })
+        .expect("echo should run");
+        assert!(output.status.success());
+        assert_eq!(String::from_utf8_lossy(&output.stdout).trim(), "hi");
+    }
+
+    #[test]
+    fn run_cancellable_command_kills_live_child_on_cancel() {
+        // Stand-in for a long `dotnet build`: `sleep 30` would block for 30s if
+        // not killed. Trip the handle from another thread shortly after spawn;
+        // the runner must kill the child and return BuildCancelled well before
+        // the sleep would have elapsed. This exercises the live-child kill seam.
+        let handle = BuildCancelHandle::new();
+        let canceller = handle.clone();
+        let killer = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(150));
+            canceller.cancel();
+        });
+
+        let mut command = Command::new("sleep");
+        command.arg("30");
+        let start = std::time::Instant::now();
+        let result = run_cancellable_command(command, &handle, |err| {
+            EditorProjectError::DotnetUnavailable(err.to_string())
+        });
+        let elapsed = start.elapsed();
+        killer.join().unwrap();
+
+        assert!(matches!(result, Err(EditorProjectError::BuildCancelled)));
+        // The kill must land far sooner than the 30s sleep; allow generous slack
+        // for CI scheduling while still proving we did not wait out the sleep.
+        assert!(
+            elapsed < std::time::Duration::from_secs(5),
+            "cancel did not kill the child promptly: {elapsed:?}"
+        );
     }
 }

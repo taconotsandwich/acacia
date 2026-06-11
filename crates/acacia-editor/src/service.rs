@@ -1159,8 +1159,11 @@ impl EditorService {
     }
 
     pub fn build_scripts(&mut self) -> EditorCommandResult {
+        // Synchronous build is not user-cancellable: pass a fresh, never-tripped
+        // handle so it runs to completion exactly as before.
+        let cancel = project::BuildCancelHandle::new();
         let result = project::prepare_build_scripts_params(self.state.project_path())
-            .and_then(|params| project::run_build_scripts_blocking(&params));
+            .and_then(|params| project::run_build_scripts_blocking(&params, &cancel));
         self.apply_script_build_result(result)
     }
 
@@ -2579,6 +2582,7 @@ fn project_error_kind(err: &EditorProjectError) -> EditorCommandErrorKind {
         | EditorProjectError::InvalidAssetName(_) => EditorCommandErrorKind::Validation,
         EditorProjectError::EnginePathsUnavailable
         | EditorProjectError::DotnetBuildFailed(_)
+        | EditorProjectError::BuildCancelled
         | EditorProjectError::FieldScannerFailed(_)
         | EditorProjectError::FieldScannerUnavailable(_)
         | EditorProjectError::BehaviorManifestUnavailable(_)

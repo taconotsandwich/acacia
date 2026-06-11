@@ -10,12 +10,14 @@ use acacia_console::{CommandResult, ConsoleTracingLayer, LogCollector, LogEntry,
 use acacia_editor::asset_tree::{asset_parent_folder, immediate_child_folder, join_asset_folder};
 use acacia_editor::host::{overlay_live_transforms, EditorHost};
 use acacia_editor::play::PlayModeBackend;
-use acacia_editor::project::{self, BuildOutcome, BuildScriptsParams, EditorProjectError};
+use acacia_editor::project::{
+    self, BuildCancelHandle, BuildOutcome, BuildScriptsParams, EditorProjectError,
+};
 use acacia_editor::protocol;
 use acacia_editor::recent::LauncherService;
 use acacia_editor::service::{
     EditorCommandErrorKind, EditorCommandResult, EditorCommandStatus, EditorJobId, EditorJobKind,
-    EditorRefreshHint, EditorService,
+    EditorJobStatus, EditorRefreshHint, EditorService,
 };
 use acacia_editor::settings_fields::SettingsCategory;
 use acacia_editor::state::{
@@ -137,6 +139,12 @@ enum BuildScriptsCompletion {
         job_id: EditorJobId,
         error: EditorProjectError,
     },
+    /// The build was cancelled (the user clicked Cancel in the Tasks panel and
+    /// the live `dotnet` process was killed). The job has *already* been flipped
+    /// to `Cancelled` on the UI thread by the cancel handler, so the timer drain
+    /// only needs to log + clear the building flag — it must NOT apply a result
+    /// over the already-terminal job. See the drain's race guard.
+    Cancelled { job_id: EditorJobId },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -965,6 +973,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // each tick and applies the outcome on the UI thread (see the timer closure).
     let (build_tx, build_rx) = std::sync::mpsc::channel::<BuildScriptsCompletion>();
 
+    // The currently-running Build Scripts job and its cancel handle, or `None`
+    // when no build is in flight. Only one build runs at a time (the
+    // `has_active_build_scripts_job` guard enforces this), so a single slot
+    // suffices. The build handler fills it, the cancel handler reads it to kill
+    // the live `dotnet`, and the timer drain clears it once the build settles.
+    let active_build: Rc<RefCell<Option<(EditorJobId, BuildCancelHandle)>>> =
+        Rc::new(RefCell::new(None));
+
     wire_actions(
         &window,
         &host,
@@ -979,6 +995,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         &viewport_frame_requests,
         &play_view_frame_requests,
         build_tx,
+        &active_build,
     );
 
     // Seed the File menu's Recent Projects rows from the persisted list (the
@@ -1036,6 +1053,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let host = Rc::clone(&host);
             let viewport_frame_requests = Rc::clone(&viewport_frame_requests);
             let play_view_frame_requests = Rc::clone(&play_view_frame_requests);
+            let active_build = Rc::clone(&active_build);
             // Moved (not cloned): this timer is the sole drain of the build channel.
             let build_rx = build_rx;
             move || {
@@ -1295,12 +1313,38 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 // applies its outcome into editor state and resolves the job on the
                 // UI thread, then re-syncs the Tasks + Console surfaces and clears
                 // the building flag.
+                //
+                // RACE GUARD: the user may have clicked Cancel between the build
+                // thread finishing and this drain running. The cancel handler
+                // ALREADY flipped the job to `Cancelled` (status changed, button
+                // gone) and logged "Script build cancelled." So before applying a
+                // Success/Failure we re-read the job's current status: if it is
+                // already `Cancelled`, we skip the apply entirely — we must NOT
+                // overwrite a cancelled build's state with a stale success, nor
+                // log a spurious failure over it. The `Cancelled` completion
+                // variant is the explicit kill path (worker returned
+                // BuildCancelled); the cancel handler already did the job-state
+                // work, so the drain only clears `active_build` + the building
+                // flag and re-syncs.
                 let mut drained_build = false;
                 while let Ok(completion) = build_rx.try_recv() {
                     drained_build = true;
                     let mut host = host.borrow_mut();
                     let service = host.service_mut();
+                    let completion_job_id = match &completion {
+                        BuildScriptsCompletion::Success { job_id, .. }
+                        | BuildScriptsCompletion::Failure { job_id, .. }
+                        | BuildScriptsCompletion::Cancelled { job_id } => *job_id,
+                    };
+                    let already_cancelled = service.jobs().iter().any(|job| {
+                        job.id == completion_job_id && job.status == EditorJobStatus::Cancelled
+                    });
                     match completion {
+                        // The user cancelled, or a result raced in after the
+                        // cancel already flipped the job: leave the job terminal,
+                        // apply nothing.
+                        BuildScriptsCompletion::Cancelled { .. } => {}
+                        _ if already_cancelled => {}
                         BuildScriptsCompletion::Success { job_id, outcome } => {
                             service.apply_script_build_result(Ok(outcome));
                             service.complete_job(job_id, "C# scripts built.");
@@ -1312,6 +1356,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                 .unwrap_or(EditorCommandErrorKind::ExternalTool);
                             service.fail_job(job_id, kind, "Script build failed.");
                         }
+                    }
+                    // This build settled: drop its cancel handle so a later cancel
+                    // click finds no live build.
+                    if active_build
+                        .borrow()
+                        .as_ref()
+                        .is_some_and(|(id, _)| *id == completion_job_id)
+                    {
+                        *active_build.borrow_mut() = None;
                     }
                 }
                 if drained_build {
@@ -2328,6 +2381,7 @@ fn wire_floating_action_forwarders(floating: &FloatingPanelWindow, window: &Main
     forward0!(on_pause_play, invoke_pause_play);
     forward0!(on_step_frame, invoke_step_frame);
     forward0!(on_build_scripts, invoke_build_scripts);
+    forward1!(on_cancel_job, invoke_cancel_job, id);
     forward0!(on_clear_finished_jobs, invoke_clear_finished_jobs);
     forward1!(on_set_tool, invoke_set_tool, tool);
     forward1!(on_select_asset, invoke_select_asset, id);
@@ -2915,11 +2969,22 @@ fn spawn_build_scripts_thread(
     tx: std::sync::mpsc::Sender<BuildScriptsCompletion>,
     job_id: EditorJobId,
     params: BuildScriptsParams,
+    cancel: BuildCancelHandle,
 ) {
     std::thread::spawn(move || {
-        let result = std::panic::catch_unwind(|| project::run_build_scripts_blocking(&params));
+        let result = std::panic::catch_unwind({
+            let cancel = cancel.clone();
+            move || project::run_build_scripts_blocking(&params, &cancel)
+        });
         let completion = match result {
             Ok(Ok(outcome)) => BuildScriptsCompletion::Success { job_id, outcome },
+            // A cancelled build is distinct from a real failure: the worker
+            // returns `BuildCancelled` when the handle was tripped. Map it to the
+            // Cancelled completion so the drain leaves the (already-Cancelled) job
+            // alone instead of failing it.
+            Ok(Err(EditorProjectError::BuildCancelled)) => {
+                BuildScriptsCompletion::Cancelled { job_id }
+            }
             Ok(Err(error)) => BuildScriptsCompletion::Failure { job_id, error },
             Err(_) => BuildScriptsCompletion::Failure {
                 job_id,
@@ -2946,6 +3011,7 @@ fn wire_actions(
     viewport_frame_requests: &Rc<RefCell<u8>>,
     play_view_frame_requests: &Rc<RefCell<u8>>,
     build_tx: std::sync::mpsc::Sender<BuildScriptsCompletion>,
+    active_build: &Rc<RefCell<Option<(EditorJobId, BuildCancelHandle)>>>,
 ) {
     let reparent_source: Rc<RefCell<Option<String>>> = Rc::new(RefCell::new(None));
     let bridge = window.global::<EditorBridge>();
@@ -4324,6 +4390,7 @@ fn wire_actions(
     bridge.on_build_scripts({
         let host = Rc::clone(host);
         let weak = window.as_weak();
+        let active_build = Rc::clone(active_build);
         move || {
             let Some(window) = weak.upgrade() else {
                 return;
@@ -4346,9 +4413,14 @@ fn wire_actions(
             match params {
                 Ok(params) => {
                     set_is_building_surfaces(&window, true);
+                    // Register the cancel handle for this build BEFORE spawning the
+                    // worker, so a cancel click is never raced by a missing handle.
+                    // The worker and the cancel handler share it (Arc-backed).
+                    let cancel = BuildCancelHandle::new();
+                    *active_build.borrow_mut() = Some((job_id, cancel.clone()));
                     let snapshot = host.borrow().service().snapshot();
                     sync_hints_surfaces(&window, &snapshot, &[EditorRefreshHint::Jobs]);
-                    spawn_build_scripts_thread(build_tx.clone(), job_id, params);
+                    spawn_build_scripts_thread(build_tx.clone(), job_id, params, cancel);
                 }
                 Err(error) => {
                     // No project open / invalid path: fail the job immediately and
@@ -4362,6 +4434,63 @@ fn wire_actions(
                     });
                 }
             }
+        }
+    });
+
+    // Cancel a running background job from the Tasks panel. Today only the Build
+    // Scripts job is cancellable: trip its shared cancel handle (which kills the
+    // live `dotnet` process), flip the job to Cancelled immediately (the row's
+    // cancel button disappears at once), clear the building flag, log an info
+    // line, and re-sync the Jobs + Console surfaces. The worker thread will later
+    // observe the kill and send a `Cancelled` completion, which the timer drain
+    // treats as a no-op over the already-terminal job (see the drain race guard).
+    bridge.on_cancel_job({
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        let active_build = Rc::clone(active_build);
+        move |id| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let job_id = EditorJobId::from_u64(id as u64);
+
+            // Trip the cancel handle if this is the in-flight build. Taking the
+            // entry out of the slot here makes a double-click a harmless no-op and
+            // means the later `Cancelled` drain finds nothing to clear.
+            let cancelled_build = {
+                let mut slot = active_build.borrow_mut();
+                match slot.as_ref() {
+                    Some((active_id, handle)) if *active_id == job_id => {
+                        handle.cancel();
+                        *slot = None;
+                        true
+                    }
+                    _ => false,
+                }
+            };
+
+            // Flip the job to Cancelled now (status changes, button vanishes) and
+            // clear the building flag so the toolbar/affordances settle even before
+            // the worker's killed process unwinds.
+            {
+                let mut host = host.borrow_mut();
+                host.service_mut().cancel_job(job_id);
+            }
+            if cancelled_build {
+                set_is_building_surfaces(&window, false);
+                push_console_info(
+                    &window,
+                    &host,
+                    "Script build cancelled.".to_string(),
+                    "scripting",
+                );
+            }
+            let snapshot = host.borrow().service().snapshot();
+            sync_hints_surfaces(
+                &window,
+                &snapshot,
+                &[EditorRefreshHint::Jobs, EditorRefreshHint::Console],
+            );
         }
     });
 
