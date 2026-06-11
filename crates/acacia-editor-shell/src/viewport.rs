@@ -16,12 +16,12 @@
 //! drawing stand-ins that could be mistaken for authored content.
 
 use std::collections::{HashMap, HashSet};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, TryRecvError};
 use std::time::Duration;
 
 use crate::viewport_world::{
-    build_editor_viewport_app, canonicalize_node_file, hydrate_mesh_assets,
+    build_editor_viewport_app, canonicalize_node_file, hydrate_material_assets, hydrate_mesh_assets,
 };
 use acacia_app::{ProfilerConfigRes, ProfilerPlugin, ProfilerStateRes};
 use acacia_core::{AssetId, Entity};
@@ -290,6 +290,11 @@ pub struct ViewportRenderer {
     /// (`<project>/.acacia-cache/imports/<profile>`), set by the shell once the
     /// project is known. When absent, mesh references remain unresolved.
     mesh_cache_dir: Option<PathBuf>,
+    /// The project root directory, set by the shell alongside `mesh_cache_dir`.
+    /// Used to resolve material source bytes from `assets.registry` when a
+    /// referenced material is absent from the import cache. When absent,
+    /// materials only resolve through the cache.
+    project_root: Option<PathBuf>,
     /// The three persistent gizmo axis-handle entities (X, Y, Z), spawned once in
     /// `new` and kept out of `world_entities` so they survive `reload_world` like
     /// the editor camera. Hidden (MeshRenderer disabled) until a node is selected.
@@ -380,6 +385,18 @@ struct PendingViewportReadback {
     height: u32,
     padded_bytes_per_row: u32,
     unpadded_bytes_per_row: u32,
+}
+
+/// Resolve a material's source `.acaciadata` bytes through the project's
+/// `assets.registry`. Used when the material is absent from the import cache;
+/// `CopyImporter` copies `.acaciadata` verbatim, so the source bytes match what
+/// the cache would hold. Returns `None` when the registry or source file is
+/// missing or unreadable.
+fn read_material_source_from_registry(project_root: &Path, id: AssetId) -> Option<Vec<u8>> {
+    let registry_text = std::fs::read_to_string(project_root.join("assets.registry")).ok()?;
+    let registry = acacia_asset::AssetRegistry::from_toml(&registry_text).ok()?;
+    let entry = registry.lookup(id)?;
+    std::fs::read(project_root.join(&entry.path)).ok()
 }
 
 fn preload_viewport_asset_handles(world: &World) {
@@ -633,6 +650,7 @@ impl ViewportRenderer {
             world_entities: Vec::new(),
             entity_to_node: HashMap::new(),
             mesh_cache_dir: None,
+            project_root: None,
             gizmo_axes,
             gizmo_tool: GizmoTool::Move,
             gizmo_visible: true,
@@ -653,6 +671,13 @@ impl ViewportRenderer {
     /// `set_world`/`reload_world`.
     pub fn set_mesh_cache_dir(&mut self, dir: PathBuf) {
         self.mesh_cache_dir = Some(dir);
+    }
+
+    /// Point the viewport at the project root so `set_world` can resolve
+    /// material source bytes from `assets.registry` for materials that are not
+    /// in the import cache. Takes effect on the next `set_world`/`reload_world`.
+    pub fn set_project_root(&mut self, dir: PathBuf) {
+        self.project_root = Some(dir);
     }
 
     /// Mount a built runtime data directory (`.../data` containing
@@ -725,6 +750,23 @@ impl ViewportRenderer {
         if let Some(cache) = self.mesh_cache_dir.clone() {
             hydrate_mesh_assets(&mut self.app.world, |id| {
                 std::fs::read(cache.join(format!("{id}.bin"))).ok()
+            });
+        }
+        // Materials never reach the viewport through the runtime catalog (a
+        // fresh project has none), so resolve their bytes directly: the import
+        // cache first, then the source file named by `assets.registry`.
+        let material_cache = self.mesh_cache_dir.clone();
+        let material_root = self.project_root.clone();
+        if material_cache.is_some() || material_root.is_some() {
+            hydrate_material_assets(&mut self.app.world, |id| {
+                if let Some(cache) = material_cache.as_ref() {
+                    if let Ok(bytes) = std::fs::read(cache.join(format!("{id}.bin"))) {
+                        return Some(bytes);
+                    }
+                }
+                material_root
+                    .as_ref()
+                    .and_then(|root| read_material_source_from_registry(root, id))
             });
         }
         if camera_mode == WorldCameraMode::Editor {
@@ -2799,6 +2841,119 @@ mod tests {
             loaded.contains(&expected),
             "expected the real {expected}-vertex sphere to load, got {loaded:?}"
         );
+    }
+
+    /// A scaffold-style untextured unlit material, the shape `default.acaciadata`
+    /// carries.
+    const DEFAULT_UNLIT_ACACIADATA: &str = "type = \"acacia.material.unlit\"\n\n\
+         base_color = [1.0, 1.0, 1.0, 1.0]\n\
+         alpha_mode = \"opaque\"\n";
+
+    /// Author a one-node scene whose `MeshRenderer3D` references `material_id`.
+    fn scene_with_material_renderer(material_id: AssetId) -> NodeFile {
+        let mut renderer_fields = toml::Table::new();
+        renderer_fields.insert(
+            "Material".to_string(),
+            toml::Value::String(material_id.to_string()),
+        );
+        let mut components = toml::Table::new();
+        components.insert(
+            "MeshRenderer3D".to_string(),
+            toml::Value::Table(renderer_fields),
+        );
+        NodeFile {
+            header: NodeHeader {
+                id: Uuid::new_v4(),
+                name: "World".to_string(),
+                format_version: 1,
+                settings: Default::default(),
+            },
+            nodes: vec![NodeData {
+                id: Uuid::new_v4(),
+                name: "Cube".to_string(),
+                order: 0,
+                parent: None,
+                transform_3d: Default::default(),
+                transform_2d: None,
+                components,
+                scripts: toml::Table::new(),
+                instance: None,
+                overrides: None,
+            }],
+        }
+    }
+
+    #[test]
+    fn set_world_hydrates_materials_from_the_import_cache() {
+        // A material whose `.acaciadata` bytes sit in the import cache must reach
+        // the `MaterialStore` without any built runtime catalog.
+        let dir = tempfile::tempdir().unwrap();
+        let material_id = AssetId::new();
+        std::fs::write(
+            dir.path().join(format!("{material_id}.bin")),
+            DEFAULT_UNLIT_ACACIADATA,
+        )
+        .unwrap();
+
+        let scene = scene_with_material_renderer(material_id);
+
+        let mut renderer = ViewportRenderer::new(64, 64);
+        renderer.set_mesh_cache_dir(dir.path().to_path_buf());
+        renderer.set_world(&scene).unwrap();
+
+        let store = renderer
+            .app
+            .world
+            .get_resource::<MaterialStore>()
+            .expect("editor viewport registers a MaterialStore");
+        assert!(
+            store.contains(MaterialId(material_id)),
+            "material should hydrate from the import cache"
+        );
+        let material = store
+            .get::<UnlitMaterial>(MaterialId(material_id))
+            .expect("default.acaciadata routes to the unlit draw list");
+        assert_eq!(material.base_color, [1.0, 1.0, 1.0, 1.0]);
+    }
+
+    #[test]
+    fn set_world_hydrates_materials_from_the_registry_when_absent_from_cache() {
+        // With the material missing from the import cache, the project's
+        // `assets.registry` source path must still resolve the bytes.
+        let project = tempfile::tempdir().unwrap();
+        let cache = project.path().join(".acacia-cache/imports/desktop");
+        std::fs::create_dir_all(&cache).unwrap();
+
+        let material_id = AssetId::new();
+        let material_rel = "assets/materials/default.acaciadata";
+        let material_abs = project.path().join(material_rel);
+        std::fs::create_dir_all(material_abs.parent().unwrap()).unwrap();
+        std::fs::write(&material_abs, DEFAULT_UNLIT_ACACIADATA).unwrap();
+
+        let registry = format!("[[assets]]\nid = \"{material_id}\"\npath = \"{material_rel}\"\n");
+        std::fs::write(project.path().join("assets.registry"), registry).unwrap();
+
+        // The cache directory is empty, so resolution must fall through to the
+        // registry source path.
+        let scene = scene_with_material_renderer(material_id);
+
+        let mut renderer = ViewportRenderer::new(64, 64);
+        renderer.set_mesh_cache_dir(cache);
+        renderer.set_project_root(project.path().to_path_buf());
+        renderer.set_world(&scene).unwrap();
+
+        let store = renderer
+            .app
+            .world
+            .get_resource::<MaterialStore>()
+            .expect("editor viewport registers a MaterialStore");
+        assert!(
+            store.contains(MaterialId(material_id)),
+            "material should hydrate from the registry source path"
+        );
+        assert!(store
+            .get::<UnlitMaterial>(MaterialId(material_id))
+            .is_some());
     }
 
     /// Register a selectable world node at `pos` with the given node id.

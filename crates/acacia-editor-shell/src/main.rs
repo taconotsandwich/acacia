@@ -683,6 +683,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
         let mut renderer = ViewportRenderer::new(VIEWPORT_WIDTH, VIEWPORT_HEIGHT);
         renderer.set_mesh_cache_dir(project_root.join(".acacia-cache/imports/desktop"));
+        renderer.set_project_root(project_root.as_ref().to_path_buf());
         configure_viewport_project_assets(&mut renderer, project_root.as_ref()).map_err(|err| {
             std::io::Error::new(
                 std::io::ErrorKind::Other,
@@ -882,6 +883,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let mut r = renderer.borrow_mut();
         if let Some(open_project_root) = loaded_project_root(&host) {
             r.set_mesh_cache_dir(open_project_root.join(".acacia-cache/imports/desktop"));
+            r.set_project_root(open_project_root.clone());
             if let Err(err) = configure_viewport_project_assets(&mut r, &open_project_root) {
                 // Missing built runtime data is the normal state of a project
                 // that has never been built; the message already names the
@@ -894,6 +896,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let mut r = play_renderer.borrow_mut();
         if let Some(open_project_root) = loaded_project_root(&host) {
             r.set_mesh_cache_dir(open_project_root.join(".acacia-cache/imports/desktop"));
+            r.set_project_root(open_project_root.clone());
             if let Err(err) = configure_viewport_project_assets(&mut r, &open_project_root) {
                 push_console_info(&window, &host, err, "play view");
             }

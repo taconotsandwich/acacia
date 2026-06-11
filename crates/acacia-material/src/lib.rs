@@ -57,7 +57,7 @@ pub use instance_gpu_buffer::{
 pub use light_buffer::{GpuLight, LightBuffer, MAX_LIGHTS};
 pub use lit::{LitMaterial, LitMaterialUniforms, LitPipelineRes};
 pub use lit_plugin::{prepare_lights, LitPlugin};
-pub use loader::{MaterialLoader, PbrMaterialLoader};
+pub use loader::{MaterialLoader, PbrMaterialLoader, StylizedMaterialLoader};
 pub use material::{
     AlphaMode, Material, MaterialGpuSignature, MaterialPassInfo, MaterialPassMask,
     MaterialPipelineKind, MaterialStore,

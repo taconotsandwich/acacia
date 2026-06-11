@@ -378,6 +378,7 @@ dependencies = [
  "acacia-animation",
  "acacia-api-desc",
  "acacia-app",
+ "acacia-asset",
  "acacia-audio",
  "acacia-console",
  "acacia-core",

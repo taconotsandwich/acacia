@@ -14,6 +14,7 @@ acacia-editor-runtime = { path = "../acacia-editor-runtime" }
 acacia-animation = { path = "../acacia-animation" }
 acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-app = { path = "../acacia-app", features = ["profiler-gpu"] }
+acacia-asset = { path = "../acacia-asset" }
 acacia-audio = { path = "../acacia-audio" }
 acacia-console = { path = "../acacia-console", features = ["tracing-layer"] }
 acacia-core = { path = "../acacia-core" }
