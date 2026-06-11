@@ -52,11 +52,11 @@ component NodeActionsButton inherits Rectangle {
 
 // Hierarchy header "Create" button: opens a popup of typed-node presets. Each
 // row creates a node pre-fitted with a component set (Camera, lights, Mesh
-// Object, ...) as one undoable action via `create-node-preset(key)`. Anchored to
-// the header like the asset browser's "+" menu so the row context menu's "Create
-// Child Node" stays a single tidy entry. The popup height is sized to its content
-// (seven 28px rows + two 1px separators + 12px padding). Keep these in sync with
-// `node_presets::NODE_PRESETS`: each row's key must resolve there.
+// Object, Sprite, ...) as one undoable action via `create-node-preset(key)`.
+// Anchored to the header like the asset browser's "+" menu so the row context
+// menu's "Create Child Node" stays a single tidy entry. The popup height is sized
+// to its content (nine 28px rows + two 1px separators + 12px padding). Keep these
+// in sync with `node_presets::NODE_PRESETS`: each row's key must resolve there.
 component HierarchyCreateButton inherits Rectangle {
     width: Theme.row-height;
     height: Theme.row-height;
@@ -74,7 +74,7 @@ component HierarchyCreateButton inherits Rectangle {
     create-menu := PopupWindow {
         close-policy: close-on-click-outside;
         width: 200px;
-        height: 210px;
+        height: 266px;
         Rectangle {
             width: 100%;
             height: 100%;
@@ -98,11 +98,31 @@ component HierarchyCreateButton inherits Rectangle {
                 }
                 MenuActionRow {
                     width: 100%;
+                    text: "Camera 2D";
+                    tooltip: "Create a node with a 2D camera";
+                    icon: Icons.plus;
+                    clicked => {
+                        EditorBridge.create-node-preset("camera-2d");
+                        create-menu.close();
+                    }
+                }
+                MenuActionRow {
+                    width: 100%;
                     text: "Mesh Object";
                     tooltip: "Create a node with a mesh filter and renderer";
                     icon: Icons.plus;
                     clicked => {
                         EditorBridge.create-node-preset("mesh-object");
+                        create-menu.close();
+                    }
+                }
+                MenuActionRow {
+                    width: 100%;
+                    text: "Sprite";
+                    tooltip: "Create a node with a 2D sprite renderer";
+                    icon: Icons.plus;
+                    clicked => {
+                        EditorBridge.create-node-preset("sprite");
                         create-menu.close();
                     }
                 }

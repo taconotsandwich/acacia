@@ -11,11 +11,9 @@
 //! without mutating the scene, so a typo here fails loudly rather than silently
 //! producing a bare node (see `every_preset_component_is_in_the_builtin_manifest`).
 //!
-//! The built-in editor manifest harvests only the headless engine plugins, which
-//! do not include the 2D sprite plugin, so `SpriteRenderer2D` / `Camera2D` are
-//! deliberately absent here -- adding them would require harvesting `SpritePlugin`
-//! into the manifest (engine scope), and the drift guard above would otherwise
-//! fail the build.
+//! The built-in editor manifest now harvests the 2D family (`SpritePlugin` et
+//! al.), so the `Sprite` (`SpriteRenderer2D`) and `Camera 2D` (`Camera2D`)
+//! presets resolve against it like the 3D ones.
 
 /// A typed-node creation preset.
 pub struct NodePreset {
@@ -37,9 +35,19 @@ pub const NODE_PRESETS: &[NodePreset] = &[
         components: &["Camera3D"],
     },
     NodePreset {
+        key: "camera-2d",
+        base_name: "Camera 2D",
+        components: &["Camera2D"],
+    },
+    NodePreset {
         key: "mesh-object",
         base_name: "Mesh",
         components: &["MeshFilter3D", "MeshRenderer3D"],
+    },
+    NodePreset {
+        key: "sprite",
+        base_name: "Sprite",
+        components: &["SpriteRenderer2D"],
     },
     NodePreset {
         key: "directional-light",
@@ -128,5 +136,45 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// End-to-end Add Component flow through the *real* built-in manifest: a
+    /// `SpriteRenderer2D` (the `Sprite` preset's component) must attach to a node
+    /// and land in the serialized node file carrying its seeded defaults. This is
+    /// the proof the 2D harvest actually wired the picker — before `SpritePlugin`
+    /// joined the manifest this attach failed with `UnknownComponent`.
+    #[test]
+    fn attach_sprite_renderer_2d_through_builtin_manifest() {
+        use acacia_editor::state::{EditorState, SceneNode};
+        use acacia_node::{NodeHeader, NodeSettings};
+        use uuid::Uuid;
+
+        let mut state = EditorState::default();
+        let header = NodeHeader {
+            id: Uuid::new_v4(),
+            name: "main".to_string(),
+            format_version: 1,
+            settings: NodeSettings::default(),
+        };
+        state.set_scene_document("assets/scenes/main.acacia", &header);
+        state.set_component_manifest(build_builtin_manifest());
+
+        let node_id = Uuid::new_v4().to_string();
+        state.set_scene_nodes(vec![SceneNode::new(node_id.clone(), "Hero")]);
+
+        state
+            .attach_component_to_node(&node_id, "SpriteRenderer2D")
+            .expect("SpriteRenderer2D must attach via the built-in manifest");
+
+        let node_file = state.to_node_file().expect("scene serializes");
+        let table = node_file.nodes[0]
+            .components
+            .get("SpriteRenderer2D")
+            .and_then(toml::Value::as_table)
+            .expect("attached node carries a SpriteRenderer2D table");
+        // The descriptor's seeded defaults flow through the attach: a fresh
+        // sprite arrives Visible (not the all-zero `false` a missing default_fn
+        // would have produced).
+        assert_eq!(table.get("Visible"), Some(&toml::Value::Boolean(true)));
     }
 }

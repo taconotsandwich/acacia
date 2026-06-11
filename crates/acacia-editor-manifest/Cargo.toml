@@ -8,11 +8,15 @@ acacia-animation = { path = "../acacia-animation" }
 acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-app = { path = "../acacia-app" }
 acacia-audio = { path = "../acacia-audio" }
+acacia-light2d = { path = "../acacia-light2d" }
 acacia-navigation = { path = "../acacia-navigation" }
 acacia-node = { path = "../acacia-node" }
 acacia-physics = { path = "../acacia-physics" }
+acacia-physics2d = { path = "../acacia-physics2d" }
 acacia-render = { path = "../acacia-render" }
+acacia-sprite = { path = "../acacia-sprite" }
 acacia-terrain = { path = "../acacia-terrain" }
+acacia-tilemap = { path = "../acacia-tilemap" }
 acacia-vfx = { path = "../acacia-vfx" }
 serde_json.workspace = true
 toml.workspace = true

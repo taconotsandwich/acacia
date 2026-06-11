@@ -18,11 +18,15 @@ use acacia_animation::AnimationPlugin;
 use acacia_api_desc::{ComponentDescriptor, DescriptorManifest, DescriptorValue, FieldDescriptor};
 use acacia_app::{App, MinimalPlugins};
 use acacia_audio::AudioPlugin;
+use acacia_light2d::Light2DPlugin;
 use acacia_navigation::NavigationPlugin;
 use acacia_node::{NodeComponentRegistry, NodePlugin};
 use acacia_physics::PhysicsPlugin;
+use acacia_physics2d::Physics2DPlugin;
 use acacia_render::RenderGraphPlugin;
+use acacia_sprite::SpritePlugin;
 use acacia_terrain::TerrainPlugin;
+use acacia_tilemap::TilemapPlugin;
 use acacia_vfx::VfxPlugin;
 
 /// Assemble the manifest of built-in authoring components by harvesting the
@@ -53,6 +57,30 @@ pub fn build_builtin_manifest() -> DescriptorManifest {
     app.add_plugin(TerrainPlugin);
     // Navigation (NavMeshSurface / Agent / Obstacle / AreaModifier / OffMeshLink).
     app.add_plugin(NavigationPlugin);
+
+    // The 2D family. Each plugin's `build` is data-only (no GPU / window /
+    // audio): descriptors register through the `NodeComponentRegistry` and the
+    // GPU render paths live in separate *RenderPlugin types we don't add here
+    // (`SpriteRenderPlugin`, `TilemapRenderPlugin`; `Light2DPlugin::try_init_gpu`
+    // no-ops without a `GpuDevice`). Without these, the editor's Add Component
+    // picker and node presets could attach ZERO 2D components.
+    //
+    // Ordering: `SpritePlugin` first (it owns the shared 2D transform / sort
+    // registrations the tilemap relies on); `Physics2DPlugin` before
+    // `TilemapPlugin` (the tilemap defensively re-registers Rigidbody2D /
+    // Collider2D — idempotent either way, but keeping physics ahead matches the
+    // normal install order). `Light2DPlugin` is independent.
+    // Sprite (SpriteRenderer2D / Camera2D / Animator2D / YSort / IsometricSort /
+    // ParallaxLayer).
+    app.add_plugin(SpritePlugin);
+    // 2D physics (Rigidbody2D / Collider2D / ColliderProps2D / Layers2D /
+    // CharacterController2D).
+    app.add_plugin(Physics2DPlugin);
+    // Tilemap (Tilemap).
+    app.add_plugin(TilemapPlugin);
+    // 2D lighting (PointLight2D / DirectionalLight2D / AmbientLight2D /
+    // ShadowCaster2D).
+    app.add_plugin(Light2DPlugin);
 
     let registry = app.world.resource::<NodeComponentRegistry>();
     let mut manifest = DescriptorManifest::new();
@@ -193,6 +221,104 @@ mod tests {
                 "built-in manifest is missing the `{expected}` authoring component; got {names:?}"
             );
         }
+    }
+
+    /// The 2D family (`SpritePlugin` / `Physics2DPlugin` / `TilemapPlugin` /
+    /// `Light2DPlugin`) must surface in the manifest with the right categories.
+    /// Before these plugins were harvested the editor's Add Component picker and
+    /// node presets could attach ZERO 2D components. Drop a plugin here and the
+    /// whole sub-family vanishes from the inspector.
+    #[test]
+    fn builtin_manifest_contains_2d_components() {
+        use acacia_api_desc::ComponentCategory;
+
+        let manifest = build_builtin_manifest();
+
+        // (name, expected category) for each newly-harvested 2D authoring
+        // component. The category drives the Add Component picker grouping.
+        let expected: &[(&str, ComponentCategory)] = &[
+            // Sprite (rendering).
+            ("SpriteRenderer2D", ComponentCategory::Rendering),
+            ("Camera2D", ComponentCategory::Rendering),
+            ("Animator2D", ComponentCategory::Rendering),
+            ("YSort", ComponentCategory::Rendering),
+            ("IsometricSort", ComponentCategory::Rendering),
+            ("ParallaxLayer", ComponentCategory::Rendering),
+            // Tilemap (rendering).
+            ("Tilemap", ComponentCategory::Rendering),
+            // 2D physics.
+            ("Rigidbody2D", ComponentCategory::Physics),
+            ("Collider2D", ComponentCategory::Physics),
+            ("ColliderProps2D", ComponentCategory::Physics),
+            ("Layers2D", ComponentCategory::Physics),
+            ("CharacterController2D", ComponentCategory::Physics),
+            // 2D lighting (rendering).
+            ("PointLight2D", ComponentCategory::Rendering),
+            ("DirectionalLight2D", ComponentCategory::Rendering),
+            ("AmbientLight2D", ComponentCategory::Rendering),
+            ("ShadowCaster2D", ComponentCategory::Rendering),
+        ];
+
+        for (name, category) in expected {
+            let descriptor = component(&manifest, name);
+            assert_eq!(
+                descriptor.category, *category,
+                "2D component `{name}` should be categorized as {category:?}, got {:?}",
+                descriptor.category
+            );
+            assert!(
+                descriptor.classification.authoring,
+                "2D component `{name}` should be authoring-classified so the Add Component picker offers it"
+            );
+        }
+    }
+
+    /// Sanity-check the harvested defaults for the two preset-backing 2D
+    /// components. A fresh `SpriteRenderer2D` must arrive visible with a unit
+    /// tint and a centered pivot (not all-zero / invisible), and a fresh
+    /// `Camera2D` must arrive enabled at unit zoom. This guards that the
+    /// `default_fn` harvest threads real defaults through for the 2D family the
+    /// same way it does for `MeshRenderer3D`.
+    #[test]
+    fn sprite_and_camera_2d_defaults_are_sane() {
+        let manifest = build_builtin_manifest();
+
+        let sprite = component(&manifest, "SpriteRenderer2D");
+        assert_eq!(
+            field(sprite, "Visible").default_value,
+            Some(DescriptorValue::new(true)),
+            "a fresh SpriteRenderer2D must be Visible"
+        );
+        assert_eq!(
+            field(sprite, "UseAssetPivot").default_value,
+            Some(DescriptorValue::new(true))
+        );
+        for channel in ["ColorR", "ColorG", "ColorB", "ColorA"] {
+            assert_eq!(
+                field(sprite, channel).default_value,
+                Some(DescriptorValue::new(1.0_f64)),
+                "SpriteRenderer2D.{channel} should default to a unit (white, opaque) tint"
+            );
+        }
+        for axis in ["PivotX", "PivotY"] {
+            assert_eq!(
+                field(sprite, axis).default_value,
+                Some(DescriptorValue::new(0.5_f64)),
+                "SpriteRenderer2D.{axis} should default to a centered pivot"
+            );
+        }
+
+        let camera = component(&manifest, "Camera2D");
+        assert_eq!(
+            field(camera, "Enabled").default_value,
+            Some(DescriptorValue::new(true)),
+            "a fresh Camera2D must be Enabled"
+        );
+        assert_eq!(
+            field(camera, "Zoom").default_value,
+            Some(DescriptorValue::new(1.0_f64)),
+            "a fresh Camera2D must default to unit zoom (not 0, which would be degenerate)"
+        );
     }
 
     fn component<'a>(manifest: &'a DescriptorManifest, name: &str) -> &'a ComponentDescriptor {
