@@ -151,6 +151,9 @@ component ChannelField inherits Rectangle {
         changed has-focus => {
             if (self.has-focus) {
                 root.user-edited = false;
+                // Gate the global undo/redo/delete/escape shortcuts so the field
+                // keeps its keys while it is being edited.
+                EditorBridge.text-input-focused = true;
             } else {
                 if (root.user-edited && self.text != root.text) {
                     root.accepted(self.text);
@@ -158,6 +161,11 @@ component ChannelField inherits Rectangle {
                     self.text = root.text;
                 }
                 root.user-edited = false;
+                // Hand keyboard focus back to the root scope; clear-focus() (the
+                // Escape path) leaves window focus on nothing, so the shortcuts
+                // would otherwise go dead until the next click.
+                EditorBridge.text-input-focused = false;
+                EditorBridge.restore-root-focus();
             }
         }
         // Escape abandons the edit: restore the bound value and drop focus.

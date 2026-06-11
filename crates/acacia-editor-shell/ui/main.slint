@@ -232,6 +232,109 @@ export component MainWindow inherits Window {
     default-font-family: Theme.ui-font;
     background: Theme.window-bg;
 
+    // Return keyboard focus to the global shortcut scope. Called from Rust after a
+    // text field blurs (Slint's clear-focus() drops window focus to nothing), and
+    // available for any future surface that needs to re-arm the shortcuts.
+    public function give-root-focus() {
+        root-scope.focus();
+    }
+
+    // Global editor shortcuts (Cmd+S/Z/Shift+Z/Y/D, Delete/Backspace, Escape).
+    // Slint dispatches keys root-to-focused-item along the focused chain, calling
+    // capture-key-pressed on each ancestor FocusScope (and on the scope itself
+    // when it holds focus), so wrapping the whole window here intercepts shortcuts
+    // before any focused child sees them. Unmatched keys fall through to `reject`
+    // so the viewport's WASD/QE/F camera keys and Play View input still work; the
+    // gates mirror the toolbar `usable` semantics, and the text-input-focused gate
+    // keeps undo/redo/delete/escape out of the way while a field is being edited.
+    // On macOS Cmd arrives as event.modifiers.control; shifted letters arrive as
+    // uppercase text, so each branch matches both cases.
+    root-scope := FocusScope {
+        init => {
+            self.focus();
+        }
+        changed has-focus => {
+            // Whenever the root scope owns focus, no text field can, so clear the
+            // gate. (Fields set it true on gain and restore-root-focus on blur.)
+            if (self.has-focus) {
+                EditorBridge.text-input-focused = false;
+            }
+        }
+        capture-key-pressed(event) => {
+            // Cmd+S: save the current world.
+            if (event.modifiers.control && !event.modifiers.shift && !event.modifiers.alt
+                && (event.text == "s" || event.text == "S")) {
+                if (EditorBridge.can-save && !EditorBridge.is-playing) {
+                    EditorBridge.save-world();
+                }
+                return accept;
+            }
+            // Cmd+Shift+Z: redo. While a text field is focused, reject so the
+            // TextInput runs its own native text redo instead.
+            if (event.modifiers.control && event.modifiers.shift && !event.modifiers.alt
+                && (event.text == "z" || event.text == "Z")) {
+                if (EditorBridge.text-input-focused) {
+                    return reject;
+                }
+                if (EditorBridge.can-redo && !EditorBridge.is-playing) {
+                    EditorBridge.redo();
+                }
+                return accept;
+            }
+            // Cmd+Z: undo. While a text field is focused, reject so the
+            // TextInput runs its own native text undo instead.
+            if (event.modifiers.control && !event.modifiers.shift && !event.modifiers.alt
+                && (event.text == "z" || event.text == "Z")) {
+                if (EditorBridge.text-input-focused) {
+                    return reject;
+                }
+                if (EditorBridge.can-undo && !EditorBridge.is-playing) {
+                    EditorBridge.undo();
+                }
+                return accept;
+            }
+            // Cmd+Y: redo (Windows-style alias).
+            if (event.modifiers.control && !event.modifiers.shift && !event.modifiers.alt
+                && (event.text == "y" || event.text == "Y")) {
+                if (EditorBridge.text-input-focused) {
+                    return reject;
+                }
+                if (EditorBridge.can-redo && !EditorBridge.is-playing) {
+                    EditorBridge.redo();
+                }
+                return accept;
+            }
+            // Cmd+D: duplicate the selection.
+            if (event.modifiers.control && !event.modifiers.shift && !event.modifiers.alt
+                && (event.text == "d" || event.text == "D")) {
+                if (!EditorBridge.is-playing && !EditorBridge.text-input-focused && EditorBridge.has-selection) {
+                    EditorBridge.duplicate-node();
+                }
+                return accept;
+            }
+            // Delete / Backspace: delete the selection.
+            if (!event.modifiers.control && !event.modifiers.alt
+                && (event.text == Key.Delete || event.text == Key.Backspace)) {
+                if (!EditorBridge.text-input-focused && !EditorBridge.is-playing && EditorBridge.has-selection) {
+                    EditorBridge.delete-node();
+                    return accept;
+                }
+                return reject;
+            }
+            // Escape: clear the selection.
+            if (!event.modifiers.control && !event.modifiers.shift && !event.modifiers.alt
+                && event.text == Key.Escape) {
+                if (!EditorBridge.text-input-focused && !EditorBridge.is-playing && EditorBridge.has-selection) {
+                    EditorBridge.clear-selection();
+                    return accept;
+                }
+                return reject;
+            }
+            // Everything else (viewport WASD/QE/F, Play View input, typing) passes
+            // through to the focused child.
+            return reject;
+        }
+
     VerticalLayout {
         width: 100%;
         height: 100%;
@@ -456,5 +559,6 @@ export component MainWindow inherits Window {
                 }
             }
         }
+    }
     }
 }

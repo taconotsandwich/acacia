@@ -3,6 +3,7 @@
 
 import { Theme } from "theme.slint";
 import { Icons, Icon } from "icons.slint";
+import { EditorBridge } from "bridge.slint";
 import { ListView } from "std-widgets.slint";
 
 export component TooltipBubble inherits Rectangle {
@@ -181,13 +182,23 @@ export component FlatField inherits Rectangle {
                 changed has-focus => {
                     if (self.has-focus) {
                         root.user-edited = false;
-                    } else if (root.commit-on-blur) {
-                        if (root.user-edited && self.text != root.text) {
-                            root.accepted(self.text);
-                        } else {
-                            self.text = root.text;
+                        // Gate the global undo/redo/delete/escape shortcuts so the
+                        // field keeps its keys while it is being edited.
+                        EditorBridge.text-input-focused = true;
+                    } else {
+                        if (root.commit-on-blur) {
+                            if (root.user-edited && self.text != root.text) {
+                                root.accepted(self.text);
+                            } else {
+                                self.text = root.text;
+                            }
                         }
                         root.user-edited = false;
+                        // Hand keyboard focus back to the root scope; clear-focus()
+                        // (the Escape path) leaves window focus on nothing, so the
+                        // shortcuts would otherwise go dead until the next click.
+                        EditorBridge.text-input-focused = false;
+                        EditorBridge.restore-root-focus();
                     }
                 }
                 // Escape abandons the edit: restore the bound value and drop

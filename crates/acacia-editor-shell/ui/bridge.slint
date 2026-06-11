@@ -148,6 +148,10 @@ export global EditorBridge {
     in property <bool> inspector-debug;
     in property <string> reparent-mark-status;
     in property <bool> has-selection;
+    // True while any TextInput (FlatField/ChannelField) holds keyboard focus;
+    // gates the undo/redo/delete/escape shortcuts so text editing keeps its keys
+    // instead of having them swallowed by the global FocusScope.
+    in-out property <bool> text-input-focused: false;
 
     // --- Inspector view-state (snapshot-driven) ---
     // Whether the selected node is a prefab instance, and the prefab name shown
@@ -212,6 +216,13 @@ export global EditorBridge {
     callback hierarchy-filter-changed(string);
     callback create-node();
     callback duplicate-node();
+    // Clear the current node selection (the Escape shortcut), dropping both the
+    // active node and the hierarchy multi-selection set.
+    callback clear-selection();
+    // Fired on text-field blur so the main window can return keyboard focus to
+    // the root FocusScope: Slint's clear-focus() leaves window focus on nothing,
+    // which would route every subsequent key press into the void.
+    callback restore-root-focus();
     // Snapshot the selected node's subtree into a reusable node asset under
     // assets/node-assets/, then reveal it in the asset browser.
     callback save-node-asset();

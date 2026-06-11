@@ -1380,6 +1380,7 @@ fn copy_bridge_view_state(source: &EditorBridge<'_>, target: &EditorBridge<'_>) 
     target.set_active_tool(source.get_active_tool());
     target.set_reparent_mark_status(source.get_reparent_mark_status());
     target.set_is_playing(source.get_is_playing());
+    target.set_text_input_focused(source.get_text_input_focused());
     target.set_play_view_aspect(source.get_play_view_aspect());
     target.set_play_view_stats(source.get_play_view_stats());
     target.set_play_view_frame(source.get_play_view_frame());
@@ -1963,6 +1964,8 @@ fn wire_floating_action_forwarders(floating: &FloatingPanelWindow, window: &Main
     forward0!(on_undo, invoke_undo);
     forward0!(on_redo, invoke_redo);
     forward0!(on_save_world, invoke_save_world);
+    forward0!(on_clear_selection, invoke_clear_selection);
+    forward0!(on_restore_root_focus, invoke_restore_root_focus);
     forward0!(on_enter_play, invoke_enter_play);
     forward0!(on_exit_play, invoke_exit_play);
     forward1!(on_set_tool, invoke_set_tool, tool);
@@ -3222,6 +3225,35 @@ fn wire_actions(
                 return;
             };
             run_command(&host, &window, |service| service.save_world());
+        }
+    });
+
+    // Escape shortcut: drop the active node selection and the hierarchy
+    // multi-selection set, mirroring how delete-node clears the set after a
+    // successful delete so the cleared selection shows immediately.
+    bridge.on_clear_selection({
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        move || {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            window
+                .global::<EditorBridge>()
+                .set_hierarchy_selected_ids(string_model(Vec::new()));
+            run_command(&host, &window, |service| service.clear_selection());
+        }
+    });
+
+    // Return keyboard focus to the main window's root FocusScope after a text
+    // field blurs. Slint's clear-focus() leaves window focus on nothing, so
+    // without this the global shortcuts go dead until the next click.
+    bridge.on_restore_root_focus({
+        let weak = window.as_weak();
+        move || {
+            if let Some(window) = weak.upgrade() {
+                window.invoke_give_root_focus();
+            }
         }
     });
 

@@ -2637,6 +2637,22 @@ mod tests {
     }
 
     #[test]
+    fn service_clear_selection_drops_active_node_and_refreshes() {
+        let (mut service, node_id) = transform_service();
+        assert_eq!(service.snapshot().selected_node_id, node_id);
+
+        let result = service.clear_selection();
+
+        assert_eq!(result.status, EditorCommandStatus::Succeeded);
+        assert!(service.snapshot().selected_node_id.is_empty());
+        // The Escape shortcut routes through this, so it must repaint the world,
+        // assets, and inspector surfaces that show the (now empty) selection.
+        assert!(result.refresh_hints.contains(&EditorRefreshHint::World));
+        assert!(result.refresh_hints.contains(&EditorRefreshHint::Inspector));
+        assert!(result.refresh_hints.contains(&EditorRefreshHint::Assets));
+    }
+
+    #[test]
     fn service_runs_queued_noop_jobs() {
         let mut service = EditorService::new();
         let job_id = service.enqueue_job_request(EditorJobRequest::new(
