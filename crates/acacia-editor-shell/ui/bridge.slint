@@ -254,6 +254,10 @@ export global EditorBridge {
     // The hierarchy filter text changed.
     callback hierarchy-filter-changed(string);
     callback create-node();
+    // Create a node pre-fitted with a preset component set (Camera, lights, Mesh
+    // Object, Sprite, ...) as one undoable action. The string is the preset key
+    // resolved by the shell against `node_presets::NODE_PRESETS`.
+    callback create-node-preset(string);
     callback duplicate-node();
     // Clear the current node selection (the Escape shortcut), dropping both the
     // active node and the hierarchy multi-selection set.

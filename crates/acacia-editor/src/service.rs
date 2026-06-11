@@ -1542,6 +1542,48 @@ impl EditorService {
         }
     }
 
+    /// Create a node pre-fitted with `components` (a "typed node" preset) as one
+    /// undoable action, returning the new node id alongside the result. Mirrors
+    /// the hint set and selection behavior of [`Self::create_scene_node`]; an
+    /// unknown component aborts without mutating the scene.
+    pub fn create_scene_node_with_preset(
+        &mut self,
+        base_name: &str,
+        components: &[&str],
+    ) -> (EditorCommandResult, Option<String>) {
+        match self
+            .state
+            .create_scene_node_with_preset(base_name, components)
+        {
+            Ok(node_id) => (
+                EditorCommandResult::succeeded(
+                    "Created world node.",
+                    "world nodes",
+                    vec![
+                        EditorRefreshHint::World,
+                        EditorRefreshHint::Inspector,
+                        EditorRefreshHint::Console,
+                        EditorRefreshHint::History,
+                    ],
+                ),
+                Some(node_id),
+            ),
+            Err(err) => {
+                let message = format!("Create node failed: {err}");
+                self.state.report_error(&message, "world nodes");
+                (
+                    EditorCommandResult::failed(
+                        message,
+                        "world nodes",
+                        EditorCommandErrorKind::State,
+                        vec![EditorRefreshHint::Console],
+                    ),
+                    None,
+                )
+            }
+        }
+    }
+
     pub fn duplicate_selected_node(&mut self) -> EditorCommandResult {
         self.state.duplicate_selected_node();
         EditorCommandResult::succeeded(
@@ -3397,6 +3439,75 @@ mod tests {
         assert_eq!(result.status, EditorCommandStatus::Failed);
         assert_eq!(result.error_kind, Some(EditorCommandErrorKind::Validation));
         assert!(result.refresh_hints.contains(&EditorRefreshHint::Console));
+    }
+
+    /// A two-component manifest mirroring the preset path's needs. `create_project`
+    /// supplies a scene document + default scene but no component manifest (the
+    /// shell/CLI inject the built-in manifest at startup), so preset tests must
+    /// register the descriptors they reference here.
+    fn preset_service() -> (EditorService, usize) {
+        fn descriptor(key: &str, name: &str) -> ComponentDescriptor {
+            ComponentDescriptor::new(
+                DescriptorKey::new(key).unwrap(),
+                name,
+                name,
+                ComponentCategory::Custom("test".to_string()),
+                ComponentClassification::authoring(),
+            )
+        }
+        let mut manifest = DescriptorManifest::new();
+        manifest
+            .components
+            .push(descriptor("acacia.render.MeshFilter3D", "MeshFilter3D"));
+        manifest
+            .components
+            .push(descriptor("acacia.render.MeshRenderer3D", "MeshRenderer3D"));
+
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let (mut service, _) = EditorService::create_project(&project_dir).unwrap();
+        service.set_component_manifest(manifest);
+        let before = service.snapshot().scene_nodes.len();
+        (service, before)
+    }
+
+    #[test]
+    fn service_creates_typed_preset_node_with_create_hints() {
+        let (mut service, before) = preset_service();
+
+        let (result, node_id) =
+            service.create_scene_node_with_preset("Mesh", &["MeshFilter3D", "MeshRenderer3D"]);
+
+        assert_eq!(result.status, EditorCommandStatus::Succeeded);
+        // Same hint set as bare create.
+        assert!(result.refresh_hints.contains(&EditorRefreshHint::World));
+        assert!(result.refresh_hints.contains(&EditorRefreshHint::Inspector));
+        assert!(result.refresh_hints.contains(&EditorRefreshHint::Console));
+        assert!(result.refresh_hints.contains(&EditorRefreshHint::History));
+
+        let node_id = node_id.expect("preset create returns the new node id");
+        assert_eq!(service.snapshot().scene_nodes.len(), before + 1);
+        assert_eq!(service.snapshot().selected_node_id, node_id);
+        let node = service
+            .snapshot()
+            .scene_nodes
+            .into_iter()
+            .find(|node| node.id == node_id)
+            .unwrap();
+        assert!(node.components.contains_key("MeshFilter3D"));
+        assert!(node.components.contains_key("MeshRenderer3D"));
+    }
+
+    #[test]
+    fn service_typed_preset_with_unknown_component_fails_without_mutating() {
+        let (mut service, before) = preset_service();
+
+        let (result, node_id) = service.create_scene_node_with_preset("Broken", &["NotAComponent"]);
+
+        assert_eq!(result.status, EditorCommandStatus::Failed);
+        assert_eq!(result.error_kind, Some(EditorCommandErrorKind::State));
+        assert!(node_id.is_none());
+        assert_eq!(service.snapshot().scene_nodes.len(), before);
     }
 
     // -- Project-settings service surface ---------------------------------

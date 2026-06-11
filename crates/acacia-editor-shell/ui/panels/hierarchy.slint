@@ -50,6 +50,125 @@ component NodeActionsButton inherits Rectangle {
     }
 }
 
+// Hierarchy header "Create" button: opens a popup of typed-node presets. Each
+// row creates a node pre-fitted with a component set (Camera, lights, Mesh
+// Object, ...) as one undoable action via `create-node-preset(key)`. Anchored to
+// the header like the asset browser's "+" menu so the row context menu's "Create
+// Child Node" stays a single tidy entry. The popup height is sized to its content
+// (seven 28px rows + two 1px separators + 12px padding). Keep these in sync with
+// `node_presets::NODE_PRESETS`: each row's key must resolve there.
+component HierarchyCreateButton inherits Rectangle {
+    width: Theme.row-height;
+    height: Theme.row-height;
+
+    RowIconButton {
+        width: 100%;
+        height: 100%;
+        icon: Icons.plus;
+        tooltip: "Create a node (typed presets)";
+        clicked => {
+            create-menu.show();
+        }
+    }
+
+    create-menu := PopupWindow {
+        close-policy: close-on-click-outside;
+        width: 200px;
+        height: 210px;
+        Rectangle {
+            width: 100%;
+            height: 100%;
+            background: Theme.panel-bg;
+            border-color: Theme.border;
+            border-width: 1px;
+            clip: true;
+
+            VerticalLayout {
+                padding-top: 6px;
+                padding-bottom: 6px;
+                MenuActionRow {
+                    width: 100%;
+                    text: "Camera";
+                    tooltip: "Create a node with a 3D camera";
+                    icon: Icons.plus;
+                    clicked => {
+                        EditorBridge.create-node-preset("camera");
+                        create-menu.close();
+                    }
+                }
+                MenuActionRow {
+                    width: 100%;
+                    text: "Mesh Object";
+                    tooltip: "Create a node with a mesh filter and renderer";
+                    icon: Icons.plus;
+                    clicked => {
+                        EditorBridge.create-node-preset("mesh-object");
+                        create-menu.close();
+                    }
+                }
+                Rectangle {
+                    height: 1px;
+                    background: Theme.border;
+                }
+                MenuActionRow {
+                    width: 100%;
+                    text: "Directional Light";
+                    tooltip: "Create a node with a directional light";
+                    icon: Icons.plus;
+                    clicked => {
+                        EditorBridge.create-node-preset("directional-light");
+                        create-menu.close();
+                    }
+                }
+                MenuActionRow {
+                    width: 100%;
+                    text: "Point Light";
+                    tooltip: "Create a node with a point light";
+                    icon: Icons.plus;
+                    clicked => {
+                        EditorBridge.create-node-preset("point-light");
+                        create-menu.close();
+                    }
+                }
+                MenuActionRow {
+                    width: 100%;
+                    text: "Spot Light";
+                    tooltip: "Create a node with a spot light";
+                    icon: Icons.plus;
+                    clicked => {
+                        EditorBridge.create-node-preset("spot-light");
+                        create-menu.close();
+                    }
+                }
+                Rectangle {
+                    height: 1px;
+                    background: Theme.border;
+                }
+                MenuActionRow {
+                    width: 100%;
+                    text: "Particle Emitter";
+                    tooltip: "Create a node with a particle emitter";
+                    icon: Icons.plus;
+                    clicked => {
+                        EditorBridge.create-node-preset("particles");
+                        create-menu.close();
+                    }
+                }
+                MenuActionRow {
+                    width: 100%;
+                    text: "Audio Source";
+                    tooltip: "Create a node with a 3D audio source";
+                    icon: Icons.plus;
+                    clicked => {
+                        EditorBridge.create-node-preset("audio-source");
+                        create-menu.close();
+                    }
+                }
+            }
+        }
+    }
+}
+
 // World-node panel: Unity-style authored-object tree. Components/scripts stay in
 // Inspector; rows show hierarchy shape, enabled state, selection, and names.
 // Content only — the titled frame / tab header is supplied by whatever docks it.
@@ -118,6 +237,11 @@ export component HierarchyPanel inherits Rectangle {
                     edited(value) => {
                         EditorBridge.hierarchy-filter-changed(value);
                     }
+                }
+                HierarchyCreateButton {
+                    // Fixed-height layout children pin to padding-top; center the
+                    // button in the strip explicitly, matching the search glyph.
+                    y: (parent.height - self.height) / 2;
                 }
             }
         }

@@ -1355,6 +1355,82 @@ impl EditorState {
         Ok(self.selected_node_id.clone())
     }
 
+    /// Create a node pre-fitted with `components` as ONE undoable action.
+    ///
+    /// `base_name` is auto-uniquified the same way bare creation uniquifies
+    /// "Node" (e.g. "Camera", "Camera 2", ...). Every component is resolved
+    /// against the descriptor manifest up front and seeded with its descriptor
+    /// defaults (the same `component_default_table` path `attach_component_to_node`
+    /// uses, so harvested `default_fn` values flow through). An unknown component
+    /// name is a hard error that creates nothing and pushes no command, guarding
+    /// against manifest drift in a preset table. The new node is selected, exactly
+    /// like bare creation.
+    pub fn create_scene_node_with_preset(
+        &mut self,
+        base_name: &str,
+        components: &[&str],
+    ) -> Result<String, EditorStateError> {
+        if self.scene_document.is_none() {
+            self.console_entries.push(ConsoleEntry::warn(
+                "Open a world before creating nodes.",
+                "world nodes",
+            ));
+            return Err(EditorStateError::NoSceneDocument);
+        }
+
+        // Resolve every preset component before mutating anything so an unknown
+        // name aborts without a partial node.
+        let descriptors = components
+            .iter()
+            .map(|component| {
+                self.find_component_descriptor(component)
+                    .cloned()
+                    .ok_or_else(|| EditorStateError::UnknownComponent((*component).to_string()))
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+
+        let parent_id = match self.parent_for_new_node() {
+            Ok(parent_id) => parent_id,
+            Err(err) => {
+                self.console_entries
+                    .push(ConsoleEntry::warn(err.to_string(), "world nodes"));
+                return Err(err);
+            }
+        };
+        let order = self.next_sibling_order(parent_id.as_deref());
+        let node_id = Uuid::new_v4().to_string();
+        let node_name = self.next_node_name(base_name);
+        validate_scene_node_name(&node_id, &node_name)?;
+
+        let mut node = SceneNode::new(node_id.clone(), node_name.clone())
+            .with_parent_id(parent_id)
+            .with_order(order)
+            .with_transform([0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 1.0], [1.0, 1.0, 1.0]);
+        validate_scene_node_transform(&node)?;
+        for descriptor in &descriptors {
+            node.components.insert(
+                descriptor.name.clone(),
+                toml::Value::Table(component_default_table(descriptor)),
+            );
+        }
+        node.refresh_inspector_fields();
+
+        let mut after_nodes = self.scene_nodes.clone();
+        after_nodes.push(node);
+
+        let mut after = self.current_scene_state();
+        after.nodes = after_nodes;
+        after.selection = SelectionState::node(node_id);
+        after.viewport_status = format!("Created node: {node_name}");
+
+        self.execute_command(EditorCommand::Scene {
+            label: format!("Create {node_name}"),
+            before: self.current_scene_state(),
+            after,
+        });
+        Ok(self.selected_node_id.clone())
+    }
+
     pub fn duplicate_selected_node(&mut self) {
         let Some(source) = self
             .scene_nodes
@@ -7488,6 +7564,121 @@ mod tests {
             .expect("component table");
         assert_eq!(table.get("Enabled"), Some(&toml::Value::Boolean(true)));
         assert_eq!(table.get("Hidden"), Some(&toml::Value::Boolean(false)));
+    }
+
+    /// Manifest mirroring the shape the preset path depends on: a `Camera3D`
+    /// component, plus a `MeshFilter3D` + `MeshRenderer3D` pair where the renderer
+    /// carries an `Enabled` bool defaulting to `true` (harvested from `default_fn`)
+    /// so we can assert the descriptor default flows into the preset node.
+    fn preset_test_manifest() -> DescriptorManifest {
+        fn descriptor(key: &str, name: &str) -> ComponentDescriptor {
+            ComponentDescriptor::new(
+                DescriptorKey::new(key).unwrap(),
+                name,
+                name,
+                ComponentCategory::Custom("test".to_string()),
+                ComponentClassification::authoring(),
+            )
+        }
+
+        let camera = descriptor("acacia.test.Camera3D", "Camera3D");
+        let filter = descriptor("acacia.test.MeshFilter3D", "MeshFilter3D");
+        let mut renderer = descriptor("acacia.test.MeshRenderer3D", "MeshRenderer3D");
+        let mut enabled = FieldDescriptor::new("Enabled", "Enabled", FieldType::Bool);
+        enabled.default_value = Some(DescriptorValue::new(true));
+        renderer.fields.push(enabled);
+
+        let mut manifest = DescriptorManifest::new();
+        manifest.components.push(camera);
+        manifest.components.push(filter);
+        manifest.components.push(renderer);
+        manifest
+    }
+
+    #[test]
+    fn create_preset_node_seeds_all_components_with_descriptor_defaults() {
+        let mut state = EditorState::default();
+        attach_scene_document(&mut state);
+        state.set_component_manifest(preset_test_manifest());
+
+        let node_id = state
+            .create_scene_node_with_preset("Mesh", &["MeshFilter3D", "MeshRenderer3D"])
+            .unwrap();
+
+        let node_file = state.to_node_file().unwrap();
+        assert_eq!(node_file.nodes.len(), 1);
+        let node = &node_file.nodes[0];
+        assert_eq!(node.name, "Mesh");
+        assert!(node.components.contains_key("MeshFilter3D"));
+        let renderer = node
+            .components
+            .get("MeshRenderer3D")
+            .and_then(toml::Value::as_table)
+            .expect("renderer component table");
+        // The default_fn-harvested `Enabled = true` flows into the preset node.
+        assert_eq!(renderer.get("Enabled"), Some(&toml::Value::Boolean(true)));
+        // The new node is selected, exactly like bare creation.
+        assert_eq!(state.snapshot().selected_node_id, node_id);
+    }
+
+    #[test]
+    fn create_preset_node_is_a_single_undoable_command() {
+        let mut state = EditorState::default();
+        attach_scene_document(&mut state);
+        state.set_component_manifest(preset_test_manifest());
+
+        state
+            .create_scene_node_with_preset("Camera", &["Camera3D"])
+            .unwrap();
+        assert_eq!(state.snapshot().scene_nodes.len(), 1);
+        assert!(state.snapshot().can_undo);
+
+        // A single undo removes the whole node (create + component attach is ONE
+        // step, not two).
+        state.undo();
+        assert_eq!(state.snapshot().scene_nodes.len(), 0);
+    }
+
+    #[test]
+    fn create_preset_node_uniquifies_the_base_name() {
+        let mut state = EditorState::default();
+        attach_scene_document(&mut state);
+        state.set_component_manifest(preset_test_manifest());
+
+        state
+            .create_scene_node_with_preset("Camera", &["Camera3D"])
+            .unwrap();
+        // Clear the selection so the second node lands as a sibling root, not a
+        // child, keeping the name comparison about uniquification only.
+        state.clear_selection();
+        state
+            .create_scene_node_with_preset("Camera", &["Camera3D"])
+            .unwrap();
+
+        let names: Vec<String> = state
+            .snapshot()
+            .scene_nodes
+            .iter()
+            .map(|node| node.name.clone())
+            .collect();
+        assert!(names.contains(&"Camera".to_string()));
+        assert!(names.contains(&"Camera 2".to_string()));
+    }
+
+    #[test]
+    fn create_preset_node_rejects_unknown_component_without_mutating() {
+        let mut state = EditorState::default();
+        attach_scene_document(&mut state);
+        state.set_component_manifest(preset_test_manifest());
+
+        let result = state.create_scene_node_with_preset("Broken", &["Camera3D", "NotAComponent"]);
+        assert!(matches!(
+            result,
+            Err(EditorStateError::UnknownComponent(name)) if name == "NotAComponent"
+        ));
+        // Nothing created, nothing pushed onto the undo stack.
+        assert_eq!(state.snapshot().scene_nodes.len(), 0);
+        assert!(!state.snapshot().can_undo);
     }
 
     #[test]

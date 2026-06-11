@@ -34,6 +34,7 @@ use acacia_editor_manifest::build_builtin_manifest;
 use acacia_editor_runtime::RuntimePlayBackend;
 mod control;
 mod dock;
+mod node_presets;
 mod thumbnails;
 mod viewport_world;
 use thumbnails::ThumbnailCache;
@@ -2215,6 +2216,7 @@ fn wire_floating_action_forwarders(floating: &FloatingPanelWindow, window: &Main
         value
     );
     forward0!(on_create_node, invoke_create_node);
+    forward1!(on_create_node_preset, invoke_create_node_preset, key);
     forward0!(on_duplicate_node, invoke_duplicate_node);
     forward0!(on_save_node_asset, invoke_save_node_asset);
     forward0!(on_delete_node, invoke_delete_node);
@@ -2953,6 +2955,28 @@ fn wire_actions(
                 return;
             };
             run_command(&host, &window, |service| service.create_scene_node());
+        }
+    });
+
+    // Typed-node creation: resolve the preset key to its base name + component
+    // set, then create the node pre-fitted with those components as one undoable
+    // command. An unknown key is a no-op (the menu only ever sends keys from the
+    // preset table, so this is just defense in depth).
+    bridge.on_create_node_preset({
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        move |key| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let Some(preset) = node_presets::preset_for_key(&key) else {
+                return;
+            };
+            run_command(&host, &window, |service| {
+                let (result, _) =
+                    service.create_scene_node_with_preset(preset.base_name, preset.components);
+                result
+            });
         }
     });
 
