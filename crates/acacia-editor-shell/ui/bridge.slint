@@ -162,8 +162,17 @@ export global EditorBridge {
     in property <bool> has-selection;
     // True while any TextInput (FlatField/ChannelField) holds keyboard focus;
     // gates the undo/redo/delete/escape shortcuts so text editing keeps its keys
-    // instead of having them swallowed by the global FocusScope.
+    // instead of having them swallowed by the global FocusScope. Fields write it
+    // through `set-text-focus` (not directly) so the shell fans the flag out to
+    // every window's bridge: the native macOS menu bar is per-OS-window, so a
+    // floating window's Edit menu must gate identically to a field focused in any
+    // window. The Rust handler sets this property on every surface, including the
+    // emitting one, so it stays the single source of truth across all menu bars.
     in-out property <bool> text-input-focused: false;
+    // Set the shared text-input-focused flag across every window's bridge. Called
+    // on field focus (true) and blur (false) instead of assigning the property
+    // directly, so the flag never goes stale on a non-emitting window's menu bar.
+    callback set-text-focus(bool);
 
     // --- Inspector view-state (snapshot-driven) ---
     // Whether the selected node is a prefab instance, and the prefab name shown

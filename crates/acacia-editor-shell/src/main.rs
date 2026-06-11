@@ -1597,6 +1597,24 @@ fn copy_bridge_view_state(source: &EditorBridge<'_>, target: &EditorBridge<'_>) 
     target.set_play_view_camera_status(source.get_play_view_camera_status());
 }
 
+/// Seed a freshly-created floating window's MenuBar models from the main window's
+/// bridge. The scalar gating/label properties the MenuBar reads (undo-label,
+/// can-undo, is-playing, has-selection, inspector-can-rename, text-input-focused,
+/// …) are already mirrored by [`copy_bridge_view_state`] and the snapshot sinks;
+/// this covers the two models the MenuBar iterates that those paths do not touch.
+///
+/// `window-menu` is shared by handle: the dock's `push_models` mutates the same
+/// persistent `Rc<VecModel>` in place (never swapping the `ModelRc`), so handing
+/// the floating bridge that same `ModelRc` keeps its Window menu live across every
+/// later dock mutation with no re-push. `recent-project-rows` is replaced wholesale
+/// on each launcher mutation, so this only seeds the current handle; the live feed
+/// comes from [`refresh_recent_project_rows`], which re-mirrors to every floating
+/// window on open / open-recent / clear.
+fn bind_menu_models(source: &EditorBridge<'_>, target: &EditorBridge<'_>) {
+    target.set_window_menu(source.get_window_menu());
+    target.set_recent_project_rows(source.get_recent_project_rows());
+}
+
 fn sync_viewport_frame_surfaces(window: &MainWindow, frame: slint::Image) {
     window
         .global::<EditorBridge>()
@@ -1632,6 +1650,24 @@ fn sync_play_state_surfaces(window: &MainWindow, playing: bool, paused: bool) {
             let bridge = floating.global::<EditorBridge>();
             bridge.set_is_playing(playing);
             bridge.set_is_paused(paused);
+        }
+    });
+}
+
+/// Set the shared `text-input-focused` flag on the main window and every floating
+/// panel window. The native macOS menu bar is per-OS-window, so the Edit menu's
+/// `!text-input-focused` gates must agree across every window: a field focused in
+/// any window (or the root scope reclaiming focus) drives every menu bar through
+/// this one fan-out, so the flag never goes stale on a non-emitting window.
+fn set_text_input_focused_surfaces(window: &MainWindow, focused: bool) {
+    window
+        .global::<EditorBridge>()
+        .set_text_input_focused(focused);
+    FLOATING_WINDOWS.with(|cell| {
+        for floating in cell.borrow().iter() {
+            floating
+                .global::<EditorBridge>()
+                .set_text_input_focused(focused);
         }
     });
 }
@@ -2099,6 +2135,7 @@ fn show_floating_panel(
         let source = window.global::<EditorBridge>();
         let target = floating.global::<EditorBridge>();
         copy_bridge_view_state(&source, &target);
+        bind_menu_models(&source, &target);
     }
     let snapshot = host.borrow().service().snapshot();
     sync_all_surfaces_to_floating(window, &floating, &snapshot);
@@ -2358,6 +2395,10 @@ fn wire_floating_action_forwarders(floating: &FloatingPanelWindow, window: &Main
     forward0!(on_move_into_selected, invoke_move_into_selected);
     forward0!(on_undo, invoke_undo);
     forward0!(on_redo, invoke_redo);
+    // Edit > Project Settings…: switch the inspector to the project-settings
+    // target. The only MenuBar callback the panel-content forwarders did not
+    // already cover (no panel emits it), so a floated menu's entry was inert.
+    forward0!(on_select_project_settings, invoke_select_project_settings);
     forward0!(on_save_world, invoke_save_world);
     forward0!(on_file_new_world, invoke_file_new_world);
     forward0!(on_file_open_world, invoke_file_open_world);
@@ -2376,6 +2417,10 @@ fn wire_floating_action_forwarders(floating: &FloatingPanelWindow, window: &Main
     );
     forward0!(on_clear_selection, invoke_clear_selection);
     forward0!(on_restore_root_focus, invoke_restore_root_focus);
+    // A field focused in a floating window must gate every window's menu bar too,
+    // so forward to the main bridge's fan-out (it re-broadcasts to all surfaces,
+    // including this floating one).
+    forward1!(on_set_text_focus, invoke_set_text_focus, focused);
     forward0!(on_enter_play, invoke_enter_play);
     forward0!(on_exit_play, invoke_exit_play);
     forward0!(on_pause_play, invoke_pause_play);
@@ -4234,6 +4279,20 @@ fn wire_actions(
         move || {
             if let Some(window) = weak.upgrade() {
                 window.invoke_give_root_focus();
+            }
+        }
+    });
+
+    // A field gained/lost keyboard focus. The native macOS menu bar is
+    // per-OS-window, so every window's Edit-menu gate (Undo/Redo/Duplicate/
+    // Delete/Rename) must see the same flag: fan it out to the main window and
+    // every floating panel window, not just the emitting one. Floating windows
+    // forward their `set-text-focus` here, so this is the single fan-out point.
+    bridge.on_set_text_focus({
+        let weak = window.as_weak();
+        move |focused| {
+            if let Some(window) = weak.upgrade() {
+                set_text_input_focused_surfaces(&window, focused);
             }
         }
     });
@@ -6789,6 +6848,116 @@ mod tests {
         assert!(
             !rejected.is_success(),
             "unknown project-setting field should be rejected, not applied"
+        );
+    }
+
+    /// Pull the `kebab-case` callback names a Slint MenuBar block fires. Matches
+    /// `EditorBridge.<name>(` (a callback invocation) but skips `EditorBridge.<x> =`
+    /// property writes (e.g. the Rename item's `renaming-node-id = …`), which are
+    /// covered by the snapshot/view-state mirror, not the action forwarders.
+    fn menu_callbacks(menubar_src: &str) -> std::collections::BTreeSet<String> {
+        let mut names = std::collections::BTreeSet::new();
+        let mut rest = menubar_src;
+        while let Some(pos) = rest.find("EditorBridge.") {
+            rest = &rest[pos + "EditorBridge.".len()..];
+            let name: String = rest
+                .chars()
+                .take_while(|c| c.is_ascii_alphanumeric() || *c == '-')
+                .collect();
+            let after = &rest[name.len()..];
+            // A callback invocation is followed by `(`; a property write by ` =`.
+            if after.trim_start().starts_with('(') {
+                names.insert(name);
+            }
+        }
+        names
+    }
+
+    /// Slice the verbatim MenuBar block out of `dock/region.slint` (the floating
+    /// window's copy). The block spans the first `MenuBar {` to the PanelBody
+    /// comment that follows it; parsing the source rather than the live component
+    /// keeps the test backend-free.
+    fn floating_menubar_block(region_src: &str) -> &str {
+        let start = region_src
+            .find("MenuBar {")
+            .expect("FloatingPanelWindow must declare a MenuBar");
+        let tail = &region_src[start..];
+        let end = tail
+            .find("// Absolute geometry, mirroring DockLeaf")
+            .expect("MenuBar block must precede the PanelBody geometry comment");
+        &tail[..end]
+    }
+
+    /// Slice the `wire_floating_action_forwarders` body out of `main.rs`.
+    fn forwarder_block(main_src: &str) -> &str {
+        let start = main_src
+            .find("fn wire_floating_action_forwarders")
+            .expect("forwarder fn must exist");
+        let tail = &main_src[start..];
+        // The fn ends at the next top-level `fn ` after a sufficiently large body;
+        // the array-path helper that follows is the first.
+        let end = tail
+            .find("\nfn array_path_from_field_key")
+            .expect("forwarder fn must be followed by array_path_from_field_key");
+        &tail[..end]
+    }
+
+    /// Every callback the floating window's MenuBar fires must have a matching
+    /// `on_<name>` forwarder in `wire_floating_action_forwarders`, or activating
+    /// that menu item from a floated window is a silent no-op (the floating
+    /// bridge's callback is unconnected). This is the exact bug class behind the
+    /// originally-inert Edit > Project Settings entry; the source-level guard
+    /// fails the build if a future MenuBar item is added without its forwarder.
+    #[test]
+    fn floating_menu_callbacks_are_all_forwarded() {
+        let region_src = include_str!("../ui/dock/region.slint");
+        let main_src = include_str!("main.rs");
+        let menubar = floating_menubar_block(region_src);
+        let forwarders = forwarder_block(main_src);
+
+        let fired = menu_callbacks(menubar);
+        assert!(
+            fired.contains("enter-play")
+                && fired.contains("select-project-settings")
+                && fired.contains("toggle-panel"),
+            "sanity: parsed MenuBar should fire the known Edit/Window callbacks: {fired:?}"
+        );
+
+        let missing: Vec<&String> = fired
+            .iter()
+            .filter(|name| {
+                let on_ident = format!("on_{}", name.replace('-', "_"));
+                !forwarders.contains(&on_ident)
+            })
+            .collect();
+        assert!(
+            missing.is_empty(),
+            "floating MenuBar fires callbacks with no forwarder in \
+             wire_floating_action_forwarders (their menu items are inert on a \
+             floated window): {missing:?}"
+        );
+    }
+
+    /// The Window menu iterates `EditorBridge.window-menu`; a freshly floated
+    /// window must receive that model or its Window menu shows only the static
+    /// "Reset Layout". The dock keeps the menu in one persistent `Rc<VecModel>`
+    /// that `push_models` mutates in place, and `bind_menu_models` hands the
+    /// floating bridge that same `ModelRc`, so the menu stays live. Assert the
+    /// `dock/region.slint` Window menu still drives off `window-menu` (the model
+    /// `bind_menu_models` shares) so the share target cannot silently drift.
+    #[test]
+    fn floating_window_menu_iterates_the_shared_model() {
+        let region_src = include_str!("../ui/dock/region.slint");
+        let menubar = floating_menubar_block(region_src);
+        assert!(
+            menubar.contains("for entry in EditorBridge.window-menu"),
+            "floating Window menu must iterate the shared window-menu model that \
+             bind_menu_models hands to the floating bridge"
+        );
+        assert!(
+            menubar.contains("for entry in EditorBridge.recent-project-rows"),
+            "floating Open Recent menu must iterate the recent-project-rows model \
+             that bind_menu_models / refresh_recent_project_rows seed and re-mirror"
         );
     }
 }

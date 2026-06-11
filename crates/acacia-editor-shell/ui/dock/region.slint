@@ -360,6 +360,354 @@ export component FloatingPanelWindow inherits Window {
     default-font-family: Theme.ui-font;
     background: Theme.window-bg;
 
+    // The macOS menu bar is per-OS-window: when a floated panel window is key, a
+    // MenuBar attached only to MainWindow would vanish, so the same bar is attached
+    // here. Slint forbids factoring a MenuBar (or its Menu/MenuItem subtree) into a
+    // reusable component — `inherits MenuBar` errors "MenuBar can only be within a
+    // Window element", and menu lowering runs before component inlining — so this is
+    // a verbatim duplicate of the canonical block in ui/main.slint's MainWindow.
+    // Everything is EditorBridge-driven (a global), so the two copies are identical.
+    // KEEP THIS BLOCK IN SYNC WITH ui/main.slint.
+    MenuBar {
+        Menu {
+            title: "File";
+            MenuItem {
+                title: "New World";
+                shortcut: @keys(Control + N);
+                activated => {
+                    EditorBridge.file-new-world();
+                }
+            }
+            MenuItem {
+                title: "Open World…";
+                shortcut: @keys(Control + O);
+                activated => {
+                    EditorBridge.file-open-world();
+                }
+            }
+            MenuSeparator { }
+            MenuItem {
+                title: "Save World";
+                shortcut: @keys(Control + S);
+                enabled: EditorBridge.can-save && !EditorBridge.is-playing;
+                activated => {
+                    EditorBridge.save-world();
+                }
+            }
+            MenuItem {
+                title: "Save World As…";
+                shortcut: @keys(Control + Shift + S);
+                enabled: EditorBridge.can-save && !EditorBridge.is-playing;
+                activated => {
+                    EditorBridge.file-save-world-as();
+                }
+            }
+            MenuItem {
+                title: "Close World";
+                enabled: EditorBridge.can-save && !EditorBridge.is-playing;
+                activated => {
+                    EditorBridge.file-close-world();
+                }
+            }
+            MenuSeparator { }
+            MenuItem {
+                title: "Build Scripts";
+                shortcut: @keys(Control + B);
+                enabled: !EditorBridge.is-building && !EditorBridge.is-playing;
+                activated => {
+                    EditorBridge.build-scripts();
+                }
+            }
+            MenuSeparator { }
+            MenuItem {
+                title: "New Project…";
+                activated => {
+                    EditorBridge.file-new-project();
+                }
+            }
+            MenuItem {
+                title: "Open Project…";
+                shortcut: @keys(Control + Shift + O);
+                activated => {
+                    EditorBridge.file-open-project();
+                }
+            }
+            Menu {
+                title: "Open Recent";
+                for entry in EditorBridge.recent-project-rows: MenuItem {
+                    title: entry.name;
+                    activated => {
+                        EditorBridge.file-open-recent-project(entry.path);
+                    }
+                }
+                MenuSeparator { }
+                MenuItem {
+                    title: "Clear Recent Projects";
+                    enabled: EditorBridge.recent-project-rows.length > 0;
+                    activated => {
+                        EditorBridge.file-clear-recent-projects();
+                    }
+                }
+            }
+        }
+        Menu {
+            title: "Edit";
+            MenuItem {
+                title: EditorBridge.undo-label == "" ? "Undo" : "Undo " + EditorBridge.undo-label;
+                shortcut: @keys(Control + Z);
+                enabled: EditorBridge.can-undo && !EditorBridge.is-playing && !EditorBridge.text-input-focused;
+                activated => {
+                    EditorBridge.undo();
+                }
+            }
+            MenuItem {
+                title: EditorBridge.redo-label == "" ? "Redo" : "Redo " + EditorBridge.redo-label;
+                shortcut: @keys(Control + Shift + Z);
+                enabled: EditorBridge.can-redo && !EditorBridge.is-playing && !EditorBridge.text-input-focused;
+                activated => {
+                    EditorBridge.redo();
+                }
+            }
+            MenuSeparator { }
+            MenuItem {
+                title: "Duplicate";
+                shortcut: @keys(Control + D);
+                enabled: EditorBridge.has-selection && !EditorBridge.is-playing && !EditorBridge.text-input-focused;
+                activated => {
+                    EditorBridge.duplicate-node();
+                }
+            }
+            MenuItem {
+                title: "Delete";
+                enabled: EditorBridge.has-selection && !EditorBridge.is-playing && !EditorBridge.text-input-focused;
+                activated => {
+                    EditorBridge.delete-node();
+                }
+            }
+            MenuItem {
+                title: "Rename";
+                shortcut: @keys(F2);
+                enabled: EditorBridge.inspector-can-rename && EditorBridge.inspector-selection-count == 1
+                    && !EditorBridge.is-playing && !EditorBridge.text-input-focused;
+                activated => {
+                    EditorBridge.renaming-node-id = EditorBridge.selected-node-id;
+                }
+            }
+            MenuSeparator { }
+            MenuItem {
+                title: EditorBridge.is-playing ? "Stop" : "Play";
+                shortcut: @keys(Control + P);
+                enabled: EditorBridge.is-playing || !EditorBridge.is-building;
+                activated => {
+                    if (EditorBridge.is-playing) {
+                        EditorBridge.exit-play();
+                    } else {
+                        EditorBridge.enter-play();
+                    }
+                }
+            }
+            MenuItem {
+                title: "Pause";
+                shortcut: @keys(Control + Shift + P);
+                checkable: true;
+                checked: EditorBridge.is-paused;
+                enabled: EditorBridge.is-playing;
+                activated => {
+                    EditorBridge.pause-play();
+                }
+            }
+            MenuItem {
+                title: "Step";
+                enabled: EditorBridge.is-playing && EditorBridge.is-paused;
+                activated => {
+                    EditorBridge.step-frame();
+                }
+            }
+            MenuSeparator { }
+            MenuItem {
+                title: "Project Settings…";
+                shortcut: @keys(Control + ",");
+                activated => {
+                    EditorBridge.select-project-settings();
+                }
+            }
+        }
+        Menu {
+            title: "Node";
+            Menu {
+                title: "Create";
+                MenuItem {
+                    title: "Camera";
+                    activated => {
+                        EditorBridge.create-node-preset("camera");
+                    }
+                }
+                MenuItem {
+                    title: "Camera 2D";
+                    activated => {
+                        EditorBridge.create-node-preset("camera-2d");
+                    }
+                }
+                MenuItem {
+                    title: "Mesh Object";
+                    activated => {
+                        EditorBridge.create-node-preset("mesh-object");
+                    }
+                }
+                MenuItem {
+                    title: "Sprite";
+                    activated => {
+                        EditorBridge.create-node-preset("sprite");
+                    }
+                }
+                MenuSeparator { }
+                MenuItem {
+                    title: "Directional Light";
+                    activated => {
+                        EditorBridge.create-node-preset("directional-light");
+                    }
+                }
+                MenuItem {
+                    title: "Point Light";
+                    activated => {
+                        EditorBridge.create-node-preset("point-light");
+                    }
+                }
+                MenuItem {
+                    title: "Spot Light";
+                    activated => {
+                        EditorBridge.create-node-preset("spot-light");
+                    }
+                }
+                MenuSeparator { }
+                MenuItem {
+                    title: "Particle Emitter";
+                    activated => {
+                        EditorBridge.create-node-preset("particles");
+                    }
+                }
+                MenuItem {
+                    title: "Audio Source";
+                    activated => {
+                        EditorBridge.create-node-preset("audio-source");
+                    }
+                }
+            }
+            MenuItem {
+                title: "Create Child Node";
+                activated => {
+                    EditorBridge.create-node();
+                }
+            }
+            MenuSeparator { }
+            MenuItem {
+                title: "Frame Selected";
+                activated => {
+                    EditorBridge.viewport-frame-selected();
+                }
+            }
+        }
+        Menu {
+            title: "Assets";
+            Menu {
+                title: "Create";
+                MenuItem {
+                    title: "New Folder";
+                    activated => {
+                        EditorBridge.create-folder();
+                    }
+                }
+                MenuItem {
+                    title: "New Material";
+                    activated => {
+                        EditorBridge.create-material();
+                    }
+                }
+                MenuItem {
+                    title: "New Animation Clip";
+                    activated => {
+                        EditorBridge.create-animation-clip();
+                    }
+                }
+                MenuItem {
+                    title: "New UI Document";
+                    activated => {
+                        EditorBridge.create-ui-document();
+                    }
+                }
+                MenuItem {
+                    title: "New Script";
+                    activated => {
+                        EditorBridge.create-script();
+                    }
+                }
+                MenuSeparator { }
+                MenuItem {
+                    title: "New Cube";
+                    activated => {
+                        EditorBridge.create-primitive-mesh("cube");
+                    }
+                }
+                MenuItem {
+                    title: "New Sphere";
+                    activated => {
+                        EditorBridge.create-primitive-mesh("sphere");
+                    }
+                }
+                MenuItem {
+                    title: "New Plane";
+                    activated => {
+                        EditorBridge.create-primitive-mesh("plane");
+                    }
+                }
+                MenuItem {
+                    title: "New Capsule";
+                    activated => {
+                        EditorBridge.create-primitive-mesh("capsule");
+                    }
+                }
+            }
+            MenuItem {
+                title: "Import Asset…";
+                activated => {
+                    EditorBridge.import-asset();
+                }
+            }
+            MenuSeparator { }
+            MenuItem {
+                title: "Refresh Database";
+                activated => {
+                    EditorBridge.refresh-assets();
+                }
+            }
+            MenuItem {
+                title: "Reimport Stale Assets";
+                activated => {
+                    EditorBridge.reimport-stale-assets();
+                }
+            }
+        }
+        Menu {
+            title: "Window";
+            for entry in EditorBridge.window-menu: MenuItem {
+                title: entry.title;
+                checkable: true;
+                checked: entry.open;
+                enabled: entry.closable;
+                activated => {
+                    EditorBridge.toggle-panel(entry.id);
+                }
+            }
+            MenuSeparator { }
+            MenuItem {
+                title: "Reset Layout";
+                activated => {
+                    EditorBridge.reset-layout();
+                }
+            }
+        }
+    }
+
     // Absolute geometry, mirroring DockLeaf: PanelBody sizes its panel children
     // off its own rect, so it must get a concrete size. Inside a VerticalLayout a
     // parent-relative height binding resolves against the layout before the layout

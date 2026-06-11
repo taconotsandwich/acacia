@@ -2,8 +2,7 @@ import { Theme, HierarchyRow, AssetRow, ConsoleRow, TaskRow, InspectorRow, Compo
 import { Icons } from "icons.slint";
 import { EditorBridge, LeafSlot, SplitterSlot, TabSlot, WindowMenuEntry, RecentProjectRow } from "bridge.slint";
 import { DockLeaf, SplitHandle, FloatingPanelWindow } from "dock/region.slint";
-import { AlignedIcon, MonoCheck, TooltipBubble, FlatField, FlatButton } from "widgets.slint";
-import { ListView } from "std-widgets.slint";
+import { AlignedIcon, TooltipBubble, FlatField, FlatButton } from "widgets.slint";
 
 // Re-export the row + dock structs so `slint::include_modules!()` generates the
 // Rust types the sink + bind layers construct by name.
@@ -88,338 +87,6 @@ component ToolbarSeparator inherits Rectangle {
         height: Theme.icon-button-size - 10px;
         y: (parent.height - self.height) / 2;
         background: Theme.border;
-    }
-}
-
-component WindowMenuRow inherits Rectangle {
-    in property <WindowMenuEntry> entry;
-    callback selected(string);
-
-    property <bool> row-enabled: root.entry.closable || !root.entry.open;
-    height: 26px;
-    background: row-touch.has-hover && root.row-enabled ? Theme.tool-hover-bg : transparent;
-
-    MonoCheck {
-        x: 8px;
-        y: 1px;
-        width: parent.width - 16px;
-        checked: root.entry.open;
-        enabled: root.row-enabled;
-        text: root.entry.title;
-        tooltip: root.entry.open ? "Hide " + root.entry.title : "Show " + root.entry.title;
-        toggled(_) => {
-            root.selected(root.entry.id);
-        }
-    }
-
-    row-touch := TouchArea {
-        mouse-cursor: root.row-enabled ? MouseCursor.pointer : MouseCursor.default;
-        clicked => {
-            if (root.row-enabled) {
-                root.selected(root.entry.id);
-            }
-        }
-    }
-}
-
-component PopupActionRow inherits Rectangle {
-    in property <string> text;
-    in property <string> tooltip;
-    // Gated rows (the File menu's Save / Save As / Close) dim their label and
-    // swallow the click; defaults true so the pinned Window-menu actions keep
-    // their always-on behaviour.
-    in property <bool> enabled: true;
-    callback selected;
-
-    height: 26px;
-    background: touch.has-hover && root.enabled ? Theme.tool-hover-bg : transparent;
-
-    HorizontalLayout {
-        padding-left: 12px;
-        padding-right: 12px;
-        Text {
-            text: root.text;
-            color: root.enabled ? Theme.text : Theme.dim-text.darker(0.2);
-            font-size: Theme.font-label;
-            font-family: Theme.ui-font;
-            vertical-alignment: center;
-            overflow: elide;
-        }
-    }
-
-    touch := TouchArea {
-        mouse-cursor: root.enabled ? MouseCursor.pointer : MouseCursor.default;
-        clicked => {
-            if (root.enabled) {
-                root.selected();
-            }
-        }
-    }
-}
-
-// One Recent Projects entry: the project name with its absolute path appended
-// dimmed and elided, kept to a single 26px row to match PopupActionRow. Clicking
-// re-opens the project in a new editor window.
-component RecentProjectMenuRow inherits Rectangle {
-    in property <RecentProjectRow> entry;
-    callback selected(string);
-
-    height: 26px;
-    background: touch.has-hover ? Theme.tool-hover-bg : transparent;
-
-    HorizontalLayout {
-        padding-left: 12px;
-        padding-right: 12px;
-        spacing: 8px;
-        Text {
-            text: root.entry.name;
-            color: Theme.text;
-            font-size: Theme.font-label;
-            font-family: Theme.ui-font;
-            vertical-alignment: center;
-            overflow: elide;
-        }
-
-        Text {
-            text: root.entry.path;
-            color: Theme.dim-text;
-            font-size: Theme.font-label;
-            font-family: Theme.ui-font;
-            horizontal-alignment: right;
-            vertical-alignment: center;
-            overflow: elide;
-            horizontal-stretch: 1;
-        }
-    }
-
-    touch := TouchArea {
-        mouse-cursor: MouseCursor.pointer;
-        clicked => {
-            root.selected(root.entry.path);
-        }
-    }
-}
-
-component FileMenuButton inherits Rectangle {
-    width: 72px;
-    height: Theme.icon-button-size;
-
-    ToolButton {
-        width: 100%;
-        label: "File";
-        tooltip: "Open File menu";
-        clicked => {
-            menu.show();
-        }
-    }
-
-    menu := PopupWindow {
-        close-policy: close-on-click-outside;
-        property <length> row-height: 26px;
-        // The recents list scrolls past a ceiling so a long history never clips
-        // the actions below it; empty recents collapse the list to zero height.
-        property <length> recents-height: Math.min(8 * self.row-height, EditorBridge.recent-project-rows.length * self.row-height);
-        // World actions: New / Open World (2), rule, Save / Save As / Close (3).
-        // Build section: rule, Build Scripts (1). Project section: rule, New
-        // Project (1), Open Project (1), the scrolling recents list, rule, Clear
-        // Recent Projects (1). 9 fixed rows + 4 separators + the 6px/6px list
-        // padding + the (capped) recents list.
-        width: 280px;
-        height: 9 * self.row-height + self.recents-height + 4 * 1px + 12px;
-        Rectangle {
-            width: 100%;
-            height: 100%;
-            background: Theme.panel-bg;
-            border-color: Theme.border;
-            border-width: 1px;
-            clip: true;
-
-            VerticalLayout {
-                padding-top: 6px;
-                padding-bottom: 6px;
-                PopupActionRow {
-                    width: 100%;
-                    text: "New World";
-                    selected => {
-                        EditorBridge.file-new-world();
-                        menu.close();
-                    }
-                }
-                PopupActionRow {
-                    width: 100%;
-                    text: "Open World…";
-                    selected => {
-                        EditorBridge.file-open-world();
-                        menu.close();
-                    }
-                }
-                Rectangle {
-                    height: 1px;
-                    background: Theme.border;
-                }
-                PopupActionRow {
-                    width: 100%;
-                    text: "Save World";
-                    enabled: EditorBridge.can-save && !EditorBridge.is-playing;
-                    selected => {
-                        EditorBridge.save-world();
-                        menu.close();
-                    }
-                }
-                PopupActionRow {
-                    width: 100%;
-                    text: "Save World As…";
-                    enabled: EditorBridge.can-save && !EditorBridge.is-playing;
-                    selected => {
-                        EditorBridge.file-save-world-as();
-                        menu.close();
-                    }
-                }
-                PopupActionRow {
-                    width: 100%;
-                    text: "Close World";
-                    enabled: EditorBridge.can-save && !EditorBridge.is-playing;
-                    selected => {
-                        EditorBridge.file-close-world();
-                        menu.close();
-                    }
-                }
-                Rectangle {
-                    height: 1px;
-                    background: Theme.border;
-                }
-                PopupActionRow {
-                    width: 100%;
-                    text: "Build Scripts";
-                    tooltip: "Compile the project's C# scripts in the background (Cmd+B)";
-                    enabled: !EditorBridge.is-building && !EditorBridge.is-playing;
-                    selected => {
-                        EditorBridge.build-scripts();
-                        menu.close();
-                    }
-                }
-                Rectangle {
-                    height: 1px;
-                    background: Theme.border;
-                }
-                PopupActionRow {
-                    width: 100%;
-                    text: "New Project…";
-                    tooltip: "Scaffold a new Acacia project and open it in a new editor window";
-                    selected => {
-                        EditorBridge.file-new-project();
-                        menu.close();
-                    }
-                }
-                PopupActionRow {
-                    width: 100%;
-                    text: "Open Project…";
-                    tooltip: "Open another Acacia project in a new editor window";
-                    selected => {
-                        EditorBridge.file-open-project();
-                        menu.close();
-                    }
-                }
-                ListView {
-                    height: menu.recents-height;
-                    for entry in EditorBridge.recent-project-rows: RecentProjectMenuRow {
-                        width: parent.width;
-                        entry: entry;
-                        selected(path) => {
-                            EditorBridge.file-open-recent-project(path);
-                            menu.close();
-                        }
-                    }
-                }
-                Rectangle {
-                    height: 1px;
-                    background: Theme.border;
-                }
-                PopupActionRow {
-                    width: 100%;
-                    text: "Clear Recent Projects";
-                    enabled: EditorBridge.recent-project-rows.length > 0;
-                    selected => {
-                        EditorBridge.file-clear-recent-projects();
-                        menu.close();
-                    }
-                }
-            }
-        }
-    }
-}
-
-component WindowMenuButton inherits Rectangle {
-    width: 88px;
-    height: Theme.icon-button-size;
-
-    ToolButton {
-        width: 100%;
-        label: "Window";
-        tooltip: "Open Window menu";
-        icon: Icons.open-external;
-        clicked => {
-            menu.show();
-        }
-    }
-
-    menu := PopupWindow {
-        close-policy: close-on-click-outside;
-        // Row geometry mirrored from WindowMenuRow / PopupActionRow (26px each).
-        property <length> row-height: 26px;
-        // Scroll the registered-panel entries past a ceiling so adding panels
-        // never silently clips them; the pinned Project Settings / Reset Layout
-        // actions stay below the separator.
-        property <length> entries-height: Math.min(8 * self.row-height, EditorBridge.window-menu.length * self.row-height);
-
-        width: 220px;
-        height: self.entries-height + 2 * self.row-height + 13px;
-        Rectangle {
-            width: 100%;
-            height: 100%;
-            background: Theme.panel-bg;
-            border-color: Theme.border;
-            border-width: 1px;
-            clip: true;
-
-            VerticalLayout {
-                padding-top: 6px;
-                padding-bottom: 6px;
-                ListView {
-                    height: menu.entries-height;
-                    for entry in EditorBridge.window-menu: WindowMenuRow {
-                        width: parent.width;
-                        entry: entry;
-                        selected(panel-id) => {
-                            EditorBridge.toggle-panel(panel-id);
-                            menu.close();
-                        }
-                    }
-                }
-                Rectangle {
-                    height: 1px;
-                    background: Theme.border;
-                }
-                PopupActionRow {
-                    width: 100%;
-                    text: "Project Settings";
-                    tooltip: "Inspect and edit the project's settings";
-                    selected => {
-                        EditorBridge.select-project-settings();
-                        menu.close();
-                    }
-                }
-                PopupActionRow {
-                    width: 100%;
-                    text: "Reset Layout";
-                    tooltip: "Restore the default panel layout";
-                    selected => {
-                        EditorBridge.reset-layout();
-                        menu.close();
-                    }
-                }
-            }
-        }
     }
 }
 
@@ -639,87 +306,388 @@ export component MainWindow inherits Window {
         root-scope.focus();
     }
 
-    // Global editor shortcuts (Cmd+S/Z/Shift+Z/Y/D, Delete/Backspace, Escape).
+    // Native macOS menu bar. Slint forbids factoring a MenuBar (or its Menu/MenuItem
+    // subtree) into a reusable component: `inherits MenuBar` errors "MenuBar can only
+    // be within a Window element", and the menu-lowering compiler pass runs BEFORE
+    // component inlining, so a `Menu`/`MenuItem` sub-component never resolves inside a
+    // MenuBar. The block is therefore duplicated verbatim in FloatingPanelWindow
+    // (dock/region.slint) so the bar stays present when a floated panel is the key OS
+    // window. Everything here is EditorBridge-driven (a global), so the two copies are
+    // identical and need no per-window state. CRITICAL: native key equivalents bypass
+    // Slint keyboard focus entirely and fire even while a TextInput is focused, so any
+    // item whose shortcut collides with text editing (Undo/Redo/Duplicate) gates
+    // `enabled` on `!EditorBridge.text-input-focused` to let the key fall through to
+    // the focused field. KEEP THIS BLOCK IN SYNC WITH dock/region.slint.
+    MenuBar {
+        Menu {
+            title: "File";
+            MenuItem {
+                title: "New World";
+                shortcut: @keys(Control + N);
+                activated => {
+                    EditorBridge.file-new-world();
+                }
+            }
+            MenuItem {
+                title: "Open World…";
+                shortcut: @keys(Control + O);
+                activated => {
+                    EditorBridge.file-open-world();
+                }
+            }
+            MenuSeparator { }
+            MenuItem {
+                title: "Save World";
+                shortcut: @keys(Control + S);
+                enabled: EditorBridge.can-save && !EditorBridge.is-playing;
+                activated => {
+                    EditorBridge.save-world();
+                }
+            }
+            MenuItem {
+                title: "Save World As…";
+                shortcut: @keys(Control + Shift + S);
+                enabled: EditorBridge.can-save && !EditorBridge.is-playing;
+                activated => {
+                    EditorBridge.file-save-world-as();
+                }
+            }
+            MenuItem {
+                title: "Close World";
+                enabled: EditorBridge.can-save && !EditorBridge.is-playing;
+                activated => {
+                    EditorBridge.file-close-world();
+                }
+            }
+            MenuSeparator { }
+            MenuItem {
+                title: "Build Scripts";
+                shortcut: @keys(Control + B);
+                enabled: !EditorBridge.is-building && !EditorBridge.is-playing;
+                activated => {
+                    EditorBridge.build-scripts();
+                }
+            }
+            MenuSeparator { }
+            MenuItem {
+                title: "New Project…";
+                activated => {
+                    EditorBridge.file-new-project();
+                }
+            }
+            MenuItem {
+                title: "Open Project…";
+                shortcut: @keys(Control + Shift + O);
+                activated => {
+                    EditorBridge.file-open-project();
+                }
+            }
+            Menu {
+                title: "Open Recent";
+                for entry in EditorBridge.recent-project-rows: MenuItem {
+                    title: entry.name;
+                    activated => {
+                        EditorBridge.file-open-recent-project(entry.path);
+                    }
+                }
+                MenuSeparator { }
+                MenuItem {
+                    title: "Clear Recent Projects";
+                    enabled: EditorBridge.recent-project-rows.length > 0;
+                    activated => {
+                        EditorBridge.file-clear-recent-projects();
+                    }
+                }
+            }
+        }
+        Menu {
+            title: "Edit";
+            MenuItem {
+                title: EditorBridge.undo-label == "" ? "Undo" : "Undo " + EditorBridge.undo-label;
+                shortcut: @keys(Control + Z);
+                enabled: EditorBridge.can-undo && !EditorBridge.is-playing && !EditorBridge.text-input-focused;
+                activated => {
+                    EditorBridge.undo();
+                }
+            }
+            MenuItem {
+                title: EditorBridge.redo-label == "" ? "Redo" : "Redo " + EditorBridge.redo-label;
+                shortcut: @keys(Control + Shift + Z);
+                enabled: EditorBridge.can-redo && !EditorBridge.is-playing && !EditorBridge.text-input-focused;
+                activated => {
+                    EditorBridge.redo();
+                }
+            }
+            MenuSeparator { }
+            MenuItem {
+                title: "Duplicate";
+                shortcut: @keys(Control + D);
+                enabled: EditorBridge.has-selection && !EditorBridge.is-playing && !EditorBridge.text-input-focused;
+                activated => {
+                    EditorBridge.duplicate-node();
+                }
+            }
+            MenuItem {
+                title: "Delete";
+                enabled: EditorBridge.has-selection && !EditorBridge.is-playing && !EditorBridge.text-input-focused;
+                activated => {
+                    EditorBridge.delete-node();
+                }
+            }
+            MenuItem {
+                title: "Rename";
+                shortcut: @keys(F2);
+                enabled: EditorBridge.inspector-can-rename && EditorBridge.inspector-selection-count == 1
+                    && !EditorBridge.is-playing && !EditorBridge.text-input-focused;
+                activated => {
+                    EditorBridge.renaming-node-id = EditorBridge.selected-node-id;
+                }
+            }
+            MenuSeparator { }
+            MenuItem {
+                title: EditorBridge.is-playing ? "Stop" : "Play";
+                shortcut: @keys(Control + P);
+                enabled: EditorBridge.is-playing || !EditorBridge.is-building;
+                activated => {
+                    if (EditorBridge.is-playing) {
+                        EditorBridge.exit-play();
+                    } else {
+                        EditorBridge.enter-play();
+                    }
+                }
+            }
+            MenuItem {
+                title: "Pause";
+                shortcut: @keys(Control + Shift + P);
+                checkable: true;
+                checked: EditorBridge.is-paused;
+                enabled: EditorBridge.is-playing;
+                activated => {
+                    EditorBridge.pause-play();
+                }
+            }
+            MenuItem {
+                title: "Step";
+                enabled: EditorBridge.is-playing && EditorBridge.is-paused;
+                activated => {
+                    EditorBridge.step-frame();
+                }
+            }
+            MenuSeparator { }
+            MenuItem {
+                title: "Project Settings…";
+                shortcut: @keys(Control + ",");
+                activated => {
+                    EditorBridge.select-project-settings();
+                }
+            }
+        }
+        Menu {
+            title: "Node";
+            Menu {
+                title: "Create";
+                MenuItem {
+                    title: "Camera";
+                    activated => {
+                        EditorBridge.create-node-preset("camera");
+                    }
+                }
+                MenuItem {
+                    title: "Camera 2D";
+                    activated => {
+                        EditorBridge.create-node-preset("camera-2d");
+                    }
+                }
+                MenuItem {
+                    title: "Mesh Object";
+                    activated => {
+                        EditorBridge.create-node-preset("mesh-object");
+                    }
+                }
+                MenuItem {
+                    title: "Sprite";
+                    activated => {
+                        EditorBridge.create-node-preset("sprite");
+                    }
+                }
+                MenuSeparator { }
+                MenuItem {
+                    title: "Directional Light";
+                    activated => {
+                        EditorBridge.create-node-preset("directional-light");
+                    }
+                }
+                MenuItem {
+                    title: "Point Light";
+                    activated => {
+                        EditorBridge.create-node-preset("point-light");
+                    }
+                }
+                MenuItem {
+                    title: "Spot Light";
+                    activated => {
+                        EditorBridge.create-node-preset("spot-light");
+                    }
+                }
+                MenuSeparator { }
+                MenuItem {
+                    title: "Particle Emitter";
+                    activated => {
+                        EditorBridge.create-node-preset("particles");
+                    }
+                }
+                MenuItem {
+                    title: "Audio Source";
+                    activated => {
+                        EditorBridge.create-node-preset("audio-source");
+                    }
+                }
+            }
+            MenuItem {
+                title: "Create Child Node";
+                activated => {
+                    EditorBridge.create-node();
+                }
+            }
+            MenuSeparator { }
+            MenuItem {
+                title: "Frame Selected";
+                activated => {
+                    EditorBridge.viewport-frame-selected();
+                }
+            }
+        }
+        Menu {
+            title: "Assets";
+            Menu {
+                title: "Create";
+                MenuItem {
+                    title: "New Folder";
+                    activated => {
+                        EditorBridge.create-folder();
+                    }
+                }
+                MenuItem {
+                    title: "New Material";
+                    activated => {
+                        EditorBridge.create-material();
+                    }
+                }
+                MenuItem {
+                    title: "New Animation Clip";
+                    activated => {
+                        EditorBridge.create-animation-clip();
+                    }
+                }
+                MenuItem {
+                    title: "New UI Document";
+                    activated => {
+                        EditorBridge.create-ui-document();
+                    }
+                }
+                MenuItem {
+                    title: "New Script";
+                    activated => {
+                        EditorBridge.create-script();
+                    }
+                }
+                MenuSeparator { }
+                MenuItem {
+                    title: "New Cube";
+                    activated => {
+                        EditorBridge.create-primitive-mesh("cube");
+                    }
+                }
+                MenuItem {
+                    title: "New Sphere";
+                    activated => {
+                        EditorBridge.create-primitive-mesh("sphere");
+                    }
+                }
+                MenuItem {
+                    title: "New Plane";
+                    activated => {
+                        EditorBridge.create-primitive-mesh("plane");
+                    }
+                }
+                MenuItem {
+                    title: "New Capsule";
+                    activated => {
+                        EditorBridge.create-primitive-mesh("capsule");
+                    }
+                }
+            }
+            MenuItem {
+                title: "Import Asset…";
+                activated => {
+                    EditorBridge.import-asset();
+                }
+            }
+            MenuSeparator { }
+            MenuItem {
+                title: "Refresh Database";
+                activated => {
+                    EditorBridge.refresh-assets();
+                }
+            }
+            MenuItem {
+                title: "Reimport Stale Assets";
+                activated => {
+                    EditorBridge.reimport-stale-assets();
+                }
+            }
+        }
+        Menu {
+            title: "Window";
+            for entry in EditorBridge.window-menu: MenuItem {
+                title: entry.title;
+                checkable: true;
+                checked: entry.open;
+                enabled: entry.closable;
+                activated => {
+                    EditorBridge.toggle-panel(entry.id);
+                }
+            }
+            MenuSeparator { }
+            MenuItem {
+                title: "Reset Layout";
+                activated => {
+                    EditorBridge.reset-layout();
+                }
+            }
+        }
+    }
+
+    // Global editor shortcuts with no native menu equivalent (F2, Delete/Backspace,
+    // Escape). The Cmd-letter editor shortcuts moved to the native MenuBar above.
     // Slint dispatches keys root-to-focused-item along the focused chain, calling
     // capture-key-pressed on each ancestor FocusScope (and on the scope itself
     // when it holds focus), so wrapping the whole window here intercepts shortcuts
     // before any focused child sees them. Unmatched keys fall through to `reject`
     // so the viewport's WASD/QE/F camera keys and Play View input still work; the
     // gates mirror the toolbar `usable` semantics, and the text-input-focused gate
-    // keeps undo/redo/delete/escape out of the way while a field is being edited.
-    // On macOS Cmd arrives as event.modifiers.control; shifted letters arrive as
-    // uppercase text, so each branch matches both cases.
+    // keeps delete/escape out of the way while a field is being edited.
     root-scope := FocusScope {
         init => {
             self.focus();
         }
         changed has-focus => {
             // Whenever the root scope owns focus, no text field can, so clear the
-            // gate. (Fields set it true on gain and restore-root-focus on blur.)
+            // gate across every window's menu bar. (Fields set it true on gain and
+            // restore-root-focus on blur.)
             if (self.has-focus) {
-                EditorBridge.text-input-focused = false;
+                EditorBridge.set-text-focus(false);
             }
         }
         capture-key-pressed(event) => {
-            // Cmd+S: save the current world.
-            if (event.modifiers.control && !event.modifiers.shift && !event.modifiers.alt
-                && (event.text == "s" || event.text == "S")) {
-                if (EditorBridge.can-save && !EditorBridge.is-playing) {
-                    EditorBridge.save-world();
-                }
-                return accept;
-            }
-            // Cmd+Shift+Z: redo. While a text field is focused, reject so the
-            // TextInput runs its own native text redo instead.
-            if (event.modifiers.control && event.modifiers.shift && !event.modifiers.alt
-                && (event.text == "z" || event.text == "Z")) {
-                if (EditorBridge.text-input-focused) {
-                    return reject;
-                }
-                if (EditorBridge.can-redo && !EditorBridge.is-playing) {
-                    EditorBridge.redo();
-                }
-                return accept;
-            }
-            // Cmd+Z: undo. While a text field is focused, reject so the
-            // TextInput runs its own native text undo instead.
-            if (event.modifiers.control && !event.modifiers.shift && !event.modifiers.alt
-                && (event.text == "z" || event.text == "Z")) {
-                if (EditorBridge.text-input-focused) {
-                    return reject;
-                }
-                if (EditorBridge.can-undo && !EditorBridge.is-playing) {
-                    EditorBridge.undo();
-                }
-                return accept;
-            }
-            // Cmd+Y: redo (Windows-style alias).
-            if (event.modifiers.control && !event.modifiers.shift && !event.modifiers.alt
-                && (event.text == "y" || event.text == "Y")) {
-                if (EditorBridge.text-input-focused) {
-                    return reject;
-                }
-                if (EditorBridge.can-redo && !EditorBridge.is-playing) {
-                    EditorBridge.redo();
-                }
-                return accept;
-            }
-            // Cmd+D: duplicate the selection.
-            if (event.modifiers.control && !event.modifiers.shift && !event.modifiers.alt
-                && (event.text == "d" || event.text == "D")) {
-                if (!EditorBridge.is-playing && !EditorBridge.text-input-focused && EditorBridge.has-selection) {
-                    EditorBridge.duplicate-node();
-                }
-                return accept;
-            }
-            // Cmd+B: build the project's C# scripts in the background.
-            if (event.modifiers.control && !event.modifiers.shift && !event.modifiers.alt
-                && (event.text == "b" || event.text == "B")) {
-                if (!EditorBridge.is-building && !EditorBridge.is-playing) {
-                    EditorBridge.build-scripts();
-                }
-                return accept;
-            }
+            // Cmd+S/Cmd+Z/Cmd+Shift+Z/Cmd+Y/Cmd+D/Cmd+B are now native menu-bar key
+            // equivalents (File > Save World, Edit > Undo/Redo/Duplicate, File > Build
+            // Scripts). Native key equivalents fire before Slint focus dispatch, so a
+            // FocusScope handler here would double-fire them; the menu items carry the
+            // gating (and the `!text-input-focused` enable that lets the key fall
+            // through to a focused TextInput's own undo/redo). Cmd+Y's redo alias is
+            // dropped with the move (the menu binds Cmd+Shift+Z only). The remaining
+            // shortcuts below have no native equivalent and stay here.
             // F2: begin an inline rename of the selected hierarchy node. Gated to
             // exactly the inspector's rename condition (a single renameable node
             // is the active selection), and never while a text field is focused or
@@ -904,9 +872,6 @@ export component MainWindow inherits Window {
                             EditorBridge.redo();
                         }
                     }
-                    ToolbarSeparator { }
-                    FileMenuButton { }
-                    WindowMenuButton { }
                 }
             }
         }
