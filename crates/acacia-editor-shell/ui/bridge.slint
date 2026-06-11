@@ -204,6 +204,10 @@ export global EditorBridge {
     // True while play mode owns the viewport; toggles the Play/Stop button and
     // gates editing affordances.
     in property <bool> is-playing;
+    // True while play mode is paused: the runtime session is live but the render
+    // timer holds the simulation (it stops stepping the ECS). Drives the Pause
+    // button's active state and gates the Step button. Always false in edit mode.
+    in property <bool> is-paused: false;
     // True while a background Build Scripts job is queued or running; gates the
     // Build Scripts entry points and the Play button so a second build can't start
     // and play mode can't begin mid-build.
@@ -327,6 +331,13 @@ export global EditorBridge {
     callback file-clear-recent-projects();
     callback enter-play();
     callback exit-play();
+    // Toggle pause while play mode owns the viewport. A no-op outside play mode.
+    // Pausing stops the render timer from stepping the runtime; resuming lets it
+    // step again. The last rendered frame stays on screen while paused.
+    callback pause-play();
+    // Advance the paused runtime by exactly one fixed simulation frame, then
+    // present it. A no-op unless play mode is both active and paused.
+    callback step-frame();
     // Build the project's C# scripts on a background thread, surfacing progress in
     // the Tasks panel. The handler guards against a second concurrent build.
     callback build-scripts();

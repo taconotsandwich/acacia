@@ -95,6 +95,7 @@ struct LiveHandles {
     renderer: Rc<RefCell<ViewportRenderer>>,
     play_renderer: Rc<RefCell<ViewportRenderer>>,
     playing: Rc<RefCell<bool>>,
+    paused: Rc<RefCell<bool>>,
     play_backend: Rc<RefCell<RuntimePlayBackend>>,
     play_view_frame_requests: Rc<RefCell<u8>>,
     project_root: Rc<PathBuf>,
@@ -200,6 +201,20 @@ struct ProfilerUiState {
 fn request_viewport_frames(requests: &Rc<RefCell<u8>>, frames: u8) {
     let mut pending = requests.borrow_mut();
     *pending = (*pending).max(frames);
+}
+
+/// Whether the render timer should step the runtime this tick: play mode is
+/// active and not paused. Pausing simply withholds the step (the backend has no
+/// pause concept), so this gate is the only thing that distinguishes running from
+/// paused in the timer.
+fn play_should_step(playing: bool, paused: bool) -> bool {
+    playing && !paused
+}
+
+/// Whether a single Step request may advance one frame: play mode must be active
+/// AND paused. Stepping while running would race the timer's own per-tick step.
+fn play_can_step_one(playing: bool, paused: bool) -> bool {
+    playing && paused
 }
 
 impl Default for ProfilerUiState {
@@ -864,6 +879,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // loop and the render timer both read it. The play backend owns its own
     // headless runtime world (separate from the viewport's preview world).
     let playing = Rc::new(RefCell::new(false));
+    // Shared pause flag: only meaningful while `playing`. The render timer reads it
+    // and skips `backend.step(1)` while paused (the backend has no pause concept --
+    // not stepping IS pausing). The Step button advances exactly one frame. Reset
+    // to false whenever play mode is entered, exited, or the session dies.
+    let paused = Rc::new(RefCell::new(false));
     let play_backend = Rc::new(RefCell::new(RuntimePlayBackend::new()));
     let viewport_frame_requests = Rc::new(RefCell::new(VIEWPORT_SETTLE_FRAME_REQUESTS));
     let play_view_frame_requests = Rc::new(RefCell::new(VIEWPORT_SETTLE_FRAME_REQUESTS));
@@ -895,6 +915,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         &profiler_ui,
         &play_backend,
         &playing,
+        &paused,
+        &viewport_frame_requests,
         &play_view_frame_requests,
         build_tx,
     );
@@ -949,6 +971,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let input = Rc::clone(&input);
             let profiler_ui = Rc::clone(&profiler_ui);
             let playing = Rc::clone(&playing);
+            let paused = Rc::clone(&paused);
             let play_backend = Rc::clone(&play_backend);
             let host = Rc::clone(&host);
             let viewport_frame_requests = Rc::clone(&viewport_frame_requests);
@@ -980,18 +1003,24 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     profiler_visible && ui.enabled && ui.follow_live
                 };
                 let mut playing_now = *playing.borrow();
+                // While paused, play mode is still active but the simulation is
+                // held: we don't step and we don't drive the viewports
+                // continuously (the last frame stays put). A Step request bumps the
+                // frame-request counters to present a single advanced frame.
+                let paused_now = playing_now && *paused.borrow();
+                let stepping = play_should_step(playing_now, paused_now);
                 let fly_dir = input.borrow().fly_dir();
                 let camera_flying = world_view_visible && fly_dir != Vec3::ZERO;
                 let world_content_pending = world_view_visible
                     && viewport_needs_startup_render(&renderer.borrow().debug_stats());
                 let play_content_pending = play_view_visible
                     && viewport_needs_startup_render(&play_renderer.borrow().debug_stats());
-                let drive_world_continuously = (playing_now && world_view_visible)
+                let drive_world_continuously = (stepping && world_view_visible)
                     || profiler_drives_render
                     || camera_flying
                     || world_content_pending;
                 let drive_play_continuously =
-                    (playing_now && play_view_visible) || play_content_pending;
+                    (stepping && play_view_visible) || play_content_pending;
 
                 let scale = window.window().scale_factor();
                 let (world_w_log, world_h_log) = viewport_size_from_surfaces(&window);
@@ -1009,37 +1038,25 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 let mut renderer_advanced = false;
                 let mut live_scene: Option<NodeFile> = None;
 
-                if playing_now && (world_view_visible || play_view_visible) {
-                    let mut backend = play_backend.borrow_mut();
-                    if backend.is_active() {
-                        if let Some((w, h)) = play_render_surface.map(ViewportSurfaceMetrics::size)
-                        {
-                            if let Err(err) = backend.set_viewport_size(w, h) {
-                                play_error = Some(format!("play viewport resize failed: {err}"));
-                            }
-                        }
-                        let stepped = backend.step(1).and_then(|_| backend.snapshot());
-                        match stepped {
-                            Ok(live) => match host.borrow().service().to_node_file() {
-                                Ok(mut base) => {
-                                    overlay_live_transforms(&mut base, &live);
-                                    live_scene = Some(base);
-                                }
-                                Err(err) => {
-                                    play_error = Some(format!("play base serialize failed: {err}"));
-                                }
-                            },
-                            Err(err) => {
-                                play_error = Some(format!("play stopped: {err}"));
-                            }
-                        }
-                    }
-                    if !backend.is_active() {
-                        drop(backend);
-                        *playing.borrow_mut() = false;
-                        playing_now = false;
-                        sync_play_state_surfaces(&window, false);
-                    }
+                // Step the runtime one fixed frame per tick while play mode is
+                // running AND not paused -- the backend has no pause concept, so
+                // simply not calling `step` holds the simulation. While paused the
+                // last live frame stays loaded in the renderers and is re-presented
+                // (see the renderer blocks below); we skip only the step here, not
+                // the rest of the tick (log drain, dead-session check, profiler).
+                if stepping && (world_view_visible || play_view_visible) {
+                    let (stepped_scene, step_error) = step_play_world(
+                        &window,
+                        &host,
+                        &play_backend,
+                        &playing,
+                        &paused,
+                        play_render_surface,
+                    );
+                    live_scene = stepped_scene;
+                    play_error = step_error;
+                    // `step_play_world` drops play mode if the session died.
+                    playing_now = *playing.borrow();
                 }
 
                 {
@@ -1263,6 +1280,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 renderer: Rc::clone(&renderer),
                 play_renderer: Rc::clone(&play_renderer),
                 playing: Rc::clone(&playing),
+                paused: Rc::clone(&paused),
                 play_backend: Rc::clone(&play_backend),
                 play_view_frame_requests: Rc::clone(&play_view_frame_requests),
                 project_root: Rc::clone(&project_root),
@@ -1457,6 +1475,7 @@ fn copy_bridge_view_state(source: &EditorBridge<'_>, target: &EditorBridge<'_>) 
     target.set_active_tool(source.get_active_tool());
     target.set_reparent_mark_status(source.get_reparent_mark_status());
     target.set_is_playing(source.get_is_playing());
+    target.set_is_paused(source.get_is_paused());
     target.set_is_building(source.get_is_building());
     target.set_text_input_focused(source.get_text_input_focused());
     target.set_play_view_aspect(source.get_play_view_aspect());
@@ -1491,11 +1510,15 @@ fn sync_play_view_frame_surfaces(window: &MainWindow, frame: slint::Image) {
     });
 }
 
-fn sync_play_state_surfaces(window: &MainWindow, playing: bool) {
-    window.global::<EditorBridge>().set_is_playing(playing);
+fn sync_play_state_surfaces(window: &MainWindow, playing: bool, paused: bool) {
+    let bridge = window.global::<EditorBridge>();
+    bridge.set_is_playing(playing);
+    bridge.set_is_paused(paused);
     FLOATING_WINDOWS.with(|cell| {
         for floating in cell.borrow().iter() {
-            floating.global::<EditorBridge>().set_is_playing(playing);
+            let bridge = floating.global::<EditorBridge>();
+            bridge.set_is_playing(playing);
+            bridge.set_is_paused(paused);
         }
     });
 }
@@ -2221,6 +2244,8 @@ fn wire_floating_action_forwarders(floating: &FloatingPanelWindow, window: &Main
     forward0!(on_restore_root_focus, invoke_restore_root_focus);
     forward0!(on_enter_play, invoke_enter_play);
     forward0!(on_exit_play, invoke_exit_play);
+    forward0!(on_pause_play, invoke_pause_play);
+    forward0!(on_step_frame, invoke_step_frame);
     forward0!(on_build_scripts, invoke_build_scripts);
     forward0!(on_clear_finished_jobs, invoke_clear_finished_jobs);
     forward1!(on_set_tool, invoke_set_tool, tool);
@@ -2544,6 +2569,7 @@ fn live_play(window: &MainWindow, handles: &LiveHandles, action: PlayAction) -> 
             &handles.host,
             &handles.play_backend,
             &handles.playing,
+            &handles.paused,
             handles.project_root.as_path(),
         ),
         PlayAction::Exit => exit_play(
@@ -2551,6 +2577,7 @@ fn live_play(window: &MainWindow, handles: &LiveHandles, action: PlayAction) -> 
             &handles.host,
             &handles.play_backend,
             &handles.playing,
+            &handles.paused,
             &handles.renderer,
             &handles.play_renderer,
             &handles.play_view_frame_requests,
@@ -2567,6 +2594,60 @@ fn live_play(window: &MainWindow, handles: &LiveHandles, action: PlayAction) -> 
     }
 }
 
+/// Advance the running play backend by exactly one fixed simulation frame and
+/// fold the resulting live transforms onto the authoring scene, returning the
+/// overlaid scene to present (`None` when nothing stepped) and any error.
+///
+/// This is the single-tick body the render timer runs each tick while play mode
+/// is running (and not paused), and the Step button runs once while paused -- so
+/// stepping is identical whether driven by the clock or by hand. The play backend
+/// has no pause concept (see `RuntimePlayBackend::step`): not calling this IS
+/// pausing. If the runtime session died mid-step, play mode is dropped here
+/// (playing + paused reset, surfaces synced) so callers fall back to edit mode.
+fn step_play_world(
+    window: &MainWindow,
+    host: &Rc<RefCell<EditorHost>>,
+    play_backend: &Rc<RefCell<RuntimePlayBackend>>,
+    playing: &Rc<RefCell<bool>>,
+    paused: &Rc<RefCell<bool>>,
+    play_render_surface: Option<ViewportSurfaceMetrics>,
+) -> (Option<NodeFile>, Option<String>) {
+    let mut error: Option<String> = None;
+    let mut live_scene: Option<NodeFile> = None;
+    {
+        let mut backend = play_backend.borrow_mut();
+        if backend.is_active() {
+            if let Some((w, h)) = play_render_surface.map(ViewportSurfaceMetrics::size) {
+                if let Err(err) = backend.set_viewport_size(w, h) {
+                    error = Some(format!("play viewport resize failed: {err}"));
+                }
+            }
+            let stepped = backend.step(1).and_then(|_| backend.snapshot());
+            match stepped {
+                Ok(live) => match host.borrow().service().to_node_file() {
+                    Ok(mut base) => {
+                        overlay_live_transforms(&mut base, &live);
+                        live_scene = Some(base);
+                    }
+                    Err(err) => {
+                        error = Some(format!("play base serialize failed: {err}"));
+                    }
+                },
+                Err(err) => {
+                    error = Some(format!("play stopped: {err}"));
+                }
+            }
+        }
+        if !backend.is_active() {
+            drop(backend);
+            *playing.borrow_mut() = false;
+            *paused.borrow_mut() = false;
+            sync_play_state_surfaces(window, false, false);
+        }
+    }
+    (live_scene, error)
+}
+
 /// Enter play mode: serialize the current authoring scene and load it into the
 /// runtime backend, flipping the shared play flag and the toolbar button. Shared
 /// by the Play button and the live `play.enter` route.
@@ -2575,6 +2656,7 @@ fn enter_play(
     host: &Rc<RefCell<EditorHost>>,
     play_backend: &Rc<RefCell<RuntimePlayBackend>>,
     playing: &Rc<RefCell<bool>>,
+    paused: &Rc<RefCell<bool>>,
     project_root: &Path,
 ) -> Result<(), String> {
     let scene = host
@@ -2594,7 +2676,9 @@ fn enter_play(
             .map_err(|err| format!("enter play failed: {err}"))?;
     }
     *playing.borrow_mut() = true;
-    sync_play_state_surfaces(window, true);
+    // A fresh session always begins running, never paused.
+    *paused.borrow_mut() = false;
+    sync_play_state_surfaces(window, true, false);
     Ok(())
 }
 
@@ -2606,13 +2690,15 @@ fn exit_play(
     host: &Rc<RefCell<EditorHost>>,
     play_backend: &Rc<RefCell<RuntimePlayBackend>>,
     playing: &Rc<RefCell<bool>>,
+    paused: &Rc<RefCell<bool>>,
     renderer: &Rc<RefCell<ViewportRenderer>>,
     play_renderer: &Rc<RefCell<ViewportRenderer>>,
     play_view_frame_requests: &Rc<RefCell<u8>>,
 ) -> Result<(), String> {
     let _ = play_backend.borrow_mut().exit();
     *playing.borrow_mut() = false;
-    sync_play_state_surfaces(window, false);
+    *paused.borrow_mut() = false;
+    sync_play_state_surfaces(window, false, false);
     let scene = host
         .borrow()
         .service()
@@ -2775,6 +2861,8 @@ fn wire_actions(
     profiler_ui: &Rc<RefCell<ProfilerUiState>>,
     play_backend: &Rc<RefCell<RuntimePlayBackend>>,
     playing: &Rc<RefCell<bool>>,
+    paused: &Rc<RefCell<bool>>,
+    viewport_frame_requests: &Rc<RefCell<u8>>,
     play_view_frame_requests: &Rc<RefCell<u8>>,
     build_tx: std::sync::mpsc::Sender<BuildScriptsCompletion>,
 ) {
@@ -3853,14 +3941,21 @@ fn wire_actions(
         let host = Rc::clone(host);
         let backend = Rc::clone(play_backend);
         let playing = Rc::clone(playing);
+        let paused = Rc::clone(paused);
         let project_root = Rc::clone(project_root);
         let weak = window.as_weak();
         move || {
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            if let Err(err) = enter_play(&window, &host, &backend, &playing, project_root.as_path())
-            {
+            if let Err(err) = enter_play(
+                &window,
+                &host,
+                &backend,
+                &playing,
+                &paused,
+                project_root.as_path(),
+            ) {
                 push_console_error(&window, &host, err, "play");
             }
         }
@@ -3872,6 +3967,7 @@ fn wire_actions(
         let host = Rc::clone(host);
         let backend = Rc::clone(play_backend);
         let playing = Rc::clone(playing);
+        let paused = Rc::clone(paused);
         let renderer = Rc::clone(renderer);
         let play_renderer = Rc::clone(play_renderer);
         let play_view_frame_requests = Rc::clone(play_view_frame_requests);
@@ -3885,12 +3981,103 @@ fn wire_actions(
                 &host,
                 &backend,
                 &playing,
+                &paused,
                 &renderer,
                 &play_renderer,
                 &play_view_frame_requests,
             ) {
                 push_console_error(&window, &host, err, "play");
             }
+        }
+    });
+
+    // Toggle pause while play mode owns the viewport. A no-op in edit mode. The
+    // render timer reads `paused` and stops stepping the runtime; the last frame
+    // stays on screen. No backend call -- the play backend has no pause concept;
+    // not stepping IS pausing.
+    bridge.on_pause_play({
+        let playing = Rc::clone(playing);
+        let paused = Rc::clone(paused);
+        let weak = window.as_weak();
+        move || {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            if !*playing.borrow() {
+                return;
+            }
+            let now = {
+                let mut paused = paused.borrow_mut();
+                *paused = !*paused;
+                *paused
+            };
+            sync_play_state_surfaces(&window, true, now);
+        }
+    });
+
+    // Advance the paused runtime by exactly one fixed simulation frame. A no-op
+    // unless play mode is both active and paused. Runs one tick of the same
+    // `step_play_world` body the render timer runs while playing, then loads the
+    // stepped scene into both viewports and requests a single frame so the next
+    // timer tick presents exactly that one advanced frame.
+    bridge.on_step_frame({
+        let host = Rc::clone(host);
+        let backend = Rc::clone(play_backend);
+        let playing = Rc::clone(playing);
+        let paused = Rc::clone(paused);
+        let renderer = Rc::clone(renderer);
+        let play_renderer = Rc::clone(play_renderer);
+        let viewport_frame_requests = Rc::clone(viewport_frame_requests);
+        let play_view_frame_requests = Rc::clone(play_view_frame_requests);
+        let weak = window.as_weak();
+        move || {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            if !play_can_step_one(*playing.borrow(), *paused.borrow()) {
+                return;
+            }
+            let scale = window.window().scale_factor();
+            let (play_w_log, play_h_log) = play_view_size_from_surfaces(&window);
+            let play_surface = ViewportSurfaceMetrics::from_logical(play_w_log, play_h_log, scale);
+            let play_render_surface = play_view_render_metrics(&window, play_surface);
+
+            // Advance one runtime frame. `step_play_world` drops play mode if the
+            // session died.
+            let (stepped_scene, step_error) = step_play_world(
+                &window,
+                &host,
+                &backend,
+                &playing,
+                &paused,
+                play_render_surface,
+            );
+            if let Some(err) = step_error {
+                push_console_error(&window, &host, err, "play");
+            }
+            // Load the stepped transforms into both renderers so the next timer
+            // tick (which won't reload while play mode owns the viewport) presents
+            // them, then request a single frame on each visible viewport.
+            if let Some(scene) = stepped_scene.as_ref() {
+                if let Err(err) = renderer.borrow_mut().reload_world(scene) {
+                    push_console_error(
+                        &window,
+                        &host,
+                        format!("step world reload failed: {err}"),
+                        "play",
+                    );
+                }
+                if let Err(err) = play_renderer.borrow_mut().reload_runtime_world(scene) {
+                    push_console_error(
+                        &window,
+                        &host,
+                        format!("step play view reload failed: {err}"),
+                        "play",
+                    );
+                }
+            }
+            request_viewport_frames(&viewport_frame_requests, VIEWPORT_SINGLE_FRAME_REQUEST);
+            request_viewport_frames(&play_view_frame_requests, VIEWPORT_SINGLE_FRAME_REQUEST);
         }
     });
 
@@ -5376,10 +5563,11 @@ mod tests {
     use super::{
         active_after_selection, array_path_from_field_key, component_array_op_from,
         compute_selection, encode_png, node_asset_stem, parse_labels, parse_live_route,
-        play_view_render_metrics_for_aspect, project_path_matches_current, project_relative_path,
-        project_settings_categories, reparent_mark_status, save_world_as_filename_seed,
-        unique_asset_stem, unique_folder_name, world_open_argument, AssetEntry, ComponentArrayOp,
-        EditorRefreshHint, EditorService, LiveRoute, PlayAction, ViewportSurfaceMetrics,
+        play_can_step_one, play_should_step, play_view_render_metrics_for_aspect,
+        project_path_matches_current, project_relative_path, project_settings_categories,
+        reparent_mark_status, save_world_as_filename_seed, unique_asset_stem, unique_folder_name,
+        world_open_argument, AssetEntry, ComponentArrayOp, EditorRefreshHint, EditorService,
+        LiveRoute, PlayAction, ViewportSurfaceMetrics,
     };
     use std::path::{Path, PathBuf};
 
@@ -5545,6 +5733,38 @@ mod tests {
             Some((1565, 880))
         );
         assert_eq!(play_view_render_metrics_for_aspect(1, None), None);
+    }
+
+    #[test]
+    fn play_step_gates_separate_running_from_paused() {
+        // The timer steps only while play mode is active and not paused; pausing
+        // withholds the step, and edit mode never steps.
+        assert!(play_should_step(true, false), "running play mode advances");
+        assert!(!play_should_step(true, true), "paused play mode holds");
+        assert!(!play_should_step(false, false), "edit mode never steps");
+        assert!(
+            !play_should_step(false, true),
+            "paused flag is inert in edit mode"
+        );
+
+        // A single Step advances exactly when play mode is active AND paused, so
+        // it never races the timer's own per-tick step.
+        assert!(play_can_step_one(true, true), "step advances while paused");
+        assert!(
+            !play_can_step_one(true, false),
+            "no manual step while running"
+        );
+        assert!(!play_can_step_one(false, true), "no step in edit mode");
+        assert!(!play_can_step_one(false, false), "no step in edit mode");
+
+        // The two gates are mutually exclusive while play mode is active: the
+        // runtime is either stepped by the clock or by hand, never both.
+        for paused in [false, true] {
+            assert!(
+                !(play_should_step(true, paused) && play_can_step_one(true, paused)),
+                "clock-step and manual-step must not both be live (paused={paused})"
+            );
+        }
     }
 
     fn ids(values: &[&str]) -> Vec<String> {
@@ -6394,9 +6614,13 @@ mod screenshot_harness {
         dock.push_models(&ui);
         capture("editor-profiler.png");
 
-        // Play mode: Project back at the bottom, Play -> blue Stop, tools dim.
+        // Play mode: Project back at the bottom, Play -> blue Stop, tools dim. Flip
+        // the center tab stack to the Play View and pause so the transport strip
+        // shows the active Pause toggle and the now-enabled Step button.
         dock.select_tab(2, 0);
+        dock.select_tab(1, 1);
         bridge.set_is_playing(true);
+        bridge.set_is_paused(true);
         dock.push_models(&ui);
         capture("editor-play-mode.png");
 
@@ -6407,6 +6631,8 @@ mod screenshot_harness {
         // editable widgets can be eyeballed; the rows route their commits to
         // `edit-asset-field` because `inspector-target-type == "asset"`.
         bridge.set_is_playing(false);
+        bridge.set_is_paused(false);
+        dock.select_tab(1, 0);
         bridge.set_inspector_target_id(s("mat-marble"));
         bridge.set_inspector_target_name(s("Marble"));
         bridge.set_inspector_target_kind(s("material"));
