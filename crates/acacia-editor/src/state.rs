@@ -132,7 +132,7 @@ impl EditorTool {
     }
 }
 
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ConsoleLevel {
     Info,
     Warn,
@@ -2881,6 +2881,11 @@ impl EditorState {
     pub fn report_info(&mut self, message: impl Into<String>, source: impl Into<String>) {
         self.console_entries
             .push(ConsoleEntry::info(message, source));
+    }
+
+    pub fn report_warn(&mut self, message: impl Into<String>, source: impl Into<String>) {
+        self.console_entries
+            .push(ConsoleEntry::warn(message, source));
     }
 
     pub fn undo(&mut self) -> Option<String> {

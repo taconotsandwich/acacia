@@ -883,7 +883,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         if let Some(open_project_root) = loaded_project_root(&host) {
             r.set_mesh_cache_dir(open_project_root.join(".acacia-cache/imports/desktop"));
             if let Err(err) = configure_viewport_project_assets(&mut r, &open_project_root) {
-                push_console_error(&window, &host, err, "viewport");
+                // Missing built runtime data is the normal state of a project
+                // that has never been built; the message already names the
+                // remedy, so report it as info rather than an error.
+                push_console_info(&window, &host, err, "viewport");
             }
         }
     }
@@ -892,7 +895,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         if let Some(open_project_root) = loaded_project_root(&host) {
             r.set_mesh_cache_dir(open_project_root.join(".acacia-cache/imports/desktop"));
             if let Err(err) = configure_viewport_project_assets(&mut r, &open_project_root) {
-                push_console_error(&window, &host, err, "play view");
+                push_console_info(&window, &host, err, "play view");
             }
         }
     }
