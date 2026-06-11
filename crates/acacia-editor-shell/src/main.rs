@@ -4849,7 +4849,7 @@ fn wire_viewport_input(
         let play_backend = Rc::clone(play_backend);
         let viewport_frame_requests = Rc::clone(viewport_frame_requests);
         let weak = window.as_weak();
-        move |button, kind, alt, _shift, _control, x, y| {
+        move |button, kind, alt, shift, control, x, y| {
             // While playing, the click belongs to the running game: update the
             // held-button set and forward the pointer to the play backend instead
             // of selecting / driving the editor camera.
@@ -4900,8 +4900,38 @@ fn wire_viewport_input(
                         return;
                     }
                     let picked = renderer.borrow().pick_node_at(x, y);
-                    if let (Some(node_id), Some(window)) = (picked, weak.upgrade()) {
-                        run_command(&host, &window, move |service| service.select_node(&node_id));
+                    if let Some(window) = weak.upgrade() {
+                        // Cmd maps to `control` on macOS; either modifier means
+                        // "add to / remove from the existing multi-selection"
+                        // since 3D space has no row order to range-select over.
+                        let additive = shift || control;
+                        if additive {
+                            let bridge = window.global::<EditorBridge>();
+                            let active = host.borrow().service().snapshot().selected_node_id;
+                            let base = effective_selection(&window, &active);
+                            let next = viewport_selection_toggle(picked.as_deref(), &base, true);
+                            // An additive click on empty space keeps the current
+                            // selection; only update when membership changed.
+                            if next != base {
+                                let next_active =
+                                    active_after_selection(&next, picked.as_deref().unwrap_or(""));
+                                bridge.set_hierarchy_selected_ids(string_model(next.clone()));
+                                let mut ordered = vec![next_active.clone()];
+                                ordered.extend(
+                                    next.into_iter().filter(|node_id| node_id != &next_active),
+                                );
+                                run_command(&host, &window, move |service| {
+                                    service.select_nodes(&ordered)
+                                });
+                            }
+                        } else if let Some(node_id) = picked {
+                            // Plain click replaces the selection with the picked
+                            // node; empty space leaves the selection untouched
+                            // (today's behavior).
+                            run_command(&host, &window, move |service| {
+                                service.select_node(&node_id)
+                            });
+                        }
                     }
                 }
                 let mut input = input.borrow_mut();
@@ -5311,6 +5341,35 @@ fn compute_selection(
     vec![clicked.to_string()]
 }
 
+/// Resolve a viewport click-pick into the next multi-selection set. 3D space has
+/// no row order, so a modifier-held (`additive`) click always *toggles* the
+/// picked node in/out of the current set (matching the hierarchy's Ctrl/Cmd
+/// behavior), and an additive click on empty space (`picked` is `None`) keeps
+/// the current selection. A plain (non-additive) click replaces the set with the
+/// picked node, or leaves it unchanged when nothing was picked (today's empty-
+/// click behavior). The caller decides `additive` from `shift || control` (Slint
+/// maps Cmd to `control` on macOS).
+fn viewport_selection_toggle(
+    picked: Option<&str>,
+    current: &[String],
+    additive: bool,
+) -> Vec<String> {
+    match (additive, picked) {
+        (true, Some(picked)) => {
+            let mut set = current.to_vec();
+            if let Some(pos) = set.iter().position(|id| id == picked) {
+                set.remove(pos);
+            } else {
+                set.push(picked.to_string());
+            }
+            set
+        }
+        (true, None) => current.to_vec(),
+        (false, Some(picked)) => vec![picked.to_string()],
+        (false, None) => current.to_vec(),
+    }
+}
+
 /// Pick the active node after a selection change. It must be a member of the new
 /// set so the highlight gate ("set is honored only when it contains the active
 /// node") stays live: the clicked id when it survived, else a remaining member,
@@ -5581,8 +5640,8 @@ mod tests {
         play_can_step_one, play_should_step, play_view_render_metrics_for_aspect,
         project_path_matches_current, project_relative_path, project_settings_categories,
         reparent_mark_status, save_world_as_filename_seed, unique_asset_stem, unique_folder_name,
-        world_open_argument, AssetEntry, ComponentArrayOp, EditorRefreshHint, EditorService,
-        LiveRoute, PlayAction, ViewportSurfaceMetrics,
+        viewport_selection_toggle, world_open_argument, AssetEntry, ComponentArrayOp,
+        EditorRefreshHint, EditorService, LiveRoute, PlayAction, ViewportSurfaceMetrics,
     };
     use std::path::{Path, PathBuf};
 
@@ -5849,6 +5908,54 @@ mod tests {
         assert_eq!(
             compute_selection("b", false, true, "", &[], &visible),
             ids(&["b"])
+        );
+    }
+
+    #[test]
+    fn viewport_toggle_additive_adds_picked_when_absent() {
+        let current = ids(&["a"]);
+        assert_eq!(
+            viewport_selection_toggle(Some("b"), &current, true),
+            ids(&["a", "b"])
+        );
+    }
+
+    #[test]
+    fn viewport_toggle_additive_removes_picked_when_present() {
+        let current = ids(&["a", "b"]);
+        assert_eq!(
+            viewport_selection_toggle(Some("a"), &current, true),
+            ids(&["b"])
+        );
+    }
+
+    #[test]
+    fn viewport_toggle_plain_click_replaces_with_picked() {
+        let current = ids(&["a", "b"]);
+        assert_eq!(
+            viewport_selection_toggle(Some("c"), &current, false),
+            ids(&["c"])
+        );
+    }
+
+    #[test]
+    fn viewport_toggle_additive_empty_space_preserves_selection() {
+        let current = ids(&["a", "b"]);
+        assert_eq!(
+            viewport_selection_toggle(None, &current, true),
+            ids(&["a", "b"])
+        );
+    }
+
+    #[test]
+    fn viewport_toggle_plain_empty_space_preserves_selection() {
+        // The handler short-circuits a plain empty-space click before calling the
+        // helper, but the pure function still leaves the set untouched so it can
+        // never clear on its own.
+        let current = ids(&["a", "b"]);
+        assert_eq!(
+            viewport_selection_toggle(None, &current, false),
+            ids(&["a", "b"])
         );
     }
 
