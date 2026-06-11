@@ -183,6 +183,12 @@ export global EditorBridge {
     in-out property <[string]> hierarchy-selected-ids;
     // Fixed anchor for shift-range selection (survives plain/ctrl clicks).
     in-out property <string> hierarchy-anchor-id;
+    // The hierarchy node whose row is currently in inline-rename mode (F2 or the
+    // row menu's Rename entry), or "" when no row is being renamed. The row
+    // delegate swaps its name Text for a focused FlatField while its id matches.
+    // Lives on the bridge (not the row struct) so only one row edits at a time and
+    // the mode survives the row-model rebuilds that selection/expand trigger.
+    in-out property <string> renaming-node-id;
     // Live drag-and-drop reorder state.
     in-out property <bool> hierarchy-drag-active;
     in-out property <string> hierarchy-drag-source-id;

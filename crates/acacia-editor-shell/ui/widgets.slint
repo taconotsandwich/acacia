@@ -120,6 +120,16 @@ export component FlatField inherits Rectangle {
     in property <TextHorizontalAlignment> alignment: left;
     callback accepted(string);
     callback edited(string);
+    // Fired when the user abandons the edit with Escape, before focus is dropped.
+    // Inline-rename callers use it to leave edit mode; the value is discarded
+    // (the field has already restored its bound text). Inspector/filter fields
+    // that do not wire it are unaffected.
+    callback cancelled();
+    // Fired once on every focus-loss transition, after any commit-on-blur commit
+    // has run. Inline-rename callers use it to leave edit mode on a plain click-
+    // away (which neither `accepted` nor `cancelled` covers when the text is
+    // unchanged). Inspector/filter fields that do not wire it are unaffected.
+    callback edit-finished();
 
     // Set while the user has typed since the field gained focus (or since the
     // last commit). Blur only commits dirty fields: a focused field's text can
@@ -199,6 +209,9 @@ export component FlatField inherits Rectangle {
                         // shortcuts would otherwise go dead until the next click.
                         EditorBridge.text-input-focused = false;
                         EditorBridge.restore-root-focus();
+                        // After any commit-on-blur commit, let inline-rename callers
+                        // tear down their edit mode (the click-away cancel/commit).
+                        root.edit-finished();
                     }
                 }
                 // Escape abandons the edit: restore the bound value and drop
@@ -206,6 +219,7 @@ export component FlatField inherits Rectangle {
                 key-pressed(event) => {
                     if (event.text == Key.Escape) {
                         self.text = root.text;
+                        root.cancelled();
                         self.clear-focus();
                         return accept;
                     }

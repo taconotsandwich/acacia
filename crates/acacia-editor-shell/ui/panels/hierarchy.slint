@@ -245,7 +245,11 @@ export component HierarchyPanel inherits Rectangle {
                                     : (row.active ? Theme.panel-bg : transparent);
                             }
                         }
-                        Text {
+                        // Inline rename swaps the label for a focused FlatField
+                        // while this row is the rename target. The `if` only
+                        // instantiates the field when the condition flips, so its
+                        // `init` fires then and forward-focus lands the caret.
+                        if row.id != EditorBridge.renaming-node-id: Text {
                             text: row.name;
                             // Dim inactive nodes.
                             color: row.active ? Theme.text : Theme.dim-text;
@@ -254,6 +258,30 @@ export component HierarchyPanel inherits Rectangle {
                             vertical-alignment: center;
                             horizontal-stretch: 1;
                             overflow: elide;
+                        }
+                        if row.id == EditorBridge.renaming-node-id: FlatField {
+                            horizontal-stretch: 1;
+                            control-height: Theme.row-height;
+                            text-size: Theme.font-label;
+                            text: row.name;
+                            init => {
+                                self.focus();
+                            }
+                            // Enter commits through the same undoable path the
+                            // inspector name field uses, then leaves rename mode.
+                            accepted(value) => {
+                                EditorBridge.rename-node(value);
+                                EditorBridge.renaming-node-id = "";
+                            }
+                            // Escape abandons the edit (FlatField restores the text).
+                            cancelled => {
+                                EditorBridge.renaming-node-id = "";
+                            }
+                            // Click-away: FlatField commits the pending edit (or
+                            // restores) per its blur semantics; either way leave mode.
+                            edit-finished => {
+                                EditorBridge.renaming-node-id = "";
+                            }
                         }
                         NodeActionsButton {
                             node-row: row;
@@ -326,7 +354,7 @@ export component HierarchyPanel inherits Rectangle {
         node-menu := PopupWindow {
             close-policy: close-on-click-outside;
             width: 204px;
-            height: 206px;
+            height: 234px;
             Rectangle {
                 width: 100%;
                 height: 100%;
@@ -351,6 +379,18 @@ export component HierarchyPanel inherits Rectangle {
                     Rectangle {
                         height: 1px;
                         background: Theme.border;
+                    }
+                    MenuActionRow {
+                        width: 100%;
+                        text: "Rename";
+                        tooltip: "Rename this node inline (F2)";
+                        icon: Icons.rename;
+                        enabled: EditorBridge.inspector-can-rename
+                            && EditorBridge.inspector-selection-count == 1;
+                        clicked => {
+                            EditorBridge.renaming-node-id = EditorBridge.selected-node-id;
+                            node-menu.close();
+                        }
                     }
                     MenuActionRow {
                         width: 100%;

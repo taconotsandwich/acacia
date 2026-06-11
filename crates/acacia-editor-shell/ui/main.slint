@@ -509,6 +509,21 @@ export component MainWindow inherits Window {
                 }
                 return accept;
             }
+            // F2: begin an inline rename of the selected hierarchy node. Gated to
+            // exactly the inspector's rename condition (a single renameable node
+            // is the active selection), and never while a text field is focused or
+            // during play. The hierarchy row whose id matches renaming-node-id
+            // swaps its label for a focused FlatField.
+            if (!event.modifiers.control && !event.modifiers.shift && !event.modifiers.alt
+                && event.text == Key.F2) {
+                if (!EditorBridge.text-input-focused && !EditorBridge.is-playing
+                    && EditorBridge.inspector-can-rename
+                    && EditorBridge.inspector-selection-count == 1) {
+                    EditorBridge.renaming-node-id = EditorBridge.selected-node-id;
+                    return accept;
+                }
+                return reject;
+            }
             // Delete / Backspace: delete the selection.
             if (!event.modifiers.control && !event.modifiers.alt
                 && (event.text == Key.Delete || event.text == Key.Backspace)) {
