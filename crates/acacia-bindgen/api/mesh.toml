@@ -8,3 +8,45 @@ params = [
     { name = "asset_id_ptr", type = "*const u8" },
 ]
 doc = "Build a primitive mesh (0=cube, 1=plane, 2=sphere, 3=capsule) and register it with the AssetServer under the given UUID. param0/param1 are subdivision counts for sphere (sectors, rings) and capsule (sectors, half_stacks)."
+
+[[functions]]
+name = "acacia_mesh_create_from_data"
+returns = "StatusCode"
+params = [
+    { name = "asset_id_ptr", type = "*const u8" },
+    { name = "positions_ptr", type = "*const f32" },
+    { name = "vertex_count", type = "u32" },
+    { name = "normals_ptr", type = "*const f32" },
+    { name = "normal_count", type = "u32" },
+    { name = "uvs_ptr", type = "*const f32" },
+    { name = "uv_count", type = "u32" },
+    { name = "colors_ptr", type = "*const f32" },
+    { name = "color_count", type = "u32" },
+    { name = "indices_ptr", type = "*const u32" },
+    { name = "index_count", type = "u32" },
+]
+doc = "Create a mesh asset from caller-supplied vertex channels and a triangle-list index buffer, register it with the AssetServer under the given UUID. Positions and indices are required; normals/uvs/colors are optional (null pointer + zero count to omit, otherwise count must equal vertex_count). The vertex format is derived from which channels are present; bounds are computed engine-side."
+
+[[functions]]
+name = "acacia_mesh_update_from_data"
+returns = "StatusCode"
+params = [
+    { name = "asset_id_ptr", type = "*const u8" },
+    { name = "positions_ptr", type = "*const f32" },
+    { name = "vertex_count", type = "u32" },
+    { name = "normals_ptr", type = "*const f32" },
+    { name = "normal_count", type = "u32" },
+    { name = "uvs_ptr", type = "*const f32" },
+    { name = "uv_count", type = "u32" },
+    { name = "colors_ptr", type = "*const f32" },
+    { name = "color_count", type = "u32" },
+    { name = "indices_ptr", type = "*const u32" },
+    { name = "index_count", type = "u32" },
+]
+doc = "Replace the geometry of an already-registered mesh asset in place. Re-encodes and reloads the asset (emitting AssetEvent::Reloaded), so the GPU mesh cache evicts and re-uploads next frame and frustum-cull bounds refresh automatically. Updating an unregistered or released id fails."
+
+[[functions]]
+name = "acacia_mesh_release"
+returns = "StatusCode"
+params = [{ name = "asset_id_ptr", type = "*const u8" }]
+doc = "Release a script-created mesh asset: drop its CPU entry and emit the Removed event the GPU mesh cache evicts on. The caller must detach the mesh from renderers first. Using the id afterwards fails."

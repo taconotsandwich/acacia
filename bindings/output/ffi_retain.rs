@@ -49,6 +49,7 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_asset_path_ref();
         fn acacia_asset_preload();
         fn acacia_asset_reload_ref();
+        fn acacia_asset_resident_count();
         fn acacia_asset_type_compatible_ref();
         fn acacia_asset_type_name_ref();
         fn acacia_asset_unload_label();
@@ -422,12 +423,15 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_mesh_asset_bounds();
         fn acacia_mesh_asset_index_count();
         fn acacia_mesh_asset_vertex_count();
+        fn acacia_mesh_create_from_data();
         fn acacia_mesh_create_primitive();
         fn acacia_mesh_filter_get();
         fn acacia_mesh_filter_set();
+        fn acacia_mesh_release();
         fn acacia_mesh_renderer_get();
         fn acacia_mesh_renderer_set();
         fn acacia_mesh_renderer_set_color();
+        fn acacia_mesh_update_from_data();
         fn acacia_nav_agent_complete_off_mesh_link();
         fn acacia_nav_agent_get_current_off_mesh_link();
         fn acacia_nav_agent_get_current_off_mesh_link_tag();
@@ -798,6 +802,7 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_asset_path_ref as *const () as usize);
     black_box(acacia_asset_preload as *const () as usize);
     black_box(acacia_asset_reload_ref as *const () as usize);
+    black_box(acacia_asset_resident_count as *const () as usize);
     black_box(acacia_asset_type_compatible_ref as *const () as usize);
     black_box(acacia_asset_type_name_ref as *const () as usize);
     black_box(acacia_asset_unload_label as *const () as usize);
@@ -1171,12 +1176,15 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_mesh_asset_bounds as *const () as usize);
     black_box(acacia_mesh_asset_index_count as *const () as usize);
     black_box(acacia_mesh_asset_vertex_count as *const () as usize);
+    black_box(acacia_mesh_create_from_data as *const () as usize);
     black_box(acacia_mesh_create_primitive as *const () as usize);
     black_box(acacia_mesh_filter_get as *const () as usize);
     black_box(acacia_mesh_filter_set as *const () as usize);
+    black_box(acacia_mesh_release as *const () as usize);
     black_box(acacia_mesh_renderer_get as *const () as usize);
     black_box(acacia_mesh_renderer_set as *const () as usize);
     black_box(acacia_mesh_renderer_set_color as *const () as usize);
+    black_box(acacia_mesh_update_from_data as *const () as usize);
     black_box(acacia_nav_agent_complete_off_mesh_link as *const () as usize);
     black_box(acacia_nav_agent_get_current_off_mesh_link as *const () as usize);
     black_box(acacia_nav_agent_get_current_off_mesh_link_tag as *const () as usize);

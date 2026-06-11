@@ -400,12 +400,16 @@ fn enforce_memory_budget(
     }
 
     // Collect all Active tiles with their distance from the camera.
+    // Script-created tiles are caller-owned and excluded entirely: the
+    // budget evictor must never demote them, and they do not even count
+    // toward the residency total (the script accepts responsibility for
+    // their memory when it calls `acacia_terrain_create_tile`).
     let mut active: Vec<(Entity, f32)> = Vec::new();
     for child in &children {
         let Some(tile) = world.get_component::<TerrainTile>(*child) else {
             continue;
         };
-        if tile.state != TileState::Active {
+        if tile.state != TileState::Active || tile.scripted {
             continue;
         }
         let centre = tile_centre_xz(tile.coord, terrain.tile_world_size, terrain.world_origin_xz);
@@ -484,6 +488,12 @@ fn apply_transitions_for_terrain(
         let Some(tile) = world.get_component::<TerrainTile>(*child) else {
             continue;
         };
+        // Script-created tiles are caller-owned: the camera-distance
+        // streaming machine never loads, unloads, or otherwise mutates
+        // their state. Only `acacia_terrain_release_tile` evicts them.
+        if tile.scripted {
+            continue;
+        }
         let centre = tile_centre_xz(tile.coord, tile_world_size, world_origin_xz);
         let distance = camera_tile_xz_distance(camera_world, centre);
         let handle_state = tile
@@ -570,6 +580,12 @@ fn apply_transitions_for_terrain(
         let Some(tile) = world.get_component::<TerrainTile>(*child).cloned() else {
             continue;
         };
+        // Script-created tiles keep the mip the script uploaded; the
+        // camera-distance mip staircase does not apply to caller-owned
+        // content (it has no precomputed mip chain to fall back to).
+        if tile.scripted {
+            continue;
+        }
         let centre = tile_centre_xz(tile.coord, tile_world_size, world_origin_xz);
         let distance = camera_tile_xz_distance(camera_world, centre);
         let new_target = config.target_mip_for_distance(distance);
@@ -956,6 +972,110 @@ mod tests {
         let tile_after = world.get_component::<TerrainTile>(tile_entity).unwrap();
         assert_eq!(tile_after.state, TileState::Unloaded);
         assert!(tile_after.tile_data.is_none());
+    }
+
+    /// Script-created tiles are caller-owned: the distance-streaming
+    /// system must never evict them, even when the camera is far past
+    /// the unload band. A streamed tile in the identical position with
+    /// the identical state would be unloaded (see
+    /// `streaming_system_unloads_far_active_tile`); only the `scripted`
+    /// marker keeps this one resident.
+    #[test]
+    fn streaming_system_never_unloads_scripted_tile() {
+        let mut world = World::new();
+        register(&mut world);
+        let cfg = config_at(100.0, 20.0);
+        let terrain_entity = world.spawn();
+        world.add_component(terrain_entity, terrain_with(UVec2::new(1, 1), 100.0, cfg));
+
+        spawn_tiles_for_terrain(&mut world, terrain_entity);
+        let tile_entity = world
+            .get_component::<Children>(terrain_entity)
+            .map(|c| c.0[0])
+            .unwrap();
+        let mut tile = world
+            .get_component::<TerrainTile>(tile_entity)
+            .cloned()
+            .unwrap();
+        tile.state = TileState::Active;
+        tile.scripted = true;
+        let synthetic = Handle::<TerrainTileData>::new(AssetId::new());
+        synthetic.set_loading();
+        synthetic.set_loaded(stub_tile_data(tile.coord));
+        tile.tile_data = Some(synthetic);
+        world.add_component(tile_entity, tile);
+
+        // Camera placed far past the unload band — a streamed tile
+        // would unload here.
+        terrain_streaming_system(&mut world, Vec3::new(10_000.0, 0.0, 10_000.0));
+
+        let tile_after = world.get_component::<TerrainTile>(tile_entity).unwrap();
+        assert_eq!(
+            tile_after.state,
+            TileState::Active,
+            "scripted tile must stay Active regardless of camera distance",
+        );
+        assert!(
+            tile_after.tile_data.is_some(),
+            "scripted tile must keep its content handle",
+        );
+        assert!(tile_after.scripted, "scripted marker must be preserved");
+    }
+
+    /// The GPU memory-budget evictor must also skip script-created
+    /// tiles. A 1 MB budget over a 4x4 grid of 513x513 tiles would
+    /// otherwise demote every `Active` tile to `Loaded` (see
+    /// `memory_budget_evicts_active_tiles_until_under_limit`). With one
+    /// tile marked `scripted`, that tile alone must remain `Active`
+    /// while the streamed siblings are demoted.
+    #[test]
+    fn memory_budget_never_evicts_scripted_tile() {
+        let mut world = World::new();
+        register(&mut world);
+        let terrain_entity = world.spawn();
+        let terrain = terrain_with_loaded_data(UVec2::new(4, 4), 256.0, 1, 513, 1);
+        world.add_component(terrain_entity, terrain);
+        spawn_tiles_for_terrain(&mut world, terrain_entity);
+        force_all_active(&mut world, terrain_entity);
+
+        // Pin tile (0, 0) as a script-created tile.
+        let children: Vec<Entity> = world
+            .get_component::<Children>(terrain_entity)
+            .map(|c| c.0.iter().copied().collect())
+            .unwrap_or_default();
+        let scripted_entity = *children
+            .iter()
+            .find(|c| world.get_component::<TerrainTile>(**c).unwrap().coord == UVec2::ZERO)
+            .expect("tile (0,0)");
+        let mut scripted = world
+            .get_component::<TerrainTile>(scripted_entity)
+            .cloned()
+            .unwrap();
+        scripted.scripted = true;
+        world.add_component(scripted_entity, scripted);
+
+        terrain_streaming_system(&mut world, Vec3::new(512.0, 0.0, 512.0));
+
+        // The scripted tile survives.
+        let scripted_after = world.get_component::<TerrainTile>(scripted_entity).unwrap();
+        assert_eq!(
+            scripted_after.state,
+            TileState::Active,
+            "memory budget must not evict a scripted tile",
+        );
+        assert!(scripted_after.scripted);
+
+        // Every other (streamed) tile was demoted out of Active under
+        // the 1 MB budget.
+        let streamed_active = children
+            .iter()
+            .filter(|c| **c != scripted_entity)
+            .filter(|c| world.get_component::<TerrainTile>(**c).unwrap().state == TileState::Active)
+            .count();
+        assert_eq!(
+            streamed_active, 0,
+            "streamed tiles should have been demoted under the 1 MB budget",
+        );
     }
 
     /// Phase Gate property: TileState transitions only follow spec

@@ -407,6 +407,18 @@ pub fn overlay_get(entity: Entity) -> Option<PendingTransform> {
     OVERLAY.with(|o| o.borrow().get(&entity).copied())
 }
 
+/// `true` when no pending 3D transform *or* parent writes exist this frame.
+///
+/// The world-space read-through walks the ancestor chain merging both the
+/// transform overlay (translation/rotation/scale) and the parent overlay
+/// (pending reparents change the chain shape). When both are empty the walk
+/// cannot find any dirty ancestor, so the getters can skip it entirely and
+/// return the live `GlobalTransform3D`. This is the cheap guard for the
+/// hot, no-writes-anywhere frame.
+pub fn transform_or_parent_overlay_is_empty() -> bool {
+    OVERLAY.with(|o| o.borrow().is_empty()) && PARENT_OVERLAY.with(|o| o.borrow().is_empty())
+}
+
 /// Record a pending full 2D-transform write into the overlay (from `SetTransform2D`).
 pub fn overlay_record_transform_2d(entity: Entity, transform: FfiTransform2D) {
     OVERLAY_2D.with(|o| {
@@ -435,6 +447,25 @@ pub fn overlay_record_rotation_2d(entity: Entity, rotation: f32) {
 /// Return this script's pending 2D transform writes for `entity`, if any.
 pub fn overlay_get_2d(entity: Entity) -> Option<PendingTransform2D> {
     OVERLAY_2D.with(|o| o.borrow().get(&entity).copied())
+}
+
+/// `true` when no pending 2D transform *or* parent writes exist this frame.
+///
+/// The 2D analog of [`transform_or_parent_overlay_is_empty`]. The 2D
+/// world-space read-through walks the ancestor chain merging both the 2D
+/// transform overlay (translation/rotation/scale) and the parent overlay
+/// (pending reparents change the chain shape; 2D hierarchy uses the same
+/// `Parent`/`Children` components as 3D). When both are empty the walk cannot
+/// find any dirty ancestor, so the getters can skip it and return the live
+/// `GlobalTransform2D`. This is the cheap guard for the hot, no-2D-writes frame.
+///
+/// A pending *3D* transform overlay cannot affect a 2D descendant's
+/// `GlobalTransform2D` — 2D propagation only composes `LocalTransform2D` chains
+/// through `GlobalTransform2D` and never reads `GlobalTransform3D`, and an
+/// entity's archetype is either 2D or 3D, never both — so this guard
+/// deliberately ignores the 3D transform overlay.
+pub fn transform_2d_or_parent_overlay_is_empty() -> bool {
+    OVERLAY_2D.with(|o| o.borrow().is_empty()) && PARENT_OVERLAY.with(|o| o.borrow().is_empty())
 }
 
 /// Record a pending whole-camera write into the overlay (from `SetCamera3D`).

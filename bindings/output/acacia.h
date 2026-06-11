@@ -679,6 +679,7 @@ acacia_status_code acacia_asset_load(const uint8_t* key_ptr, int32_t key_len, ui
 acacia_status_code acacia_asset_load_ref(const uint8_t* asset_id_ptr, uint64_t* out_handle);
 int32_t acacia_asset_type_name_ref(const uint8_t* asset_id_ptr, uint8_t* out_ptr, int32_t out_len);
 int32_t acacia_asset_type_compatible_ref(const uint8_t* asset_id_ptr, const uint8_t* type_name_ptr, int32_t type_name_len);
+int32_t acacia_asset_resident_count(const uint8_t* type_name_ptr, int32_t type_name_len);
 int32_t acacia_asset_path_ref(const uint8_t* asset_id_ptr, uint8_t* out_ptr, int32_t out_len);
 int32_t acacia_asset_dependency_count_ref(const uint8_t* asset_id_ptr);
 acacia_status_code acacia_asset_dependency_ref(const uint8_t* asset_id_ptr, int32_t index, uint8_t* out_asset_id_ptr);
@@ -1065,6 +1066,9 @@ acacia_status_code acacia_material_set_roughness(uint64_t id_lo, uint64_t id_hi,
 acacia_status_code acacia_material_get_emissive(uint64_t id_lo, uint64_t id_hi, float* out_r, float* out_g, float* out_b);
 acacia_status_code acacia_material_set_emissive(uint64_t id_lo, uint64_t id_hi, float r, float g, float b);
 acacia_status_code acacia_mesh_create_primitive(uint8_t kind, uint32_t param0, uint32_t param1, const uint8_t* asset_id_ptr);
+acacia_status_code acacia_mesh_create_from_data(const uint8_t* asset_id_ptr, const float* positions_ptr, uint32_t vertex_count, const float* normals_ptr, uint32_t normal_count, const float* uvs_ptr, uint32_t uv_count, const float* colors_ptr, uint32_t color_count, const uint32_t* indices_ptr, uint32_t index_count);
+acacia_status_code acacia_mesh_update_from_data(const uint8_t* asset_id_ptr, const float* positions_ptr, uint32_t vertex_count, const float* normals_ptr, uint32_t normal_count, const float* uvs_ptr, uint32_t uv_count, const float* colors_ptr, uint32_t color_count, const uint32_t* indices_ptr, uint32_t index_count);
+acacia_status_code acacia_mesh_release(const uint8_t* asset_id_ptr);
 acacia_status_code acacia_mesh_renderer_get(acacia_entity entity, acacia_mesh_renderer* out);
 acacia_status_code acacia_mesh_renderer_set(acacia_entity entity, const acacia_mesh_renderer* data);
 acacia_status_code acacia_mesh_renderer_set_color(acacia_entity entity, float r, float g, float b, float a);

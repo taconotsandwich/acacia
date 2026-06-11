@@ -122,11 +122,10 @@ public class TomlReaderTests
     }
 
     [Fact]
-    public void Parse_StopsAtTableHeader()
+    public void Parse_RootTypeIsEnvelope_NestedTypeKeyStaysInTable()
     {
-        // The flat reader models only root-level key=value pairs. A table header ends the root
-        // section: the top-level type and flat fields above it are read, and the nested tables
-        // below (parsed natively by the consuming asset type) are ignored rather than throwing.
+        // The root `type` is the asset-type envelope. A `type` key inside a table (e.g. an input
+        // action's value type) is an ordinary nested field and must NOT shadow the root type.
         var toml = "type = \"InputActionMapAsset\"\n"
             + "[maps.Gameplay.actions.Move]\n"
             + "type = \"Vector2\"\n"
@@ -134,7 +133,112 @@ public class TomlReaderTests
             + "composite = \"Wasd\"";
         var (typeName, fields) = TomlReader.Parse(toml);
         Assert.Equal("InputActionMapAsset", typeName);
-        Assert.Empty(fields);
+
+        var maps = Assert.IsType<Dictionary<string, object>>(fields["maps"]);
+        var gameplay = Assert.IsType<Dictionary<string, object>>(maps["Gameplay"]);
+        var actions = Assert.IsType<Dictionary<string, object>>(gameplay["actions"]);
+        var move = Assert.IsType<Dictionary<string, object>>(actions["Move"]);
+        Assert.Equal("Vector2", move["type"]);
+        var bindings = Assert.IsType<List<object>>(move["bindings"]);
+        var first = Assert.IsType<Dictionary<string, object>>(bindings[0]);
+        Assert.Equal("Wasd", first["composite"]);
+    }
+
+    [Fact]
+    public void Parse_SubtablePathWalksIntoLastArrayOfTablesEntry()
+    {
+        // A sub-table path through an array-of-tables targets the most recently appended element:
+        // [a.b.parts] after [[a.b]] opens `parts` inside the last `b` entry. The authored
+        // InputActionMapAsset uses exactly this shape for a TwoKey composite's [parts] table under
+        // its [[bindings]] -- regression guard for the natively-parsed input map (api_findings #49).
+        var toml = "type = \"InputActionMapAsset\"\n"
+            + "[maps.Gameplay.actions.Ascend]\n"
+            + "type = \"Axis\"\n"
+            + "[[maps.Gameplay.actions.Ascend.bindings]]\n"
+            + "composite = \"TwoKey\"\n"
+            + "[maps.Gameplay.actions.Ascend.bindings.parts]\n"
+            + "positive = \"Keyboard/Space\"\n"
+            + "negative = \"Keyboard/LeftShift\"";
+        var (typeName, fields) = TomlReader.Parse(toml);
+        Assert.Equal("InputActionMapAsset", typeName);
+
+        var maps = Assert.IsType<Dictionary<string, object>>(fields["maps"]);
+        var gameplay = Assert.IsType<Dictionary<string, object>>(maps["Gameplay"]);
+        var actions = Assert.IsType<Dictionary<string, object>>(gameplay["actions"]);
+        var ascend = Assert.IsType<Dictionary<string, object>>(actions["Ascend"]);
+        var bindings = Assert.IsType<List<object>>(ascend["bindings"]);
+        var binding = Assert.IsType<Dictionary<string, object>>(Assert.Single(bindings));
+        Assert.Equal("TwoKey", binding["composite"]);
+        var parts = Assert.IsType<Dictionary<string, object>>(binding["parts"]);
+        Assert.Equal("Keyboard/Space", parts["positive"]);
+        Assert.Equal("Keyboard/LeftShift", parts["negative"]);
+    }
+
+    [Fact]
+    public void Parse_MultipleArrayEntriesEachGetTheirOwnSubtable()
+    {
+        // Each [[bindings]] entry gets its own [bindings.parts]: the sub-table must land in the
+        // entry it was authored under, not bleed across array elements.
+        var toml = "type = \"T\"\n"
+            + "[[bindings]]\n"
+            + "id = 1\n"
+            + "[bindings.parts]\n"
+            + "k = \"a\"\n"
+            + "[[bindings]]\n"
+            + "id = 2\n"
+            + "[bindings.parts]\n"
+            + "k = \"b\"";
+        var (_, fields) = TomlReader.Parse(toml);
+        var bindings = Assert.IsType<List<object>>(fields["bindings"]);
+        Assert.Equal(2, bindings.Count);
+        var first = Assert.IsType<Dictionary<string, object>>(bindings[0]);
+        Assert.Equal(1L, first["id"]);
+        Assert.Equal("a", Assert.IsType<Dictionary<string, object>>(first["parts"])["k"]);
+        var second = Assert.IsType<Dictionary<string, object>>(bindings[1]);
+        Assert.Equal(2L, second["id"]);
+        Assert.Equal("b", Assert.IsType<Dictionary<string, object>>(second["parts"])["k"]);
+    }
+
+    [Fact]
+    public void Parse_NestedTable()
+    {
+        var toml = "type = \"T\"\nname = \"root\"\n[atlas]\ncolumns = 4\nrows = 8";
+        var (_, fields) = TomlReader.Parse(toml);
+        Assert.Equal("root", fields["name"]);
+        var atlas = Assert.IsType<Dictionary<string, object>>(fields["atlas"]);
+        Assert.Equal(4L, atlas["columns"]);
+        Assert.Equal(8L, atlas["rows"]);
+    }
+
+    [Fact]
+    public void Parse_ArrayOfTables_AccumulatesEntries()
+    {
+        var toml = "type = \"T\"\n[[blocks]]\nid = 1\n[[blocks]]\nid = 2\n[[blocks]]\nid = 3";
+        var (_, fields) = TomlReader.Parse(toml);
+        var blocks = Assert.IsType<List<object>>(fields["blocks"]);
+        Assert.Equal(3, blocks.Count);
+        Assert.Equal(1L, Assert.IsType<Dictionary<string, object>>(blocks[0])["id"]);
+        Assert.Equal(2L, Assert.IsType<Dictionary<string, object>>(blocks[1])["id"]);
+        Assert.Equal(3L, Assert.IsType<Dictionary<string, object>>(blocks[2])["id"]);
+    }
+
+    [Fact]
+    public void Parse_MalformedTableHeader_Throws()
+    {
+        Assert.Throws<FormatException>(() => TomlReader.Parse("type = \"T\"\n[unterminated\nx = 1"));
+        Assert.Throws<FormatException>(() => TomlReader.Parse("type = \"T\"\n[]\nx = 1"));
+    }
+
+    [Fact]
+    public void ToTable_RejectsNonTable()
+    {
+        Assert.Throws<FormatException>(() => TomlReader.ToTable(5L, "atlas"));
+    }
+
+    [Fact]
+    public void ToTableArray_RejectsNonArray()
+    {
+        Assert.Throws<FormatException>(() => TomlReader.ToTableArray(5L, "blocks"));
     }
 
     [Fact]

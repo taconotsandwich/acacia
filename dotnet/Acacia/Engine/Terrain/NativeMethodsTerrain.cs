@@ -159,4 +159,76 @@ internal static partial class NativeMethods
         Entity entity, float world_x, float world_z,
         float brush_radius,
         [MarshalAs(UnmanagedType.I1)] bool punch);
+
+    // -------------------------------------------------------------
+    // Terrain tile content FFI. Spec §12: terrain STRUCTURE stays
+    // authored (TerrainData asset); these exports let a script supply
+    // tile CONTENT into an authored grid cell. `heights` are
+    // resolution^2 row-major world-space f32; optional `splats`
+    // (RGBA8 at the splat resolution) and `holes` (resolution^2 bool)
+    // pass length 0 + null for their defaults. Mirrors
+    // `acacia-scripting-ffi/src/ffi/terrain.rs`.
+    // -------------------------------------------------------------
+
+    /// <summary>
+    /// Fill an empty grid cell with caller-supplied content; the new
+    /// tile becomes resident (Active) immediately. Returns
+    /// <c>StatusCode.AlreadyExists</c> if the cell is occupied.
+    /// </summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_terrain_create_tile(
+        Entity entity, uint x, uint y,
+        nint heights, uint heights_len,
+        nint splats, uint splats_len,
+        nint holes, uint holes_len);
+
+    /// <summary>
+    /// Whole-tile replace of a resident tile's content. Returns
+    /// <c>StatusCode.InvalidHandle</c> if the tile is not resident.
+    /// </summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_terrain_update_tile(
+        Entity entity, uint x, uint y,
+        nint heights, uint heights_len,
+        nint splats, uint splats_len,
+        nint holes, uint holes_len);
+
+    /// <summary>
+    /// Write a sub-rectangle of world-space heights into a resident
+    /// tile's heightmap. <paramref name="heights"/> is
+    /// <c>region_w * region_h</c> f32 row-major.
+    /// </summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_terrain_write_heights(
+        Entity entity, uint x, uint y,
+        uint region_x, uint region_y, uint region_w, uint region_h,
+        nint heights, uint heights_len);
+
+    /// <summary>
+    /// Read a sub-rectangle of a resident tile's heightmap into
+    /// <paramref name="out_heights"/> as world-space f32 row-major.
+    /// </summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_terrain_read_heights(
+        Entity entity, uint x, uint y,
+        uint region_x, uint region_y, uint region_w, uint region_h,
+        nint out_heights, uint out_heights_len);
+
+    /// <summary>
+    /// Evict a script-created tile: drop its CPU data, release its GPU
+    /// slot, remove its collider. Returns
+    /// <c>StatusCode.InvalidHandle</c> for a streamed (non-scripted)
+    /// tile or an empty cell.
+    /// </summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_terrain_release_tile(Entity entity, uint x, uint y);
+
+    /// <summary>
+    /// Write the tile state at <c>(x, y)</c> into
+    /// <paramref name="out_state"/> as a u32:
+    /// <c>0 = Unloaded, 1 = Loading, 2 = Loaded, 3 = Active</c>.
+    /// </summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_terrain_get_tile_state(
+        Entity entity, uint x, uint y, nint out_state);
 }

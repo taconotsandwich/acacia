@@ -853,6 +853,47 @@ fn for_each_texel_in_region(
     }
 }
 
+/// Encode a sub-rectangle of caller-supplied world-space heights into a
+/// heightmap blob, reusing the same per-texel [`write_height`] path the
+/// sculpt brushes use (clamp to `height_range`, then R16Unorm range-map
+/// or R32Float passthrough). `heights` is `region.width * region.height`
+/// values in row-major order (row 0 first). Out-of-range texels are
+/// skipped by `write_height`, so a `region` outside the grid is a no-op
+/// rather than a panic — callers validate the region up front.
+///
+/// This is the shared encoder behind the terrain tile content FFI
+/// (`acacia_terrain_create_tile` / `_update_tile` / `_write_heights`):
+/// keeping it here guarantees script-authored and brush-authored
+/// heightmaps are byte-identical for the same inputs and the same
+/// format.
+pub fn write_heights_region(
+    heightmap: &mut [u8],
+    format: HeightmapFormat,
+    resolution: u32,
+    height_range: (f32, f32),
+    region: TexelRect,
+    heights: &[f32],
+) {
+    let region_width = region.width as usize;
+    for row in 0..region.height {
+        for col in 0..region.width {
+            let idx = (row as usize) * region_width + (col as usize);
+            let Some(&height) = heights.get(idx) else {
+                return;
+            };
+            write_height(
+                heightmap,
+                format,
+                resolution,
+                height_range,
+                region.x + col,
+                region.y + row,
+                height,
+            );
+        }
+    }
+}
+
 /// Write `height` into the heightmap at `(x, y)`, clamping to
 /// `height_range`. No-op when the index is out of bounds.
 fn write_height(

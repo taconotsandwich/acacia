@@ -435,3 +435,117 @@ fn stroke_end_rebuild_covers_multiple_affected_tiles() {
         );
     }
 }
+
+// ---------------------------------------------------------------------------
+// Script-created tile collider integration
+// ---------------------------------------------------------------------------
+//
+// A tile created through the terrain tile content API
+// (`acacia_terrain_create_tile`) lands in the *same* resident state a
+// streamed tile reaches: `state == Active`, a loaded `tile_data` handle,
+// `dirty_region == Some(full)`, and `scripted == true`. The upload
+// system latches `pending_collider_rebuild` exactly as it does for
+// streamed tiles (the GPU residency path is provenance-agnostic), and
+// the physics sync then builds a Rapier heightfield from the
+// script-supplied heights. This test reproduces that resident state
+// directly (the FFI crate depends on this one, so we cannot call the
+// FFI from here) and drives the documented latch + sync, proving a
+// script-created tile becomes physics-eligible like any other.
+
+/// Build the resident-tile state `acacia_terrain_create_tile` leaves
+/// behind: an `Active`, `scripted` tile child whose loaded data carries
+/// `raw_height` in every R16Unorm texel, with a full dirty region.
+fn spawn_scripted_active_tile(
+    world: &mut World,
+    terrain_entity: Entity,
+    resolution: u32,
+    raw_height: u16,
+) -> Entity {
+    let pixels = (resolution * resolution) as usize;
+    let mut heightmap = vec![0u8; pixels * 2];
+    for chunk in heightmap.chunks_exact_mut(2) {
+        let bytes = raw_height.to_le_bytes();
+        chunk[0] = bytes[0];
+        chunk[1] = bytes[1];
+    }
+    let data = TerrainTileData {
+        coord: UVec2::ZERO,
+        heightmap,
+        heightmap_mips: Vec::new(),
+        splatmaps: Vec::new(),
+        hole_mask: acacia_terrain::HoleMask::new(resolution),
+        detail_density: Vec::new(),
+        normal_map: Vec::new(),
+    };
+    let handle = Handle::<TerrainTileData>::new(AssetId::new());
+    handle.set_loading();
+    handle.set_loaded(data);
+
+    let child = world.spawn();
+    let mut tile = TerrainTile::unloaded(UVec2::ZERO);
+    tile.state = TileState::Active;
+    tile.tile_data = Some(handle);
+    tile.dirty_region = Some(acacia_terrain::TexelRect::full(resolution));
+    tile.scripted = true;
+    world.add_component(child, tile);
+    // Establish the parent/child hierarchy the upload + physics systems
+    // walk (mirrors `acacia_terrain_create_tile`'s `set_parent` call).
+    world.set_parent(child, terrain_entity);
+    child
+}
+
+#[test]
+fn scripted_tile_gets_a_rebuilt_collider_from_supplied_heights() {
+    let mut world = World::new();
+    register_components(&mut world);
+    let terrain_entity = world.spawn();
+    world.add_component(
+        terrain_entity,
+        terrain_with_loaded_data(UVec2::new(1, 1), 256.0, 65),
+    );
+
+    // A script supplies a tile with all texels mid-range (R16Unorm
+    // u16::MAX / 2 -> ~5.0 world units in the (0, 10) range).
+    let tile_entity = spawn_scripted_active_tile(&mut world, terrain_entity, 65, u16::MAX / 2);
+
+    // The upload system would latch the rebuild after clearing the full
+    // dirty region; mirror that here (keeps the test GPU-free, matching
+    // the stroke-end tests above).
+    let mut tile = world
+        .get_component::<TerrainTile>(tile_entity)
+        .cloned()
+        .unwrap();
+    assert!(tile.scripted, "fixture must mark the tile scripted");
+    assert_eq!(tile.dirty_region, Some(acacia_terrain::TexelRect::full(65)));
+    tile.pending_collider_rebuild = true;
+    world.add_component(tile_entity, tile);
+
+    // Physics sync builds the Rapier heightfield from the supplied
+    // heights.
+    sync_terrain_colliders_system(&mut world);
+
+    assert!(
+        world
+            .get_component::<TerrainCollider>(tile_entity)
+            .is_some(),
+        "scripted tile must get a TerrainCollider marker",
+    );
+    let heights = match world.get_component::<Collider>(tile_entity).cloned() {
+        Some(Collider::Heightfield { heights, .. }) => heights,
+        other => panic!("expected Heightfield collider for scripted tile, got {other:?}"),
+    };
+    assert!(
+        (heights[0][0] - 5.0).abs() < 0.1,
+        "collider must carry the script-supplied mid-range height; got {}",
+        heights[0][0],
+    );
+    let tile_after = world.get_component::<TerrainTile>(tile_entity).unwrap();
+    assert!(
+        !tile_after.pending_collider_rebuild,
+        "physics sync should clear the latch after building the collider",
+    );
+    assert!(
+        tile_after.scripted,
+        "the scripted provenance marker survives collider construction",
+    );
+}

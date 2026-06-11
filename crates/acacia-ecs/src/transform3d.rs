@@ -47,6 +47,17 @@ impl GlobalTransform3D {
             scale: Vec3::ONE,
         }
     }
+
+    /// Combine this world-space transform (treated as a parent) with a child's
+    /// local-space transform to produce the child's world-space transform.
+    ///
+    /// This is the same composition transform propagation applies, exposed so
+    /// callers outside this crate (e.g. the scripting read-through overlay) can
+    /// recompute a world transform from an overlaid local transform without
+    /// duplicating the affine math.
+    pub fn combined_with_local(&self, child: &LocalTransform3D) -> GlobalTransform3D {
+        combine(self, child)
+    }
 }
 
 impl Default for GlobalTransform3D {

@@ -86,6 +86,18 @@ impl GlobalTransform2D {
     pub fn affine(&self) -> Affine2D {
         Affine2::from_scale_angle_translation(self.scale, self.rotation, self.position)
     }
+
+    /// Combine this world-space transform (treated as a parent) with a child's
+    /// local-space transform to produce the child's world-space transform.
+    ///
+    /// This is the same composition transform propagation applies (see
+    /// [`combine_2d`]), exposed so callers outside this crate (e.g. the
+    /// scripting read-through overlay) can recompute a world transform from an
+    /// overlaid local transform without duplicating the affine math. It inherits
+    /// `combine_2d`'s negative-scale caveat verbatim.
+    pub fn combined_with_local(&self, child: &LocalTransform2D) -> GlobalTransform2D {
+        combine_2d(self, child)
+    }
 }
 
 impl Default for GlobalTransform2D {

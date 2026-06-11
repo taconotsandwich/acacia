@@ -27,7 +27,6 @@ pub struct CharacterController3D {
     pub skin_width: f32,
     pub slope_limit: f32,
     pub step_height: f32,
-    pub gravity_scale: f32,
     pub snap_to_ground: f32,
     pub layers: u32,
     pub max_iterations: u32,
@@ -53,7 +52,6 @@ impl Default for CharacterController3D {
             skin_width: 0.02,
             slope_limit: std::f32::consts::FRAC_PI_4,
             step_height: 0.3,
-            gravity_scale: 1.0,
             snap_to_ground: 0.1,
             layers: u32::MAX,
             max_iterations: 4,
@@ -79,7 +77,6 @@ mod tests {
         assert!((cc.skin_width - 0.02).abs() < 1e-6);
         assert!((cc.slope_limit - std::f32::consts::FRAC_PI_4).abs() < 1e-6);
         assert!((cc.step_height - 0.3).abs() < 1e-6);
-        assert!((cc.gravity_scale - 1.0).abs() < 1e-6);
         assert!((cc.snap_to_ground - 0.1).abs() < 1e-6);
         assert_eq!(cc.layers, u32::MAX);
         assert_eq!(cc.max_iterations, 4);
@@ -108,7 +105,6 @@ mod tests {
         assert_eq!(deserialized.skin_width, cc.skin_width);
         assert_eq!(deserialized.slope_limit, cc.slope_limit);
         assert_eq!(deserialized.step_height, cc.step_height);
-        assert_eq!(deserialized.gravity_scale, cc.gravity_scale);
         assert_eq!(deserialized.snap_to_ground, cc.snap_to_ground);
         assert_eq!(deserialized.layers, cc.layers);
         assert_eq!(deserialized.max_iterations, cc.max_iterations);

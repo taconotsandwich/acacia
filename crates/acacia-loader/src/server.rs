@@ -398,6 +398,27 @@ impl AssetServer {
         Some(entry.type_name.clone())
     }
 
+    /// Count resident (tracked) assets whose registered type name set contains
+    /// `type_name`. Backs the script-facing `Assets.ResidentCount<T>()`
+    /// diagnostic: it counts every resident asset of the type — authored assets
+    /// loaded from the catalog AND anonymous assets minted by scripts (e.g.
+    /// `Mesh.Create`), because each load records its asset's registered type
+    /// names regardless of whether a catalog entry exists. The load-record map
+    /// is kept in lockstep with the live handle map on load/release/eviction, so
+    /// this is the true resident count, not a high-water mark.
+    pub fn resident_count_by_type_name(&self, type_name: &str) -> usize {
+        self.load_records
+            .iter()
+            .filter(|record| {
+                record
+                    .value()
+                    .registered_type_names
+                    .iter()
+                    .any(|name| name == type_name)
+            })
+            .count()
+    }
+
     /// Snapshot of every catalog entry across all registered catalogs.
     ///
     /// Returns owned entries (not references) so callers can drop the
@@ -1248,6 +1269,26 @@ impl AssetServer {
             handle.erased_set_missing();
             self.push_event_sync(AssetEvent::Removed { id: asset_id });
         }
+    }
+
+    /// Release a tracked asset: drop its CPU-side entry and emit the `Removed`
+    /// event downstream caches (e.g. the GPU mesh cache) evict on. Returns
+    /// `true` if an entry was present and removed, `false` if the id was already
+    /// gone.
+    ///
+    /// Unlike [`mark_missing`](Self::mark_missing), which keeps the handle alive
+    /// in a `Missing` state for hot-reload, this fully forgets the asset so a
+    /// later lookup or reload sees an unregistered id. It backs the
+    /// script-facing `Mesh.Release` path: geometry created from script data has
+    /// no source file to reload from, so the entry should disappear outright.
+    pub fn release(&self, asset_id: AssetId) -> bool {
+        let removed = self.handles.remove(&asset_id).is_some();
+        if removed {
+            self.load_records.remove(&asset_id);
+            self.priorities.remove(&asset_id);
+            self.push_event_sync(AssetEvent::Removed { id: asset_id });
+        }
+        removed
     }
 
     /// Queue a hot-reload request. The hot_reload_system will process it.

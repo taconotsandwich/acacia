@@ -25,6 +25,27 @@ fn entity_from_u64(v: u64) -> Entity {
     Entity::new(v as u32, (v >> 32) as u32)
 }
 
+/// Combine two depenetration components on a single axis: keep whichever pushes
+/// further from zero, preserving sign. If they disagree in sign, keep the larger
+/// magnitude (a deeper overlap on that axis wins).
+#[inline]
+fn max_toward(a: f32, b: f32) -> f32 {
+    if a.abs() >= b.abs() {
+        a
+    } else {
+        b
+    }
+}
+
+/// Conservative distance from a shape's centre to its surface along `dir`,
+/// derived from the shape's local AABB. Used by the depenetration fallback to
+/// push a fully-engulfed shape entirely clear of a surface (not just its centre).
+fn shape_extent_along(shape: &rapier3d::prelude::SharedShape, dir: glam::Vec3) -> f32 {
+    let aabb = shape.compute_local_aabb();
+    let half = vec3_from_rapier(aabb.half_extents());
+    half.x * dir.x.abs() + half.y * dir.y.abs() + half.z * dir.z.abs()
+}
+
 /// The core physics simulation resource wrapping Rapier.
 pub struct PhysicsWorld {
     pub(crate) pipeline: PhysicsPipeline,
@@ -736,13 +757,156 @@ impl PhysicsWorld {
             .cast_shape(&shape_pos, shape_vel, rapier_shape.as_ref(), options)
             .and_then(|(handle, hit)| {
                 let entity = self.collider_to_entity.get(&handle)?;
+                // `normal1` is the outward normal on the world collider (the
+                // obstacle), in world space, pointing back toward the cast shape
+                // -- matching raycast's surface-normal convention. `normal2` (the
+                // cast shape's own outward normal, pointing into the obstacle) is
+                // the opposite, and for a downward cast onto a floor it points
+                // straight down, which would misclassify the floor as a ceiling
+                // in the character controller. Use `normal1`.
                 Some(PhysicsHit {
                     entity: *entity,
                     point: origin + dir_normalized * hit.time_of_impact,
-                    normal: vec3_from_rapier(hit.normal2),
+                    normal: vec3_from_rapier(hit.normal1),
                     distance: hit.time_of_impact,
                 })
             })
+    }
+
+    /// Compute the minimal translation that pushes a query shape out of any
+    /// colliders it currently overlaps.
+    ///
+    /// For each overlapping collider, a contact query yields the penetration
+    /// depth and the world-space separation normal (pointing from the obstacle
+    /// toward the query shape). Penetrations shallower than `skin_width` are
+    /// ignored so a character resting flush against the ground does not jitter;
+    /// only real overlaps contribute. The returned vector points the shape out
+    /// of the deepest contact along each axis and has length equal to the
+    /// required push-out distance (penetration beyond the skin plus the skin
+    /// itself). Returns `Vec3::ZERO` when nothing is penetrated.
+    ///
+    /// The caller is responsible for capping how much of this translation it
+    /// applies per frame so that deep overlaps resolve gradually rather than
+    /// teleporting.
+    pub fn depenetration(
+        &self,
+        shape: &QueryShape,
+        origin: Vec3,
+        rotation: Quat,
+        skin_width: f32,
+        layer_mask: u32,
+    ) -> Vec3 {
+        use rapier3d::parry::query::contact;
+
+        let filter = self.make_query_filter(PhysicsQueryFilter::from_layer_mask(layer_mask));
+        let query_pipeline = self.broad_phase.as_query_pipeline(
+            self.narrow_phase.query_dispatcher(),
+            &self.rigid_body_set,
+            &self.collider_set,
+            filter,
+        );
+        let rapier_shape = Self::query_shape_to_rapier(shape);
+        let shape_pos = isometry_to_rapier(origin, rotation);
+
+        // Gather candidate colliders straight from the broad-phase BVH by AABB
+        // overlap, then resolve each with an exact contact query. We deliberately
+        // do NOT route through `intersect_shape`: its boolean intersection test
+        // is unreliable for a convex shape fully engulfed in a large collider
+        // (e.g. a character spawned deep inside solid ground), whereas the
+        // contact query's GJK/EPA reports the penetration robustly in that case.
+        let shape_aabb = rapier_shape.compute_aabb(&shape_pos);
+
+        // Accumulate the push-out as the per-axis maximum of each contact's
+        // correction. Summing instead would double-count shared corners (e.g.
+        // two floor triangles under a box), overshooting the shape upward.
+        let mut push = Vec3::ZERO;
+        let leaves = query_pipeline
+            .bvh
+            .leaves(|node: &rapier3d::parry::partitioning::BvhNode| {
+                node.aabb().intersects(&shape_aabb)
+            });
+        for leaf in leaves {
+            let Some((collider, handle)) = query_pipeline.colliders.get_unknown_gen(leaf) else {
+                continue;
+            };
+            if !query_pipeline
+                .filter
+                .test(query_pipeline.bodies, handle, collider)
+            {
+                continue;
+            }
+
+            let Ok(Some(contact)) = contact(
+                &shape_pos,
+                rapier_shape.as_ref(),
+                collider.position(),
+                collider.shape(),
+                0.0,
+            ) else {
+                continue;
+            };
+
+            // `dist < 0` is penetration depth.
+            let penetration = -contact.dist;
+            // `normal1` points from the character toward the obstacle, so the
+            // separation direction is its negation.
+            let mut separation = vec3_from_rapier(-contact.normal1);
+
+            let (dir, push_dist) = if penetration > skin_width {
+                // Reliable contact: push fully out and leave a skin-width gap so
+                // the swept move-and-slide that follows has clearance, rather
+                // than immediately re-detecting a zero-distance contact.
+                let dir = separation.normalize_or_zero();
+                (dir, penetration + skin_width)
+            } else {
+                // The contact query degenerates (reports a near-zero distance)
+                // when the convex character is engulfed deep inside a much larger
+                // solid -- EPA cannot recover the penetration depth there. Fall
+                // back to projecting the shape centre onto the collider: if the
+                // centre is inside, the projection gives the nearest surface
+                // point, and we step the character toward it. This is capped per
+                // frame by the caller and converges over a few frames until the
+                // shape straddles the surface and the contact query takes over.
+                // `solid = false` so an interior query point projects to the
+                // nearest boundary (with `is_inside = true`) instead of returning
+                // the point itself.
+                let projection = collider.shape().project_point(
+                    collider.position(),
+                    crate::conversions::vec3_to_rapier(origin),
+                    false,
+                );
+                if !projection.is_inside {
+                    continue;
+                }
+                let to_surface = vec3_from_rapier(projection.point) - origin;
+                separation = to_surface;
+                let dir = separation.normalize_or_zero();
+                if dir == Vec3::ZERO {
+                    continue;
+                }
+                // Move the whole shape clear: the centre must travel the distance
+                // to the surface PLUS the shape's own extent along the push
+                // direction (so the trailing side clears too), plus a skin gap.
+                // The per-frame cap keeps this gradual; once the shape pokes out,
+                // the precise contact branch above takes over.
+                let extent = shape_extent_along(&rapier_shape, dir);
+                (dir, to_surface.length() + extent + skin_width)
+            };
+
+            if dir == Vec3::ZERO {
+                continue;
+            }
+            let correction = dir * push_dist;
+            // Combine per axis by keeping whichever component pushes further in
+            // its own direction; this resolves the deepest overlap on each axis
+            // without summing shared corrections.
+            push = Vec3::new(
+                max_toward(push.x, correction.x),
+                max_toward(push.y, correction.y),
+                max_toward(push.z, correction.z),
+            );
+        }
+        push
     }
 
     /// Find all colliders overlapping a sphere.

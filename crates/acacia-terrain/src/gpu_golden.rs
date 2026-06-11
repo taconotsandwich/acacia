@@ -532,6 +532,7 @@ fn setup_world(gpu: GpuDevice, opts: SetupOpts) -> (World, acacia_core::Entity) 
             dirty_region: None,
             pending_collider_rebuild: false,
             target_mip: 0,
+            scripted: false,
         },
     );
     world.add_component(tile_entity, Parent(terrain_entity));

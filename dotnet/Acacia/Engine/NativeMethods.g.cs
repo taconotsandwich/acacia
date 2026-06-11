@@ -152,6 +152,10 @@ internal static partial class NativeMethods
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern int acacia_asset_type_compatible_ref(IntPtr asset_id_ptr, IntPtr type_name_ptr, int type_name_len);
 
+    /// <summary>Count resident (tracked) assets of a given catalog type name (authored and script-created).</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern int acacia_asset_resident_count(IntPtr type_name_ptr, int type_name_len);
+
     /// <summary>Get the first catalog path/key for an asset ID.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern int acacia_asset_path_ref(IntPtr asset_id_ptr, IntPtr out_ptr, int out_len);
@@ -1695,6 +1699,18 @@ internal static partial class NativeMethods
     /// <summary>Build a primitive mesh (0=cube, 1=plane, 2=sphere, 3=capsule) and register it with the AssetServer under the given UUID. param0/param1 are subdivision counts for sphere (sectors, rings) and capsule (sectors, half_stacks).</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_mesh_create_primitive(byte kind, uint param0, uint param1, IntPtr asset_id_ptr);
+
+    /// <summary>Create a mesh asset from caller-supplied vertex channels and a triangle-list index buffer, register it with the AssetServer under the given UUID. Positions and indices are required; normals/uvs/colors are optional (null pointer + zero count to omit, otherwise count must equal vertex_count). The vertex format is derived from which channels are present; bounds are computed engine-side.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_mesh_create_from_data(IntPtr asset_id_ptr, IntPtr positions_ptr, uint vertex_count, IntPtr normals_ptr, uint normal_count, IntPtr uvs_ptr, uint uv_count, IntPtr colors_ptr, uint color_count, IntPtr indices_ptr, uint index_count);
+
+    /// <summary>Replace the geometry of an already-registered mesh asset in place. Re-encodes and reloads the asset (emitting AssetEvent::Reloaded), so the GPU mesh cache evicts and re-uploads next frame and frustum-cull bounds refresh automatically. Updating an unregistered or released id fails.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_mesh_update_from_data(IntPtr asset_id_ptr, IntPtr positions_ptr, uint vertex_count, IntPtr normals_ptr, uint normal_count, IntPtr uvs_ptr, uint uv_count, IntPtr colors_ptr, uint color_count, IntPtr indices_ptr, uint index_count);
+
+    /// <summary>Release a script-created mesh asset: drop its CPU entry and emit the Removed event the GPU mesh cache evicts on. The caller must detach the mesh from renderers first. Using the id afterwards fails.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_mesh_release(IntPtr asset_id_ptr);
 
     /// <summary>Read the MeshRenderer3D component from an entity.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]

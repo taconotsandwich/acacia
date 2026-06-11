@@ -1,12 +1,33 @@
 using System.Numerics;
+using System.Runtime.InteropServices;
 using Acacia.Engine.Terrain;
 using TerrainComponent = Acacia.Engine.Terrain.Terrain;
+using TerrainTileContent = Acacia.Engine.Terrain.TerrainTileData;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
 
 public class TerrainApiValidationTests
 {
+    private const int ContentResolution = 9;
+
+    /// <summary>
+    /// A standalone <see cref="TerrainComponent"/> with a loaded
+    /// <see cref="TerrainData"/> (so the content-API validation that
+    /// depends on resolution can run) but no live entity, so the FFI
+    /// crossing is gated behind <see cref="InvalidEntityException"/>.
+    /// </summary>
+    private static TerrainComponent ContentTerrain()
+    {
+        return new TerrainComponent
+        {
+            TerrainData = TerrainData.LoadedFromHeader(
+                4, 4, 64f, 0f, 10f, ContentResolution, ContentResolution, HeightmapFormat.R16Unorm),
+        };
+    }
+
+    private static float[] FullHeights() => new float[ContentResolution * ContentResolution];
+
     [Fact]
     public void LoadedFromHeader_RejectsUndefinedHeightmapFormat()
     {
@@ -155,5 +176,202 @@ public class TerrainApiValidationTests
             () => terrain.Raycast(Vector3.Zero, Vector3.Zero, 1f, out _, out _));
         Assert.Throws<ArgumentOutOfRangeException>(
             () => terrain.Raycast(Vector3.Zero, Vector3.UnitZ, float.NaN, out _, out _));
+    }
+
+    // --- Terrain tile content API validation --------------------------
+    //
+    // The TerrainTileData / TexelRect contract is validated in managed
+    // code before any FFI crossing. The full create/update/write/read/
+    // release round-trip through a live World is covered by the Rust FFI
+    // tests in `crates/acacia-scripting-ffi/src/ffi/terrain.rs`; the
+    // unit-test host has no global world pointer, so reaching a live
+    // entity is not possible here.
+
+    [Fact]
+    public void CreateTile_RejectsNegativeCoordinate()
+    {
+        var terrain = ContentTerrain();
+        var content = new TerrainTileContent { Heights = FullHeights() };
+        // A ref struct cannot be captured by an Assert.Throws lambda.
+        Exception? caught = null;
+        try { terrain.CreateTile(-1, 0, in content); }
+        catch (Exception ex) { caught = ex; }
+        Assert.IsType<ArgumentOutOfRangeException>(caught);
+    }
+
+    [Fact]
+    public void CreateTile_RejectsCoordinateOutsideGrid()
+    {
+        var terrain = ContentTerrain(); // 4x4 grid
+        var content = new TerrainTileContent { Heights = FullHeights() };
+        Exception? caught = null;
+        try { terrain.CreateTile(4, 0, in content); }
+        catch (Exception ex) { caught = ex; }
+        Assert.IsType<ArgumentOutOfRangeException>(caught);
+    }
+
+    [Fact]
+    public void CreateTile_RejectsWrongHeightCount()
+    {
+        var terrain = ContentTerrain();
+        var content = new TerrainTileContent { Heights = new float[ContentResolution] };
+        Exception? caught = null;
+        try { terrain.CreateTile(0, 0, in content); }
+        catch (Exception ex) { caught = ex; }
+        Assert.IsType<ArgumentException>(caught);
+    }
+
+    [Fact]
+    public void CreateTile_RejectsNonFiniteHeight()
+    {
+        var terrain = ContentTerrain();
+        float[] heights = FullHeights();
+        heights[0] = float.NaN;
+        var content = new TerrainTileContent { Heights = heights };
+        Exception? caught = null;
+        try { terrain.CreateTile(0, 0, in content); }
+        catch (Exception ex) { caught = ex; }
+        Assert.IsType<ArgumentException>(caught);
+    }
+
+    [Fact]
+    public void CreateTile_RejectsMismatchedSplatLength()
+    {
+        var terrain = ContentTerrain();
+        var content = new TerrainTileContent
+        {
+            Heights = FullHeights(),
+            Splats = new byte[3], // not splatRes^2 * 4
+        };
+        Exception? caught = null;
+        try { terrain.CreateTile(0, 0, in content); }
+        catch (Exception ex) { caught = ex; }
+        Assert.IsType<ArgumentException>(caught);
+    }
+
+    [Fact]
+    public void CreateTile_RejectsMismatchedHoleLength()
+    {
+        var terrain = ContentTerrain();
+        var content = new TerrainTileContent
+        {
+            Heights = FullHeights(),
+            Holes = new bool[3], // not resolution^2
+        };
+        Exception? caught = null;
+        try { terrain.CreateTile(0, 0, in content); }
+        catch (Exception ex) { caught = ex; }
+        Assert.IsType<ArgumentException>(caught);
+    }
+
+    [Fact]
+    public void CreateTile_WithValidData_ReachesEntityGuardBeforeFfi()
+    {
+        // With well-formed content but no live entity, the entity guard
+        // (itself an FFI call) rejects the request before the content
+        // FFI is reached — the realistic boundary for an instance API in
+        // the world-less unit-test host.
+        var terrain = ContentTerrain();
+        var content = new TerrainTileContent { Heights = FullHeights() };
+        Exception? caught = null;
+        try { terrain.CreateTile(0, 0, in content); }
+        catch (Exception ex) { caught = ex; }
+        Assert.IsType<InvalidEntityException>(caught);
+    }
+
+    [Fact]
+    public void UpdateTile_ValidatesDataBeforeEntityGuard()
+    {
+        var terrain = ContentTerrain();
+        var content = new TerrainTileContent { Heights = new float[ContentResolution] };
+        Exception? caught = null;
+        try { terrain.UpdateTile(0, 0, in content); }
+        catch (Exception ex) { caught = ex; }
+        Assert.IsType<ArgumentException>(caught);
+    }
+
+    [Fact]
+    public void WriteHeights_RejectsMismatchedSpanLength()
+    {
+        var terrain = ContentTerrain();
+        var region = new TexelRect(0, 0, 2, 2);
+        Assert.Throws<ArgumentException>(
+            () => terrain.WriteHeights(0, 0, in region, new float[3]));
+    }
+
+    [Fact]
+    public void WriteHeights_RejectsRegionOutsideTile()
+    {
+        var terrain = ContentTerrain(); // resolution 9
+        var region = new TexelRect(8, 8, 2, 2); // spills past the 9x9 tile
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => terrain.WriteHeights(0, 0, in region, new float[4]));
+    }
+
+    [Fact]
+    public void WriteHeights_RejectsNonPositiveRegion()
+    {
+        var terrain = ContentTerrain();
+        var region = new TexelRect(0, 0, 0, 2);
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => terrain.WriteHeights(0, 0, in region, Array.Empty<float>()));
+    }
+
+    [Fact]
+    public void ReadHeights_RejectsMismatchedSpanLength()
+    {
+        var terrain = ContentTerrain();
+        var region = new TexelRect(0, 0, 2, 2);
+        Assert.Throws<ArgumentException>(
+            () => terrain.ReadHeights(0, 0, in region, new float[3]));
+    }
+
+    [Fact]
+    public void ReleaseTile_RejectsCoordinateOutsideGrid()
+    {
+        var terrain = ContentTerrain();
+        Assert.Throws<ArgumentOutOfRangeException>(() => terrain.ReleaseTile(9, 9));
+    }
+
+    [Fact]
+    public void GetTileState_RejectsNegativeCoordinate()
+    {
+        var terrain = ContentTerrain();
+        Assert.Throws<ArgumentOutOfRangeException>(() => terrain.GetTileState(-1, 0));
+    }
+
+    [Fact]
+    public void GetTileState_WithValidCoord_ReachesEntityGuardBeforeFfi()
+    {
+        var terrain = ContentTerrain();
+        Assert.Throws<InvalidEntityException>(() => terrain.GetTileState(0, 0));
+    }
+
+    [Fact]
+    public void TileContentFfiSymbols_AreExportedFromRuntime()
+    {
+        // Retention check: the six hand-written terrain tile content FFI
+        // symbols must be resolvable from the built runtime dylib (proves
+        // the explicit `retain!` entries in acacia-runtime keep them in
+        // the dynamic symbol table). Fail-soft on a fresh checkout with no
+        // built runtime, matching the other FFI-gated tests.
+        IntPtr handle = NativeFfiFixture.LoadedHandle;
+        if (handle == IntPtr.Zero)
+            return;
+
+        foreach (string symbol in new[]
+        {
+            "acacia_terrain_create_tile",
+            "acacia_terrain_update_tile",
+            "acacia_terrain_write_heights",
+            "acacia_terrain_read_heights",
+            "acacia_terrain_release_tile",
+            "acacia_terrain_get_tile_state",
+        })
+        {
+            Assert.True(
+                NativeLibrary.TryGetExport(handle, symbol, out _),
+                $"terrain tile content FFI symbol '{symbol}' is not exported from the runtime dylib");
+        }
     }
 }
