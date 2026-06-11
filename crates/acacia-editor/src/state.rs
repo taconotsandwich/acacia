@@ -7337,6 +7337,50 @@ mod tests {
         assert!(!node_file.nodes[0].scripts.contains_key("SampleBehaviour"));
     }
 
+    /// Regression: attaching a native component must seed its real defaults. A
+    /// bool field carrying `default_value = true` (harvested from the
+    /// registry's `default_fn`) writes `Boolean(true)` into the node's
+    /// component table; a bool field WITHOUT a `default_value` still falls back
+    /// to `field_type_default_toml` (`Boolean(false)`).
+    #[test]
+    fn attach_component_seeds_bool_defaults_from_descriptor() {
+        let mut descriptor = ComponentDescriptor::new(
+            DescriptorKey::new("acacia.test.DefaultedSample").unwrap(),
+            "DefaultedSample",
+            "Defaulted Sample",
+            ComponentCategory::Custom("test".to_string()),
+            ComponentClassification::authoring(),
+        );
+        let mut enabled = FieldDescriptor::new("Enabled", "Enabled", FieldType::Bool);
+        enabled.default_value = Some(DescriptorValue::new(true));
+        descriptor.fields.push(enabled);
+        // No default_value: must fall back to field_type_default_toml -> false.
+        descriptor
+            .fields
+            .push(FieldDescriptor::new("Hidden", "Hidden", FieldType::Bool));
+        let mut manifest = DescriptorManifest::new();
+        manifest.components.push(descriptor);
+
+        let mut state = EditorState::default();
+        attach_scene_document(&mut state);
+        state.set_component_manifest(manifest);
+        let node_id = Uuid::new_v4().to_string();
+        state.set_scene_nodes(vec![SceneNode::new(node_id.clone(), "Player")]);
+
+        state
+            .attach_component_to_node(&node_id, "DefaultedSample")
+            .unwrap();
+
+        let node_file = state.to_node_file().unwrap();
+        let table = node_file.nodes[0]
+            .components
+            .get("DefaultedSample")
+            .and_then(toml::Value::as_table)
+            .expect("component table");
+        assert_eq!(table.get("Enabled"), Some(&toml::Value::Boolean(true)));
+        assert_eq!(table.get("Hidden"), Some(&toml::Value::Boolean(false)));
+    }
+
     #[test]
     fn set_script_enabled_on_node_is_undoable_and_hidden_from_fields() {
         let (mut state, node_id) = scene_with_script_behaviors(&["Game.SampleBehaviour"]);

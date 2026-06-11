@@ -329,6 +329,8 @@ dependencies = [
  "acacia-render",
  "acacia-terrain",
  "acacia-vfx",
+ "serde_json",
+ "toml 0.8.23",
 ]
 
 [[package]]

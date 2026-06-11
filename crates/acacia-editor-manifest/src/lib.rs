@@ -15,7 +15,7 @@
 //! register their descriptors when the registry already exists.
 
 use acacia_animation::AnimationPlugin;
-use acacia_api_desc::DescriptorManifest;
+use acacia_api_desc::{ComponentDescriptor, DescriptorManifest, DescriptorValue, FieldDescriptor};
 use acacia_app::{App, MinimalPlugins};
 use acacia_audio::AudioPlugin;
 use acacia_navigation::NavigationPlugin;
@@ -58,9 +58,77 @@ pub fn build_builtin_manifest() -> DescriptorManifest {
     let mut manifest = DescriptorManifest::new();
     manifest.components = registry
         .descriptors()
-        .map(|descriptor| descriptor.component_descriptor.clone())
+        .map(|descriptor| {
+            let mut component = descriptor.component_descriptor.clone();
+            // The registry's `default_fn` is the authoritative source of a
+            // native component's real defaults (e.g. MeshRenderer3D's
+            // `Enabled = true`). The cloned `ComponentDescriptor` only carries
+            // field *types*, so without this its bool fields would seed as
+            // `false`. Harvest the default TOML table and copy each field's
+            // value into `FieldDescriptor.default_value` so downstream editor
+            // consumers (add-component seeding, inspector display,
+            // reset-to-default) read the correct value.
+            if let Some(default_fn) = descriptor.default_fn.as_ref() {
+                if let toml::Value::Table(table) = default_fn() {
+                    seed_field_defaults(&mut component, &table);
+                }
+            }
+            component
+        })
         .collect();
     manifest
+}
+
+/// Copy default values from a harvested TOML table into the matching fields of
+/// `component`, recursing into nested `Table` fields.
+fn seed_field_defaults(
+    component: &mut ComponentDescriptor,
+    table: &toml::map::Map<String, toml::Value>,
+) {
+    seed_fields(&mut component.fields, table);
+}
+
+fn seed_fields(fields: &mut [FieldDescriptor], table: &toml::map::Map<String, toml::Value>) {
+    for field in fields {
+        let Some(value) = table.get(&field.name) else {
+            continue;
+        };
+        if let acacia_api_desc::FieldType::Table {
+            fields: nested_fields,
+        } = &mut field.ty
+        {
+            if let toml::Value::Table(nested) = value {
+                seed_fields(nested_fields, nested);
+            }
+        }
+        field.default_value = Some(DescriptorValue(toml_to_json(value)));
+    }
+}
+
+/// Convert a harvested TOML value into the `serde_json::Value` representation
+/// stored in `FieldDescriptor.default_value`. The editor's
+/// `descriptor_value_to_toml` reverses this exactly: floats stay floats (so
+/// `as_i64()` returns `None` and the value round-trips to `Float`), integers
+/// stay integers, and tables/arrays recurse.
+fn toml_to_json(value: &toml::Value) -> serde_json::Value {
+    match value {
+        toml::Value::Boolean(value) => serde_json::Value::Bool(*value),
+        toml::Value::Integer(value) => serde_json::Value::Number((*value).into()),
+        toml::Value::Float(value) => serde_json::Number::from_f64(*value)
+            .map(serde_json::Value::Number)
+            .unwrap_or(serde_json::Value::Null),
+        toml::Value::String(value) => serde_json::Value::String(value.clone()),
+        toml::Value::Datetime(value) => serde_json::Value::String(value.to_string()),
+        toml::Value::Array(values) => {
+            serde_json::Value::Array(values.iter().map(toml_to_json).collect())
+        }
+        toml::Value::Table(values) => serde_json::Value::Object(
+            values
+                .iter()
+                .map(|(key, value)| (key.clone(), toml_to_json(value)))
+                .collect(),
+        ),
+    }
 }
 
 #[cfg(test)]
@@ -125,5 +193,80 @@ mod tests {
                 "built-in manifest is missing the `{expected}` authoring component; got {names:?}"
             );
         }
+    }
+
+    fn component<'a>(manifest: &'a DescriptorManifest, name: &str) -> &'a ComponentDescriptor {
+        manifest
+            .components
+            .iter()
+            .find(|component| component.name == name)
+            .unwrap_or_else(|| panic!("manifest missing `{name}` component"))
+    }
+
+    fn field<'a>(component: &'a ComponentDescriptor, name: &str) -> &'a FieldDescriptor {
+        component
+            .fields
+            .iter()
+            .find(|field| field.name == name)
+            .unwrap_or_else(|| panic!("`{}` missing `{name}` field", component.name))
+    }
+
+    /// Regression: native components must surface their real `Default` values in
+    /// `FieldDescriptor.default_value`. Harvesting only the cloned
+    /// `ComponentDescriptor` discarded the registry's `default_fn`, so bool
+    /// fields seeded as `false` (a fresh MeshRenderer3D arrived with `Enabled`
+    /// and `CastsShadows` unchecked). With the `default_fn` harvest in place
+    /// these carry `true`.
+    #[test]
+    fn mesh_renderer_bool_defaults_are_true() {
+        let manifest = build_builtin_manifest();
+        let mesh = component(&manifest, "MeshRenderer3D");
+
+        for field_name in ["Enabled", "CastsShadows"] {
+            let value = field(mesh, field_name)
+                .default_value
+                .as_ref()
+                .unwrap_or_else(|| panic!("MeshRenderer3D.{field_name} has no default_value"));
+            assert_eq!(
+                value,
+                &DescriptorValue::new(true),
+                "MeshRenderer3D.{field_name} default should be true"
+            );
+        }
+    }
+
+    /// Lights register through `register_with_default_component_descriptor`, so
+    /// their `default_fn` is `toml::Value::try_from(T::default())`. The harvest
+    /// must thread that through too: `DirectionalLight3D`'s `enabled` field
+    /// defaults to `true`.
+    #[test]
+    fn directional_light_enabled_default_is_true() {
+        let manifest = build_builtin_manifest();
+        let light = component(&manifest, "DirectionalLight3D");
+        let value = field(light, "enabled")
+            .default_value
+            .as_ref()
+            .expect("DirectionalLight3D.enabled has no default_value");
+        assert_eq!(value, &DescriptorValue::new(true));
+    }
+
+    /// The harvested defaults must round-trip back through the editor's
+    /// `descriptor_value_to_toml`: floats stay floats, integers stay integers.
+    /// MeshRenderer3D's `SortLayer`/`SortOrder` are integer defaults; asserting
+    /// they harvest as JSON integers guards the int-vs-float conversion.
+    #[test]
+    fn integer_defaults_harvest_as_integers() {
+        let manifest = build_builtin_manifest();
+        let mesh = component(&manifest, "MeshRenderer3D");
+        let value = field(mesh, "SortLayer")
+            .default_value
+            .as_ref()
+            .expect("MeshRenderer3D.SortLayer has no default_value");
+        assert_eq!(value, &DescriptorValue::new(0i64));
+        assert!(
+            value.0.as_i64().is_some(),
+            "integer default should harvest as a JSON integer, got {:?}",
+            value.0
+        );
     }
 }
