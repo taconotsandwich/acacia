@@ -33,6 +33,17 @@ fn entity_from_u64(v: u64) -> Entity {
     Entity::new(v as u32, (v >> 32) as u32)
 }
 
+/// Combine two depenetration components on a single axis: keep whichever pushes
+/// further from zero. 2D mirror of the 3D helper of the same name.
+#[inline]
+fn max_toward(a: f32, b: f32) -> f32 {
+    if a.abs() >= b.abs() {
+        a
+    } else {
+        b
+    }
+}
+
 /// One rapier2d simulation context plus ECS-Entity ↔ rapier-handle maps.
 /// Per-world `gravity` is `pub` so callers can override per world
 /// (plan deviation §2).
@@ -794,6 +805,109 @@ impl PhysicsWorld2D {
             normal: hit.normal1,
             distance: hit.time_of_impact,
         })
+    }
+
+    /// Compute the minimal translation that pushes a query shape out of any
+    /// colliders it currently overlaps. 2D mirror of
+    /// `acacia_physics::resources::PhysicsWorld::depenetration`.
+    ///
+    /// For each overlapping collider a contact query yields the penetration
+    /// depth and the world-space separation normal (pointing from the obstacle
+    /// toward the query shape). Penetrations shallower than `skin_width` are
+    /// ignored so a character resting flush does not jitter. When the contact
+    /// query degenerates for a shape engulfed deep inside a large solid, the
+    /// shape centre is projected onto the collider boundary as a fallback. The
+    /// returned vector points out of the deepest contact per axis; the caller
+    /// caps how much it applies per frame.
+    pub fn depenetration(
+        &self,
+        shape: QueryShape2D,
+        origin: Vec2,
+        angle: f32,
+        skin_width: f32,
+        query: PhysicsQuery2D,
+    ) -> Vec2 {
+        use rapier2d::parry::query::contact;
+
+        let filter = self.build_query_filter(query);
+        let pipeline = self.broad_phase.as_query_pipeline(
+            self.narrow_phase.query_dispatcher(),
+            &self.rigid_body_set,
+            &self.collider_set,
+            filter,
+        );
+        let pose = pose_from_pos_angle(origin, angle);
+        let shared: SharedShape = match shape {
+            QueryShape2D::Circle { radius } => SharedShape::ball(radius),
+            QueryShape2D::Box { half_extents } => {
+                SharedShape::cuboid(half_extents.x, half_extents.y)
+            }
+            QueryShape2D::Capsule {
+                half_height,
+                radius,
+            } => SharedShape::capsule_y(half_height, radius),
+        };
+        let shape_aabb = shared.compute_aabb(&pose);
+
+        let mut push = Vec2::ZERO;
+        let leaves = pipeline
+            .bvh
+            .leaves(|node: &rapier2d::parry::partitioning::BvhNode| {
+                node.aabb().intersects(&shape_aabb)
+            });
+        for leaf in leaves {
+            let Some((collider, handle)) = pipeline.colliders.get_unknown_gen(leaf) else {
+                continue;
+            };
+            if !pipeline.filter.test(pipeline.bodies, handle, collider) {
+                continue;
+            }
+
+            let Ok(Some(contact)) = contact(
+                &pose,
+                shared.as_ref(),
+                collider.position(),
+                collider.shape(),
+                0.0,
+            ) else {
+                continue;
+            };
+
+            let penetration = -contact.dist;
+            let mut separation = -contact.normal1;
+
+            let (dir, push_dist) = if penetration > skin_width {
+                let dir = separation.normalize_or_zero();
+                (dir, penetration + skin_width)
+            } else {
+                let projection = collider
+                    .shape()
+                    .project_point(collider.position(), origin, false);
+                if !projection.is_inside {
+                    continue;
+                }
+                let to_surface = projection.point - origin;
+                separation = to_surface;
+                let dir = separation.normalize_or_zero();
+                if dir == Vec2::ZERO {
+                    continue;
+                }
+                let aabb = shared.compute_local_aabb();
+                let half = aabb.half_extents();
+                let extent = half.x * dir.x.abs() + half.y * dir.y.abs();
+                (dir, to_surface.length() + extent + skin_width)
+            };
+
+            if dir == Vec2::ZERO {
+                continue;
+            }
+            let correction = dir * push_dist;
+            push = Vec2::new(
+                max_toward(push.x, correction.x),
+                max_toward(push.y, correction.y),
+            );
+        }
+        push
     }
 
     pub fn overlap_circle(
