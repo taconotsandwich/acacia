@@ -1158,6 +1158,31 @@ impl EditorService {
         }
     }
 
+    /// Create a data asset of the harvested type `type_name` at `assets/data/<name>`
+    /// and return the new asset's id. Mirrors [`Self::create_material`]: the project
+    /// layer validates the type against the built schema and rolls the file back on
+    /// import failure.
+    pub fn create_data_asset(
+        &mut self,
+        type_name: &str,
+        name: &str,
+    ) -> (EditorCommandResult, Option<String>) {
+        match project::create_data_asset(&mut self.state, type_name, name) {
+            Ok((path, id)) => (
+                EditorCommandResult::succeeded(
+                    format!("Created data asset {path}."),
+                    "assets",
+                    vec![EditorRefreshHint::Assets, EditorRefreshHint::Console],
+                ),
+                Some(id.to_string()),
+            ),
+            Err(err) => (
+                self.report_project_error("Data asset create failed", "assets", err),
+                None,
+            ),
+        }
+    }
+
     pub fn build_scripts(&mut self) -> EditorCommandResult {
         // Synchronous build is not user-cancellable: pass a fresh, never-tripped
         // handle so it runs to completion exactly as before.
@@ -2580,6 +2605,7 @@ fn project_error_kind(err: &EditorProjectError) -> EditorCommandErrorKind {
         | EditorProjectError::UnknownMaterialField { .. }
         | EditorProjectError::InvalidMaterialFieldValue { .. }
         | EditorProjectError::UnknownDataField { .. }
+        | EditorProjectError::UnknownDataType(_)
         | EditorProjectError::InvalidDataFieldValue { .. }
         | EditorProjectError::UnknownImportField { .. }
         | EditorProjectError::InvalidImportFieldValue { .. }

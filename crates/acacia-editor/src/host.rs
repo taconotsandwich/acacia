@@ -70,6 +70,7 @@ const SUPPORTED_ROUTES: &[&str] = &[
     "Acacia.Editor.Assets.EditorAssets.Import",
     "Acacia.Editor.Assets.EditorAssets.CreatePrimitiveMesh",
     "Acacia.Editor.Assets.EditorAssets.CreateMaterial",
+    "Acacia.Editor.Assets.EditorAssets.CreateDataAsset",
     "Acacia.Editor.Assets.EditorAssets.CreateUIDocument",
     "Acacia.Editor.Assets.EditorAssets.CreateAnimationClip",
     "Acacia.Editor.Assets.AssetImporterRegistry.GetImporters",
@@ -1102,6 +1103,9 @@ impl EditorHost {
             "Acacia.Editor.Assets.EditorAssets.CreateMaterial" => {
                 self.assets_create_material_route(&request)
             }
+            "Acacia.Editor.Assets.EditorAssets.CreateDataAsset" => {
+                self.assets_create_data_asset_route(&request)
+            }
             "Acacia.Editor.Assets.EditorAssets.CreateUIDocument" => {
                 self.assets_create_ui_document_route(&request)
             }
@@ -1534,6 +1538,22 @@ impl EditorHost {
             Err(response) => return response,
         };
         let (result, asset_id) = self.service.create_material(&name, base_color);
+        command_response(result, asset_id.map(EditorHostValue::String))
+    }
+
+    fn assets_create_data_asset_route(
+        &mut self,
+        request: &EditorHostRequest,
+    ) -> EditorHostResponse {
+        let type_name = match string_arg(request, "typeName") {
+            Ok(type_name) => type_name,
+            Err(response) => return response,
+        };
+        let name = match string_arg(request, "name") {
+            Ok(name) => name,
+            Err(response) => return response,
+        };
+        let (result, asset_id) = self.service.create_data_asset(&type_name, &name);
         command_response(result, asset_id.map(EditorHostValue::String))
     }
 
@@ -5501,6 +5521,27 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
             ],
             "string AssetId",
             vec!["Set MeshRenderer3D.Material on a node to the returned id."],
+        ),
+        "Acacia.Editor.Assets.EditorAssets.CreateDataAsset" => route_descriptor(
+            route,
+            "command+value",
+            "Create a data asset for a harvested AcaciaData type and import it. The file is a flat TOML document with the type header and one zero-valued line per schema field. Returns the new asset id.",
+            vec![
+                route_arg(
+                    "typeName",
+                    "string",
+                    true,
+                    "Harvested data type's short or fully qualified name; must exist in the built data manifest.",
+                ),
+                route_arg(
+                    "name",
+                    "string",
+                    true,
+                    "Asset file stem; written to assets/data/<name>.acaciadata.",
+                ),
+            ],
+            "string AssetId",
+            vec!["Errors if no schema is built, the type is unknown, or assets/data/<name>.acaciadata exists."],
         ),
         "Acacia.Editor.Assets.EditorAssets.CreateUIDocument" => route_descriptor(
             route,

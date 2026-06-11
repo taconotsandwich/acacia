@@ -541,6 +541,21 @@ export component MainWindow inherits Window {
                         EditorBridge.create-material();
                     }
                 }
+                Menu {
+                    title: "New Data Asset";
+                    // One item per harvested data type. When no schema is built the
+                    // single disabled hint stands in, pointing at Build Scripts.
+                    for type-name in EditorBridge.data-asset-types: MenuItem {
+                        title: type-name;
+                        activated => {
+                            EditorBridge.create-data-asset(type-name);
+                        }
+                    }
+                    if EditorBridge.data-asset-types.length == 0: MenuItem {
+                        title: "Run Build Scripts to add types";
+                        enabled: false;
+                    }
+                }
                 MenuItem {
                     title: "New Animation Clip";
                     activated => {

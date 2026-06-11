@@ -21,7 +21,11 @@ component AssetBrowserActionsButton inherits Rectangle {
     browser-menu := PopupWindow {
         close-policy: close-on-click-outside;
         width: 218px;
-        height: 407px;
+        // Grows by one row per harvested data type (or one row for the empty hint)
+        // so the dynamic "New Data Asset" section never clips the fixed rows below.
+        height: 407px + (EditorBridge.data-asset-types.length > 0
+            ? EditorBridge.data-asset-types.length * 24px
+            : 24px);
         Rectangle {
             width: 100%;
             height: 100%;
@@ -52,6 +56,25 @@ component AssetBrowserActionsButton inherits Rectangle {
                         EditorBridge.create-material();
                         browser-menu.close();
                     }
+                }
+                // One "New <Type> Data" row per harvested data type; a disabled hint
+                // stands in when no schema has been built yet.
+                for type-name in EditorBridge.data-asset-types: MenuActionRow {
+                    width: 100%;
+                    text: "New " + type-name;
+                    tooltip: "Create a new " + type-name + " data asset";
+                    icon: Icons.plus;
+                    clicked => {
+                        EditorBridge.create-data-asset(type-name);
+                        browser-menu.close();
+                    }
+                }
+                if EditorBridge.data-asset-types.length == 0: MenuActionRow {
+                    width: 100%;
+                    text: "New Data Asset";
+                    tooltip: "Run Build Scripts to harvest data-asset types";
+                    icon: Icons.plus;
+                    enabled: false;
                 }
                 MenuActionRow {
                     width: 100%;

@@ -108,6 +108,10 @@ pub fn sync_hints(
                 set_assets(&bridge, snapshot, thumbs);
                 set_asset_browser_folder(&bridge, snapshot);
                 set_asset_selection(&bridge, snapshot);
+                // A script build refreshes the asset registry under an Assets hint;
+                // re-sync the data-asset type list so freshly harvested types reach
+                // the "New Data Asset" menu.
+                set_data_asset_types(&bridge, snapshot);
             }
             EditorRefreshHint::Console => {
                 set_console(&bridge, snapshot);
@@ -1105,6 +1109,19 @@ fn task_row(job: &EditorJobSnapshot) -> TaskRow {
 
 fn set_project(bridge: &EditorBridge, snapshot: &EditorPanelSnapshot) {
     bridge.set_project_name(project_label(snapshot));
+    set_data_asset_types(bridge, snapshot);
+}
+
+/// Mirror the harvested data-asset type names into the bridge model that drives the
+/// "New Data Asset" menu. Refreshed on every Project/Assets sync so a freshly built
+/// schema populates the picker without a manual reload.
+fn set_data_asset_types(bridge: &EditorBridge, snapshot: &EditorPanelSnapshot) {
+    let rows: Vec<SharedString> = snapshot
+        .data_asset_types
+        .iter()
+        .map(|name| SharedString::from(name.as_str()))
+        .collect();
+    bridge.set_data_asset_types(ModelRc::from(Rc::new(VecModel::from(rows))));
 }
 
 fn set_history(bridge: &EditorBridge, snapshot: &EditorPanelSnapshot) {

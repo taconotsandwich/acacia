@@ -2502,6 +2502,7 @@ fn wire_floating_action_forwarders(floating: &FloatingPanelWindow, window: &Main
     forward0!(on_refresh_assets, invoke_refresh_assets);
     forward0!(on_create_folder, invoke_create_folder);
     forward0!(on_create_material, invoke_create_material);
+    forward1!(on_create_data_asset, invoke_create_data_asset, type_name);
     forward0!(on_create_animation_clip, invoke_create_animation_clip);
     forward0!(on_create_ui_document, invoke_create_ui_document);
     forward0!(on_create_script, invoke_create_script);
@@ -4844,6 +4845,25 @@ fn wire_actions(
         }
     });
 
+    bridge.on_create_data_asset({
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        move |type_name| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let type_name = type_name.to_string();
+            let assets = host.borrow().service().snapshot().assets;
+            // Seed the file stem from the type's short name so a created LootData is
+            // `LootData.acaciadata`, uniquified against existing data assets.
+            let name = unique_asset_stem(&assets, "data", &type_name);
+            run_command(&host, &window, move |service| {
+                let (result, asset_id) = service.create_data_asset(&type_name, &name);
+                reveal_created_asset(service, result, "data", &asset_id.unwrap_or_default())
+            });
+        }
+    });
+
     bridge.on_create_animation_clip({
         let host = Rc::clone(host);
         let weak = window.as_weak();
@@ -7086,6 +7106,31 @@ mod tests {
             "floating Open Recent menu must iterate the recent-project-rows model \
              that bind_menu_models / refresh_recent_project_rows seed and re-mirror"
         );
+    }
+
+    /// The "New Data Asset" submenu's type list is dynamic: it iterates the
+    /// `data-asset-types` model the sink populates from the snapshot, and gates an
+    /// empty list to a disabled Build-Scripts hint. Assert both the main and the
+    /// floating MenuBars drive off that model so the verbatim-duplicate menus stay
+    /// in sync (and a freshly built schema reaches the picker without a reload).
+    #[test]
+    fn new_data_asset_menu_iterates_the_dynamic_type_list() {
+        let main_src = include_str!("../ui/main.slint");
+        let region_src = include_str!("../ui/dock/region.slint");
+        for (name, src) in [("main.slint", main_src), ("region.slint", region_src)] {
+            assert!(
+                src.contains("for type-name in EditorBridge.data-asset-types: MenuItem"),
+                "{name} New Data Asset menu must iterate the data-asset-types model"
+            );
+            assert!(
+                src.contains("EditorBridge.create-data-asset(type-name)"),
+                "{name} New Data Asset items must fire create-data-asset with the type"
+            );
+            assert!(
+                src.contains("if EditorBridge.data-asset-types.length == 0"),
+                "{name} New Data Asset menu must gate an empty schema to a hint item"
+            );
+        }
     }
 
     /// INVARIANT: every popup that hosts a search FlatField must park focus on the

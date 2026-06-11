@@ -315,6 +315,9 @@ pub enum EditorProjectError {
     #[error("asset '{0}' is not an editable data asset; run Build Scripts to harvest its schema")]
     NotEditableDataAsset(String),
 
+    #[error("unknown data type '{0}'; run Build Scripts to harvest its schema")]
+    UnknownDataType(String),
+
     #[error("unknown data field '{field}' for data type '{data_type}'")]
     UnknownDataField { data_type: String, field: String },
 
@@ -463,6 +466,7 @@ pub fn open_project_into_state(
     }
     let project_has_scripts = assets.iter().any(|asset| asset.kind == "Script");
     state.set_assets(assets);
+    refresh_data_asset_type_names(state, &project_dir);
     match script_behaviors {
         Ok(behaviors) => state.set_script_behavior_manifest(behaviors, None),
         Err(err) => {
@@ -577,6 +581,7 @@ pub fn refresh_project_assets(state: &mut EditorState) -> Result<(), EditorProje
     let project_dir = open_project_dir_from_state(state)?;
     let assets = load_asset_registry_with_scan(&project_dir, AssetLifecycleScan::Full)?;
     state.set_assets(assets);
+    refresh_data_asset_type_names(state, &project_dir);
     state.report_info("Asset registry refreshed.", "assets");
     Ok(())
 }
@@ -1877,6 +1882,100 @@ pub fn create_material_asset(
     Ok((relative_path, asset_id))
 }
 
+/// Create a data asset at `assets/data/<stem>.acaciadata` for the harvested data
+/// type named by `type_name` (its short or fully qualified name) and import it so
+/// it loads at runtime. The file is a flat TOML document: a `type` header set to
+/// the schema's short name (mirroring how a `.acaciadata` data file is keyed at
+/// runtime) followed by one line per schema field seeded with a zero/default value
+/// that round-trips through the inspector's parse/format machinery.
+///
+/// Modeled on [`create_material_asset`]: validate, write, import, and roll the file
+/// back if the import fails. Unlike materials — whose types are a fixed table — the
+/// type must exist in the build-time [`DataAssetManifest`]; a never-built or unknown
+/// type is rejected with [`EditorProjectError::UnknownDataType`] so the caller can
+/// point the user at Build Scripts.
+pub fn create_data_asset(
+    state: &mut EditorState,
+    type_name: &str,
+    name: &str,
+) -> Result<(String, AssetId), EditorProjectError> {
+    let project_dir = open_project_dir_from_state(state)?;
+    let manifest = load_data_asset_manifest(&project_dir);
+    let schema = manifest
+        .lookup(type_name)
+        .ok_or_else(|| EditorProjectError::UnknownDataType(type_name.to_string()))?
+        .clone();
+    let stem = normalize_asset_stem(name)?;
+    let relative_path = format!("assets/data/{stem}.acaciadata");
+    let data_path = project_dir.join(&relative_path);
+    if data_path.exists() {
+        return Err(EditorProjectError::AssetPathExists(
+            data_path.display().to_string(),
+        ));
+    }
+    if let Some(parent) = data_path.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    std::fs::write(&data_path, default_data_asset_document(&schema))?;
+    let asset_id = match import_project_asset(state, &relative_path, false) {
+        Ok(id) => id,
+        Err(err) => {
+            let _ = std::fs::remove_file(&data_path);
+            return Err(err);
+        }
+    };
+    state.report_info(
+        format!("Created {} data asset {stem}.", schema.name),
+        "assets",
+    );
+    Ok((relative_path, asset_id))
+}
+
+/// Build the initial TOML body for a freshly created data asset: the `type` header
+/// (the schema's short name) followed by one `key = <default>` line per harvested
+/// field. The default is the type's zero value, formatted so the inspector's
+/// `parse_component_field_value` accepts it verbatim on the next edit.
+fn default_data_asset_document(schema: &DataTypeSchema) -> String {
+    let mut document = format!("type = \"{}\"\n", schema.name);
+    if !schema.fields.is_empty() {
+        document.push('\n');
+        for field in &schema.fields {
+            document.push_str(&field.key);
+            document.push_str(" = ");
+            document.push_str(&default_field_toml(&field.ty));
+            document.push('\n');
+        }
+    }
+    document
+}
+
+/// The zero/default value for a harvested field type, rendered as a TOML literal.
+/// Scalars get their natural zero, strings/refs an empty string, fixed-width vector
+/// types a zero array of the right arity (color defaults to opaque black), enums the
+/// first declared variant (empty string when the variant set is empty), and arrays
+/// an empty list. Types the harvested schema never emits (table/bytes/custom) fall
+/// back to an empty string so the document is always valid TOML.
+fn default_field_toml(ty: &acacia_api_desc::FieldType) -> String {
+    use acacia_api_desc::FieldType;
+
+    match ty {
+        FieldType::Bool => "false".to_string(),
+        FieldType::I32 | FieldType::I64 | FieldType::U32 | FieldType::U64 => "0".to_string(),
+        FieldType::F32 | FieldType::F64 => "0.0".to_string(),
+        FieldType::String | FieldType::AssetRef { .. } | FieldType::EntityRef => "\"\"".to_string(),
+        FieldType::Vec2 => "[0.0, 0.0]".to_string(),
+        FieldType::Vec3 => "[0.0, 0.0, 0.0]".to_string(),
+        FieldType::Vec4 | FieldType::Quat => "[0.0, 0.0, 0.0, 0.0]".to_string(),
+        FieldType::Color => "[0.0, 0.0, 0.0, 1.0]".to_string(),
+        FieldType::Enum { variants } => match variants.first() {
+            Some(variant) => format!("\"{variant}\""),
+            None => "\"\"".to_string(),
+        },
+        FieldType::Array { .. } => "[]".to_string(),
+        FieldType::Table { .. } | FieldType::Bytes | FieldType::Custom { .. } => "\"\"".to_string(),
+    }
+}
+
 /// Validate an asset file stem (single path segment, no extension/separators).
 fn normalize_asset_stem(name: &str) -> Result<String, EditorProjectError> {
     let trimmed = name.trim();
@@ -2574,6 +2673,14 @@ fn asset_entries_from_registry(
 fn load_data_asset_manifest(project_dir: &Path) -> DataAssetManifest {
     let scripts_native = project_dir.join(EDITOR_SCRIPT_OUTPUT_DIR);
     DataAssetManifest::load(&scripts_native).unwrap_or_default()
+}
+
+/// Refresh the cached data-asset type names from the project's harvested manifest
+/// into `state`, so the snapshot's "New Data Asset" type list reflects the current
+/// schema. Called wherever the asset registry is reloaded (project open, asset
+/// refresh after a script build). A never-built project yields an empty list.
+fn refresh_data_asset_type_names(state: &mut EditorState, project_dir: &Path) {
+    state.set_data_asset_type_names(load_data_asset_manifest(project_dir).type_names());
 }
 
 fn asset_entry_from_registry_entry(
@@ -5404,6 +5511,138 @@ startup_scene = "assets/scenes/outside-link.acacia"
         assert!(std::fs::read_to_string(&source_file)
             .unwrap()
             .contains("base_color = [1.0, 0.0, 0.0, 1.0]"));
+    }
+
+    // ---- New Data Asset creation ----
+
+    /// A manifest exercising every default-bearing field kind the creation flow can
+    /// emit: scalars (string/int/float/bool), a fixed-arity vector, an enum, and an
+    /// array. The short name `LootData` is what the created file's header carries.
+    const CREATE_MANIFEST_FIXTURE: &str = r#"{
+        "schemaVersion": 1,
+        "types": [{
+            "fullName": "Game.Scripts.LootData",
+            "name": "LootData",
+            "typeId": 99,
+            "fields": [
+                { "name": "label", "tomlKey": "label", "type": { "kind": "string" } },
+                { "name": "value", "tomlKey": "value", "type": { "kind": "i32" } },
+                { "name": "weight", "tomlKey": "weight", "type": { "kind": "f32" } },
+                { "name": "unique", "tomlKey": "unique", "type": { "kind": "bool" } },
+                { "name": "offset", "tomlKey": "offset", "type": { "kind": "vec3" } },
+                { "name": "rarity", "tomlKey": "rarity", "type": { "kind": "enum", "variants": ["Common", "Rare", "Epic"] } },
+                { "name": "tags", "tomlKey": "tags", "type": { "kind": "array", "element": { "kind": "string" } } }
+            ]
+        }]
+    }"#;
+
+    /// Create a project and write a data manifest fixture (or skip it for a
+    /// never-built project), returning the project dir and state ready for a create.
+    fn project_for_create(manifest: Option<&str>) -> (tempfile::TempDir, EditorState) {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let mut state = EditorState::default();
+        create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
+        write_data_manifest(&project_dir, manifest);
+        // Refresh so the cached type-name list (used by the snapshot) is populated.
+        refresh_project_assets(&mut state).unwrap();
+        (temp, state)
+    }
+
+    #[test]
+    fn create_data_asset_writes_typed_defaults_and_imports() {
+        let (temp, mut state) = project_for_create(Some(CREATE_MANIFEST_FIXTURE));
+        let project_dir = temp.path().join("sample-project");
+
+        let (relative_path, asset_id) = create_data_asset(&mut state, "LootData", "Sword").unwrap();
+        assert_eq!(relative_path, "assets/data/Sword.acaciadata");
+
+        let body = std::fs::read_to_string(project_dir.join(&relative_path)).unwrap();
+        // The header is the short type name; one line per field with a zero default.
+        assert!(body.starts_with("type = \"LootData\"\n"));
+        assert!(body.contains("label = \"\""));
+        assert!(body.contains("value = 0\n"));
+        assert!(body.contains("weight = 0.0\n"));
+        assert!(body.contains("unique = false\n"));
+        assert!(body.contains("offset = [0.0, 0.0, 0.0]\n"));
+        // Enum seeds the first variant; array seeds an empty list.
+        assert!(body.contains("rarity = \"Common\""));
+        assert!(body.contains("tags = []\n"));
+
+        // The defaults are valid TOML and the type header round-trips back to the
+        // same schema, so the new file is inspectable as an editable data asset.
+        let table: toml::Table = toml::from_str(&body).unwrap();
+        assert_eq!(
+            table.get("type").and_then(toml::Value::as_str),
+            Some("LootData")
+        );
+        let rows = inspector_rows_for(&state, &asset_id.to_string());
+        assert!(rows
+            .iter()
+            .any(|f| f.group == "LootData" && f.field_key == "value"));
+    }
+
+    #[test]
+    fn create_data_asset_accepts_fully_qualified_type_name() {
+        let (_temp, mut state) = project_for_create(Some(CREATE_MANIFEST_FIXTURE));
+        // The long name resolves to the same schema; the file header is still short.
+        let (relative_path, _id) =
+            create_data_asset(&mut state, "Game.Scripts.LootData", "Chest").unwrap();
+        assert_eq!(relative_path, "assets/data/Chest.acaciadata");
+    }
+
+    #[test]
+    fn create_data_asset_rejects_unknown_type() {
+        let (_temp, mut state) = project_for_create(Some(CREATE_MANIFEST_FIXTURE));
+        let err = create_data_asset(&mut state, "ArmorData", "Plate").unwrap_err();
+        assert!(matches!(err, EditorProjectError::UnknownDataType(_)));
+    }
+
+    #[test]
+    fn create_data_asset_rejects_when_no_manifest() {
+        // A never-built project has no schema, so every type is unknown.
+        let (_temp, mut state) = project_for_create(None);
+        let err = create_data_asset(&mut state, "LootData", "Sword").unwrap_err();
+        assert!(matches!(err, EditorProjectError::UnknownDataType(_)));
+    }
+
+    #[test]
+    fn create_data_asset_rejects_name_collision() {
+        let (_temp, mut state) = project_for_create(Some(CREATE_MANIFEST_FIXTURE));
+        create_data_asset(&mut state, "LootData", "Sword").unwrap();
+        // A second create at the same stem reports the existing path, matching the
+        // material creation flow.
+        let err = create_data_asset(&mut state, "LootData", "Sword").unwrap_err();
+        assert!(matches!(err, EditorProjectError::AssetPathExists(_)));
+    }
+
+    #[test]
+    fn create_data_asset_rejects_invalid_name() {
+        let (_temp, mut state) = project_for_create(Some(CREATE_MANIFEST_FIXTURE));
+        let err = create_data_asset(&mut state, "LootData", "bad/name").unwrap_err();
+        assert!(matches!(err, EditorProjectError::InvalidAssetName(_)));
+    }
+
+    #[test]
+    fn refresh_populates_cached_data_asset_type_names() {
+        let (_temp, state) = project_for_create(Some(CREATE_MANIFEST_FIXTURE));
+        assert_eq!(
+            state.snapshot().data_asset_types,
+            vec!["LootData".to_string()]
+        );
+    }
+
+    #[test]
+    fn empty_field_set_writes_header_only() {
+        let manifest = r#"{
+            "schemaVersion": 1,
+            "types": [{ "fullName": "G.MarkerData", "name": "MarkerData", "typeId": 1, "fields": [] }]
+        }"#;
+        let (temp, mut state) = project_for_create(Some(manifest));
+        let project_dir = temp.path().join("sample-project");
+        let (relative_path, _id) = create_data_asset(&mut state, "MarkerData", "Spawn").unwrap();
+        let body = std::fs::read_to_string(project_dir.join(&relative_path)).unwrap();
+        assert_eq!(body, "type = \"MarkerData\"\n");
     }
 
     // ---- Import-settings sidecar editing (sprite/texture + audio) ----

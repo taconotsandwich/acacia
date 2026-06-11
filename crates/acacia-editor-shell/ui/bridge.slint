@@ -254,6 +254,9 @@ export global EditorBridge {
     // The File menu's Recent Projects section, most-recent first. Refreshed by
     // the shell after every launcher mutation (open / open-recent / clear).
     in property <[RecentProjectRow]> recent-project-rows;
+    // Short names of the harvested data-asset types, driving the "New Data Asset"
+    // submenu. Empty until a script build harvests a schema; the menu gates on it.
+    in property <[string]> data-asset-types;
 
     // --- Panel actions ---
     callback select-node(string);
@@ -450,6 +453,9 @@ export global EditorBridge {
     // takes the shape ("cube"|"sphere"|"plane"|"capsule").
     callback create-folder();
     callback create-material();
+    // Create a data asset of the harvested type named by the string (its short or
+    // full name) under assets/data with a uniquified default name, then reveal it.
+    callback create-data-asset(string);
     callback create-animation-clip();
     callback create-ui-document();
     callback create-script();

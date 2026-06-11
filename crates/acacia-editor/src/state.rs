@@ -661,6 +661,9 @@ pub struct EditorPanelSnapshot {
     pub component_descriptors: Vec<ComponentDescriptor>,
     pub script_behaviors: Vec<ScriptBehaviorEntry>,
     pub script_behavior_discovery_error: Option<String>,
+    /// Short names of the harvested data-asset types, in manifest order. Drives the
+    /// shell's "New Data Asset" type picker; empty when no schema has been built.
+    pub data_asset_types: Vec<String>,
     pub console_entries: Vec<ConsoleEntry>,
     pub selected_node_id: String,
     /// The full multi-selection set (includes the active `selected_node_id`).
@@ -790,6 +793,11 @@ pub struct EditorState {
     viewport_status: String,
     history: CommandHistory,
     component_manifest: Option<DescriptorManifest>,
+    /// Short names of the data-asset types harvested by the last script build, in
+    /// manifest order. Cached so the snapshot can expose the "New Data Asset" type
+    /// list without re-reading `data_manifest.json` on every snapshot; refreshed
+    /// alongside the asset registry (project open and after a script build).
+    data_asset_type_names: Vec<String>,
     /// Collapsed inspector sections, keyed by section fold key (per
     /// component-type, so the fold state is sticky across node selection). Pure
     /// UI state: never part of the undo history or the saved world.
@@ -826,6 +834,7 @@ impl Default for EditorState {
             viewport_status: "No world loaded.".to_string(),
             history: CommandHistory::default(),
             component_manifest: None,
+            data_asset_type_names: Vec::new(),
             collapsed_sections: HashSet::new(),
         }
     }
@@ -967,6 +976,13 @@ impl EditorState {
 
     pub fn set_component_manifest(&mut self, manifest: DescriptorManifest) {
         self.component_manifest = Some(manifest);
+    }
+
+    /// Replace the cached harvested data-asset type names (manifest order). Set by
+    /// the project layer whenever it reloads the asset registry, so the snapshot's
+    /// "New Data Asset" type list stays in step with the built schema.
+    pub fn set_data_asset_type_names(&mut self, names: Vec<String>) {
+        self.data_asset_type_names = names;
     }
 
     pub fn set_script_behavior_manifest(
@@ -3194,6 +3210,7 @@ impl EditorState {
                 .unwrap_or_default(),
             script_behaviors: self.script_behaviors.clone(),
             script_behavior_discovery_error: self.script_behavior_discovery_error.clone(),
+            data_asset_types: self.data_asset_type_names.clone(),
             console_entries: self.console_entries.clone(),
             selected_node_id: self.selected_node_id.clone(),
             selected_node_ids: self.selected_node_ids.clone(),
