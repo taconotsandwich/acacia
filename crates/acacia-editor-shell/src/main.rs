@@ -1510,6 +1510,49 @@ fn push_console_error(
     sync_console(window, host);
 }
 
+/// Whether the current world has unsaved edits. Read straight off the live
+/// snapshot so the dirty prompt (File menu actions, quit) reflects the same
+/// `is-world-dirty` the toolbar Save button gates on.
+fn world_is_dirty(host: &Rc<RefCell<EditorHost>>) -> bool {
+    host.borrow().service().snapshot().is_world_dirty
+}
+
+/// Resolve a discarding world action (New / Open / Close / quit) against the
+/// unsaved-changes prompt. Returns `true` when the caller should proceed with
+/// the swap, `false` when the user cancelled or the requested save failed.
+///
+/// When the world is clean the action proceeds with no dialog. When it is dirty
+/// a native Yes/No/Cancel dialog asks whether to save first: Yes saves through
+/// `run_command` (so the World hint repaints) and proceeds only if the save
+/// succeeded, reporting any failure to the console and aborting; No discards and
+/// proceeds; Cancel aborts. The dialog is the shell's only modal surface (there
+/// is no in-window modal infrastructure), so it blocks the UI thread like the
+/// file pickers do.
+fn confirm_discard_unsaved_world(host: &Rc<RefCell<EditorHost>>, window: &MainWindow) -> bool {
+    if !world_is_dirty(host) {
+        return true;
+    }
+    match rfd::MessageDialog::new()
+        .set_level(rfd::MessageLevel::Warning)
+        .set_title("Unsaved Changes")
+        .set_description("Save changes to the current world?")
+        .set_buttons(rfd::MessageButtons::YesNoCancel)
+        .show()
+    {
+        rfd::MessageDialogResult::Yes => {
+            let result = run_command(host, window, |service| service.save_world());
+            if result.status == EditorCommandStatus::Failed {
+                // `save_world` already routed its error to the console; just abort
+                // the swap so the user does not silently lose their edits.
+                return false;
+            }
+            true
+        }
+        rfd::MessageDialogResult::No => true,
+        _ => false,
+    }
+}
+
 /// Wire the dock callbacks: tab selection, splitter drag, and the dock-area
 /// resize round-trip. Each mutates the dock state, then re-solves and pushes
 /// fresh leaf/splitter models. Mirrors `run_command`'s borrow-then-sync shape
@@ -1964,6 +2007,10 @@ fn wire_floating_action_forwarders(floating: &FloatingPanelWindow, window: &Main
     forward0!(on_undo, invoke_undo);
     forward0!(on_redo, invoke_redo);
     forward0!(on_save_world, invoke_save_world);
+    forward0!(on_file_new_world, invoke_file_new_world);
+    forward0!(on_file_open_world, invoke_file_open_world);
+    forward0!(on_file_save_world_as, invoke_file_save_world_as);
+    forward0!(on_file_close_world, invoke_file_close_world);
     forward0!(on_clear_selection, invoke_clear_selection);
     forward0!(on_restore_root_focus, invoke_restore_root_focus);
     forward0!(on_enter_play, invoke_enter_play);
@@ -3225,6 +3272,137 @@ fn wire_actions(
                 return;
             };
             run_command(&host, &window, |service| service.save_world());
+        }
+    });
+
+    // File > New World. Prompts to save unsaved edits, then replaces the active
+    // world with a fresh in-memory one. `new_scene(None)` keeps the service's
+    // default untitled path; its World refresh hint rebuilds the viewport through
+    // `reflect_scene_to_viewport`, exactly like undo/redo do.
+    bridge.on_file_new_world({
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        move || {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            if !confirm_discard_unsaved_world(&host, &window) {
+                return;
+            }
+            run_command(&host, &window, |service| service.new_scene(None));
+        }
+    });
+
+    // File > Open World. Prompts to save, then opens a project-rooted file picker.
+    // The pick is rebased to a project-relative path; an outside-project pick is
+    // rejected up front with a console error (worlds must live under the project).
+    bridge.on_file_open_world({
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        let project_root = Rc::clone(project_root);
+        move || {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            if !confirm_discard_unsaved_world(&host, &window) {
+                return;
+            }
+            let root = Rc::clone(&project_root);
+            let Some(picked) = rfd::FileDialog::new()
+                .set_directory(root.as_path())
+                .pick_file()
+            else {
+                return;
+            };
+            let rel = match world_open_argument(&root, &picked) {
+                Ok(rel) => rel,
+                Err(message) => {
+                    push_console_error(&window, &host, message, "project");
+                    return;
+                }
+            };
+            run_command(&host, &window, move |service| service.open_scene(&rel));
+        }
+    });
+
+    // File > Save World As. Opens a project-rooted save dialog seeded with the
+    // current document's file name, rebases the chosen path, and repoints + saves
+    // the document there. Outside-project picks fall through to an absolute path
+    // so `save_world_as` reports the rejection via the console.
+    bridge.on_file_save_world_as({
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        let project_root = Rc::clone(project_root);
+        move || {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let root = Rc::clone(&project_root);
+            let seed = save_world_as_filename_seed(host.borrow().service().world_document_path());
+            let Some(picked) = rfd::FileDialog::new()
+                .set_directory(root.as_path())
+                .set_file_name(&seed)
+                .save_file()
+            else {
+                return;
+            };
+            let arg = project_relative_path(&root, &picked)
+                .unwrap_or_else(|| picked.to_string_lossy().into_owned());
+            run_command(&host, &window, move |service| service.save_world_as(&arg));
+        }
+    });
+
+    // File > Close World. Prompts to save, then drops the active world document.
+    // The World refresh hint rebuilds the (now empty) viewport.
+    bridge.on_file_close_world({
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        move || {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            if !confirm_discard_unsaved_world(&host, &window) {
+                return;
+            }
+            run_command(&host, &window, |service| service.close_world_document());
+        }
+    });
+
+    // Quit-time guard on the main window. A clean world closes immediately; a
+    // dirty one raises the same Yes/No/Cancel prompt: Yes saves (and keeps the
+    // window open if the save fails so edits are not lost), No discards, Cancel
+    // stays. This is the editor's only on-close hook -- the floating panels keep
+    // their own handler that re-docks instead of closing.
+    window.window().on_close_requested({
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        move || {
+            let Some(window) = weak.upgrade() else {
+                return CloseRequestResponse::HideWindow;
+            };
+            if !world_is_dirty(&host) {
+                return CloseRequestResponse::HideWindow;
+            }
+            match rfd::MessageDialog::new()
+                .set_level(rfd::MessageLevel::Warning)
+                .set_title("Unsaved Changes")
+                .set_description("Save changes to the current world before quitting?")
+                .set_buttons(rfd::MessageButtons::YesNoCancel)
+                .show()
+            {
+                rfd::MessageDialogResult::Yes => {
+                    let result = run_command(&host, &window, |service| service.save_world());
+                    if result.status == EditorCommandStatus::Failed {
+                        // Save failed (error already on the console); keep the
+                        // window open so the user does not lose their edits.
+                        CloseRequestResponse::KeepWindowShown
+                    } else {
+                        CloseRequestResponse::HideWindow
+                    }
+                }
+                rfd::MessageDialogResult::No => CloseRequestResponse::HideWindow,
+                _ => CloseRequestResponse::KeepWindowShown,
+            }
         }
     });
 
@@ -4527,6 +4705,35 @@ fn project_relative_path(project_root: &Path, picked: &Path) -> Option<String> {
         .map(|rel| rel.to_string_lossy().replace('\\', "/"))
 }
 
+/// Resolve the project-relative argument for "Open World" from a file the user
+/// picked. Unlike asset import (which falls back to the absolute path so the
+/// service can reject it with a console error), opening a world rejects an
+/// outside-project pick up front and returns the message the console shows, so
+/// the picked path never reaches `open_scene` as an un-canonicalizable absolute.
+fn world_open_argument(project_root: &Path, picked: &Path) -> Result<String, String> {
+    project_relative_path(project_root, picked).ok_or_else(|| {
+        format!(
+            "Open world failed: {} is outside the project.",
+            picked.display()
+        )
+    })
+}
+
+/// The file name to seed the "Save World As" dialog with. Uses the current
+/// document's file name (the last path segment of its project-relative path),
+/// falling back to the default untitled world name when no document is open.
+fn save_world_as_filename_seed(document_path: Option<&str>) -> String {
+    document_path
+        .map(|path| path.replace('\\', "/"))
+        .and_then(|path| {
+            path.rsplit('/')
+                .next()
+                .map(str::to_string)
+                .filter(|name| !name.is_empty())
+        })
+        .unwrap_or_else(|| "untitled.acacia".to_string())
+}
+
 fn loaded_project_root(host: &Rc<RefCell<EditorHost>>) -> Option<PathBuf> {
     let path = host.borrow().service().project_path().to_string();
     (!path.is_empty()).then(|| PathBuf::from(path))
@@ -4646,8 +4853,9 @@ mod tests {
         active_after_selection, array_path_from_field_key, component_array_op_from,
         compute_selection, encode_png, node_asset_stem, parse_labels, parse_live_route,
         play_view_render_metrics_for_aspect, project_relative_path, project_settings_categories,
-        reparent_mark_status, unique_asset_stem, unique_folder_name, AssetEntry, ComponentArrayOp,
-        EditorRefreshHint, EditorService, LiveRoute, PlayAction, ViewportSurfaceMetrics,
+        reparent_mark_status, save_world_as_filename_seed, unique_asset_stem, unique_folder_name,
+        world_open_argument, AssetEntry, ComponentArrayOp, EditorRefreshHint, EditorService,
+        LiveRoute, PlayAction, ViewportSurfaceMetrics,
     };
     use std::path::{Path, PathBuf};
 
@@ -4919,6 +5127,55 @@ mod tests {
         assert_eq!(
             project_relative_path(&root, &picked),
             Some("assets/audio/sfx/jump.wav".to_string())
+        );
+    }
+
+    #[test]
+    fn world_open_argument_rebases_a_pick_inside_the_project() {
+        let root = PathBuf::from("/projects/world-game");
+        let picked = root.join("assets/worlds/level1.acacia");
+        assert_eq!(
+            world_open_argument(&root, &picked),
+            Ok("assets/worlds/level1.acacia".to_string())
+        );
+    }
+
+    #[test]
+    fn world_open_argument_rejects_a_pick_outside_the_project() {
+        let root = PathBuf::from("/projects/world-game");
+        let picked = Path::new("/elsewhere/level1.acacia");
+        let err = world_open_argument(&root, picked).unwrap_err();
+        assert!(err.contains("outside the project"), "message: {err}");
+    }
+
+    #[test]
+    fn save_world_as_filename_seed_uses_the_document_file_name() {
+        assert_eq!(
+            save_world_as_filename_seed(Some("assets/worlds/level1.acacia")),
+            "level1.acacia"
+        );
+    }
+
+    #[test]
+    fn save_world_as_filename_seed_handles_a_bare_file_name() {
+        assert_eq!(
+            save_world_as_filename_seed(Some("scene.acacia")),
+            "scene.acacia"
+        );
+    }
+
+    #[test]
+    fn save_world_as_filename_seed_falls_back_when_no_document_is_open() {
+        assert_eq!(save_world_as_filename_seed(None), "untitled.acacia");
+    }
+
+    #[test]
+    fn save_world_as_filename_seed_falls_back_on_a_trailing_separator() {
+        // A path that ends in a slash has no file-name segment; the default name
+        // keeps the dialog seeded instead of opening with an empty field.
+        assert_eq!(
+            save_world_as_filename_seed(Some("assets/worlds/")),
+            "untitled.acacia"
         );
     }
 

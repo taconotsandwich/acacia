@@ -282,6 +282,16 @@ export global EditorBridge {
     callback undo();
     callback redo();
     callback save-world();
+    // --- File menu: world-document lifecycle ---
+    // Each prompts to save unsaved changes (native dialog, Rust-side) before
+    // swapping the active world, then runs the matching service command whose
+    // World refresh hint rebuilds the viewport like undo/redo. Save reuses
+    // `save-world` above; `can-save` doubles as "a document is open" (it derives
+    // from `can_save_world`), so the File menu gates Save / Save As / Close on it.
+    callback file-new-world();
+    callback file-open-world();
+    callback file-save-world-as();
+    callback file-close-world();
     callback enter-play();
     callback exit-play();
     // Select the active viewport transform tool (0=Select,1=Move,2=Rotate,3=Scale).

@@ -125,17 +125,21 @@ component WindowMenuRow inherits Rectangle {
 component PopupActionRow inherits Rectangle {
     in property <string> text;
     in property <string> tooltip;
+    // Gated rows (the File menu's Save / Save As / Close) dim their label and
+    // swallow the click; defaults true so the pinned Window-menu actions keep
+    // their always-on behaviour.
+    in property <bool> enabled: true;
     callback selected;
 
     height: 26px;
-    background: touch.has-hover ? Theme.tool-hover-bg : transparent;
+    background: touch.has-hover && root.enabled ? Theme.tool-hover-bg : transparent;
 
     HorizontalLayout {
         padding-left: 12px;
         padding-right: 12px;
         Text {
             text: root.text;
-            color: Theme.text;
+            color: root.enabled ? Theme.text : Theme.dim-text.darker(0.2);
             font-size: Theme.font-label;
             font-family: Theme.ui-font;
             vertical-alignment: center;
@@ -144,9 +148,94 @@ component PopupActionRow inherits Rectangle {
     }
 
     touch := TouchArea {
-        mouse-cursor: MouseCursor.pointer;
+        mouse-cursor: root.enabled ? MouseCursor.pointer : MouseCursor.default;
         clicked => {
-            root.selected();
+            if (root.enabled) {
+                root.selected();
+            }
+        }
+    }
+}
+
+component FileMenuButton inherits Rectangle {
+    width: 72px;
+    height: Theme.icon-button-size;
+
+    ToolButton {
+        width: 100%;
+        label: "File";
+        tooltip: "Open File menu";
+        clicked => {
+            menu.show();
+        }
+    }
+
+    menu := PopupWindow {
+        close-policy: close-on-click-outside;
+        // Two creation/open actions, a separator, then the three document actions
+        // gated on an open world (Save / Save As / Close). 5 * 26px rows + the 1px
+        // rule + the 6px/6px list padding.
+        width: 200px;
+        height: 5 * 26px + 1px + 12px;
+        Rectangle {
+            width: 100%;
+            height: 100%;
+            background: Theme.panel-bg;
+            border-color: Theme.border;
+            border-width: 1px;
+            clip: true;
+
+            VerticalLayout {
+                padding-top: 6px;
+                padding-bottom: 6px;
+                PopupActionRow {
+                    width: 100%;
+                    text: "New World";
+                    selected => {
+                        EditorBridge.file-new-world();
+                        menu.close();
+                    }
+                }
+                PopupActionRow {
+                    width: 100%;
+                    text: "Open World…";
+                    selected => {
+                        EditorBridge.file-open-world();
+                        menu.close();
+                    }
+                }
+                Rectangle {
+                    height: 1px;
+                    background: Theme.border;
+                }
+                PopupActionRow {
+                    width: 100%;
+                    text: "Save World";
+                    enabled: EditorBridge.can-save && !EditorBridge.is-playing;
+                    selected => {
+                        EditorBridge.save-world();
+                        menu.close();
+                    }
+                }
+                PopupActionRow {
+                    width: 100%;
+                    text: "Save World As…";
+                    enabled: EditorBridge.can-save && !EditorBridge.is-playing;
+                    selected => {
+                        EditorBridge.file-save-world-as();
+                        menu.close();
+                    }
+                }
+                PopupActionRow {
+                    width: 100%;
+                    text: "Close World";
+                    enabled: EditorBridge.can-save && !EditorBridge.is-playing;
+                    selected => {
+                        EditorBridge.file-close-world();
+                        menu.close();
+                    }
+                }
+            }
         }
     }
 }
@@ -479,6 +568,7 @@ export component MainWindow inherits Window {
                         }
                     }
                     ToolbarSeparator { }
+                    FileMenuButton { }
                     WindowMenuButton { }
                 }
             }
