@@ -181,28 +181,106 @@ component ChannelField inherits Rectangle {
     }
 }
 
-// One row in the searchable asset/node reference picker. Highlighted when its
-// value is the field's current (raw) reference; the leading "None" entry stays
-// highlighted while the reference is unset.
+// One row in the hierarchical asset/node reference picker. A row is either a
+// collapsible folder branch (`option.is-folder`) or a selectable leaf (an asset,
+// a node, or the leading "None" clear entry). Folder rows toggle their subtree;
+// leaf rows commit their value. Leaves carry a leading kind icon, a name as the
+// primary text, and (for asset leaves) a dim containing-folder path. Highlighted
+// when the leaf's value is the field's current (raw) reference; the leading
+// "None" entry stays highlighted while the reference is unset.
 component ReferenceOptionItem inherits Rectangle {
     in property <ReferenceOptionRow> option;
     in property <bool> selected: false;
-    callback clicked;
+    // Fired for a selectable leaf (asset / node / None): commit the value.
+    callback chosen;
+    // Fired for a folder branch: toggle its expanded state.
+    callback toggled;
+
+    property <bool> is-none: !root.option.is-folder && root.option.value == "";
+    // Tree indent: each depth step plus a base inset that keeps the leaf text
+    // column aligned with the search field above (10px).
+    property <length> indent: 10px + root.option.depth * Theme.indent-step;
 
     height: 26px;
     background: option-touch.has-hover
         ? Theme.hover-bg
         : (root.selected ? Theme.selection-bg-dim : transparent);
 
-    AlignedText {
-        x: 10px;
-        width: Math.max(0px, parent.width - 18px);
-        height: 100%;
-        text: root.option.value == "" ? "None" : root.option.label;
-        color: root.option.value == "" ? Theme.dim-text : Theme.text;
-        label-font-size: Theme.font-body;
-        font-weight: root.selected ? 700 : 400;
-        overflow: elide;
+    // Folder branch: chevron + folder icon + name.
+    if root.option.is-folder: HorizontalLayout {
+        x: root.indent;
+        width: Math.max(0px, parent.width - root.indent - 8px);
+        spacing: 4px;
+
+        Rectangle {
+            width: 14px;
+            AlignedIcon {
+                source: root.option.expanded ? Icons.chevron-down : Icons.chevron-right;
+                tint: Theme.dim-text;
+                icon-size: 12px;
+                width: 14px;
+                height: 100%;
+            }
+        }
+        Rectangle {
+            width: 16px;
+            AlignedIcon {
+                source: Icons.folder;
+                tint: Theme.dim-text;
+                icon-size: 14px;
+                width: 16px;
+                height: 100%;
+            }
+        }
+        AlignedText {
+            text: root.option.label;
+            color: Theme.text;
+            label-font-size: Theme.font-body;
+            horizontal-stretch: 1;
+            overflow: elide;
+        }
+    }
+
+    // Leaf: kind icon + name (+ dim folder path for an asset).
+    if !root.option.is-folder: HorizontalLayout {
+        x: root.indent;
+        width: Math.max(0px, parent.width - root.indent - 8px);
+        spacing: 6px;
+
+        Rectangle {
+            width: 16px;
+            visible: !root.is-none;
+            AlignedIcon {
+                // A single document glyph stands in for every asset kind (the
+                // assets panel uses colour swatches, not per-kind heroicons);
+                // nodes use the info glyph. No hand-drawn icons.
+                source: root.option.path != "" || root.option.kind != "" ? Icons.duplicate : Icons.info;
+                tint: Theme.dim-text;
+                icon-size: 13px;
+                width: 16px;
+                height: 100%;
+            }
+        }
+        AlignedText {
+            text: root.is-none ? "None" : root.option.label;
+            color: root.is-none ? Theme.dim-text : Theme.text;
+            label-font-size: Theme.font-body;
+            font-weight: root.selected ? 700 : 400;
+            horizontal-stretch: 1;
+            overflow: elide;
+        }
+        // Containing folder, dim and right-aligned (asset leaves only). Capped so
+        // a long folder path elides instead of crowding out the asset name, which
+        // keeps the primary text (stretch 1, above) the row's dominant column.
+        AlignedText {
+            text: root.option.path;
+            color: Theme.dim-text;
+            label-font-size: Theme.font-caption;
+            horizontal-alignment: right;
+            overflow: elide;
+            horizontal-stretch: 0;
+            max-width: 120px;
+        }
     }
 
     option-touch := TouchArea {
@@ -210,7 +288,11 @@ component ReferenceOptionItem inherits Rectangle {
         height: 100%;
         mouse-cursor: MouseCursor.pointer;
         clicked => {
-            root.clicked();
+            if (root.option.is-folder) {
+                root.toggled();
+            } else {
+                root.chosen();
+            }
         }
     }
 }
@@ -226,6 +308,10 @@ component ObjectReferenceField inherits Rectangle {
     // "asset" or "node": picked up as the bridge `reference-kind` on open so the
     // sink fills `reference-options` from the right source list.
     in property <string> editor-kind;
+    // The expected asset descriptor key (e.g. "Texture") for an "asset" field;
+    // written to the bridge on open so the picker lists only that kind. Empty for
+    // node fields and for bare/material asset fields (which list every asset).
+    in property <string> expected-asset-kind;
     in property <bool> enabled: true;
     // True when this field accepts an asset drag-drop: an enabled "asset" field.
     // Node fields and disabled fields reject drops. The picker lists every asset
@@ -294,12 +380,19 @@ component ObjectReferenceField inherits Rectangle {
         mouse-cursor: root.enabled ? MouseCursor.pointer : MouseCursor.default;
         clicked => {
             if (root.enabled) {
-                // Point the shared picker at this field's source list and reset
-                // the search, mirroring the component picker (set the property and
-                // fire the callback so the sink re-pushes the option list).
-                EditorBridge.reference-kind = root.editor-kind;
-                EditorBridge.reference-filter = "";
-                EditorBridge.reference-filter-changed("");
+                // Park focus on the host window's root scope before showing the
+                // popup: Slint captures it as the popup's focus-item-in-parent and
+                // restores it on close, so the search field closing by ANY path
+                // (row chosen, Escape, click-outside) clears text-input-focused and
+                // never wedges the window's focus chain.
+                EditorBridge.focus-window-root();
+                // Announce the open so the MAIN bridge owns the picker's source
+                // list, expected asset kind, fresh search filter, and fully-
+                // expanded tree state; the handler re-pushes the option list and
+                // mirrors the kind/asset-kind back to this window before its sink
+                // runs (so a floating picker is not clobbered by the view-state
+                // mirror). See reference-picker-opened.
+                EditorBridge.reference-picker-opened(root.editor-kind, root.expected-asset-kind);
                 picker.show();
             }
         }
@@ -316,8 +409,10 @@ component ObjectReferenceField inherits Rectangle {
         close-policy: close-on-click-outside;
         x: 0;
         y: root.height + 4px;
-        width: Math.max(240px, root.width);
-        height: 300px;
+        // Grown for the tree UX while staying anchored to the field's left edge
+        // (matching the component picker convention).
+        width: Math.max(320px, root.width);
+        height: 400px;
 
         Rectangle {
             width: 100%;
@@ -372,10 +467,15 @@ component ObjectReferenceField inherits Rectangle {
                     for option in EditorBridge.reference-options: ReferenceOptionItem {
                         width: parent.width;
                         option: option;
-                        selected: option.value == root.raw-value;
-                        clicked => {
+                        // Only a selectable leaf highlights as the current value;
+                        // folder rows carry a path in `value` and never match.
+                        selected: !option.is-folder && option.value == root.raw-value;
+                        chosen => {
                             root.selected(option.value);
                             picker.close();
+                        }
+                        toggled => {
+                            EditorBridge.reference-toggle-folder(option.value);
                         }
                     }
                 }
@@ -1311,6 +1411,7 @@ component FieldEditorRow inherits Rectangle {
         text-size: Theme.font-body;
         icon: root.item.editor-kind == "asset" ? Icons.folder : Icons.info;
         editor-kind: root.item.editor-kind;
+        expected-asset-kind: root.item.asset-type;
         current-value: root.item.value;
         raw-value: root.item.raw-value;
         enabled: root.row-editable;
@@ -1539,6 +1640,9 @@ component ComponentPickerButton inherits Rectangle {
         tooltip-above: true;
         enabled: EditorBridge.has-selection;
         clicked => {
+            // See ObjectReferenceField: park focus on the root scope so the
+            // search field closing by any path unwedges the window.
+            EditorBridge.focus-window-root();
             EditorBridge.component-filter = "";
             EditorBridge.component-filter-changed("");
             component-picker.show();

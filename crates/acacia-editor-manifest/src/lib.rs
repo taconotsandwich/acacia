@@ -15,7 +15,10 @@
 //! register their descriptors when the registry already exists.
 
 use acacia_animation::AnimationPlugin;
-use acacia_api_desc::{ComponentDescriptor, DescriptorManifest, DescriptorValue, FieldDescriptor};
+use acacia_api_desc::{
+    ComponentDescriptor, DescriptorKey, DescriptorManifest, DescriptorRef, DescriptorValue,
+    FieldDescriptor, FieldType,
+};
 use acacia_app::{App, MinimalPlugins};
 use acacia_audio::AudioPlugin;
 use acacia_light2d::Light2DPlugin;
@@ -104,7 +107,61 @@ pub fn build_builtin_manifest() -> DescriptorManifest {
             component
         })
         .collect();
+    type_2d_asset_ref_fields(&mut manifest.components);
     manifest
+}
+
+/// The expected asset `type_name` for each 2D-family `AssetRef` field that the
+/// engine plugins register as a bare `AssetRef { asset_type: None }`. The key is
+/// the asset registry's `type_name` (what the importers stamp: `Sprite`,
+/// `AnimationClip2D`, `Tileset`, `TileData`); the reference picker filters
+/// candidate assets against it so e.g. `Animator2D.Clip` lists only animation
+/// clips, never audio or textures.
+///
+/// INVARIANT: every entry must be `(component_name, field_name, asset_type)`
+/// where `field_name` commits an asset id (a `parse_asset_id_field` value), so
+/// the picker's kind-filtered asset list and the field's value domain agree.
+/// `SpriteRenderer2D.Sprite` is included: its serialized value is the sprite
+/// asset's id (`r.sprite.id()`), not a named sub-asset, so it correctly lists
+/// `Sprite` assets even though the inspector renders the resolved sprite's name.
+const TYPED_2D_ASSET_REFS: &[(&str, &str, &str)] = &[
+    ("Animator2D", "Clip", "AnimationClip2D"),
+    ("SpriteRenderer2D", "Sprite", "Sprite"),
+    ("Tilemap", "Tileset", "Tileset"),
+    ("Tilemap", "TileData", "TileData"),
+];
+
+/// Thread the expected asset kind onto the 2D-family `AssetRef` fields harvested
+/// as bare `AssetRef { asset_type: None }`. The editor core derives
+/// `InspectorField.asset_type` from `AssetRef`'s `asset_type` descriptor, so
+/// without this the reference picker for these fields falls back to listing
+/// EVERY asset (audio clips included). Only fields that are still a bare
+/// `AssetRef` are rewritten, so a future engine-side typing would take
+/// precedence and this never clobbers a declared type.
+fn type_2d_asset_ref_fields(components: &mut [ComponentDescriptor]) {
+    for component in components {
+        for (target_component, target_field, asset_type) in TYPED_2D_ASSET_REFS {
+            if component.name != *target_component {
+                continue;
+            }
+            for field in &mut component.fields {
+                if field.name != *target_field {
+                    continue;
+                }
+                if matches!(field.ty, FieldType::AssetRef { asset_type: None }) {
+                    // `type_name` strings are non-empty, whitespace-free, and
+                    // control-free, so `DescriptorKey::new` cannot fail here; an
+                    // unexpected failure leaves the field untyped (picker lists
+                    // all assets) rather than panicking the harvest.
+                    if let Ok(key) = DescriptorKey::new(*asset_type) {
+                        field.ty = FieldType::AssetRef {
+                            asset_type: Some(DescriptorRef::new(key)),
+                        };
+                    }
+                }
+            }
+        }
+    }
 }
 
 /// Copy default values from a harvested TOML table into the matching fields of
@@ -270,6 +327,43 @@ mod tests {
                 descriptor.classification.authoring,
                 "2D component `{name}` should be authoring-classified so the Add Component picker offers it"
             );
+        }
+    }
+
+    /// The 2D-family `AssetRef` fields the engine plugins register as a bare
+    /// `AssetRef { asset_type: None }` must be re-typed with the asset
+    /// registry's `type_name` so the reference picker filters to the right
+    /// asset kind (e.g. `Animator2D.Clip` lists only `AnimationClip2D` assets,
+    /// not audio). Without `type_2d_asset_ref_fields` the picker fell back to
+    /// listing EVERY asset for these fields.
+    #[test]
+    fn manifest_types_2d_asset_ref_fields() {
+        use acacia_api_desc::FieldType;
+
+        let manifest = build_builtin_manifest();
+
+        let expected: &[(&str, &str, &str)] = &[
+            ("Animator2D", "Clip", "AnimationClip2D"),
+            ("SpriteRenderer2D", "Sprite", "Sprite"),
+            ("Tilemap", "Tileset", "Tileset"),
+            ("Tilemap", "TileData", "TileData"),
+        ];
+
+        for (component_name, field_name, asset_type) in expected {
+            let descriptor = component(&manifest, component_name);
+            let field = field(descriptor, field_name);
+            match &field.ty {
+                FieldType::AssetRef {
+                    asset_type: Some(reference),
+                } => assert_eq!(
+                    reference.key.as_str(),
+                    *asset_type,
+                    "{component_name}.{field_name} should expect `{asset_type}` assets"
+                ),
+                other => panic!(
+                    "{component_name}.{field_name} should be a typed AssetRef, got {other:?}"
+                ),
+            }
         }
     }
 

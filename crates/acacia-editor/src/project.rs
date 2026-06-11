@@ -26,8 +26,9 @@ use crate::import_fields::{
 };
 use crate::material_fields::{material_fields, MaterialFieldDescriptor};
 use crate::state::{
-    editor_kind_for_field, format_component_toml, parse_component_field_value, AssetEntry,
-    AssetLifecycleState, ConsoleLevel, EditorState, InspectorField, SceneNode, ScriptBehaviorEntry,
+    asset_type_for_field, editor_kind_for_field, format_component_toml,
+    parse_component_field_value, AssetEntry, AssetLifecycleState, ConsoleLevel, EditorState,
+    InspectorField, SceneNode, ScriptBehaviorEntry,
 };
 
 const EDITOR_SCRIPT_OUTPUT_DIR: &str = "build/editor/debug/scripts-native";
@@ -2487,6 +2488,9 @@ fn material_inspector_field(
         is_overridden: false,
         revert_value: None,
         array_index: -1,
+        // Material slots use a bare `AssetRef { asset_type: None }`, so this is
+        // always `None`; the picker falls back to all assets for them.
+        asset_type: asset_type_for_field(&descriptor.ty),
     }
 }
 
@@ -2629,6 +2633,8 @@ fn import_inspector_field(
         is_overridden: false,
         revert_value: None,
         array_index: -1,
+        // Import-settings fields are never asset references.
+        asset_type: None,
     }
 }
 

@@ -193,10 +193,13 @@ fn set_inspector(bridge: &EditorBridge, snapshot: &EditorPanelSnapshot) {
         bridge.get_component_filter().as_str(),
     )));
     bridge.set_component_picker_message(SharedString::from(component_picker_message(snapshot)));
+    let collapsed = id_set(&bridge.get_reference_collapsed_folders());
     bridge.set_reference_options(vec_model(reference_options(
         snapshot,
         bridge.get_reference_kind().as_str(),
+        bridge.get_reference_asset_kind().as_str(),
         bridge.get_reference_filter().as_str(),
+        &collapsed,
     )));
 }
 
@@ -362,48 +365,387 @@ fn component_options(snapshot: &EditorPanelSnapshot, filter: &str) -> Vec<Compon
     rows
 }
 
-/// Build the searchable option list for an asset/node reference picker. `kind`
-/// selects the source list ("asset" -> assets, "node" -> scene nodes); any other
-/// value yields just the "None" row. The list always leads with a "None" entry
-/// whose empty value clears the reference (the backend accepts `""`). The filter
-/// is a case-insensitive substring match against the option label, mirroring
-/// `component_descriptor_matches`.
+/// Build the hierarchical option model for an asset/node reference picker.
+///
+/// `kind` selects the source list ("asset" -> assets, "node" -> scene nodes);
+/// any other value yields just the "None" row. The list always leads with a
+/// "None" leaf whose empty value clears the reference (the backend accepts
+/// `""`).
+///
+/// For "asset", `asset_kind` is the expected asset descriptor key (e.g.
+/// "Texture") and the candidate set is pre-filtered to assets of that kind
+/// (with a safety fallback to every asset when the filter would hide all of
+/// them — see [`filter_assets_by_kind`]). An empty `filter` renders a collapsible
+/// folder tree (folders with no matching asset transitively are omitted; folders
+/// in `collapsed` hide their contents); a non-empty `filter` flattens to the
+/// matching asset leaves, each labeled with its containing folder.
+///
+/// `collapsed` is the set of folder paths the user has collapsed; empty means
+/// every folder is expanded (the state on open).
+///
+/// For "node", the candidate set is the world node tree, rendered as a
+/// depth-annotated tree (no folder/expansion machinery — nodes have no folders);
+/// a non-empty `filter` flattens to matching node leaves.
 fn reference_options(
     snapshot: &EditorPanelSnapshot,
     kind: &str,
+    asset_kind: &str,
     filter: &str,
+    collapsed: &HashSet<String>,
 ) -> Vec<ReferenceOptionRow> {
     let filter = filter.trim().to_lowercase();
-    let mut rows = vec![ReferenceOptionRow {
-        label: SharedString::from("None"),
-        value: SharedString::new(),
-    }];
+    let mut rows = vec![reference_none_row()];
     match kind {
-        "asset" => rows.extend(
-            snapshot
-                .assets
-                .iter()
-                .map(|asset| (asset_label(asset), asset.id.as_str()))
-                .filter(|(label, _)| reference_label_matches(label, &filter))
-                .map(|(label, id)| ReferenceOptionRow {
-                    label: SharedString::from(label),
-                    value: SharedString::from(id),
-                }),
-        ),
-        "node" => rows.extend(
-            snapshot
-                .scene_nodes
-                .iter()
-                .map(|node| (entity_label(node), node.id.as_str()))
-                .filter(|(label, _)| reference_label_matches(label, &filter))
-                .map(|(label, id)| ReferenceOptionRow {
-                    label: SharedString::from(label),
-                    value: SharedString::from(id),
-                }),
-        ),
+        "asset" => {
+            let candidates = filter_assets_by_kind(&snapshot.assets, asset_kind);
+            if filter.is_empty() {
+                rows.extend(asset_folder_tree_rows(&candidates, collapsed));
+            } else {
+                rows.extend(
+                    candidates
+                        .iter()
+                        .filter(|asset| {
+                            reference_label_matches(&asset_object_label(asset), &filter)
+                        })
+                        .map(|asset| asset_leaf_row(asset, 0)),
+                );
+            }
+        }
+        "node" => rows.extend(node_tree_rows(&snapshot.scene_nodes, &filter)),
         _ => {}
     }
     rows
+}
+
+/// The leading "None" clear leaf shared by every picker kind.
+fn reference_none_row() -> ReferenceOptionRow {
+    ReferenceOptionRow {
+        label: SharedString::from("None"),
+        value: SharedString::new(),
+        path: SharedString::new(),
+        kind: SharedString::new(),
+        depth: 0,
+        is_folder: false,
+        expanded: false,
+        has_children: false,
+    }
+}
+
+/// Restrict `assets` to those whose kind matches the expected `asset_kind`
+/// (via [`asset_kind_matches`]). An empty `asset_kind` (a bare AssetRef, a
+/// material slot, or a script reference) keeps every asset. If the kind filter
+/// would hide ALL assets — a mismatch between the descriptor's type name and the
+/// project's registered kinds, which must not leave the picker empty — it falls
+/// back to every asset so a stored reference can still be re-picked.
+fn filter_assets_by_kind<'a>(assets: &'a [AssetEntry], asset_kind: &str) -> Vec<&'a AssetEntry> {
+    let all = || assets.iter().collect::<Vec<_>>();
+    if asset_kind.trim().is_empty() {
+        return all();
+    }
+    let filtered: Vec<&AssetEntry> = assets
+        .iter()
+        .filter(|asset| asset_kind_matches(&asset.kind, asset_kind))
+        .collect();
+    if filtered.is_empty() {
+        all()
+    } else {
+        filtered
+    }
+}
+
+/// Whether an asset's `kind` (the registry type name, or a path-inferred kind
+/// like "Data"/"Node File") matches an expected descriptor type `key` (the C#
+/// asset class name, e.g. "Texture", "AcaciaData"). Compared on a normalized
+/// form (lowercase, alphanumerics only) so "Node File" matches "NodeFile", with
+/// a small alias table for the names that differ between the two vocabularies.
+fn asset_kind_matches(asset_kind: &str, expected: &str) -> bool {
+    fn normalize(value: &str) -> String {
+        value
+            .chars()
+            .filter(|c| c.is_ascii_alphanumeric())
+            .flat_map(char::to_lowercase)
+            .collect()
+    }
+    let asset = normalize(asset_kind);
+    let expected = normalize(expected);
+    if asset == expected {
+        return true;
+    }
+    // Descriptor type name (left) <-> registry / path-inferred kind (right).
+    matches!(
+        (expected.as_str(), asset.as_str()),
+        ("acaciadata", "data") | ("data", "acaciadata")
+    )
+}
+
+/// Build the collapsible folder-tree rows for the asset picker from the
+/// (already kind-filtered) candidate set. Reuses [`asset_tree::folder_tree`] for
+/// the pre-order, depth-annotated folder layout, then under each expanded folder
+/// emits a leaf row per top-level asset whose immediate parent is that folder.
+///
+/// Sub-asset candidates (entries whose path embeds an owning file as
+/// `<file>#<subname>`, e.g. a SpriteRenderer2D Sprite slot listing the named
+/// sprites packed in a `.png` sheet) have no folder of their own — their parent
+/// is a file, not a directory — so they are grouped under a collapsible *file
+/// branch* row nested in the file's real folder, with the sub-assets as leaves
+/// beneath it (Unity's sub-asset disclosure). The branch keys on the file's
+/// stored path, joining the same `collapsed` set as folders, so a sheet file can
+/// be collapsed independently.
+///
+/// Folders holding no candidate (top-level or sub-asset) transitively are pruned,
+/// and a collapsed folder / file branch contributes no descendant rows.
+/// `collapsed` holds the paths the user has collapsed; the root is always open.
+fn asset_folder_tree_rows(
+    assets: &[&AssetEntry],
+    collapsed: &HashSet<String>,
+) -> Vec<ReferenceOptionRow> {
+    // `folder_tree` / `assets_in_folder` take a slice of owned entries; clone the
+    // borrowed candidates into one (the candidate set is small relative to a full
+    // project, and this runs only when a picker is open).
+    let owned: Vec<AssetEntry> = assets.iter().map(|asset| (*asset).clone()).collect();
+    // Sub-assets grouped by the stored path of their owning file. A file branch
+    // lives in that file's real folder; the folder tree must include those
+    // folders even when the folder holds no top-level candidate, so the tree is
+    // derived from the top-level candidates *plus* one synthetic placeholder per
+    // owning file (its leaf is never emitted — only its folder participates).
+    let subassets = subassets_by_owner(&owned);
+    let mut tree_input: Vec<AssetEntry> = owned
+        .iter()
+        .filter(|asset| asset_path_is_top_level(&asset.path))
+        .cloned()
+        .collect();
+    tree_input.extend(
+        subassets
+            .keys()
+            .map(|owner| AssetEntry::new(String::new(), String::new(), String::new(), owner)),
+    );
+    let tree = asset_tree::folder_tree(&tree_input);
+
+    let mut rows = Vec::new();
+    // A folder shows only if every ancestor up to the root is expanded (not in
+    // `collapsed`). The root ("") is always open.
+    for folder in &tree {
+        if !folder_chain_visible(&folder.path, collapsed) {
+            continue;
+        }
+        let expanded = folder.path.is_empty() || !collapsed.contains(&folder.path);
+        // Owning files whose own folder is this node, sorted by file name; each
+        // gets a collapsible branch row with its sub-assets as leaves.
+        let mut file_branches: Vec<&String> = subassets
+            .keys()
+            .filter(|owner| asset_tree::asset_parent_folder(owner) == folder.path)
+            .collect();
+        file_branches.sort_by(|a, b| owner_file_name(a).cmp(&owner_file_name(b)));
+        // The implicit root carries no header row; its direct assets render at
+        // depth 0 below. Every named folder gets a branch row carrying its
+        // expanded state (so the UI draws the right chevron). A folder that holds
+        // only sub-assets still has children (its file branches), so the chevron
+        // and pruning treat it as non-empty.
+        if !folder.path.is_empty() {
+            rows.push(picker_folder_row(
+                folder,
+                expanded,
+                !file_branches.is_empty(),
+            ));
+        }
+        // A folder's contents appear one level deeper, but only when it is
+        // expanded: first its direct top-level assets, then its file branches.
+        if expanded {
+            let mut direct = asset_tree::assets_in_folder(&owned, &folder.path, false);
+            direct.sort_by(|a, b| asset_object_label(a).cmp(&asset_object_label(b)));
+            let leaf_depth = folder.depth + 1;
+            rows.extend(direct.iter().map(|asset| asset_leaf_row(asset, leaf_depth)));
+            for owner in file_branches {
+                let file_expanded = !collapsed.contains(owner);
+                rows.push(file_branch_row(owner, leaf_depth, file_expanded));
+                if file_expanded {
+                    let mut leaves = subassets.get(owner).cloned().unwrap_or_default();
+                    leaves.sort_by(|a, b| asset_object_label(a).cmp(&asset_object_label(b)));
+                    rows.extend(
+                        leaves
+                            .iter()
+                            .map(|asset| subasset_leaf_row(asset, owner, leaf_depth + 1)),
+                    );
+                }
+            }
+        }
+    }
+    rows
+}
+
+/// Group the sub-asset candidates (paths containing `#`) by the stored path of
+/// their owning file (the prefix-less portion before `#`). Top-level candidates
+/// are skipped. Each owner maps to the candidate entries packed in that file.
+fn subassets_by_owner(
+    assets: &[AssetEntry],
+) -> std::collections::BTreeMap<String, Vec<AssetEntry>> {
+    let mut owners: std::collections::BTreeMap<String, Vec<AssetEntry>> =
+        std::collections::BTreeMap::new();
+    for asset in assets {
+        if asset_path_is_top_level(&asset.path) {
+            continue;
+        }
+        owners
+            .entry(asset_owner_file(&asset.path))
+            .or_default()
+            .push(asset.clone());
+    }
+    owners
+}
+
+/// Whether an asset path is a top-level file rather than a sub-asset. A
+/// sub-asset path embeds its owning file as `<file>#<subname>`; a top-level path
+/// has no `#`. Mirrors `asset_tree`'s own `is_top_level` (kept local so the fix
+/// stays within the shell crate).
+fn asset_path_is_top_level(path: &str) -> bool {
+    !path.contains('#')
+}
+
+/// The owning file of a sub-asset path, in the same prefix-less stored form
+/// `asset_tree` uses for folders: the portion before `#`, with any leading
+/// `assets/` stripped so it agrees with [`asset_tree::asset_parent_folder`].
+fn asset_owner_file(path: &str) -> String {
+    let source = path.split_once('#').map(|(file, _)| file).unwrap_or(path);
+    source.trim_start_matches("assets/").to_string()
+}
+
+/// The display name of an owning file: its last path segment (e.g. `agent.png`).
+fn owner_file_name(owner: &str) -> &str {
+    owner.rsplit('/').next().unwrap_or(owner)
+}
+
+/// Whether every ancestor folder of `path` (excluding `path` itself) is expanded
+/// (not in `collapsed`), so `path`'s own header row should be shown. The root is
+/// always expanded, so a top-level folder is always visible.
+fn folder_chain_visible(path: &str, collapsed: &HashSet<String>) -> bool {
+    if path.is_empty() {
+        return true;
+    }
+    let mut parent = asset_tree::asset_parent_folder(path);
+    while !parent.is_empty() {
+        if collapsed.contains(&parent) {
+            return false;
+        }
+        parent = asset_tree::asset_parent_folder(&parent);
+    }
+    true
+}
+
+/// A folder branch row in the asset picker. `expanded` reflects the user's
+/// collapse state and drives the chevron glyph. `has_subasset_files` is set when
+/// the folder owns file branches that the synthetic `asset_count` cannot see, so
+/// the chevron still shows for a sub-asset-only folder.
+fn picker_folder_row(
+    folder: &FolderNode,
+    expanded: bool,
+    has_subasset_files: bool,
+) -> ReferenceOptionRow {
+    ReferenceOptionRow {
+        label: SharedString::from(folder.name.as_str()),
+        // The toggle callback reports this path; no asset is committed.
+        value: SharedString::from(folder.path.as_str()),
+        path: SharedString::new(),
+        kind: SharedString::new(),
+        depth: folder.depth,
+        is_folder: true,
+        expanded,
+        has_children: folder.has_children || folder.asset_count > 0 || has_subasset_files,
+    }
+}
+
+/// A file branch row: a collapsible disclosure for one owning file (e.g. a
+/// sprite sheet) whose sub-assets render as leaves beneath it. Shares the folder
+/// branch's `is_folder` rendering and toggle path; the `value` is the file's
+/// stored path, which joins the same collapsed set as a folder and commits
+/// nothing.
+fn file_branch_row(owner: &str, depth: i32, expanded: bool) -> ReferenceOptionRow {
+    ReferenceOptionRow {
+        label: SharedString::from(owner_file_name(owner)),
+        value: SharedString::from(owner),
+        path: SharedString::new(),
+        kind: SharedString::new(),
+        depth,
+        is_folder: true,
+        expanded,
+        has_children: true,
+    }
+}
+
+/// An asset leaf row: name as primary text, containing folder as dim secondary
+/// text, kind for the leading icon, indented to `depth`.
+fn asset_leaf_row(asset: &AssetEntry, depth: i32) -> ReferenceOptionRow {
+    ReferenceOptionRow {
+        label: SharedString::from(asset_object_label(asset)),
+        value: SharedString::from(asset.id.as_str()),
+        path: SharedString::from(asset_tree::asset_parent_folder(&asset.path)),
+        kind: SharedString::from(asset.kind.as_str()),
+        depth,
+        is_folder: false,
+        expanded: false,
+        has_children: false,
+    }
+}
+
+/// A sub-asset leaf row beneath its file branch. Same selectable shape and
+/// committed `value` (the asset id) as [`asset_leaf_row`], but the dim secondary
+/// text is the owning file's name rather than `asset_parent_folder`, which would
+/// otherwise report a bogus `<file>#<group>` "folder" for a sub-name containing
+/// a slash.
+fn subasset_leaf_row(asset: &AssetEntry, owner: &str, depth: i32) -> ReferenceOptionRow {
+    ReferenceOptionRow {
+        label: SharedString::from(asset_object_label(asset)),
+        value: SharedString::from(asset.id.as_str()),
+        path: SharedString::from(owner_file_name(owner)),
+        kind: SharedString::from(asset.kind.as_str()),
+        depth,
+        is_folder: false,
+        expanded: false,
+        has_children: false,
+    }
+}
+
+/// Build the depth-annotated node-tree rows for the node picker. With an empty
+/// `filter` this is a pre-order tree (mirroring the World Nodes panel's
+/// indentation); a non-empty `filter` flattens to matching node leaves at depth
+/// 0. Nodes have no collapse state in the picker, so the whole tree is shown.
+fn node_tree_rows(nodes: &[SceneNode], filter: &str) -> Vec<ReferenceOptionRow> {
+    if !filter.is_empty() {
+        return nodes
+            .iter()
+            .filter(|node| reference_label_matches(&entity_label(node), filter))
+            .map(|node| node_leaf_row(node, 0))
+            .collect();
+    }
+    let mut rows = Vec::with_capacity(nodes.len());
+    let mut stack: Vec<(usize, i32)> = root_indices_sorted(nodes)
+        .into_iter()
+        .rev()
+        .map(|index| (index, 0))
+        .collect();
+    while let Some((index, depth)) = stack.pop() {
+        rows.push(node_leaf_row(&nodes[index], depth));
+        for child_index in child_indices_sorted(nodes, &nodes[index].id)
+            .into_iter()
+            .rev()
+        {
+            stack.push((child_index, depth + 1));
+        }
+    }
+    rows
+}
+
+/// A single selectable node leaf row in the node picker.
+fn node_leaf_row(node: &SceneNode, depth: i32) -> ReferenceOptionRow {
+    ReferenceOptionRow {
+        label: SharedString::from(entity_label(node)),
+        value: SharedString::from(node.id.as_str()),
+        path: SharedString::new(),
+        kind: SharedString::new(),
+        depth,
+        is_folder: false,
+        expanded: false,
+        has_children: false,
+    }
 }
 
 /// Case-insensitive substring match against an already-lowercased filter. An
@@ -581,6 +923,8 @@ fn rgba_row(prefix: &str, fields: &[&InspectorField]) -> Option<InspectorRow> {
         enabled: true,
         // A merged packed-RGBA row is never an array element.
         array_index: -1,
+        // A packed-RGBA row is never an asset reference.
+        asset_type: SharedString::new(),
     })
 }
 
@@ -602,20 +946,9 @@ impl<'a> InspectorOptions<'a> {
     }
 }
 
-/// Picker label for an asset: "name -- path", degrading to whichever of name
-/// or path is non-empty (and to the id only when both are empty).
-fn asset_label(asset: &AssetEntry) -> String {
-    match (asset.name.trim().is_empty(), asset.path.trim().is_empty()) {
-        (false, false) => format!("{} -- {}", asset.name, asset.path),
-        (false, true) => asset.name.clone(),
-        (true, false) => asset.path.clone(),
-        (true, true) => asset.id.clone(),
-    }
-}
-
-/// Compact label for object-reference fields. The full name/path label remains
-/// in picker options and asset inspection; the inline field itself follows
-/// Unity's object-slot convention and shows the object display name.
+/// Compact label for object-reference fields. The picker tree shows the asset
+/// name as primary text with the containing folder dim beneath it; the inline
+/// field itself follows Unity's object-slot convention and shows the same name.
 fn asset_object_label(asset: &AssetEntry) -> String {
     if !asset.name.trim().is_empty() {
         asset.name.clone()
@@ -955,6 +1288,9 @@ fn inspector_row(field: &InspectorField, options: &InspectorOptions) -> Inspecto
         // Forwarded so the "array-header" row and each expanded element row render
         // their add / move / remove structure-op buttons keyed off this index.
         array_index: field.array_index,
+        // Surfaced so the reference picker, opened from this row, can scope its
+        // list to the expected asset kind.
+        asset_type: SharedString::from(field.asset_type.as_deref().unwrap_or("")),
     }
 }
 
@@ -1000,6 +1336,8 @@ fn section_header_row(section: &InspectorSection) -> InspectorRow {
         enabled: section.enabled,
         // Section headers are not array elements.
         array_index: -1,
+        // Section headers are not asset references.
+        asset_type: SharedString::new(),
     }
 }
 
@@ -1449,6 +1787,27 @@ mod tests {
         rows.iter()
             .map(|row| (row.label.to_string(), row.value.to_string()))
             .collect()
+    }
+
+    /// Flatten a reference-option list into `(label, value, depth, is_folder)`
+    /// tuples for asserting the tree shape.
+    fn ref_option_tree(rows: &[ReferenceOptionRow]) -> Vec<(String, String, i32, bool)> {
+        rows.iter()
+            .map(|row| {
+                (
+                    row.label.to_string(),
+                    row.value.to_string(),
+                    row.depth,
+                    row.is_folder,
+                )
+            })
+            .collect()
+    }
+
+    /// The "fully expanded" collapsed-folder set the picker opens with: empty, so
+    /// every folder shows its contents.
+    fn no_collapsed() -> HashSet<String> {
+        HashSet::new()
     }
 
     #[test]
@@ -2173,25 +2532,42 @@ mod tests {
         )]);
         let snapshot = state.snapshot();
 
-        // "asset" -> the asset list (after the leading None); "node" -> the nodes.
+        // "asset" with no expected kind and an empty filter -> the folder tree:
+        // a folder branch row followed by its asset leaf (after the leading None).
+        // Depth mirrors the asset-browser convention: the implicit root is 0, so a
+        // top-level folder ("art") sits at depth 1 and its direct assets at depth 2.
         assert_eq!(
-            ref_option_pairs(&reference_options(&snapshot, "asset", "")),
+            ref_option_tree(&reference_options(
+                &snapshot,
+                "asset",
+                "",
+                "",
+                &no_collapsed()
+            )),
             vec![
-                ("None".to_string(), String::new()),
-                ("Hero -- art/hero.png".to_string(), "asset-1".to_string()),
+                ("None".to_string(), String::new(), 0, false),
+                ("art".to_string(), "art".to_string(), 1, true),
+                ("Hero".to_string(), "asset-1".to_string(), 2, false),
             ]
         );
+        // "node" -> the node tree (depth-annotated), after the leading None.
         assert_eq!(
-            ref_option_pairs(&reference_options(&snapshot, "node", "")),
+            ref_option_tree(&reference_options(
+                &snapshot,
+                "node",
+                "",
+                "",
+                &HashSet::new()
+            )),
             vec![
-                ("None".to_string(), String::new()),
-                ("Camera".to_string(), "node-1".to_string()),
-                ("Light".to_string(), "node-2".to_string()),
+                ("None".to_string(), String::new(), 0, false),
+                ("Camera".to_string(), "node-1".to_string(), 0, false),
+                ("Light".to_string(), "node-2".to_string(), 0, false),
             ]
         );
         // An unknown kind yields only the None row, so the picker can still clear.
         assert_eq!(
-            ref_option_pairs(&reference_options(&snapshot, "", "")),
+            ref_option_pairs(&reference_options(&snapshot, "", "", "", &HashSet::new())),
             vec![("None".to_string(), String::new())]
         );
     }
@@ -2206,16 +2582,28 @@ mod tests {
         let snapshot = state.snapshot();
 
         // The None row is always present; the filter matches the label, ignoring
-        // case, as a substring.
+        // case, as a substring. A filtered node picker flattens to depth-0 leaves.
         assert_eq!(
-            ref_option_pairs(&reference_options(&snapshot, "node", "lig")),
+            ref_option_pairs(&reference_options(
+                &snapshot,
+                "node",
+                "",
+                "lig",
+                &HashSet::new()
+            )),
             vec![
                 ("None".to_string(), String::new()),
                 ("Light".to_string(), "node-2".to_string()),
             ]
         );
         assert_eq!(
-            ref_option_pairs(&reference_options(&snapshot, "node", "CAM")),
+            ref_option_pairs(&reference_options(
+                &snapshot,
+                "node",
+                "",
+                "CAM",
+                &HashSet::new()
+            )),
             vec![
                 ("None".to_string(), String::new()),
                 ("Camera".to_string(), "node-1".to_string()),
@@ -2223,8 +2611,332 @@ mod tests {
         );
         // A filter that matches nothing still leaves the None row to clear with.
         assert_eq!(
-            ref_option_pairs(&reference_options(&snapshot, "node", "zzz")),
+            ref_option_pairs(&reference_options(
+                &snapshot,
+                "node",
+                "",
+                "zzz",
+                &HashSet::new()
+            )),
             vec![("None".to_string(), String::new())]
+        );
+    }
+
+    #[test]
+    fn reference_options_filter_assets_by_expected_kind() {
+        let mut state = acacia_editor::state::EditorState::default();
+        state.set_assets(vec![
+            AssetEntry::new("tex-1", "Hero", "Texture", "art/hero.png"),
+            AssetEntry::new("mat-1", "Brick", "Material", "art/brick.acacia-material"),
+            AssetEntry::new("tex-2", "Sky", "Texture", "art/sky.png"),
+        ]);
+        let snapshot = state.snapshot();
+
+        // A "Texture" field lists only the two textures, in name order; the
+        // material is hidden.
+        let texture = reference_options(&snapshot, "asset", "Texture", "", &no_collapsed());
+        let texture_leaves: Vec<String> = texture
+            .iter()
+            .filter(|row| !row.is_folder && !row.value.is_empty())
+            .map(|row| row.value.to_string())
+            .collect();
+        assert_eq!(
+            texture_leaves,
+            vec!["tex-1".to_string(), "tex-2".to_string()]
+        );
+
+        // No expected kind -> every asset (the material reappears), in name order.
+        let any = reference_options(&snapshot, "asset", "", "", &no_collapsed());
+        let any_leaves: Vec<String> = any
+            .iter()
+            .filter(|row| !row.is_folder && !row.value.is_empty())
+            .map(|row| row.value.to_string())
+            .collect();
+        assert_eq!(
+            any_leaves,
+            vec![
+                "mat-1".to_string(),
+                "tex-1".to_string(),
+                "tex-2".to_string()
+            ]
+        );
+    }
+
+    #[test]
+    fn reference_options_kind_filter_falls_back_when_nothing_matches() {
+        // The descriptor names a kind no asset in the project carries (a type-name
+        // / registered-kind mismatch). Rather than show an empty picker, every
+        // asset is listed so a stored reference can still be re-picked.
+        let mut state = acacia_editor::state::EditorState::default();
+        state.set_assets(vec![AssetEntry::new(
+            "mesh-1",
+            "Cube",
+            "Mesh",
+            "meshes/cube.mesh",
+        )]);
+        let snapshot = state.snapshot();
+
+        let rows = reference_options(&snapshot, "asset", "AnimationClip", "", &no_collapsed());
+        let leaf_values: Vec<String> = rows
+            .iter()
+            .filter(|row| !row.is_folder && !row.value.is_empty())
+            .map(|row| row.value.to_string())
+            .collect();
+        assert_eq!(leaf_values, vec!["mesh-1".to_string()]);
+    }
+
+    #[test]
+    fn reference_options_data_kind_alias_matches() {
+        // The descriptor's "AcaciaData" type name aliases the path-inferred
+        // "Data" asset kind, so a Data asset shows for an AcaciaData field.
+        let mut state = acacia_editor::state::EditorState::default();
+        state.set_assets(vec![
+            AssetEntry::new("data-1", "Levels", "Data", "data/levels.acaciadata"),
+            AssetEntry::new("tex-1", "Hero", "Texture", "art/hero.png"),
+        ]);
+        let snapshot = state.snapshot();
+
+        let rows = reference_options(&snapshot, "asset", "AcaciaData", "", &no_collapsed());
+        let leaf_values: Vec<String> = rows
+            .iter()
+            .filter(|row| !row.is_folder && !row.value.is_empty())
+            .map(|row| row.value.to_string())
+            .collect();
+        assert_eq!(leaf_values, vec!["data-1".to_string()]);
+    }
+
+    #[test]
+    fn reference_options_prune_empty_folders_and_honor_collapse() {
+        let mut state = acacia_editor::state::EditorState::default();
+        state.set_assets(vec![
+            AssetEntry::new("tex-1", "Hero", "Texture", "art/sprites/hero.png"),
+            AssetEntry::new(
+                "mat-1",
+                "Brick",
+                "Material",
+                "art/mats/brick.acacia-material",
+            ),
+        ]);
+        let snapshot = state.snapshot();
+
+        // For a Texture field, only `art/sprites` holds a candidate; `art/mats`
+        // (material-only) is pruned from the tree entirely.
+        let full = reference_options(&snapshot, "asset", "Texture", "", &no_collapsed());
+        let folder_paths: Vec<String> = full
+            .iter()
+            .filter(|row| row.is_folder)
+            .map(|row| row.value.to_string())
+            .collect();
+        assert_eq!(
+            folder_paths,
+            vec!["art".to_string(), "art/sprites".to_string()],
+            "the material-only folder is pruned for a texture field"
+        );
+
+        // Collapsing `art/sprites` hides its asset leaf (and the leaf only — the
+        // branch row itself stays so it can be re-expanded).
+        let mut collapsed = HashSet::new();
+        collapsed.insert("art/sprites".to_string());
+        let collapsed_rows = reference_options(&snapshot, "asset", "Texture", "", &collapsed);
+        assert!(
+            collapsed_rows
+                .iter()
+                .all(|row| row.value.as_str() != "tex-1"),
+            "a collapsed folder must not list its assets"
+        );
+        assert!(
+            collapsed_rows
+                .iter()
+                .any(|row| row.is_folder && row.value.as_str() == "art/sprites"),
+            "the collapsed folder's own branch row stays visible"
+        );
+    }
+
+    #[test]
+    fn reference_options_group_subassets_under_their_owning_file_branch() {
+        // The BrowserQuest shape: a SpriteRenderer2D "Sprite" field whose only
+        // candidates are sub-assets packed in `.png` sheets (path `<file>#<name>`).
+        // The unsearched tree must not be empty: each sheet renders as a
+        // collapsible file branch in its real folder, with its sprites as leaves.
+        let mut state = acacia_editor::state::EditorState::default();
+        state.set_assets(vec![
+            AssetEntry::new(
+                "spr-1",
+                "idle_0",
+                "Sprite",
+                "sprites/clotharmor.png#sprite/idle_0",
+            ),
+            AssetEntry::new(
+                "spr-2",
+                "idle_down_0",
+                "Sprite",
+                "sprites/agent.png#sprite/idle_down_0",
+            ),
+            AssetEntry::new(
+                "spr-3",
+                "idle_right_0",
+                "Sprite",
+                "sprites/agent.png#sprite/idle_right_0",
+            ),
+        ]);
+        let snapshot = state.snapshot();
+
+        let rows = reference_options(&snapshot, "asset", "Sprite", "", &no_collapsed());
+        // The folder, two file branches (sorted by file name: agent before
+        // clotharmor), and every sprite leaf — never just the lone None row.
+        assert_eq!(
+            ref_option_tree(&rows),
+            vec![
+                ("None".to_string(), String::new(), 0, false),
+                ("sprites".to_string(), "sprites".to_string(), 1, true),
+                (
+                    "agent.png".to_string(),
+                    "sprites/agent.png".to_string(),
+                    2,
+                    true
+                ),
+                ("idle_down_0".to_string(), "spr-2".to_string(), 3, false),
+                ("idle_right_0".to_string(), "spr-3".to_string(), 3, false),
+                (
+                    "clotharmor.png".to_string(),
+                    "sprites/clotharmor.png".to_string(),
+                    2,
+                    true,
+                ),
+                ("idle_0".to_string(), "spr-1".to_string(), 3, false),
+            ],
+            "sub-assets group under a collapsible file branch in their real folder"
+        );
+        // A chosen sub-asset leaf commits the same raw value (the asset id) the
+        // flat search path commits, so picking from either source agrees.
+        let searched =
+            reference_options(&snapshot, "asset", "Sprite", "idle_down", &no_collapsed());
+        let searched_value = searched
+            .iter()
+            .find(|row| !row.is_folder && !row.value.is_empty())
+            .map(|row| row.value.to_string());
+        assert_eq!(searched_value, Some("spr-2".to_string()));
+    }
+
+    #[test]
+    fn reference_options_collapse_file_branch_hides_only_its_subassets() {
+        let mut state = acacia_editor::state::EditorState::default();
+        state.set_assets(vec![
+            AssetEntry::new(
+                "spr-1",
+                "idle_down_0",
+                "Sprite",
+                "sprites/agent.png#sprite/idle_down_0",
+            ),
+            AssetEntry::new(
+                "spr-2",
+                "idle_0",
+                "Sprite",
+                "sprites/clotharmor.png#sprite/idle_0",
+            ),
+        ]);
+        let snapshot = state.snapshot();
+
+        // Collapsing one sheet hides its sprite leaves only; the branch row stays
+        // (so it can be re-expanded) and the sibling sheet is untouched.
+        let mut collapsed = HashSet::new();
+        collapsed.insert("sprites/agent.png".to_string());
+        let rows = reference_options(&snapshot, "asset", "Sprite", "", &collapsed);
+        assert!(
+            rows.iter().all(|row| row.value.as_str() != "spr-1"),
+            "a collapsed file branch must not list its sub-assets"
+        );
+        assert!(
+            rows.iter().any(|row| row.is_folder
+                && row.value.as_str() == "sprites/agent.png"
+                && !row.expanded),
+            "the collapsed file branch's own row stays, marked not-expanded"
+        );
+        assert!(
+            rows.iter().any(|row| row.value.as_str() == "spr-2"),
+            "the sibling sheet's sub-assets remain visible"
+        );
+
+        // Collapsing the containing folder hides every file branch and leaf under
+        // it, while the folder row itself stays.
+        let mut folder_collapsed = HashSet::new();
+        folder_collapsed.insert("sprites".to_string());
+        let folder_rows = reference_options(&snapshot, "asset", "Sprite", "", &folder_collapsed);
+        assert!(
+            folder_rows
+                .iter()
+                .all(|row| !row.value.as_str().contains(".png")),
+            "a collapsed folder hides its file branches"
+        );
+        assert!(
+            folder_rows
+                .iter()
+                .any(|row| row.is_folder && row.value.as_str() == "sprites"),
+            "the collapsed folder's own row stays"
+        );
+    }
+
+    #[test]
+    fn reference_options_keep_folders_with_only_subasset_descendants() {
+        // A folder reachable only through sub-assets (no top-level candidate of the
+        // expected kind lives in it) must survive pruning, since its file branches
+        // hold valid candidates.
+        let mut state = acacia_editor::state::EditorState::default();
+        state.set_assets(vec![
+            // A nested folder whose only Sprite candidates are sub-assets.
+            AssetEntry::new(
+                "spr-1",
+                "tile_0",
+                "Sprite",
+                "art/tiles/sheet.png#sprite/tile_0",
+            ),
+            // An unrelated material-only folder, which must still be pruned.
+            AssetEntry::new(
+                "mat-1",
+                "Brick",
+                "Material",
+                "art/mats/brick.acacia-material",
+            ),
+        ]);
+        let snapshot = state.snapshot();
+
+        let rows = reference_options(&snapshot, "asset", "Sprite", "", &no_collapsed());
+        let folder_paths: Vec<String> = rows
+            .iter()
+            .filter(|row| row.is_folder && !row.value.as_str().contains(".png"))
+            .map(|row| row.value.to_string())
+            .collect();
+        assert_eq!(
+            folder_paths,
+            vec!["art".to_string(), "art/tiles".to_string()],
+            "the sub-asset-only folder chain survives; the material-only folder is pruned"
+        );
+        assert!(
+            rows.iter().any(|row| row.value.as_str() == "spr-1"),
+            "the sub-asset under the kept folder is selectable"
+        );
+    }
+
+    #[test]
+    fn reference_options_node_tree_is_depth_annotated() {
+        let mut state = acacia_editor::state::EditorState::default();
+        state.set_scene_nodes(vec![
+            node("root", "Root", None, 0),
+            node("child", "Child", Some("root"), 0),
+            node("grandchild", "Grandchild", Some("child"), 0),
+        ]);
+        let snapshot = state.snapshot();
+
+        let rows = reference_options(&snapshot, "node", "", "", &HashSet::new());
+        assert_eq!(
+            ref_option_tree(&rows),
+            vec![
+                ("None".to_string(), String::new(), 0, false),
+                ("Root".to_string(), "root".to_string(), 0, false),
+                ("Child".to_string(), "child".to_string(), 1, false),
+                ("Grandchild".to_string(), "grandchild".to_string(), 2, false),
+            ],
+            "the node picker mirrors the world hierarchy's indentation"
         );
     }
 

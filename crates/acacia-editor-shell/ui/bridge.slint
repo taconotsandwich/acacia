@@ -78,6 +78,17 @@ export global EditorBridge {
     in property <[ReferenceOptionRow]> reference-options;
     in-out property <string> reference-filter;
     in-out property <string> reference-kind;
+    // The expected asset descriptor key for the field whose picker is open (e.g.
+    // "Texture"); the asset picker lists only assets of this kind. Empty means
+    // "any asset" (a bare AssetRef / material slot / script reference), which
+    // falls back to listing every asset.
+    in-out property <string> reference-asset-kind;
+    // Stored folder paths currently COLLAPSED in the asset reference picker.
+    // Empty (the default, and the state each time a picker opens) means every
+    // folder is expanded, so the tree is immediately browsable; toggling a folder
+    // adds/removes its path here. Storing the collapsed set (rather than the
+    // expanded set) means "freshly opened" needs no seeding.
+    in-out property <[string]> reference-collapsed-folders;
 
     // --- Profiler panel data (live engine telemetry, NOT snapshot-driven) ---
     // Pushed each tick by dock::sinks::sync_profiler from the live engine ring
@@ -275,6 +286,16 @@ export global EditorBridge {
     // the root FocusScope: Slint's clear-focus() leaves window focus on nothing,
     // which would route every subsequent key press into the void.
     callback restore-root-focus();
+    // Focus the EMITTING window's own root FocusScope. Unlike restore-root-focus
+    // (which floating windows forward to the main window's fan-out), this is wired
+    // LOCALLY per window so each window re-arms its OWN root. Popup search fields
+    // (the reference and component pickers) call this before show() so Slint
+    // captures the root scope as the popup's focus-item-in-parent: every close
+    // path — row chosen, Escape, click-outside — then restores focus to the root,
+    // whose `changed has-focus` clears `text-input-focused` and unwedges the
+    // window. Without it a popup destroyed mid-focus latches the flag true and
+    // leaves window focus on nothing (no TextInput can be focused afterward).
+    callback focus-window-root();
     // Snapshot the selected node's subtree into a reusable node asset under
     // assets/node-assets/, then reveal it in the asset browser.
     callback save-node-asset();
@@ -312,9 +333,23 @@ export global EditorBridge {
     callback set-inspector-locked(bool);
     callback set-inspector-debug(bool);
     callback component-filter-changed(string);
+    // A reference picker opened: (kind, asset-kind). The handler sets MAIN's
+    // `reference-kind` / `reference-asset-kind` so the picker-open state is
+    // main-owned and distributed back to every window through
+    // `copy_bridge_view_state`, mirroring how folder collapse already flows
+    // through the main set. Without this, a picker opened in a FLOATING window
+    // wrote the kind to that window's own bridge, but the subsequent view-state
+    // mirror copied MAIN's (stale) kind back over it before the sink ran — so the
+    // floating picker computed options from clobbered state. Forwarded
+    // floating-to-main like every other panel action.
+    callback reference-picker-opened(string, string);
     // The asset/node reference picker's search text changed; the handler re-pushes
     // `reference-options` filtered against `reference-kind`/`reference-filter`.
     callback reference-filter-changed(string);
+    // Toggle a folder's expanded state in the asset reference picker, by stored
+    // folder path. The handler flips membership in `reference-collapsed-folders`
+    // and re-pushes `reference-options`.
+    callback reference-toggle-folder(string);
     callback attach-component(string, string);
     callback remove-component(string);
     callback reset-component(string);

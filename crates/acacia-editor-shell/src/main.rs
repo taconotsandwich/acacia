@@ -1625,6 +1625,8 @@ fn copy_bridge_view_state(source: &EditorBridge<'_>, target: &EditorBridge<'_>) 
     target.set_component_filter(source.get_component_filter());
     target.set_reference_filter(source.get_reference_filter());
     target.set_reference_kind(source.get_reference_kind());
+    target.set_reference_asset_kind(source.get_reference_asset_kind());
+    target.set_reference_collapsed_folders(source.get_reference_collapsed_folders());
     target.set_active_tool(source.get_active_tool());
     target.set_reparent_mark_status(source.get_reparent_mark_status());
     target.set_is_playing(source.get_is_playing());
@@ -2171,6 +2173,17 @@ fn show_floating_panel(
         .set_position(LogicalPosition::new(logical.x + 72.0, logical.y + 72.0));
 
     wire_floating_action_forwarders(&floating, window);
+    // focus-window-root is per-window-local (NOT forwarded): a floating window's
+    // popup search field must re-arm THIS floating window's root scope, not the
+    // main window's, so a popup closed by any path restores focus here.
+    floating.global::<EditorBridge>().on_focus_window_root({
+        let weak = floating.as_weak();
+        move || {
+            if let Some(floating) = weak.upgrade() {
+                floating.invoke_give_root_focus();
+            }
+        }
+    });
     {
         let source = window.global::<EditorBridge>();
         let target = floating.global::<EditorBridge>();
@@ -2408,10 +2421,21 @@ fn wire_floating_action_forwarders(floating: &FloatingPanelWindow, window: &Main
         invoke_component_filter_changed,
         value
     );
+    forward2!(
+        on_reference_picker_opened,
+        invoke_reference_picker_opened,
+        kind,
+        asset_kind
+    );
     forward1!(
         on_reference_filter_changed,
         invoke_reference_filter_changed,
         value
+    );
+    forward1!(
+        on_reference_toggle_folder,
+        invoke_reference_toggle_folder,
+        path
     );
     forward2!(on_attach_component, invoke_attach_component, kind, value);
     forward1!(on_remove_component, invoke_remove_component, component);
@@ -3583,6 +3607,31 @@ fn wire_actions(
         }
     });
 
+    // A reference picker opened. Picker-open state is MAIN-owned: set the kind /
+    // asset-kind (and reset the search filter) on the MAIN bridge, then
+    // sync_inspector_surfaces mirrors them to every window through
+    // copy_bridge_view_state before each window's sink computes its options. A
+    // floating window forwards this here, so a floating picker reads the same
+    // main-owned state and never has its kind clobbered by the view-state mirror.
+    bridge.on_reference_picker_opened({
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        move |kind, asset_kind| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let bridge = window.global::<EditorBridge>();
+            bridge.set_reference_kind(kind);
+            bridge.set_reference_asset_kind(asset_kind);
+            bridge.set_reference_filter(SharedString::new());
+            // Fresh picker = fully expanded (empty collapsed set), on the
+            // main-owned state so the view-state mirror distributes it.
+            bridge.set_reference_collapsed_folders(string_model(Vec::new()));
+            let snapshot = host.borrow().service().snapshot();
+            sync_inspector_surfaces(&window, &snapshot);
+        }
+    });
+
     bridge.on_reference_filter_changed({
         let host = Rc::clone(host);
         let weak = window.as_weak();
@@ -3591,6 +3640,30 @@ fn wire_actions(
                 return;
             };
             window.global::<EditorBridge>().set_reference_filter(value);
+            let snapshot = host.borrow().service().snapshot();
+            sync_inspector_surfaces(&window, &snapshot);
+        }
+    });
+
+    // Expand/collapse a picker folder is pure view-state: flip the folder's
+    // membership in the collapsed set (empty = fully expanded, so the first
+    // toggle collapses) and re-push the picker options. Mirrors `on_toggle_expand`.
+    bridge.on_reference_toggle_folder({
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        move |path| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let bridge = window.global::<EditorBridge>();
+            let path = path.to_string();
+            let mut collapsed = id_vec(&bridge.get_reference_collapsed_folders());
+            if let Some(pos) = collapsed.iter().position(|existing| *existing == path) {
+                collapsed.remove(pos);
+            } else {
+                collapsed.push(path);
+            }
+            bridge.set_reference_collapsed_folders(string_model(collapsed));
             let snapshot = host.borrow().service().snapshot();
             sync_inspector_surfaces(&window, &snapshot);
         }
@@ -4315,6 +4388,20 @@ fn wire_actions(
     // field blurs. Slint's clear-focus() leaves window focus on nothing, so
     // without this the global shortcuts go dead until the next click.
     bridge.on_restore_root_focus({
+        let weak = window.as_weak();
+        move || {
+            if let Some(window) = weak.upgrade() {
+                window.invoke_give_root_focus();
+            }
+        }
+    });
+
+    // Focus THIS window's own root scope. Wired locally (not through the floating
+    // forwarders) so each window re-arms its own root: popup search fields call
+    // it before show() so Slint captures the root scope as the popup's
+    // focus-item-in-parent and every close path restores focus here, clearing
+    // text-input-focused and unwedging the window's focus chain.
+    bridge.on_focus_window_root({
         let weak = window.as_weak();
         move || {
             if let Some(window) = weak.upgrade() {
@@ -6998,6 +7085,82 @@ mod tests {
             menubar.contains("for entry in EditorBridge.recent-project-rows"),
             "floating Open Recent menu must iterate the recent-project-rows model \
              that bind_menu_models / refresh_recent_project_rows seed and re-mirror"
+        );
+    }
+
+    /// INVARIANT: every popup that hosts a search FlatField must park focus on the
+    /// host window's root scope (`EditorBridge.focus-window-root()`) before
+    /// `show()`. Slint's PopupWindow has no `closed` callback, so a popup closed by
+    /// click-outside or Escape cannot run a teardown hook; instead Slint restores
+    /// focus to whatever the parent window held when the popup opened. Parking the
+    /// root scope there means EVERY close path restores focus to the root, whose
+    /// `changed has-focus` clears `text-input-focused` and unwedges the window.
+    /// Drop the call from a search popup and a row-chosen close would clear focus
+    /// fine, but Escape / click-outside would latch the gate and wedge focus.
+    #[test]
+    fn popup_search_fields_park_root_focus_before_show() {
+        let inspector_src = include_str!("../ui/panels/inspector.slint");
+
+        // Each search popup's `.show()` call: the enclosing handler — from the
+        // `=> {` that opens it back to the `.show()` — must park root focus first.
+        let show_calls = [
+            ("reference picker", "picker.show();"),
+            ("component picker", "component-picker.show();"),
+        ];
+        for (label, show_call) in show_calls {
+            let show_pos = inspector_src
+                .find(show_call)
+                .unwrap_or_else(|| panic!("{label}: `{show_call}` not found"));
+            // The handler body is everything between the `=> {` that opens this
+            // handler (the last one before the show call) and the show call.
+            let handler_start = inspector_src[..show_pos]
+                .rfind("=> {")
+                .unwrap_or_else(|| panic!("{label}: no enclosing handler before `{show_call}`"));
+            let handler = &inspector_src[handler_start..show_pos];
+            assert!(
+                handler.contains("EditorBridge.focus-window-root()"),
+                "{label} must call EditorBridge.focus-window-root() before {show_call} \
+                 so the popup's search field unwedges focus on every close path"
+            );
+        }
+    }
+
+    /// `reference-picker-opened` makes the picker-open kind/asset-kind main-owned
+    /// (so a floating picker is not clobbered by the view-state mirror). Like every
+    /// panel action it must be forwarded floating-to-main, or opening a reference
+    /// picker in a floated Inspector window would write the floating bridge and
+    /// never reach the main-owned state the sink reads.
+    #[test]
+    fn reference_picker_opened_is_forwarded() {
+        let main_src = include_str!("main.rs");
+        let forwarders = forwarder_block(main_src);
+        assert!(
+            forwarders.contains("on_reference_picker_opened"),
+            "reference-picker-opened must be forwarded in \
+             wire_floating_action_forwarders so a floating picker reaches main-owned state"
+        );
+    }
+
+    /// The floating window must own a root FocusScope with the same recovery as
+    /// MainWindow: `give-root-focus` (the focus-window-root target) plus a
+    /// `changed has-focus` that clears `text-input-focused`. Without it a popup
+    /// search field opened in a floating window could not restore focus to that
+    /// window's own root on close.
+    #[test]
+    fn floating_window_has_root_focus_recovery() {
+        let region_src = include_str!("../ui/dock/region.slint");
+        assert!(
+            region_src.contains("public function give-root-focus()"),
+            "FloatingPanelWindow must expose give-root-focus for focus-window-root"
+        );
+        assert!(
+            region_src.contains("root-scope := FocusScope"),
+            "FloatingPanelWindow must wrap its content in a root FocusScope"
+        );
+        assert!(
+            region_src.contains("EditorBridge.set-text-focus(false)"),
+            "FloatingPanelWindow's root scope must clear text-input-focused when it \
+             regains focus (e.g. after a popup search field closes)"
         );
     }
 }

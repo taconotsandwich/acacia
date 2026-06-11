@@ -127,6 +127,10 @@ export struct InspectorRow {
     // array element row at this index, which renders the move-up/move-down/remove
     // structure-op buttons keyed off the index.
     array-index: int,
+    // For an "asset" reference row, the descriptor key of the asset type the
+    // field expects (e.g. "Texture"). The picker filters its list to assets of
+    // this kind; empty means "any asset" (a bare AssetRef or a material slot).
+    asset-type: string,
 }
 
 export struct ComponentOptionRow {
@@ -136,11 +140,33 @@ export struct ComponentOptionRow {
     value: string,
 }
 
-// One entry in the searchable asset/node reference picker: the display label
-// and the raw value committed when it is chosen ("" for the "None" entry).
+// One row in the hierarchical asset/node reference picker. A row is either a
+// folder (a collapsible tree branch, `is-folder` true) or a selectable leaf (an
+// asset/node, or the leading "None" clear entry). `value` is committed when a
+// leaf is chosen ("" for "None"); for a folder it carries the folder path the
+// expand/collapse toggle reports.
 export struct ReferenceOptionRow {
+    // Primary text: the asset / node name, "None", or the folder name.
     label: string,
+    // Committed raw value for a leaf ("" clears the reference); the folder path
+    // for a folder row (used by the expand/collapse toggle).
     value: string,
+    // Containing folder path, shown dim as secondary text on an asset leaf;
+    // empty for folder rows, node rows, and the "None" entry.
+    path: string,
+    // Asset kind ("Texture", "Material", …) on an asset leaf, driving the kind
+    // icon; empty for folders / nodes / None.
+    kind: string,
+    // Tree nesting depth (0 = top level), driving indentation.
+    depth: int,
+    // True for a folder branch row, false for a selectable leaf (asset / node /
+    // None).
+    is-folder: bool,
+    // For a folder row: whether it is expanded (children shown). Ignored on leaf
+    // rows.
+    expanded: bool,
+    // For a folder row: whether it has any child rows (drives the chevron).
+    has-children: bool,
 }
 
 // Profiler panel row models. Populated by dock::sinks::sync_profiler from the

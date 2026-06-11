@@ -198,6 +198,13 @@ pub struct InspectorField {
     /// (`0`-based); the array-header row and every non-array row use `-1`. The
     /// shell pairs this with `field_key`'s `name[i]` path to route element edits.
     pub array_index: i32,
+    /// For an "asset" reference row, the descriptor key of the asset type the
+    /// field expects (e.g. `"Texture"`, `"Material"`), taken from
+    /// [`FieldType::AssetRef`]'s `asset_type`. Drives the reference picker's
+    /// kind-aware filtering. `None` when the field accepts any asset (a bare
+    /// `AssetRef`, a material-slot reference, or a script reference) or for any
+    /// non-asset row.
+    pub asset_type: Option<String>,
 }
 
 impl InspectorField {
@@ -219,6 +226,7 @@ impl InspectorField {
             is_overridden: false,
             revert_value: None,
             array_index: -1,
+            asset_type: None,
         }
     }
 
@@ -259,6 +267,19 @@ pub(crate) fn editor_kind_for_field(ty: &FieldType) -> (&'static str, Vec<String
         | FieldType::Array { .. }
         | FieldType::Bytes
         | FieldType::Custom { .. } => ("none", Vec::new(), false),
+    }
+}
+
+/// The descriptor key of the asset type an `AssetRef` field expects (e.g.
+/// `"Texture"`), used by the reference picker to list only assets of that kind.
+/// `None` for a bare `AssetRef` (no declared type) and for every non-asset
+/// field type, in which case the picker falls back to all assets.
+pub(crate) fn asset_type_for_field(ty: &FieldType) -> Option<String> {
+    match ty {
+        FieldType::AssetRef { asset_type } => asset_type
+            .as_ref()
+            .map(|asset_type| asset_type.key.as_str().to_string()),
+        _ => None,
     }
 }
 
@@ -3290,6 +3311,7 @@ impl EditorState {
                                 is_overridden: false,
                                 revert_value: None,
                                 array_index: index as i32,
+                                asset_type: None,
                             });
                         }
                         continue;
@@ -3313,6 +3335,7 @@ impl EditorState {
                         is_overridden: false,
                         revert_value: None,
                         array_index: -1,
+                        asset_type: None,
                     });
                 }
             }
@@ -3470,6 +3493,7 @@ impl EditorState {
                             is_overridden: false,
                             revert_value: None,
                             array_index: -1,
+                            asset_type: None,
                         });
                         if let Some(items) = elements {
                             for (index, item) in items.iter().enumerate() {
@@ -3486,6 +3510,7 @@ impl EditorState {
                                     is_overridden: false,
                                     revert_value: None,
                                     array_index: index as i32,
+                                    asset_type: asset_type_for_field(element),
                                 });
                             }
                         }
@@ -3531,6 +3556,7 @@ impl EditorState {
                     is_overridden,
                     revert_value,
                     array_index: -1,
+                    asset_type: asset_type_for_field(&field.ty),
                 });
             }
         }
@@ -3562,6 +3588,7 @@ impl EditorState {
                     is_overridden: false,
                     revert_value: None,
                     array_index: -1,
+                    asset_type: None,
                 });
                 continue;
             };
@@ -3584,6 +3611,7 @@ impl EditorState {
                 is_overridden: false,
                 revert_value: None,
                 array_index: -1,
+                asset_type: None,
             });
 
             for (field_name, field_value) in visible_fields {
@@ -3601,6 +3629,7 @@ impl EditorState {
                     is_overridden: false,
                     revert_value: None,
                     array_index: -1,
+                    asset_type: None,
                 });
             }
         }
