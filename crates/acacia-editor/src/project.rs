@@ -2705,9 +2705,16 @@ fn asset_entry_from_registry_entry(
         .get_for_profile(entry.id, &PlatformProfile::default().name)
         .map(|manifest_entry| manifest_entry.input_fingerprint.clone())
         .unwrap_or_default();
+    // A data asset's concrete type (its `.acaciadata` `type` header) is the
+    // ScriptableObject-style identity; surface it in the read-only Kind row so the
+    // meta reads "WeaponStatsData (Data)" rather than the bare registry "Data".
+    // Material `.acaciadata` files return `None` here (their type is the shader,
+    // shown by the material section), so this never relabels a material.
+    let data_type_name = data_type_name_for_entry(project_dir, &path);
+    let kind_label = data_kind_label(&kind, data_type_name.as_deref());
     let mut inspector_fields = vec![
         InspectorField::new("Asset", "Id", entry.id.to_string()),
-        InspectorField::new("Asset", "Kind", kind.clone()),
+        InspectorField::new("Asset", "Kind", kind_label),
         InspectorField::new("Asset", "Path", path.clone()),
         InspectorField::new("Asset", "Key", key),
         InspectorField::new("Asset", "Labels", entry.labels.join(", ")),
@@ -2721,13 +2728,38 @@ fn asset_entry_from_registry_entry(
     ));
     inspector_fields.extend(import_inspector_fields(project_dir, &entry.path));
 
-    Ok(
-        AssetEntry::new(entry.id.to_string(), asset_name(&path), kind, path)
+    let mut asset_entry =
+        AssetEntry::new(entry.id.to_string(), asset_name(&path), kind, path.clone())
             .with_labels(entry.labels.clone())
             .with_lifecycle_state(lifecycle_state.clone())
             .with_import_fingerprint(import_fingerprint)
-            .with_inspector_fields(inspector_fields),
-    )
+            .with_inspector_fields(inspector_fields);
+    if let Some(type_name) = data_type_name {
+        asset_entry = asset_entry.with_data_type_name(type_name);
+    }
+    Ok(asset_entry)
+}
+
+/// The read-only Kind meta label. A data asset reads as its concrete type with
+/// the registry kind in parentheses ("WeaponStatsData (Data)"); game data assets
+/// register under their concrete type name, so a kind equal to the type collapses
+/// to the generic "(Data)" rather than repeating itself. Non-data assets show
+/// their bare kind.
+fn data_kind_label(kind: &str, data_type_name: Option<&str>) -> String {
+    match data_type_name {
+        Some(type_name) if type_name == kind => format!("{type_name} (Data)"),
+        Some(type_name) => format!("{type_name} ({kind})"),
+        None => kind.to_string(),
+    }
+}
+
+/// The data type's short name for a non-material `.acaciadata` data asset (its
+/// `type` header, e.g. `WeaponStatsData`), or `None` for any other asset. Material
+/// `.acaciadata` files return `None` here: their type is the shader, owned by the
+/// material inspector path, so the shell never mislabels a material as a data type.
+fn data_type_name_for_entry(project_dir: &Path, registry_path: &str) -> Option<String> {
+    let (type_header, _) = read_data_document(project_dir, registry_path)?;
+    (!is_material_type(&type_header)).then_some(type_header)
 }
 
 /// If the registry entry resolves to a material `.acaciadata` source file, parse
@@ -5285,13 +5317,70 @@ startup_scene = "assets/scenes/outside-link.acacia"
     }
 
     fn inspector_rows_for(state: &EditorState, asset_id: &str) -> Vec<InspectorField> {
+        asset_entry_for(state, asset_id).inspector_fields
+    }
+
+    fn asset_entry_for(state: &EditorState, asset_id: &str) -> crate::state::AssetEntry {
         state
             .snapshot()
             .assets
             .into_iter()
             .find(|asset| asset.id == asset_id)
             .unwrap()
+    }
+
+    #[test]
+    fn data_kind_label_collapses_self_typed_registry_kind() {
+        // Game data assets register under their concrete type name; the label
+        // must not repeat it ("WeaponStatsData (WeaponStatsData)").
+        assert_eq!(
+            data_kind_label("WeaponStatsData", Some("WeaponStatsData")),
+            "WeaponStatsData (Data)"
+        );
+        assert_eq!(
+            data_kind_label("Data", Some("WeaponStatsData")),
+            "WeaponStatsData (Data)"
+        );
+        assert_eq!(data_kind_label("Texture", None), "Texture");
+    }
+
+    #[test]
+    fn data_asset_entry_surfaces_data_type_name_and_kind_label() {
+        let (_temp, state, asset_id, _file) = project_with_data_asset(
+            Some(DATA_MANIFEST_FIXTURE),
+            "assets/data/sword.acaciadata",
+            "type = \"WeaponStatsData\"\n\nkind = \"sword\"\nlevel = 3\npower = 7\n",
+        );
+        // The entry carries the data type's short name for the shell's header, and
+        // the read-only Kind meta row reads "WeaponStatsData (Data)" so the asset
+        // shows as its concrete ScriptableObject-style type rather than bare "Data".
+        let entry = asset_entry_for(&state, &asset_id);
+        assert_eq!(entry.data_type_name.as_deref(), Some("WeaponStatsData"));
+        assert_eq!(entry.kind, "Data");
+        let kind_row = entry
             .inspector_fields
+            .iter()
+            .find(|f| f.group == "Asset" && f.name == "Kind")
+            .unwrap();
+        assert_eq!(kind_row.value, "WeaponStatsData (Data)");
+    }
+
+    #[test]
+    fn non_data_asset_entry_has_no_data_type_and_plain_kind_label() {
+        let (_temp, state, asset_id, _file) = project_with_data_asset(
+            Some(DATA_MANIFEST_FIXTURE),
+            // A `.acacia` node file is not a data asset: no data type, plain kind.
+            "assets/scenes/level.acacia",
+            "[node]\nname = \"Level\"\n",
+        );
+        let entry = asset_entry_for(&state, &asset_id);
+        assert_eq!(entry.data_type_name, None);
+        let kind_row = entry
+            .inspector_fields
+            .iter()
+            .find(|f| f.group == "Asset" && f.name == "Kind")
+            .unwrap();
+        assert_eq!(kind_row.value, entry.kind);
     }
 
     #[test]

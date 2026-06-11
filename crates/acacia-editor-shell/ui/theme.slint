@@ -31,6 +31,14 @@ export struct AssetRow {
     // Preview image: a real decoded thumbnail for image assets, or a per-kind
     // colored placeholder otherwise. Set by the snapshot sync layer.
     thumbnail: image,
+    // Heroicon token for this asset's kind (e.g. "circle-stack", "cube"), resolved
+    // to an image by `Icons.kind-icon`. Shown in place of the placeholder swatch for
+    // non-image assets so each kind reads as a distinct glyph; image assets keep
+    // their decoded thumbnail (see `has-thumbnail`).
+    icon: string,
+    // True when `thumbnail` is a real decoded image preview (an image asset),
+    // false when it is the per-kind placeholder and the kind `icon` should show.
+    has-thumbnail: bool,
     selected: bool,
 }
 

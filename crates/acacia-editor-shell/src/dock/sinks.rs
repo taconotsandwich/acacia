@@ -24,7 +24,7 @@ use acacia_profiler::{FrameDetail, FrameSummary, ProfilerSnapshot};
 use slint::{Color, ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
 use crate::dock::bind::replace_model_rows;
-use crate::thumbnails::ThumbnailCache;
+use crate::thumbnails::{is_image_path, ThumbnailCache};
 use crate::{
     AssetRow, ComponentOptionRow, ConsoleRow, EditorBridge, FloatingPanelWindow, FolderRow,
     FrameSummaryRow, GpuPassRow, HierarchyRow, InspectorRow, MainWindow, PhaseRow,
@@ -239,6 +239,8 @@ fn set_inspector_target(bridge: &EditorBridge, snapshot: &EditorPanelSnapshot) {
         bridge.set_has_inspector_selection(true);
         bridge.set_inspector_target_name(SharedString::from("Project Settings"));
         bridge.set_inspector_target_kind(SharedString::new());
+        bridge.set_inspector_target_data_type(SharedString::new());
+        bridge.set_inspector_target_icon(SharedString::new());
         bridge.set_inspector_target_source(SharedString::from("Project"));
         bridge.set_inspector_target_type(SharedString::from("project-settings"));
         bridge.set_inspector_target_component_count(0);
@@ -257,6 +259,8 @@ fn set_inspector_target(bridge: &EditorBridge, snapshot: &EditorPanelSnapshot) {
         bridge.set_has_inspector_selection(true);
         bridge.set_inspector_target_name(SharedString::from(node.name.as_str()));
         bridge.set_inspector_target_kind(SharedString::new());
+        bridge.set_inspector_target_data_type(SharedString::new());
+        bridge.set_inspector_target_icon(SharedString::new());
         bridge.set_inspector_target_source(SharedString::from("World Node"));
         bridge.set_inspector_target_type(SharedString::from("node"));
         bridge.set_inspector_target_component_count(
@@ -280,6 +284,8 @@ fn set_inspector_target(bridge: &EditorBridge, snapshot: &EditorPanelSnapshot) {
         bridge.set_has_inspector_selection(true);
         bridge.set_inspector_target_name(SharedString::from(asset.name.as_str()));
         bridge.set_inspector_target_kind(SharedString::from(asset.kind.as_str()));
+        bridge.set_inspector_target_data_type(SharedString::from(asset_data_type_label(asset)));
+        bridge.set_inspector_target_icon(SharedString::from(asset_icon(asset)));
         bridge.set_inspector_target_source(SharedString::from("Asset"));
         bridge.set_inspector_target_type(SharedString::from("asset"));
         bridge.set_inspector_target_component_count(0);
@@ -294,6 +300,8 @@ fn set_inspector_target(bridge: &EditorBridge, snapshot: &EditorPanelSnapshot) {
     bridge.set_inspector_target_id(SharedString::new());
     bridge.set_inspector_target_name(SharedString::new());
     bridge.set_inspector_target_kind(SharedString::new());
+    bridge.set_inspector_target_data_type(SharedString::new());
+    bridge.set_inspector_target_icon(SharedString::new());
     bridge.set_inspector_target_source(SharedString::new());
     bridge.set_inspector_target_type(SharedString::from("none"));
     bridge.set_inspector_target_component_count(0);
@@ -480,6 +488,71 @@ fn asset_kind_matches(asset_kind: &str, expected: &str) -> bool {
         (expected.as_str(), asset.as_str()),
         ("acaciadata", "data") | ("data", "acaciadata")
     )
+}
+
+/// Map an asset `kind` (the registry type name, or a path-inferred kind like
+/// "Node File"/"Data") to a Heroicon token. The token names a vendored icon the
+/// Slint `Icons.kind-icon` dispatch resolves to an image; classification lives
+/// here so it is unit-tested without a window. Every unmatched kind — including
+/// sub-asset kinds with no clean metaphor — falls back to the generic "document"
+/// glyph rather than stretching an icon. Matched on a normalized form (lowercase,
+/// alphanumerics only) so "Node File" hits the same arm as "NodeFile".
+pub(crate) fn asset_kind_icon(kind: &str) -> &'static str {
+    let normalized: String = kind
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric())
+        .flat_map(char::to_lowercase)
+        .collect();
+    match normalized.as_str() {
+        // Harvested AcaciaData / ScriptableObject-style data assets (registry
+        // "Data", or a never-built game file inferred to "Data").
+        "data" | "acaciadata" => "circle-stack",
+        // 2D image-family assets: textures, sprites, atlases, raw images.
+        "texture" | "sprite" | "image" | "textureatlas" => "photo",
+        // 3D geometry.
+        "mesh" | "model" => "cube",
+        // Audio clips.
+        "audio" | "audioclip" => "musical-note",
+        // Animation clips (2D/3D); the graph asset stays generic (no clean glyph).
+        "animationclip2d" | "animationclip3d" => "film",
+        // Material assets (registry "Material" or path-inferred from .acacia-material).
+        "material" => "swatch",
+        // Node/scene files: a project's instantiable scene-graph documents.
+        "nodefile" | "node" => "globe-alt",
+        // C# scripts.
+        "script" => "document-text",
+        // Tile data: tilesets and per-tile map data.
+        "tileset" | "tiledata" => "map",
+        // UI documents.
+        "uidocument" => "rectangle-group",
+        // Everything else — text/binary assets, solutions, project files, sub-assets,
+        // and any kind without a fitting Heroicon — uses the generic document glyph.
+        _ => "document",
+    }
+}
+
+/// Icon token for an asset row or inspector header. Data assets always read as
+/// data: game data assets register under their concrete type name (e.g.
+/// "WeaponStatsData"), which [`asset_kind_icon`] cannot enumerate, so the
+/// presence of a harvested data type wins over the kind match.
+pub(crate) fn asset_icon(asset: &AssetEntry) -> &'static str {
+    if asset.data_type_name.is_some() {
+        "circle-stack"
+    } else {
+        asset_kind_icon(&asset.kind)
+    }
+}
+
+/// Display label for a data asset's concrete type, Unity's ScriptableObject
+/// class line: "WeaponStatsData (Data)" when the registry kind IS the type name
+/// (game data assets register under their concrete type), otherwise
+/// "WeaponStatsData (Kind)". Empty for non-data assets, which show bare kind.
+fn asset_data_type_label(asset: &AssetEntry) -> String {
+    match asset.data_type_name.as_deref() {
+        Some(type_name) if type_name == asset.kind => format!("{type_name} (Data)"),
+        Some(type_name) => format!("{type_name} ({})", asset.kind),
+        None => String::new(),
+    }
 }
 
 /// Build the collapsible folder-tree rows for the asset picker from the
@@ -1380,6 +1453,10 @@ fn asset_row(
     thumbs: &ThumbnailCache,
     project_path: &str,
 ) -> AssetRow {
+    // Image assets carry a real decoded preview; every other kind shows its
+    // Heroicon glyph instead of the flat placeholder swatch. `is_image_path`
+    // matches the same set the thumbnail cache decodes, so the two stay in step.
+    let has_thumbnail = is_image_path(&asset.path);
     AssetRow {
         id: SharedString::from(asset.id.as_str()),
         name: SharedString::from(asset.name.as_str()),
@@ -1387,6 +1464,8 @@ fn asset_row(
         state: SharedString::from(asset_state_label(&asset.lifecycle_state)),
         path: SharedString::from(asset.path.as_str()),
         thumbnail: thumbs.thumbnail_for(asset, project_path),
+        icon: SharedString::from(asset_icon(asset)),
+        has_thumbnail,
         selected: !selected_asset_id.is_empty() && asset.id == selected_asset_id,
     }
 }
@@ -2505,6 +2584,97 @@ mod tests {
         // The raw (unresolved) id is still carried so the picker reflects the
         // dangling selection rather than silently showing "None".
         assert_eq!(row.raw_value.as_str(), "ghost-id");
+    }
+
+    #[test]
+    fn asset_kind_icon_maps_known_kinds_to_heroicon_tokens() {
+        // Registry type names and path-inferred kinds both resolve to a glyph,
+        // normalized so spacing/case in "Node File" hits the same arm as "NodeFile".
+        assert_eq!(asset_kind_icon("Data"), "circle-stack");
+        assert_eq!(asset_kind_icon("acaciadata"), "circle-stack");
+        assert_eq!(asset_kind_icon("Texture"), "photo");
+        assert_eq!(asset_kind_icon("Sprite"), "photo");
+        assert_eq!(asset_kind_icon("Image"), "photo");
+        assert_eq!(asset_kind_icon("TextureAtlas"), "photo");
+        assert_eq!(asset_kind_icon("Mesh"), "cube");
+        assert_eq!(asset_kind_icon("Model"), "cube");
+        assert_eq!(asset_kind_icon("AudioClip"), "musical-note");
+        assert_eq!(asset_kind_icon("Audio"), "musical-note");
+        assert_eq!(asset_kind_icon("AnimationClip2D"), "film");
+        assert_eq!(asset_kind_icon("AnimationClip3D"), "film");
+        assert_eq!(asset_kind_icon("Material"), "swatch");
+        assert_eq!(asset_kind_icon("Node File"), "globe-alt");
+        assert_eq!(asset_kind_icon("Node"), "globe-alt");
+        assert_eq!(asset_kind_icon("Script"), "document-text");
+        assert_eq!(asset_kind_icon("Tileset"), "map");
+        assert_eq!(asset_kind_icon("TileData"), "map");
+        assert_eq!(asset_kind_icon("UIDocument"), "rectangle-group");
+    }
+
+    #[test]
+    fn asset_kind_icon_falls_back_to_document_for_unmatched_kinds() {
+        // Text/binary assets, project/solution files, sub-asset kinds, and anything
+        // without a fitting Heroicon all share the generic document glyph rather
+        // than stretching a metaphor.
+        for kind in [
+            "TextAsset",
+            "BinaryAsset",
+            "Script Project",
+            "Solution",
+            "CompiledAnimationGraph",
+            "MorphTargetData",
+            "Totally Unknown",
+            "",
+        ] {
+            assert_eq!(
+                asset_kind_icon(kind),
+                "document",
+                "unmatched kind {kind:?} should fall back to document"
+            );
+        }
+    }
+
+    #[test]
+    fn asset_row_carries_kind_icon_and_thumbnail_flag() {
+        let thumbs = ThumbnailCache::default();
+        // A non-image asset: no real preview, so the row shows its kind glyph.
+        let data = AssetEntry::new("d1", "Goblin", "Data", "data/goblin.acaciadata");
+        let data_row = asset_row(&data, "", &thumbs, "/unused");
+        assert_eq!(data_row.icon.as_str(), "circle-stack");
+        assert!(!data_row.has_thumbnail);
+
+        // An image asset: a decoded preview exists, so the row keeps the thumbnail
+        // and the per-kind glyph is suppressed by `has_thumbnail`.
+        let texture = AssetEntry::new("t1", "Hero", "Texture", "art/hero.png");
+        let texture_row = asset_row(&texture, "", &thumbs, "/unused");
+        assert_eq!(texture_row.icon.as_str(), "photo");
+        assert!(texture_row.has_thumbnail);
+    }
+
+    #[test]
+    fn asset_icon_keys_on_data_type_over_kind() {
+        // Game data assets register under their concrete type name, which the
+        // kind table cannot enumerate — the harvested data type must win.
+        let typed = AssetEntry::new("d1", "axe", "WeaponStatsData", "data/axe.acaciadata")
+            .with_data_type_name("WeaponStatsData");
+        assert_eq!(asset_icon(&typed), "circle-stack");
+
+        let untyped = AssetEntry::new("t1", "Hero", "Texture", "art/hero.png");
+        assert_eq!(asset_icon(&untyped), "photo");
+    }
+
+    #[test]
+    fn asset_data_type_label_collapses_self_typed_kind() {
+        let self_typed = AssetEntry::new("d1", "axe", "WeaponStatsData", "data/axe.acaciadata")
+            .with_data_type_name("WeaponStatsData");
+        assert_eq!(asset_data_type_label(&self_typed), "WeaponStatsData (Data)");
+
+        let plain_kind = AssetEntry::new("d2", "axe", "Data", "data/axe.acaciadata")
+            .with_data_type_name("WeaponStatsData");
+        assert_eq!(asset_data_type_label(&plain_kind), "WeaponStatsData (Data)");
+
+        let non_data = AssetEntry::new("t1", "Hero", "Texture", "art/hero.png");
+        assert_eq!(asset_data_type_label(&non_data), "");
     }
 
     #[test]

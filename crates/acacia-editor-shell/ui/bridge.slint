@@ -155,6 +155,14 @@ export global EditorBridge {
     in property <string> selected-asset-labels;
     in property <string> inspector-target-name;
     in property <string> inspector-target-kind;
+    // For a `.acaciadata` data asset, the complete type display label (its
+    // ScriptableObject class line, e.g. `WeaponStatsData (Data)`, composed sink-side);
+    // empty for every other target. The asset header shows it verbatim as the prominent
+    // Type, while `inspector-target-kind` keeps the registry kind for gating/meta.
+    in property <string> inspector-target-data-type;
+    // Heroicon token for the asset header glyph (the same `asset_kind_icon` token the
+    // browser rows use); empty for non-asset targets. Resolved via `Icons.kind-icon`.
+    in property <string> inspector-target-icon;
     in property <string> inspector-target-source;
     in property <string> inspector-target-id;
     in property <int> inspector-target-component-count;

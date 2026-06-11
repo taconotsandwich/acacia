@@ -577,7 +577,9 @@ component InspectorHeader inherits Rectangle {
         border-width: 1px;
         border-radius: Theme.control-radius;
         AlignedIcon {
-            source: Icons.folder;
+            // Per-kind glyph (data = circle-stack, mesh = cube, ...) so the asset
+            // header reads as its type, mirroring the browser-row icons.
+            source: Icons.kind-icon(EditorBridge.inspector-target-icon);
             tint: Theme.text;
             width: parent.width;
             height: parent.height;
@@ -699,7 +701,13 @@ component InspectorHeader inherits Rectangle {
         width: Math.max(0px, root.field-width - 38px);
         control-height: 22px;
         text-size: Theme.font-caption;
-        text: EditorBridge.inspector-target-kind;
+        // A data asset reads as its concrete type with the registry kind in
+        // parentheses (Unity's ScriptableObject class line), e.g.
+        // "WeaponStatsData (Data)" — composed sink-side so the kind never
+        // repeats itself; every other asset shows its kind alone.
+        text: EditorBridge.inspector-target-data-type != ""
+            ? EditorBridge.inspector-target-data-type
+            : EditorBridge.inspector-target-kind;
     }
 
     if root.asset-target: InspectorText {

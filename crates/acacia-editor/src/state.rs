@@ -568,6 +568,13 @@ pub struct AssetEntry {
     /// unmanaged). Used by the shell as half of the thumbnail cache key so a
     /// reimport invalidates the cached preview.
     pub import_fingerprint: String,
+    /// For a `.acaciadata` data asset, the data type's short name read from the
+    /// file's `type` header (e.g. `WeaponStatsData`) — the ScriptableObject-style
+    /// class the asset instances. `None` for every other asset, and for material
+    /// `.acaciadata` files (whose type is the material shader, surfaced elsewhere).
+    /// The shell shows it prominently in the inspector header so a data asset reads
+    /// as its concrete type rather than the generic `Data` kind.
+    pub data_type_name: Option<String>,
 }
 
 impl AssetEntry {
@@ -586,11 +593,17 @@ impl AssetEntry {
             lifecycle_state: AssetLifecycleState::Registered,
             inspector_fields: Vec::new(),
             import_fingerprint: String::new(),
+            data_type_name: None,
         }
     }
 
     pub fn with_import_fingerprint(mut self, fingerprint: impl Into<String>) -> Self {
         self.import_fingerprint = fingerprint.into();
+        self
+    }
+
+    pub fn with_data_type_name(mut self, type_name: impl Into<String>) -> Self {
+        self.data_type_name = Some(type_name.into());
         self
     }
 

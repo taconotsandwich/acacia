@@ -7506,12 +7506,17 @@ mod screenshot_harness {
                 selected: false,
             },
         ]));
+        // The synthetic fixtures are non-image assets, so each row shows its
+        // per-kind glyph (via `asset_kind_icon`) rather than a thumbnail — the same
+        // dispatch production rows use, so the capture exercises the real icons.
         let arow = |id: &str, name: &str, kind: &str, sel: bool| AssetRow {
             id: s(id),
             name: s(name),
             kind: s(kind),
             state: s("ready"),
             path: s(name),
+            icon: s(crate::dock::sinks::asset_kind_icon(kind)),
+            has_thumbnail: false,
             selected: sel,
             ..Default::default()
         };
@@ -7703,6 +7708,7 @@ mod screenshot_harness {
         bridge.set_inspector_target_id(s("mat-marble"));
         bridge.set_inspector_target_name(s("Marble"));
         bridge.set_inspector_target_kind(s("material"));
+        bridge.set_inspector_target_icon(s(crate::dock::sinks::asset_kind_icon("material")));
         bridge.set_inspector_target_source(s("Asset"));
         bridge.set_inspector_target_type(s("asset"));
         bridge.set_inspector_target_component_count(0);

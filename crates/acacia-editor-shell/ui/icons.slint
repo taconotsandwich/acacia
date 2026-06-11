@@ -48,6 +48,39 @@ export global Icons {
     out property <image> info: @image-url("icons/information-circle.svg");
     out property <image> warn: @image-url("icons/exclamation-triangle.svg");
     out property <image> error: @image-url("icons/x-circle.svg");
+
+    // Per-kind asset glyphs for the asset browser rows and inspector header. The
+    // Rust sink classifies each asset's kind into one of these tokens
+    // (see `asset_kind_icon`); `kind-icon` resolves the token to its image. A token
+    // with no match — and the generic/sub-asset fallback — renders `document`.
+    out property <image> data: @image-url("icons/circle-stack.svg");
+    out property <image> photo: @image-url("icons/photo.svg");
+    out property <image> cube: @image-url("icons/cube.svg");
+    out property <image> audio: @image-url("icons/musical-note.svg");
+    out property <image> film: @image-url("icons/film.svg");
+    out property <image> material: @image-url("icons/swatch.svg");
+    out property <image> scene: @image-url("icons/globe-alt.svg");
+    out property <image> script: @image-url("icons/document-text.svg");
+    out property <image> tilemap: @image-url("icons/map.svg");
+    out property <image> ui-document: @image-url("icons/rectangle-group.svg");
+    out property <image> document: @image-url("icons/document.svg");
+
+    // Resolve an `asset_kind_icon` token to its vendored image. Kept as a pure
+    // function so the token classification stays Rust-side (unit-tested) while the
+    // image resources live here; an unknown token falls back to `document`.
+    public pure function kind-icon(token: string) -> image {
+        token == "circle-stack" ? root.data
+            : token == "photo" ? root.photo
+            : token == "cube" ? root.cube
+            : token == "musical-note" ? root.audio
+            : token == "film" ? root.film
+            : token == "swatch" ? root.material
+            : token == "globe-alt" ? root.scene
+            : token == "document-text" ? root.script
+            : token == "map" ? root.tilemap
+            : token == "rectangle-group" ? root.ui-document
+            : root.document
+    }
 }
 
 // A square, tintable icon. `colorize` fills the glyph's coverage with `tint`, so
