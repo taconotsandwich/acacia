@@ -1184,11 +1184,15 @@ impl EditorService {
                 self.state
                     .set_script_behavior_manifest(outcome.behaviors, None);
                 self.state.mark_scripts_saved();
-                EditorCommandResult::succeeded(
-                    "C# scripts built.",
-                    "scripting",
-                    vec![EditorRefreshHint::Console],
-                )
+                // The build also (re)wrote data_manifest.json, so reload asset
+                // entries to pick up the freshly harvested data-asset schemas into
+                // their inspector rows. Best-effort: a refresh failure must not mask
+                // the successful build, but it is reported so the user can act.
+                let mut hints = vec![EditorRefreshHint::Console];
+                if project::refresh_project_assets(&mut self.state).is_ok() {
+                    hints.push(EditorRefreshHint::Assets);
+                }
+                EditorCommandResult::succeeded("C# scripts built.", "scripting", hints)
             }
             Err(err) => self.report_project_error("Script build failed", "scripting", err),
         }
@@ -2564,6 +2568,7 @@ fn project_error_kind(err: &EditorProjectError) -> EditorCommandErrorKind {
         | EditorProjectError::InvalidAssetPath(_)
         | EditorProjectError::AssetPathExists(_)
         | EditorProjectError::NotEditableMaterial(_)
+        | EditorProjectError::NotEditableDataAsset(_)
         | EditorProjectError::NotEditableAsset(_)
         | EditorProjectError::AssetEncodeFailed(_) => EditorCommandErrorKind::Asset,
         EditorProjectError::InvalidPath(_)
@@ -2574,6 +2579,8 @@ fn project_error_kind(err: &EditorProjectError) -> EditorCommandErrorKind {
         | EditorProjectError::UnsupportedPrimitive(_)
         | EditorProjectError::UnknownMaterialField { .. }
         | EditorProjectError::InvalidMaterialFieldValue { .. }
+        | EditorProjectError::UnknownDataField { .. }
+        | EditorProjectError::InvalidDataFieldValue { .. }
         | EditorProjectError::UnknownImportField { .. }
         | EditorProjectError::InvalidImportFieldValue { .. }
         | EditorProjectError::InvalidSettingFieldKey(_)

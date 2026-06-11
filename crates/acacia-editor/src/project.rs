@@ -20,11 +20,12 @@ use serde::Deserialize;
 /// direct dependency on `acacia-project`.
 pub use acacia_project::scaffold::Template as ProjectTemplate;
 
+use crate::data_fields::{DataAssetManifest, DataFieldDescriptor, DataTypeSchema};
 use crate::import_fields::{
     import_fields_for_extension, import_kind_for_extension, ImportFieldDescriptor, ImportKind,
     ImportSection,
 };
-use crate::material_fields::{material_fields, MaterialFieldDescriptor};
+use crate::material_fields::{is_material_type, material_fields, MaterialFieldDescriptor};
 use crate::state::{
     asset_type_for_field, editor_kind_for_field, format_component_toml,
     parse_component_field_value, AssetEntry, AssetLifecycleState, ConsoleLevel, EditorState,
@@ -310,6 +311,15 @@ pub enum EditorProjectError {
 
     #[error("asset '{0}' is not an editable material")]
     NotEditableMaterial(String),
+
+    #[error("asset '{0}' is not an editable data asset; run Build Scripts to harvest its schema")]
+    NotEditableDataAsset(String),
+
+    #[error("unknown data field '{field}' for data type '{data_type}'")]
+    UnknownDataField { data_type: String, field: String },
+
+    #[error("invalid value for data field '{field}': {message}")]
+    InvalidDataFieldValue { field: String, message: String },
 
     #[error("asset '{0}' has no editable fields")]
     NotEditableAsset(String),
@@ -647,6 +657,7 @@ pub fn get_project_asset_by_path(
     let relative_path = normalize_asset_path(path)?;
     let registry = read_asset_registry(&project_dir.join("assets.registry"))?;
     let import_manifest = read_import_manifest(&project_dir)?;
+    let data_manifest = load_data_asset_manifest(&project_dir);
     Ok(registry
         .lookup_by_path(&relative_path)
         .cloned()
@@ -655,6 +666,7 @@ pub fn get_project_asset_by_path(
                 &project_dir,
                 &entry,
                 &import_manifest,
+                &data_manifest,
                 AssetLifecycleScan::Fast,
             )
         })
@@ -1047,6 +1059,37 @@ pub fn set_project_asset_field_journaled(
         );
     }
 
+    // A `.acaciadata` whose `type` header is a harvested data type (not a material
+    // variant) is edited through the data path. Materials, non-`.acaciadata`
+    // files, and data files with no known schema fall through to the material
+    // path, which produces the appropriate not-editable error.
+    if extension == "acaciadata" {
+        if let Some(type_header) = read_data_type_header(&source_file) {
+            if !is_material_type(&type_header) {
+                let manifest = load_data_asset_manifest(&project_dir);
+                if let Some(schema) = manifest.lookup(&type_header).cloned() {
+                    return set_project_data_field_journaled(
+                        state,
+                        project_dir,
+                        registry,
+                        id,
+                        asset_id,
+                        source_file,
+                        &schema,
+                        field_key,
+                        value,
+                    );
+                }
+                // A data file whose type is not in the (possibly never-built)
+                // manifest is not editable through the material path either; give
+                // a data-specific error rather than the misleading "not a material".
+                return Err(EditorProjectError::NotEditableDataAsset(
+                    asset_id.to_string(),
+                ));
+            }
+        }
+    }
+
     set_project_material_field_journaled(
         state,
         project_dir,
@@ -1057,6 +1100,18 @@ pub fn set_project_asset_field_journaled(
         field_key,
         value,
     )
+}
+
+/// Read just the `type` header from a `.acaciadata` source file, or `None` if it
+/// cannot be read/parsed or carries no header. Used by the asset-edit dispatch to
+/// route a data file to the data path without parsing the whole document twice.
+fn read_data_type_header(source_file: &Path) -> Option<String> {
+    let text = std::fs::read_to_string(source_file).ok()?;
+    let table: toml::Table = toml::from_str(&text).ok()?;
+    table
+        .get("type")
+        .and_then(toml::Value::as_str)
+        .map(ToString::to_string)
 }
 
 /// Material `.acaciadata` source edit: rewrite one TOML key in place via
@@ -1136,6 +1191,124 @@ fn set_project_material_field_journaled(
             after_bytes,
         }],
     })
+}
+
+/// Data `.acaciadata` source edit: rewrite one TOML key in place via `toml_edit`,
+/// preserving comments, ordering, the `type` header, and untouched keys. The edit
+/// is validated against the harvested `schema`, the write is atomic and
+/// snapshotted for undo/redo, and the asset is reimported afterwards. Mirrors
+/// [`set_project_material_field_journaled`] exactly; only the schema source (the
+/// build-time [`DataTypeSchema`]) and the error variants differ.
+#[allow(clippy::too_many_arguments)]
+fn set_project_data_field_journaled(
+    state: &mut EditorState,
+    project_dir: PathBuf,
+    registry: AssetRegistry,
+    id: AssetId,
+    asset_id: &str,
+    source_file: PathBuf,
+    schema: &DataTypeSchema,
+    field_key: &str,
+    value: &str,
+) -> Result<AssetFilesystemOperation, EditorProjectError> {
+    let before_bytes = std::fs::read(&source_file)?;
+    let text = String::from_utf8(before_bytes.clone())
+        .map_err(|_| EditorProjectError::NotEditableDataAsset(asset_id.to_string()))?;
+    let mut document = text
+        .parse::<toml_edit::DocumentMut>()
+        .map_err(|_| EditorProjectError::NotEditableDataAsset(asset_id.to_string()))?;
+
+    let descriptor = schema
+        .fields
+        .iter()
+        .find(|descriptor| descriptor.key == field_key)
+        .ok_or_else(|| EditorProjectError::UnknownDataField {
+            data_type: schema.name.clone(),
+            field: field_key.to_string(),
+        })?;
+
+    apply_data_field_edit(&mut document, descriptor, value)?;
+
+    let after_text = document.to_string();
+    let after_bytes = after_text.into_bytes();
+    if after_bytes == before_bytes {
+        return Ok(AssetFilesystemOperation {
+            label: format!("Edit data {asset_id}.{field_key}"),
+            project_dir,
+            before_registry_toml: registry.to_toml()?,
+            after_registry_toml: registry.to_toml()?,
+            moves: Vec::new(),
+            rewrites: Vec::new(),
+        });
+    }
+
+    write_project_file_atomically(&source_file, &after_bytes)?;
+    let _ = import_project_file(&project_dir, &source_file, ProjectImportOptions::new(true));
+
+    let registry_toml = registry.to_toml()?;
+    state.replace_assets_undoable(
+        format!("Edit data {asset_id}.{field_key}"),
+        asset_entries_from_registry(&project_dir, &registry, AssetLifecycleScan::Fast)?,
+    );
+    state.report_info(format!("Edited data {asset_id}.{field_key}."), "assets");
+
+    Ok(AssetFilesystemOperation {
+        label: format!("Edit data {asset_id}.{field_key}"),
+        project_dir,
+        before_registry_toml: registry_toml.clone(),
+        after_registry_toml: registry_toml,
+        moves: Vec::new(),
+        rewrites: vec![AssetFileRewrite {
+            file: source_file.clone(),
+            reimport_file: source_file,
+            asset_id: id,
+            created: false,
+            before_bytes,
+            after_bytes,
+        }],
+    })
+}
+
+/// Validate `value` against a harvested data `descriptor` and apply it onto
+/// `document`. String fields clear the key when given an empty value (so a field
+/// can be unset); every other scalar/enum is parsed with the shared component
+/// value parser and written as TOML. Array fields are read-only in the inspector
+/// and never reach this path; if one is targeted anyway it is rejected.
+fn apply_data_field_edit(
+    document: &mut toml_edit::DocumentMut,
+    descriptor: &DataFieldDescriptor,
+    value: &str,
+) -> Result<(), EditorProjectError> {
+    use acacia_api_desc::FieldType;
+
+    let key = descriptor.key.as_str();
+
+    if matches!(descriptor.ty, FieldType::Array { .. }) {
+        return Err(EditorProjectError::InvalidDataFieldValue {
+            field: key.to_string(),
+            message: "array fields are read-only in the data inspector".to_string(),
+        });
+    }
+
+    if matches!(descriptor.ty, FieldType::String) {
+        let trimmed = value.trim();
+        if trimmed.is_empty() {
+            document.as_table_mut().remove(key);
+        } else {
+            document[key] = toml_edit::value(value.to_string());
+        }
+        return Ok(());
+    }
+
+    let parsed =
+        parse_component_field_value(&descriptor.ty, value, "data", key).map_err(|err| {
+            EditorProjectError::InvalidDataFieldValue {
+                field: key.to_string(),
+                message: err.to_string(),
+            }
+        })?;
+    document[key] = toml_value_to_item(&parsed);
+    Ok(())
 }
 
 /// Validate `value` against `descriptor` and apply it onto `document`. Texture
@@ -2375,17 +2548,39 @@ fn asset_entries_from_registry(
     scan: AssetLifecycleScan,
 ) -> Result<Vec<AssetEntry>, EditorProjectError> {
     let import_manifest = read_import_manifest(project_dir)?;
+    // The harvested data-asset schema is read once per registry rebuild (mirroring
+    // the import manifest) and reused for every entry. A missing/invalid manifest
+    // degrades to an empty schema, so data assets still render — just with the
+    // "run Build Scripts" hint instead of editable rows.
+    let data_manifest = load_data_asset_manifest(project_dir);
     registry
         .all_entries()
         .iter()
-        .map(|entry| asset_entry_from_registry_entry(project_dir, entry, &import_manifest, scan))
+        .map(|entry| {
+            asset_entry_from_registry_entry(
+                project_dir,
+                entry,
+                &import_manifest,
+                &data_manifest,
+                scan,
+            )
+        })
         .collect()
+}
+
+/// Load the harvested data-asset schema from the editor's scripts-native output.
+/// A missing or invalid manifest is not fatal here: the data inspector falls back
+/// to a read-only hint, so a never-built project still lists its data assets.
+fn load_data_asset_manifest(project_dir: &Path) -> DataAssetManifest {
+    let scripts_native = project_dir.join(EDITOR_SCRIPT_OUTPUT_DIR);
+    DataAssetManifest::load(&scripts_native).unwrap_or_default()
 }
 
 fn asset_entry_from_registry_entry(
     project_dir: &Path,
     entry: &RegistryEntry,
     import_manifest: &ImportManifest,
+    data_manifest: &DataAssetManifest,
     scan: AssetLifecycleScan,
 ) -> Result<AssetEntry, EditorProjectError> {
     let path = entry.path.clone();
@@ -2412,6 +2607,11 @@ fn asset_entry_from_registry_entry(
         InspectorField::new("Import", "State", lifecycle_state.label()),
     ];
     inspector_fields.extend(material_inspector_fields(project_dir, &entry.path));
+    inspector_fields.extend(data_inspector_fields(
+        project_dir,
+        &entry.path,
+        data_manifest,
+    ));
     inspector_fields.extend(import_inspector_fields(project_dir, &entry.path));
 
     Ok(
@@ -2492,6 +2692,128 @@ fn material_inspector_field(
         // always `None`; the picker falls back to all assets for them.
         asset_type: asset_type_for_field(&descriptor.ty),
     }
+}
+
+/// Section group prefix used for read-only data-asset hint rows. Distinct from
+/// any data type name so the row is never mistaken for an editable field group.
+const DATA_HINT_GROUP: &str = "Data";
+
+/// If the registry entry resolves to a non-material `.acaciadata` source whose
+/// `type` header matches a harvested data schema, build one editable inspector
+/// row per schema field (group named after the data type). Mirrors
+/// [`material_inspector_fields`] but driven by the build-time
+/// [`DataAssetManifest`] rather than a static table.
+///
+/// Precedence: a material header wins first (the material path already emitted
+/// its rows and this returns nothing for it). Only when the file is a
+/// `.acaciadata` with a non-material `type` header does this engage. If the
+/// header is not in the manifest — the schema was never built, or the type is
+/// unknown — it emits a single read-only hint row pointing the user at Build
+/// Scripts, so a data asset is never silently un-inspectable.
+fn data_inspector_fields(
+    project_dir: &Path,
+    registry_path: &str,
+    manifest: &DataAssetManifest,
+) -> Vec<InspectorField> {
+    let Some((type_header, table)) = read_data_document(project_dir, registry_path) else {
+        return Vec::new();
+    };
+
+    // Material headers are owned by `material_inspector_fields`; never double up.
+    if is_material_type(&type_header) {
+        return Vec::new();
+    }
+
+    match manifest.lookup(&type_header) {
+        Some(schema) => data_schema_inspector_fields(schema, &table),
+        None => vec![data_hint_field(&type_header, manifest.is_empty())],
+    }
+}
+
+/// Read the source for `registry_path` and return its `type` header plus the
+/// parsed TOML table, for ANY `.acaciadata` file (material or data). Returns
+/// `None` if the file is not a `.acaciadata`, cannot be read/parsed, or carries
+/// no `type` header.
+fn read_data_document(project_dir: &Path, registry_path: &str) -> Option<(String, toml::Table)> {
+    let source_path = source_path_from_registry_path(registry_path);
+    if !source_path.ends_with(".acaciadata") {
+        return None;
+    }
+    let source_file = resolve_asset_source_file(project_dir, &source_path)
+        .ok()
+        .flatten()?;
+    let text = std::fs::read_to_string(&source_file).ok()?;
+    let table: toml::Table = toml::from_str(&text).ok()?;
+    let type_header = table.get("type").and_then(toml::Value::as_str)?.to_string();
+    Some((type_header, table))
+}
+
+/// One editable row per harvested field, grouped under the data type's name.
+/// Array fields render read-only (their formatted summary) because the asset
+/// edit path has no structural array-mutation callback (see
+/// [`set_project_data_field_journaled`]); scalars and enums are fully editable.
+fn data_schema_inspector_fields(
+    schema: &DataTypeSchema,
+    table: &toml::Table,
+) -> Vec<InspectorField> {
+    schema
+        .fields
+        .iter()
+        .map(|descriptor| data_inspector_field(&schema.name, descriptor, table))
+        .collect()
+}
+
+/// Build one inspector row for a harvested data field, reading its current value
+/// (if present) from the parsed `table`. A field absent from the file renders the
+/// type's empty/default value (an empty string for scalars, an empty summary for
+/// arrays) so the row is always present and editable to set it.
+fn data_inspector_field(
+    type_name: &str,
+    descriptor: &DataFieldDescriptor,
+    table: &toml::Table,
+) -> InspectorField {
+    use acacia_api_desc::FieldType;
+
+    let (editor_kind, enum_variants, editable) = editor_kind_for_field(&descriptor.ty);
+    // Arrays are inline-non-editable here: `editor_kind_for_field` already returns
+    // ("none", _, false) for them, so the row is read-only and shows the formatted
+    // value. Scalars/enums stay editable.
+    let value = match table.get(&descriptor.key) {
+        Some(stored) => format_component_toml(&descriptor.ty, stored),
+        None => match &descriptor.ty {
+            FieldType::Array { .. } => "0".to_string(),
+            _ => String::new(),
+        },
+    };
+    InspectorField {
+        group: type_name.to_string(),
+        name: descriptor.key.clone(),
+        value,
+        editable,
+        field_key: descriptor.key.clone(),
+        component: String::new(),
+        editor_kind: editor_kind.to_string(),
+        enum_variants,
+        is_script: false,
+        is_overridden: false,
+        revert_value: None,
+        array_index: -1,
+        // Data fields never carry typed asset references (AssetRef is omitted
+        // from the harvested schema), so this is always `None`.
+        asset_type: asset_type_for_field(&descriptor.ty),
+    }
+}
+
+/// A single read-only row shown for a `.acaciadata` data file whose schema is not
+/// available: either no manifest was built yet, or the `type` header is unknown
+/// to the built manifest. The message tells the user how to get editable rows.
+fn data_hint_field(type_header: &str, manifest_empty: bool) -> InspectorField {
+    let value = if manifest_empty {
+        "Run Build Scripts to edit this data asset.".to_string()
+    } else {
+        format!("Unknown data type '{type_header}'. Run Build Scripts to refresh the schema.")
+    };
+    InspectorField::new(DATA_HINT_GROUP, "Schema", value)
 }
 
 /// If the registry entry resolves to a sprite/texture or audio source, build one
@@ -4780,6 +5102,308 @@ startup_scene = "assets/scenes/outside-link.acacia"
             set_project_asset_field_journaled(&mut state, &asset_id, "base_color", "1, 1, 1, 1")
                 .unwrap_err();
         assert!(matches!(err, EditorProjectError::NotEditableMaterial(_)));
+    }
+
+    // ---- Data-asset (.acaciadata) typed inspector + editing ----
+
+    /// A data manifest fixture covering scalar, enum, and array data fields. The
+    /// short type name (`WeaponStatsData`) is what the file's `type` header carries.
+    const DATA_MANIFEST_FIXTURE: &str = r#"{
+        "schemaVersion": 1,
+        "types": [
+            {
+                "fullName": "Game.Scripts.WeaponStatsData",
+                "name": "WeaponStatsData",
+                "typeId": 12237972924346918120,
+                "fields": [
+                    { "name": "kind", "tomlKey": "kind", "type": { "kind": "string" } },
+                    { "name": "level", "tomlKey": "level", "type": { "kind": "i32" } },
+                    { "name": "power", "tomlKey": "power", "type": { "kind": "i32" } }
+                ]
+            },
+            {
+                "fullName": "Game.Scripts.DialogData",
+                "name": "DialogData",
+                "typeId": 14433825520200229556,
+                "fields": [
+                    { "name": "kind", "tomlKey": "kind", "type": { "kind": "string" } },
+                    {
+                        "name": "lines",
+                        "tomlKey": "lines",
+                        "type": { "kind": "array", "element": { "kind": "string" } }
+                    }
+                ]
+            }
+        ]
+    }"#;
+
+    /// Write the data manifest fixture into the project's scripts-native output so
+    /// `load_data_asset_manifest` finds it. Pass `None` to skip writing (simulates
+    /// a never-built project).
+    fn write_data_manifest(project_dir: &Path, json: Option<&str>) {
+        let out_dir = project_dir.join(EDITOR_SCRIPT_OUTPUT_DIR);
+        std::fs::create_dir_all(&out_dir).unwrap();
+        if let Some(json) = json {
+            std::fs::write(out_dir.join(crate::data_fields::DATA_MANIFEST_FILE), json).unwrap();
+        }
+    }
+
+    /// Create a project, write the data manifest fixture (unless `manifest` is
+    /// `None`), and register a `.acaciadata` data file with the given `type` header
+    /// and body. Returns the project dir, state, asset id, and the source file path.
+    fn project_with_data_asset(
+        manifest: Option<&str>,
+        rel: &str,
+        contents: &str,
+    ) -> (tempfile::TempDir, EditorState, String, PathBuf) {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let mut state = EditorState::default();
+        create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
+        write_data_manifest(&project_dir, manifest);
+
+        let abs = project_dir.join(rel);
+        std::fs::create_dir_all(abs.parent().unwrap()).unwrap();
+        std::fs::write(&abs, contents).unwrap();
+        register_project_asset(&mut state, rel).unwrap();
+        let asset_id = state
+            .snapshot()
+            .assets
+            .iter()
+            .find(|asset| asset.path == rel)
+            .unwrap()
+            .id
+            .clone();
+        (temp, state, asset_id, abs)
+    }
+
+    fn inspector_rows_for(state: &EditorState, asset_id: &str) -> Vec<InspectorField> {
+        state
+            .snapshot()
+            .assets
+            .into_iter()
+            .find(|asset| asset.id == asset_id)
+            .unwrap()
+            .inspector_fields
+    }
+
+    #[test]
+    fn data_asset_exposes_editable_typed_section() {
+        let (_temp, state, asset_id, _file) = project_with_data_asset(
+            Some(DATA_MANIFEST_FIXTURE),
+            "assets/data/sword.acaciadata",
+            "type = \"WeaponStatsData\"\n\nkind = \"sword\"\nlevel = 3\npower = 7\n",
+        );
+        let rows = inspector_rows_for(&state, &asset_id);
+        let data_rows = rows
+            .iter()
+            .filter(|field| field.group == "WeaponStatsData")
+            .collect::<Vec<_>>();
+        // One row per schema field, all editable scalars, grouped under the type
+        // name (NOT "Asset", which the shell auto-promotes).
+        assert_eq!(data_rows.len(), 3);
+        assert!(data_rows.iter().all(|field| field.editable));
+        assert!(data_rows.iter().all(|field| field.group != "Asset"));
+
+        let kind = data_rows.iter().find(|f| f.field_key == "kind").unwrap();
+        assert_eq!(kind.editor_kind, "text");
+        assert_eq!(kind.value, "sword");
+        let level = data_rows.iter().find(|f| f.field_key == "level").unwrap();
+        assert_eq!(level.value, "3");
+    }
+
+    #[test]
+    fn data_asset_missing_field_renders_empty_default() {
+        let (_temp, state, asset_id, _file) = project_with_data_asset(
+            Some(DATA_MANIFEST_FIXTURE),
+            "assets/data/bare.acaciadata",
+            // Only `kind` is set; `level`/`power` are absent from the file.
+            "type = \"WeaponStatsData\"\n\nkind = \"club\"\n",
+        );
+        let rows = inspector_rows_for(&state, &asset_id);
+        let power = rows.iter().find(|f| f.field_key == "power").unwrap();
+        // A scalar field absent from the file renders an empty editable value.
+        assert_eq!(power.value, "");
+        assert!(power.editable);
+    }
+
+    #[test]
+    fn data_asset_array_field_is_read_only() {
+        let (_temp, state, asset_id, _file) = project_with_data_asset(
+            Some(DATA_MANIFEST_FIXTURE),
+            "assets/data/intro.acaciadata",
+            "type = \"DialogData\"\n\nkind = \"intro\"\nlines = [\"hi\", \"bye\"]\n",
+        );
+        let rows = inspector_rows_for(&state, &asset_id);
+        let lines = rows.iter().find(|f| f.field_key == "lines").unwrap();
+        // Arrays fall back to a read-only row showing the formatted value.
+        assert!(!lines.editable);
+        assert_eq!(lines.editor_kind, "none");
+    }
+
+    #[test]
+    fn data_asset_without_manifest_shows_build_hint() {
+        let (_temp, state, asset_id, _file) = project_with_data_asset(
+            None,
+            "assets/data/sword.acaciadata",
+            "type = \"WeaponStatsData\"\n\nkind = \"sword\"\nlevel = 3\n",
+        );
+        let rows = inspector_rows_for(&state, &asset_id);
+        let hint = rows.iter().find(|f| f.group == DATA_HINT_GROUP).unwrap();
+        assert!(!hint.editable);
+        assert!(hint.value.contains("Build Scripts"));
+        // No editable typed rows when the schema was never built.
+        assert!(!rows.iter().any(|f| f.group == "WeaponStatsData"));
+    }
+
+    #[test]
+    fn data_asset_unknown_type_shows_unknown_hint() {
+        let (_temp, state, asset_id, _file) = project_with_data_asset(
+            Some(DATA_MANIFEST_FIXTURE),
+            "assets/data/mystery.acaciadata",
+            "type = \"ArmorStatsData\"\n\nkind = \"plate\"\n",
+        );
+        let rows = inspector_rows_for(&state, &asset_id);
+        let hint = rows.iter().find(|f| f.group == DATA_HINT_GROUP).unwrap();
+        assert!(hint.value.contains("Unknown data type 'ArmorStatsData'"));
+    }
+
+    #[test]
+    fn set_data_field_rewrites_file_and_journals_undo_bytes() {
+        let (_temp, mut state, asset_id, source_file) = project_with_data_asset(
+            Some(DATA_MANIFEST_FIXTURE),
+            "assets/data/sword.acaciadata",
+            "type = \"WeaponStatsData\"\n\nkind = \"sword\"\nlevel = 3\npower = 7\n",
+        );
+        let before = std::fs::read_to_string(&source_file).unwrap();
+
+        let op = set_project_asset_field_journaled(&mut state, &asset_id, "level", "9").unwrap();
+        assert!(op.has_effect());
+
+        let after = std::fs::read_to_string(&source_file).unwrap();
+        // The edited key is rewritten; the type header and untouched keys survive.
+        assert!(after.contains("level = 9"));
+        assert!(after.contains("type = \"WeaponStatsData\""));
+        assert!(after.contains("power = 7"));
+
+        // Undo restores the original bytes exactly.
+        op.undo().unwrap();
+        assert_eq!(std::fs::read_to_string(&source_file).unwrap(), before);
+        // Redo reapplies the edit.
+        op.redo().unwrap();
+        assert!(std::fs::read_to_string(&source_file)
+            .unwrap()
+            .contains("level = 9"));
+    }
+
+    #[test]
+    fn set_data_field_can_set_absent_key() {
+        let (_temp, mut state, asset_id, source_file) = project_with_data_asset(
+            Some(DATA_MANIFEST_FIXTURE),
+            "assets/data/sword.acaciadata",
+            "type = \"WeaponStatsData\"\n\nkind = \"sword\"\n",
+        );
+        assert!(!std::fs::read_to_string(&source_file)
+            .unwrap()
+            .contains("power"));
+
+        set_project_asset_field_journaled(&mut state, &asset_id, "power", "5").unwrap();
+        assert!(std::fs::read_to_string(&source_file)
+            .unwrap()
+            .contains("power = 5"));
+    }
+
+    #[test]
+    fn set_data_field_rejects_unparseable_value() {
+        let (_temp, mut state, asset_id, _file) = project_with_data_asset(
+            Some(DATA_MANIFEST_FIXTURE),
+            "assets/data/sword.acaciadata",
+            "type = \"WeaponStatsData\"\n\nlevel = 1\n",
+        );
+        let err = set_project_asset_field_journaled(&mut state, &asset_id, "level", "not-an-int")
+            .unwrap_err();
+        assert!(matches!(
+            err,
+            EditorProjectError::InvalidDataFieldValue { .. }
+        ));
+    }
+
+    #[test]
+    fn set_data_field_rejects_unknown_field() {
+        let (_temp, mut state, asset_id, _file) = project_with_data_asset(
+            Some(DATA_MANIFEST_FIXTURE),
+            "assets/data/sword.acaciadata",
+            "type = \"WeaponStatsData\"\n\nlevel = 1\n",
+        );
+        let err =
+            set_project_asset_field_journaled(&mut state, &asset_id, "bogus", "1").unwrap_err();
+        assert!(matches!(err, EditorProjectError::UnknownDataField { .. }));
+    }
+
+    #[test]
+    fn set_data_field_rejects_array_field() {
+        let (_temp, mut state, asset_id, _file) = project_with_data_asset(
+            Some(DATA_MANIFEST_FIXTURE),
+            "assets/data/intro.acaciadata",
+            "type = \"DialogData\"\n\nlines = [\"hi\"]\n",
+        );
+        let err =
+            set_project_asset_field_journaled(&mut state, &asset_id, "lines", "a, b").unwrap_err();
+        assert!(matches!(
+            err,
+            EditorProjectError::InvalidDataFieldValue { .. }
+        ));
+    }
+
+    #[test]
+    fn data_asset_with_unbuilt_schema_is_not_editable() {
+        let (_temp, mut state, asset_id, _file) = project_with_data_asset(
+            None,
+            "assets/data/sword.acaciadata",
+            "type = \"WeaponStatsData\"\n\nlevel = 1\n",
+        );
+        let err =
+            set_project_asset_field_journaled(&mut state, &asset_id, "level", "2").unwrap_err();
+        assert!(matches!(err, EditorProjectError::NotEditableDataAsset(_)));
+    }
+
+    #[test]
+    fn material_header_wins_over_data_dispatch() {
+        // A `.acaciadata` whose header is a material variant is edited through the
+        // material path even when a data manifest is present, and shows no data
+        // rows. The data manifest here also (absurdly) lists the material type, to
+        // prove the material guard fires before the manifest lookup.
+        let manifest = r#"{
+            "schemaVersion": 1,
+            "types": [{
+                "fullName": "X.acacia.material.unlit",
+                "name": "acacia.material.unlit",
+                "typeId": 1,
+                "fields": [{ "name": "base_color", "tomlKey": "base_color", "type": { "kind": "string" } }]
+            }]
+        }"#;
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let mut state = EditorState::default();
+        create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
+        write_data_manifest(&project_dir, Some(manifest));
+        let (relative_path, asset_id) =
+            create_material_asset(&mut state, "metal", [1.0, 1.0, 1.0, 1.0]).unwrap();
+        let source_file = project_dir.join(&relative_path);
+        let asset_id = asset_id.to_string();
+
+        // Inspector: a "Material" section, no "acacia.material.unlit" data section.
+        let rows = inspector_rows_for(&state, &asset_id);
+        assert!(rows.iter().any(|f| f.group == "Material"));
+        assert!(!rows.iter().any(|f| f.group == "acacia.material.unlit"));
+
+        // Edit: routes through the material path (Color parsing), not data
+        // (which would reject "1, 0, 0, 1" as a string-keyed write).
+        set_project_asset_field_journaled(&mut state, &asset_id, "base_color", "1, 0, 0, 1")
+            .unwrap();
+        assert!(std::fs::read_to_string(&source_file)
+            .unwrap()
+            .contains("base_color = [1.0, 0.0, 0.0, 1.0]"));
     }
 
     // ---- Import-settings sidecar editing (sprite/texture + audio) ----

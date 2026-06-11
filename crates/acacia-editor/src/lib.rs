@@ -1,4 +1,5 @@
 pub mod asset_tree;
+pub mod data_fields;
 pub mod host;
 pub mod import_fields;
 pub mod material_fields;
