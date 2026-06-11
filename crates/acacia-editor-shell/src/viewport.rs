@@ -872,6 +872,12 @@ impl ViewportRenderer {
     /// straight to `Scene.Selection.Set`. No GPU is required — it reads world
     /// transforms and mesh bounds, so it works on the headless/no-adapter path.
     pub fn pick_node_at(&self, x: f32, y: f32) -> Option<String> {
+        // 2D surfaces have no mesh geometry to ray-cast; pick sprites and
+        // tilemaps in screen space against the editor 2D camera instead.
+        if self.has_2d_editor_surface() {
+            return self.pick_node_at_2d(x, y);
+        }
+
         let (origin, dir) = self.camera_ray(x, y);
         if dir == Vec3::ZERO {
             return None;
@@ -938,6 +944,167 @@ impl ViewportRenderer {
             x,
             y,
         )
+    }
+
+    /// Pick the 2D node under render-buffer pixel `(x, y)` by unprojecting the
+    /// point through the editor 2D camera into world space and hit-testing it
+    /// against every visible sprite and tilemap. Returns the authoring node id
+    /// of the visually-topmost hit (highest `(sort_layer, order)` in the shared
+    /// sprite/tilemap draw-order namespace, entity id breaking ties), or `None`
+    /// on a miss.
+    ///
+    /// The editor 2D camera's zoom is configured during `render`; unit tests
+    /// call `configure_editor_camera_2d` directly before picking so the
+    /// projection here agrees with what is on screen.
+    fn pick_node_at_2d(&self, x: f32, y: f32) -> Option<String> {
+        let camera = self
+            .app
+            .world
+            .get_component::<acacia_sprite::Camera2D>(self.editor_camera_2d)
+            .copied()?;
+        let cam_position = self.camera2d_position(self.editor_camera_2d);
+        let screen = acacia_sprite::ScreenSize {
+            width: self.width,
+            height: self.height,
+        };
+        let ppu = self
+            .app
+            .world
+            .get_resource::<acacia_sprite::PixelsPerUnit>()
+            .copied()
+            .unwrap_or_default();
+        let world_pt =
+            acacia_sprite::screen_to_world(&camera, cam_position, Vec2::new(x, y), &screen, &ppu);
+
+        // Topmost-wins: track the hit with the largest draw-order key. The key
+        // mirrors the sprite/tilemap sort encoding (layer, then order) so the
+        // entity that renders on top is the one that picks; the entity id is the
+        // final, deterministic tiebreak.
+        let mut best: Option<(Pick2dKey, Entity)> = None;
+        let mut consider = |key: Pick2dKey, entity: Entity| {
+            if best.map_or(true, |(best_key, _)| key > best_key) {
+                best = Some((key, entity));
+            }
+        };
+
+        for (entity, renderer) in self
+            .app
+            .world
+            .iter_all_instances::<acacia_sprite::SpriteRenderer2D>()
+        {
+            if !renderer.is_visible() || !self.entity_to_node.contains_key(&entity) {
+                continue;
+            }
+            let Some(transform) = self.app.world.get_component::<GlobalTransform2D>(entity) else {
+                continue;
+            };
+            let Some(sprite) = self.resolve_pick_sprite(entity, renderer) else {
+                continue;
+            };
+            // Effective pivot follows the render path: the asset's baked pivot
+            // when `FLAG_USE_ASSET_PIVOT` is set, else the renderer override.
+            let pivot = if renderer.flags.get(acacia_sprite::FLAG_USE_ASSET_PIVOT) {
+                sprite.pivot
+            } else {
+                renderer.pivot
+            };
+            let ppu_s = sprite.pixels_per_unit.max(f32::EPSILON);
+            let sprite_size_world =
+                Vec2::new(sprite.rect.width() / ppu_s, sprite.rect.height() / ppu_s);
+            if sprite_world_hit(
+                world_pt,
+                transform.position,
+                transform.rotation,
+                transform.scale,
+                sprite_size_world,
+                pivot,
+            ) {
+                consider(
+                    Pick2dKey::new(renderer.sort_layer, renderer.order_in_layer, entity),
+                    entity,
+                );
+            }
+        }
+
+        for (entity, tilemap) in self
+            .app
+            .world
+            .iter_all_instances::<acacia_tilemap::Tilemap>()
+        {
+            if !self.entity_to_node.contains_key(&entity) {
+                continue;
+            }
+            let Some(transform) = self.app.world.get_component::<GlobalTransform2D>(entity) else {
+                continue;
+            };
+            let Some(tile_size) = self.resolve_pick_tile_size(tilemap) else {
+                continue;
+            };
+            // Tilemaps honour only their transform position (rotation/scale are
+            // out of scope per the 2D spec), so hit-test the axis-aligned world
+            // AABB the layer occupies.
+            if tilemap_world_hit(
+                world_pt,
+                transform.position,
+                tilemap.size,
+                tile_size,
+                ppu.0.abs().max(f32::EPSILON),
+            ) {
+                consider(
+                    Pick2dKey::new(tilemap.sort_layer, tilemap.sort_order, entity),
+                    entity,
+                );
+            }
+        }
+
+        let (_, entity) = best?;
+        self.entity_to_node.get(&entity).cloned()
+    }
+
+    /// Resolve the effective, loaded sprite for picking, mirroring the render
+    /// feature: an `Animator2D` frame override takes precedence over the
+    /// renderer's authored sprite, and bare scene handles fall back through the
+    /// `AssetServer`'s canonical table / catalog. Returns `None` when the
+    /// sprite is not loaded — invisible content must not pick.
+    fn resolve_pick_sprite(
+        &self,
+        entity: Entity,
+        renderer: &acacia_sprite::SpriteRenderer2D,
+    ) -> Option<std::sync::Arc<acacia_sprite::Sprite>> {
+        let handle = self
+            .app
+            .world
+            .get_component::<acacia_sprite::Animator2D>(entity)
+            .and_then(|animator| animator.current_sprite())
+            .unwrap_or_else(|| renderer.sprite.clone());
+        self.resolve_loaded_handle(&handle)
+    }
+
+    /// Resolve the tilemap's tile size in pixels through its tileset, mirroring
+    /// the render path's canonical-handle fallback. Returns `None` when the
+    /// tileset asset is not loaded.
+    fn resolve_pick_tile_size(&self, tilemap: &acacia_tilemap::Tilemap) -> Option<glam::UVec2> {
+        self.resolve_loaded_handle(&tilemap.tileset)
+            .map(|tileset| tileset.tile_size)
+    }
+
+    /// Resolve an asset handle to its loaded payload, falling back through the
+    /// `AssetServer`'s canonical handle table (or a catalog load) for bare
+    /// scene-authored handles. Returns `None` while the asset is unloaded.
+    fn resolve_loaded_handle<A: acacia_core::Asset>(
+        &self,
+        handle: &Handle<A>,
+    ) -> Option<std::sync::Arc<A>> {
+        if let Some(asset) = handle.get() {
+            return Some(asset);
+        }
+        let server = self.app.world.get_resource::<AssetServer>()?;
+        let canonical = server.get_handle::<A>(handle.id()).or_else(|| {
+            server
+                .has_catalog_entry(handle.id())
+                .then(|| server.load::<A>(handle.id()))
+        })?;
+        canonical.get()
     }
 
     /// Set the active manipulation tool (translate / rotate / scale).
@@ -2284,6 +2451,83 @@ fn ray_aabb(origin: Vec3, dir: Vec3, min: Vec3, max: Vec3) -> Option<f32> {
     }
 }
 
+/// Draw-order key for 2D picking. Larger means drawn later (visually on top),
+/// so picking the maximum key returns the topmost hit. Mirrors the sprite +
+/// tilemap sort encoding (`acacia_sprite::sort_key`): `sort_layer` dominates,
+/// then `order`; the entity id is a deterministic final tiebreak for hits that
+/// share a layer and order.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+struct Pick2dKey {
+    layer: u8,
+    order: i16,
+    entity: Entity,
+}
+
+impl Pick2dKey {
+    fn new(layer: u8, order: i16, entity: Entity) -> Self {
+        Self {
+            layer,
+            order,
+            entity,
+        }
+    }
+}
+
+/// Test whether world-space point `world_pt` lands inside a sprite quad placed
+/// by the render path's affine `M = T(position) · R(rotation) · S(scale ·
+/// sprite_size_world)`, with the pivot subtracted in the unit-quad space
+/// (`world = M · (corner - pivot)`, corners in `[0, 1]²`).
+///
+/// Inverts the affine to recover the sprite-local `[0, 1]²` coordinate of the
+/// point and reports a hit when it falls in the unit square. Negative scale
+/// (flips) is handled by the same inverse — the sign cancels in `det`.
+/// Degenerate scale (`|det| < EPSILON`) is a miss.
+fn sprite_world_hit(
+    world_pt: Vec2,
+    position: Vec2,
+    rotation: f32,
+    scale: Vec2,
+    sprite_size_world: Vec2,
+    pivot: Vec2,
+) -> bool {
+    let cos_r = rotation.cos();
+    let sin_r = rotation.sin();
+    let sx = scale.x * sprite_size_world.x;
+    let sy = scale.y * sprite_size_world.y;
+    let det = sx * sy;
+    if det.abs() < f32::EPSILON {
+        return false;
+    }
+    let rel = world_pt - position;
+    // Inverse of M's linear part applied to `rel`, plus the pivot, recovers the
+    // unit-quad coordinate `q`. M = [[cos·sx, -sin·sy], [sin·sx, cos·sy]].
+    let q_x = (cos_r * sy * rel.x + sin_r * sy * rel.y) / det + pivot.x;
+    let q_y = (-sin_r * sx * rel.x + cos_r * sx * rel.y) / det + pivot.y;
+    (0.0..=1.0).contains(&q_x) && (0.0..=1.0).contains(&q_y)
+}
+
+/// Test whether world-space point `world_pt` lands inside a tilemap layer's
+/// axis-aligned world AABB. Tilemaps honour only their transform position
+/// (rotation/scale are out of scope per the 2D spec): tile `(0, 0)`'s min
+/// corner sits at `origin`, and the grid spans `size · tile_world_size`, where
+/// `tile_world_size = tile_size_px / pixels_per_unit`. Whole-layer hit test;
+/// cell-precise picking is not required.
+fn tilemap_world_hit(
+    world_pt: Vec2,
+    origin: Vec2,
+    size: glam::UVec2,
+    tile_size_px: glam::UVec2,
+    ppu: f32,
+) -> bool {
+    if size.x == 0 || size.y == 0 {
+        return false;
+    }
+    let tile_world = Vec2::new(tile_size_px.x as f32 / ppu, tile_size_px.y as f32 / ppu);
+    let extent = Vec2::new(size.x as f32 * tile_world.x, size.y as f32 * tile_world.y);
+    let max = origin + extent;
+    world_pt.x >= origin.x && world_pt.x <= max.x && world_pt.y >= origin.y && world_pt.y <= max.y
+}
+
 /// Build one mesh for a ground grid on the XZ plane: `2*lines+1` thin bars each
 /// way across `[-half, half]`. Each bar is a transformed copy of the unit cube,
 /// so winding, normals and UVs match the proven cube path (no cull surprises in
@@ -3125,5 +3369,409 @@ mod tests {
         // nothing — the grid overlay is excluded from picking.
         let r = ViewportRenderer::new(256, 256);
         assert_eq!(r.pick_node_at(128.0, 128.0), None);
+    }
+
+    // --- 2D sprite/tilemap picking -----------------------------------------
+
+    /// Loaded `TextureAtlas` handle. Picking never touches the atlas, but
+    /// sprites need their `atlas` field resolvable for the render-parity skip
+    /// check to pass, and tilesets carry one too.
+    fn loaded_atlas_2d() -> Handle<acacia_sprite::TextureAtlas> {
+        let atlas = acacia_sprite::TextureAtlas {
+            width: 256,
+            height: 256,
+            ..Default::default()
+        };
+        let h = Handle::<acacia_sprite::TextureAtlas>::new(AssetId::new());
+        h.set_loading();
+        h.set_loaded(atlas);
+        h
+    }
+
+    /// Loaded sprite handle: a `size_px` × `size_px` rect at the given `ppu`
+    /// and `pivot`. Built directly (no importer / import cache), the same way
+    /// `acacia-sprite`'s render tests do.
+    fn loaded_sprite_2d(size_px: f32, ppu: f32, pivot: Vec2) -> Handle<acacia_sprite::Sprite> {
+        let sprite = acacia_sprite::Sprite::from_atlas(
+            loaded_atlas_2d(),
+            acacia_sprite::Rect2::new(Vec2::ZERO, Vec2::splat(size_px)),
+            pivot,
+            ppu,
+        );
+        let h = Handle::<acacia_sprite::Sprite>::new(AssetId::new());
+        h.set_loading();
+        h.set_loaded(sprite);
+        h
+    }
+
+    /// Unloaded sprite handle: never resolves, so picking must skip it.
+    fn unloaded_sprite_2d() -> Handle<acacia_sprite::Sprite> {
+        Handle::<acacia_sprite::Sprite>::new(AssetId::new())
+    }
+
+    /// Spawn a sprite node and register it for picking. Returns the node id.
+    fn spawn_sprite_node(
+        r: &mut ViewportRenderer,
+        id: &str,
+        position: Vec2,
+        renderer: acacia_sprite::SpriteRenderer2D,
+    ) -> Entity {
+        let entity = r.app.world.spawn();
+        r.app.world.add_component(
+            entity,
+            GlobalTransform2D {
+                position,
+                rotation: 0.0,
+                scale: Vec2::ONE,
+            },
+        );
+        r.app.world.add_component(entity, renderer);
+        r.entity_to_node.insert(entity, id.to_string());
+        entity
+    }
+
+    /// Loaded tileset handle with the given pixel tile size. Tile defs are
+    /// irrelevant to whole-layer picking, so the list is empty.
+    fn loaded_tileset_2d(tile_size: glam::UVec2) -> Handle<acacia_tilemap::Tileset> {
+        let tileset = acacia_tilemap::Tileset {
+            atlas: loaded_atlas_2d(),
+            tile_size,
+            tiles: Vec::new(),
+        };
+        let h = Handle::<acacia_tilemap::Tileset>::new(AssetId::new());
+        h.set_loading();
+        h.set_loaded(tileset);
+        h
+    }
+
+    #[test]
+    fn pick_2d_sprite_center_returns_node() {
+        // 64px sprite, ppu 100 -> 0.64 world units, camera at origin. The center
+        // pixel maps to world origin, which sits inside the centered sprite.
+        let mut r = ViewportRenderer::new(256, 256);
+        let renderer =
+            acacia_sprite::SpriteRenderer2D::new(loaded_sprite_2d(64.0, 100.0, Vec2::splat(0.5)));
+        spawn_sprite_node(&mut r, "sprite", Vec2::ZERO, renderer);
+        r.configure_editor_camera_2d();
+
+        assert_eq!(r.pick_node_at(128.0, 128.0).as_deref(), Some("sprite"));
+    }
+
+    #[test]
+    fn pick_2d_sprite_misses_outside_bounds() {
+        let mut r = ViewportRenderer::new(256, 256);
+        let renderer =
+            acacia_sprite::SpriteRenderer2D::new(loaded_sprite_2d(64.0, 100.0, Vec2::splat(0.5)));
+        spawn_sprite_node(&mut r, "sprite", Vec2::ZERO, renderer);
+        r.configure_editor_camera_2d();
+
+        // Top-left corner pixel is far outside the small centered sprite.
+        assert_eq!(r.pick_node_at(2.0, 2.0), None);
+    }
+
+    #[test]
+    fn pick_2d_rotated_sprite_hits_inside_obb_and_misses_axis_aligned_corner() {
+        // A tall sprite (16x128 px) rotated 90 deg becomes wide. A point that
+        // would be inside the unrotated box (above center, along local +Y) ends
+        // up outside the rotated OBB, and a point along the new wide axis lands
+        // inside it.
+        let mut r = ViewportRenderer::new(256, 256);
+        let sprite = {
+            // 16 wide x 128 tall, ppu 100 -> 0.16 x 1.28 world units.
+            let h = Handle::<acacia_sprite::Sprite>::new(AssetId::new());
+            let s = acacia_sprite::Sprite::from_atlas(
+                loaded_atlas_2d(),
+                acacia_sprite::Rect2::new(Vec2::ZERO, Vec2::new(16.0, 128.0)),
+                Vec2::splat(0.5),
+                100.0,
+            );
+            h.set_loading();
+            h.set_loaded(s);
+            h
+        };
+        let entity = r.app.world.spawn();
+        r.app.world.add_component(
+            entity,
+            GlobalTransform2D {
+                position: Vec2::ZERO,
+                rotation: std::f32::consts::FRAC_PI_2,
+                scale: Vec2::ONE,
+            },
+        );
+        r.app
+            .world
+            .add_component(entity, acacia_sprite::SpriteRenderer2D::new(sprite));
+        r.entity_to_node.insert(entity, "tall".to_string());
+        r.configure_editor_camera_2d();
+
+        // World point 0.5 units along +X: inside the rotated (now-wide) box, but
+        // outside the unrotated 0.16-wide box.
+        let on_x = world_to_pixel(&r, Vec2::new(0.5, 0.0));
+        assert_eq!(
+            r.pick_node_at(on_x.x, on_x.y).as_deref(),
+            Some("tall"),
+            "point along the rotated long axis must hit"
+        );
+        // World point 0.5 units along +Y: inside the unrotated tall box, but the
+        // 90-deg rotation makes the box only 0.16 tall there -> miss.
+        let on_y = world_to_pixel(&r, Vec2::new(0.0, 0.5));
+        assert_eq!(
+            r.pick_node_at(on_y.x, on_y.y),
+            None,
+            "point along the original long axis must miss after rotation"
+        );
+    }
+
+    #[test]
+    fn pick_2d_overlapping_sprites_topmost_layer_wins() {
+        let mut r = ViewportRenderer::new(256, 256);
+        let lower =
+            acacia_sprite::SpriteRenderer2D::new(loaded_sprite_2d(64.0, 100.0, Vec2::splat(0.5)))
+                .with_sort_layer(0)
+                .with_order(50);
+        let upper =
+            acacia_sprite::SpriteRenderer2D::new(loaded_sprite_2d(64.0, 100.0, Vec2::splat(0.5)))
+                .with_sort_layer(1)
+                .with_order(0);
+        spawn_sprite_node(&mut r, "lower", Vec2::ZERO, lower);
+        spawn_sprite_node(&mut r, "upper", Vec2::ZERO, upper);
+        r.configure_editor_camera_2d();
+
+        // Higher sort_layer wins even though the lower has a higher order.
+        assert_eq!(r.pick_node_at(128.0, 128.0).as_deref(), Some("upper"));
+    }
+
+    #[test]
+    fn pick_2d_overlapping_sprites_topmost_order_wins_within_layer() {
+        let mut r = ViewportRenderer::new(256, 256);
+        let back =
+            acacia_sprite::SpriteRenderer2D::new(loaded_sprite_2d(64.0, 100.0, Vec2::splat(0.5)))
+                .with_sort_layer(3)
+                .with_order(1);
+        let front =
+            acacia_sprite::SpriteRenderer2D::new(loaded_sprite_2d(64.0, 100.0, Vec2::splat(0.5)))
+                .with_sort_layer(3)
+                .with_order(2);
+        spawn_sprite_node(&mut r, "back", Vec2::ZERO, back);
+        spawn_sprite_node(&mut r, "front", Vec2::ZERO, front);
+        r.configure_editor_camera_2d();
+
+        assert_eq!(r.pick_node_at(128.0, 128.0).as_deref(), Some("front"));
+    }
+
+    #[test]
+    fn pick_2d_skips_invisible_sprite() {
+        let mut r = ViewportRenderer::new(256, 256);
+        let hidden =
+            acacia_sprite::SpriteRenderer2D::new(loaded_sprite_2d(64.0, 100.0, Vec2::splat(0.5)))
+                .with_visible(false);
+        spawn_sprite_node(&mut r, "hidden", Vec2::ZERO, hidden);
+        r.configure_editor_camera_2d();
+
+        assert_eq!(r.pick_node_at(128.0, 128.0), None);
+    }
+
+    #[test]
+    fn pick_2d_skips_unloaded_sprite() {
+        let mut r = ViewportRenderer::new(256, 256);
+        // Has a SpriteRenderer2D (so 2D mode triggers) but the sprite asset
+        // never loads -> nothing visible, nothing to pick.
+        let renderer = acacia_sprite::SpriteRenderer2D::new(unloaded_sprite_2d());
+        spawn_sprite_node(&mut r, "ghost", Vec2::ZERO, renderer);
+        assert!(
+            r.has_2d_editor_surface(),
+            "an unloaded sprite still flips 2D mode on"
+        );
+        r.configure_editor_camera_2d();
+
+        assert_eq!(r.pick_node_at(128.0, 128.0), None);
+    }
+
+    #[test]
+    fn pick_2d_pivot_override_shifts_hit_region() {
+        // A sprite pivoted at its bottom-left corner extends up-and-right from
+        // its position, so the point one quarter-width up-and-right is inside,
+        // while the same point relative to a centered pivot would be near the
+        // edge. We assert the corner-pivot sprite is hit at a world point that
+        // the asset (centered) pivot would miss.
+        let mut r = ViewportRenderer::new(256, 256);
+
+        // ppu 100, 64px -> 0.64 world units. Asset pivot is centered (0.5,0.5).
+        let centered =
+            acacia_sprite::SpriteRenderer2D::new(loaded_sprite_2d(64.0, 100.0, Vec2::splat(0.5)));
+        let centered_entity = spawn_sprite_node(&mut r, "centered", Vec2::ZERO, centered);
+        r.configure_editor_camera_2d();
+
+        // World point at (0.6, 0.6): outside the centered sprite (half-extent
+        // 0.32) -> miss.
+        let p = world_to_pixel(&r, Vec2::new(0.6, 0.6));
+        assert_eq!(
+            r.pick_node_at(p.x, p.y),
+            None,
+            "(0.6, 0.6) lies outside the centered sprite"
+        );
+
+        // Override the pivot to the bottom-left corner (0,0). Now the sprite's
+        // body spans [0, 0.64] in both axes from its position, so (0.6, 0.6) is
+        // inside it.
+        if let Some(rend) = r
+            .app
+            .world
+            .get_component_mut::<acacia_sprite::SpriteRenderer2D>(centered_entity)
+        {
+            *rend = rend
+                .clone()
+                .with_pivot(acacia_sprite::PivotMode::Override(Vec2::ZERO));
+        }
+        assert_eq!(
+            r.pick_node_at(p.x, p.y).as_deref(),
+            Some("centered"),
+            "corner pivot extends the body up-and-right to cover (0.6, 0.6)"
+        );
+    }
+
+    #[test]
+    fn pick_2d_tilemap_inside_area_returns_node() {
+        // 4x4 grid of 16px tiles, ppu 100 -> 0.16 world units per tile -> the
+        // map spans [0, 0.64] in both axes from its origin at (-0.32, -0.32),
+        // i.e. centered on the origin.
+        let mut r = ViewportRenderer::new(256, 256);
+        let entity = r.app.world.spawn();
+        r.app.world.add_component(
+            entity,
+            GlobalTransform2D {
+                position: Vec2::splat(-0.32),
+                rotation: 0.0,
+                scale: Vec2::ONE,
+            },
+        );
+        let tilemap = acacia_tilemap::Tilemap::empty(
+            loaded_tileset_2d(glam::UVec2::splat(16)),
+            Handle::<acacia_tilemap::TileData>::new(AssetId::new()),
+            glam::UVec2::splat(4),
+            0,
+            0,
+        );
+        r.app.world.add_component(entity, tilemap);
+        r.entity_to_node.insert(entity, "map".to_string());
+        r.configure_editor_camera_2d();
+
+        // Center pixel -> world origin, inside the centered tilemap.
+        assert_eq!(r.pick_node_at(128.0, 128.0).as_deref(), Some("map"));
+        // A pixel mapping far outside the small map -> miss.
+        let outside = world_to_pixel(&r, Vec2::new(2.0, 2.0));
+        assert_eq!(r.pick_node_at(outside.x, outside.y), None);
+    }
+
+    #[test]
+    fn pick_2d_sprite_over_tilemap_higher_layer_wins() {
+        let mut r = ViewportRenderer::new(256, 256);
+
+        // Tilemap on layer 0, centered on origin.
+        let map_entity = r.app.world.spawn();
+        r.app.world.add_component(
+            map_entity,
+            GlobalTransform2D {
+                position: Vec2::splat(-0.32),
+                rotation: 0.0,
+                scale: Vec2::ONE,
+            },
+        );
+        let tilemap = acacia_tilemap::Tilemap::empty(
+            loaded_tileset_2d(glam::UVec2::splat(16)),
+            Handle::<acacia_tilemap::TileData>::new(AssetId::new()),
+            glam::UVec2::splat(4),
+            0,
+            0,
+        );
+        r.app.world.add_component(map_entity, tilemap);
+        r.entity_to_node.insert(map_entity, "map".to_string());
+
+        // Sprite on layer 1, overlapping the tilemap at the origin.
+        let sprite =
+            acacia_sprite::SpriteRenderer2D::new(loaded_sprite_2d(64.0, 100.0, Vec2::splat(0.5)))
+                .with_sort_layer(1);
+        spawn_sprite_node(&mut r, "sprite", Vec2::ZERO, sprite);
+        r.configure_editor_camera_2d();
+
+        assert_eq!(
+            r.pick_node_at(128.0, 128.0).as_deref(),
+            Some("sprite"),
+            "the higher-layer sprite wins over the tilemap underneath"
+        );
+    }
+
+    #[test]
+    fn pick_2d_path_does_not_engage_for_3d_scene() {
+        // A pure-3D scene must keep the ray-cast path: no 2D components means
+        // has_2d_editor_surface is false and the cube still picks.
+        let mut r = ViewportRenderer::new(256, 256);
+        let entity = r.app.world.spawn();
+        r.app.world.add_component(entity, at(Vec3::ZERO));
+        let handle = Handle::<Mesh>::new(AssetId::new());
+        handle.set_loading();
+        handle.set_loaded(cube_mesh());
+        r.app.world.add_component(
+            entity,
+            MeshFilter {
+                mesh: handle,
+                lod_meshes: Vec::new(),
+            },
+        );
+        r.entity_to_node.insert(entity, "cube".to_string());
+
+        assert!(
+            !r.has_2d_editor_surface(),
+            "3D scene must not enter 2D mode"
+        );
+        assert_eq!(r.pick_node_at(128.0, 128.0).as_deref(), Some("cube"));
+    }
+
+    #[test]
+    fn sprite_world_hit_inverse_handles_negative_scale() {
+        // A flipped (negative-x scale) sprite still hits through the same
+        // inverse: the det sign cancels.
+        let size = Vec2::splat(1.0);
+        let pivot = Vec2::splat(0.5);
+        assert!(sprite_world_hit(
+            Vec2::new(0.3, 0.3),
+            Vec2::ZERO,
+            0.0,
+            Vec2::new(-1.0, 1.0),
+            size,
+            pivot,
+        ));
+        // Degenerate (zero) scale is a clean miss, never a divide-by-zero hit.
+        assert!(!sprite_world_hit(
+            Vec2::ZERO,
+            Vec2::ZERO,
+            0.0,
+            Vec2::new(0.0, 1.0),
+            size,
+            pivot,
+        ));
+    }
+
+    /// Map a world point to its render-buffer pixel through the configured
+    /// editor 2D camera — the inverse of the path `pick_node_at_2d` takes.
+    fn world_to_pixel(r: &ViewportRenderer, world: Vec2) -> Vec2 {
+        let camera = r
+            .app
+            .world
+            .get_component::<acacia_sprite::Camera2D>(r.editor_camera_2d)
+            .copied()
+            .expect("editor 2D camera configured");
+        let position = r.camera2d_position(r.editor_camera_2d);
+        let screen = acacia_sprite::ScreenSize {
+            width: r.width,
+            height: r.height,
+        };
+        let ppu = r
+            .app
+            .world
+            .get_resource::<acacia_sprite::PixelsPerUnit>()
+            .copied()
+            .unwrap_or_default();
+        acacia_sprite::world_to_screen(&camera, position, world, &screen, &ppu)
     }
 }
