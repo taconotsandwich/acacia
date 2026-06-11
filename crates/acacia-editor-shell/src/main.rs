@@ -469,9 +469,9 @@ fn smoke_assert_inspector_paths(
 
     // Project-settings probe: the Window-menu action switches the inspector to
     // the project-settings target, populated from the injected provider
-    // categories (Player/Layers/Physics/Physics 2D/Audio Mixer). The selection
-    // clears the prior node/asset target and surfaces the fixed "Project
-    // Settings" header.
+    // categories (Player/Layers/Physics/Physics 2D/Audio Mixer/Input/
+    // Navigation). The selection clears the prior node/asset target and surfaces
+    // the fixed "Project Settings" header.
     let result = run_command(host, window, move |service| {
         service.select_project_settings()
     });
@@ -5496,12 +5496,17 @@ fn build_host(project_root: &Path) -> Result<EditorHost, Box<dyn std::error::Err
 /// `SettingsProvider::KEY`/`DISPLAY_NAME` and its `schema()` describes the
 /// editable fields.
 ///
-/// Only providers already reachable from the shell's dependency tree are
-/// included (no new dependency is pulled in for settings). `acacia-input`
-/// (`InputSettings`) and `acacia-navigation` (`NavigationConfig`) are *not*
-/// shell dependencies, so they are intentionally omitted here; Terrain has no
-/// Rust provider. Order: Player first (the most-edited category), then the rest
-/// roughly by domain.
+/// Each provider crate is a shell dependency so its `(key, label, schema)` can
+/// be injected here; `acacia-input` (`InputSettings`) and `acacia-navigation`
+/// (`NavigationConfig`) are linked solely for their settings categories. Terrain
+/// has no Rust provider. Order: Player first (the most-edited category), then the
+/// rest roughly by domain.
+///
+/// `NavigationConfig` does not override `SettingsProvider::schema()` (it returns
+/// the empty default), so its category currently renders no editable fields --
+/// the same situation as `Physics2DConfig`. It is still injected so the editor
+/// and runtime register the same set of providers; the section gains fields once
+/// the provider supplies a schema.
 fn project_settings_categories() -> Vec<SettingsCategory> {
     use acacia_app::SettingsProvider as _;
     vec![
@@ -5529,6 +5534,16 @@ fn project_settings_categories() -> Vec<SettingsCategory> {
             acacia_audio::AudioConfig::KEY,
             acacia_audio::AudioConfig::DISPLAY_NAME,
             acacia_audio::AudioConfig::schema(),
+        ),
+        SettingsCategory::new(
+            acacia_input::InputSettings::KEY,
+            acacia_input::InputSettings::DISPLAY_NAME,
+            acacia_input::InputSettings::schema(),
+        ),
+        SettingsCategory::new(
+            acacia_navigation::NavigationConfig::KEY,
+            acacia_navigation::NavigationConfig::DISPLAY_NAME,
+            acacia_navigation::NavigationConfig::schema(),
         ),
     ]
 }
@@ -6097,6 +6112,21 @@ mod tests {
                 .iter()
                 .any(|section| section.title == "Physics"),
             "the injected Physics category should render a settings section: {:?}",
+            snapshot
+                .inspector_sections
+                .iter()
+                .map(|section| section.title.clone())
+                .collect::<Vec<_>>()
+        );
+        // Input is a newly-linked provider whose schema has fields, so its
+        // category must also render a section (Navigation's schema is empty, so
+        // it intentionally renders none and is not asserted here).
+        assert!(
+            snapshot
+                .inspector_sections
+                .iter()
+                .any(|section| section.title == "Input"),
+            "the injected Input category should render a settings section: {:?}",
             snapshot
                 .inspector_sections
                 .iter()
