@@ -11,7 +11,7 @@ use acacia_render::{
 use crate::draw::{
     DefaultMaterialBindGroups, DrawLists, MaterialBindGroupStore, ModelBindGroupStore,
 };
-use crate::features::{CompositeFeature, OpaqueUnlitFeature, TonemapFeature};
+use crate::features::{CompositeFeature, OpaqueUnlitFeature, TonemapFeature, TransparentFeature};
 use crate::gpu_driven_unlit::{
     build_gpu_driven_unlit_batches, GpuDrivenUnlitConfig, UnlitGpuCullFeature,
 };
@@ -85,6 +85,15 @@ impl Plugin for UnlitPlugin {
         pipeline.add_feature(Box::new(UnlitGpuCullFeature));
         pipeline.add_feature(Box::new(OpaqueUnlitFeature));
         pipeline.add_feature(Box::new(SkyboxFeature));
+        // Forward transparent pass for alpha-blend materials (unlit/lit/pbr/
+        // stylized). It reads the depth produced by the opaque passes and blends
+        // into `hdr` after the skybox but before tonemap, so back-to-front blend
+        // draws (e.g. translucent selection boxes) composite over the opaque
+        // scene. Without it, blend draws are collected into
+        // `DrawLists::transparent` but no pass ever consumes that list, so they
+        // render nothing while opaque/cutoff draws (handled by the unlit/gbuffer
+        // forward passes) are unaffected.
+        pipeline.add_feature(Box::new(TransparentFeature));
         pipeline.add_feature(Box::new(TonemapFeature::new()));
         pipeline.add_feature(Box::new(CompositeFeature));
 
@@ -273,11 +282,28 @@ mod tests {
         let _ = app.world.resource::<IndirectDrawBuffer>();
         let _ = app.world.resource::<DrawLists>();
 
-        // Pipeline has 8 features (shadow_csm, gbuffer, deferred_lighting,
-        // unlit_gpu_cull, opaque_unlit, skybox, tonemap, composite).
+        // Pipeline has 9 features (shadow_csm, gbuffer, deferred_lighting,
+        // unlit_gpu_cull, opaque_unlit, skybox, transparent, tonemap,
+        // composite).
         let pipeline = app.world.resource::<RenderPipeline>();
-        assert_eq!(pipeline.feature_count(), 8);
+        assert_eq!(pipeline.feature_count(), 9);
         assert!(pipeline.validate().is_ok());
+
+        // The transparent forward pass must be registered (alpha-blend draws are
+        // collected into `DrawLists::transparent` and would render nothing
+        // without it) and must sit after the opaque/skybox passes but before
+        // tonemap so blend geometry composites over the opaque scene in linear
+        // HDR.
+        let ids: Vec<&str> = pipeline.feature_info().iter().map(|info| info.id).collect();
+        let pos = |id: &str| ids.iter().position(|candidate| *candidate == id);
+        let opaque = pos("acacia::opaque_unlit").expect("opaque unlit pass registered");
+        let skybox = pos("acacia::skybox").expect("skybox pass registered");
+        let transparent = pos("acacia::transparent").expect("transparent pass registered");
+        let tonemap = pos("acacia::tonemap").expect("tonemap pass registered");
+        assert!(
+            opaque < transparent && skybox < transparent && transparent < tonemap,
+            "transparent pass must run after opaque+skybox and before tonemap; got order {ids:?}"
+        );
     }
 
     #[test]
