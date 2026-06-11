@@ -3054,8 +3054,11 @@ fn wire_actions(
                 return;
             };
             run_command(&host, &window, |service| {
-                let (result, _) =
-                    service.create_scene_node_with_preset(preset.base_name, preset.components);
+                let (result, _) = service.create_scene_node_with_preset(
+                    preset.base_name,
+                    preset.components,
+                    preset.dimension,
+                );
                 result
             });
         }

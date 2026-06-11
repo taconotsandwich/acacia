@@ -5,7 +5,7 @@ use acacia_api_desc::DescriptorManifest;
 use crate::{
     asset_tree::{join_asset_folder, normalize_folder_arg},
     project::{self, EditorProjectError, LoadedProjectInfo},
-    state::{DropPosition, EditorPanelSnapshot, EditorState, EditorStateError},
+    state::{DropPosition, EditorPanelSnapshot, EditorState, EditorStateError, NodeDimension},
 };
 use std::path::PathBuf;
 
@@ -1554,10 +1554,11 @@ impl EditorService {
         &mut self,
         base_name: &str,
         components: &[&str],
+        dimension: NodeDimension,
     ) -> (EditorCommandResult, Option<String>) {
         match self
             .state
-            .create_scene_node_with_preset(base_name, components)
+            .create_scene_node_with_preset(base_name, components, dimension)
         {
             Ok(node_id) => (
                 EditorCommandResult::succeeded(
@@ -3516,8 +3517,11 @@ mod tests {
     fn service_creates_typed_preset_node_with_create_hints() {
         let (mut service, before) = preset_service();
 
-        let (result, node_id) =
-            service.create_scene_node_with_preset("Mesh", &["MeshFilter3D", "MeshRenderer3D"]);
+        let (result, node_id) = service.create_scene_node_with_preset(
+            "Mesh",
+            &["MeshFilter3D", "MeshRenderer3D"],
+            NodeDimension::D3,
+        );
 
         assert_eq!(result.status, EditorCommandStatus::Succeeded);
         // Same hint set as bare create.
@@ -3543,7 +3547,8 @@ mod tests {
     fn service_typed_preset_with_unknown_component_fails_without_mutating() {
         let (mut service, before) = preset_service();
 
-        let (result, node_id) = service.create_scene_node_with_preset("Broken", &["NotAComponent"]);
+        let (result, node_id) =
+            service.create_scene_node_with_preset("Broken", &["NotAComponent"], NodeDimension::D3);
 
         assert_eq!(result.status, EditorCommandStatus::Failed);
         assert_eq!(result.error_kind, Some(EditorCommandErrorKind::State));

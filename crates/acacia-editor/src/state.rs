@@ -92,6 +92,17 @@ pub enum EditorStateError {
         value: String,
         message: String,
     },
+
+    #[error(
+        "cannot reparent {child} ({child_dim}) under {parent} ({parent_dim}): \
+         2D and 3D nodes may not share a parent/child edge"
+    )]
+    MixedDimensionReparent {
+        child: String,
+        child_dim: &'static str,
+        parent: String,
+        parent_dim: &'static str,
+    },
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -302,6 +313,31 @@ pub struct InspectorSection {
     pub collapsed: bool,
 }
 
+/// Spatial dimension of an authoring node, mirroring the engine rule in
+/// `acacia_node::load::node_dim`: a node is [`NodeDimension::D2`] iff it carries
+/// a `transform_2d`, otherwise [`NodeDimension::D3`]. The engine's
+/// `validate_dimensional_hierarchy` rejects any parent/child edge whose
+/// dimensions differ, so the editor must keep every created/reparented edge
+/// dimensionally consistent or the viewport's in-memory world reload fails with
+/// `MixedDimensionHierarchy`.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum NodeDimension {
+    /// 3D node: positioned by the `transform_3d` table.
+    D3,
+    /// 2D node: positioned by the `transform_2d` table.
+    D2,
+}
+
+impl NodeDimension {
+    /// Short human label used in console/diagnostic messages.
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::D3 => "3D",
+            Self::D2 => "2D",
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct SceneNode {
     pub id: String,
@@ -392,6 +428,26 @@ impl SceneNode {
         self.scale = scale;
         self.refresh_inspector_fields();
         self
+    }
+
+    /// Attach a `transform_2d`, turning this node into a [`NodeDimension::D2`]
+    /// node (the engine treats `transform_2d.is_some()` as the 2D marker). The
+    /// `transform_3d` fields are left at identity; the in-memory viewport reload
+    /// keys dimension on `transform_2d` and never reads them for a 2D node.
+    pub fn with_transform_2d(mut self, transform_2d: Transform2DData) -> Self {
+        self.transform_2d = Some(transform_2d);
+        self.refresh_inspector_fields();
+        self
+    }
+
+    /// Spatial dimension per the engine rule: [`NodeDimension::D2`] iff a
+    /// `transform_2d` is present, else [`NodeDimension::D3`].
+    pub fn dimension(&self) -> NodeDimension {
+        if self.transform_2d.is_some() {
+            NodeDimension::D2
+        } else {
+            NodeDimension::D3
+        }
     }
 
     pub fn to_node_data(&self) -> Result<NodeData, EditorStateError> {
@@ -1335,10 +1391,25 @@ impl EditorState {
         validate_scene_node_name(&node_id, &node_name)?;
         let (position, rotation, scale) =
             transform.unwrap_or(([0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 1.0], [1.0, 1.0, 1.0]));
+        // Inherit the parent's dimension so the new edge stays dimensionally
+        // consistent (the engine rejects a 2D child under a 3D parent and vice
+        // versa). A top-level node (no parent) keeps the historical 3D default
+        // so existing callers and tests are unaffected. Under a 2D parent the
+        // node becomes 2D, mapping the optional 3D transform argument onto the
+        // `transform_2d` table so explicit transforms from host/live-control
+        // still land.
+        let parent_dim = parent_id
+            .as_deref()
+            .map(|id| self.node_dimension_for_id(id));
         let node = SceneNode::new(node_id.clone(), node_name.clone())
             .with_parent_id(parent_id)
             .with_order(order)
             .with_transform(position, rotation, scale);
+        let node = if parent_dim == Some(NodeDimension::D2) {
+            node.with_transform_2d(transform_2d_from_transform_3d(position, rotation, scale))
+        } else {
+            node
+        };
         validate_scene_node_transform(&node)?;
         after_nodes.push(node);
 
@@ -1369,6 +1440,7 @@ impl EditorState {
         &mut self,
         base_name: &str,
         components: &[&str],
+        dimension: NodeDimension,
     ) -> Result<String, EditorStateError> {
         if self.scene_document.is_none() {
             self.console_entries.push(ConsoleEntry::warn(
@@ -1389,7 +1461,7 @@ impl EditorState {
             })
             .collect::<Result<Vec<_>, _>>()?;
 
-        let parent_id = match self.parent_for_new_node() {
+        let mut parent_id = match self.parent_for_new_node() {
             Ok(parent_id) => parent_id,
             Err(err) => {
                 self.console_entries
@@ -1397,6 +1469,25 @@ impl EditorState {
                 return Err(err);
             }
         };
+        // The new node's dimension is fixed by its preset, so it cannot inherit
+        // the parent's. If the selected parent has a different dimension, create
+        // the node at top level instead of producing an invalid mixed-dimension
+        // edge that would break the viewport reload. Multiple roots of different
+        // dimensions are legal.
+        if let Some(selected_parent) = parent_id.as_deref() {
+            let parent_dim = self.node_dimension_for_id(selected_parent);
+            if parent_dim != dimension {
+                self.console_entries.push(ConsoleEntry::info(
+                    format!(
+                        "Created {} {base_name} at top level: the selected {} node cannot parent it.",
+                        dimension.label(),
+                        parent_dim.label()
+                    ),
+                    "world nodes",
+                ));
+                parent_id = None;
+            }
+        }
         let order = self.next_sibling_order(parent_id.as_deref());
         let node_id = Uuid::new_v4().to_string();
         let node_name = self.next_node_name(base_name);
@@ -1406,6 +1497,12 @@ impl EditorState {
             .with_parent_id(parent_id)
             .with_order(order)
             .with_transform([0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 1.0], [1.0, 1.0, 1.0]);
+        // A 2D preset must carry an identity `transform_2d` so the engine treats
+        // it as a 2D node; the `transform_3d` fields stay at identity and are
+        // ignored for a 2D node by the in-memory viewport reload.
+        if dimension == NodeDimension::D2 {
+            node = node.with_transform_2d(Transform2DData::default());
+        }
         validate_scene_node_transform(&node)?;
         for descriptor in &descriptors {
             node.components.insert(
@@ -1788,6 +1885,34 @@ impl EditorState {
 
         if self.scene_nodes[index].parent_id.as_deref() == new_parent_id {
             return Ok(());
+        }
+
+        // Reject a dimension mismatch before mutating: the engine rejects a 2D
+        // child under a 3D parent (and vice versa), and the moved subtree is
+        // dimensionally uniform, so comparing the moved node against the new
+        // parent is sufficient. Moving to top level (no parent) is always valid.
+        if let Some(new_parent_id) = new_parent_id {
+            let child_dim = self.scene_nodes[index].dimension();
+            let parent_dim = self.node_dimension_for_id(new_parent_id);
+            if child_dim != parent_dim {
+                let child = self.scene_nodes[index].id.clone();
+                self.console_entries.push(ConsoleEntry::warn(
+                    format!(
+                        "Cannot reparent {} node '{}' under {} node '{new_parent_id}': \
+                         2D and 3D nodes cannot share a parent/child edge.",
+                        child_dim.label(),
+                        self.scene_nodes[index].label_for_status(),
+                        parent_dim.label(),
+                    ),
+                    "world nodes",
+                ));
+                return Err(EditorStateError::MixedDimensionReparent {
+                    child,
+                    child_dim: child_dim.label(),
+                    parent: new_parent_id.to_string(),
+                    parent_dim: parent_dim.label(),
+                });
+            }
         }
 
         let order = self.next_sibling_order(new_parent_id);
@@ -3645,6 +3770,17 @@ impl EditorState {
         validate_scene_node_graph(&self.scene_nodes)
     }
 
+    /// Dimension of the node with `id`, or [`NodeDimension::D3`] if no such node
+    /// exists (callers only pass ids that resolve; the default keeps the helper
+    /// total). Mirrors the engine's `transform_2d.is_some()` rule.
+    fn node_dimension_for_id(&self, id: &str) -> NodeDimension {
+        self.scene_nodes
+            .iter()
+            .find(|node| node.id == id)
+            .map(SceneNode::dimension)
+            .unwrap_or(NodeDimension::D3)
+    }
+
     fn parent_for_new_node(&self) -> Result<Option<String>, EditorStateError> {
         if self.scene_nodes.is_empty() {
             return Ok(None);
@@ -5209,6 +5345,24 @@ fn validate_scene_node_name(node_id: &str, name: &str) -> Result<(), EditorState
     }
 
     Ok(())
+}
+
+/// Project a 3D transform onto the 2D plane for a node being created under a 2D
+/// parent. Position maps x/y (z dropped), scale maps x/y, and rotation takes the
+/// Z-axis angle of the quaternion (`2 * atan2(qz, qw)` for a pure-Z rotation),
+/// matching the engine's planar convention. Most callers pass identity, but
+/// host/live-control may supply an explicit transform that should still land.
+fn transform_2d_from_transform_3d(
+    position: [f32; 3],
+    rotation: [f32; 4],
+    scale: [f32; 3],
+) -> Transform2DData {
+    let [_qx, _qy, qz, qw] = rotation;
+    Transform2DData {
+        position: [position[0], position[1]],
+        rotation: 2.0 * qz.atan2(qw),
+        scale: [scale[0], scale[1]],
+    }
 }
 
 fn validate_scene_node_transform(node: &SceneNode) -> Result<(), EditorStateError> {
@@ -7582,6 +7736,7 @@ mod tests {
         }
 
         let camera = descriptor("acacia.test.Camera3D", "Camera3D");
+        let camera_2d = descriptor("acacia.test.Camera2D", "Camera2D");
         let filter = descriptor("acacia.test.MeshFilter3D", "MeshFilter3D");
         let mut renderer = descriptor("acacia.test.MeshRenderer3D", "MeshRenderer3D");
         let mut enabled = FieldDescriptor::new("Enabled", "Enabled", FieldType::Bool);
@@ -7590,6 +7745,7 @@ mod tests {
 
         let mut manifest = DescriptorManifest::new();
         manifest.components.push(camera);
+        manifest.components.push(camera_2d);
         manifest.components.push(filter);
         manifest.components.push(renderer);
         manifest
@@ -7602,7 +7758,11 @@ mod tests {
         state.set_component_manifest(preset_test_manifest());
 
         let node_id = state
-            .create_scene_node_with_preset("Mesh", &["MeshFilter3D", "MeshRenderer3D"])
+            .create_scene_node_with_preset(
+                "Mesh",
+                &["MeshFilter3D", "MeshRenderer3D"],
+                NodeDimension::D3,
+            )
             .unwrap();
 
         let node_file = state.to_node_file().unwrap();
@@ -7628,7 +7788,7 @@ mod tests {
         state.set_component_manifest(preset_test_manifest());
 
         state
-            .create_scene_node_with_preset("Camera", &["Camera3D"])
+            .create_scene_node_with_preset("Camera", &["Camera3D"], NodeDimension::D3)
             .unwrap();
         assert_eq!(state.snapshot().scene_nodes.len(), 1);
         assert!(state.snapshot().can_undo);
@@ -7646,13 +7806,13 @@ mod tests {
         state.set_component_manifest(preset_test_manifest());
 
         state
-            .create_scene_node_with_preset("Camera", &["Camera3D"])
+            .create_scene_node_with_preset("Camera", &["Camera3D"], NodeDimension::D3)
             .unwrap();
         // Clear the selection so the second node lands as a sibling root, not a
         // child, keeping the name comparison about uniquification only.
         state.clear_selection();
         state
-            .create_scene_node_with_preset("Camera", &["Camera3D"])
+            .create_scene_node_with_preset("Camera", &["Camera3D"], NodeDimension::D3)
             .unwrap();
 
         let names: Vec<String> = state
@@ -7671,7 +7831,11 @@ mod tests {
         attach_scene_document(&mut state);
         state.set_component_manifest(preset_test_manifest());
 
-        let result = state.create_scene_node_with_preset("Broken", &["Camera3D", "NotAComponent"]);
+        let result = state.create_scene_node_with_preset(
+            "Broken",
+            &["Camera3D", "NotAComponent"],
+            NodeDimension::D3,
+        );
         assert!(matches!(
             result,
             Err(EditorStateError::UnknownComponent(name)) if name == "NotAComponent"
@@ -7679,6 +7843,302 @@ mod tests {
         // Nothing created, nothing pushed onto the undo stack.
         assert_eq!(state.snapshot().scene_nodes.len(), 0);
         assert!(!state.snapshot().can_undo);
+    }
+
+    // -- Dimension-aware node creation and reparent ------------------------
+    //
+    // The engine (`acacia_node::load`) treats `transform_2d.is_some()` as the 2D
+    // marker and rejects any parent/child edge whose dimensions differ
+    // (`MixedDimensionHierarchy`). The viewport's in-memory reload runs that
+    // exact check, so a scene the editor produces must keep every edge
+    // dimensionally consistent. These tests use the engine loader itself as the
+    // oracle: they strip components (the bare node world has no descriptors for
+    // them) and load the produced hierarchy, asserting the dimension rule
+    // accepts the edges just as the live viewport would.
+
+    /// Prove the engine's dimensional-hierarchy rule accepts every parent/child
+    /// edge the editor produced. The loader (`load_node_file_into_world_with_sources`)
+    /// requires exactly one root, which is an orthogonal constraint to the
+    /// dimension rule under test, so each root subtree is re-parented under a
+    /// dimension-matching synthetic root and loaded on its own. Because subtrees
+    /// are dimensionally uniform, this exercises `validate_dimensional_hierarchy`
+    /// on every real edge without the single-root constraint masking the result.
+    /// Components/scripts are stripped because the bare world registers no
+    /// descriptors for them; transforms and parent edges (all the dimension
+    /// check reads) are preserved.
+    fn assert_scene_loads_into_node_world(state: &EditorState) {
+        use acacia_app::App;
+        use acacia_node::{load_node_file_into_world_with_sources, NodeData, NodePlugin};
+
+        let mut node_file = state.to_node_file().expect("scene serializes");
+        for node in &mut node_file.nodes {
+            node.components = toml::Table::new();
+            node.scripts = toml::Table::new();
+        }
+
+        let roots: Vec<Uuid> = node_file
+            .nodes
+            .iter()
+            .filter(|node| node.parent.is_none())
+            .map(|node| node.id)
+            .collect();
+
+        for root_id in roots {
+            // Collect this root's subtree (root + all transitive descendants).
+            let mut subtree_ids: HashSet<Uuid> = HashSet::new();
+            subtree_ids.insert(root_id);
+            loop {
+                let added: Vec<Uuid> = node_file
+                    .nodes
+                    .iter()
+                    .filter(|node| {
+                        node.parent.is_some_and(|p| subtree_ids.contains(&p))
+                            && !subtree_ids.contains(&node.id)
+                    })
+                    .map(|node| node.id)
+                    .collect();
+                if added.is_empty() {
+                    break;
+                }
+                subtree_ids.extend(added);
+            }
+
+            let mut subtree: Vec<NodeData> = node_file
+                .nodes
+                .iter()
+                .filter(|node| subtree_ids.contains(&node.id))
+                .cloned()
+                .collect();
+
+            // A synthetic root matching the subtree's dimension keeps the file
+            // single-rooted without introducing a mixed-dimension edge.
+            let root_node = subtree
+                .iter()
+                .find(|node| node.id == root_id)
+                .expect("subtree contains its root");
+            let synthetic_id = Uuid::new_v4();
+            let synthetic_transform_2d = if root_node.transform_2d.is_some() {
+                Some(Transform2DData::default())
+            } else {
+                None
+            };
+            for node in &mut subtree {
+                if node.id == root_id {
+                    node.parent = Some(synthetic_id);
+                }
+            }
+            subtree.insert(
+                0,
+                NodeData {
+                    id: synthetic_id,
+                    name: "SyntheticRoot".to_string(),
+                    order: 0,
+                    parent: None,
+                    transform_3d: Transform3DData::default(),
+                    transform_2d: synthetic_transform_2d,
+                    components: toml::Table::new(),
+                    scripts: toml::Table::new(),
+                    instance: None,
+                    overrides: None,
+                },
+            );
+
+            let single_root_file = NodeFile {
+                header: node_file.header.clone(),
+                nodes: subtree,
+            };
+
+            let mut app = App::new();
+            app.add_plugin(NodePlugin);
+            load_node_file_into_world_with_sources(&mut app.world, &single_root_file)
+                .unwrap_or_else(|err| {
+                    panic!("engine should accept the editor scene, but rejected it: {err}")
+                });
+        }
+    }
+
+    fn dimension_preset_state() -> EditorState {
+        let mut state = EditorState::default();
+        attach_scene_document(&mut state);
+        state.set_component_manifest(preset_test_manifest());
+        state
+    }
+
+    #[test]
+    fn create_2d_preset_under_2d_selection_parents_and_revalidates() {
+        let mut state = dimension_preset_state();
+        // Seed a 2D root and select it.
+        let parent_id = Uuid::new_v4().to_string();
+        state.set_scene_nodes(vec![SceneNode::new(parent_id.clone(), "Sprite Root")
+            .with_transform_2d(Transform2DData::default())]);
+        state.select_node(&parent_id);
+
+        let child_id = state
+            .create_scene_node_with_preset("Camera 2D", &["Camera2D"], NodeDimension::D2)
+            .expect("2D preset creates under a 2D parent");
+
+        let child = state
+            .scene_nodes
+            .iter()
+            .find(|node| node.id == child_id)
+            .expect("created child exists");
+        assert_eq!(child.parent_id.as_deref(), Some(parent_id.as_str()));
+        assert!(
+            child.transform_2d.is_some(),
+            "2D preset must carry transform_2d"
+        );
+        assert_eq!(child.dimension(), NodeDimension::D2);
+        // The engine loader accepts the resulting scene.
+        assert_scene_loads_into_node_world(&state);
+    }
+
+    #[test]
+    fn create_2d_preset_under_3d_selection_falls_back_to_top_level() {
+        let mut state = dimension_preset_state();
+        let parent_id = Uuid::new_v4().to_string();
+        state.set_scene_nodes(vec![SceneNode::new(parent_id.clone(), "Mesh Root")]);
+        state.select_node(&parent_id);
+
+        let child_id = state
+            .create_scene_node_with_preset("Camera 2D", &["Camera2D"], NodeDimension::D2)
+            .expect("2D preset under a 3D parent falls back to top level");
+
+        let child = state
+            .scene_nodes
+            .iter()
+            .find(|node| node.id == child_id)
+            .expect("created child exists");
+        assert!(
+            child.parent_id.is_none(),
+            "a 2D node must not parent under a 3D selection"
+        );
+        assert_eq!(child.dimension(), NodeDimension::D2);
+        assert_scene_loads_into_node_world(&state);
+    }
+
+    #[test]
+    fn create_3d_preset_under_2d_selection_falls_back_to_top_level() {
+        let mut state = dimension_preset_state();
+        let parent_id = Uuid::new_v4().to_string();
+        state.set_scene_nodes(vec![SceneNode::new(parent_id.clone(), "Sprite Root")
+            .with_transform_2d(Transform2DData::default())]);
+        state.select_node(&parent_id);
+
+        let child_id = state
+            .create_scene_node_with_preset("Camera", &["Camera3D"], NodeDimension::D3)
+            .expect("3D preset under a 2D parent falls back to top level");
+
+        let child = state
+            .scene_nodes
+            .iter()
+            .find(|node| node.id == child_id)
+            .expect("created child exists");
+        assert!(
+            child.parent_id.is_none(),
+            "a 3D node must not parent under a 2D selection"
+        );
+        assert_eq!(child.dimension(), NodeDimension::D3);
+        assert_scene_loads_into_node_world(&state);
+    }
+
+    #[test]
+    fn plain_create_under_2d_parent_inherits_dimension_with_mapped_transform() {
+        let mut state = dimension_preset_state();
+        let parent_id = Uuid::new_v4().to_string();
+        state.set_scene_nodes(vec![SceneNode::new(parent_id.clone(), "Sprite Root")
+            .with_transform_2d(Transform2DData::default())]);
+        // Supply an explicit 3D transform: position (3,4,9), a quarter-turn about
+        // +Z, scale (2,5,7). The 2D mapping drops z, takes x/y position and
+        // scale, and reads the Z-angle from the quaternion.
+        let angle = std::f32::consts::FRAC_PI_2;
+        let (sin_half, cos_half) = (angle / 2.0).sin_cos();
+        let child_id = state
+            .create_scene_node_with_options(
+                Some("Child"),
+                Some(&parent_id),
+                Some((
+                    [3.0, 4.0, 9.0],
+                    [0.0, 0.0, sin_half, cos_half],
+                    [2.0, 5.0, 7.0],
+                )),
+            )
+            .expect("plain create under a 2D parent succeeds");
+
+        let child = state
+            .scene_nodes
+            .iter()
+            .find(|node| node.id == child_id)
+            .expect("created child exists");
+        assert_eq!(child.parent_id.as_deref(), Some(parent_id.as_str()));
+        let t2d = child
+            .transform_2d
+            .as_ref()
+            .expect("inherited 2D node carries transform_2d");
+        assert_eq!(t2d.position, [3.0, 4.0]);
+        assert_eq!(t2d.scale, [2.0, 5.0]);
+        assert!(
+            (t2d.rotation - angle).abs() < 1.0e-4,
+            "Z-angle should map to the 2D rotation, got {}",
+            t2d.rotation
+        );
+        assert_scene_loads_into_node_world(&state);
+    }
+
+    #[test]
+    fn plain_create_at_top_level_stays_3d() {
+        let mut state = dimension_preset_state();
+        // No nodes, no selection: a top-level create keeps the historical 3D
+        // default so existing callers and tests are unaffected.
+        let node_id = state
+            .create_scene_node_with_options(Some("Solo"), None, None)
+            .expect("top-level create succeeds");
+        let node = state
+            .scene_nodes
+            .iter()
+            .find(|node| node.id == node_id)
+            .expect("created node exists");
+        assert!(node.parent_id.is_none());
+        assert_eq!(node.dimension(), NodeDimension::D3);
+        assert!(node.transform_2d.is_none());
+    }
+
+    #[test]
+    fn reparent_across_dimensions_is_rejected_without_mutation() {
+        let mut state = dimension_preset_state();
+        let parent_3d = Uuid::new_v4().to_string();
+        let child_2d = Uuid::new_v4().to_string();
+        // A 2D root and a separate 3D root (multiple roots of different
+        // dimensions are legal).
+        state.set_scene_nodes(vec![
+            SceneNode::new(parent_3d.clone(), "Mesh Root"),
+            SceneNode::new(child_2d.clone(), "Sprite Root")
+                .with_transform_2d(Transform2DData::default()),
+        ]);
+        let before = state.scene_nodes.clone();
+        let console_before = state.console_entries.len();
+
+        let result = state.reparent_node(&child_2d, Some(&parent_3d));
+
+        assert!(matches!(
+            result,
+            Err(EditorStateError::MixedDimensionReparent { ref child, .. }) if *child == child_2d
+        ));
+        // No mutation: scene is byte-identical and nothing was pushed onto undo.
+        assert_eq!(state.scene_nodes, before);
+        assert!(!state.snapshot().can_undo);
+        // A console warning was emitted.
+        assert!(
+            state.console_entries.len() > console_before,
+            "reparent rejection should log a console warning"
+        );
+        let last = state.console_entries.last().expect("console entry present");
+        assert!(
+            last.message.contains("2D")
+                && last.message.contains("3D")
+                && last.message.to_lowercase().contains("cannot reparent"),
+            "warning should explain the dimension mismatch, got: {}",
+            last.message
+        );
     }
 
     #[test]

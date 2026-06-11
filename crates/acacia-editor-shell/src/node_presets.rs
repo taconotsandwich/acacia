@@ -15,6 +15,8 @@
 //! al.), so the `Sprite` (`SpriteRenderer2D`) and `Camera 2D` (`Camera2D`)
 //! presets resolve against it like the 3D ones.
 
+use acacia_editor::state::NodeDimension;
+
 /// A typed-node creation preset.
 pub struct NodePreset {
     /// Stable identifier sent across the Slint bridge from the menu row.
@@ -24,6 +26,11 @@ pub struct NodePreset {
     pub base_name: &'static str,
     /// Manifest component names attached to the node, in order.
     pub components: &'static [&'static str],
+    /// Spatial dimension of the created node. A 2D preset makes the state layer
+    /// attach an identity `transform_2d` (the engine's 2D marker) and, when the
+    /// selected parent has a different dimension, create the node at top level
+    /// rather than producing an invalid mixed-dimension hierarchy.
+    pub dimension: NodeDimension,
 }
 
 /// All presets, in menu order. Grouped render-objects, lights, then misc; the
@@ -33,46 +40,55 @@ pub const NODE_PRESETS: &[NodePreset] = &[
         key: "camera",
         base_name: "Camera",
         components: &["Camera3D"],
+        dimension: NodeDimension::D3,
     },
     NodePreset {
         key: "camera-2d",
         base_name: "Camera 2D",
         components: &["Camera2D"],
+        dimension: NodeDimension::D2,
     },
     NodePreset {
         key: "mesh-object",
         base_name: "Mesh",
         components: &["MeshFilter3D", "MeshRenderer3D"],
+        dimension: NodeDimension::D3,
     },
     NodePreset {
         key: "sprite",
         base_name: "Sprite",
         components: &["SpriteRenderer2D"],
+        dimension: NodeDimension::D2,
     },
     NodePreset {
         key: "directional-light",
         base_name: "Directional Light",
         components: &["DirectionalLight3D"],
+        dimension: NodeDimension::D3,
     },
     NodePreset {
         key: "point-light",
         base_name: "Point Light",
         components: &["PointLight3D"],
+        dimension: NodeDimension::D3,
     },
     NodePreset {
         key: "spot-light",
         base_name: "Spot Light",
         components: &["SpotLight3D"],
+        dimension: NodeDimension::D3,
     },
     NodePreset {
         key: "particles",
         base_name: "Particles",
         components: &["ParticleEmitter"],
+        dimension: NodeDimension::D3,
     },
     NodePreset {
         key: "audio-source",
         base_name: "Audio Source",
         components: &["AudioSource3D"],
+        dimension: NodeDimension::D3,
     },
 ];
 
