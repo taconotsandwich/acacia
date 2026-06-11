@@ -162,6 +162,58 @@ impl ViewportSurfaceMetrics {
     }
 }
 
+/// Map a pointer position in panel-logical pixels to render-buffer pixel
+/// coordinates. The viewport panels draw the buffer with `image-fit: contain`,
+/// so the buffer is scaled uniformly to fill the panel (in device pixels) and
+/// centered; inverting that also undoes the HiDPI logical-to-device scale that
+/// `ViewportSurfaceMetrics::from_logical` applies to the buffer. For the world
+/// viewport the buffer tracks the panel size, so this reduces to multiplying
+/// by the window scale factor; for the play view's forced-aspect modes it also
+/// removes the letterbox offsets.
+fn panel_point_to_buffer_px(
+    panel_logical_width: f32,
+    panel_logical_height: f32,
+    scale_factor: f32,
+    buffer_width: u32,
+    buffer_height: u32,
+    x: f32,
+    y: f32,
+) -> (f32, f32) {
+    let buffer_w = buffer_width.max(1) as f32;
+    let buffer_h = buffer_height.max(1) as f32;
+    let scale = scale_factor.max(1.0e-3);
+    let panel_w = (panel_logical_width * scale).max(1.0);
+    let panel_h = (panel_logical_height * scale).max(1.0);
+    let fit = (panel_w / buffer_w).min(panel_h / buffer_h);
+    let offset_x = (panel_w - buffer_w * fit) / 2.0;
+    let offset_y = (panel_h - buffer_h * fit) / 2.0;
+    ((x * scale - offset_x) / fit, (y * scale - offset_y) / fit)
+}
+
+/// Map a pointer position on the play-view panel to the play render buffer's
+/// pixel space — the coordinate system `set_viewport_size` reports to gameplay
+/// as the screen size. Falls back to the raw position when the panel has no
+/// usable size yet.
+fn play_view_point_to_buffer_px(window: &MainWindow, x: f32, y: f32) -> (f32, f32) {
+    let bridge = window.global::<EditorBridge>();
+    let scale = window.window().scale_factor();
+    let panel_w = bridge.get_play_view_px_width();
+    let panel_h = bridge.get_play_view_px_height();
+    let surface = ViewportSurfaceMetrics::from_logical(panel_w, panel_h, scale);
+    match play_view_render_metrics_for_aspect(bridge.get_play_view_aspect(), surface) {
+        Some(buffer) => panel_point_to_buffer_px(
+            panel_w,
+            panel_h,
+            scale,
+            buffer.device_width,
+            buffer.device_height,
+            x,
+            y,
+        ),
+        None => (x, y),
+    }
+}
+
 fn play_view_render_metrics(
     window: &MainWindow,
     visible_surface: Option<ViewportSurfaceMetrics>,
@@ -4850,6 +4902,27 @@ fn wire_viewport_input(
         let viewport_frame_requests = Rc::clone(viewport_frame_requests);
         let weak = window.as_weak();
         move |button, kind, alt, shift, control, x, y| {
+            // Slint reports pointer positions in panel-logical pixels, but
+            // picking, gizmo handles, and the play backend's screen size all
+            // live in the render buffer's device-pixel space. Map once here;
+            // camera-drag deltas below keep the logical coordinates so drag
+            // sensitivity is display-independent.
+            let (bx, by) = match weak.upgrade() {
+                Some(window) => {
+                    let bridge = window.global::<EditorBridge>();
+                    let r = renderer.borrow();
+                    panel_point_to_buffer_px(
+                        bridge.get_viewport_px_width(),
+                        bridge.get_viewport_px_height(),
+                        window.window().scale_factor(),
+                        r.width(),
+                        r.height(),
+                        x,
+                        y,
+                    )
+                }
+                None => (x, y),
+            };
             // While playing, the click belongs to the running game: update the
             // held-button set and forward the pointer to the play backend instead
             // of selecting / driving the editor camera.
@@ -4873,7 +4946,7 @@ fn wire_viewport_input(
                     }
                     input.play_buttons.clone()
                 };
-                let _ = play_backend.borrow_mut().send_pointer(x, y, &buttons);
+                let _ = play_backend.borrow_mut().send_pointer(bx, by, &buttons);
                 return;
             }
             if kind.as_str() == "down" {
@@ -4886,7 +4959,7 @@ fn wire_viewport_input(
                     let grabbed = match start {
                         Some(start) => renderer
                             .borrow_mut()
-                            .try_begin_gizmo_drag(x as f64, y as f64, start),
+                            .try_begin_gizmo_drag(bx as f64, by as f64, start),
                         None => false,
                     };
                     if grabbed {
@@ -4899,7 +4972,7 @@ fn wire_viewport_input(
                         input.last = Some((x, y));
                         return;
                     }
-                    let picked = renderer.borrow().pick_node_at(x, y);
+                    let picked = renderer.borrow().pick_node_at(bx, by);
                     if let Some(window) = weak.upgrade() {
                         // Cmd maps to `control` on macOS; either modifier means
                         // "add to / remove from the existing multi-selection"
@@ -4966,11 +5039,30 @@ fn wire_viewport_input(
         let viewport_frame_requests = Rc::clone(viewport_frame_requests);
         let weak = window.as_weak();
         move |x, y| {
+            // Same logical-to-buffer mapping as the pointer handler: absolute
+            // positions (gizmo drags, play forwarding) need buffer pixels,
+            // while the camera-drag deltas below stay in logical pixels.
+            let (bx, by) = match weak.upgrade() {
+                Some(window) => {
+                    let bridge = window.global::<EditorBridge>();
+                    let r = renderer.borrow();
+                    panel_point_to_buffer_px(
+                        bridge.get_viewport_px_width(),
+                        bridge.get_viewport_px_height(),
+                        window.window().scale_factor(),
+                        r.width(),
+                        r.height(),
+                        x,
+                        y,
+                    )
+                }
+                None => (x, y),
+            };
             // While playing, forward cursor motion (with any held buttons) to the
             // running game rather than the editor camera.
             if *playing.borrow() {
                 let buttons = input.borrow().play_buttons.clone();
-                let _ = play_backend.borrow_mut().send_pointer(x, y, &buttons);
+                let _ = play_backend.borrow_mut().send_pointer(bx, by, &buttons);
                 return;
             }
             // A gizmo drag uses the absolute cursor position (not a delta) and
@@ -4979,7 +5071,7 @@ fn wire_viewport_input(
                 let (transform, id) = {
                     let renderer = renderer.borrow();
                     (
-                        renderer.gizmo_drag_to(x as f64, y as f64),
+                        renderer.gizmo_drag_to(bx as f64, by as f64),
                         renderer.selected_node_id().map(str::to_string),
                     )
                 };
@@ -5084,15 +5176,20 @@ fn wire_viewport_input(
         let input = Rc::clone(input);
         let playing = Rc::clone(playing);
         let play_backend = Rc::clone(play_backend);
+        let weak = window.as_weak();
         move |button, kind, x, y| {
             if !*playing.borrow() {
                 return;
             }
+            let (bx, by) = match weak.upgrade() {
+                Some(window) => play_view_point_to_buffer_px(&window, x, y),
+                None => (x, y),
+            };
             let buttons = {
                 let mut input = input.borrow_mut();
                 update_play_buttons(&mut input, button.as_str(), kind.as_str())
             };
-            let _ = play_backend.borrow_mut().send_pointer(x, y, &buttons);
+            let _ = play_backend.borrow_mut().send_pointer(bx, by, &buttons);
         }
     });
 
@@ -5100,12 +5197,17 @@ fn wire_viewport_input(
         let input = Rc::clone(input);
         let playing = Rc::clone(playing);
         let play_backend = Rc::clone(play_backend);
+        let weak = window.as_weak();
         move |x, y| {
             if !*playing.borrow() {
                 return;
             }
+            let (bx, by) = match weak.upgrade() {
+                Some(window) => play_view_point_to_buffer_px(&window, x, y),
+                None => (x, y),
+            };
             let buttons = input.borrow().play_buttons.clone();
-            let _ = play_backend.borrow_mut().send_pointer(x, y, &buttons);
+            let _ = play_backend.borrow_mut().send_pointer(bx, by, &buttons);
         }
     });
 
@@ -5636,8 +5738,8 @@ fn center_pixel(bytes: &[u8], width: u32, height: u32) -> [u8; 4] {
 mod tests {
     use super::{
         active_after_selection, array_path_from_field_key, component_array_op_from,
-        compute_selection, encode_png, node_asset_stem, parse_labels, parse_live_route,
-        play_can_step_one, play_should_step, play_view_render_metrics_for_aspect,
+        compute_selection, encode_png, node_asset_stem, panel_point_to_buffer_px, parse_labels,
+        parse_live_route, play_can_step_one, play_should_step, play_view_render_metrics_for_aspect,
         project_path_matches_current, project_relative_path, project_settings_categories,
         reparent_mark_status, save_world_as_filename_seed, unique_asset_stem, unique_folder_name,
         viewport_selection_toggle, world_open_argument, AssetEntry, ComponentArrayOp,
@@ -5786,6 +5888,31 @@ mod tests {
             ViewportSurfaceMetrics::from_logical(5000.0, 5000.0, 2.0).map(|metrics| metrics.size()),
             Some((4096, 4096))
         );
+    }
+
+    #[test]
+    fn panel_point_maps_to_buffer_pixels_on_hidpi() {
+        // World viewport on a 2x display: the buffer tracks the panel size
+        // (735x438 logical -> 1470x876 device), so the mapping is a pure
+        // logical-to-device scale and the panel center hits the buffer center.
+        let (x, y) = panel_point_to_buffer_px(735.0, 438.0, 2.0, 1470, 876, 367.5, 219.0);
+        assert!((x - 735.0).abs() < 1.0e-3, "x was {x}");
+        assert!((y - 438.0).abs() < 1.0e-3, "y was {y}");
+    }
+
+    #[test]
+    fn panel_point_maps_through_contain_letterboxing() {
+        // Play view forced to a 1920x1080 buffer inside an 800x600-logical
+        // panel on a 2x display (1600x1200 device): contain-fit scales the
+        // buffer by 1600/1920 and centers it, leaving 150-device-pixel bars
+        // above and below. The panel center must map to the buffer center and
+        // the top edge of the image to buffer y = 0.
+        let (cx, cy) = panel_point_to_buffer_px(800.0, 600.0, 2.0, 1920, 1080, 400.0, 300.0);
+        assert!((cx - 960.0).abs() < 1.0e-3, "cx was {cx}");
+        assert!((cy - 540.0).abs() < 1.0e-3, "cy was {cy}");
+        let (ex, ey) = panel_point_to_buffer_px(800.0, 600.0, 2.0, 1920, 1080, 0.0, 75.0);
+        assert!(ex.abs() < 1.0e-3, "ex was {ex}");
+        assert!(ey.abs() < 1.0e-3, "ey was {ey}");
     }
 
     #[test]
