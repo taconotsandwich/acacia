@@ -15,7 +15,7 @@ use std::rc::Rc;
 
 use acacia_api_desc::{ComponentCategory, ComponentDescriptor};
 use acacia_editor::asset_tree::{self, FolderNode};
-use acacia_editor::service::EditorRefreshHint;
+use acacia_editor::service::{EditorJobSnapshot, EditorJobStatus, EditorRefreshHint};
 use acacia_editor::state::{
     AssetEntry, AssetLifecycleState, ConsoleEntry, ConsoleLevel, EditorPanelSnapshot,
     InspectorField, InspectorSection, SceneNode, ScriptBehaviorEntry, SectionKind,
@@ -28,7 +28,7 @@ use crate::thumbnails::ThumbnailCache;
 use crate::{
     AssetRow, ComponentOptionRow, ConsoleRow, EditorBridge, FloatingPanelWindow, FolderRow,
     FrameSummaryRow, GpuPassRow, HierarchyRow, InspectorRow, MainWindow, PhaseRow,
-    ReferenceOptionRow, SpanRow, SystemRow,
+    ReferenceOptionRow, SpanRow, SystemRow, TaskRow,
 };
 
 const EDITOR_METADATA_COMPONENT: &str = "__editor";
@@ -66,6 +66,7 @@ pub fn sync_all(
     set_assets(&bridge, snapshot, thumbs);
     set_asset_browser_folder(&bridge, snapshot);
     set_console(&bridge, snapshot);
+    set_tasks(&bridge, snapshot);
     set_project(&bridge, snapshot);
     set_history(&bridge, snapshot);
     set_viewport_status(&bridge, snapshot);
@@ -115,8 +116,9 @@ pub fn sync_hints(
                 set_project(&bridge, snapshot);
                 set_history(&bridge, snapshot);
             }
-            // Jobs has no panel in this layout; nothing to refresh.
-            EditorRefreshHint::Jobs => {}
+            EditorRefreshHint::Jobs => {
+                set_tasks(&bridge, snapshot);
+            }
         }
     }
 }
@@ -745,6 +747,29 @@ fn set_console(bridge: &EditorBridge, snapshot: &EditorPanelSnapshot) {
     bridge.set_console_rows(vec_model(rows));
 }
 
+fn set_tasks(bridge: &EditorBridge, snapshot: &EditorPanelSnapshot) {
+    bridge.set_task_rows(vec_model(task_rows(snapshot)));
+}
+
+/// Map the snapshot's job queue into the Tasks panel rows. Pure so it can be unit
+/// tested without a window; [`set_tasks`] just pushes the result onto the bridge.
+fn task_rows(snapshot: &EditorPanelSnapshot) -> Vec<TaskRow> {
+    snapshot.jobs.iter().map(task_row).collect()
+}
+
+fn task_row(job: &EditorJobSnapshot) -> TaskRow {
+    let status = task_status_label(&job.status);
+    TaskRow {
+        id: job.id.as_u64() as i32,
+        label: SharedString::from(job.label.as_str()),
+        status: SharedString::from(status),
+        progress: i32::from(job.progress_percent),
+        message: SharedString::from(job.message.as_str()),
+        is_running: job.status == EditorJobStatus::Running,
+        is_failed: job.status == EditorJobStatus::Failed,
+    }
+}
+
 fn set_project(bridge: &EditorBridge, snapshot: &EditorPanelSnapshot) {
     bridge.set_project_name(project_label(snapshot));
 }
@@ -1053,6 +1078,19 @@ fn console_level_label(level: &ConsoleLevel) -> &'static str {
         ConsoleLevel::Info => "Info",
         ConsoleLevel::Warn => "Warn",
         ConsoleLevel::Error => "Error",
+    }
+}
+
+/// Lowercase status words for Tasks-panel rows. The Slint side compares against
+/// these exact strings ("running"/"failed"/...) to pick the row's status-dot
+/// color; `TaskRow` also carries precomputed `is-running`/`is-failed` booleans.
+fn task_status_label(status: &EditorJobStatus) -> &'static str {
+    match status {
+        EditorJobStatus::Queued => "queued",
+        EditorJobStatus::Running => "running",
+        EditorJobStatus::Succeeded => "done",
+        EditorJobStatus::Failed => "failed",
+        EditorJobStatus::Cancelled => "cancelled",
     }
 }
 
@@ -2572,5 +2610,57 @@ mod tests {
         assert_eq!(model.row_count(), 3);
         assert_eq!(model.row_data(0).unwrap().name.as_str(), "first");
         assert_eq!(model.row_data(2).unwrap().name.as_str(), "third");
+    }
+
+    #[test]
+    fn task_status_label_maps_every_job_status() {
+        assert_eq!(task_status_label(&EditorJobStatus::Queued), "queued");
+        assert_eq!(task_status_label(&EditorJobStatus::Running), "running");
+        assert_eq!(task_status_label(&EditorJobStatus::Succeeded), "done");
+        assert_eq!(task_status_label(&EditorJobStatus::Failed), "failed");
+        assert_eq!(task_status_label(&EditorJobStatus::Cancelled), "cancelled");
+    }
+
+    #[test]
+    fn task_rows_map_snapshot_jobs_with_status_and_progress() {
+        use acacia_editor::service::{EditorCommandErrorKind, EditorJobKind, EditorService};
+
+        let mut service = EditorService::new();
+        let running = service.enqueue_job(EditorJobKind::BuildScripts, "Build Scripts");
+        service.start_job(running);
+        service.update_job_progress(running, 40, "Compiling.");
+        let failed = service.enqueue_job(EditorJobKind::ImportAssets, "Import");
+        service.start_job(failed);
+        service.fail_job(
+            failed,
+            EditorCommandErrorKind::ExternalTool,
+            "Import failed.",
+        );
+
+        let snapshot = service.snapshot();
+        let rows = task_rows(&snapshot);
+        assert_eq!(rows.len(), 2);
+
+        let build = &rows[0];
+        assert_eq!(build.id, running.as_u64() as i32);
+        assert_eq!(build.label.as_str(), "Build Scripts");
+        assert_eq!(build.status.as_str(), "running");
+        assert_eq!(build.progress, 40);
+        assert_eq!(build.message.as_str(), "Compiling.");
+        assert!(build.is_running);
+        assert!(!build.is_failed);
+
+        let import = &rows[1];
+        assert_eq!(import.status.as_str(), "failed");
+        assert!(!import.is_running);
+        assert!(import.is_failed);
+        assert_eq!(import.message.as_str(), "Import failed.");
+    }
+
+    #[test]
+    fn task_rows_empty_for_snapshot_without_jobs() {
+        let state = acacia_editor::state::EditorState::default();
+        let snapshot = state.snapshot();
+        assert!(task_rows(&snapshot).is_empty());
     }
 }

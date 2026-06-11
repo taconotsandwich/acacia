@@ -1706,11 +1706,60 @@ pub fn build_project_player(
     }
 }
 
-pub fn build_project_scripts(state: &mut EditorState) -> Result<(), EditorProjectError> {
-    let project_dir = open_project_dir_from_state(state)?;
-    let manifest = ProjectManifest::load(&project_dir)?;
-    refresh_directory_build_props(&project_dir)?;
-    let csproj = scaffold::ensure_csproj(&project_dir, &manifest.project.name)?;
+/// Everything the blocking script build needs, gathered on the UI thread so the
+/// off-thread [`run_build_scripts_blocking`] never touches `EditorState`. The only
+/// state input to a script build is the open project's directory, so this is just
+/// that path — but keeping it in a struct lets the worker carry it across the
+/// thread boundary by value and leaves room to grow without re-threading callers.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct BuildScriptsParams {
+    /// Absolute path to the open project's root directory.
+    pub project_dir: PathBuf,
+}
+
+/// What a successful blocking build produced, to be applied back into
+/// [`EditorState`] on the UI thread by [`EditorService::apply_script_build_result`].
+/// Carries the data the old in-line body wrote to state — the console message,
+/// the discovered script behaviors, and the output directory (for callers that
+/// want it as a value) — so applying it is pure state mutation with no I/O.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct BuildOutcome {
+    /// Directory the compiled scripts and behavior manifest were written to.
+    pub output_dir: PathBuf,
+    /// The compiled script behaviors discovered from the freshly built manifest.
+    pub behaviors: Vec<ScriptBehaviorEntry>,
+    /// The informational console line the build reports on success.
+    pub info_message: String,
+}
+
+/// Gather the [`BuildScriptsParams`] for the open project. Pure with respect to
+/// the project path: it only validates that a project is open (a non-empty path),
+/// so it can run on the UI thread before handing the params to a build thread.
+/// Anything the blocking run derives from the project dir (manifest, csproj,
+/// output dir) is resolved inside [`run_build_scripts_blocking`], off-thread.
+pub fn prepare_build_scripts_params(
+    project_path: &str,
+) -> Result<BuildScriptsParams, EditorProjectError> {
+    if project_path.is_empty() {
+        return Err(EditorProjectError::NoOpenProject);
+    }
+    Ok(BuildScriptsParams {
+        project_dir: PathBuf::from(project_path),
+    })
+}
+
+/// Run the blocking C# script build: scaffold/refresh build inputs, shell out to
+/// `dotnet build`, run the field scanner, and load the resulting behavior
+/// manifest. Takes no `EditorState`, so it is safe to call on a background
+/// thread; the success data is returned as a [`BuildOutcome`] for the UI thread
+/// to apply via [`EditorService::apply_script_build_result`].
+pub fn run_build_scripts_blocking(
+    params: &BuildScriptsParams,
+) -> Result<BuildOutcome, EditorProjectError> {
+    let project_dir = &params.project_dir;
+    let manifest = ProjectManifest::load(project_dir)?;
+    refresh_directory_build_props(project_dir)?;
+    let csproj = scaffold::ensure_csproj(project_dir, &manifest.project.name)?;
     let output_dir = project_dir.join(EDITOR_SCRIPT_OUTPUT_DIR);
     std::fs::create_dir_all(&output_dir)?;
     let output = Command::new("dotnet")
@@ -1721,7 +1770,7 @@ pub fn build_project_scripts(state: &mut EditorState) -> Result<(), EditorProjec
         .arg("-o")
         .arg(&output_dir)
         .arg("-p:GenerateRuntimeConfigurationFiles=true")
-        .current_dir(&project_dir)
+        .current_dir(project_dir)
         .output()
         .map_err(|err| EditorProjectError::DotnetUnavailable(err.to_string()))?;
 
@@ -1741,12 +1790,24 @@ pub fn build_project_scripts(state: &mut EditorState) -> Result<(), EditorProjec
         &project_dir.join(".acacia-cache/field-scanner/editor"),
     )?;
 
-    state.report_info(
-        format!("C# scripts built to {}.", output_dir.display()),
-        "scripting",
-    );
-    let behaviors = load_script_behavior_manifest(&project_dir)?;
-    state.set_script_behavior_manifest(behaviors, None);
+    let behaviors = load_script_behavior_manifest(project_dir)?;
+    Ok(BuildOutcome {
+        info_message: format!("C# scripts built to {}.", output_dir.display()),
+        output_dir,
+        behaviors,
+    })
+}
+
+/// Synchronous script build: prepare params from `state`, run the blocking build,
+/// and apply the result back into `state`. Reimplemented on top of the split
+/// prepare/run/apply trio so the synchronous host route and the background job
+/// share one code path with identical behavior. The state writes here mirror
+/// [`EditorService::apply_script_build_result`].
+pub fn build_project_scripts(state: &mut EditorState) -> Result<(), EditorProjectError> {
+    let params = prepare_build_scripts_params(state.project_path())?;
+    let outcome = run_build_scripts_blocking(&params)?;
+    state.report_info(outcome.info_message, "scripting");
+    state.set_script_behavior_manifest(outcome.behaviors, None);
     state.mark_scripts_saved();
     Ok(())
 }

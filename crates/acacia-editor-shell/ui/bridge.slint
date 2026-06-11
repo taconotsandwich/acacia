@@ -1,4 +1,4 @@
-import { HierarchyRow, AssetRow, FolderRow, ConsoleRow, InspectorRow, ComponentOptionRow, ReferenceOptionRow, FrameSummaryRow, PhaseRow, SystemRow, SpanRow, GpuPassRow } from "theme.slint";
+import { HierarchyRow, AssetRow, FolderRow, ConsoleRow, TaskRow, InspectorRow, ComponentOptionRow, ReferenceOptionRow, FrameSummaryRow, PhaseRow, SystemRow, SpanRow, GpuPassRow } from "theme.slint";
 
 // One tab within a dock leaf's header strip.
 export struct TabSlot {
@@ -65,6 +65,9 @@ export global EditorBridge {
     // The folder the browser is scoped to ("" = root); drives the breadcrumb.
     in property <string> asset-browser-folder;
     in property <[ConsoleRow]> console-rows;
+    // Background editor jobs (imports / builds / saves) shown in the Tasks panel,
+    // fed from the snapshot's job queue by the sink layer's Jobs hint arm.
+    in property <[TaskRow]> task-rows;
     in property <[InspectorRow]> inspector-rows;
     in property <[ComponentOptionRow]> component-options;
     in property <string> component-picker-message;
@@ -201,6 +204,10 @@ export global EditorBridge {
     // True while play mode owns the viewport; toggles the Play/Stop button and
     // gates editing affordances.
     in property <bool> is-playing;
+    // True while a background Build Scripts job is queued or running; gates the
+    // Build Scripts entry points and the Play button so a second build can't start
+    // and play mode can't begin mid-build.
+    in property <bool> is-building: false;
     in property <string> undo-label;
     in property <string> redo-label;
     // Active viewport transform tool, driving the toolbar segmented group and the
@@ -320,6 +327,11 @@ export global EditorBridge {
     callback file-clear-recent-projects();
     callback enter-play();
     callback exit-play();
+    // Build the project's C# scripts on a background thread, surfacing progress in
+    // the Tasks panel. The handler guards against a second concurrent build.
+    callback build-scripts();
+    // Drop every terminal (done/failed/cancelled) row from the Tasks panel.
+    callback clear-finished-jobs();
     // Select the active viewport transform tool (0=Select,1=Move,2=Rotate,3=Scale).
     // Mirrors the W/E/R/Q hotkeys; the Rust handler maps it onto the renderer's
     // gizmo tool + visibility.

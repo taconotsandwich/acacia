@@ -364,7 +364,12 @@ impl EditorService {
     }
 
     pub fn snapshot(&self) -> EditorPanelSnapshot {
-        self.state.snapshot()
+        let mut snapshot = self.state.snapshot();
+        // The state snapshot defaults `jobs` empty; the service owns the queue, so
+        // override it here. The shell's Jobs refresh hint reads this to feed the
+        // Tasks panel without poking the private job list directly.
+        snapshot.jobs = self.jobs.clone();
+        snapshot
     }
 
     pub fn component_manifest(&self) -> Option<&DescriptorManifest> {
@@ -1153,14 +1158,74 @@ impl EditorService {
     }
 
     pub fn build_scripts(&mut self) -> EditorCommandResult {
-        match project::build_project_scripts(&mut self.state) {
-            Ok(()) => EditorCommandResult::succeeded(
-                "C# scripts built.",
-                "scripting",
-                vec![EditorRefreshHint::Console],
-            ),
+        let result = project::prepare_build_scripts_params(self.state.project_path())
+            .and_then(|params| project::run_build_scripts_blocking(&params));
+        self.apply_script_build_result(result)
+    }
+
+    /// Apply a (possibly off-thread) script-build result back into editor state,
+    /// returning the same command result the synchronous [`Self::build_scripts`]
+    /// always produced. On success this mirrors the old in-line build body:
+    /// reports the info line, installs the discovered behavior manifest, and marks
+    /// scripts saved; on failure it reports the error to the console. Lives on the
+    /// service (not a free function) so `state` stays private while the background
+    /// job thread hands its [`project::BuildOutcome`] here for application.
+    pub fn apply_script_build_result(
+        &mut self,
+        result: Result<project::BuildOutcome, EditorProjectError>,
+    ) -> EditorCommandResult {
+        match result {
+            Ok(outcome) => {
+                self.state.report_info(outcome.info_message, "scripting");
+                self.state
+                    .set_script_behavior_manifest(outcome.behaviors, None);
+                self.state.mark_scripts_saved();
+                EditorCommandResult::succeeded(
+                    "C# scripts built.",
+                    "scripting",
+                    vec![EditorRefreshHint::Console],
+                )
+            }
             Err(err) => self.report_project_error("Script build failed", "scripting", err),
         }
+    }
+
+    /// Whether a Build Scripts job is currently queued or running. The shell guards
+    /// the Build Scripts action on this so a second request cannot launch a second
+    /// concurrent `dotnet build` over the same project.
+    pub fn has_active_build_scripts_job(&self) -> bool {
+        self.jobs.iter().any(|job| {
+            job.kind == EditorJobKind::BuildScripts
+                && matches!(
+                    job.status,
+                    EditorJobStatus::Queued | EditorJobStatus::Running
+                )
+        })
+    }
+
+    /// Drop every terminal job (Succeeded / Failed / Cancelled) from the queue,
+    /// keeping only the still-active (Queued / Running) ones. Emits a `Jobs`
+    /// refresh hint so the Tasks panel re-syncs from the trimmed snapshot, matching
+    /// how the other job methods (`start_job`/`complete_job`/...) signal the shell.
+    pub fn clear_finished_jobs(&mut self) -> EditorCommandResult {
+        let active: std::collections::HashSet<EditorJobId> = self
+            .jobs
+            .iter()
+            .filter(|job| {
+                matches!(
+                    job.status,
+                    EditorJobStatus::Queued | EditorJobStatus::Running
+                )
+            })
+            .map(|job| job.id)
+            .collect();
+        self.jobs.retain(|job| active.contains(&job.id));
+        self.job_operations.retain(|(id, _)| active.contains(id));
+        EditorCommandResult::succeeded(
+            "Cleared finished jobs.",
+            "jobs",
+            vec![EditorRefreshHint::Jobs],
+        )
     }
 
     /// Build a runnable player (game) for the open project via the `acacia build`
@@ -3101,6 +3166,132 @@ mod tests {
             Some(EditorCommandErrorKind::ExternalTool)
         );
         assert_eq!(service.jobs()[0].message, "Scanner failed.");
+    }
+
+    #[test]
+    fn prepare_build_scripts_params_uses_open_project_dir() {
+        let params = project::prepare_build_scripts_params("/tmp/example-project")
+            .expect("a non-empty path should prepare params");
+        assert_eq!(
+            params.project_dir,
+            std::path::PathBuf::from("/tmp/example-project")
+        );
+    }
+
+    #[test]
+    fn prepare_build_scripts_params_rejects_no_open_project() {
+        let err = project::prepare_build_scripts_params("")
+            .expect_err("an empty path means no open project");
+        assert!(matches!(err, EditorProjectError::NoOpenProject));
+    }
+
+    #[test]
+    fn apply_script_build_result_success_marks_scripts_saved_and_reports_info() {
+        let mut state = EditorState::default();
+        state.mark_scripts_dirty();
+        assert!(state.snapshot().are_scripts_dirty);
+        let mut service = EditorService::from_state(state);
+
+        let outcome = project::BuildOutcome {
+            output_dir: std::path::PathBuf::from("/tmp/out"),
+            behaviors: vec![crate::state::ScriptBehaviorEntry {
+                full_name: "Game.Player".to_string(),
+                simple_name: "Player".to_string(),
+                type_id: 7,
+                callback_mask: 0,
+            }],
+            info_message: "C# scripts built to /tmp/out.".to_string(),
+        };
+        let result = service.apply_script_build_result(Ok(outcome));
+
+        assert_eq!(result.status, EditorCommandStatus::Succeeded);
+        assert!(result.refresh_hints.contains(&EditorRefreshHint::Console));
+        let snapshot = service.snapshot();
+        assert!(!snapshot.are_scripts_dirty);
+        assert!(snapshot
+            .console_entries
+            .iter()
+            .any(|entry| entry.source == "scripting"
+                && entry.message == "C# scripts built to /tmp/out."));
+        assert_eq!(snapshot.script_behaviors.len(), 1);
+        assert_eq!(snapshot.script_behaviors[0].simple_name, "Player");
+    }
+
+    #[test]
+    fn apply_script_build_result_failure_reports_error() {
+        let mut service = EditorService::new();
+        let result = service.apply_script_build_result(Err(EditorProjectError::DotnetBuildFailed(
+            "boom".to_string(),
+        )));
+
+        assert_eq!(result.status, EditorCommandStatus::Failed);
+        assert_eq!(
+            result.error_kind,
+            Some(EditorCommandErrorKind::ExternalTool)
+        );
+        assert!(result.refresh_hints.contains(&EditorRefreshHint::Console));
+        assert!(service.snapshot().console_entries.iter().any(|entry| {
+            entry.source == "scripting" && entry.message.starts_with("Script build failed:")
+        }));
+    }
+
+    #[test]
+    fn has_active_build_scripts_job_tracks_queued_and_running_only() {
+        let mut service = EditorService::new();
+        assert!(!service.has_active_build_scripts_job());
+
+        let job_id = service.enqueue_job(EditorJobKind::BuildScripts, "Build scripts");
+        assert!(service.has_active_build_scripts_job());
+
+        service.start_job(job_id);
+        assert!(service.has_active_build_scripts_job());
+
+        service.complete_job(job_id, "Built.");
+        assert!(!service.has_active_build_scripts_job());
+    }
+
+    #[test]
+    fn has_active_build_scripts_job_ignores_other_kinds() {
+        let mut service = EditorService::new();
+        service.enqueue_job(EditorJobKind::ImportAssets, "Import");
+        assert!(!service.has_active_build_scripts_job());
+    }
+
+    #[test]
+    fn clear_finished_jobs_retains_active_and_drops_terminal() {
+        let mut service = EditorService::new();
+        let queued = service.enqueue_job(EditorJobKind::BuildScripts, "Queued build");
+        let running = service.enqueue_job(EditorJobKind::SaveWorld, "Running save");
+        service.start_job(running);
+        let done = service.enqueue_job(EditorJobKind::ImportAssets, "Done import");
+        service.start_job(done);
+        service.complete_job(done, "Imported.");
+        let failed = service.enqueue_job(EditorJobKind::Custom("scan".to_string()), "Failed scan");
+        service.start_job(failed);
+        service.fail_job(failed, EditorCommandErrorKind::ExternalTool, "Boom.");
+
+        assert_eq!(service.jobs().len(), 4);
+        let result = service.clear_finished_jobs();
+        assert_eq!(result.status, EditorCommandStatus::Succeeded);
+        assert!(result.refresh_hints.contains(&EditorRefreshHint::Jobs));
+
+        let remaining: Vec<EditorJobId> = service.jobs().iter().map(|job| job.id).collect();
+        assert_eq!(remaining, vec![queued, running]);
+        // The parallel job-operation list is trimmed in lockstep with the queue.
+        let snapshot = service.snapshot();
+        assert_eq!(snapshot.jobs.len(), 2);
+    }
+
+    #[test]
+    fn snapshot_includes_live_jobs() {
+        let mut service = EditorService::new();
+        assert!(service.snapshot().jobs.is_empty());
+        let job_id = service.enqueue_job(EditorJobKind::BuildScripts, "Build scripts");
+        let snapshot = service.snapshot();
+        assert_eq!(snapshot.jobs.len(), 1);
+        assert_eq!(snapshot.jobs[0].id, job_id);
+        assert_eq!(snapshot.jobs[0].kind, EditorJobKind::BuildScripts);
+        assert_eq!(snapshot.jobs[0].status, EditorJobStatus::Queued);
     }
 
     #[test]

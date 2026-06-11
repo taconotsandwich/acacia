@@ -629,6 +629,11 @@ pub struct EditorPanelSnapshot {
     pub selected_is_prefab_instance: bool,
     /// The prefab source path when the selected node is a prefab-instance member.
     pub selected_prefab_path: Option<String>,
+    /// Background editor jobs (imports, builds, saves) for the Tasks panel. Empty
+    /// in [`EditorState::snapshot`] (the state owns no job queue);
+    /// [`crate::service::EditorService::snapshot`] overrides it with the live
+    /// queue so the Jobs refresh hint can feed the panel from the snapshot.
+    pub jobs: Vec<crate::service::EditorJobSnapshot>,
 }
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
@@ -3017,6 +3022,9 @@ impl EditorState {
                 .expansion
                 .get(&inspector_target.node_id)
                 .map(|meta| meta.prefab_path.clone()),
+            // The state owns no job queue; the service overrides this with the
+            // live jobs in `EditorService::snapshot`.
+            jobs: Vec::new(),
             can_redo: self.history.can_redo(),
             undo_label: self.history.undo_label().unwrap_or_default().to_string(),
             redo_label: self.history.redo_label().unwrap_or_default().to_string(),

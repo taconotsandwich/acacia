@@ -58,6 +58,10 @@ export component PanelBody inherits Rectangle {
         y: 0;
         width: root.width;
         height: root.height;
+        rows: EditorBridge.task-rows;
+        clear-finished-jobs() => {
+            EditorBridge.clear-finished-jobs();
+        }
     }
     if panel-id == "profiler": ProfilerPanel {
         x: 0;

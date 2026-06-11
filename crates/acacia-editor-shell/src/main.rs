@@ -10,10 +10,12 @@ use acacia_console::{CommandResult, ConsoleTracingLayer, LogCollector, LogEntry,
 use acacia_editor::asset_tree::{asset_parent_folder, immediate_child_folder, join_asset_folder};
 use acacia_editor::host::{overlay_live_transforms, EditorHost};
 use acacia_editor::play::PlayModeBackend;
+use acacia_editor::project::{self, BuildOutcome, BuildScriptsParams, EditorProjectError};
 use acacia_editor::protocol;
 use acacia_editor::recent::LauncherService;
 use acacia_editor::service::{
-    EditorCommandResult, EditorCommandStatus, EditorRefreshHint, EditorService,
+    EditorCommandErrorKind, EditorCommandResult, EditorCommandStatus, EditorJobId, EditorJobKind,
+    EditorRefreshHint, EditorService,
 };
 use acacia_editor::settings_fields::SettingsCategory;
 use acacia_editor::state::{
@@ -117,6 +119,22 @@ const MAX_VIEWPORT_DEVICE_SIZE: u32 = 4096;
 const EDITOR_VIEWPORT_FRAME_INTERVAL_MS: u64 = 33;
 const VIEWPORT_SINGLE_FRAME_REQUEST: u8 = 1;
 const VIEWPORT_SETTLE_FRAME_REQUESTS: u8 = 8;
+
+/// Outcome of a background Build Scripts job, sent from the build thread back to
+/// the UI thread over an `mpsc` channel and drained by the viewport timer. All
+/// fields are `Send` (the editor types involved carry no `Rc`/raw pointers), so
+/// the closure that produces this can run off-thread; the timer applies it via
+/// `EditorService::apply_script_build_result` and resolves the job.
+enum BuildScriptsCompletion {
+    Success {
+        job_id: EditorJobId,
+        outcome: BuildOutcome,
+    },
+    Failure {
+        job_id: EditorJobId,
+        error: EditorProjectError,
+    },
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct ViewportSurfaceMetrics {
@@ -862,6 +880,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         });
     });
 
+    // Build-scripts completion channel: the on_build_scripts handler spawns a
+    // thread that sends its result here; the viewport timer drains the receiver
+    // each tick and applies the outcome on the UI thread (see the timer closure).
+    let (build_tx, build_rx) = std::sync::mpsc::channel::<BuildScriptsCompletion>();
+
     wire_actions(
         &window,
         &host,
@@ -873,6 +896,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         &play_backend,
         &playing,
         &play_view_frame_requests,
+        build_tx,
     );
 
     // Seed the File menu's Recent Projects rows from the persisted list (the
@@ -929,6 +953,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let host = Rc::clone(&host);
             let viewport_frame_requests = Rc::clone(&viewport_frame_requests);
             let play_view_frame_requests = Rc::clone(&play_view_frame_requests);
+            // Moved (not cloned): this timer is the sole drain of the build channel.
+            let build_rx = build_rx;
             move || {
                 let Some(window) = weak.upgrade() else {
                     return;
@@ -1187,6 +1213,39 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     }
                     sync_console(&window, &host);
                 }
+
+                // Drain finished background Build Scripts jobs. Each completion
+                // applies its outcome into editor state and resolves the job on the
+                // UI thread, then re-syncs the Tasks + Console surfaces and clears
+                // the building flag.
+                let mut drained_build = false;
+                while let Ok(completion) = build_rx.try_recv() {
+                    drained_build = true;
+                    let mut host = host.borrow_mut();
+                    let service = host.service_mut();
+                    match completion {
+                        BuildScriptsCompletion::Success { job_id, outcome } => {
+                            service.apply_script_build_result(Ok(outcome));
+                            service.complete_job(job_id, "C# scripts built.");
+                        }
+                        BuildScriptsCompletion::Failure { job_id, error } => {
+                            let kind = service
+                                .apply_script_build_result(Err(error))
+                                .error_kind
+                                .unwrap_or(EditorCommandErrorKind::ExternalTool);
+                            service.fail_job(job_id, kind, "Script build failed.");
+                        }
+                    }
+                }
+                if drained_build {
+                    set_is_building_surfaces(&window, false);
+                    let snapshot = host.borrow().service().snapshot();
+                    sync_hints_surfaces(
+                        &window,
+                        &snapshot,
+                        &[EditorRefreshHint::Jobs, EditorRefreshHint::Console],
+                    );
+                }
             }
         },
     );
@@ -1398,6 +1457,7 @@ fn copy_bridge_view_state(source: &EditorBridge<'_>, target: &EditorBridge<'_>) 
     target.set_active_tool(source.get_active_tool());
     target.set_reparent_mark_status(source.get_reparent_mark_status());
     target.set_is_playing(source.get_is_playing());
+    target.set_is_building(source.get_is_building());
     target.set_text_input_focused(source.get_text_input_focused());
     target.set_play_view_aspect(source.get_play_view_aspect());
     target.set_play_view_stats(source.get_play_view_stats());
@@ -1436,6 +1496,18 @@ fn sync_play_state_surfaces(window: &MainWindow, playing: bool) {
     FLOATING_WINDOWS.with(|cell| {
         for floating in cell.borrow().iter() {
             floating.global::<EditorBridge>().set_is_playing(playing);
+        }
+    });
+}
+
+/// Mirror the background-build flag onto the main window and every floating panel
+/// so the Build Scripts entry points and the Play button gate consistently
+/// wherever the File menu / toolbar is shown.
+fn set_is_building_surfaces(window: &MainWindow, building: bool) {
+    window.global::<EditorBridge>().set_is_building(building);
+    FLOATING_WINDOWS.with(|cell| {
+        for floating in cell.borrow().iter() {
+            floating.global::<EditorBridge>().set_is_building(building);
         }
     });
 }
@@ -2149,6 +2221,8 @@ fn wire_floating_action_forwarders(floating: &FloatingPanelWindow, window: &Main
     forward0!(on_restore_root_focus, invoke_restore_root_focus);
     forward0!(on_enter_play, invoke_enter_play);
     forward0!(on_exit_play, invoke_exit_play);
+    forward0!(on_build_scripts, invoke_build_scripts);
+    forward0!(on_clear_finished_jobs, invoke_clear_finished_jobs);
     forward1!(on_set_tool, invoke_set_tool, tool);
     forward1!(on_select_asset, invoke_select_asset, id);
     forward1!(on_select_folder, invoke_select_folder, folder);
@@ -2665,6 +2739,32 @@ fn reflect_scene_to_viewport(window: &MainWindow, host: &Rc<RefCell<EditorHost>>
 /// "Mark" / "Move Into" can be a deterministic two-step without drag-and-drop.
 /// `project_root` is the project directory the asset import/move file dialogs
 /// open in and rebase against.
+/// Run the blocking script build on a detached thread and report the result back
+/// over `tx`. The blocking call is wrapped in `catch_unwind` so a panicking build
+/// (e.g. a `dotnet` integration that aborts) still produces a `Failure` completion
+/// rather than leaving the job stuck `Running` forever. The send is best-effort:
+/// if the receiver (the viewport timer) is gone the editor is shutting down.
+fn spawn_build_scripts_thread(
+    tx: std::sync::mpsc::Sender<BuildScriptsCompletion>,
+    job_id: EditorJobId,
+    params: BuildScriptsParams,
+) {
+    std::thread::spawn(move || {
+        let result = std::panic::catch_unwind(|| project::run_build_scripts_blocking(&params));
+        let completion = match result {
+            Ok(Ok(outcome)) => BuildScriptsCompletion::Success { job_id, outcome },
+            Ok(Err(error)) => BuildScriptsCompletion::Failure { job_id, error },
+            Err(_) => BuildScriptsCompletion::Failure {
+                job_id,
+                error: EditorProjectError::DotnetBuildFailed(
+                    "the script build thread panicked".to_string(),
+                ),
+            },
+        };
+        let _ = tx.send(completion);
+    });
+}
+
 fn wire_actions(
     window: &MainWindow,
     host: &Rc<RefCell<EditorHost>>,
@@ -2676,6 +2776,7 @@ fn wire_actions(
     play_backend: &Rc<RefCell<RuntimePlayBackend>>,
     playing: &Rc<RefCell<bool>>,
     play_view_frame_requests: &Rc<RefCell<u8>>,
+    build_tx: std::sync::mpsc::Sender<BuildScriptsCompletion>,
 ) {
     let reparent_source: Rc<RefCell<Option<String>>> = Rc::new(RefCell::new(None));
     let bridge = window.global::<EditorBridge>();
@@ -3790,6 +3891,66 @@ fn wire_actions(
             ) {
                 push_console_error(&window, &host, err, "play");
             }
+        }
+    });
+
+    // Build the project's C# scripts on a background thread, surfacing progress in
+    // the Tasks panel. Bypasses `run_command`: the work is off-thread, so the job
+    // is enqueued/started here and resolved later by the viewport timer's drain of
+    // the build channel. A second request while one is in flight is a silent no-op.
+    bridge.on_build_scripts({
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        move || {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+
+            // Enqueue + start the job and gather the build params on the UI thread.
+            // The guard prevents a second concurrent `dotnet build`.
+            let (job_id, params) = {
+                let mut host = host.borrow_mut();
+                let service = host.service_mut();
+                if service.has_active_build_scripts_job() {
+                    return;
+                }
+                let job_id = service.enqueue_job(EditorJobKind::BuildScripts, "Build Scripts");
+                service.start_job(job_id);
+                let params = project::prepare_build_scripts_params(service.project_path());
+                (job_id, params)
+            };
+
+            match params {
+                Ok(params) => {
+                    set_is_building_surfaces(&window, true);
+                    let snapshot = host.borrow().service().snapshot();
+                    sync_hints_surfaces(&window, &snapshot, &[EditorRefreshHint::Jobs]);
+                    spawn_build_scripts_thread(build_tx.clone(), job_id, params);
+                }
+                Err(error) => {
+                    // No project open / invalid path: fail the job immediately and
+                    // sync without touching the building flag (no thread spawned).
+                    run_command(&host, &window, move |service| {
+                        let kind = service
+                            .apply_script_build_result(Err(error))
+                            .error_kind
+                            .unwrap_or(EditorCommandErrorKind::ExternalTool);
+                        service.fail_job(job_id, kind, "Script build failed.")
+                    });
+                }
+            }
+        }
+    });
+
+    // Drop every terminal task (done / failed / cancelled) from the Tasks panel.
+    bridge.on_clear_finished_jobs({
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        move || {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            run_command(&host, &window, |service| service.clear_finished_jobs());
         }
     });
 
