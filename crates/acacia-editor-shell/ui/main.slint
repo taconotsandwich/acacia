@@ -1,13 +1,13 @@
 import { Theme, HierarchyRow, AssetRow, ConsoleRow, InspectorRow, ComponentOptionRow, ReferenceOptionRow } from "theme.slint";
 import { Icons } from "icons.slint";
-import { EditorBridge, LeafSlot, SplitterSlot, TabSlot, WindowMenuEntry } from "bridge.slint";
+import { EditorBridge, LeafSlot, SplitterSlot, TabSlot, WindowMenuEntry, RecentProjectRow } from "bridge.slint";
 import { DockLeaf, SplitHandle, FloatingPanelWindow } from "dock/region.slint";
 import { AlignedIcon, MonoCheck, TooltipBubble } from "widgets.slint";
 import { ListView } from "std-widgets.slint";
 
 // Re-export the row + dock structs so `slint::include_modules!()` generates the
 // Rust types the sink + bind layers construct by name.
-export { HierarchyRow, AssetRow, ConsoleRow, InspectorRow, ComponentOptionRow, ReferenceOptionRow, LeafSlot, SplitterSlot, TabSlot, WindowMenuEntry, EditorBridge, FloatingPanelWindow }
+export { HierarchyRow, AssetRow, ConsoleRow, InspectorRow, ComponentOptionRow, ReferenceOptionRow, LeafSlot, SplitterSlot, TabSlot, WindowMenuEntry, RecentProjectRow, EditorBridge, FloatingPanelWindow }
 
 // Flat toolbar button (Unity chrome, not a Material widget): a hover/active fill
 // over a centered glyph/label. Used for the transform-tool segmented group,
@@ -157,6 +157,49 @@ component PopupActionRow inherits Rectangle {
     }
 }
 
+// One Recent Projects entry: the project name with its absolute path appended
+// dimmed and elided, kept to a single 26px row to match PopupActionRow. Clicking
+// re-opens the project in a new editor window.
+component RecentProjectMenuRow inherits Rectangle {
+    in property <RecentProjectRow> entry;
+    callback selected(string);
+
+    height: 26px;
+    background: touch.has-hover ? Theme.tool-hover-bg : transparent;
+
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 8px;
+        Text {
+            text: root.entry.name;
+            color: Theme.text;
+            font-size: Theme.font-label;
+            font-family: Theme.ui-font;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+
+        Text {
+            text: root.entry.path;
+            color: Theme.dim-text;
+            font-size: Theme.font-label;
+            font-family: Theme.ui-font;
+            horizontal-alignment: right;
+            vertical-alignment: center;
+            overflow: elide;
+            horizontal-stretch: 1;
+        }
+    }
+
+    touch := TouchArea {
+        mouse-cursor: MouseCursor.pointer;
+        clicked => {
+            root.selected(root.entry.path);
+        }
+    }
+}
+
 component FileMenuButton inherits Rectangle {
     width: 72px;
     height: Theme.icon-button-size;
@@ -172,11 +215,16 @@ component FileMenuButton inherits Rectangle {
 
     menu := PopupWindow {
         close-policy: close-on-click-outside;
-        // Two creation/open actions, a separator, then the three document actions
-        // gated on an open world (Save / Save As / Close). 5 * 26px rows + the 1px
-        // rule + the 6px/6px list padding.
-        width: 200px;
-        height: 5 * 26px + 1px + 12px;
+        property <length> row-height: 26px;
+        // The recents list scrolls past a ceiling so a long history never clips
+        // the actions below it; empty recents collapse the list to zero height.
+        property <length> recents-height: Math.min(8 * self.row-height, EditorBridge.recent-project-rows.length * self.row-height);
+        // World actions: New / Open World (2), rule, Save / Save As / Close (3).
+        // Project section: rule, Open Project (1), the scrolling recents list,
+        // rule, Clear Recent Projects (1). 7 fixed rows + 3 separators + the
+        // 6px/6px list padding + the (capped) recents list.
+        width: 280px;
+        height: 7 * self.row-height + self.recents-height + 3 * 1px + 12px;
         Rectangle {
             width: 100%;
             height: 100%;
@@ -232,6 +280,43 @@ component FileMenuButton inherits Rectangle {
                     enabled: EditorBridge.can-save && !EditorBridge.is-playing;
                     selected => {
                         EditorBridge.file-close-world();
+                        menu.close();
+                    }
+                }
+                Rectangle {
+                    height: 1px;
+                    background: Theme.border;
+                }
+                PopupActionRow {
+                    width: 100%;
+                    text: "Open Project…";
+                    tooltip: "Open another Acacia project in a new editor window";
+                    selected => {
+                        EditorBridge.file-open-project();
+                        menu.close();
+                    }
+                }
+                ListView {
+                    height: menu.recents-height;
+                    for entry in EditorBridge.recent-project-rows: RecentProjectMenuRow {
+                        width: parent.width;
+                        entry: entry;
+                        selected(path) => {
+                            EditorBridge.file-open-recent-project(path);
+                            menu.close();
+                        }
+                    }
+                }
+                Rectangle {
+                    height: 1px;
+                    background: Theme.border;
+                }
+                PopupActionRow {
+                    width: 100%;
+                    text: "Clear Recent Projects";
+                    enabled: EditorBridge.recent-project-rows.length > 0;
+                    selected => {
+                        EditorBridge.file-clear-recent-projects();
                         menu.close();
                     }
                 }

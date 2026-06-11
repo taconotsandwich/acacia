@@ -28,6 +28,15 @@ export struct WindowMenuEntry {
     closable: bool,
 }
 
+// One recent-project entry shown in the File menu's Recent Projects section.
+// `name` is the project's manifest name; `path` is its absolute directory,
+// rendered dimmed beside the name and passed back verbatim to
+// `file-open-recent-project`.
+export struct RecentProjectRow {
+    name: string,
+    path: string,
+}
+
 // A solved splitter gutter: absolute geometry + drag axis.
 export struct SplitterSlot {
     x: length,
@@ -200,6 +209,9 @@ export global EditorBridge {
     in property <[SplitterSlot]> dock-splitters;
     // The Window menu: one entry per registered panel, with live open state.
     in property <[WindowMenuEntry]> window-menu;
+    // The File menu's Recent Projects section, most-recent first. Refreshed by
+    // the shell after every launcher mutation (open / open-recent / clear).
+    in property <[RecentProjectRow]> recent-project-rows;
 
     // --- Panel actions ---
     callback select-node(string);
@@ -292,6 +304,15 @@ export global EditorBridge {
     callback file-open-world();
     callback file-save-world-as();
     callback file-close-world();
+    // --- File menu: project switching (open-in-new-window) ---
+    // The shell is single-project, so switching projects spawns a fresh editor
+    // process (a new window) rather than reloading this one. Open Project picks a
+    // directory; Open Recent Project re-opens a recents entry by its absolute
+    // path; Clear Recent Projects empties the list. Each refreshes
+    // `recent-project-rows` after the launcher mutation.
+    callback file-open-project();
+    callback file-open-recent-project(string /* abs project path */);
+    callback file-clear-recent-projects();
     callback enter-play();
     callback exit-play();
     // Select the active viewport transform tool (0=Select,1=Move,2=Rotate,3=Scale).

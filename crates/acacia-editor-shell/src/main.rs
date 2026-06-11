@@ -11,6 +11,7 @@ use acacia_editor::asset_tree::{asset_parent_folder, immediate_child_folder, joi
 use acacia_editor::host::{overlay_live_transforms, EditorHost};
 use acacia_editor::play::PlayModeBackend;
 use acacia_editor::protocol;
+use acacia_editor::recent::LauncherService;
 use acacia_editor::service::{
     EditorCommandResult, EditorCommandStatus, EditorRefreshHint, EditorService,
 };
@@ -531,6 +532,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // so import/move closures rebase the dialog's absolute pick against this.
     let project_root = Rc::new(startup_project_root);
 
+    // Recent-projects launcher backing the File menu's Open Project / Recent
+    // Projects section. Persists to `~/Library/Application Support/acacia/
+    // editor-recents.toml`; the startup project is registered into the list so
+    // the editor it was launched from is itself a recent. Shared into the action
+    // closures via an `Rc`.
+    let launcher = Rc::new(LauncherService::new());
+    if let Err(err) = launcher.register_existing_project(project_root.as_path()) {
+        // A recents failure must never abort startup -- the editor opens fine
+        // without a populated Recent Projects list.
+        eprintln!("acacia-editor-shell: could not register startup project in recents: {err}");
+    }
+
     let window = MainWindow::new()?;
     window.window().set_maximized(true);
     sync_all_surfaces(&window, &snapshot);
@@ -853,6 +866,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         &window,
         &host,
         &project_root,
+        &launcher,
         &renderer,
         &play_renderer,
         &profiler_ui,
@@ -860,6 +874,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         &playing,
         &play_view_frame_requests,
     );
+
+    // Seed the File menu's Recent Projects rows from the persisted list (the
+    // startup project was just registered above, so it appears first).
+    refresh_recent_project_rows(&window, &launcher);
 
     // Dock layout state, kept in its own cell so a dock mutation never needs the
     // host borrow. Seed an initial solve so the first frame has positioned
@@ -1510,6 +1528,81 @@ fn push_console_error(
     sync_console(window, host);
 }
 
+/// Push an informational line into the editor console (mirrors
+/// [`push_console_error`] for the project-switch handlers, which report
+/// "Opened … in a new editor window" / "Project is already open." as info).
+fn push_console_info(
+    window: &MainWindow,
+    host: &Rc<RefCell<EditorHost>>,
+    message: String,
+    source: &str,
+) {
+    host.borrow_mut()
+        .service_mut()
+        .push_console_entry(ConsoleEntry::info(message, source));
+    sync_console(window, host);
+}
+
+/// Refresh the File menu's Recent Projects rows from the launcher's persisted
+/// list (most-recent first). Pushed into the main window's bridge and every
+/// floating panel's bridge so a re-tabbed/floated File menu reads the same list.
+fn refresh_recent_project_rows(window: &MainWindow, launcher: &LauncherService) {
+    let rows = recent_project_rows(launcher);
+    window
+        .global::<EditorBridge>()
+        .set_recent_project_rows(rows.clone());
+    FLOATING_WINDOWS.with(|cell| {
+        for floating in cell.borrow().iter() {
+            floating
+                .global::<EditorBridge>()
+                .set_recent_project_rows(rows.clone());
+        }
+    });
+}
+
+/// Build the Slint `RecentProjectRow` model from the launcher's recent entries.
+fn recent_project_rows(launcher: &LauncherService) -> ModelRc<RecentProjectRow> {
+    let rows = launcher
+        .recent_projects()
+        .into_iter()
+        .map(|entry| RecentProjectRow {
+            name: SharedString::from(entry.name),
+            path: SharedString::from(entry.path),
+        })
+        .collect::<Vec<_>>();
+    ModelRc::new(VecModel::from(rows))
+}
+
+/// Whether `candidate` resolves to the same project directory as the currently
+/// open one. Canonicalizes both so a recents entry (already canonical) matches a
+/// loaded root reported as a symlinked/relative path; falls back to a plain path
+/// comparison when canonicalization fails (e.g. the path no longer exists), so a
+/// missing project is simply treated as "not the current one" and the caller's
+/// validation step reports it.
+fn project_path_matches_current(candidate: &Path, current: &Path) -> bool {
+    let resolved_candidate = candidate.canonicalize();
+    let resolved_current = current.canonicalize();
+    match (resolved_candidate, resolved_current) {
+        (Ok(a), Ok(b)) => a == b,
+        _ => candidate == current,
+    }
+}
+
+/// Launch a second editor process pointed at `project_root` via the
+/// `ACACIA_EDITOR_PROJECT` env var, leaving the current window open (VS Code-style
+/// open-in-new-window). The shell is structurally single-project — the project
+/// root is frozen into the action closures, viewport cache dirs, and dock layout
+/// at startup — so switching projects spawns a fresh process rather than
+/// reloading this one. On a macOS app-bundle run `current_exe` resolves inside
+/// the `.app`; spawning that bare binary is fine (it is what dev runs do).
+fn spawn_editor_for_project(project_root: &Path) -> std::io::Result<()> {
+    let exe = std::env::current_exe()?;
+    std::process::Command::new(exe)
+        .env("ACACIA_EDITOR_PROJECT", project_root)
+        .spawn()
+        .map(|_child| ())
+}
+
 /// Whether the current world has unsaved edits. Read straight off the live
 /// snapshot so the dirty prompt (File menu actions, quit) reflects the same
 /// `is-world-dirty` the toolbar Save button gates on.
@@ -2011,6 +2104,16 @@ fn wire_floating_action_forwarders(floating: &FloatingPanelWindow, window: &Main
     forward0!(on_file_open_world, invoke_file_open_world);
     forward0!(on_file_save_world_as, invoke_file_save_world_as);
     forward0!(on_file_close_world, invoke_file_close_world);
+    forward0!(on_file_open_project, invoke_file_open_project);
+    forward1!(
+        on_file_open_recent_project,
+        invoke_file_open_recent_project,
+        path
+    );
+    forward0!(
+        on_file_clear_recent_projects,
+        invoke_file_clear_recent_projects
+    );
     forward0!(on_clear_selection, invoke_clear_selection);
     forward0!(on_restore_root_focus, invoke_restore_root_focus);
     forward0!(on_enter_play, invoke_enter_play);
@@ -2533,6 +2636,7 @@ fn wire_actions(
     window: &MainWindow,
     host: &Rc<RefCell<EditorHost>>,
     project_root: &Rc<PathBuf>,
+    launcher: &Rc<LauncherService>,
     renderer: &Rc<RefCell<ViewportRenderer>>,
     play_renderer: &Rc<RefCell<ViewportRenderer>>,
     profiler_ui: &Rc<RefCell<ProfilerUiState>>,
@@ -3365,6 +3469,162 @@ fn wire_actions(
                 return;
             }
             run_command(&host, &window, |service| service.close_world_document());
+        }
+    });
+
+    // File > Open Project. Picks a directory, validates+records it through the
+    // launcher, then opens it in a NEW editor window (the shell is structurally
+    // single-project, so this window stays open -- there is no save prompt, the
+    // current document is untouched). A non-project pick is reported via a native
+    // info dialog. Refreshes the Recent Projects rows on success.
+    bridge.on_file_open_project({
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        let launcher = Rc::clone(launcher);
+        move || {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let Some(picked) = rfd::FileDialog::new().pick_folder() else {
+                return;
+            };
+            let result = match launcher.open_project(&picked) {
+                Ok(result) => result,
+                Err(err) => {
+                    rfd::MessageDialog::new()
+                        .set_level(rfd::MessageLevel::Info)
+                        .set_title("Open Project")
+                        .set_description(format!(
+                            "Not an Acacia project: {}\n\n{err}",
+                            picked.display()
+                        ))
+                        .set_buttons(rfd::MessageButtons::Ok)
+                        .show();
+                    return;
+                }
+            };
+            let opened_dir = result
+                .project
+                .as_ref()
+                .map(|entry| PathBuf::from(&entry.path))
+                .unwrap_or(picked);
+            let opened_name = result
+                .project
+                .as_ref()
+                .map(|entry| entry.name.clone())
+                .unwrap_or_else(|| opened_dir.display().to_string());
+            if let Err(err) = spawn_editor_for_project(&opened_dir) {
+                push_console_error(
+                    &window,
+                    &host,
+                    format!("Failed to open a new editor window: {err}"),
+                    "project",
+                );
+            } else {
+                push_console_info(
+                    &window,
+                    &host,
+                    format!("Opened {opened_name} in a new editor window."),
+                    "project",
+                );
+            }
+            refresh_recent_project_rows(&window, &launcher);
+        }
+    });
+
+    // File > Recent Projects > <entry>. Re-validates the recorded path (a recents
+    // entry can go stale if the project moved); a now-invalid entry is reported
+    // and pruned. Re-opening the project already open is a no-op info line.
+    // Otherwise records the open and spawns a new editor window like Open Project.
+    bridge.on_file_open_recent_project({
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        let launcher = Rc::clone(launcher);
+        let project_root = Rc::clone(project_root);
+        move |path| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let path = PathBuf::from(path.to_string());
+            if launcher.validate_project_path(&path)
+                != acacia_editor::recent::RecentProjectStatus::Valid
+            {
+                rfd::MessageDialog::new()
+                    .set_level(rfd::MessageLevel::Info)
+                    .set_title("Open Recent Project")
+                    .set_description(format!(
+                        "This project is no longer available:\n{}\n\nIt has been removed from \
+                         Recent Projects.",
+                        path.display()
+                    ))
+                    .set_buttons(rfd::MessageButtons::Ok)
+                    .show();
+                if let Err(err) = launcher.prune_unavailable_recent_projects() {
+                    eprintln!("acacia-editor-shell: pruning recents failed: {err}");
+                }
+                refresh_recent_project_rows(&window, &launcher);
+                return;
+            }
+            if project_path_matches_current(&path, project_root.as_path()) {
+                push_console_info(
+                    &window,
+                    &host,
+                    "Project is already open.".to_string(),
+                    "project",
+                );
+                return;
+            }
+            let opened_name = match launcher.open_project(&path) {
+                Ok(result) => result
+                    .project
+                    .as_ref()
+                    .map(|entry| entry.name.clone())
+                    .unwrap_or_else(|| path.display().to_string()),
+                Err(err) => {
+                    // Validation passed above, so a failure here is unexpected;
+                    // report it and bail rather than spawning a doomed window.
+                    push_console_error(
+                        &window,
+                        &host,
+                        format!("Could not open recent project: {err}"),
+                        "project",
+                    );
+                    refresh_recent_project_rows(&window, &launcher);
+                    return;
+                }
+            };
+            if let Err(err) = spawn_editor_for_project(&path) {
+                push_console_error(
+                    &window,
+                    &host,
+                    format!("Failed to open a new editor window: {err}"),
+                    "project",
+                );
+            } else {
+                push_console_info(
+                    &window,
+                    &host,
+                    format!("Opened {opened_name} in a new editor window."),
+                    "project",
+                );
+            }
+            refresh_recent_project_rows(&window, &launcher);
+        }
+    });
+
+    // File > Clear Recent Projects. Empties the persisted list and refreshes the
+    // menu rows.
+    bridge.on_file_clear_recent_projects({
+        let weak = window.as_weak();
+        let launcher = Rc::clone(launcher);
+        move || {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            if let Err(err) = launcher.clear_recent_projects() {
+                eprintln!("acacia-editor-shell: clearing recents failed: {err}");
+            }
+            refresh_recent_project_rows(&window, &launcher);
         }
     });
 
@@ -4852,10 +5112,10 @@ mod tests {
     use super::{
         active_after_selection, array_path_from_field_key, component_array_op_from,
         compute_selection, encode_png, node_asset_stem, parse_labels, parse_live_route,
-        play_view_render_metrics_for_aspect, project_relative_path, project_settings_categories,
-        reparent_mark_status, save_world_as_filename_seed, unique_asset_stem, unique_folder_name,
-        world_open_argument, AssetEntry, ComponentArrayOp, EditorRefreshHint, EditorService,
-        LiveRoute, PlayAction, ViewportSurfaceMetrics,
+        play_view_render_metrics_for_aspect, project_path_matches_current, project_relative_path,
+        project_settings_categories, reparent_mark_status, save_world_as_filename_seed,
+        unique_asset_stem, unique_folder_name, world_open_argument, AssetEntry, ComponentArrayOp,
+        EditorRefreshHint, EditorService, LiveRoute, PlayAction, ViewportSurfaceMetrics,
     };
     use std::path::{Path, PathBuf};
 
@@ -5229,6 +5489,30 @@ mod tests {
         assert_eq!(component_array_op_from("shuffle", 0), None);
         assert_eq!(component_array_op_from("remove", -1), None);
         assert_eq!(component_array_op_from("move-down", -1), None);
+    }
+
+    /// The "open recent" handler short-circuits to "already open" when the picked
+    /// entry resolves to the current project. The comparison canonicalizes both
+    /// sides so a recents entry (stored canonical) matches a loaded root reported
+    /// via a non-canonical (e.g. `.`-suffixed) path, and a different directory or
+    /// a missing path is reported as not-current.
+    #[test]
+    fn project_path_matches_current_canonicalizes_and_distinguishes() {
+        let temp = tempfile::tempdir().expect("tempdir");
+        let project = temp.path().join("project");
+        let other = temp.path().join("other");
+        std::fs::create_dir(&project).expect("create project dir");
+        std::fs::create_dir(&other).expect("create other dir");
+
+        // Same directory addressed two ways canonicalizes to a match.
+        assert!(project_path_matches_current(&project.join("."), &project));
+        // A different existing directory is not the current project.
+        assert!(!project_path_matches_current(&other, &project));
+        // A missing candidate falls back to a plain comparison: equal raw paths
+        // still match, an unequal one does not.
+        let missing = temp.path().join("missing");
+        assert!(project_path_matches_current(&missing, &missing));
+        assert!(!project_path_matches_current(&missing, &project));
     }
 
     /// The inspector's `on_edit_asset_field` handler routes an asset-target edit
