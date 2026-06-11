@@ -544,7 +544,9 @@ pub fn collect_draw_lists(
         };
 
         let Some(material) = material_store.material(renderer.material) else {
-            tracing::debug!(
+            // Fires every frame while a referenced material has not finished
+            // loading; trace keeps it off the editor console.
+            tracing::trace!(
                 "collect_draw_lists: skipping entity {:?} with missing or unsupported material {:?}",
                 entity,
                 renderer.material
@@ -665,7 +667,8 @@ pub fn collect_draw_lists(
             };
 
             let Some(material) = material_store.material(renderer.material) else {
-                tracing::warn!(
+                // Per-frame while the skinned material is still loading.
+                tracing::debug!(
                     "collect_draw_lists: skipping skinned entity {:?} with missing or unsupported material {:?}",
                     entity,
                     renderer.material
@@ -691,7 +694,8 @@ pub fn collect_draw_lists(
                 default_materials.white_texture,
                 default_materials.material_sampler,
             ) else {
-                tracing::warn!(
+                // Per-frame until the skinned material acquires a GPU binding.
+                tracing::debug!(
                     "collect_draw_lists: skipping skinned entity {:?} because material {:?} has no GPU binding",
                     entity,
                     renderer.material
@@ -1099,7 +1103,8 @@ fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: &CameraRend
             }
 
             let Some(material) = material_store.material(renderer.material) else {
-                tracing::debug!(
+                // Per-frame while the referenced material is still loading.
+                tracing::trace!(
                     "collect_draw_lists: skipping entity {:?} with missing or unsupported material {:?}",
                     entity,
                     renderer.material
