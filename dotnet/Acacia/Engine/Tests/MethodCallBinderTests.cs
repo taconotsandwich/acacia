@@ -6,8 +6,8 @@ namespace Acacia.Engine.Tests;
 /// <summary>
 /// Tests for the reflection-based <see cref="MethodCallBinder"/>. The binder cannot be invoked
 /// against a live <see cref="EntityRef"/> in unit tests (the entity would require FFI), so the
-/// tests target the reflective look-up itself: type resolution by simple name, method binding,
-/// rejection of non-void / parameterized methods, and stable cache behavior.
+/// tests target validation before the FFI boundary: type resolution by simple name, method
+/// binding, rejection of non-void / parameterized methods, and stable cache behavior.
 /// </summary>
 public class MethodCallBinderTests
 {
@@ -39,31 +39,26 @@ public class MethodCallBinderTests
     // ---------------------------------------------------------------------
 
     [Fact]
-    public void Lookup_MissingComponentType_DoesNotThrowAndCachesNegativeResult()
-    {
-        MethodCallBinder.ResetCacheForTests();
-        var binder = new MethodCallBinder();
-        var entity = default(EntityRef);   // unassigned entity -- the binder short-circuits
-        var clip = new TimelineMethodCallClip(0f, "TypeThatDoesNotExist", "Foo");
-
-        // Unassigned entity short-circuits; we are exercising the negative-cache path through
-        // an explicit reflection probe instead.
-        binder.OnClipEnter(entity, clip);
-
-        // Re-invocation should not throw either; we observe nothing happened but expect no
-        // exception bubble.
-        binder.OnClipEnter(entity, clip);
-    }
-
-    [Fact]
-    public void Lookup_NonClipKind_IgnoredQuietly()
+    public void Lookup_MissingComponentType_Throws()
     {
         MethodCallBinder.ResetCacheForTests();
         var binder = new MethodCallBinder();
         var entity = default(EntityRef);
-        var notAMethodCallClip = new TimelineClip(0f, 1f);
+        var clip = MethodCallClip("missing", 0f, "TypeThatDoesNotExist", "Foo");
 
-        binder.OnClipEnter(entity, notAMethodCallClip);  // must not throw
+        Assert.Throws<InvalidOperationException>(() => binder.OnClipEnter(entity, clip));
+        Assert.Throws<InvalidOperationException>(() => binder.OnClipEnter(entity, clip));
+    }
+
+    [Fact]
+    public void Lookup_NonClipKind_Throws()
+    {
+        MethodCallBinder.ResetCacheForTests();
+        var binder = new MethodCallBinder();
+        var entity = default(EntityRef);
+        var notAMethodCallClip = Clip("not-method", 0f, 1f);
+
+        Assert.Throws<ArgumentException>(() => binder.OnClipEnter(entity, notAMethodCallClip));
     }
 
     // ---------------------------------------------------------------------
@@ -120,10 +115,10 @@ public class MethodCallBinderTests
         MethodCallBinder.ResetCacheForTests();
         var binder = new MethodCallBinder();
         var entity = default(EntityRef);
-        var clip = new TimelineMethodCallClip(0f, "NonExistentXYZ", "Fire");
-        binder.OnClipEnter(entity, clip);            // caches negative lookup
+        var clip = MethodCallClip("missing", 0f, "NonExistentXYZ", "Fire");
+        Assert.Throws<InvalidOperationException>(() => binder.OnClipEnter(entity, clip));
         MethodCallBinder.ResetCacheForTests();        // explicit reset for test isolation
-        binder.OnClipEnter(entity, clip);            // re-resolves (and re-caches)
+        Assert.Throws<InvalidOperationException>(() => binder.OnClipEnter(entity, clip));
     }
 
     // ---------------------------------------------------------------------
@@ -149,11 +144,11 @@ public class MethodCallBinderTests
 
         var fqn = typeof(TestLevelEvents).FullName!;
         var binder = new MethodCallBinder();
-        var clip = new TimelineMethodCallClip(0f, fqn, nameof(TestLevelEvents.OnExplosion));
+        var clip = MethodCallClip("fqn", 0f, fqn, nameof(TestLevelEvents.OnExplosion));
 
-        // No assertion on the inner write (unassigned entity short-circuits), but the lookup
-        // path through ResolveLookup must succeed -- exercised by the absence of exceptions.
-        binder.OnClipEnter(default, clip);
+        // The lookup succeeds, then the default entity fails before any FFI is touched.
+        var ex = Assert.Throws<InvalidOperationException>(() => binder.OnClipEnter(default, clip));
+        Assert.Contains("target is empty", ex.Message);
     }
 
     [Fact]
@@ -165,7 +160,8 @@ public class MethodCallBinderTests
         MethodCallBinder.ResetCacheForTests();
 
         var binder = new MethodCallBinder();
-        var clip = new TimelineMethodCallClip(0f, nameof(TestLevelEvents), nameof(TestLevelEvents.OnExplosion));
-        binder.OnClipEnter(default, clip);
+        var clip = MethodCallClip("simple", 0f, nameof(TestLevelEvents), nameof(TestLevelEvents.OnExplosion));
+        var ex = Assert.Throws<InvalidOperationException>(() => binder.OnClipEnter(default, clip));
+        Assert.Contains("target is empty", ex.Message);
     }
 }

@@ -4,7 +4,7 @@
 //!
 //! Spec: the design notes section 7. The runtime validator in
 //! `dotnet/Acacia/Engine/Timeline/TimelineValidator.cs` handles asset-level invariants
-//! (three-way clip overlap, signal-past-duration, etc.); this module handles
+//! (three-way clip overlap, marker-past-duration, etc.); this module handles
 //! schema-definition-level invariants that are only checkable at build time when the full
 //! track-type table is in hand.
 
@@ -54,6 +54,7 @@ pub fn validate(api: &TimelineApi) -> Vec<TimelineApiDiagnostic> {
     check_unique_binders(api, &mut diagnostics);
     check_required_fields(api, &mut diagnostics);
     check_known_property_types(api, &mut diagnostics);
+    check_supported_codegen_templates(api, &mut diagnostics);
     diagnostics
 }
 
@@ -88,9 +89,9 @@ fn check_unique_names(api: &TimelineApi, out: &mut Vec<TimelineApiDiagnostic>) {
 }
 
 fn check_unique_binders(api: &TimelineApi, out: &mut Vec<TimelineApiDiagnostic>) {
-    // Two track types may legitimately share a binder when one is a typed alias for the
-    // other, but that is unusual and the validator surfaces it as a warning so the schema
-    // author can confirm the duplication is intentional.
+    // Two track types may legitimately share a binder when the schema author intentionally
+    // points both at the same implementation, but that is unusual and the validator surfaces
+    // it as a warning so the duplication must be reviewed.
     let mut seen: std::collections::HashMap<&str, usize> = std::collections::HashMap::new();
     for (i, track) in api.track_types.iter().enumerate() {
         if let Some(first) = seen.insert(track.binder.as_str(), i) {
@@ -174,6 +175,53 @@ fn check_known_property_types(api: &TimelineApi, out: &mut Vec<TimelineApiDiagno
             }
         }
     }
+}
+
+fn check_supported_codegen_templates(api: &TimelineApi, out: &mut Vec<TimelineApiDiagnostic>) {
+    for (i, track) in api.track_types.iter().enumerate() {
+        if is_supported_codegen_track(track) || is_hand_written_track(&track.name) {
+            continue;
+        }
+
+        out.push(TimelineApiDiagnostic::error(
+            format!(
+                "track '{}' has no generated binder template or hand-written binder",
+                track.name
+            ),
+            Some(i),
+        ));
+    }
+}
+
+fn is_supported_codegen_track(track: &crate::timeline_loader::TrackTypeDef) -> bool {
+    matches!(
+        (
+            track.name.as_str(),
+            track.target_component.as_deref(),
+            track.target_property.as_deref()
+        ),
+        (
+            "TransformPosition",
+            Some("Transform3D"),
+            Some("translation")
+        ) | ("TransformRotation", Some("Transform3D"), Some("rotation"))
+            | ("TransformScale", Some("Transform3D"), Some("scale"))
+            | ("Activation", _, _)
+    )
+}
+
+fn is_hand_written_track(track_name: &str) -> bool {
+    matches!(
+        track_name,
+        "MethodCall"
+            | "Audio"
+            | "AnimationOverride"
+            | "Control"
+            | "NestedTimeline"
+            | "CameraCut"
+            | "CameraBlend"
+            | "Playable"
+    )
 }
 
 #[cfg(test)]
@@ -290,6 +338,21 @@ mod tests {
         let d = validate(&api);
         assert!(d.iter().any(|e| matches!(e.severity, Severity::Warning)
             && e.message.contains("is shared by track types")));
+    }
+
+    #[test]
+    fn unsupported_codegen_track_emits_error() {
+        let api = parse_api(
+            r#"
+            [[track_types]]
+            name = "Unsupported"
+            builtin = true
+            binder = "UnsupportedBinder"
+            "#,
+        );
+        let d = validate(&api);
+        assert!(d.iter().any(|e| matches!(e.severity, Severity::Error)
+            && e.message.contains("no generated binder template")));
     }
 
     #[test]

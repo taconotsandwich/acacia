@@ -201,8 +201,10 @@ public class TimelineBlendCoordinatorTests
         var assetA = MakeVec3Asset(id, constantValue: new Vector3(0f, 0f, 0f));
         var assetB = MakeVec3Asset(id, constantValue: new Vector3(10f, 10f, 10f));
 
-        var playerA = new TimelinePlayer { Timeline = assetA, Weight = 0.7f };
-        var playerB = new TimelinePlayer { Timeline = assetB, Weight = 0.3f };
+        var playerA = new TimelinePlayer { Weight = 0.7f };
+        var playerB = new TimelinePlayer { Weight = 0.3f };
+        playerA.SetTimeline(assetA, RootBindings());
+        playerB.SetTimeline(assetB, RootBindings());
 
         playerA.Play();
         playerB.Play();
@@ -229,8 +231,10 @@ public class TimelineBlendCoordinatorTests
         var assetA = MakeVec3Asset(id, constantValue: new Vector3(5f, 0f, 0f));
         var assetB = MakeVec3Asset(id, constantValue: new Vector3(99f, 0f, 0f));
 
-        var playerA = new TimelinePlayer { Timeline = assetA, Weight = 1f };
-        var playerB = new TimelinePlayer { Timeline = assetB, Weight = 0f };
+        var playerA = new TimelinePlayer { Weight = 1f };
+        var playerB = new TimelinePlayer { Weight = 0f };
+        playerA.SetTimeline(assetA, RootBindings());
+        playerB.SetTimeline(assetB, RootBindings());
 
         playerA.Play();
         playerB.Play();
@@ -260,8 +264,8 @@ public class TimelineBlendCoordinatorTests
                 new Keyframe<Vector3>(2f, constantValue),
             },
             InterpolationMode.Linear);
-        var track = new TimelineTrack("V", id, ".");
-        track.AddClip(new TimelineCurveClip<Vector3>(0f, 2f, curve));
-        return new TimelineAsset(2f, new[] { track });
+        var track = Track("V", id);
+        track.AddClip(CurveClip("v", 0f, 2f, curve));
+        return Asset(2f, new[] { track });
     }
 }

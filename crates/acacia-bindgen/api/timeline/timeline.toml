@@ -42,6 +42,37 @@ name = "Activation"
 builtin = true
 binder = "ActivationBinder"
 
+# -- General control --------------------------------------------------------
+
+[[track_types]]
+name = "Control"
+builtin = true
+binder = "ControlTrackBinder"
+
+[[track_types]]
+name = "NestedTimeline"
+builtin = true
+binder = "NestedTimelineTrackBinder"
+
+# -- Camera sequencing ------------------------------------------------------
+
+[[track_types]]
+name = "CameraCut"
+builtin = true
+binder = "CameraCutTrackBinder"
+
+[[track_types]]
+name = "CameraBlend"
+builtin = true
+binder = "CameraBlendTrackBinder"
+
+# -- Playable ---------------------------------------------------------------
+
+[[track_types]]
+name = "Playable"
+builtin = true
+binder = "PlayableTrackBinder"
+
 # -- Method call ------------------------------------------------------------
 
 [[track_types]]

@@ -14,8 +14,8 @@ public sealed class TimelineCurveClip<T> : TimelineClip
     public AnimationCurve<T> Curve { get; }
 
     /// <summary>Construct a curve clip with timing and the sampled curve payload.</summary>
-    public TimelineCurveClip(float startTime, float duration, AnimationCurve<T> curve)
-        : base(startTime, duration)
+    public TimelineCurveClip(TimelineClipId id, float startTime, float duration, AnimationCurve<T> curve)
+        : base(id, startTime, duration)
     {
         ArgumentNullException.ThrowIfNull(curve);
         Curve = curve;

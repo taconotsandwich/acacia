@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Numerics;
 
 namespace Acacia.Engine.Timeline;
@@ -6,7 +5,8 @@ namespace Acacia.Engine.Timeline;
 /// <summary>
 /// Helpers for <see cref="TimelineClipBuilder"/> authors. The TOML loader hands plugins a
 /// deserialized dictionary view of a clip entry; these readers normalize the
-/// long/int/double/float/string variability that different TOML deserializers can produce.
+/// long/int/double/float numeric variability that different TOML deserializers can produce
+/// without accepting numeric strings.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -94,25 +94,22 @@ public static class TimelineTomlReaders
     }
 
     /// <summary>
-    /// Read the <see cref="InterpolationMode"/> from either a flat <c>"interpolation"</c>
-    /// key or a nested <c>[curve].interpolation</c> sub-table; defaults to
-    /// <see cref="InterpolationMode.Linear"/> when absent.
+    /// Read the <see cref="InterpolationMode"/> from the flat <c>"interpolation"</c>
+    /// key; defaults to <see cref="InterpolationMode.Linear"/> when absent.
     /// </summary>
     public static InterpolationMode ReadInterpolationMode(IReadOnlyDictionary<string, object?> entry)
     {
+        if (entry.ContainsKey("curve"))
+            throw new FormatException("timeline TOML: unsupported key 'curve'");
         if (ReadStringOrNull(entry, "interpolation") is { } flat)
             return ParseInterpolation(flat);
-        if (entry.TryGetValue("curve", out var rawCurve)
-            && rawCurve is IReadOnlyDictionary<string, object?> curve
-            && ReadStringOrNull(curve, "interpolation") is { } nested)
-        {
-            return ParseInterpolation(nested);
-        }
         return InterpolationMode.Linear;
     }
 
     private static InterpolationMode ParseInterpolation(string raw) =>
-        Enum.TryParse<InterpolationMode>(raw, ignoreCase: true, out var mode) ? mode : InterpolationMode.Linear;
+        Enum.TryParse<InterpolationMode>(raw, ignoreCase: false, out var mode)
+            ? mode
+            : throw new FormatException($"timeline TOML: unknown interpolation mode '{raw}'");
 
     internal static float ConvertToFloat(object? raw, string field) => raw switch
     {
@@ -121,7 +118,6 @@ public static class TimelineTomlReaders
         double d => (float)d,
         int i => i,
         long l => l,
-        string s when float.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out float p) => p,
         _ => throw new FormatException(
             $"timeline TOML: '{field}' cannot be converted to float (got {raw.GetType()})"),
     };

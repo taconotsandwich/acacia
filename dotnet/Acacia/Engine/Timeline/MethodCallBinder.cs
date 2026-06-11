@@ -132,18 +132,26 @@ public sealed class MethodCallBinder : ITrackBinder
     /// <inheritdoc/>
     public void OnClipEnter(EntityRef entity, TimelineClip clip)
     {
-        if (entity.Inner.Bits == 0) return;
-        if (clip is not TimelineMethodCallClip methodCall) return;
+        if (clip is not TimelineMethodCallClip methodCall)
+            throw new ArgumentException(
+                "MethodCallBinder requires a TimelineMethodCallClip.",
+                nameof(clip));
 
         var lookup = Cache.GetOrAdd(
             (methodCall.ComponentTypeName, methodCall.MethodName),
             static key => ResolveLookup(key.ComponentType, key.Method));
 
-        if (!lookup.IsResolvable) return;
+        if (!lookup.IsResolvable)
+            throw new InvalidOperationException(
+                $"Timeline method call target '{methodCall.ComponentTypeName}.{methodCall.MethodName}' is not resolvable.");
+        if (entity.Inner.Bits == 0)
+            throw new InvalidOperationException("Timeline method call target is empty.");
 
         var node = new Node(entity.Inner);
         var component = TryGetComponent(node, lookup.ComponentType!);
-        if (component is null) return;
+        if (component is null)
+            throw new InvalidOperationException(
+                $"Timeline method call target does not have a '{lookup.ComponentType!.FullName}' component.");
 
         try
         {

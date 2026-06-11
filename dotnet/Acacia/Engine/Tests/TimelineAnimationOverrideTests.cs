@@ -19,20 +19,20 @@ public class TimelineAnimationOverrideTests
     public void OverrideClip_RequiresNonEmptyParameterName()
     {
         Assert.Throws<ArgumentException>(() =>
-            new TimelineAnimationOverrideClip(0f, 1f, ConstantCurve(1f), parameterName: ""));
+            new TimelineAnimationOverrideClip(new TimelineClipId("override"), 0f, 1f, ConstantCurve(1f), parameterName: ""));
     }
 
     [Fact]
     public void OverrideClip_DefaultSnapshotIsNull()
     {
-        var clip = new TimelineAnimationOverrideClip(0f, 1f, ConstantCurve(1f), "Speed");
+        var clip = AnimationOverrideClip("override", 0f, 1f, ConstantCurve(1f), "Speed");
         Assert.Null(clip.Snapshot);
     }
 
     [Fact]
     public void OnClipEnter_WithoutEntity_ThrowsAndClearsSnapshot()
     {
-        var clip = new TimelineAnimationOverrideClip(0f, 1f, ConstantCurve(1f), "Speed");
+        var clip = AnimationOverrideClip("override", 0f, 1f, ConstantCurve(1f), "Speed");
         clip.Snapshot = 42f;  // simulate a stale value from a previous attempt
         var binder = new AnimationOverrideBinder();
         Assert.Throws<InvalidOperationException>(() => binder.OnClipEnter(default, clip));
@@ -42,7 +42,7 @@ public class TimelineAnimationOverrideTests
     [Fact]
     public void OnClipExit_WithoutSnapshot_IsNoOp()
     {
-        var clip = new TimelineAnimationOverrideClip(0f, 1f, ConstantCurve(1f), "Speed");
+        var clip = AnimationOverrideClip("override", 0f, 1f, ConstantCurve(1f), "Speed");
         Assert.Null(clip.Snapshot);
         var binder = new AnimationOverrideBinder();
         binder.OnClipExit(default, clip);  // must not throw
@@ -50,10 +50,11 @@ public class TimelineAnimationOverrideTests
     }
 
     [Fact]
-    public void Evaluate_NonOverrideClip_IsNoOp()
+    public void Evaluate_NonOverrideClip_Throws()
     {
         var binder = new AnimationOverrideBinder();
-        binder.Evaluate(default, new TimelineClip(0f, 1f), 0f, 0f);  // must not throw
+        Assert.Throws<ArgumentException>(() =>
+            binder.Evaluate(default, Clip("not-override", 0f, 1f), 0f, 0f));
     }
 
     [Fact]

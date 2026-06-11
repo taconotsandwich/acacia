@@ -20,13 +20,15 @@ public sealed class TransformPositionBinder : ITrackBinder<Vector3>
 
     public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime)
     {
-        if (clip is not TimelineCurveClip<Vector3> typed) return;
+        if (clip is not TimelineCurveClip<Vector3> typed)
+            throw new ArgumentException("TransformPositionBinder requires a TimelineCurveClip<Vector3>.", nameof(clip));
         Apply(entity, typed.Curve.Sample(localTime));
     }
 
     public void Apply(EntityRef entity, Vector3 value)
     {
-        if (entity.Inner.Bits == 0) return;
+        if (entity.Inner.Bits == 0)
+            throw new InvalidOperationException("Timeline transform target is empty.");
         new Node(entity.Inner).Transform3D.LocalPosition = value;
     }
 }
@@ -43,13 +45,15 @@ public sealed class TransformRotationBinder : ITrackBinder<Quaternion>
 
     public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime)
     {
-        if (clip is not TimelineCurveClip<Quaternion> typed) return;
+        if (clip is not TimelineCurveClip<Quaternion> typed)
+            throw new ArgumentException("TransformRotationBinder requires a TimelineCurveClip<Quaternion>.", nameof(clip));
         Apply(entity, typed.Curve.Sample(localTime));
     }
 
     public void Apply(EntityRef entity, Quaternion value)
     {
-        if (entity.Inner.Bits == 0) return;
+        if (entity.Inner.Bits == 0)
+            throw new InvalidOperationException("Timeline transform target is empty.");
         new Node(entity.Inner).Transform3D.LocalRotation = value;
     }
 }
@@ -66,13 +70,15 @@ public sealed class TransformScaleBinder : ITrackBinder<Vector3>
 
     public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime)
     {
-        if (clip is not TimelineCurveClip<Vector3> typed) return;
+        if (clip is not TimelineCurveClip<Vector3> typed)
+            throw new ArgumentException("TransformScaleBinder requires a TimelineCurveClip<Vector3>.", nameof(clip));
         Apply(entity, typed.Curve.Sample(localTime));
     }
 
     public void Apply(EntityRef entity, Vector3 value)
     {
-        if (entity.Inner.Bits == 0) return;
+        if (entity.Inner.Bits == 0)
+            throw new InvalidOperationException("Timeline transform target is empty.");
         new Node(entity.Inner).Transform3D.LocalScale = value;
     }
 }
@@ -91,15 +97,21 @@ public sealed class ActivationBinder : ITrackBinder
 
     public void OnClipEnter(EntityRef entity, TimelineClip clip)
     {
-        if (entity.Inner.Bits == 0) return;
-        bool activate = (clip as TimelineActivationClip)?.ActiveWhenInClip ?? true;
+        if (clip is not TimelineActivationClip activationClip)
+            throw new ArgumentException("ActivationBinder requires a TimelineActivationClip.", nameof(clip));
+        if (entity.Inner.Bits == 0)
+            throw new InvalidOperationException("Timeline activation target is empty.");
+        bool activate = activationClip.ActiveWhenInClip;
         new Node(entity.Inner).Enabled = activate;
     }
 
     public void OnClipExit(EntityRef entity, TimelineClip clip)
     {
-        if (entity.Inner.Bits == 0) return;
-        bool activate = (clip as TimelineActivationClip)?.ActiveWhenInClip ?? true;
+        if (clip is not TimelineActivationClip activationClip)
+            throw new ArgumentException("ActivationBinder requires a TimelineActivationClip.", nameof(clip));
+        if (entity.Inner.Bits == 0)
+            throw new InvalidOperationException("Timeline activation target is empty.");
+        bool activate = activationClip.ActiveWhenInClip;
         new Node(entity.Inner).Enabled = !activate;
     }
 }
@@ -120,6 +132,11 @@ internal static class GeneratedTrackBinders
         TimelineRegistry.Register<TransformRotationBinder>(BuiltinTrackTypeId.TransformRotation.AsHandle());
         TimelineRegistry.Register<TransformScaleBinder>(BuiltinTrackTypeId.TransformScale.AsHandle());
         TimelineRegistry.Register<ActivationBinder>(BuiltinTrackTypeId.Activation.AsHandle());
+        TimelineRegistry.Register<ControlTrackBinder>(BuiltinTrackTypeId.Control.AsHandle());
+        TimelineRegistry.Register<NestedTimelineTrackBinder>(BuiltinTrackTypeId.NestedTimeline.AsHandle());
+        TimelineRegistry.Register<CameraCutTrackBinder>(BuiltinTrackTypeId.CameraCut.AsHandle());
+        TimelineRegistry.Register<CameraBlendTrackBinder>(BuiltinTrackTypeId.CameraBlend.AsHandle());
+        TimelineRegistry.Register<PlayableTrackBinder>(BuiltinTrackTypeId.Playable.AsHandle());
         TimelineRegistry.Register<MethodCallBinder>(BuiltinTrackTypeId.MethodCall.AsHandle());
         TimelineRegistry.Register<AnimationOverrideBinder>(BuiltinTrackTypeId.AnimationOverride.AsHandle());
         TimelineRegistry.Register<AudioTrackBinder>(BuiltinTrackTypeId.Audio.AsHandle());

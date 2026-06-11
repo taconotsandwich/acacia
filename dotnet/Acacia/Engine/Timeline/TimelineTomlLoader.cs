@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Numerics;
 using Acacia.Engine.Tweening;
 
@@ -15,21 +14,36 @@ namespace Acacia.Engine.Timeline;
 /// </para>
 /// <code>
 /// {
+///   "schema":      "acacia.timeline.v1",
 ///   "duration":    double,
+///   "bindings":    IReadOnlyList&lt;IReadOnlyDictionary&lt;string, object&gt;&gt; {
+///                    "id":       string,
+///                    "kind":     "Entity" | "Timeline" | "Asset" | "CameraRig" | "TimeControl",
+///                    "required": bool
+///                  },
 ///   "tracks":      IReadOnlyList&lt;IReadOnlyDictionary&lt;string, object&gt;&gt; {
+///                    "id":      string,
 ///                    "name":    string,
 ///                    "type":    string,                // matches a TrackTypeDef name from timeline.toml
-///                    "target":  string,                // "." / "Child" / "../Sibling" / "A/B/C"
+///                    "binding": string,                // references a binding slot id
+///                    "locked":  bool,
 ///                    "clips":   IReadOnlyList&lt;IReadOnlyDictionary&lt;string, object&gt;&gt; { ... }
 ///                  },
-///   "signals":     IReadOnlyList&lt;IReadOnlyDictionary&lt;string, object&gt;&gt; { ... },
+///   "markers":     IReadOnlyList&lt;IReadOnlyDictionary&lt;string, object&gt;&gt; {
+///                    "id":      string,
+///                    "type":    string,
+///                    "time":    double,
+///                    "binding": string,
+///                    "payload": IReadOnlyDictionary&lt;string, string&gt;
+///                  },
 ///   "groups":      IReadOnlyList&lt;IReadOnlyDictionary&lt;string, object&gt;&gt; { ... }
 /// }
 /// </code>
 /// <para>
-/// Numeric values may arrive as <c>long</c>, <c>int</c>, <c>double</c>, or <c>float</c>
-/// because different TOML deserializers normalize to different types; the loader converts
-/// uniformly. Sequences accept either C# arrays or <c>IList</c>.
+/// Floating timeline values may arrive as <c>long</c>, <c>int</c>, <c>double</c>, or
+/// <c>float</c> because different TOML deserializers normalize to different numeric types;
+/// integer fields accept only integer numeric types. Sequences accept either C# arrays or
+/// <c>IList</c>.
 /// </para>
 /// </remarks>
 public static class TimelineTomlLoader
@@ -38,7 +52,19 @@ public static class TimelineTomlLoader
     public static TimelineAsset Load(IReadOnlyDictionary<string, object?> timeline)
     {
         ArgumentNullException.ThrowIfNull(timeline);
+        RejectUnknownKeys(timeline, "schema", "duration", "bindings", "tracks", "markers", "groups");
+        string schema = ReadString(timeline, "schema", required: true)!;
+        if (!string.Equals(schema, TimelineAsset.V1Schema, StringComparison.Ordinal))
+            throw new FormatException(
+                $"timeline TOML: schema must be '{TimelineAsset.V1Schema}'");
         float duration = ReadFloat(timeline, "duration", required: true);
+
+        var bindings = new List<TimelineBindingSlot>();
+        if (TryReadList(timeline, "bindings", out var bindingEntries))
+        {
+            foreach (var entry in bindingEntries)
+                bindings.Add(LoadBinding(entry));
+        }
 
         var tracks = new List<TimelineTrack>();
         if (TryReadList(timeline, "tracks", out var trackEntries))
@@ -47,11 +73,11 @@ public static class TimelineTomlLoader
                 tracks.Add(LoadTrack(entry));
         }
 
-        var signals = new List<TimelineSignal>();
-        if (TryReadList(timeline, "signals", out var sigEntries))
+        var markers = new List<TimelineMarker>();
+        if (TryReadList(timeline, "markers", out var markerEntries))
         {
-            foreach (var entry in sigEntries)
-                signals.Add(LoadSignal(entry));
+            foreach (var entry in markerEntries)
+                markers.Add(LoadMarker(entry));
         }
 
         var groups = new List<TrackGroup>();
@@ -61,7 +87,16 @@ public static class TimelineTomlLoader
                 groups.Add(LoadGroup(entry));
         }
 
-        return new TimelineAsset(duration, tracks, signals, groups);
+        return new TimelineAsset(schema, duration, bindings, tracks, markers, groups);
+    }
+
+    private static TimelineBindingSlot LoadBinding(IReadOnlyDictionary<string, object?> entry)
+    {
+        RejectUnknownKeys(entry, "id", "kind", "required");
+        var id = new TimelineBindingId(ReadString(entry, "id", required: true)!);
+        var kind = ParseBindingKind(ReadString(entry, "kind", required: true)!);
+        bool required = ReadBool(entry, "required", required: false, defaultValue: true);
+        return new TimelineBindingSlot(id, kind, required);
     }
 
     // -----------------------------------------------------------------
@@ -70,12 +105,15 @@ public static class TimelineTomlLoader
 
     private static TimelineTrack LoadTrack(IReadOnlyDictionary<string, object?> entry)
     {
-        string name = ReadString(entry, "name", required: true)!;
         string typeName = ReadString(entry, "type", required: true)!;
-        string target = ReadString(entry, "target", required: false) ?? ".";
+        if (IsBuiltinTrackTypeName(typeName))
+            RejectUnknownKeys(entry, BuiltinTrackKeys(typeName));
+        var id = new TimelineTrackId(ReadString(entry, "id", required: true)!);
+        string name = ReadString(entry, "name", required: true)!;
+        var bindingId = new TimelineBindingId(ReadString(entry, "binding", required: true)!);
         TrackTypeId typeId = LookupTrackTypeId(typeName);
 
-        var track = new TimelineTrack(name, typeId, target);
+        var track = new TimelineTrack(id, name, typeId, bindingId);
         if (TryReadList(entry, "clips", out var clipEntries))
         {
             foreach (var clipEntry in clipEntries)
@@ -83,6 +121,7 @@ public static class TimelineTomlLoader
         }
 
         if (TryReadBool(entry, "muted", out bool muted)) track.Muted = muted;
+        if (TryReadBool(entry, "locked", out bool locked)) track.Locked = locked;
 
         return track;
     }
@@ -94,126 +133,210 @@ public static class TimelineTomlLoader
     {
         float startTime = ReadFloat(clipEntry, "start", required: true);
         float duration = ReadFloat(clipEntry, "duration", required: false, defaultValue: 0f);
+        var id = new TimelineClipId(ReadString(clipEntry, "id", required: true)!);
+        if (IsBuiltinTrackTypeName(trackTypeName))
+            RejectUnknownKeys(clipEntry, BuiltinClipKeys(trackTypeName));
 
-        // Custom track type? Defer to the extension registry so plugins can ship their own
-        // typed clip subclass without touching this switch. A registered builder also wins
-        // over the built-in switch, which lets editor extensions experiment with alternative
-        // clip shapes for a known track type.
         TimelineClip clip;
-        if (TimelineClipBuilderRegistry.TryGet(trackTypeName, out var custom) && custom is not null)
-        {
-            clip = custom(startTime, duration, trackEntry, clipEntry);
-        }
-        else
+        if (IsBuiltinTrackTypeName(trackTypeName))
         {
             clip = trackTypeName switch
             {
                 "TransformPosition" or "TransformScale" =>
-                    BuildCurveClipVec3(startTime, duration, clipEntry),
+                    BuildCurveClipVec3(id, startTime, duration, clipEntry),
                 "TransformRotation" =>
-                    BuildCurveClipQuat(startTime, duration, clipEntry),
+                    BuildCurveClipQuat(id, startTime, duration, clipEntry),
                 "AnimationOverride" =>
-                    BuildAnimationOverrideClip(startTime, duration, trackEntry, clipEntry),
-                "Activation" => new TimelineActivationClip(startTime, duration)
-                {
-                    ActiveWhenInClip = ReadActivationState(trackEntry, clipEntry),
-                },
+                    BuildAnimationOverrideClip(id, startTime, duration, trackEntry, clipEntry),
+                "Activation" => BuildActivationClip(id, startTime, duration, trackEntry, clipEntry),
+                "Control" => BuildControlClip(id, startTime, duration, clipEntry),
+                "NestedTimeline" => BuildNestedTimelineClip(id, startTime, duration, clipEntry),
+                "CameraCut" => BuildCameraCutClip(id, startTime, duration, clipEntry),
+                "CameraBlend" => BuildCameraBlendClip(id, startTime, duration, clipEntry),
+                "Playable" => BuildPlayableClip(id, startTime, duration, clipEntry),
                 "MethodCall" => new TimelineMethodCallClip(
+                    id,
                     startTime,
                     componentTypeName: ReadString(trackEntry, "component", required: true)!,
                     methodName: ReadString(trackEntry, "method", required: true)!),
-                "Audio" => BuildAudioClip(startTime, duration, clipEntry),
-                _ => new TimelineClip(startTime, duration),
+                "Audio" => BuildAudioClip(id, startTime, duration, clipEntry),
+                _ => throw new InvalidOperationException(
+                    $"timeline TOML: built-in track type '{trackTypeName}' has no clip builder"),
             };
+        }
+        else if (TimelineClipBuilderRegistry.TryGet(trackTypeName, out var custom) && custom is not null)
+        {
+            clip = custom(id, startTime, duration, trackEntry, clipEntry);
+        }
+        else
+        {
+            throw new FormatException(
+                $"timeline TOML: track type '{trackTypeName}' requires a registered clip builder");
         }
 
         ApplyClipTimingOptions(clip, clipEntry);
         return clip;
     }
 
+    private static TimelineControlClip BuildControlClip(
+        TimelineClipId id,
+        float startTime,
+        float duration,
+        IReadOnlyDictionary<string, object?> clipEntry)
+    {
+        return new TimelineControlClip(
+            id,
+            startTime,
+            duration,
+            new TimelineBindingId(ReadString(clipEntry, "binding", required: true)!),
+            ParseControlMode(ReadString(clipEntry, "mode", required: true)!));
+    }
+
+    private static TimelineNestedTimelineClip BuildNestedTimelineClip(
+        TimelineClipId id,
+        float startTime,
+        float duration,
+        IReadOnlyDictionary<string, object?> clipEntry)
+    {
+        return new TimelineNestedTimelineClip(
+            id,
+            startTime,
+            duration,
+            new TimelineBindingId(ReadString(clipEntry, "binding", required: true)!));
+    }
+
+    private static TimelineCameraCutClip BuildCameraCutClip(
+        TimelineClipId id,
+        float startTime,
+        float duration,
+        IReadOnlyDictionary<string, object?> clipEntry)
+    {
+        return new TimelineCameraCutClip(
+            id,
+            startTime,
+            duration,
+            new TimelineBindingId(ReadString(clipEntry, "camera", required: true)!));
+    }
+
+    private static TimelineCameraBlendClip BuildCameraBlendClip(
+        TimelineClipId id,
+        float startTime,
+        float duration,
+        IReadOnlyDictionary<string, object?> clipEntry)
+    {
+        var blendCurve = TryReadString(clipEntry, "blend_curve", out var rawCurve) && rawCurve is not null
+            ? ParseEase(rawCurve)
+            : Ease.Linear;
+        return new TimelineCameraBlendClip(
+            id,
+            startTime,
+            duration,
+            new TimelineBindingId(ReadString(clipEntry, "from_camera", required: true)!),
+            new TimelineBindingId(ReadString(clipEntry, "to_camera", required: true)!),
+            blendCurve);
+    }
+
+    private static TimelinePlayableClip BuildPlayableClip(
+        TimelineClipId id,
+        float startTime,
+        float duration,
+        IReadOnlyDictionary<string, object?> clipEntry)
+    {
+        return new TimelinePlayableClip(
+            id,
+            startTime,
+            duration,
+            new TimelineBindingId(ReadString(clipEntry, "binding", required: true)!));
+    }
+
     private static TimelineCurveClip<Vector3> BuildCurveClipVec3(
-        float startTime, float duration, IReadOnlyDictionary<string, object?> clipEntry)
+        TimelineClipId id, float startTime, float duration, IReadOnlyDictionary<string, object?> clipEntry)
     {
         var interp = ReadInterpolationMode(clipEntry);
         var keyframes = ReadList(clipEntry, "keyframes");
         var typed = new List<Keyframe<Vector3>>();
         foreach (var k in keyframes)
         {
+            RejectUnknownKeys(k, "time", "value");
             float time = ReadFloat(k, "time", required: true);
             var value = ReadVector3(k, "value");
             typed.Add(new Keyframe<Vector3>(time, value));
         }
-        return new TimelineCurveClip<Vector3>(startTime, duration, new AnimationCurve<Vector3>(typed, interp));
+        return new TimelineCurveClip<Vector3>(id, startTime, duration, new AnimationCurve<Vector3>(typed, interp));
     }
 
     private static TimelineCurveClip<Quaternion> BuildCurveClipQuat(
-        float startTime, float duration, IReadOnlyDictionary<string, object?> clipEntry)
+        TimelineClipId id, float startTime, float duration, IReadOnlyDictionary<string, object?> clipEntry)
     {
         var interp = ReadInterpolationMode(clipEntry);
         var keyframes = ReadList(clipEntry, "keyframes");
         var typed = new List<Keyframe<Quaternion>>();
         foreach (var k in keyframes)
         {
+            RejectUnknownKeys(k, "time", "value");
             float time = ReadFloat(k, "time", required: true);
             var value = ReadQuaternion(k, "value");
             typed.Add(new Keyframe<Quaternion>(time, value));
         }
-        return new TimelineCurveClip<Quaternion>(startTime, duration, new AnimationCurve<Quaternion>(typed, interp));
+        return new TimelineCurveClip<Quaternion>(id, startTime, duration, new AnimationCurve<Quaternion>(typed, interp));
     }
 
     private static TimelineCurveClip<float> BuildCurveClipFloat(
-        float startTime, float duration, IReadOnlyDictionary<string, object?> clipEntry)
+        TimelineClipId id, float startTime, float duration, IReadOnlyDictionary<string, object?> clipEntry)
     {
         var interp = ReadInterpolationMode(clipEntry);
         var keyframes = ReadList(clipEntry, "keyframes");
         var typed = new List<Keyframe<float>>();
         foreach (var k in keyframes)
         {
+            RejectUnknownKeys(k, "time", "value");
             float time = ReadFloat(k, "time", required: true);
             float value = ReadFloat(k, "value", required: true);
             typed.Add(new Keyframe<float>(time, value));
         }
-        return new TimelineCurveClip<float>(startTime, duration, new AnimationCurve<float>(typed, interp));
+        return new TimelineCurveClip<float>(id, startTime, duration, new AnimationCurve<float>(typed, interp));
     }
 
     private static TimelineAnimationOverrideClip BuildAnimationOverrideClip(
+        TimelineClipId id,
         float startTime,
         float duration,
         IReadOnlyDictionary<string, object?> trackEntry,
         IReadOnlyDictionary<string, object?> clipEntry)
     {
-        var curveClip = BuildCurveClipFloat(startTime, duration, clipEntry);
-        string parameterName = ReadString(clipEntry, "parameter", required: false)
-                               ?? ReadString(clipEntry, "parameter_name", required: false)
-                               ?? ReadString(trackEntry, "parameter", required: false)
-                               ?? ReadString(trackEntry, "parameter_name", required: true)!;
-        return new TimelineAnimationOverrideClip(startTime, duration, curveClip.Curve, parameterName);
+        var curveClip = BuildCurveClipFloat(id, startTime, duration, clipEntry);
+        string parameterName = ReadString(trackEntry, "parameter", required: true)!;
+        return new TimelineAnimationOverrideClip(id, startTime, duration, curveClip.Curve, parameterName);
     }
 
     private static TimelineAudioClip BuildAudioClip(
+        TimelineClipId id,
         float startTime,
         float duration,
         IReadOnlyDictionary<string, object?> clipEntry)
     {
-        string? sound = ReadString(clipEntry, "sound", required: false)
-                        ?? ReadString(clipEntry, "asset", required: false)
-                        ?? ReadString(clipEntry, "asset_id", required: false);
-        var clip = new TimelineAudioClip(startTime, duration, ParseAudioRef(sound));
-        if (TryReadFloat(clipEntry, "fade_out", out float fadeOut)
-            || TryReadFloat(clipEntry, "fade_out_seconds", out fadeOut))
+        string sound = ReadString(clipEntry, "sound", required: true)!;
+        var clip = new TimelineAudioClip(id, startTime, duration, ParseAudioRef(sound));
+        if (TryReadFloat(clipEntry, "fade_out", out float fadeOut))
         {
             clip.FadeOutSeconds = fadeOut;
         }
         return clip;
     }
 
-    private static bool ReadActivationState(
+    private static TimelineActivationClip BuildActivationClip(
+        TimelineClipId id,
+        float startTime,
+        float duration,
         IReadOnlyDictionary<string, object?> trackEntry,
         IReadOnlyDictionary<string, object?> clipEntry)
     {
-        if (TryReadBool(clipEntry, "active_when_in_clip", out bool clipValue)) return clipValue;
-        if (TryReadBool(trackEntry, "active_when_in_clip", out bool trackValue)) return trackValue;
-        return true;
+        return new TimelineActivationClip(id, startTime, duration)
+        {
+            ActiveWhenInClip = TryReadBool(clipEntry, "active_when_in_clip", out bool clipValue)
+                ? clipValue
+                : true,
+        };
     }
 
     private static void ApplyClipTimingOptions(TimelineClip clip, IReadOnlyDictionary<string, object?> entry)
@@ -232,24 +355,40 @@ public static class TimelineTomlLoader
     }
 
     // -----------------------------------------------------------------
-    // Signals + groups
+    // Markers + groups
     // -----------------------------------------------------------------
 
-    private static TimelineSignal LoadSignal(IReadOnlyDictionary<string, object?> entry) => new(
-        time: ReadFloat(entry, "time", required: true),
-        name: ReadString(entry, "name", required: true)!,
-        payload: ReadString(entry, "payload", required: false) ?? string.Empty);
+    private static TimelineMarker LoadMarker(IReadOnlyDictionary<string, object?> entry)
+    {
+        RejectUnknownKeys(entry, "id", "type", "time", "binding", "payload");
+        TimelineBindingId? bindingId = null;
+        if (TryReadString(entry, "binding", out var rawBinding) && rawBinding is not null)
+            bindingId = new TimelineBindingId(rawBinding);
+        return new TimelineMarker(
+            id: new TimelineMarkerId(ReadString(entry, "id", required: true)!),
+            typeId: LookupMarkerTypeId(ReadString(entry, "type", required: true)!),
+            time: ReadFloat(entry, "time", required: true),
+            bindingId: bindingId,
+            payload: ReadPayload(entry));
+    }
 
     private static TrackGroup LoadGroup(IReadOnlyDictionary<string, object?> entry)
     {
+        RejectUnknownKeys(entry, "id", "name", "tracks");
+        var id = new TimelineGroupId(ReadString(entry, "id", required: true)!);
         string name = ReadString(entry, "name", required: true)!;
-        var indices = new List<int>();
+        var trackIds = new List<TimelineTrackId>();
         if (TryReadRawList(entry, "tracks", out var raw))
         {
             foreach (var item in raw)
-                indices.Add(ConvertToInt(item, "tracks element"));
+            {
+                if (item is not string trackId)
+                    throw new FormatException(
+                        $"timeline TOML: tracks element must be a track id string (got {item?.GetType()})");
+                trackIds.Add(new TimelineTrackId(trackId));
+            }
         }
-        return new TrackGroup(name, indices);
+        return new TrackGroup(id, name, trackIds);
     }
 
     // -----------------------------------------------------------------
@@ -258,21 +397,101 @@ public static class TimelineTomlLoader
 
     /// <summary>
     /// Map a TOML <c>type = "..."</c> name to the generated <see cref="BuiltinTrackTypeId"/>.
-    /// Unknown names fall back to <see cref="TrackTypeId.Unbound"/> so a custom track type
-    /// can still be loaded; the registry will reject it at binder resolution if no factory
-    /// is registered for the id.
+    /// Unknown names are rejected. Custom track types must be registered by name before
+    /// loading the TOML that references them.
     /// </summary>
     private static TrackTypeId LookupTrackTypeId(string typeName)
     {
         if (Enum.TryParse<BuiltinTrackTypeId>(typeName, ignoreCase: false, out var id))
             return id.AsHandle();
-        return TimelineRegistry.TryResolveTrackType(typeName, out var customId)
-            ? customId
-            : TrackTypeId.Unbound;
+        if (TimelineRegistry.TryResolveTrackType(typeName, out var customId))
+            return customId;
+        throw new FormatException($"timeline TOML: unknown track type '{typeName}'");
     }
 
+    /// <summary>
+    /// Map a TOML <c>type = "..."</c> marker type name to a built-in or registered marker id.
+    /// </summary>
+    private static MarkerTypeId LookupMarkerTypeId(string typeName)
+    {
+        if (Enum.TryParse<BuiltinMarkerTypeId>(typeName, ignoreCase: false, out var id))
+            return id.AsHandle();
+        if (TimelineRegistry.TryResolveMarkerType(typeName, out var customId))
+            return customId;
+        throw new FormatException($"timeline TOML: unknown marker type '{typeName}'");
+    }
+
+    private static void RejectUnknownKeys(
+        IReadOnlyDictionary<string, object?> entry,
+        params string[] allowedKeys)
+    {
+        var allowed = new HashSet<string>(allowedKeys, StringComparer.Ordinal);
+        foreach (var key in entry.Keys)
+        {
+            if (!allowed.Contains(key))
+                throw new FormatException($"timeline TOML: unsupported key '{key}'");
+        }
+    }
+
+    private static string[] BuiltinTrackKeys(string typeName)
+    {
+        var baseKeys = new[] { "id", "name", "type", "binding", "clips", "muted", "locked" };
+        return typeName switch
+        {
+            "AnimationOverride" => baseKeys.Concat(new[] { "parameter" }).ToArray(),
+            "MethodCall" => baseKeys.Concat(new[] { "component", "method" }).ToArray(),
+            _ => baseKeys,
+        };
+    }
+
+    private static string[] BuiltinClipKeys(string typeName)
+    {
+        var baseKeys = new[]
+        {
+            "id",
+            "start",
+            "duration",
+            "speed",
+            "blend_in",
+            "blend_out",
+            "blend_in_curve",
+            "blend_out_curve",
+            "pre_extrapolation",
+            "post_extrapolation",
+        };
+
+        return typeName switch
+        {
+            "TransformPosition" or "TransformRotation" or "TransformScale" or "AnimationOverride" =>
+                baseKeys.Concat(new[] { "interpolation", "keyframes" }).ToArray(),
+            "Activation" => baseKeys.Concat(new[] { "active_when_in_clip" }).ToArray(),
+            "Audio" => baseKeys.Concat(new[] { "sound", "fade_out" }).ToArray(),
+            "MethodCall" => baseKeys,
+            "Control" => baseKeys.Concat(new[] { "binding", "mode" }).ToArray(),
+            "NestedTimeline" => baseKeys.Concat(new[] { "binding" }).ToArray(),
+            "CameraCut" => baseKeys.Concat(new[] { "camera" }).ToArray(),
+            "CameraBlend" => baseKeys.Concat(new[] { "from_camera", "to_camera", "blend_curve" }).ToArray(),
+            "Playable" => baseKeys.Concat(new[] { "binding" }).ToArray(),
+            _ => baseKeys,
+        };
+    }
+
+    private static bool IsBuiltinTrackTypeName(string typeName) =>
+        typeName is "TransformPosition"
+            or "TransformRotation"
+            or "TransformScale"
+            or "Activation"
+            or "Control"
+            or "NestedTimeline"
+            or "CameraCut"
+            or "CameraBlend"
+            or "Playable"
+            or "MethodCall"
+            or "AnimationOverride"
+            or "Audio";
+
     // -----------------------------------------------------------------
-    // Primitive readers -- handle the long/int/double/float normalization mismatch
+    // Primitive readers -- handle TOML numeric type normalization without accepting strings.
     // -----------------------------------------------------------------
 
     private static float ReadFloat(IReadOnlyDictionary<string, object?> entry, string key,
@@ -368,6 +587,36 @@ public static class TimelineTomlLoader
         return false;
     }
 
+    private static IReadOnlyDictionary<string, string> ReadPayload(IReadOnlyDictionary<string, object?> entry)
+    {
+        if (!entry.TryGetValue("payload", out var raw) || raw is null)
+            return new Dictionary<string, string>(StringComparer.Ordinal);
+
+        var payload = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (raw is IReadOnlyDictionary<string, object?> readOnly)
+        {
+            foreach (var (key, value) in readOnly)
+                AddPayloadValue(payload, key, value);
+            return payload;
+        }
+        if (raw is IDictionary<string, object?> mutable)
+        {
+            foreach (var (key, value) in mutable)
+                AddPayloadValue(payload, key, value);
+            return payload;
+        }
+        throw new FormatException(
+            $"timeline TOML: payload must be an inline table with string values (got {raw.GetType()})");
+    }
+
+    private static void AddPayloadValue(Dictionary<string, string> payload, string key, object? value)
+    {
+        if (value is not string text)
+            throw new FormatException(
+                $"timeline TOML: payload key '{key}' must be a string value (got {value?.GetType()})");
+        payload[key] = text;
+    }
+
     private static Vector3 ReadVector3(IReadOnlyDictionary<string, object?> entry, string key)
     {
         if (!entry.TryGetValue(key, out var raw) || raw is not System.Collections.IEnumerable enumerable)
@@ -390,24 +639,34 @@ public static class TimelineTomlLoader
 
     private static InterpolationMode ReadInterpolationMode(IReadOnlyDictionary<string, object?> entry)
     {
-        // The spec puts the interpolation under [tracks.clips.curve] but a flatter "interpolation" key is also
-        // accepted so an inline schema-derived dict does not need a nested table.
         if (TryReadString(entry, "interpolation", out var s) && s is not null) return ParseInterpolation(s);
-        if (entry.TryGetValue("curve", out var rawCurve) && rawCurve is IReadOnlyDictionary<string, object?> curve)
-        {
-            if (TryReadString(curve, "interpolation", out var cs) && cs is not null) return ParseInterpolation(cs);
-        }
         return InterpolationMode.Linear;
     }
 
     private static InterpolationMode ParseInterpolation(string raw) =>
-        Enum.TryParse<InterpolationMode>(raw, ignoreCase: true, out var mode) ? mode : InterpolationMode.Linear;
+        Enum.TryParse<InterpolationMode>(raw, ignoreCase: false, out var mode)
+            ? mode
+            : throw new FormatException($"timeline TOML: unknown interpolation mode '{raw}'");
 
     private static Ease ParseEase(string raw) =>
-        Enum.TryParse<Ease>(raw, ignoreCase: true, out var ease) ? ease : Ease.Linear;
+        Enum.TryParse<Ease>(raw, ignoreCase: false, out var ease)
+            ? ease
+            : throw new FormatException($"timeline TOML: unknown ease '{raw}'");
 
     private static ClipExtrapolation ParseExtrapolation(string raw) =>
-        Enum.TryParse<ClipExtrapolation>(raw, ignoreCase: true, out var mode) ? mode : ClipExtrapolation.None;
+        Enum.TryParse<ClipExtrapolation>(raw, ignoreCase: false, out var mode)
+            ? mode
+            : throw new FormatException($"timeline TOML: unknown clip extrapolation mode '{raw}'");
+
+    private static TimelineBindingKind ParseBindingKind(string raw) =>
+        Enum.TryParse<TimelineBindingKind>(raw, ignoreCase: false, out var kind)
+            ? kind
+            : throw new FormatException($"timeline TOML: unknown binding kind '{raw}'");
+
+    private static TimelineControlMode ParseControlMode(string raw) =>
+        Enum.TryParse<TimelineControlMode>(raw, ignoreCase: false, out var mode)
+            ? mode
+            : throw new FormatException($"timeline TOML: unknown control mode '{raw}'");
 
     private static AssetRef<AudioClipAsset> ParseAudioRef(string? raw)
     {
@@ -424,16 +683,7 @@ public static class TimelineTomlLoader
         double d => (float)d,
         int i => i,
         long l => l,
-        string s when float.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out float p) => p,
         _ => throw new FormatException($"timeline TOML: '{field}' cannot be converted to float (got {raw.GetType()})"),
     };
 
-    private static int ConvertToInt(object? raw, string field) => raw switch
-    {
-        null => throw new FormatException($"timeline TOML: '{field}' is null"),
-        int i => i,
-        long l => checked((int)l),
-        double d => checked((int)d),
-        _ => throw new FormatException($"timeline TOML: '{field}' cannot be converted to int (got {raw.GetType()})"),
-    };
 }

@@ -22,7 +22,10 @@ public sealed class AnimationOverrideBinder : ITrackBinder<float>
     /// <inheritdoc/>
     public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime)
     {
-        if (clip is not TimelineAnimationOverrideClip overrideClip) return;
+        if (clip is not TimelineAnimationOverrideClip overrideClip)
+            throw new ArgumentException(
+                "AnimationOverrideBinder requires a TimelineAnimationOverrideClip.",
+                nameof(clip));
         Apply(entity, overrideClip.Curve.Sample(localTime), overrideClip.ParameterName);
     }
 
@@ -49,7 +52,10 @@ public sealed class AnimationOverrideBinder : ITrackBinder<float>
     /// <inheritdoc/>
     public void OnClipEnter(EntityRef entity, TimelineClip clip)
     {
-        if (clip is not TimelineAnimationOverrideClip overrideClip) return;
+        if (clip is not TimelineAnimationOverrideClip overrideClip)
+            throw new ArgumentException(
+                "AnimationOverrideBinder requires a TimelineAnimationOverrideClip.",
+                nameof(clip));
         if (entity.Inner.Bits == 0)
         {
             overrideClip.Snapshot = null;
@@ -70,7 +76,10 @@ public sealed class AnimationOverrideBinder : ITrackBinder<float>
     /// <inheritdoc/>
     public void OnClipExit(EntityRef entity, TimelineClip clip)
     {
-        if (clip is not TimelineAnimationOverrideClip overrideClip) return;
+        if (clip is not TimelineAnimationOverrideClip overrideClip)
+            throw new ArgumentException(
+                "AnimationOverrideBinder requires a TimelineAnimationOverrideClip.",
+                nameof(clip));
         if (overrideClip.Snapshot is not float snapshotValue) return;
 
         try

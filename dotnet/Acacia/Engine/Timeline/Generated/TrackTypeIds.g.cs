@@ -20,12 +20,22 @@ public enum BuiltinTrackTypeId : uint
     TransformScale = 3,
     /// <summary>Built-in Activation binder.</summary>
     Activation = 4,
+    /// <summary>Built-in Control binder.</summary>
+    Control = 5,
+    /// <summary>Built-in NestedTimeline binder.</summary>
+    NestedTimeline = 6,
+    /// <summary>Built-in CameraCut binder.</summary>
+    CameraCut = 7,
+    /// <summary>Built-in CameraBlend binder.</summary>
+    CameraBlend = 8,
+    /// <summary>Built-in Playable binder.</summary>
+    Playable = 9,
     /// <summary>Built-in MethodCall binder.</summary>
-    MethodCall = 5,
+    MethodCall = 10,
     /// <summary>Drives `AnimationGraph` (f32) on the resolved target.</summary>
-    AnimationOverride = 6,
+    AnimationOverride = 11,
     /// <summary>Built-in Audio binder.</summary>
-    Audio = 7,
+    Audio = 12,
 }
 
 /// <summary>Convenience conversions between the generated enum and the typed handle.</summary>

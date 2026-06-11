@@ -27,11 +27,12 @@ public sealed class TimelineAnimationOverrideClip : TimelineClip
 
     /// <summary>Construct an override clip with timing, curve, and the target parameter name.</summary>
     public TimelineAnimationOverrideClip(
+        TimelineClipId id,
         float startTime,
         float duration,
         AnimationCurve<float> curve,
         string parameterName)
-        : base(startTime, duration)
+        : base(id, startTime, duration)
     {
         ArgumentNullException.ThrowIfNull(curve);
         ArgumentException.ThrowIfNullOrEmpty(parameterName);

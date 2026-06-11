@@ -25,16 +25,20 @@ public class TimelineClip
     /// Construct a clip with its immutable timing boundaries. Defaults match the spec
     /// (speed = 1, blends at 0 with linear curves, no extrapolation).
     /// </summary>
-    public TimelineClip(float startTime, float duration)
+    public TimelineClip(TimelineClipId id, float startTime, float duration)
     {
         if (float.IsNaN(startTime) || float.IsInfinity(startTime))
             throw new ArgumentException("StartTime must be finite.", nameof(startTime));
         if (float.IsNaN(duration) || float.IsInfinity(duration) || duration < 0f)
             throw new ArgumentException("Duration must be finite and non-negative.", nameof(duration));
 
+        Id = id;
         StartTime = startTime;
         Duration = duration;
     }
+
+    /// <summary>Stable authored id for diagnostics, grouping, and editor selection.</summary>
+    public TimelineClipId Id { get; }
 
     /// <summary>Start time in seconds relative to the owning timeline's zero.</summary>
     public float StartTime { get; }

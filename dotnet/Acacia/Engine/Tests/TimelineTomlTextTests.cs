@@ -199,18 +199,26 @@ public class TimelineTomlTextTests
     [Fact]
     public void LoadAsset_SpecSection10Example_BuildsExpectedTimeline()
     {
-        // Subset of the spec example, focusing on tracks + signals + groups so it stays
+        // Subset of the spec example, focusing on tracks + markers + groups so it stays
         // compact. The asset constructor + loader handle the full validation.
         var asset = TimelineTomlText.LoadAsset("""
             [timeline]
+            schema = "acacia.timeline.v1"
             duration = 10.0
 
+            [[timeline.bindings]]
+            id = "Root"
+            kind = "Entity"
+            required = true
+
             [[timeline.tracks]]
+            id = "CameraPosition"
             name = "CameraPosition"
             type = "TransformPosition"
-            target = "."
+            binding = "Root"
 
             [[timeline.tracks.clips]]
+            id = "CameraMove"
             start = 0.0
             duration = 5.0
             interpolation = "Linear"
@@ -223,33 +231,39 @@ public class TimelineTomlTextTests
             time = 5.0
             value = [0.0, 3.0, 0.0]
 
-            [[timeline.signals]]
+            [[timeline.markers]]
+            id = "SubtitleStart"
+            type = "Signal"
             time = 2.0
-            name = "SubtitleStart"
-            payload = "Welcome to the arena."
+            payload = { value = "Welcome to the arena." }
 
-            [[timeline.signals]]
+            [[timeline.markers]]
+            id = "SubtitleEnd"
+            type = "Signal"
             time = 8.0
-            name = "SubtitleEnd"
 
             [[timeline.groups]]
+            id = "CameraGroup"
             name = "Camera"
-            tracks = [0]
+            tracks = ["CameraPosition"]
             """);
 
         Assert.Equal(10f, asset.Duration);
         Assert.Single(asset.Tracks);
+        Assert.Equal(new TimelineTrackId("CameraPosition"), asset.Tracks[0].Id);
         Assert.Equal("CameraPosition", asset.Tracks[0].Name);
-        Assert.Equal(".", asset.Tracks[0].TargetPath);
+        Assert.Equal(new TimelineBindingId("Root"), asset.Tracks[0].BindingId);
         Assert.False(asset.Tracks[0].TypeId.IsUnbound);
 
-        Assert.Equal(2, asset.Signals.Count);
-        Assert.Equal("SubtitleStart", asset.Signals[0].Name);
-        Assert.Equal("Welcome to the arena.", asset.Signals[0].Payload);
-        Assert.Equal("SubtitleEnd", asset.Signals[1].Name);
+        Assert.Equal(2, asset.Markers.Count);
+        Assert.Equal(new TimelineMarkerId("SubtitleStart"), asset.Markers[0].Id);
+        Assert.Equal(BuiltinMarkerTypeId.Signal.AsHandle(), asset.Markers[0].TypeId);
+        Assert.Equal("Welcome to the arena.", asset.Markers[0].Payload["value"]);
+        Assert.Equal(new TimelineMarkerId("SubtitleEnd"), asset.Markers[1].Id);
 
         Assert.Single(asset.Groups);
-        Assert.Equal(new[] { 0 }, asset.Groups[0].TrackIndices);
+        Assert.Equal(new TimelineGroupId("CameraGroup"), asset.Groups[0].Id);
+        Assert.Equal(new[] { new TimelineTrackId("CameraPosition") }, asset.Groups[0].TrackIds);
     }
 
     [Fact]

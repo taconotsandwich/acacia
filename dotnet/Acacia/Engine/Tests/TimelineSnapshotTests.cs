@@ -62,7 +62,7 @@ public class TimelineSnapshotTests
 
         // -- Track A: Vec3 position, 3 clips back-to-back covering [0, 1.875]
         // Each clip uses a constant curve so the per-frame Apply is the curve's constant.
-        var posTrack = new TimelineTrack("Pos", PosId, ".");
+        var posTrack = Track("Pos", PosId);
         posTrack.AddClip(MakeConstantVec3Clip(0f, 0.625f, new Vector3(1f, 0f, 0f)));
         posTrack.AddClip(MakeConstantVec3Clip(0.625f, 0.625f, new Vector3(2f, 0f, 0f)));
         posTrack.AddClip(MakeConstantVec3Clip(1.25f, 0.625f, new Vector3(3f, 0f, 0f)));
@@ -72,20 +72,21 @@ public class TimelineSnapshotTests
         var altId = new TrackTypeId(uint.MaxValue - 3);
         var altBinder = new CaptureVec3Binder("snapshot.alt");
         TimelineRegistry.Register(altId, () => altBinder);
-        var altTrack = new TimelineTrack("Alt", altId, ".");
+        var altTrack = Track("Alt", altId);
         altTrack.AddClip(MakeConstantVec3Clip(0f, 0.25f, new Vector3(0f, 1f, 0f)));
         altTrack.AddClip(MakeConstantVec3Clip(0.5f, 0.25f, new Vector3(0f, 2f, 0f)));
         altTrack.AddClip(MakeConstantVec3Clip(1.0f, 0.25f, new Vector3(0f, 3f, 0f)));
         altTrack.AddClip(MakeConstantVec3Clip(1.5f, 0.25f, new Vector3(0f, 4f, 0f)));
 
         // -- Track C: Activation with 3 clips. Tests OnClipEnter/Exit lifecycle.
-        var actTrack = new TimelineTrack("Toggle", ActId, ".");
-        actTrack.AddClip(new TimelineActivationClip(0.125f, 0.25f));
-        actTrack.AddClip(new TimelineActivationClip(0.75f, 0.5f));
-        actTrack.AddClip(new TimelineActivationClip(1.5f, 0.25f));
+        var actTrack = Track("Toggle", ActId);
+        actTrack.AddClip(ActivationClip("toggle-a", 0.125f, 0.25f));
+        actTrack.AddClip(ActivationClip("toggle-b", 0.75f, 0.5f));
+        actTrack.AddClip(ActivationClip("toggle-c", 1.5f, 0.25f));
 
-        var asset = new TimelineAsset(2f, new[] { posTrack, altTrack, actTrack });
-        var player = new TimelinePlayer { Timeline = asset };
+        var asset = Asset(2f, new[] { posTrack, altTrack, actTrack });
+        var player = new TimelinePlayer();
+        player.SetTimeline(asset, RootBindings());
 
         const int totalFrames = 120;
         const float dt = 1f / 64f;  // exact in float
@@ -145,7 +146,7 @@ public class TimelineSnapshotTests
         TimelineRegistry.Register(trackBId, () => binderB);
 
         // -- Track A: 2 clips overlapping in [0.25, 0.75]
-        var trackA = new TimelineTrack("A", trackAId, ".");
+        var trackA = Track("A", trackAId);
         var aClip1 = MakeConstantVec3Clip(0f, 0.75f, new Vector3(0f, 0f, 0f));
         aClip1.BlendOutDuration = 0.5f;        // ramps 1 -> 0 over [0.25, 0.75]
         aClip1.BlendOutCurve = Tweening.Ease.Linear;
@@ -156,7 +157,7 @@ public class TimelineSnapshotTests
         trackA.AddClip(aClip2);
 
         // -- Track B: same shape, different values; blended independently from Track A.
-        var trackB = new TimelineTrack("B", trackBId, ".");
+        var trackB = Track("B", trackBId);
         var bClip1 = MakeConstantVec3Clip(0f, 0.75f, new Vector3(0f, 0f, 0f));
         bClip1.BlendOutDuration = 0.5f;
         bClip1.BlendOutCurve = Tweening.Ease.Linear;
@@ -166,8 +167,9 @@ public class TimelineSnapshotTests
         trackB.AddClip(bClip1);
         trackB.AddClip(bClip2);
 
-        var asset = new TimelineAsset(1f, new[] { trackA, trackB });
-        var player = new TimelinePlayer { Timeline = asset };
+        var asset = Asset(1f, new[] { trackA, trackB });
+        var player = new TimelinePlayer();
+        player.SetTimeline(asset, RootBindings());
 
         const int totalFrames = 60;
         const float dt = 1f / 64f;
@@ -214,6 +216,6 @@ public class TimelineSnapshotTests
                 new Keyframe<Vector3>(duration, value),
             },
             InterpolationMode.Linear);
-        return new TimelineCurveClip<Vector3>(startTime, duration, curve);
+        return CurveClip($"vec3-{startTime.ToString(Inv)}-{duration.ToString(Inv)}", startTime, duration, curve);
     }
 }

@@ -18,8 +18,9 @@ public class TimelineDataModelTests
     [Fact]
     public void TimelineClip_DefaultsMatchSpec()
     {
-        var clip = new TimelineClip(startTime: 1f, duration: 2f);
+        var clip = Clip("clip", startTime: 1f, duration: 2f);
 
+        Assert.Equal(new TimelineClipId("clip"), clip.Id);
         Assert.Equal(1f, clip.StartTime);
         Assert.Equal(2f, clip.Duration);
         Assert.Equal(3f, clip.EndTime);
@@ -35,38 +36,39 @@ public class TimelineDataModelTests
     [Fact]
     public void TimelineClip_NegativeOrNonFiniteTiming_Throws()
     {
-        Assert.Throws<ArgumentException>(() => new TimelineClip(0f, -1f));
-        Assert.Throws<ArgumentException>(() => new TimelineClip(float.NaN, 1f));
-        Assert.Throws<ArgumentException>(() => new TimelineClip(0f, float.PositiveInfinity));
+        Assert.Throws<ArgumentException>(() => Clip("bad", 0f, -1f));
+        Assert.Throws<ArgumentException>(() => Clip("bad", float.NaN, 1f));
+        Assert.Throws<ArgumentException>(() => Clip("bad", 0f, float.PositiveInfinity));
     }
 
     [Fact]
     public void TimelineClip_ZeroDuration_IsValid_ForInstantaneousEvents()
     {
-        var clip = new TimelineClip(2.5f, 0f);
+        var clip = Clip("instant", 2.5f, 0f);
         Assert.Equal(2.5f, clip.EndTime);
     }
 
     // ---------------------------------------------------------------------
-    // TimelineSignal
+    // TimelineMarker
     // ---------------------------------------------------------------------
 
     [Fact]
-    public void TimelineSignal_ConstructsWithNameAndOptionalPayload()
+    public void TimelineMarker_ConstructsWithIdTypeAndOptionalPayload()
     {
-        var named = new TimelineSignal(1.5f, "SubtitleStart");
-        Assert.Equal("SubtitleStart", named.Name);
-        Assert.Equal(string.Empty, named.Payload);
+        var named = Marker("SubtitleStart", 1.5f);
+        Assert.Equal(new TimelineMarkerId("SubtitleStart"), named.Id);
+        Assert.Equal(BuiltinMarkerTypeId.Signal.AsHandle(), named.TypeId);
+        Assert.Empty(named.Payload);
 
-        var withPayload = new TimelineSignal(2f, "DoorOpen", payload: "north");
-        Assert.Equal("north", withPayload.Payload);
+        var withPayload = Marker("DoorOpen", 2f, payload: "north");
+        Assert.Equal("north", withPayload.Payload["value"]);
     }
 
     [Fact]
-    public void TimelineSignal_EmptyOrNonFiniteInput_Throws()
+    public void TimelineMarker_EmptyOrNonFiniteInput_Throws()
     {
-        Assert.Throws<ArgumentException>(() => new TimelineSignal(1f, ""));
-        Assert.Throws<ArgumentException>(() => new TimelineSignal(float.NaN, "X"));
+        Assert.Throws<ArgumentException>(() => Marker("", 1f));
+        Assert.Throws<ArgumentException>(() => Marker("X", float.NaN));
     }
 
     // ---------------------------------------------------------------------
@@ -76,10 +78,10 @@ public class TimelineDataModelTests
     [Fact]
     public void TimelineTrack_AddClip_KeepsClipsSortedByStartTime()
     {
-        var track = new TimelineTrack("CameraPos", TrackTypeId.Unbound, ".");
-        track.AddClip(new TimelineClip(2f, 1f));
-        track.AddClip(new TimelineClip(0f, 1f));
-        track.AddClip(new TimelineClip(1f, 1f));
+        var track = Track("CameraPos", TrackTypeId.Unbound);
+        track.AddClip(Clip("two", 2f, 1f));
+        track.AddClip(Clip("zero", 0f, 1f));
+        track.AddClip(Clip("one", 1f, 1f));
 
         Assert.Equal(new[] { 0f, 1f, 2f }, track.Clips.Select(c => c.StartTime));
     }
@@ -87,9 +89,22 @@ public class TimelineDataModelTests
     [Fact]
     public void TimelineTrack_BinderIsNullUntilRegistryResolves()
     {
-        var track = new TimelineTrack("Activation", new TrackTypeId(42), "Enemies/Boss");
+        var track = Track("Activation", new TrackTypeId(42), bindingId: new TimelineBindingId("Boss"));
         Assert.Null(track.Binder);
         Assert.False(track.Muted);
+        Assert.Equal(new TimelineBindingId("Boss"), track.BindingId);
+    }
+
+    [Fact]
+    public void TimelineBindingSet_TimeControlBinding_RoundTrips()
+    {
+        var id = new TimelineBindingId("Clock");
+        var player = new TimelinePlayer();
+        var bindings = new TimelineBindingSet().BindTimeControl(id, player);
+
+        Assert.True(bindings.HasTimeControl(id));
+        Assert.True(bindings.TryGetTimeControl(id, out var timeControl));
+        Assert.Same(player, timeControl);
     }
 
     // ---------------------------------------------------------------------
@@ -111,35 +126,37 @@ public class TimelineDataModelTests
     [Fact]
     public void TimelineAsset_Construction_ExposesReadOnlyCollections()
     {
-        var t = new TimelineTrack("Pos", new TrackTypeId(1), ".");
-        t.AddClip(new TimelineClip(0f, 5f));
+        var t = Track("Pos", new TrackTypeId(1));
+        t.AddClip(Clip("move", 0f, 5f));
 
-        var asset = new TimelineAsset(
+        var asset = Asset(
             duration: 10f,
             tracks: new[] { t },
-            signals: new[]
+            markers: new[]
             {
-                new TimelineSignal(8f, "End"),
-                new TimelineSignal(2f, "Start"),
+                Marker("End", 8f),
+                Marker("Start", 2f),
             },
-            groups: new[] { new TrackGroup("Camera", new[] { 0 }) });
+            groups: new[] { Group("CameraGroup", "Camera", new[] { new TimelineTrackId("Pos") }) });
 
+        Assert.Equal(TimelineAsset.V1Schema, asset.Schema);
+        Assert.Equal(new TimelineBindingId("Root"), asset.Bindings[0].Id);
         Assert.Equal(10f, asset.Duration);
         Assert.Single(asset.Tracks);
         Assert.Same(t, asset.Tracks[0]);
-        Assert.Equal(2, asset.Signals.Count);
-        Assert.Equal("Start", asset.Signals[0].Name);
-        Assert.Equal("End", asset.Signals[1].Name);
+        Assert.Equal(2, asset.Markers.Count);
+        Assert.Equal(new TimelineMarkerId("Start"), asset.Markers[0].Id);
+        Assert.Equal(new TimelineMarkerId("End"), asset.Markers[1].Id);
         Assert.Single(asset.Groups);
-        Assert.Equal(new[] { 0 }, asset.Groups[0].TrackIndices);
+        Assert.Equal(new[] { new TimelineTrackId("Pos") }, asset.Groups[0].TrackIds);
     }
 
     [Fact]
     public void TimelineAsset_NegativeOrNonFiniteDuration_Throws()
     {
         Assert.Throws<ArgumentException>(() =>
-            new TimelineAsset(-1f, Array.Empty<TimelineTrack>()));
+            Asset(-1f));
         Assert.Throws<ArgumentException>(() =>
-            new TimelineAsset(float.PositiveInfinity, Array.Empty<TimelineTrack>()));
+            Asset(float.PositiveInfinity));
     }
 }

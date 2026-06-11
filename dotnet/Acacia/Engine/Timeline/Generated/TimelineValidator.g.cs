@@ -6,12 +6,11 @@
 namespace Acacia.Engine.Timeline;
 
 /// <summary>
-/// Build-time validation entry point for timeline assets. The body is filled in by the
-/// validator commit; this stub exists so the file set is stable.
+/// Generated validation entry point for timeline assets.
 /// </summary>
 internal static class GeneratedTimelineValidator
 {
-    /// <summary>No checks yet. Returns an empty diagnostic list.</summary>
-    internal static IReadOnlyList<string> Validate(TimelineAsset _) =>
-        Array.Empty<string>();
+    /// <summary>Run timeline validation checks and return concrete diagnostics.</summary>
+    internal static IReadOnlyList<TimelineValidationDiagnostic> Validate(TimelineAsset asset) =>
+        TimelineValidator.Validate(asset);
 }

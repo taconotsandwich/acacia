@@ -8,7 +8,7 @@ namespace Acacia.Engine.Tests;
 /// <summary>
 /// Sampler math + the formally verifiable properties enumerated in spec section 14:
 /// linear-clip sampling correctness, seek correctness (statelessness), and blend weight
-/// normalization. Stateful properties (signal fire timing, fired-set behavior) belong on the
+/// normalization. Stateful properties (marker fire timing, fired-set behavior) belong on the
 /// TimelinePlayer test suite and land alongside that class.
 /// </summary>
 public class TimelineSamplerTests
@@ -22,7 +22,8 @@ public class TimelineSamplerTests
     [Fact]
     public void ClipLocalTime_AppliesStartOffsetAndSpeedMultiplier()
     {
-        var clip = new TimelineClip(startTime: 1f, duration: 2f) { SpeedMultiplier = 2f };
+        var clip = Clip("clip", startTime: 1f, duration: 2f);
+        clip.SpeedMultiplier = 2f;
         Assert.Equal(0f, TimelineSampler.ClipLocalTime(clip, 1f), Tol);
         Assert.Equal(2f, TimelineSampler.ClipLocalTime(clip, 2f), Tol);
         Assert.Equal(4f, TimelineSampler.ClipLocalTime(clip, 3f), Tol);
@@ -31,7 +32,7 @@ public class TimelineSamplerTests
     [Fact]
     public void ClipNormalizedTime_ClampsAndScales()
     {
-        var clip = new TimelineClip(startTime: 1f, duration: 4f);
+        var clip = Clip("clip", startTime: 1f, duration: 4f);
         Assert.Equal(0f, TimelineSampler.ClipNormalizedTime(clip, -10f), Tol);
         Assert.Equal(0f, TimelineSampler.ClipNormalizedTime(clip, 1f), Tol);
         Assert.Equal(0.5f, TimelineSampler.ClipNormalizedTime(clip, 3f), Tol);
@@ -42,7 +43,7 @@ public class TimelineSamplerTests
     [Fact]
     public void ClipLocalTime_AndNormalizedTime_ReturnZeroForInstantClips()
     {
-        var instant = new TimelineClip(2f, 0f);
+        var instant = Clip("instant", 2f, 0f);
         Assert.Equal(0f, TimelineSampler.ClipLocalTime(instant, 2f));
         Assert.Equal(0f, TimelineSampler.ClipNormalizedTime(instant, 2f));
     }
@@ -54,7 +55,7 @@ public class TimelineSamplerTests
     [Fact]
     public void ClipBlendWeight_NoRamps_IsOneInsideAndZeroOutside()
     {
-        var clip = new TimelineClip(0f, 2f);
+        var clip = Clip("clip", 0f, 2f);
         Assert.Equal(0f, TimelineSampler.ClipBlendWeight(clip, -0.5f));
         Assert.Equal(1f, TimelineSampler.ClipBlendWeight(clip, 0f));
         Assert.Equal(1f, TimelineSampler.ClipBlendWeight(clip, 1f));
@@ -66,11 +67,9 @@ public class TimelineSamplerTests
     [Fact]
     public void ClipBlendWeight_LinearInRamp_LiftsFromZeroToOne()
     {
-        var clip = new TimelineClip(0f, 4f)
-        {
-            BlendInCurve = Ease.Linear,
-            BlendInDuration = 1f,
-        };
+        var clip = Clip("clip", 0f, 4f);
+        clip.BlendInCurve = Ease.Linear;
+        clip.BlendInDuration = 1f;
         Assert.Equal(0f, TimelineSampler.ClipBlendWeight(clip, 0f), Tol);
         Assert.Equal(0.25f, TimelineSampler.ClipBlendWeight(clip, 0.25f), Tol);
         Assert.Equal(0.5f, TimelineSampler.ClipBlendWeight(clip, 0.5f), Tol);
@@ -81,11 +80,9 @@ public class TimelineSamplerTests
     [Fact]
     public void ClipBlendWeight_LinearOutRamp_FallsFromOneToZero()
     {
-        var clip = new TimelineClip(0f, 4f)
-        {
-            BlendOutCurve = Ease.Linear,
-            BlendOutDuration = 1f,
-        };
+        var clip = Clip("clip", 0f, 4f);
+        clip.BlendOutCurve = Ease.Linear;
+        clip.BlendOutDuration = 1f;
         Assert.Equal(1f, TimelineSampler.ClipBlendWeight(clip, 2.5f), Tol);
         Assert.Equal(1f, TimelineSampler.ClipBlendWeight(clip, 3f), Tol);
         Assert.Equal(0.5f, TimelineSampler.ClipBlendWeight(clip, 3.5f), Tol);
@@ -96,7 +93,7 @@ public class TimelineSamplerTests
     [Fact]
     public void ClipBlendWeight_InstantClip_PeaksOnlyAtStart()
     {
-        var instant = new TimelineClip(2f, 0f);
+        var instant = Clip("instant", 2f, 0f);
         Assert.Equal(1f, TimelineSampler.ClipBlendWeight(instant, 2f));
         Assert.Equal(0f, TimelineSampler.ClipBlendWeight(instant, 1.9f));
         Assert.Equal(0f, TimelineSampler.ClipBlendWeight(instant, 2.1f));
@@ -109,8 +106,8 @@ public class TimelineSamplerTests
     [Fact]
     public void FindActiveClips_SingleNonOverlappingClip_ReturnsItAsPrimary()
     {
-        var track = new TimelineTrack("Pos", new TrackTypeId(1), ".");
-        var clip = new TimelineClip(1f, 2f);
+        var track = Track("Pos", new TrackTypeId(1));
+        var clip = Clip("clip", 1f, 2f);
         track.AddClip(clip);
 
         var active = TimelineSampler.FindActiveClips(track, 2f);
@@ -121,9 +118,9 @@ public class TimelineSamplerTests
     [Fact]
     public void FindActiveClips_OutsideAllClips_ReturnsBothNull()
     {
-        var track = new TimelineTrack("Pos", new TrackTypeId(1), ".");
-        track.AddClip(new TimelineClip(0f, 1f));
-        track.AddClip(new TimelineClip(2f, 1f));
+        var track = Track("Pos", new TrackTypeId(1));
+        track.AddClip(Clip("a", 0f, 1f));
+        track.AddClip(Clip("b", 2f, 1f));
 
         var active = TimelineSampler.FindActiveClips(track, 1.5f);
         Assert.Null(active.Primary);
@@ -133,9 +130,9 @@ public class TimelineSamplerTests
     [Fact]
     public void FindActiveClips_TwoOverlappingClips_FillsPrimaryAndSecondaryByStartTime()
     {
-        var track = new TimelineTrack("Pos", new TrackTypeId(1), ".");
-        var clipA = new TimelineClip(0f, 3f);
-        var clipB = new TimelineClip(2f, 3f);
+        var track = Track("Pos", new TrackTypeId(1));
+        var clipA = Clip("a", 0f, 3f);
+        var clipB = Clip("b", 2f, 3f);
         track.AddClip(clipA);
         track.AddClip(clipB);
 
@@ -149,10 +146,10 @@ public class TimelineSamplerTests
     {
         // Build-time validator rejects this configuration; this test pins runtime
         // graceful behavior so a misconfigured asset cannot crash playback.
-        var track = new TimelineTrack("Pos", new TrackTypeId(1), ".");
-        var a = new TimelineClip(0f, 5f);
-        var b = new TimelineClip(1f, 5f);
-        var c = new TimelineClip(2f, 5f);
+        var track = Track("Pos", new TrackTypeId(1));
+        var a = Clip("a", 0f, 5f);
+        var b = Clip("b", 1f, 5f);
+        var c = Clip("c", 2f, 5f);
         track.AddClip(a); track.AddClip(b); track.AddClip(c);
 
         var active = TimelineSampler.FindActiveClips(track, 3f);
@@ -212,7 +209,8 @@ public class TimelineSamplerTests
     [Fact]
     public void Sampler_IsStateless_RepeatedQueriesProduceIdenticalOutput()
     {
-        var clip = new TimelineClip(0f, 2f) { BlendInDuration = 0.5f };
+        var clip = Clip("clip", 0f, 2f);
+        clip.BlendInDuration = 0.5f;
 
         for (int trial = 0; trial < 4; trial++)
         {
@@ -241,7 +239,7 @@ public class TimelineSamplerTests
     [Fact]
     public void LinearCurveSampledAtClipBoundaries_MatchesExpectedKeyframeValues()
     {
-        var clip = new TimelineClip(startTime: 1f, duration: 4f);
+        var clip = Clip("clip", startTime: 1f, duration: 4f);
         var curve = new AnimationCurve<float>(
             new[]
             {

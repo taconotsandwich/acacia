@@ -6,7 +6,7 @@ namespace Acacia.Engine.Tests;
 
 /// <summary>
 /// Tests the loader-extension hook that lets plugins ship custom track types with their own
-/// typed clip subclasses. Verifies registration, lookup, ordering vs the built-in switch,
+/// typed clip subclasses. Verifies registration, lookup, reserved built-in names,
 /// and that values flow end-to-end through TimelineTomlText -> custom builder -> sampler.
 /// </summary>
 public class TimelineClipBuilderRegistryTests
@@ -22,54 +22,16 @@ public class TimelineClipBuilderRegistryTests
         public void Apply(EntityRef entity, Vector3 value) => Applies.Add(value);
     }
 
-    // ---------------------------------------------------------------------
-    // Registry plumbing
-    // ---------------------------------------------------------------------
-
     [Fact]
-    public void Register_StoresAndRetrievesBuilder()
+    public void Loader_RoutesCustomTrackTypeThroughRegisteredTrackReader()
     {
-        TimelineClipBuilderRegistry.ResetForTests();
-        TimelineClipBuilder builder = (s, d, _, _) => new TimelineClip(s, d);
-        TimelineClipBuilderRegistry.Register("MyTrack", builder);
-
-        Assert.True(TimelineClipBuilderRegistry.IsRegistered("MyTrack"));
-        Assert.True(TimelineClipBuilderRegistry.TryGet("MyTrack", out var found));
-        Assert.Same(builder, found);
-    }
-
-    [Fact]
-    public void Register_NullArgs_Throws()
-    {
-        TimelineClipBuilderRegistry.ResetForTests();
-        Assert.Throws<ArgumentException>(() => TimelineClipBuilderRegistry.Register("", (s, d, _, _) => new TimelineClip(s, d)));
-        Assert.Throws<ArgumentNullException>(() => TimelineClipBuilderRegistry.Register("X", null!));
-    }
-
-    [Fact]
-    public void Unregister_RemovesBuilder()
-    {
-        TimelineClipBuilderRegistry.ResetForTests();
-        TimelineClipBuilderRegistry.Register("X", (s, d, _, _) => new TimelineClip(s, d));
-        TimelineClipBuilderRegistry.Unregister("X");
-        Assert.False(TimelineClipBuilderRegistry.IsRegistered("X"));
-    }
-
-    // ---------------------------------------------------------------------
-    // Custom track type produces the typed clip the plugin wants
-    // ---------------------------------------------------------------------
-
-    [Fact]
-    public void Loader_RoutesCustomTrackTypeThroughRegisteredBuilder()
-    {
-        TimelineClipBuilderRegistry.ResetForTests();
         TimelineRegistry.Reset();
         var binder = new CustomVec3Binder();
-        TimelineRegistry.Register("MyVec3Track", CustomVec3TrackId, () => binder);
 
-        // Register a builder that constructs TimelineCurveClip<Vector3> for a custom track
-        // type. The TOML schema names this track "MyVec3Track" -- no built-in equivalent.
-        TimelineClipBuilderRegistry.Register("MyVec3Track", static (start, duration, _, clipEntry) =>
+        TimelineRegistry.RegisterTrack<TimelineCurveClip<Vector3>, CustomVec3Binder>(
+            "MyVec3Track",
+            CustomVec3TrackId,
+            static (id, start, duration, _, clipEntry) =>
         {
             var interp = TimelineTomlReaders.ReadInterpolationMode(clipEntry);
             var keyframes = TimelineTomlReaders.ReadTableList(clipEntry, "keyframes");
@@ -81,19 +43,28 @@ public class TimelineClipBuilderRegistryTests
                 typed.Add(new Keyframe<Vector3>(t, v));
             }
             return new TimelineCurveClip<Vector3>(
-                start, duration, new AnimationCurve<Vector3>(typed, interp));
+                id, start, duration, new AnimationCurve<Vector3>(typed, interp));
         });
+        TimelineRegistry.Register("MyVec3Track", CustomVec3TrackId, () => binder);
 
         var asset = TimelineTomlText.LoadAsset("""
             [timeline]
+            schema = "acacia.timeline.v1"
             duration = 1.0
 
+            [[timeline.bindings]]
+            id = "Root"
+            kind = "Entity"
+            required = true
+
             [[timeline.tracks]]
+            id = "custom"
             name = "Custom"
             type = "MyVec3Track"
-            target = "."
+            binding = "Root"
 
             [[timeline.tracks.clips]]
+            id = "move"
             start = 0.0
             duration = 1.0
             interpolation = "Linear"
@@ -114,7 +85,8 @@ public class TimelineClipBuilderRegistryTests
         Assert.Equal(new Vector3(4f, 5f, 6f), clip.Curve.Keyframes[1].Value);
 
         // And the curve actually samples correctly through the binder layer.
-        var player = new TimelinePlayer { Timeline = asset };
+        var player = new TimelinePlayer();
+        player.SetTimeline(asset, RootBindings());
         player.Play();
         player.Tick(0.5f);
         player.LateUpdate();
@@ -124,50 +96,58 @@ public class TimelineClipBuilderRegistryTests
     }
 
     [Fact]
-    public void Loader_RegisteredBuilderOverridesBuiltinTrackType()
+    public void RegisterTrack_NullReader_Throws()
     {
-        TimelineClipBuilderRegistry.ResetForTests();
-
-        // Override the built-in "Activation" track type with a custom builder that produces
-        // a plain TimelineClip instead. This is the editor-extension escape hatch.
-        TimelineClipBuilderRegistry.Register("Activation", static (start, duration, _, _) =>
-            new TimelineClip(start, duration));
-
-        var asset = TimelineTomlText.LoadAsset("""
-            [timeline]
-            duration = 2.0
-            [[timeline.tracks]]
-            name = "X"
-            type = "Activation"
-            [[timeline.tracks.clips]]
-            start = 0.0
-            duration = 1.0
-            """);
-
-        var clip = asset.Tracks[0].Clips[0];
-        Assert.IsType<TimelineClip>(clip);
-        Assert.IsNotType<TimelineActivationClip>(clip);
+        TimelineRegistry.Reset();
+        Assert.Throws<ArgumentNullException>(() =>
+            TimelineRegistry.RegisterTrack<TimelineClip, CustomVec3Binder>(
+                "MyTrack",
+                CustomVec3TrackId,
+                null!));
     }
 
     [Fact]
-    public void Loader_NoRegisteredBuilder_FallsBackToBuiltinSwitch()
+    public void RegisterTrack_BuiltInTrackTypeName_Throws()
     {
-        TimelineClipBuilderRegistry.ResetForTests();
+        TimelineRegistry.Reset();
+        Assert.Throws<ArgumentException>(() =>
+            TimelineRegistry.RegisterTrack<TimelineClip, CustomVec3Binder>(
+                "TransformPosition",
+                CustomVec3TrackId,
+                static (id, start, duration, _, _) => new TimelineClip(id, start, duration)));
+    }
 
-        // No builder registered for "TransformPosition" -- the built-in switch handles it.
+    [Fact]
+    public void Loader_NoRegisteredBuilder_UsesBuiltinSwitch()
+    {
+        TimelineRegistry.Reset();
+
+        // No builder registered for "TransformPosition"; the built-in switch handles it.
         var asset = TimelineTomlText.LoadAsset("""
             [timeline]
+            schema = "acacia.timeline.v1"
             duration = 1.0
+
+            [[timeline.bindings]]
+            id = "Root"
+            kind = "Entity"
+            required = true
+
             [[timeline.tracks]]
+            id = "position"
             name = "P"
             type = "TransformPosition"
-            target = "."
+            binding = "Root"
+
             [[timeline.tracks.clips]]
+            id = "move"
             start = 0.0
             duration = 1.0
+
             [[timeline.tracks.clips.keyframes]]
             time = 0.0
             value = [0.0, 0.0, 0.0]
+
             [[timeline.tracks.clips.keyframes]]
             time = 1.0
             value = [1.0, 1.0, 1.0]

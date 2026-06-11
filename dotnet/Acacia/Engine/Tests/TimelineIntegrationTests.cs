@@ -54,6 +54,13 @@ public class TimelineIntegrationTests
     private static AnimationCurve<Vector3> LinearVec3(Vector3 a, Vector3 b, float duration = 1f) =>
         new(new[] { new Keyframe<Vector3>(0f, a), new Keyframe<Vector3>(duration, b) }, InterpolationMode.Linear);
 
+    private static TimelinePlayer Player(TimelineAsset asset, WrapMode wrapMode = WrapMode.Once)
+    {
+        var player = new TimelinePlayer { WrapMode = wrapMode };
+        player.SetTimeline(asset, RootBindings());
+        return player;
+    }
+
     // ---------------------------------------------------------------------
     // Scenario 1: three tracks over five seconds, sampled at checkpoints
     // ---------------------------------------------------------------------
@@ -67,16 +74,17 @@ public class TimelineIntegrationTests
         TimelineRegistry.Register<RecordingVec3Binder>(posId);
         TimelineRegistry.Register<RecordingLifecycleBinder>(actId);
 
-        var posTrack = new TimelineTrack("Position", posId, ".");
-        posTrack.AddClip(new TimelineCurveClip<Vector3>(
+        var posTrack = Track("Position", posId);
+        posTrack.AddClip(CurveClip(
+            "position",
             startTime: 0f, duration: 5f,
             LinearVec3(Vector3.Zero, new Vector3(10f, 0f, 0f), duration: 5f)));
 
-        var activationTrack = new TimelineTrack("Activation", actId, ".");
-        activationTrack.AddClip(new TimelineActivationClip(1f, 3f));
+        var activationTrack = Track("Activation", actId);
+        activationTrack.AddClip(ActivationClip("activation", 1f, 3f));
 
-        var asset = new TimelineAsset(5f, new[] { posTrack, activationTrack });
-        var player = new TimelinePlayer { Timeline = asset };
+        var asset = Asset(5f, new[] { posTrack, activationTrack });
+        var player = Player(asset);
         var posBinder = (RecordingVec3Binder)posTrack.Binder!;
         var actBinder = (RecordingLifecycleBinder)activationTrack.Binder!;
 
@@ -116,11 +124,14 @@ public class TimelineIntegrationTests
         var id = new TrackTypeId(201);
         TimelineRegistry.Register<RecordingVec3Binder>(id);
 
-        var track = new TimelineTrack("Pos", id, ".");
-        track.AddClip(new TimelineCurveClip<Vector3>(
-            0f, 5f, LinearVec3(Vector3.Zero, new Vector3(5f, 0f, 0f), 5f)));
+        var track = Track("Pos", id);
+        track.AddClip(CurveClip(
+            "position",
+            0f,
+            5f,
+            LinearVec3(Vector3.Zero, new Vector3(5f, 0f, 0f), 5f)));
 
-        var player = new TimelinePlayer { Timeline = new TimelineAsset(5f, new[] { track }) };
+        var player = Player(Asset(5f, new[] { track }));
         var binder = (RecordingVec3Binder)track.Binder!;
 
         player.Play();
@@ -150,11 +161,14 @@ public class TimelineIntegrationTests
         var id = new TrackTypeId(301);
         TimelineRegistry.Register<RecordingVec3Binder>(id);
 
-        var track = new TimelineTrack("Pos", id, ".");
-        track.AddClip(new TimelineCurveClip<Vector3>(
-            0f, 4f, LinearVec3(Vector3.Zero, new Vector3(8f, 0f, 0f), 4f)));
+        var track = Track("Pos", id);
+        track.AddClip(CurveClip(
+            "position",
+            0f,
+            4f,
+            LinearVec3(Vector3.Zero, new Vector3(8f, 0f, 0f), 4f)));
 
-        var player = new TimelinePlayer { Timeline = new TimelineAsset(4f, new[] { track }) };
+        var player = Player(Asset(4f, new[] { track }));
         var binder = (RecordingVec3Binder)track.Binder!;
 
         // Play first so the Stopped -> Playing transition does not reset _currentTime to
@@ -177,16 +191,12 @@ public class TimelineIntegrationTests
     public void Scenario_OverlappingClips_BlendByWeightedAverage()
     {
         // Direct sampler-level verification of the crossfade math; spec section 5.2.
-        var clipA = new TimelineClip(0f, 4f)
-        {
-            BlendOutCurve = Ease.Linear,
-            BlendOutDuration = 2f,  // ramps 1 -> 0 over [2, 4]
-        };
-        var clipB = new TimelineClip(2f, 4f)
-        {
-            BlendInCurve = Ease.Linear,
-            BlendInDuration = 2f,   // ramps 0 -> 1 over [2, 4]
-        };
+        var clipA = Clip("a", 0f, 4f);
+        clipA.BlendOutCurve = Ease.Linear;
+        clipA.BlendOutDuration = 2f;  // ramps 1 -> 0 over [2, 4]
+        var clipB = Clip("b", 2f, 4f);
+        clipB.BlendInCurve = Ease.Linear;
+        clipB.BlendInDuration = 2f;   // ramps 0 -> 1 over [2, 4]
 
         // At the overlap midpoint t = 3, both clips contribute weight 0.5 -> blended value is
         // the unweighted average.
@@ -200,24 +210,20 @@ public class TimelineIntegrationTests
     }
 
     // ---------------------------------------------------------------------
-    // Scenario 5: loop wrap fires signals in every pass
+    // Scenario 5: loop wrap fires markers in every pass
     // ---------------------------------------------------------------------
 
     [Fact]
-    public void Scenario_LoopWrap_FiresSignalsOncePerPass()
+    public void Scenario_LoopWrap_FiresMarkersOncePerPass()
     {
-        var asset = new TimelineAsset(
+        var asset = Asset(
             duration: 2f,
             tracks: Array.Empty<TimelineTrack>(),
-            signals: new[] { new TimelineSignal(1f, "MidPass") });
-        var player = new TimelinePlayer
-        {
-            Timeline = asset,
-            WrapMode = WrapMode.Loop,
-        };
+            markers: new[] { Marker("MidPass", 1f) });
+        var player = Player(asset, WrapMode.Loop);
 
         int fireCount = 0;
-        player.OnSignal += (_, _) => fireCount++;
+        player.Marker += _ => fireCount++;
 
         // After duration * 2.5 = 5 seconds, the head is at 0.5 * duration = 1; we should have
         // fired MidPass once in pass 1 (cross t=1 at ~1s), pass 2 (cross t=1 at ~3s), and pass 3
@@ -230,24 +236,20 @@ public class TimelineIntegrationTests
     }
 
     // ---------------------------------------------------------------------
-    // Scenario 8: ping-pong reverses direction and signals fire on the reverse pass
+    // Scenario 8: ping-pong reverses direction and markers fire on the reverse pass
     // ---------------------------------------------------------------------
 
     [Fact]
-    public void Scenario_PingPong_ReversesAndSignalsFireOnReverseToo()
+    public void Scenario_PingPong_ReversesAndMarkersFireOnReverseToo()
     {
-        var asset = new TimelineAsset(
+        var asset = Asset(
             duration: 2f,
             tracks: Array.Empty<TimelineTrack>(),
-            signals: new[] { new TimelineSignal(1f, "Mid") });
-        var player = new TimelinePlayer
-        {
-            Timeline = asset,
-            WrapMode = WrapMode.PingPong,
-        };
+            markers: new[] { Marker("Mid", 1f) });
+        var player = Player(asset, WrapMode.PingPong);
 
         var fired = new List<float>();
-        player.OnSignal += (_, _) => fired.Add(player.CurrentTime);
+        player.Marker += _ => fired.Add(player.CurrentTime);
 
         player.Play();
         // First pass forward: 0 -> 2.5 (clamped to 2 then bounced to 1.5).
@@ -256,7 +258,7 @@ public class TimelineIntegrationTests
 
         // Now the player is at 1.5 going backward. Continue ticking; we will cross t=1 again.
         // Note: fired-set is NOT cleared on direction reversal (only on Loop wrap or Stop), so
-        // the same signal index will not re-fire. This test pins that behavior to surface any
+        // the same marker index will not re-fire. This test pins that behavior to surface any
         // future change.
         player.Tick(1f);
         Assert.Single(fired);
@@ -273,10 +275,10 @@ public class TimelineIntegrationTests
         var id = new TrackTypeId(401);
         TimelineRegistry.Register<RecordingLifecycleBinder>(id);
 
-        var track = new TimelineTrack("Fire", id, ".");
-        track.AddClip(new TimelineMethodCallClip(2f, "C", "M"));
+        var track = Track("Fire", id);
+        track.AddClip(MethodCallClip("fire", 2f, "C", "M"));
 
-        var player = new TimelinePlayer { Timeline = new TimelineAsset(5f, new[] { track }) };
+        var player = Player(Asset(5f, new[] { track }));
         var binder = (RecordingLifecycleBinder)track.Binder!;
 
         player.Play();
@@ -288,8 +290,8 @@ public class TimelineIntegrationTests
     [Fact]
     public void Failure_SeekBeyondEnd_ClampsAndFiresOnFinishedIfOnce()
     {
-        var asset = new TimelineAsset(4f, Array.Empty<TimelineTrack>());
-        var player = new TimelinePlayer { Timeline = asset, WrapMode = WrapMode.Once };
+        var asset = Asset(4f, Array.Empty<TimelineTrack>());
+        var player = Player(asset, WrapMode.Once);
 
         int finished = 0;
         player.OnFinished += () => finished++;
@@ -318,31 +320,31 @@ public class TimelineIntegrationTests
     }
 
     // ---------------------------------------------------------------------
-    // Snapshot-style trace: signal fire log over a looping timeline
+    // Snapshot-style trace: marker fire log over a looping timeline
     // ---------------------------------------------------------------------
 
     [Fact]
-    public void Snapshot_LoopingTimeline_3Iterations_SignalFireLogMatchesExpected()
+    public void Snapshot_LoopingTimeline_3Iterations_MarkerFireLogMatchesExpected()
     {
-        // Spec section 14 regression snapshot: 5 signals across 3 loop iterations. Frame
-        // pacing uses dt = 0.125 (exactly representable in float) and interior signal
-        // positions so cumulative float drift cannot move a signal across a tick boundary.
+        // Spec section 14 regression snapshot: 5 markers across 3 loop iterations. Frame
+        // pacing uses dt = 0.125 (exactly representable in float) and interior marker
+        // positions so cumulative float drift cannot move a marker across a tick boundary.
         // If the wrap or fire logic regresses, this diverges.
-        var asset = new TimelineAsset(
+        var asset = Asset(
             duration: 1f,
             tracks: Array.Empty<TimelineTrack>(),
-            signals: new[]
+            markers: new[]
             {
-                new TimelineSignal(0.125f, "A"),
-                new TimelineSignal(0.25f, "B"),
-                new TimelineSignal(0.5f, "C"),
-                new TimelineSignal(0.75f, "D"),
-                new TimelineSignal(0.875f, "E"),
+                Marker("A", 0.125f),
+                Marker("B", 0.25f),
+                Marker("C", 0.5f),
+                Marker("D", 0.75f),
+                Marker("E", 0.875f),
             });
-        var player = new TimelinePlayer { Timeline = asset, WrapMode = WrapMode.Loop };
+        var player = Player(asset, WrapMode.Loop);
 
         var log = new List<(int Tick, string Name)>();
-        player.OnSignal += (n, _) => log.Add((-1, n));  // tick stamped below
+        player.Marker += marker => log.Add((-1, marker.Id.Value));  // tick stamped below
 
         player.Play();
         const int totalTicks = 24;            // 8 ticks per loop * 3 loops
@@ -354,8 +356,8 @@ public class TimelineIntegrationTests
             for (int i = before; i < log.Count; i++) log[i] = (t, log[i].Name);
         }
 
-        // We expect each of the 5 signals to fire 3 times -> 15 events total. Per-name asserts
-        // are listed first so the failing case identifies which signal is missing.
+        // We expect each of the 5 markers to fire 3 times -> 15 events total. Per-name asserts
+        // are listed first so the failing case identifies which marker is missing.
         var nameCounts = log.GroupBy(e => e.Name).ToDictionary(g => g.Key, g => g.Count());
         Assert.Equal(3, nameCounts.GetValueOrDefault("A"));
         Assert.Equal(3, nameCounts.GetValueOrDefault("B"));

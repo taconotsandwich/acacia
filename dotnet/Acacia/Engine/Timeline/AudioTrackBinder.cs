@@ -22,6 +22,10 @@ public sealed class AudioTrackBinder : ITrackBinder
     /// <inheritdoc/>
     public void Evaluate(EntityRef entity, TimelineClip clip, float localTime, float normalizedTime)
     {
+        if (clip is not TimelineAudioClip)
+            throw new ArgumentException(
+                "AudioTrackBinder requires a TimelineAudioClip.",
+                nameof(clip));
         // Audio playback is driven by AudioComponent voices once started; per-frame Evaluate
         // is intentionally a no-op so we do not re-trigger SetSound/Play every tick.
     }
@@ -29,9 +33,14 @@ public sealed class AudioTrackBinder : ITrackBinder
     /// <inheritdoc/>
     public void OnClipEnter(EntityRef entity, TimelineClip clip)
     {
-        if (entity.Inner.Bits == 0) return;
-        if (clip is not TimelineAudioClip audioClip) return;
-        if (audioClip.Sound.IsEmpty) return;
+        if (clip is not TimelineAudioClip audioClip)
+            throw new ArgumentException(
+                "AudioTrackBinder requires a TimelineAudioClip.",
+                nameof(clip));
+        if (audioClip.Sound.IsEmpty)
+            throw new InvalidOperationException("Timeline audio clip requires a sound asset.");
+        if (entity.Inner.Bits == 0)
+            throw new InvalidOperationException("Timeline audio clip target is empty.");
 
         if (!Assets.TryGetLoaded(audioClip.Sound, out var asset) || asset is null)
             throw new InvalidOperationException(
@@ -49,8 +58,12 @@ public sealed class AudioTrackBinder : ITrackBinder
     /// <inheritdoc/>
     public void OnClipExit(EntityRef entity, TimelineClip clip)
     {
-        if (entity.Inner.Bits == 0) return;
-        if (clip is not TimelineAudioClip audioClip) return;
+        if (clip is not TimelineAudioClip audioClip)
+            throw new ArgumentException(
+                "AudioTrackBinder requires a TimelineAudioClip.",
+                nameof(clip));
+        if (entity.Inner.Bits == 0)
+            throw new InvalidOperationException("Timeline audio clip target is empty.");
 
         var component = new Node(entity.Inner).Get<AudioSource3D>();
         if (component is null)

@@ -19,20 +19,24 @@ public sealed class TimelineTrack
     /// editor; sampling code reads <see cref="Clips"/> as a read-only view.
     /// </summary>
     public TimelineTrack(
+        TimelineTrackId id,
         string name,
         TrackTypeId typeId,
-        string targetPath,
+        TimelineBindingId bindingId,
         IEnumerable<TimelineClip>? clips = null)
     {
         ArgumentException.ThrowIfNullOrEmpty(name);
-        ArgumentNullException.ThrowIfNull(targetPath);
 
+        Id = id;
         Name = name;
         TypeId = typeId;
-        TargetPath = targetPath;
+        BindingId = bindingId;
         _clips = clips is null ? new List<TimelineClip>() : new List<TimelineClip>(clips);
         Clips = new ReadOnlyCollection<TimelineClip>(_clips);
     }
+
+    /// <summary>Stable authored id; used by diagnostics, groups, and editor selection.</summary>
+    public TimelineTrackId Id { get; }
 
     /// <summary>Human-readable name; shown in the editor and used in diagnostics.</summary>
     public string Name { get; }
@@ -40,23 +44,23 @@ public sealed class TimelineTrack
     /// <summary>Generated id identifying the track's binder kind.</summary>
     public TrackTypeId TypeId { get; }
 
-    /// <summary>
-    /// Relative path from the owning <c>TimelinePlayer</c>'s entity to the target node
-    /// (<c>"."</c>, <c>"Child"</c>, <c>"Parent/Sibling"</c>; see spec section 10).
-    /// </summary>
-    public string TargetPath { get; }
+    /// <summary>Authored binding slot this track resolves through at runtime.</summary>
+    public TimelineBindingId BindingId { get; }
 
     /// <summary>Clips on this track, ordered by their <see cref="TimelineClip.StartTime"/>.</summary>
     public IReadOnlyList<TimelineClip> Clips { get; }
 
     /// <summary>
     /// Resolved binder. Null until the registry has bound the track's <see cref="TypeId"/>;
-    /// the sampler skips tracks whose binder remains unresolved.
+    /// runtime dispatch fails if a non-muted track needs an unresolved binder.
     /// </summary>
     public ITrackBinder? Binder { get; internal set; }
 
     /// <summary>Editor-only mute toggle. Muted tracks are skipped during evaluation.</summary>
     public bool Muted { get; set; }
+
+    /// <summary>Editor-only lock toggle. Locked tracks are not changed by authoring tools.</summary>
+    public bool Locked { get; set; }
 
     /// <summary>Append a clip and keep <see cref="Clips"/> sorted by <c>StartTime</c>.</summary>
     public void AddClip(TimelineClip clip)

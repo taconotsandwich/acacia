@@ -69,14 +69,22 @@ public class TimelineLiveEngineTests
 
         const string toml = """
             [timeline]
+            schema = "acacia.timeline.v1"
             duration = 2.0
 
+            [[timeline.bindings]]
+            id = "Root"
+            kind = "Entity"
+            required = true
+
             [[timeline.tracks]]
+            id = "Position"
             name = "Position"
             type = "TransformPosition"
-            target = "."
+            binding = "Root"
 
             [[timeline.tracks.clips]]
+            id = "PositionMove"
             start = 0.0
             duration = 2.0
             interpolation = "Linear"
@@ -91,7 +99,8 @@ public class TimelineLiveEngineTests
             """;
 
         var asset = TimelineTomlText.LoadAsset(toml);
-        var player = new TimelinePlayer { Timeline = asset };
+        var player = new TimelinePlayer();
+        player.SetTimeline(asset, RootBindings());
 
         Assert.NotNull(asset.Tracks[0].Binder);
         Assert.IsType<IntegrationVec3Binder>(asset.Tracks[0].Binder);
@@ -127,10 +136,14 @@ public class TimelineLiveEngineTests
         var assetA = MakeSingleClipAsset(new Vector3(0f, 0f, 0f));
         var assetB = MakeSingleClipAsset(new Vector3(10f, 0f, 0f));
 
-        var pA = new TimelinePlayer { Timeline = assetA, Weight = 0.7f };
-        var pB = new TimelinePlayer { Timeline = assetB, Weight = 0.3f };
-        pA.Play(); pB.Play();
-        pA.Tick(0.5f); pB.Tick(0.5f);
+        var pA = new TimelinePlayer { Weight = 0.7f };
+        var pB = new TimelinePlayer { Weight = 0.3f };
+        pA.SetTimeline(assetA, RootBindings());
+        pB.SetTimeline(assetB, RootBindings());
+        pA.Play();
+        pB.Play();
+        pA.Tick(0.5f);
+        pB.Tick(0.5f);
         pA.LateUpdate();  // first LateUpdate of the frame flushes; later ones are no-ops
 
         // Expected: (0 * 0.7 + 10 * 0.3) / 1.0 = 3.0
@@ -218,8 +231,8 @@ public class TimelineLiveEngineTests
                 new Keyframe<Vector3>(1f, constant),
             },
             InterpolationMode.Linear);
-        var track = new TimelineTrack("Pos", IntegrationTypeId, ".");
-        track.AddClip(new TimelineCurveClip<Vector3>(0f, 1f, curve));
-        return new TimelineAsset(1f, new[] { track });
+        var track = Track("Pos", IntegrationTypeId);
+        track.AddClip(CurveClip("position", 0f, 1f, curve));
+        return Asset(1f, new[] { track });
     }
 }

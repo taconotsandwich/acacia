@@ -7,9 +7,8 @@ namespace Acacia.Engine.Tests;
 /// <summary>
 /// Failure-mode coverage for spec section 14. The dead-entity guard is exercised in the
 /// player's existing tests; this suite focuses on scenarios that previously had no test:
-/// unresolved target paths, an unbound TrackTypeId surviving a Tick without crashing,
-/// non-existent component references in method-call clips, and stale animation override
-/// snapshots across back-to-back overrides.
+/// unresolved bindings, unbound TrackTypeId validation, non-existent component references
+/// in method-call clips, and stale animation override snapshots across back-to-back overrides.
 /// </summary>
 public class TimelineFailureModeTests
 {
@@ -23,17 +22,36 @@ public class TimelineFailureModeTests
     }
 
     // ---------------------------------------------------------------------
-    // Unresolved target paths
+    // Unresolved bindings
     // ---------------------------------------------------------------------
 
     [Fact]
-    public void TargetResolver_EmptyPath_ReturnsOwner()
+    public void Player_MissingBinding_ThrowsOnDispatch()
     {
-        // Owner is null in unit tests, but the early-out on "." / "" should not touch any
-        // FFI. The resolver short-circuits before any tree walk.
-        Assert.Throws<ArgumentNullException>(() => TimelineTargetResolver.Resolve(null!, "."));
-        // With a valid owner, the resolver currently returns it for both "" and "."; this
-        // assertion is structural and lives in TimelineTargetResolverTests.
+        TimelineRegistry.Reset();
+        var id = new TrackTypeId(49999);
+        TimelineRegistry.Register<CapturingFloatBinder>(id);
+        var track = Track("F", id, bindingId: new TimelineBindingId("Missing"));
+        track.AddClip(CurveClip(
+            "f",
+            0f,
+            1f,
+            new AnimationCurve<float>(new[] { new Keyframe<float>(0f, 1f) }, InterpolationMode.Linear)));
+
+        var player = new TimelinePlayer();
+        player.SetTimeline(
+            Asset(
+                duration: 1f,
+                tracks: new[] { track },
+                bindings: new[]
+                {
+                    new TimelineBindingSlot(new TimelineBindingId("Missing"), TimelineBindingKind.Entity, Required: true),
+                }),
+            new TimelineBindingSet());
+        player.Play();
+
+        var ex = Assert.Throws<InvalidOperationException>(() => player.Tick(0.5f));
+        Assert.Contains("binding 'Missing' could not be resolved", ex.Message);
     }
 
     // ---------------------------------------------------------------------
@@ -41,25 +59,26 @@ public class TimelineFailureModeTests
     // ---------------------------------------------------------------------
 
     [Fact]
-    public void UnboundTrackTypeId_PlayerTicksWithoutThrow()
+    public void UnboundTrackTypeId_ValidatorReportsError()
     {
         TimelineRegistry.Reset();   // no binders registered
 
-        var track = new TimelineTrack("Mystery", TrackTypeId.Unbound, ".");
-        track.AddClip(new TimelineCurveClip<float>(
+        var track = Track("Mystery", TrackTypeId.Unbound);
+        track.AddClip(CurveClip(
+            "mystery",
             0f, 2f,
             new AnimationCurve<float>(
                 new[] { new Keyframe<float>(0f, 1f), new Keyframe<float>(2f, 5f) },
                 InterpolationMode.Linear)));
 
-        var player = new TimelinePlayer { Timeline = new TimelineAsset(2f, new[] { track }) };
+        var player = new TimelinePlayer();
+        player.SetTimeline(Asset(2f, new[] { track }), RootBindings());
         Assert.Null(track.Binder);  // resolver could not find a factory
 
-        // Tick must complete without throwing even though the binder is null.
-        player.Play();
-        player.Tick(0.5f);
-        player.LateUpdate();
-        Assert.Equal(PlaybackState.Playing, player.State);
+        var diagnostics = TimelineValidator.Validate(player.Timeline);
+        Assert.Contains(diagnostics, d =>
+            d.Severity == TimelineDiagnosticSeverity.Error
+            && d.Message.Contains("unbound TrackTypeId"));
     }
 
     // ---------------------------------------------------------------------
@@ -67,19 +86,19 @@ public class TimelineFailureModeTests
     // ---------------------------------------------------------------------
 
     [Fact]
-    public void MethodCallClip_TargetTypeDoesNotExist_DoesNotThrow()
+    public void MethodCallClip_TargetTypeDoesNotExist_Throws()
     {
         MethodCallBinder.ResetCacheForTests();
         TimelineRegistry.Reset();
         TimelineRegistry.Register<MethodCallBinder>(new TrackTypeId(50001));
 
-        var track = new TimelineTrack("Fire", new TrackTypeId(50001), ".");
-        track.AddClip(new TimelineMethodCallClip(1f, "DoesNotExistComponent", "Fire"));
+        var track = Track("Fire", new TrackTypeId(50001));
+        track.AddClip(MethodCallClip("fire", 1f, "DoesNotExistComponent", "Fire"));
 
-        var player = new TimelinePlayer { Timeline = new TimelineAsset(2f, new[] { track }) };
+        var player = new TimelinePlayer();
+        player.SetTimeline(Asset(2f, new[] { track }), RootBindings());
         player.Play();
-        player.Tick(2f);   // must not throw
-        player.LateUpdate();
+        Assert.Throws<InvalidOperationException>(() => player.Tick(2f));
     }
 
     // ---------------------------------------------------------------------
@@ -95,8 +114,8 @@ public class TimelineFailureModeTests
         var curve = new AnimationCurve<float>(
             new[] { new Keyframe<float>(0f, 1f), new Keyframe<float>(1f, 2f) },
             InterpolationMode.Linear);
-        var c1 = new TimelineAnimationOverrideClip(0f, 1f, curve, "speed");
-        var c2 = new TimelineAnimationOverrideClip(1f, 1f, curve, "speed");
+        var c1 = AnimationOverrideClip("a", 0f, 1f, curve, "speed");
+        var c2 = AnimationOverrideClip("b", 1f, 1f, curve, "speed");
 
         var binder = new AnimationOverrideBinder();
         Assert.Throws<InvalidOperationException>(() => binder.OnClipEnter(default, c1));
@@ -117,10 +136,8 @@ public class TimelineFailureModeTests
     [Fact]
     public void SeekToNegativeTime_ClampsToZero()
     {
-        var player = new TimelinePlayer
-        {
-            Timeline = new TimelineAsset(5f, Array.Empty<TimelineTrack>()),
-        };
+        var player = new TimelinePlayer();
+        player.SetTimeline(Asset(5f), RootBindings());
         player.Play();
         player.Seek(-100f);
         Assert.Equal(0f, player.CurrentTime, Tol);
@@ -143,10 +160,10 @@ public class TimelineFailureModeTests
         // happens to have zero duration (which is a no-op but legal).
         var curve = new AnimationCurve<float>(
             new[] { new Keyframe<float>(0f, 1f) }, InterpolationMode.Linear);
-        var track = new TimelineTrack("Override", new TrackTypeId(7), ".");
-        track.AddClip(new TimelineAnimationOverrideClip(0f, 0f, curve, "x"));
+        var track = Track("Override", new TrackTypeId(7));
+        track.AddClip(AnimationOverrideClip("override", 0f, 0f, curve, "x"));
 
-        var asset = new TimelineAsset(1f, new[] { track });
+        var asset = Asset(1f, new[] { track });
         var diagnostics = TimelineValidator.Validate(asset);
         Assert.DoesNotContain(diagnostics, d =>
             d.Message.Contains("zero duration on a value track")
@@ -169,12 +186,14 @@ public class TimelineFailureModeTests
         var curve = new AnimationCurve<float>(
             new[] { new Keyframe<float>(0f, 7f), new Keyframe<float>(2f, 7f) },
             InterpolationMode.Linear);
-        var track = new TimelineTrack("F", id, ".");
-        track.AddClip(new TimelineCurveClip<float>(0f, 2f, curve));
-        var asset = new TimelineAsset(2f, new[] { track });
+        var track = Track("F", id);
+        track.AddClip(CurveClip("f", 0f, 2f, curve));
+        var asset = Asset(2f, new[] { track });
 
-        var p1 = new TimelinePlayer { Timeline = asset, Weight = 0f };
-        var p2 = new TimelinePlayer { Timeline = asset, Weight = 0f };
+        var p1 = new TimelinePlayer { Weight = 0f };
+        var p2 = new TimelinePlayer { Weight = 0f };
+        p1.SetTimeline(asset, RootBindings());
+        p2.SetTimeline(asset, RootBindings());
         p1.Play(); p2.Play();
         p1.Tick(1f); p2.Tick(1f);
         p1.LateUpdate();

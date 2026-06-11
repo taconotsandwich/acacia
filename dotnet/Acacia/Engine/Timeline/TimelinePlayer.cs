@@ -2,7 +2,7 @@ namespace Acacia.Engine.Timeline;
 
 /// <summary>
 /// AcaciaScript that drives a <see cref="TimelineAsset"/> on its owning entity. Holds all
-/// per-entity playback state (current time, fired-signal set, fired-method-call set) and
+/// per-entity playback state (current time, fired-marker set, fired-method-call set) and
 /// invokes resolved <see cref="ITrackBinder"/>s through <see cref="TimelineSampler"/> each
 /// frame. Sole runtime entry point for timeline evaluation.
 /// </summary>
@@ -16,10 +16,11 @@ namespace Acacia.Engine.Timeline;
 /// Spec: the design notes sections 8.1, 8.2, 8.3, 8.5, 9.1.
 /// </para>
 /// </remarks>
-public class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
+public class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate, ITimelineTimeControl
 {
-    private readonly HashSet<int> _firedSignals = new();
+    private readonly HashSet<int> _firedMarkers = new();
     private readonly HashSet<long> _firedMethodCallClips = new();
+    private readonly Dictionary<MarkerTypeId, ITimelineMarkerHandler> _markerHandlers = new();
 
     private float _currentTime;
     private float _previousTime;
@@ -36,18 +37,56 @@ public class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
     private TimelineAsset? _timeline;
 
     /// <summary>
-    /// The timeline asset this player drives. Setting this property triggers binder resolution:
-    /// for every track whose binder is still null and whose <see cref="TrackTypeId"/> is registered
-    /// in <see cref="TimelineRegistry"/>, a fresh binder instance is constructed and attached.
+    /// The timeline asset this player drives. Assign with <see cref="SetTimeline"/> so the
+    /// required runtime binding set is supplied at the same time.
     /// </summary>
     public TimelineAsset? Timeline
     {
         get => _timeline;
-        set
+        private set => _timeline = value;
+    }
+
+    /// <summary>Runtime values assigned to the timeline's authored binding slots.</summary>
+    public TimelineBindingSet? Bindings { get; private set; }
+
+    /// <summary>Assign the reusable timeline asset and the runtime binding values used to play it.</summary>
+    public void SetTimeline(TimelineAsset asset, TimelineBindingSet bindings)
+    {
+        ArgumentNullException.ThrowIfNull(asset);
+        ArgumentNullException.ThrowIfNull(bindings);
+
+        Timeline = asset;
+        Bindings = bindings;
+        ResolveBinders(asset);
+        ResolveMarkerHandlers(asset, _markerHandlers);
+    }
+
+    /// <summary>Validate the assigned asset and binding set. Returns errors when either is absent.</summary>
+    public IReadOnlyList<TimelineValidationDiagnostic> Validate()
+    {
+        if (Timeline is null)
         {
-            _timeline = value;
-            if (value is not null) ResolveBinders(value);
+            return new[]
+            {
+                new TimelineValidationDiagnostic(
+                    TimelineDiagnosticSeverity.Error,
+                    "TimelineMissing",
+                    "timeline player has no timeline assigned"),
+            };
         }
+
+        return Bindings is null
+            ? TimelineValidator.Validate(Timeline)
+            : TimelineValidator.Validate(Timeline, Bindings);
+    }
+
+    /// <summary>Validate the assigned timeline and throw when any error is present.</summary>
+    public void ValidateOrThrow()
+    {
+        var diagnostics = Validate();
+        var error = diagnostics.FirstOrDefault(static d => d.Severity == TimelineDiagnosticSeverity.Error);
+        if (error.Severity == TimelineDiagnosticSeverity.Error)
+            throw new InvalidOperationException(error.Message);
     }
 
     private static void ResolveBinders(TimelineAsset asset)
@@ -57,6 +96,19 @@ public class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
             if (track.Binder is not null) continue;
             if (TimelineRegistry.TryCreate(track.TypeId, out var binder) && binder is not null)
                 track.Binder = binder;
+        }
+    }
+
+    private static void ResolveMarkerHandlers(
+        TimelineAsset asset,
+        Dictionary<MarkerTypeId, ITimelineMarkerHandler> handlers)
+    {
+        handlers.Clear();
+        foreach (var marker in asset.Markers)
+        {
+            if (handlers.ContainsKey(marker.TypeId)) continue;
+            if (TimelineRegistry.TryCreateMarkerHandler(marker.TypeId, out var handler) && handler is not null)
+                handlers[marker.TypeId] = handler;
         }
     }
 
@@ -104,10 +156,10 @@ public class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
     // -----------------------------------------------------------------
 
     /// <summary>
-    /// Raised when a <see cref="TimelineSignal"/> is crossed during forward playback. Args:
-    /// <c>(signalName, payload)</c>. Not re-fired on backward seek.
+    /// Raised when a <see cref="TimelineMarker"/> is crossed during forward playback.
+    /// Not re-fired on backward seek.
     /// </summary>
-    public event Action<string, string>? OnSignal;
+    public event Action<TimelineMarkerEvent>? Marker;
 
     /// <summary>Raised once when playback completes in <see cref="WrapMode.Once"/>.</summary>
     public event Action? OnFinished;
@@ -192,7 +244,7 @@ public class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
 
     private void ProcessAllCrossings(float prev, float curr, bool includeLifecycleStartBoundary = false)
     {
-        ProcessSignalCrossings(prev, curr);
+        ProcessMarkerCrossings(prev, curr);
         ProcessMethodCallClipCrossings(prev, curr);
         ProcessClipLifecycleCrossings(prev, curr, includeLifecycleStartBoundary);
     }
@@ -214,7 +266,7 @@ public class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
         }
 
         // Crossings processed once on the clamped interval; the fired-set persists for the
-        // rest of the Once session so signals never re-fire after Stop.
+        // rest of the Once session so markers never re-fire after Stop.
         ProcessAllCrossings(_currentTime, newTime, _includeLifecycleStartBoundary);
         return newTime;
     }
@@ -372,7 +424,7 @@ public class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
 
     private void ClearLoopFiredSets()
     {
-        _firedSignals.Clear();
+        _firedMarkers.Clear();
         _firedMethodCallClips.Clear();
     }
 
@@ -389,7 +441,7 @@ public class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
             _previousTime = InitialTime;
             _direction = 1;
             _includeLifecycleStartBoundary = true;
-            _firedSignals.Clear();
+            _firedMarkers.Clear();
             _firedMethodCallClips.Clear();
         }
         State = PlaybackState.Playing;
@@ -405,14 +457,14 @@ public class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
     public void Stop()
     {
         State = PlaybackState.Stopped;
-        _firedSignals.Clear();
+        _firedMarkers.Clear();
         _firedMethodCallClips.Clear();
     }
 
     /// <summary>
     /// Move the playback head to <paramref name="time"/>. Stateless sampling guarantees the
     /// next <see cref="Tick"/> produces output equivalent to having played to that time from
-    /// the start. Signals between the previous and new time are NOT fired by Seek itself --
+    /// the start. Markers between the previous and new time are NOT fired by Seek itself --
     /// they fire on subsequent forward crossings only (spec section 6).
     /// </summary>
     public void Seek(float time)
@@ -426,25 +478,27 @@ public class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
         _previousTime = time;
     }
 
+    /// <summary>Set the playback head without firing skipped marker or clip-crossing events.</summary>
+    public void SetTime(float time) => Seek(time);
+
     /// <summary>Convenience for <see cref="Speed"/>.</summary>
     public void SetSpeed(float speed) => _speed = speed;
 
     // -----------------------------------------------------------------
-    // Signal subscription helper
+    // Marker subscription helper
     // -----------------------------------------------------------------
 
     /// <summary>
-    /// Subscribe to a named signal. Convenience over wiring <see cref="OnSignal"/> with a
-    /// name filter at the call site.
+    /// Subscribe to a marker id. Convenience over wiring <see cref="Marker"/> with a filter
+    /// at the call site.
     /// </summary>
-    public void Subscribe(string signalName, Action<string> callback)
+    public void Subscribe(TimelineMarkerId markerId, Action<TimelineMarkerEvent> callback)
     {
-        ArgumentException.ThrowIfNullOrEmpty(signalName);
         ArgumentNullException.ThrowIfNull(callback);
-        OnSignal += (name, payload) =>
+        Marker += marker =>
         {
-            if (string.Equals(name, signalName, StringComparison.Ordinal))
-                callback(payload);
+            if (marker.Id == markerId)
+                callback(marker);
         };
     }
 
@@ -452,22 +506,27 @@ public class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
     // Internal helpers (testable seams)
     // -----------------------------------------------------------------
 
-    internal void ProcessSignalCrossings(float prev, float curr)
+    internal void ProcessMarkerCrossings(float prev, float curr)
     {
         if (Timeline is null) return;
-        if (curr <= prev) return; // backward / no advance: no signals
+        if (curr <= prev) return; // backward / no advance: no markers
 
-        // Lower bound is inclusive so a signal at the same time as the previous tick fires on
+        // Lower bound is inclusive so a marker at the same time as the previous tick fires on
         // the first forward step. The fired-set guards against re-fire on subsequent ticks.
-        // Spec section 6: "Signals at t = 0 fire on the first frame of playback."
-        var signals = Timeline.Signals;
-        for (int i = 0; i < signals.Count; i++)
+        // Spec section 6: "Markers at t = 0 fire on the first frame of playback."
+        var markers = Timeline.Markers;
+        for (int i = 0; i < markers.Count; i++)
         {
-            var s = signals[i];
-            if (s.Time >= prev && s.Time <= curr && _firedSignals.Add(i))
-            {
-                OnSignal?.Invoke(s.Name, s.Payload);
-            }
+            var marker = markers[i];
+            if (marker.Time < prev || marker.Time > curr || !_firedMarkers.Add(i)) continue;
+            var markerEvent = new TimelineMarkerEvent(
+                marker.Id,
+                marker.TypeId,
+                marker.BindingId,
+                marker.Payload);
+            Marker?.Invoke(markerEvent);
+            if (_markerHandlers.TryGetValue(marker.TypeId, out var handler))
+                handler.OnMarker(markerEvent);
         }
     }
 
@@ -480,24 +539,27 @@ public class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
         {
             var track = Timeline.Tracks[trackIndex];
             if (track.Muted) continue;
-            if (ResolveTargetEntity(track) is not EntityRef targetEntity) continue;
-            // Method-call tracks use zero-duration clips. The actual binder dispatch lands
-            // alongside the binder-emission commit; this loop maintains the fired-set
-            // bookkeeping so seek behavior is correct from the start.
             var clips = track.Clips;
             for (int clipIndex = 0; clipIndex < clips.Count; clipIndex++)
             {
                 var clip = clips[clipIndex];
                 if (clip.Duration > 0f) continue;
-                // Same inclusive-lower / inclusive-upper rule as signals so clips at t=0
+                // Same inclusive-lower / inclusive-upper rule as markers so clips at t=0
                 // fire on the first forward tick. Fired-set guards against re-fire.
                 if (clip.StartTime < prev || clip.StartTime > curr) continue;
 
                 long key = ((long)trackIndex << 32) | (uint)clipIndex;
-                if (_firedMethodCallClips.Add(key))
+                if (_firedMethodCallClips.Contains(key)) continue;
+                var binder = RequireBinder(track);
+                if (binder is ITimelineContextTrackBinder contextBinder)
                 {
-                    track.Binder?.OnClipEnter(targetEntity, clip);
+                    contextBinder.OnClipEnter(CreateEvaluationContext(track, curr), clip);
                 }
+                else
+                {
+                    binder.OnClipEnter(ResolveRequiredTargetEntity(track), clip);
+                }
+                _firedMethodCallClips.Add(key);
             }
         }
     }
@@ -512,8 +574,11 @@ public class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
 
         foreach (var track in Timeline.Tracks)
         {
-            if (track.Muted || track.Binder is null) continue;
-            if (ResolveTargetEntity(track) is not EntityRef targetEntity) continue;
+            if (track.Muted) continue;
+            ITrackBinder? binder = null;
+            ITimelineContextTrackBinder? contextBinder = null;
+            TimelineEvaluationContext? context = null;
+            EntityRef? targetEntity = null;
             foreach (var clip in track.Clips)
             {
                 // Skip zero-duration clips here: their enter/exit collapses to a single
@@ -524,10 +589,36 @@ public class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
                 bool entersAtIncludedBoundary = includeStartBoundary
                                                 && AcaciaMath.Approximately(clip.StartTime, prev);
                 if ((entersAfterPrev || entersAtIncludedBoundary) && clip.StartTime <= curr)
-                    track.Binder.OnClipEnter(targetEntity, clip);
+                {
+                    binder ??= RequireBinder(track);
+                    if (binder is ITimelineContextTrackBinder)
+                    {
+                        contextBinder ??= (ITimelineContextTrackBinder)binder;
+                        context ??= CreateEvaluationContext(track, curr);
+                        contextBinder.OnClipEnter(context.Value, clip);
+                    }
+                    else
+                    {
+                        targetEntity ??= ResolveRequiredTargetEntity(track);
+                        binder.OnClipEnter(targetEntity.Value, clip);
+                    }
+                }
 
                 if (clip.EndTime > prev && clip.EndTime <= curr)
-                    track.Binder.OnClipExit(targetEntity, clip);
+                {
+                    binder ??= RequireBinder(track);
+                    if (binder is ITimelineContextTrackBinder)
+                    {
+                        contextBinder ??= (ITimelineContextTrackBinder)binder;
+                        context ??= CreateEvaluationContext(track, curr);
+                        contextBinder.OnClipExit(context.Value, clip);
+                    }
+                    else
+                    {
+                        targetEntity ??= ResolveRequiredTargetEntity(track);
+                        binder.OnClipExit(targetEntity.Value, clip);
+                    }
+                }
             }
         }
     }
@@ -539,11 +630,28 @@ public class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
         for (int i = 0; i < Timeline.Tracks.Count; i++)
         {
             var track = Timeline.Tracks[i];
-            if (track.Muted || track.Binder is null) continue;
-            if (ResolveTargetEntity(track) is not EntityRef targetEntity) continue;
+            if (track.Muted) continue;
 
             var active = TimelineSampler.FindActiveClips(track, timelineTime);
             if (active.Primary is null) continue;
+
+            var binder = RequireBinder(track);
+            if (binder is ITimelineContextTrackBinder contextBinder)
+            {
+                var context = CreateEvaluationContext(track, timelineTime);
+                float primaryLocal = TimelineSampler.ClipLocalTime(active.Primary, timelineTime);
+                float primaryNorm = TimelineSampler.ClipNormalizedTime(active.Primary, timelineTime);
+                contextBinder.Evaluate(context, active.Primary, primaryLocal, primaryNorm);
+                if (active.Secondary is not null)
+                {
+                    float secondaryLocal = TimelineSampler.ClipLocalTime(active.Secondary, timelineTime);
+                    float secondaryNorm = TimelineSampler.ClipNormalizedTime(active.Secondary, timelineTime);
+                    contextBinder.Evaluate(context, active.Secondary, secondaryLocal, secondaryNorm);
+                }
+                continue;
+            }
+
+            var targetEntity = ResolveRequiredTargetEntity(track);
 
             // For value-track clips, intercept the dispatch: sample here and post the result to
             // the blend coordinator. The coordinator computes the weighted blend across all
@@ -559,24 +667,39 @@ public class TimelinePlayer : AcaciaScript, IUpdate, IStart, ILateUpdate
 
             // Tracks that don't participate in blending (activation, method call, audio, the
             // animation override) fall through to direct binder dispatch on the primary clip.
-            float primaryLocal = TimelineSampler.ClipLocalTime(active.Primary, timelineTime);
-            float primaryNorm = TimelineSampler.ClipNormalizedTime(active.Primary, timelineTime);
-            track.Binder.Evaluate(targetEntity, active.Primary, primaryLocal, primaryNorm);
+            float directPrimaryLocal = TimelineSampler.ClipLocalTime(active.Primary, timelineTime);
+            float directPrimaryNorm = TimelineSampler.ClipNormalizedTime(active.Primary, timelineTime);
+            binder.Evaluate(targetEntity, active.Primary, directPrimaryLocal, directPrimaryNorm);
         }
+    }
+
+    private static ITrackBinder RequireBinder(TimelineTrack track)
+    {
+        if (track.Binder is not null) return track.Binder;
+        throw new InvalidOperationException(
+            $"timeline track '{track.Name}' has no binder for TrackTypeId {track.TypeId.Value}");
+    }
+
+    private EntityRef ResolveRequiredTargetEntity(TimelineTrack track)
+    {
+        if (ResolveTargetEntity(track) is EntityRef entity) return entity;
+        throw new InvalidOperationException(
+            $"timeline track '{track.Id}' binding '{track.BindingId}' could not be resolved");
     }
 
     private EntityRef? ResolveTargetEntity(TimelineTrack track)
     {
-        string targetPath = track.TargetPath;
-        if (string.IsNullOrEmpty(targetPath) || targetPath == ".")
-            return Entity;
+        if (Bindings is null) return null;
+        return Bindings.TryGetEntity(track.BindingId, out var entity) ? entity : null;
+    }
 
-        if (Entity.Inner.Bits == 0) return null;
-
-        var owner = Node.TryFromEntity(Entity.Inner);
-        if (owner is null) return null;
-
-        return TimelineTargetResolver.Resolve(owner, targetPath)?.Entity;
+    private TimelineEvaluationContext CreateEvaluationContext(TimelineTrack track, float timelineTime)
+    {
+        if (Timeline is null)
+            throw new InvalidOperationException("timeline player has no timeline assigned");
+        if (Bindings is null)
+            throw new InvalidOperationException("timeline player has no binding set assigned");
+        return new TimelineEvaluationContext(this, Timeline, Bindings, track, timelineTime);
     }
 
     private bool TryPostClipToBlendPool(EntityRef targetEntity, TimelineTrack track, TimelineClip clip, float timelineTime)
