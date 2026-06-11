@@ -4,6 +4,7 @@ use acacia_api_desc::{
 };
 use acacia_editor::{
     host::{EditorHost, EditorHostRequest, EditorHostValue},
+    project::ProjectTemplate,
     recent::{LauncherProjectAction, LauncherService},
     service::{
         EditorJobKind, EditorJobOperation, EditorJobRequest, EditorJobStatus, EditorService,
@@ -16,7 +17,8 @@ use std::collections::BTreeMap;
 fn project_script_attach_save_reopen_workflow() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
-    let (mut service, _) = EditorService::create_project(&project_dir).unwrap();
+    let (mut service, _) =
+        EditorService::create_project(&project_dir, ProjectTemplate::Default).unwrap();
 
     assert!(service.create_script_asset("PlayerController").is_success());
     write_behavior_manifest(&project_dir, "Game.PlayerController", "PlayerController");
@@ -60,7 +62,8 @@ fn write_behavior_manifest(project_dir: &std::path::Path, full_name: &str, name:
 fn project_asset_register_refresh_open_workflow() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
-    let (mut service, _) = EditorService::create_project(&project_dir).unwrap();
+    let (mut service, _) =
+        EditorService::create_project(&project_dir, ProjectTemplate::Default).unwrap();
     let asset_path = project_dir.join("assets/custom/player.prefab");
     std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
     std::fs::write(&asset_path, "prefab").unwrap();
@@ -101,7 +104,9 @@ fn launcher_job_and_asset_lifecycle_workflow() {
     let recents = temp.path().join("recents.toml");
     let launcher = LauncherService::with_recents_path(&recents);
 
-    let created = launcher.create_project(&project_dir).unwrap();
+    let created = launcher
+        .create_project(&project_dir, ProjectTemplate::Default)
+        .unwrap();
     assert_eq!(created.action, LauncherProjectAction::Created);
     assert_eq!(created.recent_projects.len(), 1);
 

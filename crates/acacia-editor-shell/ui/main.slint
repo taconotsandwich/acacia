@@ -2,7 +2,7 @@ import { Theme, HierarchyRow, AssetRow, ConsoleRow, TaskRow, InspectorRow, Compo
 import { Icons } from "icons.slint";
 import { EditorBridge, LeafSlot, SplitterSlot, TabSlot, WindowMenuEntry, RecentProjectRow } from "bridge.slint";
 import { DockLeaf, SplitHandle, FloatingPanelWindow } from "dock/region.slint";
-import { AlignedIcon, MonoCheck, TooltipBubble } from "widgets.slint";
+import { AlignedIcon, MonoCheck, TooltipBubble, FlatField, FlatButton } from "widgets.slint";
 import { ListView } from "std-widgets.slint";
 
 // Re-export the row + dock structs so `slint::include_modules!()` generates the
@@ -220,12 +220,12 @@ component FileMenuButton inherits Rectangle {
         // the actions below it; empty recents collapse the list to zero height.
         property <length> recents-height: Math.min(8 * self.row-height, EditorBridge.recent-project-rows.length * self.row-height);
         // World actions: New / Open World (2), rule, Save / Save As / Close (3).
-        // Build section: rule, Build Scripts (1). Project section: rule, Open
-        // Project (1), the scrolling recents list, rule, Clear Recent Projects (1).
-        // 8 fixed rows + 4 separators + the 6px/6px list padding + the (capped)
-        // recents list.
+        // Build section: rule, Build Scripts (1). Project section: rule, New
+        // Project (1), Open Project (1), the scrolling recents list, rule, Clear
+        // Recent Projects (1). 9 fixed rows + 4 separators + the 6px/6px list
+        // padding + the (capped) recents list.
         width: 280px;
-        height: 8 * self.row-height + self.recents-height + 4 * 1px + 12px;
+        height: 9 * self.row-height + self.recents-height + 4 * 1px + 12px;
         Rectangle {
             width: 100%;
             height: 100%;
@@ -301,6 +301,15 @@ component FileMenuButton inherits Rectangle {
                 Rectangle {
                     height: 1px;
                     background: Theme.border;
+                }
+                PopupActionRow {
+                    width: 100%;
+                    text: "New Project…";
+                    tooltip: "Scaffold a new Acacia project and open it in a new editor window";
+                    selected => {
+                        EditorBridge.file-new-project();
+                        menu.close();
+                    }
                 }
                 PopupActionRow {
                     width: 100%;
@@ -407,6 +416,208 @@ component WindowMenuButton inherits Rectangle {
                     selected => {
                         EditorBridge.reset-layout();
                         menu.close();
+                    }
+                }
+            }
+        }
+    }
+}
+
+// One option in the template segmented selector. Flat, accent-bordered when
+// active; mirrors the toolbar segmented-group look without a Material widget.
+component TemplateChoiceButton inherits Rectangle {
+    in property <string> label;
+    in property <string> sub-label;
+    in property <bool> active;
+    callback clicked;
+
+    border-radius: Theme.control-radius;
+    border-width: 1px;
+    border-color: root.active ? Theme.accent : Theme.soft-border;
+    background: root.active ? Theme.selection-bg-dim : (touch.has-hover ? Theme.tool-hover-bg : transparent);
+
+    VerticalLayout {
+        padding: 8px;
+        spacing: 2px;
+        Text {
+            text: root.label;
+            color: Theme.text;
+            font-size: Theme.font-label;
+            font-family: Theme.ui-font;
+            font-weight: root.active ? 700 : 500;
+            horizontal-alignment: center;
+        }
+        Text {
+            text: root.sub-label;
+            color: Theme.dim-text;
+            font-size: Theme.font-body;
+            font-family: Theme.ui-font;
+            horizontal-alignment: center;
+            wrap: word-wrap;
+        }
+    }
+    touch := TouchArea {
+        mouse-cursor: MouseCursor.pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+// Modal New Project dialog. Implemented as a root-level overlay (a dimmed scrim
+// + centered panel) rather than a PopupWindow: a PopupWindow's close-on-click-
+// outside policy fires when the native Browse folder picker steals focus, which
+// would tear the dialog down mid-flow. The overlay has no auto-close behavior,
+// so the Browse step is safe. The scrim TouchArea both dims and absorbs clicks
+// to the editor beneath (a click on the scrim cancels, matching the native
+// pickers' modal feel).
+component NewProjectDialog inherits Rectangle {
+    // Full-window dim scrim that also blocks input to the content beneath.
+    background: #000000aa;
+
+    scrim := TouchArea {
+        width: 100%;
+        height: 100%;
+        clicked => {
+            EditorBridge.new-project-cancel();
+        }
+    }
+
+    Rectangle {
+        width: 440px;
+        height: panel-layout.preferred-height;
+        background: Theme.panel-bg;
+        border-color: Theme.loud-border;
+        border-width: 1px;
+        border-radius: 4px;
+
+        // Swallow clicks on the panel so they do not reach the scrim and cancel.
+        TouchArea {
+            width: 100%;
+            height: 100%;
+        }
+
+        panel-layout := VerticalLayout {
+            padding: 16px;
+            spacing: 12px;
+
+            Text {
+                text: "New Project";
+                color: Theme.text;
+                font-size: 15px;
+                font-family: Theme.ui-font;
+                font-weight: 700;
+            }
+
+            // Project name.
+            VerticalLayout {
+                spacing: 4px;
+                Text {
+                    text: "Project Name";
+                    color: Theme.dim-text;
+                    font-size: Theme.font-label;
+                    font-family: Theme.ui-font;
+                }
+                FlatField {
+                    placeholder: "MyGame";
+                    text: EditorBridge.new-project-name;
+                    commit-on-blur: false;
+                    edited(value) => {
+                        EditorBridge.new-project-name = value;
+                    }
+                    accepted(value) => {
+                        EditorBridge.new-project-name = value;
+                        EditorBridge.new-project-confirm();
+                    }
+                }
+            }
+
+            // Location + Browse.
+            VerticalLayout {
+                spacing: 4px;
+                Text {
+                    text: "Location";
+                    color: Theme.dim-text;
+                    font-size: Theme.font-label;
+                    font-family: Theme.ui-font;
+                }
+                HorizontalLayout {
+                    spacing: 6px;
+                    FlatField {
+                        horizontal-stretch: 1;
+                        placeholder: "Parent folder";
+                        text: EditorBridge.new-project-location;
+                        commit-on-blur: false;
+                        edited(value) => {
+                            EditorBridge.new-project-location = value;
+                        }
+                    }
+                    FlatButton {
+                        text: "Browse…";
+                        horizontal-stretch: 0;
+                        clicked => {
+                            EditorBridge.new-project-browse-location();
+                        }
+                    }
+                }
+            }
+
+            // Template selector.
+            VerticalLayout {
+                spacing: 4px;
+                Text {
+                    text: "Template";
+                    color: Theme.dim-text;
+                    font-size: Theme.font-label;
+                    font-family: Theme.ui-font;
+                }
+                HorizontalLayout {
+                    spacing: 6px;
+                    TemplateChoiceButton {
+                        horizontal-stretch: 1;
+                        label: "Default 3D";
+                        sub-label: "Renderer set + C# scripts";
+                        active: EditorBridge.new-project-template == 0;
+                        clicked => {
+                            EditorBridge.new-project-template = 0;
+                        }
+                    }
+                    TemplateChoiceButton {
+                        horizontal-stretch: 1;
+                        label: "2D";
+                        sub-label: "Sprites + Camera2D, no C#";
+                        active: EditorBridge.new-project-template == 1;
+                        clicked => {
+                            EditorBridge.new-project-template = 1;
+                        }
+                    }
+                }
+            }
+
+            // Inline error (validation or scaffold failure). Reserves no space
+            // when empty.
+            if EditorBridge.new-project-error != "": Text {
+                text: EditorBridge.new-project-error;
+                color: Theme.error-text;
+                font-size: Theme.font-body;
+                font-family: Theme.ui-font;
+                wrap: word-wrap;
+            }
+
+            // Actions.
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: end;
+                FlatButton {
+                    text: "Cancel";
+                    clicked => {
+                        EditorBridge.new-project-cancel();
+                    }
+                }
+                FlatButton {
+                    text: "Create";
+                    clicked => {
+                        EditorBridge.new-project-confirm();
                     }
                 }
             }
@@ -775,6 +986,17 @@ export component MainWindow inherits Window {
                 }
             }
         }
+    }
+
+    // Modal New Project overlay, drawn over the whole window when open. Placed
+    // after the VerticalLayout (and inside the root FocusScope) so it floats on
+    // top of all editor chrome. A conditional `if` keeps it out of the tree
+    // entirely when closed.
+    if EditorBridge.new-project-dialog-open: NewProjectDialog {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
     }
     }
 }

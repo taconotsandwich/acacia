@@ -110,9 +110,10 @@ impl LauncherService {
     pub fn create_project(
         &self,
         path: impl AsRef<Path>,
+        template: project::ProjectTemplate,
     ) -> Result<LauncherProjectResult, LauncherServiceError> {
         let mut state = EditorState::default();
-        let project = project::create_project_into_state(&mut state, path)?;
+        let project = project::create_project_into_state(&mut state, path, template)?;
         self.record_project(
             LauncherProjectAction::Created,
             project.name,
@@ -639,7 +640,9 @@ mod tests {
         .unwrap();
         let service = LauncherService::with_recents_path(&recents);
 
-        let created = service.create_project(&created_project).unwrap();
+        let created = service
+            .create_project(&created_project, project::ProjectTemplate::Default)
+            .unwrap();
         let registered = service
             .register_existing_project(&existing_project)
             .unwrap();
@@ -649,6 +652,37 @@ mod tests {
         assert_eq!(registered.recent_projects.len(), 2);
         assert_eq!(registered.recent_projects[0].name, "existing");
         assert_eq!(registered.recent_projects[1].name, "created");
+    }
+
+    #[test]
+    fn launcher_service_create_project_threads_template() {
+        let temp = tempfile::tempdir().unwrap();
+        let default_project = temp.path().join("DefaultGame");
+        let two_d_project = temp.path().join("TwoDGame");
+        let recents = temp.path().join("recents.toml");
+        let service = LauncherService::with_recents_path(&recents);
+
+        let default_result = service
+            .create_project(&default_project, project::ProjectTemplate::Default)
+            .unwrap();
+        let two_d_result = service
+            .create_project(&two_d_project, project::ProjectTemplate::Game2D)
+            .unwrap();
+
+        // Both creations are recorded in recents (most-recent first).
+        assert_eq!(default_result.action, LauncherProjectAction::Created);
+        assert_eq!(two_d_result.action, LauncherProjectAction::Created);
+        assert_eq!(two_d_result.recent_projects.len(), 2);
+        assert_eq!(two_d_result.recent_projects[0].name, "TwoDGame");
+        assert_eq!(two_d_result.recent_projects[1].name, "DefaultGame");
+
+        // The template controls C# scaffolding: Default emits scripts, 2D omits them.
+        assert!(default_project
+            .join("assets/scripts/DefaultGame.csproj")
+            .exists());
+        assert!(!two_d_project
+            .join("assets/scripts/TwoDGame.csproj")
+            .exists());
     }
 
     #[test]

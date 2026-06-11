@@ -13,6 +13,11 @@ use acacia_node::{read_node_file, write_node_file, NodeFile};
 use acacia_project::{manifest::ProjectManifest, scaffold};
 use serde::Deserialize;
 
+/// Which scaffold variant a New Project request should emit. Re-exported from
+/// `acacia_project` so the editor shell can select a template without taking a
+/// direct dependency on `acacia-project`.
+pub use acacia_project::scaffold::Template as ProjectTemplate;
+
 use crate::import_fields::{
     import_fields_for_extension, import_kind_for_extension, ImportFieldDescriptor, ImportKind,
     ImportSection,
@@ -1937,6 +1942,7 @@ pub fn reimport_stale_project_assets(
 pub fn create_project_into_state(
     state: &mut EditorState,
     path: impl AsRef<Path>,
+    template: ProjectTemplate,
 ) -> Result<LoadedProjectInfo, EditorProjectError> {
     let project_dir = project_dir_from_create_path(path.as_ref())?;
     let name = project_dir
@@ -1950,6 +1956,7 @@ pub fn create_project_into_state(
         &project_dir,
         name,
         scaffold::ScaffoldOptions {
+            template,
             engine_paths: engine_paths.as_ref(),
             ..Default::default()
         },
@@ -3214,7 +3221,7 @@ mod tests {
         let project_dir = temp.path().join("sample-project");
         let mut state = EditorState::default();
 
-        create_project_into_state(&mut state, &project_dir).unwrap();
+        create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
         let snapshot = state.snapshot();
 
         assert_eq!(snapshot.project_name, "sample-project");
@@ -3450,9 +3457,58 @@ startup_scene = "assets/scenes/outside-link.acacia"
         let temp = tempfile::tempdir().unwrap();
         let mut state = EditorState::default();
 
-        let result = create_project_into_state(&mut state, temp.path().join("acacia.toml"));
+        let result = create_project_into_state(
+            &mut state,
+            temp.path().join("acacia.toml"),
+            ProjectTemplate::Default,
+        );
 
         assert!(matches!(result, Err(EditorProjectError::InvalidPath(_))));
+    }
+
+    #[test]
+    fn create_default_template_scaffolds_csharp_scripts() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("DefaultGame");
+        let mut state = EditorState::default();
+
+        create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
+
+        assert!(
+            project_dir
+                .join("assets/scripts/DefaultGame.csproj")
+                .exists(),
+            "Default template must scaffold a .csproj"
+        );
+        assert!(
+            project_dir
+                .join("assets/scripts/SampleBehaviour.cs")
+                .exists(),
+            "Default template must scaffold SampleBehaviour.cs"
+        );
+    }
+
+    #[test]
+    fn create_2d_template_skips_csharp_scripts() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("TwoDGame");
+        let mut state = EditorState::default();
+
+        create_project_into_state(&mut state, &project_dir, ProjectTemplate::Game2D).unwrap();
+
+        assert!(
+            !project_dir.join("assets/scripts/TwoDGame.csproj").exists(),
+            "2D template must not scaffold a .csproj"
+        );
+        assert!(
+            !project_dir
+                .join("assets/scripts/SampleBehaviour.cs")
+                .exists(),
+            "2D template must not scaffold SampleBehaviour.cs"
+        );
+        // The 2D manifest opts into the 2D plugin group so the project still
+        // opens cleanly after scaffolding.
+        assert_eq!(state.snapshot().project_name, "TwoDGame");
     }
 
     #[test]
@@ -3461,7 +3517,7 @@ startup_scene = "assets/scenes/outside-link.acacia"
         let project_dir = temp.path().join("sample-project");
         let mut state = EditorState::default();
 
-        create_project_into_state(&mut state, &project_dir).unwrap();
+        create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
         let root_id = state.snapshot().scene_nodes[0].id.clone();
         state.select_node(&root_id);
         state.rename_selected_node("Player").unwrap();
@@ -3479,7 +3535,7 @@ startup_scene = "assets/scenes/outside-link.acacia"
         let project_dir = temp.path().join("sample-project");
         let mut state = EditorState::default();
 
-        create_project_into_state(&mut state, &project_dir).unwrap();
+        create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
         state.set_scene_nodes(vec![]);
         let result = save_project_scene_from_state(&state);
 
@@ -3497,7 +3553,7 @@ startup_scene = "assets/scenes/outside-link.acacia"
         let project_dir = temp.path().join("sample-project");
         let mut state = EditorState::default();
 
-        create_project_into_state(&mut state, &project_dir).unwrap();
+        create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
         let header = NodeHeader {
             id: Uuid::new_v4(),
             name: "Escaped Scene".to_string(),
@@ -3521,7 +3577,7 @@ startup_scene = "assets/scenes/outside-link.acacia"
         let project_dir = temp.path().join("sample-project");
         let mut state = EditorState::default();
 
-        create_project_into_state(&mut state, &project_dir).unwrap();
+        create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
         let outside_scene = temp.path().join("outside.acacia");
         std::fs::write(&outside_scene, "outside").unwrap();
         std::os::unix::fs::symlink(
@@ -3551,7 +3607,7 @@ startup_scene = "assets/scenes/outside-link.acacia"
         let project_dir = temp.path().join("sample-project");
         let mut state = EditorState::default();
 
-        create_project_into_state(&mut state, &project_dir).unwrap();
+        create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
         register_project_asset(&mut state, "assets/custom/player.prefab").unwrap();
         let registered = state
             .snapshot()
@@ -3584,7 +3640,7 @@ startup_scene = "assets/scenes/outside-link.acacia"
         let project_dir = temp.path().join("sample-project");
         let mut state = EditorState::default();
 
-        create_project_into_state(&mut state, &project_dir).unwrap();
+        create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
         let result = register_project_asset(&mut state, "../outside.asset");
 
         assert!(matches!(
@@ -3599,7 +3655,7 @@ startup_scene = "assets/scenes/outside-link.acacia"
         let project_dir = temp.path().join("sample-project");
         let mut state = EditorState::default();
 
-        create_project_into_state(&mut state, &project_dir).unwrap();
+        create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
 
         assert!(matches!(
             register_project_asset(&mut state, "assets/.."),
@@ -3620,7 +3676,7 @@ startup_scene = "assets/scenes/outside-link.acacia"
         let project_dir = temp.path().join("sample-project");
         let mut state = EditorState::default();
 
-        create_project_into_state(&mut state, &project_dir).unwrap();
+        create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
         register_project_asset(&mut state, ".//foo.png").unwrap();
         register_project_asset(&mut state, ".///bar.png").unwrap();
         let snapshot = state.snapshot();
@@ -3639,7 +3695,7 @@ startup_scene = "assets/scenes/outside-link.acacia"
         let project_dir = temp.path().join("sample-project");
         let mut state = EditorState::default();
 
-        create_project_into_state(&mut state, &project_dir).unwrap();
+        create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
 
         assert!(matches!(
             register_project_asset(&mut state, "/tmp/foo.png"),
@@ -3657,7 +3713,7 @@ startup_scene = "assets/scenes/outside-link.acacia"
         let project_dir = temp.path().join("sample-project");
         let mut state = EditorState::default();
 
-        create_project_into_state(&mut state, &project_dir).unwrap();
+        create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
         register_project_asset(&mut state, "assets/custom/player.prefab").unwrap();
         let asset_id = state
             .snapshot()
@@ -3682,7 +3738,7 @@ startup_scene = "assets/scenes/outside-link.acacia"
         let project_dir = temp.path().join("sample-project");
         let mut state = EditorState::default();
 
-        create_project_into_state(&mut state, &project_dir).unwrap();
+        create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
         register_project_asset(&mut state, ".//assets/custom/player.prefab").unwrap();
         let asset = get_project_asset_by_path(&state, "assets/custom/player.prefab")
             .unwrap()
@@ -3698,7 +3754,7 @@ startup_scene = "assets/scenes/outside-link.acacia"
         let project_dir = temp.path().join("sample-project");
         let mut state = EditorState::default();
 
-        create_project_into_state(&mut state, &project_dir).unwrap();
+        create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
         std::fs::create_dir_all(project_dir.join("assets/custom")).unwrap();
         let asset_path = project_dir.join("assets/custom/player.txt");
         std::fs::write(&asset_path, "prefab-v1").unwrap();
@@ -3765,7 +3821,7 @@ startup_scene = "assets/scenes/outside-link.acacia"
         let project_dir = temp.path().join("sample-project");
         let mut state = EditorState::default();
 
-        create_project_into_state(&mut state, &project_dir).unwrap();
+        create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
         std::fs::create_dir_all(project_dir.join("assets/custom")).unwrap();
         let asset_path = project_dir.join("assets/custom/player.txt");
         std::fs::write(&asset_path, "prefab-v1").unwrap();
@@ -3817,7 +3873,7 @@ startup_scene = "assets/scenes/outside-link.acacia"
         let project_dir = temp.path().join("sample-project");
         let mut state = EditorState::default();
 
-        create_project_into_state(&mut state, &project_dir).unwrap();
+        create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
         let outside = temp.path().join("outside.txt");
         std::fs::write(&outside, "outside").unwrap();
         std::os::unix::fs::symlink(&outside, project_dir.join("assets/outside-link.txt")).unwrap();
@@ -3836,7 +3892,7 @@ startup_scene = "assets/scenes/outside-link.acacia"
         let project_dir = temp.path().join("sample-project");
         let mut state = EditorState::default();
 
-        create_project_into_state(&mut state, &project_dir).unwrap();
+        create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
         let asset_path = project_dir.join("assets/custom/multi.txt");
         std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
         std::fs::write(&asset_path, "v1").unwrap();
@@ -3891,7 +3947,7 @@ startup_scene = "assets/scenes/outside-link.acacia"
         let project_dir = temp.path().join("sample-project");
         let mut state = EditorState::default();
 
-        create_project_into_state(&mut state, &project_dir).unwrap();
+        create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
         std::fs::write(project_dir.join("assets/player.prefab"), "prefab").unwrap();
         register_project_asset(&mut state, "player.prefab").unwrap();
 
@@ -3908,7 +3964,7 @@ startup_scene = "assets/scenes/outside-link.acacia"
         let project_dir = temp.path().join("sample-project");
         let mut state = EditorState::default();
 
-        create_project_into_state(&mut state, &project_dir).unwrap();
+        create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
         let asset_path = project_dir.join("assets/custom/forced.txt");
         std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
         std::fs::write(&asset_path, "forced").unwrap();
@@ -3935,7 +3991,7 @@ startup_scene = "assets/scenes/outside-link.acacia"
         let project_dir = temp.path().join("sample-project");
         let mut state = EditorState::default();
 
-        create_project_into_state(&mut state, &project_dir).unwrap();
+        create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
         let asset_path = project_dir.join("assets/custom/unsupported.binpack");
         std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
         std::fs::write(&asset_path, "unsupported").unwrap();
@@ -3982,7 +4038,7 @@ startup_scene = "assets/scenes/outside-link.acacia"
         let project_dir = temp.path().join("sample-project");
         let mut state = EditorState::default();
 
-        create_project_into_state(&mut state, &project_dir).unwrap();
+        create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
         std::fs::create_dir_all(project_dir.join("assets/custom")).unwrap();
         std::fs::write(project_dir.join("assets/custom/player.prefab"), "prefab").unwrap();
         register_project_asset(&mut state, "assets/custom/player.prefab").unwrap();
@@ -4023,7 +4079,7 @@ startup_scene = "assets/scenes/outside-link.acacia"
         let project_dir = temp.path().join("sample-project");
         let mut state = EditorState::default();
 
-        create_project_into_state(&mut state, &project_dir).unwrap();
+        create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
         let asset_path = project_dir.join("assets/custom/multi.txt");
         std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
         std::fs::write(&asset_path, "multi").unwrap();
@@ -4086,7 +4142,7 @@ startup_scene = "assets/scenes/outside-link.acacia"
         let project_dir = temp.path().join("sample-project");
         let mut state = EditorState::default();
 
-        create_project_into_state(&mut state, &project_dir).unwrap();
+        create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
         std::fs::create_dir_all(project_dir.join("assets/custom")).unwrap();
         std::fs::write(project_dir.join("assets/custom/player.prefab"), "prefab").unwrap();
         register_project_asset(&mut state, "assets/custom/player.prefab").unwrap();
@@ -4119,7 +4175,7 @@ startup_scene = "assets/scenes/outside-link.acacia"
         let project_dir = temp.path().join("sample-project");
         let mut state = EditorState::default();
 
-        create_project_into_state(&mut state, &project_dir).unwrap();
+        create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
         std::fs::create_dir_all(project_dir.join("assets/custom")).unwrap();
         std::fs::write(project_dir.join("assets/custom/player.prefab"), "player").unwrap();
         std::fs::write(project_dir.join("assets/custom/enemy.prefab"), "enemy").unwrap();
@@ -4184,7 +4240,7 @@ startup_scene = "assets/scenes/outside-link.acacia"
         let project_dir = temp.path().join("sample-project");
         let mut state = EditorState::default();
 
-        create_project_into_state(&mut state, &project_dir).unwrap();
+        create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
         std::fs::create_dir_all(project_dir.join("assets/custom")).unwrap();
         std::fs::write(project_dir.join("assets/custom/player.prefab"), "prefab").unwrap();
         register_project_asset(&mut state, "assets/custom/player.prefab").unwrap();
@@ -4213,7 +4269,7 @@ startup_scene = "assets/scenes/outside-link.acacia"
         let project_dir = temp.path().join("sample-project");
         let mut state = EditorState::default();
 
-        create_project_into_state(&mut state, &project_dir).unwrap();
+        create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
         std::fs::create_dir_all(project_dir.join("assets/custom")).unwrap();
         std::fs::write(project_dir.join("assets/custom/player.prefab"), "prefab").unwrap();
         register_project_asset(&mut state, "assets/custom/player.prefab").unwrap();
@@ -4242,7 +4298,7 @@ startup_scene = "assets/scenes/outside-link.acacia"
         let project_dir = temp.path().join("sample-project");
         let mut state = EditorState::default();
 
-        create_project_into_state(&mut state, &project_dir).unwrap();
+        create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
         let asset_path = project_dir.join("assets/custom/multi.txt");
         std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
         std::fs::write(&asset_path, "multi").unwrap();
@@ -4303,7 +4359,7 @@ startup_scene = "assets/scenes/outside-link.acacia"
         let project_dir = temp.path().join("sample-project");
         let mut state = EditorState::default();
 
-        create_project_into_state(&mut state, &project_dir).unwrap();
+        create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
         create_project_script_asset(&mut state, "PlayerController").unwrap();
         let script_path = project_dir.join("assets/scripts/PlayerController.cs");
 
@@ -4325,7 +4381,7 @@ startup_scene = "assets/scenes/outside-link.acacia"
         let project_dir = temp.path().join("sample-project");
         let mut state = EditorState::default();
 
-        create_project_into_state(&mut state, &project_dir).unwrap();
+        create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
         let result = create_project_script_asset(&mut state, "bad/name");
 
         assert!(matches!(
@@ -4340,7 +4396,7 @@ startup_scene = "assets/scenes/outside-link.acacia"
         let project_dir = temp.path().join("sample-project");
         let mut state = EditorState::default();
 
-        create_project_into_state(&mut state, &project_dir).unwrap();
+        create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
         let result = create_project_script_asset(&mut state, "Player.cs.cs");
 
         assert!(matches!(
@@ -4356,7 +4412,7 @@ startup_scene = "assets/scenes/outside-link.acacia"
         let project_dir = temp.path().join("sample-project");
         let mut state = EditorState::default();
 
-        create_project_into_state(&mut state, &project_dir).unwrap();
+        create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
         let result = create_project_script_asset(&mut state, "class");
 
         assert!(matches!(
@@ -4378,7 +4434,7 @@ startup_scene = "assets/scenes/outside-link.acacia"
         let temp = tempfile::tempdir().unwrap();
         let project_dir = temp.path().join("sample-project");
         let mut state = EditorState::default();
-        create_project_into_state(&mut state, &project_dir).unwrap();
+        create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
         let (relative_path, asset_id) =
             create_material_asset(&mut state, "metal", [1.0, 1.0, 1.0, 1.0]).unwrap();
         let source_file = project_dir.join(&relative_path);
@@ -4511,7 +4567,7 @@ startup_scene = "assets/scenes/outside-link.acacia"
         let temp = tempfile::tempdir().unwrap();
         let project_dir = temp.path().join("sample-project");
         let mut state = EditorState::default();
-        create_project_into_state(&mut state, &project_dir).unwrap();
+        create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
         std::fs::create_dir_all(project_dir.join("assets/custom")).unwrap();
         std::fs::write(project_dir.join("assets/custom/player.prefab"), "prefab").unwrap();
         register_project_asset(&mut state, "assets/custom/player.prefab").unwrap();
@@ -4542,7 +4598,7 @@ startup_scene = "assets/scenes/outside-link.acacia"
         let temp = tempfile::tempdir().unwrap();
         let project_dir = temp.path().join("sample-project");
         let mut state = EditorState::default();
-        create_project_into_state(&mut state, &project_dir).unwrap();
+        create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
         let abs = project_dir.join("assets").join(rel);
         std::fs::create_dir_all(abs.parent().unwrap()).unwrap();
         std::fs::write(&abs, bytes).unwrap();

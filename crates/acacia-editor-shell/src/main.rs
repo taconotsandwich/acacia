@@ -34,6 +34,7 @@ use acacia_editor_manifest::build_builtin_manifest;
 use acacia_editor_runtime::RuntimePlayBackend;
 mod control;
 mod dock;
+mod new_project;
 mod node_presets;
 mod thumbnails;
 mod viewport_world;
@@ -1788,6 +1789,19 @@ fn spawn_editor_for_project(project_root: &Path) -> std::io::Result<()> {
         .map(|_child| ())
 }
 
+/// Default the New Project dialog's location field to the folder containing the
+/// current project, so a freshly created project lands as a sibling of the open
+/// one. Falls back to the project root itself when it has no parent (e.g. a
+/// drive root), so the field is never empty (the editor always opens against a
+/// real project directory).
+fn default_new_project_location(project_root: &Path) -> PathBuf {
+    project_root
+        .parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+        .map(Path::to_path_buf)
+        .unwrap_or_else(|| project_root.to_path_buf())
+}
+
 /// Whether the current world has unsaved edits. Read straight off the live
 /// snapshot so the dirty prompt (File menu actions, quit) reflects the same
 /// `is-world-dirty` the toolbar Save button gates on.
@@ -2297,6 +2311,7 @@ fn wire_floating_action_forwarders(floating: &FloatingPanelWindow, window: &Main
     forward0!(on_file_save_world_as, invoke_file_save_world_as);
     forward0!(on_file_close_world, invoke_file_close_world);
     forward0!(on_file_open_project, invoke_file_open_project);
+    forward0!(on_file_new_project, invoke_file_new_project);
     forward1!(
         on_file_open_recent_project,
         invoke_file_open_recent_project,
@@ -3851,6 +3866,139 @@ fn wire_actions(
                     &window,
                     &host,
                     format!("Opened {opened_name} in a new editor window."),
+                    "project",
+                );
+            }
+            refresh_recent_project_rows(&window, &launcher);
+        }
+    });
+
+    // File > New Project... opens the in-editor modal overlay. Seeds the location
+    // to the folder containing the current project (so a sibling project lands
+    // next to it) and clears the name / error / template back to defaults, then
+    // raises the dialog. The actual scaffolding happens on Confirm.
+    bridge.on_file_new_project({
+        let weak = window.as_weak();
+        let project_root = Rc::clone(project_root);
+        move || {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let bridge = window.global::<EditorBridge>();
+            bridge.set_new_project_name(SharedString::from(""));
+            bridge.set_new_project_location(SharedString::from(
+                default_new_project_location(project_root.as_path())
+                    .display()
+                    .to_string(),
+            ));
+            bridge.set_new_project_template(0);
+            bridge.set_new_project_error(SharedString::from(""));
+            bridge.set_new_project_dialog_open(true);
+        }
+    });
+
+    // Browse... in the New Project dialog. Opens the native folder picker for the
+    // parent location and writes the pick back into the dialog field. The dialog
+    // is a root overlay (not a PopupWindow), so the native picker stealing focus
+    // does not close it. A cancelled pick leaves the field untouched.
+    bridge.on_new_project_browse_location({
+        let weak = window.as_weak();
+        move || {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let bridge = window.global::<EditorBridge>();
+            let mut dialog = rfd::FileDialog::new();
+            let current = bridge.get_new_project_location().to_string();
+            let current_path = PathBuf::from(&current);
+            if current_path.is_dir() {
+                dialog = dialog.set_directory(&current_path);
+            }
+            if let Some(picked) = dialog.pick_folder() {
+                bridge.set_new_project_location(SharedString::from(picked.display().to_string()));
+            }
+        }
+    });
+
+    // Cancel: dismiss the dialog without scaffolding.
+    bridge.on_new_project_cancel({
+        let weak = window.as_weak();
+        move || {
+            if let Some(window) = weak.upgrade() {
+                window
+                    .global::<EditorBridge>()
+                    .set_new_project_dialog_open(false);
+            }
+        }
+    });
+
+    // Create: validate the request, scaffold (synchronously on the UI thread --
+    // a project is ~35 small file writes, fast enough not to warrant a worker
+    // thread), record it in recents, then open it in a new editor process exactly
+    // like Open Project. A validation or scaffold failure sets the inline error
+    // text and leaves the dialog open so the user can correct it.
+    bridge.on_new_project_confirm({
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        let launcher = Rc::clone(launcher);
+        move || {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let bridge = window.global::<EditorBridge>();
+            let name = bridge.get_new_project_name().to_string();
+            let location = bridge.get_new_project_location().to_string();
+            let template =
+                new_project::ProjectTemplateChoice::from_key(bridge.get_new_project_template());
+
+            let validated = match new_project::validate_new_project(&name, &location) {
+                Ok(validated) => validated,
+                Err(message) => {
+                    bridge.set_new_project_error(SharedString::from(message));
+                    return;
+                }
+            };
+
+            let result =
+                match launcher.create_project(&validated.project_dir, template.to_template()) {
+                    Ok(result) => result,
+                    Err(err) => {
+                        bridge.set_new_project_error(SharedString::from(format!(
+                            "Could not create the project:\n{err}"
+                        )));
+                        return;
+                    }
+                };
+
+            let created_dir = result
+                .project
+                .as_ref()
+                .map(|entry| PathBuf::from(&entry.path))
+                .unwrap_or(validated.project_dir);
+            let created_name = result
+                .project
+                .as_ref()
+                .map(|entry| entry.name.clone())
+                .unwrap_or(validated.name);
+
+            // Scaffolding succeeded; close the dialog before spawning so a spawn
+            // failure surfaces against a clean editor (the project exists either
+            // way and is now in recents).
+            bridge.set_new_project_error(SharedString::from(""));
+            bridge.set_new_project_dialog_open(false);
+
+            if let Err(err) = spawn_editor_for_project(&created_dir) {
+                push_console_error(
+                    &window,
+                    &host,
+                    format!("Failed to open the new project in a new editor window: {err}"),
+                    "project",
+                );
+            } else {
+                push_console_info(
+                    &window,
+                    &host,
+                    format!("Created {created_name} and opened it in a new editor window."),
                     "project",
                 );
             }
@@ -6357,8 +6505,11 @@ mod tests {
     fn edit_asset_field_dispatch_rewrites_material_and_refreshes_surfaces() {
         let temp = tempfile::tempdir().expect("tempdir");
         let project_dir = temp.path().join("dispatch-project");
-        let (mut service, _info) =
-            EditorService::create_project(&project_dir).expect("create project");
+        let (mut service, _info) = EditorService::create_project(
+            &project_dir,
+            acacia_editor::project::ProjectTemplate::Default,
+        )
+        .expect("create project");
         let (create_result, material_id) = service.create_material("Metal", [1.0, 1.0, 1.0, 1.0]);
         assert!(create_result.is_success(), "material create should succeed");
         let asset_id = material_id.expect("created material id");
@@ -6425,7 +6576,11 @@ mod tests {
     fn project_settings_dispatch_selects_and_rewrites_physics_gravity() {
         let temp = tempfile::tempdir().expect("tempdir");
         let project_dir = temp.path().join("settings-project");
-        let (service, _info) = EditorService::create_project(&project_dir).expect("create project");
+        let (service, _info) = EditorService::create_project(
+            &project_dir,
+            acacia_editor::project::ProjectTemplate::Default,
+        )
+        .expect("create project");
         // Exactly what `build_host` injects: the production provider categories.
         let mut service = service.with_settings_categories(project_settings_categories());
 

@@ -344,6 +344,31 @@ export global EditorBridge {
     callback file-open-project();
     callback file-open-recent-project(string /* abs project path */);
     callback file-clear-recent-projects();
+    // --- File menu: New Project dialog (in-editor overlay) ---
+    // New Project opens a modal overlay (a dimmed scrim + centered panel at the
+    // MainWindow root, not a PopupWindow — a PopupWindow auto-closes when the
+    // native Browse folder picker steals focus). The shell drives the overlay
+    // through these properties: the open flag, the name/location fields, the
+    // template key (0 = Default 3D, 1 = 2D), and inline error text. Rust resets
+    // them when the dialog opens, writes the picked location on Browse, sets the
+    // error and bails on a failed Confirm, and clears the open flag on success or
+    // Cancel.
+    in-out property <bool> new-project-dialog-open: false;
+    in-out property <string> new-project-name;
+    in-out property <string> new-project-location;
+    // 0 = Default 3D, 1 = 2D. See `ProjectTemplateChoice` in the shell.
+    in-out property <int> new-project-template: 0;
+    in property <string> new-project-error;
+    // Open the dialog (Rust seeds the default location + resets fields/error).
+    callback file-new-project();
+    // Native folder picker for the parent location; writes `new-project-location`.
+    callback new-project-browse-location();
+    // Validate + scaffold + open in a new window. On a validation/scaffold
+    // failure Rust sets `new-project-error` and leaves the dialog open; on
+    // success it closes the dialog and spawns the new editor process.
+    callback new-project-confirm();
+    // Dismiss the dialog without scaffolding.
+    callback new-project-cancel();
     callback enter-play();
     callback exit-play();
     // Toggle pause while play mode owns the viewport. A no-op outside play mode.

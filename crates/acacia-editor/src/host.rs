@@ -1416,7 +1416,13 @@ impl EditorHost {
             Ok(path) => path,
             Err(response) => return response,
         };
-        let launcher_result = match self.launcher.create_project(&path) {
+        let template = match optional_string_arg(request, "template").as_deref() {
+            Some("2d") | Some("2D") | Some("game2d") | Some("Game2D") => {
+                crate::project::ProjectTemplate::Game2D
+            }
+            _ => crate::project::ProjectTemplate::Default,
+        };
+        let launcher_result = match self.launcher.create_project(&path, template) {
             Ok(result) => result,
             Err(err) => return launcher_error_response("Create project failed", err),
         };
@@ -6837,7 +6843,9 @@ mod tests {
     fn host_routes_reject_or_ignore_old_top_level_alias_shapes() {
         let temp = tempfile::tempdir().unwrap();
         let project_dir = temp.path().join("sample-project");
-        let (mut service, _) = EditorService::create_project(&project_dir).unwrap();
+        let (mut service, _) =
+            EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+                .unwrap();
         let asset_dir = project_dir.join("assets/custom");
         std::fs::create_dir_all(&asset_dir).unwrap();
         std::fs::write(asset_dir.join("hero.txt"), "hero").unwrap();
@@ -6899,7 +6907,9 @@ mod tests {
     fn host_routes_session_from_service_snapshot() {
         let temp = tempfile::tempdir().unwrap();
         let project_dir = temp.path().join("sample-project");
-        let (service, _) = EditorService::create_project(&project_dir).unwrap();
+        let (service, _) =
+            EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+                .unwrap();
         let mut host = EditorHost::with_service(service);
 
         let response = host.dispatch(EditorHostRequest::value(
@@ -6940,7 +6950,9 @@ mod tests {
     fn host_routes_world_document_surface() {
         let temp = tempfile::tempdir().unwrap();
         let project_dir = temp.path().join("sample-project");
-        let (service, _) = EditorService::create_project(&project_dir).unwrap();
+        let (service, _) =
+            EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+                .unwrap();
         let mut host = EditorHost::with_service(service);
 
         let current = host.dispatch(EditorHostRequest::value(
@@ -7031,7 +7043,9 @@ mod tests {
     fn host_routes_import_asset_job_into_service() {
         let temp = tempfile::tempdir().unwrap();
         let project_dir = temp.path().join("sample-project");
-        let (service, _) = EditorService::create_project(&project_dir).unwrap();
+        let (service, _) =
+            EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+                .unwrap();
         let mut host = EditorHost::with_service(service);
         let asset_path = project_dir.join("assets/custom/route.txt");
         std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
@@ -7061,7 +7075,9 @@ mod tests {
     fn host_routes_asset_rename_delete_and_undo() {
         let temp = tempfile::tempdir().unwrap();
         let project_dir = temp.path().join("sample-project");
-        let (mut service, _) = EditorService::create_project(&project_dir).unwrap();
+        let (mut service, _) =
+            EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+                .unwrap();
         let asset_path = project_dir.join("assets/custom/player.txt");
         std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
         std::fs::write(&asset_path, "player").unwrap();
@@ -7102,7 +7118,9 @@ mod tests {
     fn host_routes_asset_preview_reports_image_dimensions() {
         let temp = tempfile::tempdir().unwrap();
         let project_dir = temp.path().join("sample-project");
-        let (mut service, _) = EditorService::create_project(&project_dir).unwrap();
+        let (mut service, _) =
+            EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+                .unwrap();
         let texture_dir = project_dir.join("assets/textures");
         std::fs::create_dir_all(&texture_dir).unwrap();
         let mut image = image::RgbaImage::new(17, 9);
@@ -7141,7 +7159,9 @@ mod tests {
     fn host_routes_asset_preview_fails_for_missing_image_source() {
         let temp = tempfile::tempdir().unwrap();
         let project_dir = temp.path().join("sample-project");
-        let (mut service, _) = EditorService::create_project(&project_dir).unwrap();
+        let (mut service, _) =
+            EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+                .unwrap();
         service.register_asset("textures/missing.png");
         let asset_id = service
             .snapshot()
@@ -7167,7 +7187,9 @@ mod tests {
     fn host_routes_world_node_rename_by_node_id() {
         let temp = tempfile::tempdir().unwrap();
         let project_dir = temp.path().join("sample-project");
-        let (service, _) = EditorService::create_project(&project_dir).unwrap();
+        let (service, _) =
+            EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+                .unwrap();
         let root_id = service.snapshot().scene_nodes[0].id.clone();
         let mut host = EditorHost::with_service(service);
 
@@ -7190,7 +7212,9 @@ mod tests {
     fn host_routes_world_node_reparent_by_node_id() {
         let temp = tempfile::tempdir().unwrap();
         let project_dir = temp.path().join("sample-project");
-        let (mut service, _) = EditorService::create_project(&project_dir).unwrap();
+        let (mut service, _) =
+            EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+                .unwrap();
         let root_id = service.snapshot().scene_nodes[0].id.clone();
         service.create_scene_node();
         let first_child = service.snapshot().selected_node_id.clone();
@@ -7215,7 +7239,9 @@ mod tests {
     fn host_reparent_requires_node_argument() {
         let temp = tempfile::tempdir().unwrap();
         let project_dir = temp.path().join("sample-project");
-        let (service, _) = EditorService::create_project(&project_dir).unwrap();
+        let (service, _) =
+            EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+                .unwrap();
         let mut host = EditorHost::with_service(service);
 
         let response = host.dispatch(EditorHostRequest::command(
@@ -7406,7 +7432,9 @@ mod tests {
         let project_dir = temp.path().join("sample-project");
         let recents = temp.path().join("recents.toml");
         let launcher = LauncherService::with_recents_path(&recents);
-        launcher.create_project(&project_dir).unwrap();
+        launcher
+            .create_project(&project_dir, crate::project::ProjectTemplate::Default)
+            .unwrap();
         let mut host = EditorHost::with_parts(EditorService::new(), launcher);
 
         let opened = host.dispatch(
@@ -7454,7 +7482,12 @@ mod tests {
         // Author a project on disk whose startup world's root node carries an
         // AudioListener component, then persist it.
         let mut authoring = EditorState::default();
-        crate::project::create_project_into_state(&mut authoring, &project_dir).unwrap();
+        crate::project::create_project_into_state(
+            &mut authoring,
+            &project_dir,
+            crate::project::ProjectTemplate::Default,
+        )
+        .unwrap();
         let mut nodes = authoring.snapshot().scene_nodes;
         let mut listener = toml::Table::new();
         listener.insert("volume".to_string(), toml::Value::Float(0.25));
@@ -7538,7 +7571,9 @@ mod tests {
     fn host_commits_managed_import_outputs_to_project_assets() {
         let temp = tempfile::tempdir().unwrap();
         let project_dir = temp.path().join("sample-project");
-        let (service, _) = EditorService::create_project(&project_dir).unwrap();
+        let (service, _) =
+            EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+                .unwrap();
         let asset_path = project_dir.join("assets/custom/sample.managed");
         std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
         std::fs::write(&asset_path, "managed").unwrap();
@@ -7570,7 +7605,9 @@ mod tests {
     fn host_rejects_managed_import_batch_without_partial_commit() {
         let temp = tempfile::tempdir().unwrap();
         let project_dir = temp.path().join("sample-project");
-        let (service, _) = EditorService::create_project(&project_dir).unwrap();
+        let (service, _) =
+            EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+                .unwrap();
         let first_path = project_dir.join("assets/custom/first.managed");
         let second_path = project_dir.join("assets/custom/second.managed");
         std::fs::create_dir_all(first_path.parent().unwrap()).unwrap();
@@ -7700,7 +7737,9 @@ mod tests {
     fn host_dispatches_serialized_json_requests() {
         let temp = tempfile::tempdir().unwrap();
         let project_dir = temp.path().join("sample-project");
-        let (service, _) = EditorService::create_project(&project_dir).unwrap();
+        let (service, _) =
+            EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+                .unwrap();
         let mut host = EditorHost::with_service(service);
         let request = serde_json::to_string(&EditorHostRequest::value(
             "Acacia.Editor.EditorApplication.Session",
