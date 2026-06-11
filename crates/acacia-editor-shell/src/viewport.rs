@@ -1064,12 +1064,13 @@ impl ViewportRenderer {
                 continue;
             };
             // Tilemaps honour only their transform position (rotation/scale are
-            // out of scope per the 2D spec), so hit-test the axis-aligned world
-            // AABB the layer occupies.
+            // out of scope per the 2D spec). Hit-testing is cell-precise: only
+            // an occupied tile cell counts, so a higher-layer map's empty cells
+            // fall through to whatever renders beneath them.
             if tilemap_world_hit(
                 world_pt,
                 transform.position,
-                tilemap.size,
+                tilemap,
                 tile_size,
                 ppu.0.abs().max(f32::EPSILON),
             ) {
@@ -2529,26 +2530,61 @@ fn sprite_world_hit(
     (0.0..=1.0).contains(&q_x) && (0.0..=1.0).contains(&q_y)
 }
 
-/// Test whether world-space point `world_pt` lands inside a tilemap layer's
-/// axis-aligned world AABB. Tilemaps honour only their transform position
-/// (rotation/scale are out of scope per the 2D spec): tile `(0, 0)`'s min
-/// corner sits at `origin`, and the grid spans `size · tile_world_size`, where
-/// `tile_world_size = tile_size_px / pixels_per_unit`. Whole-layer hit test;
-/// cell-precise picking is not required.
+/// Test whether world-space point `world_pt` lands on an *occupied* tile of a
+/// tilemap layer. Tilemaps honour only their transform position (rotation/scale
+/// are out of scope per the 2D spec): tile `(0, 0)`'s min corner sits at
+/// `origin`, and tile `(cx, cy)`'s min corner sits at
+/// `origin + (cx, cy) · tile_world_size`, where
+/// `tile_world_size = tile_size_px / pixels_per_unit` (rows run upward with
+/// `+Y`, matching the render path's `visible_tile_range`).
+///
+/// For `Projection::Orthogonal` the test is cell-precise: the world point is
+/// resolved to a grid cell and reports a hit only when that cell is in bounds
+/// and occupied (`get_tile(..).is_some()`). This lets a higher-layer tilemap's
+/// empty cells fall through to whatever sprite/tilemap renders beneath them.
+/// An unhydrated map has all-`None` tiles and therefore never picks — the
+/// intended degradation.
+///
+/// For `Projection::Isometric` the test falls back to the whole-layer AABB;
+/// cell-precise iso hit-testing (inverse diamond mapping) is future work.
 fn tilemap_world_hit(
     world_pt: Vec2,
     origin: Vec2,
-    size: glam::UVec2,
+    tilemap: &acacia_tilemap::Tilemap,
     tile_size_px: glam::UVec2,
     ppu: f32,
 ) -> bool {
-    if size.x == 0 || size.y == 0 {
+    let size = tilemap.size;
+    if size.x == 0 || size.y == 0 || tile_size_px.x == 0 || tile_size_px.y == 0 {
         return false;
     }
-    let tile_world = Vec2::new(tile_size_px.x as f32 / ppu, tile_size_px.y as f32 / ppu);
-    let extent = Vec2::new(size.x as f32 * tile_world.x, size.y as f32 * tile_world.y);
-    let max = origin + extent;
-    world_pt.x >= origin.x && world_pt.x <= max.x && world_pt.y >= origin.y && world_pt.y <= max.y
+    let tw = tile_size_px.x as f32 / ppu;
+    let th = tile_size_px.y as f32 / ppu;
+    let local = world_pt - origin;
+
+    match tilemap.projection {
+        acacia_tilemap::Projection::Orthogonal => {
+            // Points below or left of the origin never land on a cell.
+            if local.x < 0.0 || local.y < 0.0 {
+                return false;
+            }
+            // Floor in `i64` and bounds-check BEFORE any cast to `u32`: a
+            // negative `f32` cast straight to `u32` wraps to a huge value.
+            let cx = (local.x / tw).floor() as i64;
+            let cy = (local.y / th).floor() as i64;
+            if cx < 0 || cy < 0 || cx >= size.x as i64 || cy >= size.y as i64 {
+                return false;
+            }
+            tilemap.get_tile(cx as u32, cy as u32).is_some()
+        }
+        // Iso cell-precise picking needs the inverse diamond mapping; until
+        // then, hit anywhere inside the layer's axis-aligned world AABB.
+        acacia_tilemap::Projection::Isometric => {
+            let extent = Vec2::new(size.x as f32 * tw, size.y as f32 * th);
+            let max = origin + extent;
+            local.x >= 0.0 && world_pt.x <= max.x && local.y >= 0.0 && world_pt.y <= max.y
+        }
+    }
 }
 
 /// Build one mesh for a ground grid on the XZ plane: `2*lines+1` thin bars each
@@ -3653,35 +3689,266 @@ mod tests {
         );
     }
 
-    #[test]
-    fn pick_2d_tilemap_inside_area_returns_node() {
-        // 4x4 grid of 16px tiles, ppu 100 -> 0.16 world units per tile -> the
-        // map spans [0, 0.64] in both axes from its origin at (-0.32, -0.32),
-        // i.e. centered on the origin.
-        let mut r = ViewportRenderer::new(256, 256);
+    /// Spawn a position-only tilemap node and return its entity. The tilemap
+    /// starts all-empty (`Tilemap::empty`); seed occupied cells with
+    /// [`Tilemap::set_tile`] via `world.get_component_mut` as the test needs.
+    fn spawn_tilemap_node(
+        r: &mut ViewportRenderer,
+        id: &str,
+        origin: Vec2,
+        size: glam::UVec2,
+        tile_px: u32,
+        sort_layer: u8,
+        sort_order: i16,
+        projection: acacia_tilemap::Projection,
+    ) -> Entity {
         let entity = r.app.world.spawn();
         r.app.world.add_component(
             entity,
             GlobalTransform2D {
-                position: Vec2::splat(-0.32),
+                position: origin,
                 rotation: 0.0,
                 scale: Vec2::ONE,
             },
         );
         let tilemap = acacia_tilemap::Tilemap::empty(
-            loaded_tileset_2d(glam::UVec2::splat(16)),
+            loaded_tileset_2d(glam::UVec2::splat(tile_px)),
             Handle::<acacia_tilemap::TileData>::new(AssetId::new()),
-            glam::UVec2::splat(4),
-            0,
-            0,
-        );
+            size,
+            sort_layer,
+            sort_order,
+        )
+        .with_projection(projection);
         r.app.world.add_component(entity, tilemap);
-        r.entity_to_node.insert(entity, "map".to_string());
+        r.entity_to_node.insert(entity, id.to_string());
+        entity
+    }
+
+    /// Mark tile `(x, y)` occupied (tile id `0`) on the tilemap component of
+    /// `entity`.
+    fn occupy_tile(r: &mut ViewportRenderer, entity: Entity, x: u32, y: u32) {
+        let tilemap = r
+            .app
+            .world
+            .get_component_mut::<acacia_tilemap::Tilemap>(entity)
+            .expect("entity has a Tilemap component");
+        tilemap
+            .set_tile(x, y, Some(0))
+            .expect("tile coordinate in bounds");
+    }
+
+    #[test]
+    fn pick_2d_tilemap_occupied_cell_returns_node() {
+        // 4x4 grid of 16px tiles, ppu 100 -> 0.16 world units per tile -> the
+        // map spans [0, 0.64] in both axes from its origin at (-0.32, -0.32),
+        // i.e. centered on the origin. The centre pixel maps to world (0, 0),
+        // which is cell (2, 2) in local space [0.32, 0.32].
+        let mut r = ViewportRenderer::new(256, 256);
+        let entity = spawn_tilemap_node(
+            &mut r,
+            "map",
+            Vec2::splat(-0.32),
+            glam::UVec2::splat(4),
+            16,
+            0,
+            0,
+            acacia_tilemap::Projection::Orthogonal,
+        );
+        occupy_tile(&mut r, entity, 2, 2);
         r.configure_editor_camera_2d();
 
-        // Center pixel -> world origin, inside the centered tilemap.
+        // Centre pixel -> world origin -> occupied cell (2, 2) -> hit.
         assert_eq!(r.pick_node_at(128.0, 128.0).as_deref(), Some("map"));
         // A pixel mapping far outside the small map -> miss.
+        let outside = world_to_pixel(&r, Vec2::new(2.0, 2.0));
+        assert_eq!(r.pick_node_at(outside.x, outside.y), None);
+    }
+
+    #[test]
+    fn pick_2d_tilemap_empty_cell_inside_aabb_misses() {
+        // Occupied cell (0, 0) only. The centre pixel maps to cell (2, 2),
+        // which is empty though well inside the layer AABB -> miss.
+        let mut r = ViewportRenderer::new(256, 256);
+        let entity = spawn_tilemap_node(
+            &mut r,
+            "map",
+            Vec2::splat(-0.32),
+            glam::UVec2::splat(4),
+            16,
+            0,
+            0,
+            acacia_tilemap::Projection::Orthogonal,
+        );
+        occupy_tile(&mut r, entity, 0, 0);
+        r.configure_editor_camera_2d();
+
+        // Centre pixel (cell 2,2) is empty -> miss, even though it is inside
+        // the AABB that the old whole-layer test would have hit.
+        assert_eq!(r.pick_node_at(128.0, 128.0), None);
+        // The occupied corner cell (0, 0) spans world [-0.32, -0.16] -> centre
+        // (-0.24, -0.24) -> hit.
+        let on_cell = world_to_pixel(&r, Vec2::splat(-0.24));
+        assert_eq!(r.pick_node_at(on_cell.x, on_cell.y).as_deref(), Some("map"));
+    }
+
+    #[test]
+    fn pick_2d_tilemap_far_edge_cells_hit() {
+        // Occupy the last row/column cell (3, 3): its world AABB is
+        // [0.16, 0.32] in both axes. Its centre (0.24, 0.24) must hit, while
+        // a point just past the map's far edge (0.33, 0.33) must miss.
+        let mut r = ViewportRenderer::new(256, 256);
+        let entity = spawn_tilemap_node(
+            &mut r,
+            "map",
+            Vec2::splat(-0.32),
+            glam::UVec2::splat(4),
+            16,
+            0,
+            0,
+            acacia_tilemap::Projection::Orthogonal,
+        );
+        occupy_tile(&mut r, entity, 3, 3);
+        r.configure_editor_camera_2d();
+
+        let on_cell = world_to_pixel(&r, Vec2::splat(0.24));
+        assert_eq!(
+            r.pick_node_at(on_cell.x, on_cell.y).as_deref(),
+            Some("map"),
+            "far-corner cell (3,3) is occupied -> hit"
+        );
+        // Just past the far edge of the map (extent ends at +0.32 world).
+        let past_edge = world_to_pixel(&r, Vec2::splat(0.4));
+        assert_eq!(r.pick_node_at(past_edge.x, past_edge.y), None);
+    }
+
+    #[test]
+    fn pick_2d_tilemap_below_left_of_origin_misses() {
+        // Exercise the negative-local guard: a point left/below the origin
+        // must never wrap into a valid cell. Occupy everything so only the
+        // guard (not emptiness) can produce the miss.
+        let mut r = ViewportRenderer::new(256, 256);
+        let entity = spawn_tilemap_node(
+            &mut r,
+            "map",
+            Vec2::ZERO,
+            glam::UVec2::splat(4),
+            16,
+            0,
+            0,
+            acacia_tilemap::Projection::Orthogonal,
+        );
+        for y in 0..4 {
+            for x in 0..4 {
+                occupy_tile(&mut r, entity, x, y);
+            }
+        }
+        r.configure_editor_camera_2d();
+
+        // Origin is (0, 0); cell (0, 0) spans world [0, 0.16]. A point at
+        // (-0.05, -0.05) is below-left of the origin -> miss (guard), not a
+        // wrapped-u32 cell.
+        let below_left = world_to_pixel(&r, Vec2::splat(-0.05));
+        assert_eq!(r.pick_node_at(below_left.x, below_left.y), None);
+        // Sanity: the in-bounds occupied origin cell still hits.
+        let inside = world_to_pixel(&r, Vec2::splat(0.08));
+        assert_eq!(r.pick_node_at(inside.x, inside.y).as_deref(), Some("map"));
+    }
+
+    #[test]
+    fn pick_2d_tilemap_unhydrated_all_none_never_hits() {
+        // An unhydrated map (all-None tiles, as `Tilemap::empty` produces)
+        // must not steal picks anywhere inside its AABB.
+        let mut r = ViewportRenderer::new(256, 256);
+        spawn_tilemap_node(
+            &mut r,
+            "map",
+            Vec2::splat(-0.32),
+            glam::UVec2::splat(4),
+            16,
+            0,
+            0,
+            acacia_tilemap::Projection::Orthogonal,
+        );
+        r.configure_editor_camera_2d();
+
+        // Centre of the AABB -> miss because every cell is empty.
+        assert_eq!(r.pick_node_at(128.0, 128.0), None);
+    }
+
+    #[test]
+    fn pick_2d_higher_layer_empty_cell_falls_through_to_lower() {
+        // The dogfood scenario: a top-layer tilemap whose clicked cell is empty
+        // must fall through to a lower tilemap whose cell at that spot is
+        // occupied. Both maps are centred on the origin; the centre pixel lands
+        // on cell (2, 2) of each.
+        let mut r = ViewportRenderer::new(256, 256);
+
+        // Lower map on layer 0 with cell (2, 2) occupied.
+        let lower = spawn_tilemap_node(
+            &mut r,
+            "lower",
+            Vec2::splat(-0.32),
+            glam::UVec2::splat(4),
+            16,
+            0,
+            0,
+            acacia_tilemap::Projection::Orthogonal,
+        );
+        occupy_tile(&mut r, lower, 2, 2);
+
+        // Upper map on layer 5 with cell (2, 2) EMPTY (cell (0, 0) occupied
+        // elsewhere so the map is hydrated, just transparent at the click).
+        let upper = spawn_tilemap_node(
+            &mut r,
+            "upper",
+            Vec2::splat(-0.32),
+            glam::UVec2::splat(4),
+            16,
+            5,
+            0,
+            acacia_tilemap::Projection::Orthogonal,
+        );
+        occupy_tile(&mut r, upper, 0, 0);
+        r.configure_editor_camera_2d();
+
+        // The empty top cell falls through to the lower map's occupied cell.
+        assert_eq!(
+            r.pick_node_at(128.0, 128.0).as_deref(),
+            Some("lower"),
+            "top layer's empty cell must not steal the pick from the lower map"
+        );
+
+        // Where the upper map IS occupied (cell 0,0, world centre -0.24,-0.24)
+        // it wins on its higher layer.
+        let on_upper = world_to_pixel(&r, Vec2::splat(-0.24));
+        assert_eq!(
+            r.pick_node_at(on_upper.x, on_upper.y).as_deref(),
+            Some("upper"),
+            "upper map's occupied cell wins on the higher sort layer"
+        );
+    }
+
+    #[test]
+    fn pick_2d_isometric_tilemap_uses_aabb() {
+        // Iso cell-precise picking is out of scope: an isometric map still hits
+        // anywhere inside its axis-aligned world AABB, even on empty cells.
+        let mut r = ViewportRenderer::new(256, 256);
+        spawn_tilemap_node(
+            &mut r,
+            "iso",
+            Vec2::splat(-0.32),
+            glam::UVec2::splat(4),
+            16,
+            0,
+            0,
+            acacia_tilemap::Projection::Isometric,
+        );
+        r.configure_editor_camera_2d();
+
+        // Centre of the AABB -> hit despite every cell being empty (AABB
+        // fallback), in contrast to the orthogonal cell-precise behaviour.
+        assert_eq!(r.pick_node_at(128.0, 128.0).as_deref(), Some("iso"));
+        // Outside the AABB -> miss.
         let outside = world_to_pixel(&r, Vec2::new(2.0, 2.0));
         assert_eq!(r.pick_node_at(outside.x, outside.y), None);
     }
