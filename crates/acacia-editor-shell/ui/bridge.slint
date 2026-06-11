@@ -240,6 +240,11 @@ export global EditorBridge {
     callback set-node-active(string, bool);
     // Commit a drag reorder: (source-id, target visible-row index, zone 0/1/2).
     callback drop-node(string, int, int);
+    // An asset (carried by its id) was dropped onto a hierarchy node row. The
+    // shell resolves the asset's kind: node assets instantiate under the target
+    // node as one undoable command; any other kind is rejected with a console
+    // note and no scene mutation. Args: (asset-id, target node-id).
+    callback drop-asset-onto-node(string, string);
     // The hierarchy filter text changed.
     callback hierarchy-filter-changed(string);
     callback create-node();

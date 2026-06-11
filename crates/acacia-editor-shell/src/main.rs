@@ -2203,6 +2203,12 @@ fn wire_floating_action_forwarders(floating: &FloatingPanelWindow, window: &Main
     forward1!(on_toggle_expand, invoke_toggle_expand, id);
     forward2!(on_set_node_active, invoke_set_node_active, id, active);
     forward3!(on_drop_node, invoke_drop_node, id, target, zone);
+    forward2!(
+        on_drop_asset_onto_node,
+        invoke_drop_asset_onto_node,
+        asset,
+        node
+    );
     forward1!(
         on_hierarchy_filter_changed,
         invoke_hierarchy_filter_changed,
@@ -4605,6 +4611,69 @@ fn wire_actions(
                 return;
             }
             let parent = (!selected_node.is_empty()).then_some(selected_node);
+            run_command(&host, &window, move |service| {
+                match service.instantiate_node_asset(&asset_path, parent) {
+                    Ok(new_node_id) => {
+                        let mut result = EditorCommandResult::succeeded(
+                            format!("Instantiated node asset {asset_path}."),
+                            "world",
+                            vec![EditorRefreshHint::World, EditorRefreshHint::Console],
+                        );
+                        merge_command_hints(&mut result, service.select_node(&new_node_id));
+                        result
+                    }
+                    Err(result) => result,
+                }
+            });
+        }
+    });
+
+    // Cross-panel drop: an Assets-panel asset row was dropped onto a hierarchy
+    // node row. The drop carries the asset id and the target node id. Only node
+    // assets ("Node File") instantiate -- under the dropped-on node, as one
+    // undoable command; any other asset kind is rejected with a console note and
+    // no scene mutation. This mirrors the menu-driven `on_instantiate_node_asset`
+    // gate, parenting under the drop target rather than the active selection.
+    bridge.on_drop_asset_onto_node({
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        move |asset_id, target_node_id| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let asset_id = asset_id.to_string();
+            let target_node_id = target_node_id.to_string();
+            let (asset_path, asset_kind) = {
+                let snapshot = host.borrow().service().snapshot();
+                snapshot
+                    .assets
+                    .iter()
+                    .find(|asset| asset.id == asset_id)
+                    .map(|asset| (asset.path.clone(), asset.kind.clone()))
+                    .unwrap_or_default()
+            };
+            if asset_path.is_empty() {
+                // The dropped id resolved to no asset (e.g. a stale drag after a
+                // database refresh); nothing to do, but say so rather than fail.
+                push_console_entry_synced(
+                    &window,
+                    &host,
+                    ConsoleEntry::warn("Dropped asset is no longer in the project.", "world"),
+                );
+                return;
+            }
+            if asset_kind != "Node File" {
+                push_console_entry_synced(
+                    &window,
+                    &host,
+                    ConsoleEntry::warn(
+                        "Only node assets can be dropped into the hierarchy.",
+                        "world",
+                    ),
+                );
+                return;
+            }
+            let parent = (!target_node_id.is_empty()).then_some(target_node_id);
             run_command(&host, &window, move |service| {
                 match service.instantiate_node_asset(&asset_path, parent) {
                     Ok(new_node_id) => {

@@ -130,12 +130,13 @@ export component HierarchyPanel inherits Rectangle {
                     : "";
                 width: parent.width;
                 height: Theme.row-height;
-                // During a drag the "drop inside" tint takes precedence so a
-                // selected/active target still shows the cue; otherwise selection
-                // wins.
-                background: (EditorBridge.hierarchy-drag-active
+                // During an intra-hierarchy reparent drag OR an asset drop hover,
+                // the accent "inside" tint takes precedence so a selected/active
+                // target still shows the cue; otherwise selection wins.
+                background: ((EditorBridge.hierarchy-drag-active
                     && EditorBridge.hierarchy-drag-target-index == row.index
                     && EditorBridge.hierarchy-drag-zone == 1)
+                    || asset-drop.contains-drag)
                     ? Theme.accent
                     : (row.selected
                         ? Theme.selection-bg
@@ -289,6 +290,28 @@ export component HierarchyPanel inherits Rectangle {
                     width: parent.width;
                     height: 2px;
                     background: Theme.accent;
+                }
+
+                // Cross-panel drop target: dragging an asset row from the Assets
+                // panel onto this node row instantiates it under the node. A
+                // DropArea only reacts to native Slint drags (it never swallows
+                // plain clicks or the hand-rolled reparent TouchArea above, which
+                // uses pointer capture, not a DragArea), so it overlays the row
+                // without disturbing select/expand/reparent. Only the asset mime
+                // is accepted, so dock-tab panel drags are ignored; the shell
+                // resolves the asset kind and rejects non-node assets with a
+                // console note.
+                asset-drop := DropArea {
+                    x: 0;
+                    y: 0;
+                    width: 100%;
+                    height: 100%;
+                    can-drop(event) => {
+                        event.mime-type == "application/x-acacia-asset"
+                    }
+                    dropped(event) => {
+                        EditorBridge.drop-asset-onto-node(event.data, row.id);
+                    }
                 }
             }
         }

@@ -5640,6 +5640,115 @@ mod tests {
     }
 
     #[test]
+    fn instantiate_under_explicit_parent_lands_the_subtree_and_undo_removes_it() {
+        // Drag-drop onto a hierarchy node parents the new instance under that
+        // node as ONE undoable command. Set up a host node in the scene, then
+        // instantiate the prefab beneath it.
+        let path = "prefab://typed";
+        let parent_id = Uuid::from_u128(0xABC).to_string();
+        let mut state = EditorState::default();
+        state.set_component_manifest(typed_component_manifest());
+        state
+            .prefab_sources
+            .insert(path.to_string(), typed_prefab_file(100.0));
+        attach_scene_document(&mut state);
+        state.set_scene_nodes(vec![SceneNode::new(&parent_id, "Host")]);
+
+        let undo_label_before = state.snapshot().undo_label;
+        let id = state
+            .instantiate_node_asset(path, Some(parent_id.clone()))
+            .expect("instantiate under an existing parent succeeds");
+
+        // The new instance lives in the scene, parented under the drop target.
+        let instance = state
+            .scene_nodes
+            .iter()
+            .find(|node| node.id == id)
+            .expect("new instance present in the scene");
+        assert_eq!(
+            instance.parent_id.as_deref(),
+            Some(parent_id.as_str()),
+            "instance is parented under the drop target node"
+        );
+        assert_eq!(
+            instance.instance.as_deref(),
+            Some(path),
+            "instance references the node asset it was created from"
+        );
+
+        // It is a single undo step: one undo removes the instance entirely and
+        // restores the lone host node.
+        let after_undo_label = state.snapshot().undo_label;
+        assert_ne!(
+            after_undo_label, undo_label_before,
+            "instantiate pushed exactly one history entry"
+        );
+        state.undo();
+        assert!(
+            !state.scene_nodes.iter().any(|node| node.id == id),
+            "undo removes the instantiated subtree entirely"
+        );
+        assert!(
+            state.scene_nodes.iter().any(|node| node.id == parent_id),
+            "the host node survives the undo"
+        );
+    }
+
+    #[test]
+    fn instantiate_under_a_missing_parent_errors_cleanly_without_mutating() {
+        // A drop onto a node that no longer exists (e.g. it was deleted mid-drag)
+        // must error without touching the scene or the history.
+        let path = "prefab://typed";
+        let mut state = EditorState::default();
+        state.set_component_manifest(typed_component_manifest());
+        state
+            .prefab_sources
+            .insert(path.to_string(), typed_prefab_file(100.0));
+        attach_scene_document(&mut state);
+        state.set_scene_nodes(vec![SceneNode::new(
+            &Uuid::from_u128(0x1).to_string(),
+            "Host",
+        )]);
+
+        let before_count = state.scene_nodes.len();
+        let before_undo_label = state.snapshot().undo_label;
+
+        let result = state.instantiate_node_asset(path, Some("does-not-exist".to_string()));
+        assert!(
+            matches!(result, Err(EditorStateError::MissingParent { .. })),
+            "a missing parent is reported as MissingParent, got {result:?}"
+        );
+        assert_eq!(
+            state.scene_nodes.len(),
+            before_count,
+            "the failed instantiate left the scene untouched"
+        );
+        assert_eq!(
+            state.snapshot().undo_label,
+            before_undo_label,
+            "the failed instantiate pushed no history entry"
+        );
+    }
+
+    #[test]
+    fn instantiate_without_a_scene_document_errors_cleanly() {
+        // With no world open there is nowhere to place the instance; the command
+        // must error rather than panic or silently no-op.
+        let path = "prefab://typed";
+        let mut state = EditorState::default();
+        state.set_component_manifest(typed_component_manifest());
+        state
+            .prefab_sources
+            .insert(path.to_string(), typed_prefab_file(100.0));
+
+        let result = state.instantiate_node_asset(path, None);
+        assert!(
+            matches!(result, Err(EditorStateError::NoSceneDocument)),
+            "no scene document is reported as NoSceneDocument, got {result:?}"
+        );
+    }
+
+    #[test]
     fn inspector_sections_group_by_component_and_track_fold() {
         let mut state = EditorState::default();
         state.set_component_manifest(typed_component_manifest());
