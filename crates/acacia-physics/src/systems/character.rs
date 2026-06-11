@@ -146,7 +146,15 @@ fn resolve_motion(
         }
     }
 
-    if controller.snap_to_ground > 0.0 && !flags.contains(CollisionFlags::BELOW) {
+    // Only snap down to the ground when the requested motion is not rising.
+    // Snapping during an upward motion (e.g. the first frame of a jump) would
+    // yank the character back to the floor it is trying to leave. A jump escapes
+    // today only because its launch speed happens to exceed the snap cast
+    // distance; gating on motion.y makes that correctness explicit, not
+    // incidental. Lateral motion (y == 0) still snaps so the character stays
+    // glued while walking over ledges and small dips.
+    if controller.snap_to_ground > 0.0 && motion.y <= 0.0 && !flags.contains(CollisionFlags::BELOW)
+    {
         if let Some(ground_hit) = physics_world.shapecast(
             &query_shape,
             position,
@@ -293,5 +301,113 @@ mod tests {
         );
         assert!(!flags.contains(CollisionFlags::BELOW));
         assert!(ground_entity.is_none());
+    }
+
+    /// A flat cuboid floor at y = 0 (top face), big enough to stand on.
+    fn make_floor_world() -> (PhysicsWorld, Entity) {
+        use rapier3d::prelude::*;
+
+        let mut world = PhysicsWorld::new();
+        let entity = Entity::new(5, 1);
+        let body = RigidBodyBuilder::fixed()
+            .translation(Vector::new(0.0, -1.0, 0.0))
+            .build();
+        let body_handle = world.insert_body(entity, body);
+        // Half-extents 10 x 1 x 10, centered at y = -1, so the top face is at y = 0.
+        let collider = ColliderBuilder::cuboid(10.0, 1.0, 10.0).build();
+        world.insert_collider(entity, collider, body_handle);
+
+        world.integration_parameters.dt = 1.0 / 60.0;
+        world.step_simulation(&Vector::ZERO);
+        (world, entity)
+    }
+
+    /// A small upward motion (slower than the snap-to-ground cast distance) must
+    /// NOT be snapped back down to the floor: the character is trying to leave the
+    /// ground (a slow rise / first jump frame) and snapping would cancel it.
+    #[test]
+    fn slow_rise_is_not_snapped_to_ground() {
+        let (world, _floor) = make_floor_world();
+        let controller = CharacterController3D::default();
+        let rest_y = 0.8; // half_height + radius for the default capsule.
+
+        // Rise by less than snap_to_ground (0.1) from rest. Pre-fix this would be
+        // snapped straight back to the floor; post-fix it keeps the gained height.
+        let rise = 0.05;
+        let start = Vec3::new(0.0, rest_y, 0.0);
+        let motion = Vec3::new(0.0, rise, 0.0);
+
+        let (new_pos, flags, _ground_entity, _ground_normal) =
+            resolve_motion(&controller, start, motion, &world);
+
+        assert!(
+            (new_pos.y - (rest_y + rise)).abs() < 1e-3,
+            "slow rise was snapped back: y = {}, expected {}",
+            new_pos.y,
+            rest_y + rise
+        );
+        assert!(
+            !flags.contains(CollisionFlags::BELOW),
+            "rising character must not be reported grounded by the snap path"
+        );
+    }
+
+    /// Lateral motion still snaps the character to the floor so it stays glued
+    /// while walking (the snap path keeps it from floating a hair above ground).
+    /// The snap intentionally leaves a skin_width gap, so the resting height is
+    /// rest_y + skin_width.
+    #[test]
+    fn lateral_motion_still_snaps_to_ground() {
+        let (world, floor) = make_floor_world();
+        let controller = CharacterController3D::default();
+        let rest_y = 0.8;
+        let settle_y = rest_y + controller.skin_width;
+
+        // Start above the snapped resting height (but within snap distance) and
+        // move sideways: the snap path must pull the character back down.
+        let start = Vec3::new(0.0, rest_y + 0.05, 0.0);
+        let motion = Vec3::new(0.1, 0.0, 0.0);
+
+        let (new_pos, flags, ground_entity, _ground_normal) =
+            resolve_motion(&controller, start, motion, &world);
+
+        assert!(
+            (new_pos.y - settle_y).abs() < 1e-3,
+            "lateral motion should snap to ground: y = {}, expected {}",
+            new_pos.y,
+            settle_y
+        );
+        assert!(new_pos.x > 0.0, "lateral motion should advance in x");
+        assert!(
+            flags.contains(CollisionFlags::BELOW),
+            "lateral motion over ground must stay grounded"
+        );
+        assert_eq!(ground_entity, Some(floor));
+    }
+
+    /// Downward motion still snaps to the floor.
+    #[test]
+    fn descent_still_snaps_to_ground() {
+        let (world, floor) = make_floor_world();
+        let controller = CharacterController3D::default();
+        let rest_y = 0.8;
+        let settle_y = rest_y + controller.skin_width;
+
+        // Start above the snapped resting height and descend a little (within snap
+        // distance): the snap path still pulls the character to the floor.
+        let start = Vec3::new(0.0, rest_y + 0.05, 0.0);
+        let motion = Vec3::new(0.0, -0.02, 0.0);
+
+        let (new_pos, flags, ground_entity, _ground_normal) =
+            resolve_motion(&controller, start, motion, &world);
+
+        assert!(
+            new_pos.y <= start.y + 1e-4 && (new_pos.y - settle_y).abs() < 1e-2,
+            "descent should snap toward ground: y = {}, expected ~{}",
+            new_pos.y,
+            settle_y
+        );
+        assert!(flags.contains(CollisionFlags::BELOW));
+        assert_eq!(ground_entity, Some(floor));
     }
 }

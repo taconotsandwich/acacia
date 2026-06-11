@@ -148,7 +148,6 @@ pub fn register_character_controller_descriptor(registry: &mut NodeComponentRegi
                 field("skin_width", "Skin Width", desc::FieldType::F32),
                 field("slope_limit", "Slope Limit", desc::FieldType::F32),
                 field("step_height", "Step Height", desc::FieldType::F32),
-                field("gravity_scale", "Gravity Scale", desc::FieldType::F32),
                 field("snap_to_ground", "Snap To Ground", desc::FieldType::F32),
                 field("layers", "Layers", desc::FieldType::U32),
                 field("max_iterations", "Max Iterations", desc::FieldType::U32),
