@@ -1483,6 +1483,44 @@ fn maximize_native_window_to_visible_frame(window: &MainWindow) {
 #[cfg(not(target_os = "macos"))]
 fn maximize_native_window_to_visible_frame(_window: &MainWindow) {}
 
+/// Surface the world's unsaved-changes state through the native macOS
+/// document-edited indicator (the dot inside the window's close button). The
+/// Save button used to be the only "unsaved changes" cue in the chrome; with the
+/// toolbar collapsed to a transport cluster, this routes the same signal to the
+/// OS. Keyed to `snapshot.is_world_dirty` (the genuine "has unsaved edits" flag);
+/// `can_save_world` only reports that *a* document is open, so it would pin the
+/// dot on for the whole session. Called from every snapshot sync so the dot
+/// tracks the state at each transition. No-op until the window has a native
+/// handle (after `show()`), and `setDocumentEdited:` is idempotent so re-applying
+/// the same value every sync is harmless. Main window only — floating panels are
+/// not documents.
+#[cfg(target_os = "macos")]
+fn set_main_window_document_edited(window: &MainWindow, edited: bool) {
+    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+
+    // Bind the Slint `WindowHandle` so the borrowed `raw_window_handle::WindowHandle`
+    // (and the `RawWindowHandle` read out of it) does not outlive a temporary.
+    let provider = window.window().window_handle();
+    let Ok(handle) = provider.window_handle() else {
+        return;
+    };
+    let RawWindowHandle::AppKit(appkit) = handle.as_raw() else {
+        return;
+    };
+    // The AppKit handle points at the content NSView; its `window` is the
+    // NSWindow we tag. SAFETY: the pointer is a live NSView owned by the Slint
+    // winit backend for the duration of this call (we are on the UI thread, mid
+    // event-loop), so retaining it and reading `window` is sound.
+    let ns_view: &objc2_app_kit::NSView =
+        unsafe { appkit.ns_view.cast::<objc2_app_kit::NSView>().as_ref() };
+    if let Some(ns_window) = ns_view.window() {
+        ns_window.setDocumentEdited(edited);
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+fn set_main_window_document_edited(_window: &MainWindow, _edited: bool) {}
+
 /// Map an engine log entry to an editor console entry. The log category (the
 /// `tracing` target) becomes the console source.
 fn log_entry_to_console(entry: &LogEntry) -> ConsoleEntry {
@@ -1508,6 +1546,7 @@ fn sync_all_surfaces(window: &MainWindow, snapshot: &EditorPanelSnapshot) {
             }
         });
     });
+    set_main_window_document_edited(window, snapshot.is_world_dirty);
 }
 
 fn sync_hints_surfaces(
@@ -1524,6 +1563,7 @@ fn sync_hints_surfaces(
             }
         });
     });
+    set_main_window_document_edited(window, snapshot.is_world_dirty);
 }
 
 fn sync_hierarchy_surfaces(window: &MainWindow, snapshot: &EditorPanelSnapshot) {

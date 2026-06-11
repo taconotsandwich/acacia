@@ -35,7 +35,7 @@ acacia-profiler = { path = "../acacia-profiler" }
 acacia-sprite = { path = "../acacia-sprite" }
 acacia-tilemap = { path = "../acacia-tilemap" }
 glam = { workspace = true }
-slint = "1.16"
+slint = { version = "1.16", features = ["raw-window-handle-06"] }
 rfd = "0.17"
 opener = { version = "0.8", features = ["reveal"] }
 serde = { workspace = true }
@@ -49,7 +49,8 @@ wgpu = { workspace = true }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6.4"
-objc2-app-kit = { version = "0.3.2", features = ["NSScreen"] }
+objc2-app-kit = { version = "0.3.2", features = ["NSScreen", "NSWindow", "NSView", "NSResponder"] }
+raw-window-handle = "0.6"
 
 [dev-dependencies]
 tempfile = { workspace = true }

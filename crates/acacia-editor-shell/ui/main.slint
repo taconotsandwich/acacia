@@ -1,72 +1,51 @@
 import { Theme, HierarchyRow, AssetRow, ConsoleRow, TaskRow, InspectorRow, ComponentOptionRow, ReferenceOptionRow } from "theme.slint";
-import { Icons } from "icons.slint";
+import { Icons, Icon } from "icons.slint";
 import { EditorBridge, LeafSlot, SplitterSlot, TabSlot, WindowMenuEntry, RecentProjectRow } from "bridge.slint";
 import { DockLeaf, SplitHandle, FloatingPanelWindow } from "dock/region.slint";
-import { AlignedIcon, TooltipBubble, FlatField, FlatButton } from "widgets.slint";
+import { TooltipBubble, FlatField, FlatButton } from "widgets.slint";
 
 // Re-export the row + dock structs so `slint::include_modules!()` generates the
 // Rust types the sink + bind layers construct by name.
 export { HierarchyRow, AssetRow, ConsoleRow, TaskRow, InspectorRow, ComponentOptionRow, ReferenceOptionRow, LeafSlot, SplitterSlot, TabSlot, WindowMenuEntry, RecentProjectRow, EditorBridge, FloatingPanelWindow }
 
-// Flat toolbar button (Unity chrome, not a Material widget): a hover/active fill
-// over a centered glyph/label. Used for the transport and quick actions so the
-// toolbar reads as one cohesive fixed strip.
-component ToolButton inherits Rectangle {
-    in property <string> label;
-    in property <string> tooltip;
+// One segment of the toolbar's transport cluster. Mirrors the chrome the Play
+// View header transport uses (the freshest segmented-group example is the World
+// View overlay in panels/viewport.slint): a transparent idle box, a hover wash,
+// and an active fill + accent border when toggled on. Disabled drops the fill,
+// dims the glyph, and swallows clicks. Icon / active / enabled are explicit so
+// the same box serves Play/Stop, Pause, and Step.
+component TransportButton inherits Rectangle {
     in property <image> icon;
-    in property <bool> active;
-    in property <bool> usable: true;
-    in property <color> active-bg: Theme.tool-active-bg;
-    // When opaque, overrides the glyph colour (e.g. accent for a dirty Save).
-    in property <color> tint-override: transparent;
-    // Box height. Callers may override it to fit a denser strip; the toolbar
-    // transport/quick-action buttons keep the default 28px grid box.
-    in property <length> control-height: Theme.icon-button-size;
+    in property <string> tooltip;
+    in property <bool> active: false;
+    in property <bool> enabled: true;
     callback clicked;
-    property <color> glyph: root.tint-override != transparent
-        ? root.tint-override
-        : (root.usable ? (root.active ? #ffffff : Theme.text) : Theme.dim-text.darker(0.2));
-    property <bool> has-icon: root.icon.width > 0;
-    property <string> effective-tooltip: root.tooltip != "" ? root.tooltip : root.label;
-    min-width: 28px;
-    horizontal-stretch: 0;
-    height: root.control-height;
+
+    width: Theme.icon-button-size - 4px;
+    height: Theme.icon-button-size - 4px;
     border-radius: Theme.control-radius;
-    background: root.active
-        ? root.active-bg
-        : (touch.has-hover && root.usable ? Theme.tool-hover-bg : transparent);
+    background: !root.enabled
+        ? transparent
+        : (root.active
+            ? Theme.tool-active-bg
+            : (touch.has-hover ? Theme.tool-hover-bg : transparent));
+    border-width: root.active && root.enabled ? 1px : 0px;
+    border-color: root.active && root.enabled ? Theme.loud-border : transparent;
     animate background { duration: 70ms; }
-    HorizontalLayout {
-        alignment: center;
-        padding-left: 8px;
-        padding-right: 8px;
-        spacing: Theme.spacing-norm;
-        if root.has-icon: Rectangle {
-            width: Theme.icon-size;
-            height: Theme.icon-size;
-            y: (parent.height - self.height) / 2;
-            AlignedIcon {
-                source: root.icon;
-                tint: root.glyph;
-                width: Theme.icon-size;
-                height: Theme.icon-size;
-                icon-size: Theme.icon-size;
-                y-nudge: root.label != "" ? Theme.baseline-nudge : 0px;
-            }
-        }
-        if root.label != "": Text {
-            text: root.label;
-            color: root.glyph;
-            font-size: Theme.font-label;
-            font-family: Theme.ui-font;
-            vertical-alignment: center;
-        }
+
+    Icon {
+        source: root.icon;
+        tint: root.enabled ? Theme.text : Theme.dim-text.darker(0.2);
+        width: Theme.icon-size;
+        height: Theme.icon-size;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
     }
+
     touch := TouchArea {
-        mouse-cursor: root.usable ? MouseCursor.pointer : MouseCursor.default;
+        mouse-cursor: root.enabled ? MouseCursor.pointer : MouseCursor.default;
         clicked => {
-            if (root.usable) {
+            if (root.enabled) {
                 root.clicked();
             }
         }
@@ -74,7 +53,7 @@ component ToolButton inherits Rectangle {
     TooltipBubble {
         x: (root.width - self.width) / 2;
         y: root.height + 5px;
-        text: root.effective-tooltip;
+        text: root.tooltip;
         shown: touch.has-hover;
     }
 }
@@ -718,11 +697,15 @@ export component MainWindow inherits Window {
     VerticalLayout {
         width: 100%;
         height: 100%;
-        // Unity-style fixed toolbar: transform tools on the left, transport in
-        // the centre, editor/window actions on the right. This strip is not part
-        // of the dock layout.
+        // Collapsed toolbar: a single transport cluster pinned at the top-right.
+        // Save/Undo/Redo and the selection label moved to the native menu bar /
+        // status bar / Inspector header; the transform tools moved to the World
+        // View scene overlay. This strip is not part of the dock layout. Its
+        // height is dedicated (smaller than the shared `toolbar-height`, which
+        // pins the panel headers) since it now holds only the 24px transport
+        // group.
         Rectangle {
-            height: Theme.toolbar-height;
+            height: Theme.toolbar-strip-height;
             background: Theme.toolbar-bg;
             // Bottom hairline separating the toolbar from the dock area.
             Rectangle {
@@ -730,86 +713,58 @@ export component MainWindow inherits Window {
                 height: 1px;
                 background: Theme.border;
             }
-            HorizontalLayout {
-                padding-left: Theme.panel-pad-h;
-                padding-right: Theme.panel-pad-h;
-                padding-top: Theme.panel-pad-v;
-                padding-bottom: Theme.panel-pad-v;
-                spacing: Theme.spacing-norm;
 
-                // LEFT: the active target name. The transform-tool group now
-                // lives as a scene-view overlay inside the World View panel.
-                Rectangle {
-                    width: 220px;
-                    clip: true;
-                    Text {
-                        width: 100%;
-                        height: 100%;
-                        text: EditorBridge.has-inspector-selection ? EditorBridge.inspector-target-name : "World";
-                        color: Theme.dim-text;
-                        font-size: Theme.font-body;
-                        font-family: Theme.ui-font;
-                        vertical-alignment: center;
-                        overflow: elide;
-                    }
-                }
-
-                Rectangle {
-                    horizontal-stretch: 1;
-                }
-
-                // CENTER: Play / Stop.
-                ToolButton {
-                    icon: EditorBridge.is-playing ? Icons.stop : Icons.play;
-                    tooltip: EditorBridge.is-playing ? "Stop play mode" : "Enter play mode";
-                    min-width: 40px;
-                    active: EditorBridge.is-playing;
-                    active-bg: Theme.tool-active-bg;
-                    // Block entering play while a background build is in flight; the
-                    // Stop button stays usable (play implies no concurrent build).
-                    usable: EditorBridge.is-playing || !EditorBridge.is-building;
-                    clicked => {
-                        if (EditorBridge.is-playing) {
-                            EditorBridge.exit-play();
-                        } else {
-                            EditorBridge.enter-play();
+            // Transport cluster, far-right. Styled as a segmented group (the
+            // World View overlay in panels/viewport.slint is the freshest
+            // example): a bordered header-bg box wrapping the Play/Stop, Pause,
+            // and Step segments.
+            Rectangle {
+                x: parent.width - self.width - Theme.panel-pad-h;
+                y: (parent.height - self.height - 1px) / 2;
+                width: cluster.preferred-width;
+                height: cluster.preferred-height;
+                background: Theme.header-bg;
+                border-radius: 4px;
+                border-width: 1px;
+                border-color: Theme.border;
+                cluster := HorizontalLayout {
+                    padding: 2px;
+                    spacing: 1px;
+                    // Play / Stop. One button whose glyph and active fill follow
+                    // is-playing; blocked from entering play while a background
+                    // build is in flight (Stop stays usable — play implies no
+                    // concurrent build).
+                    TransportButton {
+                        icon: EditorBridge.is-playing ? Icons.stop : Icons.play;
+                        tooltip: EditorBridge.is-playing ? "Stop play mode" : "Enter play mode";
+                        active: EditorBridge.is-playing;
+                        enabled: EditorBridge.is-playing || !EditorBridge.is-building;
+                        clicked => {
+                            if (EditorBridge.is-playing) {
+                                EditorBridge.exit-play();
+                            } else {
+                                EditorBridge.enter-play();
+                            }
                         }
                     }
-                }
-
-                Rectangle {
-                    horizontal-stretch: 1;
-                }
-
-                // RIGHT: quick actions. stretch 0 so the cluster stays
-                // content-sized at the far edge.
-                HorizontalLayout {
-                    horizontal-stretch: 0;
-                    alignment: end;
-                    spacing: Theme.spacing-norm;
-                    ToolButton {
-                        icon: Icons.save;
-                        tooltip: "Save current world";
-                        tint-override: EditorBridge.can-save ? Theme.accent : transparent;
-                        usable: EditorBridge.can-save && !EditorBridge.is-playing;
+                    // Pause: toggles the held-simulation state; only meaningful
+                    // while playing.
+                    TransportButton {
+                        icon: Icons.pause;
+                        tooltip: EditorBridge.is-paused ? "Resume play mode" : "Pause play mode";
+                        active: EditorBridge.is-paused;
+                        enabled: EditorBridge.is-playing;
                         clicked => {
-                            EditorBridge.save-world();
+                            EditorBridge.pause-play();
                         }
                     }
-                    ToolButton {
-                        icon: Icons.undo;
-                        tooltip: EditorBridge.undo-label == "" ? "Undo last edit" : "Undo " + EditorBridge.undo-label;
-                        usable: EditorBridge.can-undo && !EditorBridge.is-playing;
+                    // Step: advance one frame; only while playing and paused.
+                    TransportButton {
+                        icon: Icons.step;
+                        tooltip: "Step one frame";
+                        enabled: EditorBridge.is-playing && EditorBridge.is-paused;
                         clicked => {
-                            EditorBridge.undo();
-                        }
-                    }
-                    ToolButton {
-                        icon: Icons.redo;
-                        tooltip: EditorBridge.redo-label == "" ? "Redo last edit" : "Redo " + EditorBridge.redo-label;
-                        usable: EditorBridge.can-redo && !EditorBridge.is-playing;
-                        clicked => {
-                            EditorBridge.redo();
+                            EditorBridge.step-frame();
                         }
                     }
                 }
