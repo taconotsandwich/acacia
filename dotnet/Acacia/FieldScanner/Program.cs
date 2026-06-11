@@ -32,6 +32,7 @@ static class FieldScanner
             EmitRust(scan.Types, rustOutputDir);
             EmitBinary(scan.Types, binOutputDir);
             EmitBehaviorManifest(scan.BehaviorManifestJson, binOutputDir);
+            EmitDataManifest(scan.DataManifestJson, binOutputDir);
             return 0;
         }
         catch (Exception ex)
@@ -99,8 +100,16 @@ static class FieldScanner
             assembly,
             "Acacia.Generated.BehaviorManifest",
             "Generated behavior manifest");
+        // The data-asset manifest is optional: an assembly compiled before the
+        // DataAssetGenerator emitted it (or with no data assets at all) yields an
+        // empty manifest rather than failing the whole scan, so older DLLs keep
+        // producing identical field/behavior outputs.
+        var dataJson = ReadOptionalGeneratedJsonConstant(
+            assembly,
+            "Acacia.Generated.DataAssetManifest")
+            ?? "{\"schemaVersion\":1,\"types\":[]}";
 
-        return new ScannedAssembly(ParseManifest(fieldJson), behaviorJson);
+        return new ScannedAssembly(ParseManifest(fieldJson), behaviorJson, dataJson);
     }
 
     static string ReadGeneratedJsonConstant(Assembly assembly, string typeName, string description)
@@ -115,6 +124,21 @@ static class FieldScanner
             ?? throw new InvalidOperationException($"{description} is missing its Json constant.");
         return jsonField.GetRawConstantValue() as string
             ?? throw new InvalidOperationException($"{description} Json constant is not a string.");
+    }
+
+    /// Read a baked Json constant that may be absent (an older generator or an
+    /// assembly built without the type). Returns null when the type or its Json
+    /// constant is missing; throws only when the constant exists but is not a string.
+    static string? ReadOptionalGeneratedJsonConstant(Assembly assembly, string typeName)
+    {
+        var manifestType = assembly.GetType(typeName);
+        if (manifestType == null)
+            return null;
+        var jsonField = manifestType.GetField("Json", BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Static);
+        if (jsonField == null)
+            return null;
+        return jsonField.GetRawConstantValue() as string
+            ?? throw new InvalidOperationException($"{typeName} Json constant is not a string.");
     }
 
     static List<ScannedType> ParseManifest(string json)
@@ -347,6 +371,13 @@ static class FieldScanner
         WriteIfChanged(path, json + Environment.NewLine);
     }
 
+    static void EmitDataManifest(string json, string outputDir)
+    {
+        Directory.CreateDirectory(outputDir);
+        var path = Path.Combine(outputDir, "data_manifest.json");
+        WriteIfChanged(path, json + Environment.NewLine);
+    }
+
     // -----------------------------------------------------------------------
     // Incremental write helpers
     // -----------------------------------------------------------------------
@@ -381,7 +412,7 @@ static class FieldScanner
     // Data types
     // -----------------------------------------------------------------------
 
-    record ScannedAssembly(List<ScannedType> Types, string BehaviorManifestJson);
+    record ScannedAssembly(List<ScannedType> Types, string BehaviorManifestJson, string DataManifestJson);
     record ScannedField(string Name, MappedType Mapped);
     record ScannedDynamicField(string Name, DynamicMappedType Mapped);
     record ScannedType(string FullName, string SimpleName, ulong TypeId, List<ScannedField> Fields, List<ScannedDynamicField> DynamicFields, StructLayout Layout);

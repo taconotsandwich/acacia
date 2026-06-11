@@ -12,6 +12,7 @@ public class ScannerFixture : IDisposable
     public string RustFile { get; }
     public string BinFile { get; }
     public string BehaviorFile { get; }
+    public string DataFile { get; }
     public int ScannerExitCode { get; }
     public string ScannerStderr { get; }
     public string FixtureDll { get; }
@@ -41,6 +42,7 @@ public class ScannerFixture : IDisposable
         RustFile = Path.Combine(rustOut, "script_fields.rs");
         BinFile = Path.Combine(binOut, "field_map.bin");
         BehaviorFile = Path.Combine(binOut, "behavior_manifest.json");
+        DataFile = Path.Combine(binOut, "data_manifest.json");
     }
 
     public void Dispose()
@@ -385,6 +387,113 @@ public class ScannerTests : IClassFixture<ScannerFixture>
 
         Assert.Contains(fields, f => f == ("_prefab", 17, 0));
         Assert.Equal((ushort)0, dynamicCountForTarget);
+    }
+
+    [Fact]
+    public void DataManifest_Is_Generated()
+    {
+        Assert.True(File.Exists(_f.DataFile), "data_manifest.json must be generated");
+        var json = File.ReadAllText(_f.DataFile);
+        Assert.Contains("\"schemaVersion\":1", json);
+    }
+
+    [Fact]
+    public void DataManifest_Lists_WeaponStatsData_With_Scalar_Fields()
+    {
+        using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(_f.DataFile));
+        var weapon = FindDataType(doc, "Acacia.FieldScanner.TestFixtures.WeaponStatsData");
+
+        Assert.Equal("WeaponStatsData", weapon.GetProperty("name").GetString());
+        Assert.Equal(
+            XxHash64.HashToUInt64(
+                Encoding.UTF8.GetBytes("Acacia.FieldScanner.TestFixtures.WeaponStatsData")),
+            weapon.GetProperty("typeId").GetUInt64());
+
+        var fields = FieldMap(weapon);
+        Assert.Equal("string", fields["kind"]);
+        Assert.Equal("i32", fields["level"]);
+        Assert.Equal("i32", fields["power"]);
+        // The TOML key is the verbatim C# field name (no casing transform).
+        foreach (var field in weapon.GetProperty("fields").EnumerateArray())
+        {
+            Assert.Equal(
+                field.GetProperty("name").GetString(),
+                field.GetProperty("tomlKey").GetString());
+        }
+    }
+
+    [Fact]
+    public void DataManifest_Encodes_String_Array_Field()
+    {
+        using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(_f.DataFile));
+        var dialog = FindDataType(doc, "Acacia.FieldScanner.TestFixtures.DialogData");
+        var lines = dialog.GetProperty("fields").EnumerateArray()
+            .Single(f => f.GetProperty("name").GetString() == "lines");
+        var ty = lines.GetProperty("type");
+        Assert.Equal("array", ty.GetProperty("kind").GetString());
+        Assert.Equal("string", ty.GetProperty("element").GetProperty("kind").GetString());
+    }
+
+    [Fact]
+    public void DataManifest_Covers_Every_Supported_Type_Tag()
+    {
+        using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(_f.DataFile));
+        var all = FindDataType(doc, "Acacia.FieldScanner.TestFixtures.AllDataTypes");
+        var fields = FieldMap(all);
+
+        Assert.Equal("i32", fields["intField"]);
+        Assert.Equal("f32", fields["floatField"]);
+        Assert.Equal("f64", fields["doubleField"]);
+        Assert.Equal("bool", fields["boolField"]);
+        Assert.Equal("i64", fields["longField"]);
+        Assert.Equal("u32", fields["byteField"]);
+        Assert.Equal("string", fields["stringField"]);
+        Assert.Equal("vec2", fields["vec2Field"]);
+        Assert.Equal("vec3", fields["vec3Field"]);
+        Assert.Equal("vec4", fields["vec4Field"]);
+        Assert.Equal("quat", fields["quatField"]);
+        Assert.Equal("enum", fields["rarity"]);
+        Assert.Equal("array", fields["intArray"]);
+        Assert.Equal("array", fields["longArray"]);
+        Assert.Equal("array", fields["floatArray"]);
+        Assert.Equal("array", fields["stringArray"]);
+
+        // The enum carries its member names for a dropdown.
+        var rarity = all.GetProperty("fields").EnumerateArray()
+            .Single(f => f.GetProperty("name").GetString() == "rarity");
+        var variants = rarity.GetProperty("type").GetProperty("variants")
+            .EnumerateArray().Select(v => v.GetString()).ToList();
+        Assert.Equal(new[] { "Common", "Rare", "Epic" }, variants);
+    }
+
+    [Fact]
+    public void DataManifest_Omits_Unsupported_AssetRef_Field()
+    {
+        using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(_f.DataFile));
+        var all = FindDataType(doc, "Acacia.FieldScanner.TestFixtures.AllDataTypes");
+        Assert.DoesNotContain(all.GetProperty("fields").EnumerateArray(),
+            f => f.GetProperty("name").GetString() == "prefab");
+    }
+
+    [Fact]
+    public void DataManifest_Excludes_Abstract_Data_Type()
+    {
+        var json = File.ReadAllText(_f.DataFile);
+        Assert.DoesNotContain("AbstractData", json);
+    }
+
+    private static System.Text.Json.JsonElement FindDataType(
+        System.Text.Json.JsonDocument doc, string fullName)
+    {
+        return doc.RootElement.GetProperty("types").EnumerateArray()
+            .Single(t => t.GetProperty("fullName").GetString() == fullName);
+    }
+
+    private static Dictionary<string, string> FieldMap(System.Text.Json.JsonElement dataType)
+    {
+        return dataType.GetProperty("fields").EnumerateArray().ToDictionary(
+            f => f.GetProperty("name").GetString()!,
+            f => f.GetProperty("type").GetProperty("kind").GetString()!);
     }
 
     [Fact]

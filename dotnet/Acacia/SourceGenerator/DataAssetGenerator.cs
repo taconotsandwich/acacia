@@ -16,6 +16,15 @@ namespace Acacia.SourceGenerator
     {
         private const string DataBaseName = "AcaciaData";
 
+        // Manifest type tag for a nested [table] field: the editor inspector renders
+        // it as a nested object whose own fields are described by the nested type's
+        // populate helper. The element of an array-of-tables uses the same tag.
+        // Internal (not private) because DataFieldInfo's factory methods reference it.
+        internal const string TableTypeTagJson = "{\"kind\":\"table\"}";
+
+        // Manifest type tag for an array/List of nested tables ([[array-of-tables]]).
+        internal const string TableArrayTypeTagJson = "{\"kind\":\"array\",\"element\":{\"kind\":\"table\"}}";
+
         public void Initialize(IncrementalGeneratorInitializationContext context)
         {
             IncrementalValuesProvider<DataAssetInfo?> dataProvider =
@@ -39,6 +48,7 @@ namespace Acacia.SourceGenerator
                 }
 
                 spc.AddSource("DataRegistration.g.cs", SourceText.From(BuildRegistration(dataAssets), Encoding.UTF8));
+                spc.AddSource("DataAssetManifest.g.cs", SourceText.From(BuildManifest(dataAssets), Encoding.UTF8));
             });
         }
 
@@ -81,7 +91,9 @@ namespace Acacia.SourceGenerator
         // Gather the bindable fields of a data class. Scalar/vector/array fields carry a conversion
         // expression; a field whose type is a nested plain class (or an array/List of one) is bound
         // through a generated populate helper, and the nested type is registered (recursively) in
-        // <paramref name="nestedTypes"/>.
+        // <paramref name="nestedTypes"/>. Every emitted field also carries a manifest type tag
+        // (the <c>{"kind":...}</c> schema encoding) so the harvested data-asset manifest describes
+        // exactly the fields the runtime populate path binds.
         private static List<DataFieldInfo> CollectFields(
             INamedTypeSymbol owner, Dictionary<string, NestedTypeInfo> nestedTypes)
         {
@@ -91,7 +103,10 @@ namespace Acacia.SourceGenerator
                 string? conversion = GetConversionExpression(field.Type);
                 if (conversion != null)
                 {
-                    fields.Add(DataFieldInfo.Scalar(field.Name, conversion));
+                    // A scalar/vector/array reaches here only when the conversion succeeded, so the
+                    // matching type tag is always non-null; the manifest never promises a field that
+                    // cannot load.
+                    fields.Add(DataFieldInfo.Scalar(field.Name, conversion, GetFieldTypeTagJson(field.Type)));
                     continue;
                 }
 
@@ -113,7 +128,8 @@ namespace Acacia.SourceGenerator
                     continue;
                 }
 
-                // Unrecognized field type: skipped, matching the existing flat-field behavior.
+                // Unrecognized field type: skipped, matching the existing flat-field behavior, so
+                // the manifest never promises a field the runtime cannot bind.
             }
 
             return fields;
@@ -251,6 +267,95 @@ namespace Acacia.SourceGenerator
             }
 
             return null;
+        }
+
+        /// <summary>
+        /// Field type tag JSON for the harvested data-asset schema, mirroring the
+        /// <c>acacia_api_desc::FieldType</c> <c>{"kind":...}</c> encoding the editor
+        /// inspector already edits. Only the scalar/vector/array types
+        /// <see cref="GetConversionExpression"/> supports reach here (nested-table and
+        /// array-of-tables fields are tagged separately by <see cref="CollectFields"/>),
+        /// so this never needs a fallback for an unsupported scalar; the array branch
+        /// covers the four element types the runtime <c>TomlReader</c> loads. Returns
+        /// <c>null</c> only for a shape that slipped past the conversion check, which the
+        /// caller drops.
+        /// </summary>
+        private static string? GetFieldTypeTagJson(ITypeSymbol type)
+        {
+            if (type.TypeKind == TypeKind.Enum && type is INamedTypeSymbol enumType)
+            {
+                List<string> variants = new List<string>();
+                foreach (ISymbol member in enumType.GetMembers())
+                {
+                    if (member is IFieldSymbol enumMember && enumMember.HasConstantValue)
+                    {
+                        variants.Add(enumMember.Name);
+                    }
+                }
+                return "{\"kind\":\"enum\",\"variants\":" + JsonStringArray(variants) + "}";
+            }
+
+            switch (type.SpecialType)
+            {
+                case SpecialType.System_Int32:
+                    return "{\"kind\":\"i32\"}";
+                case SpecialType.System_Single:
+                    return "{\"kind\":\"f32\"}";
+                case SpecialType.System_Double:
+                    return "{\"kind\":\"f64\"}";
+                case SpecialType.System_Boolean:
+                    return "{\"kind\":\"bool\"}";
+                case SpecialType.System_Int64:
+                    return "{\"kind\":\"i64\"}";
+                case SpecialType.System_Byte:
+                    return "{\"kind\":\"u32\"}";
+                case SpecialType.System_String:
+                    return "{\"kind\":\"string\"}";
+            }
+
+            switch (type.Name)
+            {
+                case "Vector2":
+                    return "{\"kind\":\"vec2\"}";
+                case "Vector3":
+                    return "{\"kind\":\"vec3\"}";
+                case "Vector4":
+                    return "{\"kind\":\"vec4\"}";
+                case "Quaternion":
+                    return "{\"kind\":\"quat\"}";
+            }
+
+            if (type is IArrayTypeSymbol arrayType)
+            {
+                string? element = ElementTypeTagJson(arrayType.ElementType);
+                if (element != null)
+                {
+                    return "{\"kind\":\"array\",\"element\":" + element + "}";
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// The four array element types the runtime loads (long/int/float/string).
+        /// Matches the array branch of <see cref="GetConversionExpression"/>.
+        /// </summary>
+        private static string? ElementTypeTagJson(ITypeSymbol elementType)
+        {
+            switch (elementType.SpecialType)
+            {
+                case SpecialType.System_Int64:
+                    return "{\"kind\":\"i64\"}";
+                case SpecialType.System_Int32:
+                    return "{\"kind\":\"i32\"}";
+                case SpecialType.System_Single:
+                    return "{\"kind\":\"f32\"}";
+                case SpecialType.System_String:
+                    return "{\"kind\":\"string\"}";
+                default:
+                    return null;
+            }
         }
 
         private static IEnumerable<IFieldSymbol> GetDataFields(INamedTypeSymbol symbol)
@@ -492,6 +597,159 @@ namespace Acacia.SourceGenerator
 
         private static string PopulateName(string codeQualifiedName) =>
             "__PopulateNested_" + Mangle(codeQualifiedName);
+
+        /// <summary>
+        /// Emit the baked <c>Acacia.Generated.DataAssetManifest.Json</c> constant
+        /// describing every concrete data-asset type and its harvestable fields.
+        /// FieldScanner reads this constant from the compiled DLL (the same convention
+        /// as the behavior/ECS manifests) and writes <c>data_manifest.json</c> so the
+        /// editor can render a typed, editable inspector for <c>.acaciadata</c> assets.
+        /// Abstract bases are excluded — only instantiable types carry a TOML type
+        /// header. The constant is always emitted (an empty <c>types</c> array when a
+        /// project has no data assets) so the scanner never special-cases its absence.
+        /// </summary>
+        private static string BuildManifest(List<DataAssetInfo> dataAssets)
+        {
+            string manifestJson = BuildManifestJson(dataAssets);
+
+            StringBuilder sb = new StringBuilder();
+            sb.AppendLine("// <auto-generated/>");
+            sb.AppendLine("#nullable enable");
+            sb.AppendLine();
+            sb.AppendLine("namespace Acacia.Generated");
+            sb.AppendLine("{");
+            sb.AppendLine("    internal static class DataAssetManifest");
+            sb.AppendLine("    {");
+            sb.AppendLine($"        internal const string Json = {ToCSharpStringLiteral(manifestJson)};");
+            sb.AppendLine("    }");
+            sb.AppendLine("}");
+            return sb.ToString();
+        }
+
+        private static string BuildManifestJson(List<DataAssetInfo> dataAssets)
+        {
+            StringBuilder sb = new StringBuilder();
+            sb.Append("{\"schemaVersion\":1,\"types\":[");
+            bool firstType = true;
+            foreach (DataAssetInfo d in dataAssets)
+            {
+                if (d.IsAbstract)
+                    continue;
+                if (!firstType)
+                    sb.Append(',');
+                firstType = false;
+
+                sb.Append('{');
+                sb.Append("\"fullName\":");
+                sb.Append(JsonString(d.FullyQualifiedName));
+                sb.Append(",\"name\":");
+                sb.Append(JsonString(d.SimpleName));
+                sb.Append(",\"typeId\":");
+                sb.Append(d.TypeId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                sb.Append(",\"fields\":[");
+                for (int i = 0; i < d.Fields.Count; i++)
+                {
+                    if (i > 0)
+                        sb.Append(',');
+                    DataFieldInfo f = d.Fields[i];
+                    sb.Append("{\"name\":");
+                    sb.Append(JsonString(f.Name));
+                    // The runtime populate delegate looks up `fields[fieldName]`
+                    // verbatim, so the TOML key is the C# field name with no casing
+                    // transform. Emit it explicitly so the editor write path keys off
+                    // the manifest, not an inferred convention.
+                    sb.Append(",\"tomlKey\":");
+                    sb.Append(JsonString(f.Name));
+                    sb.Append(",\"type\":");
+                    sb.Append(f.TypeTagJson);
+                    sb.Append('}');
+                }
+                sb.Append("]}");
+            }
+            sb.Append("]}");
+            return sb.ToString();
+        }
+
+        private static string JsonString(string value)
+        {
+            StringBuilder sb = new StringBuilder(value.Length + 2);
+            sb.Append('"');
+            foreach (char c in value)
+            {
+                switch (c)
+                {
+                    case '"':
+                        sb.Append("\\\"");
+                        break;
+                    case '\\':
+                        sb.Append("\\\\");
+                        break;
+                    case '\n':
+                        sb.Append("\\n");
+                        break;
+                    case '\r':
+                        sb.Append("\\r");
+                        break;
+                    case '\t':
+                        sb.Append("\\t");
+                        break;
+                    default:
+                        if (c < 0x20)
+                            sb.Append("\\u").Append(((int)c).ToString("x4", System.Globalization.CultureInfo.InvariantCulture));
+                        else
+                            sb.Append(c);
+                        break;
+                }
+            }
+            sb.Append('"');
+            return sb.ToString();
+        }
+
+        private static string JsonStringArray(List<string> values)
+        {
+            StringBuilder sb = new StringBuilder();
+            sb.Append('[');
+            for (int i = 0; i < values.Count; i++)
+            {
+                if (i > 0)
+                    sb.Append(',');
+                sb.Append(JsonString(values[i]));
+            }
+            sb.Append(']');
+            return sb.ToString();
+        }
+
+        private static string ToCSharpStringLiteral(string value)
+        {
+            StringBuilder sb = new StringBuilder(value.Length + 2);
+            sb.Append('"');
+            foreach (char c in value)
+            {
+                switch (c)
+                {
+                    case '"':
+                        sb.Append("\\\"");
+                        break;
+                    case '\\':
+                        sb.Append("\\\\");
+                        break;
+                    case '\n':
+                        sb.Append("\\n");
+                        break;
+                    case '\r':
+                        sb.Append("\\r");
+                        break;
+                    case '\t':
+                        sb.Append("\\t");
+                        break;
+                    default:
+                        sb.Append(c);
+                        break;
+                }
+            }
+            sb.Append('"');
+            return sb.ToString();
+        }
     }
 
     internal sealed class DataAssetInfo
@@ -548,23 +806,35 @@ namespace Acacia.SourceGenerator
         // TableArray: true for List<T>, false for T[].
         public bool IsList { get; }
 
-        private DataFieldInfo(string name, FieldKind kind, string conversionExpression, string? nestedCode, bool isList)
+        /// <summary>
+        /// Field type tag JSON for the harvested manifest (the
+        /// <c>acacia_api_desc::FieldType</c> <c>{"kind":...}</c> encoding). Always
+        /// non-null: a scalar field whose tag could not be computed is never constructed,
+        /// and nested-table / array-of-tables fields carry a table (or array-of-table) tag.
+        /// </summary>
+        public string TypeTagJson { get; }
+
+        private DataFieldInfo(
+            string name, FieldKind kind, string conversionExpression, string? nestedCode, bool isList, string typeTagJson)
         {
             Name = name;
             Kind = kind;
             ConversionExpression = conversionExpression;
             NestedCode = nestedCode;
             IsList = isList;
+            TypeTagJson = typeTagJson;
         }
 
-        public static DataFieldInfo Scalar(string name, string conversionExpression) =>
-            new DataFieldInfo(name, FieldKind.Scalar, conversionExpression, null, false);
+        public static DataFieldInfo Scalar(string name, string conversionExpression, string? typeTagJson) =>
+            new DataFieldInfo(
+                name, FieldKind.Scalar, conversionExpression, null, false,
+                typeTagJson ?? "{\"kind\":\"string\"}");
 
         public static DataFieldInfo Table(string name, string nestedCode) =>
-            new DataFieldInfo(name, FieldKind.Table, string.Empty, nestedCode, false);
+            new DataFieldInfo(name, FieldKind.Table, string.Empty, nestedCode, false, DataAssetGenerator.TableTypeTagJson);
 
         public static DataFieldInfo TableArray(string name, string nestedCode, bool isList) =>
-            new DataFieldInfo(name, FieldKind.TableArray, string.Empty, nestedCode, isList);
+            new DataFieldInfo(name, FieldKind.TableArray, string.Empty, nestedCode, isList, DataAssetGenerator.TableArrayTypeTagJson);
     }
 
     // A distinct nested plain-class type bound from a [table] / [[array-of-tables]] section.
