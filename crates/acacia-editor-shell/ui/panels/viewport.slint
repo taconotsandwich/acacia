@@ -1,7 +1,59 @@
 import { Theme } from "../theme.slint";
 import { EditorBridge } from "../bridge.slint";
 import { Icons } from "../icons.slint";
-import { FlatButton } from "../widgets.slint";
+import { AlignedIcon, FlatButton, TooltipBubble } from "../widgets.slint";
+
+// One transform-tool segment in the scene-view overlay. Mirrors the chrome the
+// toolbar's tool group used: transparent when idle, a hover wash, and the
+// active fill + accent border when selected. Disabled (during play) drops the
+// fill, dims the glyph, and swallows the click — matching the old toolbar
+// `usable: !is-playing` gating.
+component ToolSegment inherits Rectangle {
+    in property <image> icon;
+    in property <string> tooltip;
+    in property <bool> active;
+    in property <bool> usable: true;
+    callback clicked;
+
+    property <color> glyph: root.usable
+        ? (root.active ? #ffffff : Theme.text)
+        : Theme.dim-text.darker(0.2);
+
+    width: Theme.icon-button-size - 4px;
+    height: Theme.icon-button-size - 4px;
+    border-radius: Theme.control-radius;
+    background: root.active && root.usable
+        ? Theme.tool-active-bg
+        : (touch.has-hover && root.usable ? Theme.tool-hover-bg : transparent);
+    border-width: root.active && root.usable ? 1px : 0px;
+    border-color: root.active && root.usable ? Theme.loud-border : transparent;
+    animate background { duration: 70ms; }
+
+    AlignedIcon {
+        source: root.icon;
+        tint: root.glyph;
+        width: Theme.icon-size;
+        height: Theme.icon-size;
+        icon-size: Theme.icon-size;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+    }
+
+    touch := TouchArea {
+        mouse-cursor: root.usable ? MouseCursor.pointer : MouseCursor.default;
+        clicked => {
+            if (root.usable) {
+                root.clicked();
+            }
+        }
+    }
+    TooltipBubble {
+        x: (root.width - self.width) / 2;
+        y: root.height + 5px;
+        text: root.tooltip;
+        shown: touch.has-hover;
+    }
+}
 
 // Live engine viewport panel: the readback frame scaled to fit, with a thin
 // status line beneath it. The black background shows through letterboxing.
@@ -81,6 +133,63 @@ export component ViewportPanel inherits Rectangle {
             scroll-event(event) => {
                 EditorBridge.viewport-scroll(event.delta-y);
                 accept
+            }
+        }
+
+        // Unity-style scene-view tool overlay: the transform-tool segmented
+        // group floats at the viewport's top-left, above the rendered frame but
+        // below any modal chrome. It is a small fixed-size element, so pointer
+        // events outside its bounds fall through to the TouchArea above and keep
+        // picking / camera navigation working. Gated off during play, matching
+        // the toolbar group it replaced.
+        Rectangle {
+            x: 8px;
+            y: 8px;
+            width: group.preferred-width;
+            height: group.preferred-height;
+            background: Theme.header-bg;
+            border-radius: 4px;
+            border-width: 1px;
+            border-color: Theme.border;
+            group := HorizontalLayout {
+                padding: 2px;
+                spacing: 1px;
+                ToolSegment {
+                    icon: Icons.select;
+                    tooltip: "Select tool";
+                    usable: !EditorBridge.is-playing;
+                    active: EditorBridge.active-tool == 0;
+                    clicked => {
+                        EditorBridge.set-tool(0);
+                    }
+                }
+                ToolSegment {
+                    icon: Icons.move;
+                    tooltip: "Move tool";
+                    usable: !EditorBridge.is-playing;
+                    active: EditorBridge.active-tool == 1;
+                    clicked => {
+                        EditorBridge.set-tool(1);
+                    }
+                }
+                ToolSegment {
+                    icon: Icons.rotate;
+                    tooltip: "Rotate tool";
+                    usable: !EditorBridge.is-playing;
+                    active: EditorBridge.active-tool == 2;
+                    clicked => {
+                        EditorBridge.set-tool(2);
+                    }
+                }
+                ToolSegment {
+                    icon: Icons.scale;
+                    tooltip: "Scale tool";
+                    usable: !EditorBridge.is-playing;
+                    active: EditorBridge.active-tool == 3;
+                    clicked => {
+                        EditorBridge.set-tool(3);
+                    }
+                }
             }
         }
     }

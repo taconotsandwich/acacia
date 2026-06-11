@@ -9,8 +9,8 @@ import { AlignedIcon, TooltipBubble, FlatField, FlatButton } from "widgets.slint
 export { HierarchyRow, AssetRow, ConsoleRow, TaskRow, InspectorRow, ComponentOptionRow, ReferenceOptionRow, LeafSlot, SplitterSlot, TabSlot, WindowMenuEntry, RecentProjectRow, EditorBridge, FloatingPanelWindow }
 
 // Flat toolbar button (Unity chrome, not a Material widget): a hover/active fill
-// over a centered glyph/label. Used for the transform-tool segmented group,
-// transport, and quick actions so the toolbar reads as one cohesive fixed strip.
+// over a centered glyph/label. Used for the transport and quick actions so the
+// toolbar reads as one cohesive fixed strip.
 component ToolButton inherits Rectangle {
     in property <string> label;
     in property <string> tooltip;
@@ -20,8 +20,8 @@ component ToolButton inherits Rectangle {
     in property <color> active-bg: Theme.tool-active-bg;
     // When opaque, overrides the glyph colour (e.g. accent for a dirty Save).
     in property <color> tint-override: transparent;
-    // Box height. The segmented tool group overrides this so the buttons fit
-    // inside its 2px-padded wash instead of overflowing the toolbar strip.
+    // Box height. Callers may override it to fit a denser strip; the toolbar
+    // transport/quick-action buttons keep the default 28px grid box.
     in property <length> control-height: Theme.icon-button-size;
     callback clicked;
     property <color> glyph: root.tint-override != transparent
@@ -76,17 +76,6 @@ component ToolButton inherits Rectangle {
         y: root.height + 5px;
         text: root.effective-tooltip;
         shown: touch.has-hover;
-    }
-}
-
-component ToolbarSeparator inherits Rectangle {
-    width: 1px;
-    background: transparent;
-    Rectangle {
-        width: 1px;
-        height: Theme.icon-button-size - 10px;
-        y: (parent.height - self.height) / 2;
-        background: Theme.border;
     }
 }
 
@@ -748,57 +737,8 @@ export component MainWindow inherits Window {
                 padding-bottom: Theme.panel-pad-v;
                 spacing: Theme.spacing-norm;
 
-                // LEFT: transform-tool segmented group, gated off during play.
-                Rectangle {
-                    width: tools.preferred-width + 4px;
-                    background: #00000022;
-                    border-radius: 4px;
-                    tools := HorizontalLayout {
-                        padding: 2px;
-                        spacing: 1px;
-                        ToolButton {
-                            icon: Icons.select;
-                            control-height: Theme.icon-button-size - 4px;
-                            tooltip: "Select tool";
-                            usable: !EditorBridge.is-playing;
-                            active: EditorBridge.active-tool == 0;
-                            clicked => {
-                                EditorBridge.set-tool(0);
-                            }
-                        }
-                        ToolButton {
-                            icon: Icons.move;
-                            control-height: Theme.icon-button-size - 4px;
-                            tooltip: "Move tool";
-                            usable: !EditorBridge.is-playing;
-                            active: EditorBridge.active-tool == 1;
-                            clicked => {
-                                EditorBridge.set-tool(1);
-                            }
-                        }
-                        ToolButton {
-                            icon: Icons.rotate;
-                            control-height: Theme.icon-button-size - 4px;
-                            tooltip: "Rotate tool";
-                            usable: !EditorBridge.is-playing;
-                            active: EditorBridge.active-tool == 2;
-                            clicked => {
-                                EditorBridge.set-tool(2);
-                            }
-                        }
-                        ToolButton {
-                            icon: Icons.scale;
-                            control-height: Theme.icon-button-size - 4px;
-                            tooltip: "Scale tool";
-                            usable: !EditorBridge.is-playing;
-                            active: EditorBridge.active-tool == 3;
-                            clicked => {
-                                EditorBridge.set-tool(3);
-                            }
-                        }
-                    }
-                }
-                ToolbarSeparator { }
+                // LEFT: the active target name. The transform-tool group now
+                // lives as a scene-view overlay inside the World View panel.
                 Rectangle {
                     width: 220px;
                     clip: true;
