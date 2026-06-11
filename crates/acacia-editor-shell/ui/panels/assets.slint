@@ -1,5 +1,5 @@
 import { Theme, AssetRow, FolderRow } from "../theme.slint";
-import { Icons } from "../icons.slint";
+import { Icons, Icon } from "../icons.slint";
 import { AlignedIcon, AlignedText, FlatField, IconTextRow, MenuActionRow, RowIconButton } from "../widgets.slint";
 import { EditorBridge } from "../bridge.slint";
 import { ListView } from "std-widgets.slint";
@@ -291,6 +291,43 @@ export component AssetsPanel inherits Rectangle {
                 label-font-size: Theme.font-body;
                 overflow: elide;
                 horizontal-stretch: 1;
+            }
+            // Search box: substring match on the asset name, scoped to the
+            // current folder subtree. Empty shows the folder-scoped grid.
+            Rectangle {
+                width: 168px;
+                // Fixed-height layout children pin to padding-top; center the
+                // field box in the strip explicitly (matching the actions
+                // button below).
+                y: (parent.height - self.height) / 2;
+                height: Theme.field-height;
+                HorizontalLayout {
+                    spacing: Theme.spacing-norm;
+                    // Center the search glyph on the field's content box so the
+                    // icon and the field text share a midline (with the
+                    // JetBrains baseline nudge), mirroring the hierarchy filter.
+                    Rectangle {
+                        width: 14px;
+                        Icon {
+                            source: Icons.search;
+                            tint: Theme.dim-text;
+                            width: 14px;
+                            height: 14px;
+                            x: (parent.width - self.width) / 2;
+                            y: (parent.height - self.height) / 2 + Theme.baseline-nudge;
+                        }
+                    }
+                    FlatField {
+                        placeholder: "Search";
+                        horizontal-stretch: 1;
+                        // Live search: `edited` already drives the result grid;
+                        // clicking away must not fire a commit.
+                        commit-on-blur: false;
+                        edited(value) => {
+                            EditorBridge.asset-filter-changed(value);
+                        }
+                    }
+                }
             }
             AlignedText {
                 text: EditorBridge.assets-list-view ? "List" : "Grid";
@@ -632,7 +669,7 @@ export component AssetsPanel inherits Rectangle {
         asset-item-menu := PopupWindow {
             close-policy: close-on-click-outside;
             width: 198px;
-            height: 152px;
+            height: 180px;
             Rectangle {
                 width: 100%;
                 height: 100%;
@@ -647,10 +684,20 @@ export component AssetsPanel inherits Rectangle {
                     MenuActionRow {
                         width: 100%;
                         text: "Open";
-                        tooltip: "Open the selected asset";
+                        tooltip: "Open the selected asset in its default app";
                         icon: Icons.open-external;
                         clicked => {
                             EditorBridge.open-asset();
+                            asset-item-menu.close();
+                        }
+                    }
+                    MenuActionRow {
+                        width: 100%;
+                        text: "Reveal in Finder";
+                        tooltip: "Show the selected asset in the file manager";
+                        icon: Icons.folder;
+                        clicked => {
+                            EditorBridge.reveal-asset();
                             asset-item-menu.close();
                         }
                     }

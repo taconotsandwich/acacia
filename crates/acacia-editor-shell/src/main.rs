@@ -1537,10 +1537,41 @@ fn push_console_info(
     message: String,
     source: &str,
 ) {
-    host.borrow_mut()
-        .service_mut()
-        .push_console_entry(ConsoleEntry::info(message, source));
+    push_console_entry_synced(window, host, ConsoleEntry::info(message, source));
+}
+
+/// Push a pre-built console entry and re-sync the console surface. Lets callers
+/// route warnings/errors (e.g. a failed external open) through the same path as
+/// `push_console_info` without hardcoding the log level.
+fn push_console_entry_synced(
+    window: &MainWindow,
+    host: &Rc<RefCell<EditorHost>>,
+    entry: ConsoleEntry,
+) {
+    host.borrow_mut().service_mut().push_console_entry(entry);
     sync_console(window, host);
+}
+
+/// Resolve the currently selected asset into its project-relative path and the
+/// absolute path on disk (`project_root` joined with it). Returns `None` when no
+/// asset is selected, so the Open / Reveal handlers can no-op silently. The
+/// relative path is kept for the console message; the absolute path is what the
+/// OS integration (`opener`) is handed.
+fn selected_asset_paths(
+    host: &Rc<RefCell<EditorHost>>,
+    project_root: &Path,
+) -> Option<(String, PathBuf)> {
+    let snapshot = host.borrow().service().snapshot();
+    let relative = snapshot
+        .assets
+        .iter()
+        .find(|asset| asset.id == snapshot.selected_asset_id)
+        .map(|asset| asset.path.clone())?;
+    if relative.is_empty() {
+        return None;
+    }
+    let absolute = project_root.join(&relative);
+    Some((relative, absolute))
 }
 
 /// Refresh the File menu's Recent Projects rows from the launcher's persisted
@@ -2121,6 +2152,7 @@ fn wire_floating_action_forwarders(floating: &FloatingPanelWindow, window: &Main
     forward1!(on_set_tool, invoke_set_tool, tool);
     forward1!(on_select_asset, invoke_select_asset, id);
     forward1!(on_select_folder, invoke_select_folder, folder);
+    forward1!(on_asset_filter_changed, invoke_asset_filter_changed, value);
     forward0!(on_import_asset, invoke_import_asset);
     forward0!(on_reimport_asset, invoke_reimport_asset);
     forward0!(on_reimport_stale_assets, invoke_reimport_stale_assets);
@@ -2140,6 +2172,7 @@ fn wire_floating_action_forwarders(floating: &FloatingPanelWindow, window: &Main
     forward0!(on_move_asset, invoke_move_asset);
     forward0!(on_delete_asset, invoke_delete_asset);
     forward0!(on_open_asset, invoke_open_asset);
+    forward0!(on_reveal_asset, invoke_reveal_asset);
     forward0!(on_instantiate_node_asset, invoke_instantiate_node_asset);
     forward0!(on_clear_console, invoke_clear_console);
     forward1!(on_submit_command, invoke_submit_command, text);
@@ -2869,6 +2902,22 @@ fn wire_actions(
             window.global::<EditorBridge>().set_hierarchy_filter(value);
             let snapshot = host.borrow().service().snapshot();
             sync_hierarchy_surfaces(&window, &snapshot);
+        }
+    });
+
+    // Live asset search. Stores the text on the bridge (so it survives command
+    // refreshes and re-tabbed panels) and rebuilds only the asset grid via the
+    // Assets refresh path, which reads the filter back in `set_assets`.
+    bridge.on_asset_filter_changed({
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        move |value| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            window.global::<EditorBridge>().set_asset_filter(value);
+            let snapshot = host.borrow().service().snapshot();
+            sync_hints_surfaces(&window, &snapshot, &[EditorRefreshHint::Assets]);
         }
     });
 
@@ -4060,14 +4109,68 @@ fn wire_actions(
         }
     });
 
+    // Open the selected asset in the OS default application. The asset's
+    // project-relative path is resolved from the snapshot and joined onto the
+    // project root before handing the absolute path to `opener`. Outcome is
+    // reported to the console so the action is visible in-app; the
+    // `open_selected_asset` service method is intentionally left in place for the
+    // host route.
     bridge.on_open_asset({
         let host = Rc::clone(host);
         let weak = window.as_weak();
+        let project_root = Rc::clone(project_root);
         move || {
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            run_command(&host, &window, |service| service.open_selected_asset());
+            let Some((relative, absolute)) = selected_asset_paths(&host, project_root.as_path())
+            else {
+                return;
+            };
+            match opener::open(&absolute) {
+                Ok(()) => push_console_info(
+                    &window,
+                    &host,
+                    format!("Opened {relative} in the default app."),
+                    "assets",
+                ),
+                Err(err) => push_console_entry_synced(
+                    &window,
+                    &host,
+                    ConsoleEntry::error(format!("Failed to open {relative}: {err}"), "assets"),
+                ),
+            }
+        }
+    });
+
+    // Reveal the selected asset in the OS file manager (Finder on macOS, via
+    // `open -R`) with the file selected. Path resolution and console reporting
+    // mirror Open above.
+    bridge.on_reveal_asset({
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        let project_root = Rc::clone(project_root);
+        move || {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let Some((relative, absolute)) = selected_asset_paths(&host, project_root.as_path())
+            else {
+                return;
+            };
+            match opener::reveal(&absolute) {
+                Ok(()) => push_console_info(
+                    &window,
+                    &host,
+                    format!("Revealed {relative} in the file manager."),
+                    "assets",
+                ),
+                Err(err) => push_console_entry_synced(
+                    &window,
+                    &host,
+                    ConsoleEntry::error(format!("Failed to reveal {relative}: {err}"), "assets"),
+                ),
+            }
         }
     });
 

@@ -189,6 +189,11 @@ export global EditorBridge {
     // --- Assets view-state ---
     // False = Unity-style thumbnail grid; true = dense list.
     in-out property <bool> assets-list-view;
+    // Lives on the bridge (not a panel instance) so it survives every command
+    // refresh and a re-tabbed/moved Assets panel keeps its search text. The
+    // sink's set_assets reads it back when rebuilding the rows: empty keeps the
+    // folder-scoped grid; non-empty searches the folder subtree recursively.
+    in-out property <string> asset-filter;
     in property <bool> has-asset-selection;
     in property <bool> can-save;
     in property <bool> can-undo;
@@ -322,6 +327,10 @@ export global EditorBridge {
     callback select-asset(string);
     // Scope the browser to a folder (left-pane click). "" selects the root.
     callback select-folder(string);
+    // The asset search text changed; the handler stores it on `asset-filter`
+    // and rebuilds the grid (empty = folder-scoped, non-empty = recursive
+    // case-insensitive name search of the folder subtree).
+    callback asset-filter-changed(string);
     callback import-asset();
     callback reimport-asset();
     callback reimport-stale-assets();
@@ -342,6 +351,9 @@ export global EditorBridge {
     callback move-asset();
     callback delete-asset();
     callback open-asset();
+    // Reveal the selected asset in the OS file manager (Finder on macOS) with
+    // the file selected.
+    callback reveal-asset();
     // Instantiate the selected node-asset into the scene, parented under the
     // single selected node when there is one, otherwise as a root.
     callback instantiate-node-asset();

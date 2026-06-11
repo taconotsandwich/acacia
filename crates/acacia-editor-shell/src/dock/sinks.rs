@@ -661,11 +661,37 @@ fn rgba_swatch(r: &str, g: &str, b: &str, a: &str) -> Color {
     parse_swatch_color(&format!("{r}, {g}, {b}, {a}"))
 }
 
-/// Build the grid model for the assets directly in the current browser folder,
-/// sorted by name, with a thumbnail per asset.
+/// Select the assets shown in the browser grid for `folder`, honoring `filter`.
+///
+/// An empty (or whitespace-only) filter keeps the default browser behavior:
+/// the assets whose immediate parent is `folder` (non-recursive). A non-empty
+/// filter searches the whole folder subtree (recursive) and retains the assets
+/// whose name contains the filter, case-insensitively. The result is unsorted;
+/// callers order it for display.
+fn filtered_assets_in_folder<'a>(
+    assets: &'a [AssetEntry],
+    folder: &str,
+    filter: &str,
+) -> Vec<&'a AssetEntry> {
+    let needle = filter.trim().to_lowercase();
+    if needle.is_empty() {
+        return asset_tree::assets_in_folder(assets, folder, false);
+    }
+    asset_tree::assets_in_folder(assets, folder, true)
+        .into_iter()
+        .filter(|asset| asset.name.to_lowercase().contains(&needle))
+        .collect()
+}
+
+/// Build the grid model for the assets in the current browser folder, honoring
+/// the active search text, sorted by name, with a thumbnail per asset.
 fn set_assets(bridge: &EditorBridge, snapshot: &EditorPanelSnapshot, thumbs: &ThumbnailCache) {
-    let mut assets =
-        asset_tree::assets_in_folder(&snapshot.assets, &snapshot.asset_browser_folder, false);
+    let filter = bridge.get_asset_filter();
+    let mut assets = filtered_assets_in_folder(
+        &snapshot.assets,
+        &snapshot.asset_browser_folder,
+        filter.as_str(),
+    );
     assets.sort_by(|a, b| a.name.cmp(&b.name));
     let rows = assets
         .into_iter()
@@ -1958,6 +1984,50 @@ mod tests {
         assert_eq!(fields.path, "");
         assert_eq!(fields.state, "");
         assert_eq!(fields.labels, "");
+    }
+
+    fn names(assets: &[&AssetEntry]) -> Vec<String> {
+        let mut names = assets.iter().map(|a| a.name.clone()).collect::<Vec<_>>();
+        names.sort();
+        names
+    }
+
+    #[test]
+    fn filtered_assets_empty_filter_is_folder_scoped_non_recursive() {
+        let assets = vec![
+            AssetEntry::new("a", "Hero", "Texture", "art/hero.png"),
+            AssetEntry::new("b", "Brick", "Texture", "art/brick.png"),
+            // Lives in a subfolder of "art"; must NOT appear with an empty filter.
+            AssetEntry::new("c", "Button", "Texture", "art/ui/button.png"),
+        ];
+
+        // Empty and whitespace-only filters both keep the non-recursive grid.
+        for filter in ["", "   "] {
+            let rows = filtered_assets_in_folder(&assets, "art", filter);
+            assert_eq!(names(&rows), vec!["Brick", "Hero"]);
+        }
+    }
+
+    #[test]
+    fn filtered_assets_non_empty_filter_is_recursive_and_case_insensitive() {
+        let assets = vec![
+            AssetEntry::new("a", "Hero", "Texture", "art/hero.png"),
+            AssetEntry::new("b", "Brick", "Texture", "art/brick.png"),
+            AssetEntry::new("c", "Button", "Texture", "art/ui/button.png"),
+            // Outside the scoped folder subtree; never matched.
+            AssetEntry::new("d", "Brush", "Texture", "tools/brush.png"),
+        ];
+
+        // Recurses into "art/ui" and matches case-insensitively on a substring.
+        let rows = filtered_assets_in_folder(&assets, "art", "B");
+        assert_eq!(names(&rows), vec!["Brick", "Button"]);
+
+        // Different casing of the same needle yields the same matches.
+        let rows = filtered_assets_in_folder(&assets, "art", "bUTTon");
+        assert_eq!(names(&rows), vec!["Button"]);
+
+        // No match yields an empty grid.
+        assert!(filtered_assets_in_folder(&assets, "art", "zzz").is_empty());
     }
 
     #[test]
