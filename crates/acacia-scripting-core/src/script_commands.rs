@@ -407,6 +407,18 @@ pub fn overlay_get(entity: Entity) -> Option<PendingTransform> {
     OVERLAY.with(|o| o.borrow().get(&entity).copied())
 }
 
+/// `true` when no pending 3D transform *or* parent writes exist this frame.
+///
+/// The world-space read-through walks the ancestor chain merging both the
+/// transform overlay (translation/rotation/scale) and the parent overlay
+/// (pending reparents change the chain shape). When both are empty the walk
+/// cannot find any dirty ancestor, so the getters can skip it entirely and
+/// return the live `GlobalTransform3D`. This is the cheap guard for the
+/// hot, no-writes-anywhere frame.
+pub fn transform_or_parent_overlay_is_empty() -> bool {
+    OVERLAY.with(|o| o.borrow().is_empty()) && PARENT_OVERLAY.with(|o| o.borrow().is_empty())
+}
+
 /// Record a pending full 2D-transform write into the overlay (from `SetTransform2D`).
 pub fn overlay_record_transform_2d(entity: Entity, transform: FfiTransform2D) {
     OVERLAY_2D.with(|o| {
