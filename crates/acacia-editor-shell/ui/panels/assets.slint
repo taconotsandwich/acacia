@@ -479,55 +479,66 @@ export component AssetsPanel inherits Rectangle {
                     height: 1px;
                     background: Theme.soft-border;
                 }
-                list-touch := TouchArea {
-                    clicked => {
-                        EditorBridge.select-asset(tile.id);
-                    }
-                    HorizontalLayout {
-                        padding-left: 8px;
-                        padding-right: 8px;
-                        spacing: Theme.spacing-loose;
-                        Image {
-                            source: tile.thumbnail;
-                            image-fit: contain;
-                            width: 22px;
-                            height: 22px;
-                            y: (parent.height - self.height) / 2;
+                // Drag the asset id out to drop targets (e.g. inspector
+                // reference fields). The asset id alone identifies it; the
+                // reference picker lists every asset regardless of sub-kind, so
+                // a single constant mime is enough and keeps panel drags
+                // (application/x-acacia-panel) cleanly distinct. The inner
+                // TouchArea still receives plain clicks: a DragArea only
+                // intercepts after the pointer crosses its drag threshold.
+                DragArea {
+                    mime-type: "application/x-acacia-asset";
+                    data: tile.id;
+                    list-touch := TouchArea {
+                        clicked => {
+                            EditorBridge.select-asset(tile.id);
                         }
-                        AlignedText {
-                            text: tile.name;
-                            color: Theme.text;
-                            label-font-size: Theme.font-label;
-                            overflow: elide;
-                            horizontal-stretch: 1;
-                        }
-                        AlignedText {
-                            text: tile.kind;
-                            color: Theme.dim-text;
-                            label-font-size: Theme.font-body;
-                            width: 92px;
-                            overflow: elide;
-                        }
-                        AlignedText {
-                            text: tile.state;
-                            color: Theme.dim-text;
-                            label-font-size: Theme.font-body;
-                            width: 74px;
-                            overflow: elide;
-                        }
-                        AlignedText {
-                            text: tile.path;
-                            color: Theme.dim-text;
-                            label-font-size: Theme.font-caption;
-                            horizontal-alignment: right;
-                            width: 220px;
-                            overflow: elide;
-                        }
-                        AssetActionsButton {
-                            asset: tile;
-                            visible: tile.selected || list-touch.has-hover;
-                            open-menu => {
-                                asset-item-menu.show();
+                        HorizontalLayout {
+                            padding-left: 8px;
+                            padding-right: 8px;
+                            spacing: Theme.spacing-loose;
+                            Image {
+                                source: tile.thumbnail;
+                                image-fit: contain;
+                                width: 22px;
+                                height: 22px;
+                                y: (parent.height - self.height) / 2;
+                            }
+                            AlignedText {
+                                text: tile.name;
+                                color: Theme.text;
+                                label-font-size: Theme.font-label;
+                                overflow: elide;
+                                horizontal-stretch: 1;
+                            }
+                            AlignedText {
+                                text: tile.kind;
+                                color: Theme.dim-text;
+                                label-font-size: Theme.font-body;
+                                width: 92px;
+                                overflow: elide;
+                            }
+                            AlignedText {
+                                text: tile.state;
+                                color: Theme.dim-text;
+                                label-font-size: Theme.font-body;
+                                width: 74px;
+                                overflow: elide;
+                            }
+                            AlignedText {
+                                text: tile.path;
+                                color: Theme.dim-text;
+                                label-font-size: Theme.font-caption;
+                                horizontal-alignment: right;
+                                width: 220px;
+                                overflow: elide;
+                            }
+                            AssetActionsButton {
+                                asset: tile;
+                                visible: tile.selected || list-touch.has-hover;
+                                open-menu => {
+                                    asset-item-menu.show();
+                                }
                             }
                         }
                     }
@@ -605,45 +616,54 @@ export component AssetsPanel inherits Rectangle {
                     : (grid-touch.has-hover ? Theme.hover-bg : transparent);
                 border-color: tile.selected ? Theme.accent : transparent;
                 border-width: 1px;
-                grid-touch := TouchArea {
-                    clicked => {
-                        EditorBridge.select-asset(tile.id);
-                    }
-                    VerticalLayout {
-                        padding: 6px;
-                        spacing: Theme.spacing-tight;
-                        Rectangle {
-                            width: 100%;
-                            height: 60px;
-                            Image {
-                                source: tile.thumbnail;
-                                image-fit: contain;
+                // Drag the asset id out (see the list view note). Declared
+                // before the actions button so that button stays on top and
+                // keeps receiving clicks; the DragArea only intercepts after
+                // crossing its drag threshold, so plain tile clicks still
+                // reach grid-touch.
+                DragArea {
+                    mime-type: "application/x-acacia-asset";
+                    data: tile.id;
+                    grid-touch := TouchArea {
+                        clicked => {
+                            EditorBridge.select-asset(tile.id);
+                        }
+                        VerticalLayout {
+                            padding: 6px;
+                            spacing: Theme.spacing-tight;
+                            Rectangle {
                                 width: 100%;
-                                height: parent.height;
-                                y: (parent.height - self.height) / 2;
+                                height: 60px;
+                                Image {
+                                    source: tile.thumbnail;
+                                    image-fit: contain;
+                                    width: 100%;
+                                    height: parent.height;
+                                    y: (parent.height - self.height) / 2;
+                                }
                             }
-                        }
-                        Text {
-                            text: tile.name;
-                            color: Theme.text;
-                            font-size: Theme.font-body;
-                            font-family: Theme.ui-font;
-                            height: 18px;
-                            horizontal-alignment: center;
-                            vertical-alignment: center;
-                            overflow: elide;
-                            wrap: no-wrap;
-                        }
-                        Text {
-                            text: tile.kind + " / " + tile.state;
-                            color: Theme.dim-text;
-                            font-size: Theme.font-caption;
-                            font-family: Theme.ui-font;
-                            height: 18px;
-                            horizontal-alignment: center;
-                            vertical-alignment: center;
-                            overflow: elide;
-                            wrap: no-wrap;
+                            Text {
+                                text: tile.name;
+                                color: Theme.text;
+                                font-size: Theme.font-body;
+                                font-family: Theme.ui-font;
+                                height: 18px;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                                overflow: elide;
+                                wrap: no-wrap;
+                            }
+                            Text {
+                                text: tile.kind + " / " + tile.state;
+                                color: Theme.dim-text;
+                                font-size: Theme.font-caption;
+                                font-family: Theme.ui-font;
+                                height: 18px;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                                overflow: elide;
+                                wrap: no-wrap;
+                            }
                         }
                     }
                 }

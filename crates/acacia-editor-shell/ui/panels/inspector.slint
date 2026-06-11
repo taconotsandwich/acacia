@@ -226,6 +226,11 @@ component ObjectReferenceField inherits Rectangle {
     // sink fills `reference-options` from the right source list.
     in property <string> editor-kind;
     in property <bool> enabled: true;
+    // True when this field accepts an asset drag-drop: an enabled "asset" field.
+    // Node fields and disabled fields reject drops. The picker lists every asset
+    // regardless of sub-kind, so the drop mirrors that and accepts any asset
+    // mime; the existing edit path validates the id and no-ops on a bad value.
+    property <bool> accepts-asset-drop: root.enabled && root.editor-kind == "asset";
     in property <image> icon;
     in property <string> tooltip;
     in property <bool> tooltip-above: false;
@@ -235,10 +240,13 @@ component ObjectReferenceField inherits Rectangle {
     callback selected(string);
 
     property <string> effective-tooltip: root.tooltip != "" ? root.tooltip : root.current-value;
+    // True while an acceptable asset drag hovers the field; tints the border and
+    // background with the accent so the drop target reads clearly.
+    property <bool> drop-hover: drop.contains-drag;
 
     height: root.control-height;
-    background: root.enabled ? Theme.field-bg : Theme.panel-bg;
-    border-color: touch.has-hover ? Theme.loud-border : Theme.soft-border;
+    background: root.drop-hover ? Theme.drop-highlight : (root.enabled ? Theme.field-bg : Theme.panel-bg);
+    border-color: root.drop-hover ? Theme.accent : (touch.has-hover ? Theme.loud-border : Theme.soft-border);
     border-width: 1px;
     border-radius: Theme.control-radius;
     clip: true;
@@ -371,6 +379,27 @@ component ObjectReferenceField inherits Rectangle {
                     }
                 }
             }
+        }
+    }
+
+    // Cross-panel drop target: dragging an asset row from the Assets panel onto
+    // this field assigns it. A DropArea only reacts to drag events (it never
+    // swallows plain clicks), so it overlays the field without disturbing the
+    // picker TouchArea. Only asset mimes are accepted, and only on an enabled
+    // asset field, so dock-tab panel drags and node fields are ignored. The
+    // drop routes through the same `selected` callback as a picker choice, so
+    // script / asset / component field routing stays identical.
+    drop := DropArea {
+        x: 0;
+        y: 0;
+        width: 100%;
+        height: 100%;
+        enabled: root.accepts-asset-drop;
+        can-drop(event) => {
+            root.accepts-asset-drop && event.mime-type == "application/x-acacia-asset"
+        }
+        dropped(event) => {
+            root.selected(event.data);
         }
     }
 }
