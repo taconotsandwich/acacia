@@ -172,6 +172,11 @@ export component FlatField inherits Rectangle {
     // for live-filter/command inputs whose `edited` already drives their effect.
     in property <bool> commit-on-blur: true;
     in property <TextHorizontalAlignment> alignment: left;
+    // Restrict input to unsigned whole numbers (ASCII digits only). Inspector
+    // unsigned-integer fields set this so the widget never holds a sign,
+    // fractional, or non-numeric value. Signed integers leave it false and lean
+    // on the backend commit to reject a stray decimal.
+    in property <bool> integer: false;
     callback accepted(string);
     callback edited(string);
     // Fired when the user abandons the edit with Escape, before focus is dropped.
@@ -239,6 +244,11 @@ export component FlatField inherits Rectangle {
                 horizontal-alignment: root.alignment;
                 single-line: true;
                 read-only: !root.enabled;
+                // Unsigned integer fields accept digits only (no sign, no
+                // decimal point); other fields stay free text. Signed integers
+                // keep the free-text field so a leading minus is typeable, and
+                // rely on the backend commit to reject a stray decimal.
+                input-type: root.integer ? InputType.number : InputType.text;
                 accepted => {
                     root.user-edited = false;
                     root.accepted(self.text);
