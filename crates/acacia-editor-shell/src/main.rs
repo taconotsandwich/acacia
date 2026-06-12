@@ -7492,6 +7492,100 @@ mod tests {
         );
     }
 
+    /// INVARIANT: inspector component section actions live on a NATIVE right-click
+    /// context menu on the section header, not the old per-section "..." ellipsis
+    /// button (`ComponentActionMenuButton`) and its hand-rolled `component-menu`
+    /// PopupWindow. The `ComponentActionMenuButton` component and the `component-menu`
+    /// PopupWindow are gone; a `ContextMenuArea` (`comp-ctx`) inside each `SectionHeader`
+    /// hosts a `Menu` with the same Reset Component / Remove Component / Remove Script
+    /// actions, shown programmatically from a right-button-down branch on the section
+    /// header. Only removable node-target sections (non-multi-node selection) expose the
+    /// menu — matching the old button's visibility condition. `enabled: false` kills the
+    /// auto-trigger; `show()` is the last statement of the right-click branch so the
+    /// synchronously-blocking native NSMenu sees the correct state.
+    #[test]
+    fn component_actions_use_native_context_menu() {
+        let inspector_src = include_str!("../ui/panels/inspector.slint");
+
+        // Tombstone: the ellipsis button component and the component-menu PopupWindow
+        // are gone from inspector.slint.
+        assert!(
+            !inspector_src.contains("ComponentActionMenuButton"),
+            "the per-section ellipsis ComponentActionMenuButton must be removed from inspector.slint"
+        );
+        assert!(
+            !inspector_src.contains("component-menu"),
+            "the hand-rolled component-menu PopupWindow must be removed from inspector.slint"
+        );
+
+        // Presence: a comp-ctx ContextMenuArea with auto-trigger disabled. It lives
+        // inside SectionHeader so every section row gets its own instance.
+        assert!(
+            inspector_src.contains("comp-ctx := ContextMenuArea {"),
+            "SectionHeader must contain a comp-ctx ContextMenuArea for right-click actions"
+        );
+        assert!(
+            inspector_src.contains("enabled: false;"),
+            "the comp-ctx ContextMenuArea auto-trigger must be disabled; the TouchArea shows it via show()"
+        );
+
+        // The Menu carries all three action titles (Reset Component and Remove Component
+        // for regular sections, Remove Script for script sections). Enabled gates switch
+        // availability based on root.item.script so both axes are always present in the
+        // menu but only the appropriate items are enabled.
+        for title in ["Reset Component", "Remove Component", "Remove Script"] {
+            assert!(
+                inspector_src.contains(&format!("title: \"{title}\";")),
+                "comp-ctx must carry the `{title}` action as a MenuItem title"
+            );
+        }
+
+        // Reset Component and Remove Component are enabled only for non-script sections.
+        assert!(
+            inspector_src.contains("enabled: !root.item.script;"),
+            "Reset Component and Remove Component must be gated on !root.item.script"
+        );
+        // Remove Script is enabled only for script sections.
+        assert!(
+            inspector_src.contains("enabled: root.item.script;"),
+            "Remove Script must be gated on root.item.script"
+        );
+
+        // Each item fires the same callback the popup row fired.
+        for call in [
+            "EditorBridge.reset-component(root.item.component);",
+            "EditorBridge.remove-component(root.item.component);",
+            "EditorBridge.detach-script(root.item.component);",
+        ] {
+            assert!(
+                inspector_src.contains(call),
+                "comp-ctx must keep firing `{call}`"
+            );
+        }
+
+        // The right-click TouchArea is gated on the same condition the old button used
+        // (node-target, is-removable, not multi-node-selection).
+        assert!(
+            inspector_src.contains(
+                "root.node-target && root.item.is-removable && !root.multi-node-target: TouchArea {"
+            ),
+            "the right-click TouchArea must be gated on node-target && is-removable && !multi-node-target"
+        );
+
+        // The tooltip is cleared before show() (ordering guard).
+        let down_pos = inspector_src
+            .find("event.button == PointerEventButton.right")
+            .expect("SectionHeader must add a right-button branch on the TouchArea");
+        let branch = &inspector_src[down_pos..];
+        let show_pos = branch
+            .find("comp-ctx.show(")
+            .expect("the right-click branch must show comp-ctx");
+        assert!(
+            branch[..show_pos].contains("EditorBridge.tooltip-text = \"\";"),
+            "the right-click branch must clear the overlay tooltip before comp-ctx.show()"
+        );
+    }
+
     /// INVARIANT: every popup that hosts a search FlatField must park focus on the
     /// host window's root scope (`EditorBridge.focus-window-root()`) before
     /// `show()`. Slint's PopupWindow has no `closed` callback, so a popup closed by

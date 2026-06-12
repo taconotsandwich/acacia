@@ -1,6 +1,6 @@
 import { Theme, InspectorRow, ComponentOptionRow, ReferenceOptionRow } from "../theme.slint";
 import { Icons } from "../icons.slint";
-import { AlignedIcon, AlignedText, FlatField, FlatButton, MonoCheck, ComboField, MenuActionRow, TooltipBubble } from "../widgets.slint";
+import { AlignedIcon, AlignedText, FlatField, FlatButton, MonoCheck, ComboField, TooltipBubble } from "../widgets.slint";
 import { EditorBridge } from "../bridge.slint";
 import { ListView } from "std-widgets.slint";
 
@@ -738,65 +738,6 @@ component InspectorHeader inherits Rectangle {
     }
 }
 
-component ComponentActionMenuButton inherits Rectangle {
-    in property <InspectorRow> item;
-
-    width: 28px;
-    height: 28px;
-
-    FlatButton {
-        width: 28px;
-        height: 28px;
-        icon: Icons.more;
-        tooltip: "Component actions";
-        clicked => {
-            component-menu.show();
-        }
-    }
-
-    component-menu := PopupWindow {
-        close-policy: close-on-click-outside;
-        width: 190px;
-        height: root.item.script ? 40px : 68px;
-        Rectangle {
-            width: 100%;
-            height: 100%;
-            background: Theme.panel-bg;
-            border-color: Theme.border;
-            border-width: 1px;
-            clip: true;
-
-            VerticalLayout {
-                padding-top: 6px;
-                padding-bottom: 6px;
-
-                if !root.item.script: MenuActionRow {
-                    width: 100%;
-                    text: "Reset";
-                    icon: Icons.rotate;
-                    clicked => {
-                        EditorBridge.reset-component(root.item.component);
-                        component-menu.close();
-                    }
-                }
-
-                MenuActionRow {
-                    width: 100%;
-                    text: root.item.script ? "Remove Script" : "Remove Component";
-                    icon: Icons.trash;
-                    clicked => {
-                        if (root.item.script) {
-                            EditorBridge.detach-script(root.item.component);
-                        } else {
-                            EditorBridge.remove-component(root.item.component);
-                        }
-                        component-menu.close();
-                    }
-                }
-            }
-        }
-    }
-}
 
 component SectionHeader inherits Rectangle {
     in property <InspectorRow> item;
@@ -812,7 +753,7 @@ component SectionHeader inherits Rectangle {
     property <length> chevron-x: Theme.content-inset;
     property <length> check-x: Theme.content-inset + 24px;
     property <length> title-x: root.can-toggle-enabled ? Theme.content-inset + 48px : Theme.content-inset + 24px;
-    property <length> action-right: root.node-target && root.item.is-removable && !root.multi-node-target ? 40px : 6px;
+    property <length> action-right: 6px;
 
     height: 34px;
     background: Theme.header-bg;
@@ -910,10 +851,60 @@ component SectionHeader inherits Rectangle {
         align: right;
     }
 
-    if root.node-target && root.item.is-removable && !root.multi-node-target: ComponentActionMenuButton {
-        x: root.width - 34px;
-        y: 3px;
-        item: root.item;
+    // Native right-click context menu for component sections that support removal.
+    // Auto-trigger is dead (`enabled: false`): the header TouchArea below swallows
+    // right-down and shows the menu programmatically so `show()` is always the last
+    // statement (the native NSMenu blocks synchronously). Only node-target sections
+    // that are removable and not a multi-node selection expose the menu — matching
+    // the old ellipsis button's visibility condition exactly.
+    comp-ctx := ContextMenuArea {
+        enabled: false;
+        Menu {
+            MenuItem {
+                title: "Reset Component";
+                enabled: !root.item.script;
+                activated => {
+                    EditorBridge.reset-component(root.item.component);
+                }
+            }
+            MenuItem {
+                title: "Remove Component";
+                enabled: !root.item.script;
+                activated => {
+                    EditorBridge.remove-component(root.item.component);
+                }
+            }
+            MenuItem {
+                title: "Remove Script";
+                enabled: root.item.script;
+                activated => {
+                    EditorBridge.detach-script(root.item.component);
+                }
+            }
+        }
+    }
+
+    // Right-click target: covers the full header, responds only to right-button-down.
+    // Left-button events are handled by chevron-touch and (conditionally) the enable
+    // MonoCheck above — this area must NOT intercept left-clicks.
+    if root.node-target && root.item.is-removable && !root.multi-node-target: TouchArea {
+        width: 100%;
+        height: 100%;
+        pointer-event(event) => {
+            if (event.button == PointerEventButton.right
+                && event.kind == PointerEventKind.down) {
+                // Clear the overlay tooltip so it does not linger over the native
+                // menu, then show the panel-local context menu. `show()` enters a
+                // nested AppKit tracking loop and blocks synchronously, so it is the
+                // LAST statement here. absolute-position is fresh inside a pointer
+                // callback (synchronous), so the local coords are safe to read.
+                EditorBridge.tooltip-text = "";
+                comp-ctx.show({
+                    x: self.absolute-position.x - comp-ctx.absolute-position.x + self.mouse-x,
+                    y: self.absolute-position.y - comp-ctx.absolute-position.y + self.mouse-y,
+                });
+            }
+        }
     }
 }
 
