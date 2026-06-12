@@ -7459,9 +7459,8 @@ mod tests {
         // No normalized header/row leading inset still uses the legacy per-strip
         // (`panel-pad-h`) or per-row (`row-pad-h`) horizontal pads: those left a
         // 6px gap while the tab strip used 8px, which is exactly the inconsistency
-        // being removed. The constants stay defined (the toolbar transport still
-        // uses panel-pad-h as a TRAILING offset), but no leading inset references
-        // them anymore.
+        // being removed. The constants stay defined (other chrome may still use
+        // them), but no leading inset references them anymore.
         for (name, src) in [
             ("hierarchy.slint", hierarchy_src),
             ("assets.slint", assets_src),
@@ -7475,6 +7474,74 @@ mod tests {
                     && !src.contains("padding-left: Theme.row-pad-h"),
                 "{name}: a leading inset still uses panel-pad-h / row-pad-h; \
                  normalize it to Theme.content-inset"
+            );
+        }
+    }
+
+    /// INVARIANT: the top-strip transport cluster sits FLAT on the toolbar — the
+    /// three Play/Pause/Step segments are parented directly on the strip with no
+    /// wrapping bordered/rounded `header-bg` box. The user reported the buttons
+    /// reading as a boxed-off widget ("the top right play pause button should be
+    /// directly on the top panel"); the fix drops the enclosing Rectangle and
+    /// lays the `cluster` HorizontalLayout straight onto the strip, each
+    /// TransportButton drawing its own hover/active chrome. The cluster's
+    /// trailing edge is anchored to `Theme.content-inset` so it respects the same
+    /// edge distance as every other panel.
+    ///
+    /// The match is scoped to the strip block — from the toolbar-strip-height
+    /// Rectangle that opens the strip up to the `cluster :=` layout — so an
+    /// unrelated `header-bg` elsewhere in the (large) file can't mask a
+    /// regression here.
+    #[test]
+    fn transport_cluster_has_no_enclosing_box() {
+        let main_src = include_str!("../ui/main.slint");
+
+        // Locate the toolbar strip and the transport cluster within it.
+        let strip_marker = "height: Theme.toolbar-strip-height;";
+        let strip_start = main_src
+            .find(strip_marker)
+            .expect("toolbar strip (Theme.toolbar-strip-height Rectangle) must exist");
+        let cluster_marker = "cluster := HorizontalLayout {";
+        let cluster_start = main_src
+            .find(cluster_marker)
+            .expect("transport cluster HorizontalLayout must exist");
+        assert!(
+            cluster_start > strip_start,
+            "the transport cluster must live inside the toolbar strip"
+        );
+
+        // The strip-to-cluster region holds only the strip background, the bottom
+        // hairline, and the cluster's leading comment — no wrapping box. A
+        // `header-bg` background here would be the old enclosing Rectangle.
+        let strip_head = &main_src[strip_start..cluster_start];
+        assert!(
+            !strip_head.contains("Theme.header-bg"),
+            "the transport cluster must NOT be wrapped in a header-bg box; \
+             parent the cluster directly on the strip"
+        );
+        // The old box also carried its own rounded border; with the box gone,
+        // neither a border nor a radius should appear before the cluster.
+        assert!(
+            !strip_head.contains("border-radius: 4px"),
+            "no rounded enclosing box should precede the transport cluster"
+        );
+
+        // The cluster itself is the bare layout (no background / border of its
+        // own) and is pinned to the shared trailing inset.
+        let cluster_block = &main_src[cluster_start..];
+        let cluster_body_end = cluster_block
+            .find("TransportButton {")
+            .expect("cluster must contain a TransportButton");
+        let cluster_header = &cluster_block[..cluster_body_end];
+        assert!(
+            cluster_header.contains("parent.width - self.width - Theme.content-inset"),
+            "the transport cluster's trailing edge must honour Theme.content-inset"
+        );
+        for forbidden in ["background:", "border-width", "border-radius"] {
+            assert!(
+                !cluster_header.contains(forbidden),
+                "the transport cluster layout must not declare `{forbidden}`: \
+                 it sits flat on the strip with no enclosing box"
             );
         }
     }
