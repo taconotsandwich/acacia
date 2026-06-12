@@ -19,12 +19,22 @@ use crate::{EditorBridge, LeafSlot, MainWindow, SplitterSlot, TabSlot, WindowMen
 /// Minimum leaf extent (px) along a split axis, enforced during splitter drags.
 const MIN_LEAF_PX: f32 = 80.0;
 
+/// Height (px) of a leaf's tab strip, mirroring `Theme.tab-height` in the UI. The
+/// solved leaf rect includes the strip; panel-tab drop zones are classified within
+/// the BODY below it (where a panel actually mounts), so the strip is subtracted.
+const TAB_STRIP_PX: f32 = 34.0;
+
 /// Live dock layout state. Kept in its own `RefCell` (separate from the editor
 /// host) so a dock mutation never transitively needs the host borrow.
 pub struct DockState {
     tree: DockTree,
     floating: Vec<String>,
     area: Size,
+    /// The dock area's window-relative origin (logical px), reported by the dock
+    /// region in the UI. Panel-tab drags arrive in window coordinates (from each
+    /// tab's `absolute-position`); subtracting this origin converts them to the
+    /// dock-area coordinate space the solved leaf rects live in.
+    area_origin: (f32, f32),
     /// Last solved layout, used to resolve Slint's solve-order indices back to
     /// tree paths before the next mutation.
     layout: Layout,
@@ -48,6 +58,7 @@ impl DockState {
             tree: registry::default_tree(),
             floating: Vec::new(),
             area: Size { w: 0.0, h: 0.0 },
+            area_origin: (0.0, 0.0),
             layout: Layout::default(),
             layout_root: None,
             leaf_model: Rc::new(VecModel::default()),
@@ -102,6 +113,25 @@ impl DockState {
             return;
         }
         self.area = Size { w, h };
+    }
+
+    /// Record the dock area's window-relative origin (logical px). Panel-tab drags
+    /// report window coordinates; this lets the drag handlers translate them into
+    /// the dock-area space the solved leaf rects use.
+    pub fn set_area_origin(&mut self, x: f32, y: f32) {
+        self.area_origin = (x, y);
+    }
+
+    /// Convert a window-relative point to dock-area coordinates.
+    pub fn window_to_area(&self, x: f32, y: f32) -> (f32, f32) {
+        (x - self.area_origin.0, y - self.area_origin.1)
+    }
+
+    /// The dock area's window-relative origin (logical px). The inverse offset of
+    /// [`DockState::window_to_area`], used to put a dock-area leaf rect back into
+    /// window coordinates for the root-level drag overlay.
+    pub fn area_origin(&self) -> (f32, f32) {
+        self.area_origin
     }
 
     /// Whether the viewport panel is currently docked (gates the readback timer).
@@ -258,6 +288,57 @@ impl DockState {
         }
     }
 
+    /// Drop a panel onto the leaf at solve-order `leaf_index` at an already-resolved
+    /// [`DropPosition`]. The hand-rolled drag computes the zone live (via
+    /// [`DockState::hover_zone`]) for its preview, so the dropped handler reuses it
+    /// rather than re-classifying from a normalized point.
+    pub fn drop_panel_zone(&mut self, leaf_index: usize, panel: &str, position: DropPosition) {
+        if !registry::is_known(panel) || self.is_floating(panel) {
+            return;
+        }
+        if let Some(leaf) = self.layout.leaves.get(leaf_index) {
+            let path = leaf.path.clone();
+            self.tree.move_panel(panel, &path, position);
+        }
+    }
+
+    /// Pixel hit-test: the solve-order index of the leaf whose solved rect
+    /// contains the dock-area point (`x`, `y`), or `None` in a gutter / outside
+    /// every leaf. Used by the hand-rolled panel-tab drag to find the drop target
+    /// under the cursor (the leaf rects already exclude the splitter gutters).
+    pub fn leaf_at(&self, x: f32, y: f32) -> Option<usize> {
+        self.layout.leaves.iter().position(|leaf| {
+            let r = &leaf.rect;
+            x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h
+        })
+    }
+
+    /// Non-mutating drop-zone classification for the leaf at solve-order
+    /// `leaf_index`, given a dock-area point (`x`, `y`). The point is normalized
+    /// within the leaf BODY (the rect below the tab strip, matching where a panel
+    /// actually lands) and fed through [`super::model::drop_zone`] — so this agrees
+    /// exactly with what [`DockState::drop_panel`] would do for the same cursor.
+    /// Returns `None` for a bad index or a zero-area body.
+    pub fn hover_zone(&self, leaf_index: usize, x: f32, y: f32) -> Option<DropPosition> {
+        let leaf = self.layout.leaves.get(leaf_index)?;
+        let r = &leaf.rect;
+        let body_y = r.y + TAB_STRIP_PX;
+        let body_h = r.h - TAB_STRIP_PX;
+        if r.w <= f32::EPSILON || body_h <= f32::EPSILON {
+            return None;
+        }
+        let nx = ((x - r.x) / r.w).clamp(0.0, 1.0);
+        let ny = ((y - body_y) / body_h).clamp(0.0, 1.0);
+        Some(super::model::drop_zone(nx, ny))
+    }
+
+    /// The hovered leaf's solved rect (dock-area coords), for positioning the
+    /// drag preview. `None` for a bad index.
+    pub fn leaf_rect(&self, leaf_index: usize) -> Option<(f32, f32, f32, f32)> {
+        let r = &self.layout.leaves.get(leaf_index)?.rect;
+        Some((r.x, r.y, r.w, r.h))
+    }
+
     /// Re-solve against the current area, caching the result for index
     /// resolution.
     fn resolve(&mut self) {
@@ -298,6 +379,20 @@ pub(crate) fn replace_model_rows<T: Clone + 'static>(model: &VecModel<T>, rows: 
         }
     } else {
         model.set_vec(rows);
+    }
+}
+
+/// Encode a [`DropPosition`] as the bridge's `panel-drag-hovered-zone` int:
+/// 0 = Center, 1 = Left, 2 = Right, 3 = Top, 4 = Bottom. (-1, written by the
+/// caller, means "no leaf hovered".) Kept beside the drag handlers so the encoding
+/// stays in one place; the Slint overlay decodes the same scheme.
+pub(crate) fn zone_to_int(position: DropPosition) -> i32 {
+    match position {
+        DropPosition::Center => 0,
+        DropPosition::Edge(Side::Left) => 1,
+        DropPosition::Edge(Side::Right) => 2,
+        DropPosition::Edge(Side::Top) => 3,
+        DropPosition::Edge(Side::Bottom) => 4,
     }
 }
 
@@ -477,6 +572,215 @@ mod tests {
         let (vp, _) = state.tree.find_panel(VIEWPORT).unwrap();
         assert_eq!(ins.len(), vp.len(), "siblings sit at the same depth");
         assert_ne!(ins, vp);
+    }
+
+    // --- Panel-tab drag docking ---
+
+    #[test]
+    fn leaf_at_maps_a_pixel_to_its_leaf_and_none_outside() {
+        let state = solved(Size {
+            w: 1280.0,
+            h: 720.0,
+        });
+        // Every leaf's own center must hit-test back to itself.
+        for (index, leaf) in state.layout.leaves.iter().enumerate() {
+            let cx = leaf.rect.x + leaf.rect.w / 2.0;
+            let cy = leaf.rect.y + leaf.rect.h / 2.0;
+            assert_eq!(
+                state.leaf_at(cx, cy),
+                Some(index),
+                "a leaf's center should hit-test to itself"
+            );
+        }
+        // Far outside the dock area hits nothing.
+        assert_eq!(state.leaf_at(-50.0, -50.0), None);
+        assert_eq!(state.leaf_at(5000.0, 5000.0), None);
+    }
+
+    #[test]
+    fn leaf_at_returns_none_in_a_splitter_gutter() {
+        let state = solved(Size {
+            w: 1280.0,
+            h: 720.0,
+        });
+        // The center of a vertical gutter sits between two leaves; the solved leaf
+        // rects exclude the gutter, so the point belongs to no leaf.
+        let gutter = state
+            .layout
+            .splitters
+            .iter()
+            .find(|s| s.vertical)
+            .expect("a vertical gutter exists");
+        let gx = gutter.rect.x + gutter.rect.w / 2.0;
+        let gy = gutter.rect.y + gutter.rect.h / 2.0;
+        assert_eq!(
+            state.leaf_at(gx, gy),
+            None,
+            "a point inside the gutter belongs to no leaf"
+        );
+    }
+
+    #[test]
+    fn hover_zone_is_non_mutating_and_agrees_with_drop_zone() {
+        let state = solved(Size {
+            w: 1280.0,
+            h: 720.0,
+        });
+        let tree_before = state.tree.clone();
+        let leaf_index = 0;
+        let r = state.layout.leaves[leaf_index].rect.clone();
+        // Body center -> Center.
+        let bx = r.x + r.w / 2.0;
+        let by = r.y + TAB_STRIP_PX + (r.h - TAB_STRIP_PX) / 2.0;
+        assert_eq!(
+            state.hover_zone(leaf_index, bx, by),
+            Some(crate::dock::model::DropPosition::Center)
+        );
+        // Far-left of the body -> Left edge.
+        let lx = r.x + 0.02 * r.w;
+        assert_eq!(
+            state.hover_zone(leaf_index, lx, by),
+            Some(crate::dock::model::DropPosition::Edge(
+                crate::dock::model::Side::Left
+            ))
+        );
+        // Top of the body -> Top edge.
+        let ty = r.y + TAB_STRIP_PX + 0.02 * (r.h - TAB_STRIP_PX);
+        assert_eq!(
+            state.hover_zone(leaf_index, bx, ty),
+            Some(crate::dock::model::DropPosition::Edge(
+                crate::dock::model::Side::Top
+            ))
+        );
+        // hover_zone never touched the tree.
+        assert_eq!(
+            state.tree, tree_before,
+            "hover_zone must not mutate the tree"
+        );
+    }
+
+    #[test]
+    fn hover_zone_matches_drop_panel_for_the_same_cursor() {
+        // The zone hover_zone reports for a cursor must be the same one drop_panel
+        // would apply: pick an edge point, classify it, drop there, and confirm the
+        // tree split matches what drop_panel_zone produced.
+        let mut a = solved(Size {
+            w: 1280.0,
+            h: 720.0,
+        });
+        let mut b = solved(Size {
+            w: 1280.0,
+            h: 720.0,
+        });
+        let target = a
+            .layout
+            .leaves
+            .iter()
+            .position(|l| l.tabs == [VIEWPORT, PLAY_VIEW])
+            .unwrap();
+        let r = a.layout.leaves[target].rect.clone();
+        // A left-edge cursor in the body.
+        let cx = r.x + 0.05 * r.w;
+        let cy = r.y + TAB_STRIP_PX + (r.h - TAB_STRIP_PX) / 2.0;
+        let zone = a.hover_zone(target, cx, cy).expect("a zone");
+        a.drop_panel_zone(target, INSPECTOR, zone);
+        // drop_panel takes normalized BODY coords; the same cursor normalized.
+        let nx = (cx - r.x) / r.w;
+        let ny = (cy - (r.y + TAB_STRIP_PX)) / (r.h - TAB_STRIP_PX);
+        b.drop_panel(target, INSPECTOR, nx, ny);
+        assert_eq!(
+            a.tree, b.tree,
+            "drop_panel_zone(hover_zone(cursor)) must match drop_panel(normalized cursor)"
+        );
+    }
+
+    #[test]
+    fn zone_int_encoding_round_trips_every_variant() {
+        use crate::dock::model::{DropPosition, Side};
+        assert_eq!(zone_to_int(DropPosition::Center), 0);
+        assert_eq!(zone_to_int(DropPosition::Edge(Side::Left)), 1);
+        assert_eq!(zone_to_int(DropPosition::Edge(Side::Right)), 2);
+        assert_eq!(zone_to_int(DropPosition::Edge(Side::Top)), 3);
+        assert_eq!(zone_to_int(DropPosition::Edge(Side::Bottom)), 4);
+    }
+
+    #[test]
+    fn drop_panel_zone_center_adds_a_tab() {
+        let mut state = solved(Size {
+            w: 1280.0,
+            h: 720.0,
+        });
+        let target = state
+            .layout
+            .leaves
+            .iter()
+            .position(|l| l.tabs == [ASSETS, CONSOLE, PROFILER, TASKS])
+            .unwrap();
+        state.drop_panel_zone(target, HIERARCHY, crate::dock::model::DropPosition::Center);
+        let (path, _) = state.tree.find_panel(HIERARCHY).unwrap();
+        match state.tree.node_at(&path) {
+            Some(crate::dock::model::DockNode::Leaf { tabs, .. }) => {
+                assert!(tabs.iter().any(|t| t == CONSOLE), "joined the bottom leaf");
+                assert!(tabs.iter().any(|t| t == HIERARCHY));
+            }
+            other => panic!("unexpected node: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn drop_panel_zone_edge_splits_the_target_leaf() {
+        let mut state = solved(Size {
+            w: 1280.0,
+            h: 720.0,
+        });
+        let before_leaves = state.layout.leaves.len();
+        let target = state
+            .layout
+            .leaves
+            .iter()
+            .position(|l| l.tabs == [VIEWPORT, PLAY_VIEW])
+            .unwrap();
+        state.drop_panel_zone(
+            target,
+            INSPECTOR,
+            crate::dock::model::DropPosition::Edge(crate::dock::model::Side::Left),
+        );
+        state.resolve();
+        assert!(state.layout.leaves.len() >= before_leaves);
+        let (ins, _) = state.tree.find_panel(INSPECTOR).unwrap();
+        let (vp, _) = state.tree.find_panel(VIEWPORT).unwrap();
+        assert_eq!(ins.len(), vp.len(), "siblings sit at the same depth");
+        assert_ne!(ins, vp);
+    }
+
+    #[test]
+    fn drag_drop_outside_every_leaf_floats_the_panel() {
+        // A release whose dock-area point lies in no leaf (here, far outside the
+        // solved area) resolves to no target, so the dropped handler floats the
+        // panel. This test exercises the state transition the handler performs.
+        let mut state = solved(Size {
+            w: 1280.0,
+            h: 720.0,
+        });
+        // window_to_area with a zero origin is identity; a point past the area hits
+        // no leaf.
+        let (ax, ay) = state.window_to_area(5000.0, 5000.0);
+        assert_eq!(state.leaf_at(ax, ay), None, "released outside every leaf");
+        // The handler's outside branch floats the panel.
+        assert!(state.float_panel(INSPECTOR));
+        assert!(state.is_floating(INSPECTOR));
+        assert!(!state.tree.is_mounted(INSPECTOR));
+    }
+
+    #[test]
+    fn window_to_area_subtracts_the_recorded_origin() {
+        let mut state = solved(Size {
+            w: 1280.0,
+            h: 720.0,
+        });
+        state.set_area_origin(10.0, 30.0);
+        assert_eq!(state.window_to_area(110.0, 130.0), (100.0, 100.0));
+        assert_eq!(state.area_origin(), (10.0, 30.0));
     }
 
     #[test]

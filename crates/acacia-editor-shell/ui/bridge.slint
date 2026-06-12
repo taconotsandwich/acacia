@@ -257,6 +257,32 @@ export global EditorBridge {
     // --- Dock layout models (set by dock::bind after each solve) ---
     in property <[LeafSlot]> dock-leaves;
     in property <[SplitterSlot]> dock-splitters;
+    // --- Panel-tab drag docking (hand-rolled TouchArea drag) ---
+    // A panel tab is being dragged out of its strip. While active, main.slint
+    // draws a folded-square avatar at (panel-drag-x, panel-drag-y) and a
+    // drop-zone preview over the hovered leaf. The drag lives on the bridge (not a
+    // tab instance) so a re-tabbed/floating strip shares the state, and so the
+    // overlay in main.slint can read it without prop threading. Coordinates are
+    // WINDOW-relative logical pixels (from each tab TouchArea's absolute-position +
+    // local offset), translated to dock-area coords Rust-side via the cached leaf
+    // rects. `panel-drag-hovered-leaf` is the solve-order index of the leaf under
+    // the cursor (-1 = none). `panel-drag-hovered-zone` encodes the drop target:
+    // -1 = none, 0 = Center (add tab), 1 = Left, 2 = Right, 3 = Top, 4 = Bottom
+    // (split on that side). Released outside every leaf floats the panel.
+    in-out property <bool> panel-drag-active;
+    in-out property <string> panel-drag-panel-id;
+    in-out property <string> panel-drag-title;
+    in-out property <length> panel-drag-x;
+    in-out property <length> panel-drag-y;
+    in property <int> panel-drag-hovered-leaf: -1;
+    in property <int> panel-drag-hovered-zone: -1;
+    // The hovered leaf's WINDOW-relative geometry (dock-area coords offset by the
+    // dock area's own origin), written by the moved handler so the preview rect can
+    // position itself without re-deriving the solve. Zeroed when no leaf is hovered.
+    in property <length> panel-drag-leaf-x;
+    in property <length> panel-drag-leaf-y;
+    in property <length> panel-drag-leaf-w;
+    in property <length> panel-drag-leaf-h;
     // The Window menu: one entry per registered panel, with live open state.
     in property <[WindowMenuEntry]> window-menu;
     // The File menu's Recent Projects section, most-recent first. Refreshed by
@@ -498,14 +524,31 @@ export global EditorBridge {
     callback drag-splitter(int, length);
     // The dock area was resized; re-solve against the new (width, height).
     callback dock-area-resized(length, length);
+    // The dock area's window-relative origin (logical px). Panel-tab drags report
+    // window coordinates; the shell subtracts this origin to reach dock-area space.
+    callback dock-area-origin(length, length);
     // Toggle a panel open/closed from the Window menu (by panel id).
     callback toggle-panel(string);
     // Drop a panel onto a leaf: (leaf-index, panel-id, normalized x, y within the
-    // leaf body). Center adds a tab; an edge splits the leaf on that side.
+    // leaf body). Center adds a tab; an edge splits the leaf on that side. Still
+    // used by the dropped handler's internal routing in Rust (drag-dropped resolves
+    // a leaf + zone, then calls the same drop_panel path).
     callback drop-panel(int, string, float, float);
-    // Move a docked panel into its own native OS window.
-    callback dock-out-panel(string);
-    // Return a native floating panel to the main dock tree.
+    // --- Panel-tab drag docking ---
+    // A tab drag crossed the start threshold: (panel-id). The handler seeds the
+    // panel-drag-* globals (active = true, id, title) so the avatar/preview render.
+    callback panel-drag-started(string);
+    // The dragged tab moved: (window-relative x, y) in logical pixels. The handler
+    // hit-tests the leaf under the cursor, computes the drop zone from the cursor's
+    // normalized position within it, and writes panel-drag-x/y, hovered-leaf/zone,
+    // and the hovered leaf's window-relative rect back to the bridge.
+    callback panel-drag-moved(length, length);
+    // The dragged tab was released at (window-relative x, y). Over a leaf, docks the
+    // panel (center = add tab, edge = split); outside every leaf, floats it into a
+    // native window. Either way clears the drag state and saves the layout.
+    callback panel-drag-dropped(length, length);
+    // Return a native floating panel to the main dock tree (the Window-menu /
+    // floating-window-header fallback for re-docking).
     callback dock-floating-panel(string);
     // Switch the inspector to the project-settings target (the engine's
     // per-provider `ProjectSettings/<key>.acaciadata` files become inspectable

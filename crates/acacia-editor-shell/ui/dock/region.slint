@@ -1,7 +1,7 @@
 import { Theme } from "../theme.slint";
 import { EditorBridge, LeafSlot, SplitterSlot } from "../bridge.slint";
 import { Icons } from "../icons.slint";
-import { AlignedIcon, FlatButton, TooltipBubble } from "../widgets.slint";
+import { FlatButton, TooltipBubble } from "../widgets.slint";
 import { HierarchyPanel } from "../panels/hierarchy.slint";
 import { InspectorPanel } from "../panels/inspector.slint";
 import { AssetsPanel } from "../panels/assets.slint";
@@ -116,108 +116,104 @@ export component DockLeaf inherits Rectangle {
             height: parent.height;
             spacing: 0;
 
-            for tab[ti] in leaf.tabs: DragArea {
-                mime-type: "application/x-acacia-panel";
-                data: tab.panel-id;
+            // Per-tab control. A hand-rolled TouchArea (NOT a DragArea): below a
+            // small movement threshold a release is a plain tab select (the old
+            // behavior); past the threshold it arms a panel-tab drag — the bridge
+            // draws a folded-square avatar at the cursor and live drop-zone
+            // previews, and release docks (center = add tab, edge = split) or
+            // floats (released outside any leaf). Slint's DragArea cannot do this
+            // (no move stream, no avatar, no pre-release hover feedback), so the
+            // drag is streamed here through synchronous `moved` events, mirroring
+            // the hierarchy reparent drag.
+            for tab[ti] in leaf.tabs: Rectangle {
                 width: Theme.tab-width;
+                background: tab.active
+                    ? Theme.tab-active-bg
+                    : (tab-touch.has-hover ? Theme.tab-hover-bg : Theme.tab-inactive-bg);
 
                 Rectangle {
-                    width: parent.width;
-                    height: parent.height;
-                    background: tab.active
-                        ? Theme.tab-active-bg
-                        : (tab-touch.has-hover ? Theme.tab-hover-bg : Theme.tab-inactive-bg);
+                    y: 0;
+                    height: 2px;
+                    width: 100%;
+                    background: tab.active ? Theme.accent : transparent;
+                }
 
-                    Rectangle {
-                        y: 0;
-                        height: 2px;
-                        width: 100%;
-                        background: tab.active ? Theme.accent : transparent;
-                    }
-
-                    // Tab-wide select TouchArea. Must stay below the dock-out
-                    // icon's TouchArea in z-order (declared before the content
-                    // layout) so the later-declared icon TouchArea wins pointer
-                    // events on its rect and stays clickable; the plain label
-                    // Text does not consume clicks, so they fall through here.
-                    tab-touch := TouchArea {
-                        clicked => {
-                            EditorBridge.select-tab(root.leaf-index, ti);
-                        }
-                    }
-
-                    HorizontalLayout {
-                        width: parent.width;
-                        height: parent.height;
-                        padding-left: Theme.content-inset;
-                        padding-right: 4px;
-                        spacing: Theme.spacing-tight;
-
-                        label := Text {
-                            text: tab.title;
-                            color: tab.active ? Theme.text : Theme.dim-text;
-                            font-size: Theme.font-body;
-                            font-family: Theme.ui-font;
-                            // Constant weight so the active/inactive switch never
-                            // shifts the rendered baseline; active vs inactive
-                            // stays distinguished by color and tab background.
-                            font-weight: 600;
-                            vertical-alignment: center;
-                            horizontal-stretch: 1;
-                            overflow: elide;
-                        }
-
-                        Rectangle {
-                            width: 18px;
-                            height: 18px;
-                            y: (parent.height - self.height) / 2;
-
-                            if tab.active: TouchArea {
-                                width: 100%;
-                                height: 100%;
-                                mouse-cursor: MouseCursor.pointer;
-                                clicked => {
-                                    EditorBridge.dock-out-panel(tab.panel-id);
-                                }
-
-                                Rectangle {
-                                    width: 100%;
-                                    height: 100%;
-                                    border-radius: Theme.control-radius;
-                                    background: parent.has-hover ? Theme.tool-hover-bg : transparent;
-
-                                    AlignedIcon {
-                                        source: Icons.open-external;
-                                        tint: Theme.dim-text;
-                                        x: (parent.width - self.width) / 2;
-                                        width: 12px;
-                                        height: 100%;
-                                        icon-size: 12px;
-                                    }
-                                }
-
-                                TooltipBubble {
-                                    x: -78px;
-                                    y: parent.height + 5px;
-                                    text: "Dock out " + tab.title;
-                                    shown: parent.has-hover;
-                                }
+                tab-touch := TouchArea {
+                    // Below threshold on release = select; a drag does not select.
+                    // Window-relative coordinates come from absolute-position plus
+                    // the in-area mouse offset (the area fills the tab), so the
+                    // overlay/hit-test in main.slint share one coordinate space.
+                    pointer-event(event) => {
+                        if (event.kind == PointerEventKind.cancel) {
+                            EditorBridge.panel-drag-active = false;
+                        } else if (event.button == PointerEventButton.left
+                            && event.kind == PointerEventKind.up) {
+                            if (EditorBridge.panel-drag-active
+                                && EditorBridge.panel-drag-panel-id == tab.panel-id) {
+                                EditorBridge.panel-drag-dropped(
+                                    self.absolute-position.x + self.mouse-x,
+                                    self.absolute-position.y + self.mouse-y);
+                            } else {
+                                EditorBridge.select-tab(root.leaf-index, ti);
                             }
                         }
                     }
-
-                    Rectangle {
-                        x: parent.width - 1px;
-                        width: 1px;
-                        background: Theme.border;
+                    // Arm the drag once the grab crosses the threshold, then stream
+                    // the cursor. `moved` is a SYNCHRONOUS callback (unlike the
+                    // deferred `changed`), so the avatar/preview track the pointer
+                    // without lag.
+                    moved => {
+                        if (self.pressed) {
+                            if (!EditorBridge.panel-drag-active
+                                && (self.mouse-x - self.pressed-x > 5px
+                                    || self.pressed-x - self.mouse-x > 5px
+                                    || self.mouse-y - self.pressed-y > 5px
+                                    || self.pressed-y - self.mouse-y > 5px)) {
+                                EditorBridge.panel-drag-started(tab.panel-id);
+                            }
+                            if (EditorBridge.panel-drag-active
+                                && EditorBridge.panel-drag-panel-id == tab.panel-id) {
+                                EditorBridge.panel-drag-moved(
+                                    self.absolute-position.x + self.mouse-x,
+                                    self.absolute-position.y + self.mouse-y);
+                            }
+                        }
                     }
+                }
 
-                    TooltipBubble {
-                        x: Theme.content-inset;
-                        y: parent.height + 5px;
-                        text: tab.active ? tab.title : "Select " + tab.title;
-                        shown: tab-touch.has-hover;
+                HorizontalLayout {
+                    width: parent.width;
+                    height: parent.height;
+                    padding-left: Theme.content-inset;
+                    padding-right: Theme.content-inset;
+                    spacing: Theme.spacing-tight;
+
+                    label := Text {
+                        text: tab.title;
+                        color: tab.active ? Theme.text : Theme.dim-text;
+                        font-size: Theme.font-body;
+                        font-family: Theme.ui-font;
+                        // Constant weight so the active/inactive switch never
+                        // shifts the rendered baseline; active vs inactive
+                        // stays distinguished by color and tab background.
+                        font-weight: 600;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                        overflow: elide;
                     }
+                }
+
+                Rectangle {
+                    x: parent.width - 1px;
+                    width: 1px;
+                    background: Theme.border;
+                }
+
+                TooltipBubble {
+                    x: Theme.content-inset;
+                    y: parent.height + 5px;
+                    text: tab.active ? "Drag to dock " + tab.title : "Select " + tab.title;
+                    shown: tab-touch.has-hover && !EditorBridge.panel-drag-active;
                 }
             }
 
@@ -227,61 +223,35 @@ export component DockLeaf inherits Rectangle {
         }
     }
 
-    if !leaf.empty: DropArea {
+    // The leaf body. Drops are no longer native Slint DropAreas: panel-tab drags
+    // are hand-rolled (a TouchArea on the tab streams the cursor), and the live
+    // drop-zone preview + drop routing live in main.slint's drag overlay, which
+    // hit-tests the cursor against the solved leaf rects. Asset drags
+    // (application/x-acacia-asset) target the hierarchy/inspector DropAreas inside
+    // PanelBody, which are untouched.
+    if !leaf.empty: PanelBody {
         x: 0;
         y: Theme.tab-height;
         width: 100%;
         height: Math.max(0px, root.height - Theme.tab-height);
-        can-drop(event) => {
-            event.mime-type == "application/x-acacia-panel"
-        }
-        dropped(event) => {
-            EditorBridge.drop-panel(root.leaf-index, event.data, event.position.x / self.width, event.position.y / self.height);
-        }
-        PanelBody {
-            x: 0;
-            y: 0;
-            width: parent.width;
-            height: parent.height;
-            panel-id: leaf.selected-panel;
-        }
-        Rectangle {
-            width: 100%;
-            height: 100%;
-            visible: parent.contains-drag;
-            background: Theme.drop-highlight;
-            border-color: Theme.accent;
-            border-width: 2px;
-        }
+        panel-id: leaf.selected-panel;
     }
 
-    if leaf.empty: DropArea {
+    if leaf.empty: Rectangle {
         x: 0;
         y: Theme.tab-height;
         width: 100%;
         height: Math.max(0px, root.height - Theme.tab-height);
-        can-drop(event) => {
-            event.mime-type == "application/x-acacia-panel"
-        }
-        dropped(event) => {
-            EditorBridge.drop-panel(root.leaf-index, event.data, event.position.x / self.width, event.position.y / self.height);
-        }
-        Rectangle {
+        background: Theme.panel-bg;
+        Text {
             width: 100%;
             height: 100%;
-            background: parent.contains-drag ? Theme.drop-highlight : Theme.panel-bg;
-            border-color: parent.contains-drag ? Theme.accent : transparent;
-            border-width: 2px;
-            Text {
-                width: 100%;
-                height: 100%;
-                text: "Drop panels here";
-                color: Theme.dim-text;
-                font-size: Theme.font-label;
-                font-family: Theme.ui-font;
-                horizontal-alignment: center;
-                vertical-alignment: center;
-            }
+            text: "Drop panels here";
+            color: Theme.dim-text;
+            font-size: Theme.font-label;
+            font-family: Theme.ui-font;
+            horizontal-alignment: center;
+            vertical-alignment: center;
         }
     }
 }

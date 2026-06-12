@@ -784,12 +784,19 @@ export component MainWindow inherits Window {
 
         // Dock area: absolutely-positioned leaves + splitter gutters, driven by
         // the Rust solver. Reports its pixel size back so the solver can lay the
-        // tree out against it.
-        Rectangle {
+        // tree out against it, and its window-relative origin so the panel-tab drag
+        // (which streams window coordinates) can reach dock-area space.
+        dock-region := Rectangle {
             vertical-stretch: 1;
             background: Theme.window-bg;
             clip: true;
 
+            init => {
+                EditorBridge.dock-area-origin(self.absolute-position.x, self.absolute-position.y);
+            }
+            changed absolute-position => {
+                EditorBridge.dock-area-origin(self.absolute-position.x, self.absolute-position.y);
+            }
             changed width => {
                 EditorBridge.dock-area-resized(self.width, self.height);
             }
@@ -869,5 +876,84 @@ export component MainWindow inherits Window {
         width: root.width;
         height: root.height;
     }
+    }
+
+    // Panel-tab drag overlay. Declared LAST in the window root so Slint's
+    // declaration-order z-stacking puts it above every other surface (the dock
+    // leaves, splitters, and the New Project dialog). Gated on panel-drag-active so
+    // it costs nothing when no drag is in flight. Two parts: (a) a drop-zone
+    // preview over the hovered leaf — center fills the whole leaf, an edge shows a
+    // half-pane band on that side, both in translucent accent with a 1px accent
+    // border; (b) a 72x72 folded-square avatar tracking the cursor, offset so the
+    // cursor sits just inside its top-left. All geometry is WINDOW-relative; the
+    // Rust moved handler writes panel-drag-x/y and the hovered leaf's rect.
+    if EditorBridge.panel-drag-active: Rectangle {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
+
+        // (a) Drop-zone preview over the hovered leaf (hidden when over none).
+        if EditorBridge.panel-drag-hovered-zone >= 0: Rectangle {
+            // Center fills; edges show a half-pane band on that side.
+            x: EditorBridge.panel-drag-leaf-x
+                + (EditorBridge.panel-drag-hovered-zone == 2
+                    ? EditorBridge.panel-drag-leaf-w / 2
+                    : 0px);
+            y: EditorBridge.panel-drag-leaf-y
+                + (EditorBridge.panel-drag-hovered-zone == 4
+                    ? EditorBridge.panel-drag-leaf-h / 2
+                    : 0px);
+            width: (EditorBridge.panel-drag-hovered-zone == 1
+                    || EditorBridge.panel-drag-hovered-zone == 2)
+                ? EditorBridge.panel-drag-leaf-w / 2
+                : EditorBridge.panel-drag-leaf-w;
+            height: (EditorBridge.panel-drag-hovered-zone == 3
+                    || EditorBridge.panel-drag-hovered-zone == 4)
+                ? EditorBridge.panel-drag-leaf-h / 2
+                : EditorBridge.panel-drag-leaf-h;
+            background: Theme.drop-highlight;
+            border-color: Theme.accent;
+            border-width: 1px;
+        }
+
+        // (b) Folded-square avatar at the cursor.
+        Rectangle {
+            x: EditorBridge.panel-drag-x - 12px;
+            y: EditorBridge.panel-drag-y - 12px;
+            width: 72px;
+            height: 72px;
+            background: Theme.header-bg;
+            border-color: Theme.border;
+            border-width: 1px;
+            border-radius: Theme.control-radius;
+
+            VerticalLayout {
+                width: 100%;
+                height: 100%;
+                padding: 8px;
+                spacing: 6px;
+                alignment: center;
+                HorizontalLayout {
+                    alignment: center;
+                    Icon {
+                        source: Icons.grid;
+                        tint: Theme.dim-text;
+                        width: 22px;
+                        height: 22px;
+                    }
+                }
+                Text {
+                    text: EditorBridge.panel-drag-title;
+                    color: Theme.text;
+                    font-size: Theme.font-body;
+                    font-family: Theme.ui-font;
+                    font-weight: 600;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+            }
+        }
     }
 }

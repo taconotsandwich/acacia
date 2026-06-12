@@ -1669,6 +1669,15 @@ fn copy_bridge_view_state(source: &EditorBridge<'_>, target: &EditorBridge<'_>) 
     target.set_hierarchy_drag_source_index(source.get_hierarchy_drag_source_index());
     target.set_hierarchy_drag_target_index(source.get_hierarchy_drag_target_index());
     target.set_hierarchy_drag_zone(source.get_hierarchy_drag_zone());
+    // Panel-tab drag state. The drag handlers run on MAIN (floating tabs forward
+    // their coordinates there), so mirror the active flag + dragged panel id back
+    // to every floating bridge: a floating window's tab `moved`/release logic
+    // compares `panel-drag-panel-id` against its own tab, and its tooltip gates on
+    // `panel-drag-active`. The preview/avatar overlay itself lives only in
+    // MainWindow, so the hovered-leaf/zone/rect fields are main-only.
+    target.set_panel_drag_active(source.get_panel_drag_active());
+    target.set_panel_drag_panel_id(source.get_panel_drag_panel_id());
+    target.set_panel_drag_title(source.get_panel_drag_title());
     target.set_assets_list_view(source.get_assets_list_view());
     target.set_component_filter(source.get_component_filter());
     target.set_reference_filter(source.get_reference_filter());
@@ -1758,6 +1767,28 @@ fn set_text_input_focused_surfaces(window: &MainWindow, focused: bool) {
             floating
                 .global::<EditorBridge>()
                 .set_text_input_focused(focused);
+        }
+    });
+}
+
+/// Clear the panel-tab drag state on the main window and every floating panel.
+/// The drag globals live on the bridge so the avatar/preview overlay (in
+/// MainWindow) and the per-window tab tooltips read one source of truth; resetting
+/// every surface keeps a drag started in a floating window from leaving a stale
+/// active flag behind. The hovered leaf/zone reset to -1 so a re-armed drag starts
+/// with no spurious preview.
+fn clear_panel_drag(window: &MainWindow) {
+    let reset = |bridge: &EditorBridge<'_>| {
+        bridge.set_panel_drag_active(false);
+        bridge.set_panel_drag_panel_id(SharedString::new());
+        bridge.set_panel_drag_title(SharedString::new());
+        bridge.set_panel_drag_hovered_leaf(-1);
+        bridge.set_panel_drag_hovered_zone(-1);
+    };
+    reset(&window.global::<EditorBridge>());
+    FLOATING_WINDOWS.with(|cell| {
+        for floating in cell.borrow().iter() {
+            reset(&floating.global::<EditorBridge>());
         }
     });
 }
@@ -2043,6 +2074,16 @@ fn wire_dock(window: &MainWindow, dock: &Rc<RefCell<DockState>>, host: &Rc<RefCe
         }
     });
 
+    // Record the dock area's window-relative origin so panel-tab drags (which
+    // arrive in window coordinates) can be translated into dock-area space. No
+    // re-solve: the origin only shifts the drag coordinate frame.
+    bridge.on_dock_area_origin({
+        let dock = Rc::clone(dock);
+        move |x, y| {
+            dock.borrow_mut().set_area_origin(x, y);
+        }
+    });
+
     bridge.on_select_tab({
         let dock = Rc::clone(dock);
         let weak = window.as_weak();
@@ -2109,19 +2150,110 @@ fn wire_dock(window: &MainWindow, dock: &Rc<RefCell<DockState>>, host: &Rc<RefCe
         }
     });
 
-    bridge.on_dock_out_panel({
-        let dock = Rc::clone(dock);
-        let host = Rc::clone(host);
+    // --- Panel-tab drag docking ---
+    // A tab drag crossed the start threshold: seed the drag globals so the avatar
+    // and preview render. No tree mutation yet — the drop decides where it lands.
+    bridge.on_panel_drag_started({
         let weak = window.as_weak();
         move |panel| {
             let Some(window) = weak.upgrade() else {
                 return;
             };
-            let panel = panel.to_string();
-            let did_float =
-                with_dock_save_result(&dock, &window, |state| state.float_panel(panel.as_str()));
-            if did_float {
-                show_floating_panel(&window, &dock, &host, panel.as_str());
+            let drag = window.global::<EditorBridge>();
+            drag.set_panel_drag_active(true);
+            drag.set_panel_drag_panel_id(panel.clone());
+            drag.set_panel_drag_title(SharedString::from(dock::registry::title_for(
+                panel.as_str(),
+            )));
+            drag.set_panel_drag_hovered_leaf(-1);
+            drag.set_panel_drag_hovered_zone(-1);
+        }
+    });
+
+    // The dragged tab moved (window coords): hit-test the leaf under the cursor,
+    // classify the drop zone within its body, and write the avatar position, the
+    // hovered leaf/zone, and that leaf's window-relative rect back to the bridge so
+    // the overlay can draw the preview. Non-mutating.
+    bridge.on_panel_drag_moved({
+        let dock = Rc::clone(dock);
+        let weak = window.as_weak();
+        move |x, y| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let bridge = window.global::<EditorBridge>();
+            bridge.set_panel_drag_x(x);
+            bridge.set_panel_drag_y(y);
+            let state = dock.borrow();
+            let (ax, ay) = state.window_to_area(x, y);
+            match state.leaf_at(ax, ay) {
+                Some(leaf) => {
+                    let zone = state
+                        .hover_zone(leaf, ax, ay)
+                        .map(dock::bind::zone_to_int)
+                        .unwrap_or(-1);
+                    bridge.set_panel_drag_hovered_leaf(leaf as i32);
+                    bridge.set_panel_drag_hovered_zone(zone);
+                    if let Some((rx, ry, rw, rh)) = state.leaf_rect(leaf) {
+                        // Back to window coords for the overlay (which lives at the
+                        // window root, not inside the dock area).
+                        let (ox, oy) = state.area_origin();
+                        bridge.set_panel_drag_leaf_x(rx + ox);
+                        bridge.set_panel_drag_leaf_y(ry + oy);
+                        bridge.set_panel_drag_leaf_w(rw);
+                        bridge.set_panel_drag_leaf_h(rh);
+                    }
+                }
+                None => {
+                    bridge.set_panel_drag_hovered_leaf(-1);
+                    bridge.set_panel_drag_hovered_zone(-1);
+                }
+            }
+        }
+    });
+
+    // The dragged tab was released (window coords). Over a leaf: dock the panel at
+    // the resolved zone (center = add tab, edge = split). Outside every leaf: float
+    // it into a native window (the same path the old dock-out button used). Either
+    // way: clear the drag state, push fresh models, and persist the layout.
+    bridge.on_panel_drag_dropped({
+        let dock = Rc::clone(dock);
+        let host = Rc::clone(host);
+        let weak = window.as_weak();
+        move |x, y| {
+            let Some(window) = weak.upgrade() else {
+                return;
+            };
+            let panel = window
+                .global::<EditorBridge>()
+                .get_panel_drag_panel_id()
+                .to_string();
+            // Resolve the target from the cursor (dock-area coords).
+            let target = {
+                let state = dock.borrow();
+                let (ax, ay) = state.window_to_area(x, y);
+                state
+                    .leaf_at(ax, ay)
+                    .and_then(|leaf| state.hover_zone(leaf, ax, ay).map(|zone| (leaf, zone)))
+            };
+            clear_panel_drag(&window);
+            if panel.is_empty() {
+                return;
+            }
+            match target {
+                Some((leaf, zone)) => {
+                    with_dock_save(&dock, &window, |state| {
+                        state.drop_panel_zone(leaf, panel.as_str(), zone)
+                    });
+                }
+                None => {
+                    let did_float = with_dock_save_result(&dock, &window, |state| {
+                        state.float_panel(panel.as_str())
+                    });
+                    if did_float {
+                        show_floating_panel(&window, &dock, &host, panel.as_str());
+                    }
+                }
             }
         }
     });
@@ -2572,11 +2704,18 @@ fn wire_floating_action_forwarders(floating: &FloatingPanelWindow, window: &Main
     forward1!(on_toggle_profiling, invoke_toggle_profiling, enabled);
     forward1!(on_toggle_follow_live, invoke_toggle_follow_live, enabled);
     forward0!(on_export_trace, invoke_export_trace);
-    forward1!(on_dock_out_panel, invoke_dock_out_panel, panel);
+    // Panel-tab drag: a tab dragged in a FLOATING window streams its window-
+    // relative coordinates to MAIN, which owns the single DockState and the drag
+    // overlay. Without these forwarders, dragging a tab in a floating window would
+    // be inert (the floating bridge's callbacks unconnected).
+    forward1!(on_panel_drag_started, invoke_panel_drag_started, panel);
+    forward2!(on_panel_drag_moved, invoke_panel_drag_moved, x, y);
+    forward2!(on_panel_drag_dropped, invoke_panel_drag_dropped, x, y);
     forward1!(on_dock_floating_panel, invoke_dock_floating_panel, panel);
     forward2!(on_select_tab, invoke_select_tab, leaf, tab);
     forward2!(on_drag_splitter, invoke_drag_splitter, index, cursor);
     forward2!(on_dock_area_resized, invoke_dock_area_resized, w, h);
+    forward2!(on_dock_area_origin, invoke_dock_area_origin, x, y);
     forward1!(on_toggle_panel, invoke_toggle_panel, panel);
     forward4!(on_drop_panel, invoke_drop_panel, leaf, panel, nx, ny);
     forward0!(on_reset_layout, invoke_reset_layout);
@@ -7654,6 +7793,211 @@ mod tests {
         assert!(
             !region_src.contains("(root.active ? 4px : 2px)"),
             "the old 2px splitter rest stripe must be replaced by the 1px hairline"
+        );
+    }
+
+    /// INVARIANT: panel re-docking is drag-based, not button-based. The user asked
+    /// for "drag focus instead of button based"; the per-tab dock-out icon (and its
+    /// `dock-out-panel` callback) were removed in favor of a hand-rolled tab drag.
+    /// This asserts the button and its callback are gone from the UI and the Rust
+    /// wiring so a regression can't quietly reintroduce the old affordance. The
+    /// `dock-floating-panel` fallback (the floating-window header's dock-back button
+    /// and the Window menu) deliberately stays.
+    #[test]
+    fn dock_out_button_and_callback_are_removed() {
+        let region_src = include_str!("../ui/dock/region.slint");
+        let bridge_src = include_str!("../ui/bridge.slint");
+        let main_src = include_str!("main.rs");
+
+        assert!(
+            !region_src.contains("dock-out-panel"),
+            "the per-tab dock-out button (dock-out-panel) must be removed from region.slint"
+        );
+        assert!(
+            !region_src.contains("Dock out "),
+            "the dock-out tooltip must be gone with the button"
+        );
+        assert!(
+            !bridge_src.contains("callback dock-out-panel"),
+            "the dock-out-panel callback must be removed from the bridge"
+        );
+        // Match the call-site patterns. The needles are assembled at runtime from
+        // fragments so this assertion's own source (scanned via include_str! of
+        // main.rs) does not contain the contiguous string it searches for.
+        let handler_needle = format!("bridge.on_{}", "dock_out_panel");
+        let forwarder_needle = format!("forward1!(on_{}", "dock_out_panel");
+        assert!(
+            !main_src.contains(&handler_needle),
+            "the dock-out-panel handler registration must be removed from main.rs"
+        );
+        assert!(
+            !main_src.contains(&forwarder_needle),
+            "the dock-out-panel floating forwarder must be removed from main.rs"
+        );
+        // The floating-window dock-back fallback survives.
+        assert!(
+            region_src.contains("EditorBridge.dock-floating-panel(root.panel-id)"),
+            "the floating-window header must keep its dock-floating-panel button"
+        );
+    }
+
+    /// INVARIANT: the per-tab drag is a hand-rolled TouchArea, and the panel-tab
+    /// drag mime ("application/x-acacia-panel") is gone from the ENTIRE codebase.
+    /// Slint's DragArea has no move stream / avatar / pre-release hover feedback, so
+    /// the Unity-style drag-dock is streamed through a TouchArea's synchronous
+    /// `moved`/`pointer-event` (mirroring the hierarchy reparent drag). The asset
+    /// drag mime ("application/x-acacia-asset", used by hierarchy/inspector/assets)
+    /// must stay untouched.
+    #[test]
+    fn panel_tab_drag_is_touch_area_with_no_mime() {
+        let region_src = include_str!("../ui/dock/region.slint");
+        let bridge_src = include_str!("../ui/bridge.slint");
+
+        // The tab strip's per-tab loop is a Rectangle hosting a TouchArea (not a
+        // DragArea), firing the hand-rolled drag callbacks.
+        assert!(
+            region_src.contains("for tab[ti] in leaf.tabs: Rectangle {"),
+            "the per-tab control must be a plain Rectangle (drag handled by an inner TouchArea)"
+        );
+        assert!(
+            region_src.contains("EditorBridge.panel-drag-started(tab.panel-id)")
+                && region_src.contains("EditorBridge.panel-drag-moved(")
+                && region_src.contains("EditorBridge.panel-drag-dropped("),
+            "the tab TouchArea must fire panel-drag-started/moved/dropped"
+        );
+        // The tab still selects below the drag threshold.
+        assert!(
+            region_src.contains("EditorBridge.select-tab(root.leaf-index, ti)"),
+            "a sub-threshold tab release must still select the tab"
+        );
+
+        // The panel mime is gone from every UI source; the asset mime stays.
+        for (name, src) in [
+            ("region.slint", region_src),
+            ("bridge.slint", bridge_src),
+            ("assets.slint", include_str!("../ui/panels/assets.slint")),
+            (
+                "hierarchy.slint",
+                include_str!("../ui/panels/hierarchy.slint"),
+            ),
+            (
+                "inspector.slint",
+                include_str!("../ui/panels/inspector.slint"),
+            ),
+            ("main.slint", include_str!("../ui/main.slint")),
+        ] {
+            assert!(
+                !src.contains("application/x-acacia-panel"),
+                "{name} must not reference the removed panel-drag mime"
+            );
+        }
+        // The asset-drag mime is untouched (the hierarchy/inspector DropAreas).
+        assert!(
+            include_str!("../ui/panels/hierarchy.slint").contains("application/x-acacia-asset"),
+            "the asset-drag mime must remain for the hierarchy drop target"
+        );
+    }
+
+    /// INVARIANT: the panel-tab drag globals that a floating tab reads (the active
+    /// flag and the dragged panel id) are mirrored to every floating bridge by
+    /// `copy_bridge_view_state`. The drag handlers run on MAIN (floating tabs
+    /// forward their coordinates there); without the mirror, a floating tab's
+    /// release/`moved` comparison against `panel-drag-panel-id` would never match,
+    /// so dragging a tab in a floating window would be inert.
+    #[test]
+    fn panel_drag_state_is_synced_to_floating_windows() {
+        let main_src = include_str!("main.rs");
+        let start = main_src
+            .find("fn copy_bridge_view_state")
+            .expect("copy_bridge_view_state must exist");
+        let body = &main_src[start..];
+        let end = body
+            .find("\nfn ")
+            .map(|n| start + n)
+            .unwrap_or(main_src.len());
+        let body = &main_src[start..end];
+        for setter in [
+            "set_panel_drag_active(source.get_panel_drag_active())",
+            "set_panel_drag_panel_id(source.get_panel_drag_panel_id())",
+            "set_panel_drag_title(source.get_panel_drag_title())",
+        ] {
+            assert!(
+                body.contains(setter),
+                "copy_bridge_view_state must mirror the panel-drag state: `{setter}`"
+            );
+        }
+    }
+
+    /// INVARIANT: the panel-tab drag callbacks are forwarded floating-to-main, like
+    /// every other panel action. The single DockState + drag overlay live on the
+    /// MAIN window; a tab dragged in a floating window must reach them or the drag
+    /// is a silent no-op. The dock-area origin (which translates the floating
+    /// window's window-relative drag coordinates) is forwarded too.
+    #[test]
+    fn panel_drag_callbacks_are_forwarded() {
+        let main_src = include_str!("main.rs");
+        let forwarders = forwarder_block(main_src);
+        for on_ident in [
+            "on_panel_drag_started",
+            "on_panel_drag_moved",
+            "on_panel_drag_dropped",
+            "on_dock_area_origin",
+        ] {
+            assert!(
+                forwarders.contains(on_ident),
+                "wire_floating_action_forwarders must forward `{on_ident}` \
+                 so a floating-window tab drag reaches main"
+            );
+        }
+    }
+
+    /// INVARIANT: the drag overlay (avatar + drop-zone preview) is gated on
+    /// `panel-drag-active` and declared LAST in the MainWindow root, so Slint's
+    /// declaration-order z-stacking floats it above every other surface (dock
+    /// leaves, splitters, the New Project dialog). It draws the squares-2x2
+    /// heroicon (`Icons.grid`), never a hand-drawn glyph.
+    #[test]
+    fn panel_drag_overlay_is_gated_and_declared_last() {
+        let main_src = include_str!("../ui/main.slint");
+
+        // Root-level overlays are gated by a 4-space-indented `if EditorBridge.…`
+        // (deeper-nested `if`s, like the preview's own zone gate, carry more
+        // indentation). The drag overlay must be the LAST such root overlay.
+        let root_gate = "\n    if EditorBridge.panel-drag-active: Rectangle {";
+        let gate_pos = main_src
+            .find(root_gate)
+            .expect("the drag overlay must be a root-level child gated on panel-drag-active");
+
+        // The New Project dialog (the other root overlay) must precede it.
+        let dialog_pos = main_src
+            .find("\n    if EditorBridge.new-project-dialog-open: NewProjectDialog {")
+            .expect("the New Project dialog overlay must exist");
+        assert!(
+            dialog_pos < gate_pos,
+            "the drag overlay must be declared after the New Project dialog (last in the root)"
+        );
+        // No further ROOT-level gated child may follow the drag overlay.
+        let tail = &main_src[gate_pos + root_gate.len()..];
+        assert!(
+            !tail.contains("\n    if EditorBridge."),
+            "no further root-level gated child may be declared after the drag overlay"
+        );
+        // Scope the avatar/heroicon checks to the overlay body.
+        let tail = &main_src[gate_pos..];
+
+        // The avatar uses the genuine squares-2x2 heroicon, and the preview decodes
+        // the zone encoding (center fill vs edge half-pane).
+        assert!(
+            tail.contains("source: Icons.grid;"),
+            "the folded-square avatar must use the Icons.grid (squares-2x2) heroicon"
+        );
+        assert!(
+            tail.contains("EditorBridge.panel-drag-title"),
+            "the avatar must show the dragged panel's title"
+        );
+        assert!(
+            tail.contains("EditorBridge.panel-drag-hovered-zone >= 0"),
+            "the drop-zone preview must be gated on a resolved hovered zone"
         );
     }
 }

@@ -512,9 +512,9 @@ export component AssetsPanel inherits Rectangle {
                 // Drag the asset id out to drop targets (e.g. inspector
                 // reference fields). The asset id alone identifies it; the
                 // reference picker lists every asset regardless of sub-kind, so
-                // a single constant mime is enough and keeps panel drags
-                // (application/x-acacia-panel) cleanly distinct. The inner
-                // TouchArea still receives plain clicks: a DragArea only
+                // a single constant mime is enough. Panel-tab drags use a
+                // hand-rolled TouchArea (no mime) so the two never collide. The
+                // inner TouchArea still receives plain clicks: a DragArea only
                 // intercepts after the pointer crosses its drag threshold.
                 DragArea {
                     mime-type: "application/x-acacia-asset";
