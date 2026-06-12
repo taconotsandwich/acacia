@@ -94,10 +94,12 @@ public static class PlayModeRuntime
                     }
                     if (behaviour == null) continue;
 
-                    // Bind entity.
+                    // Bind entity. A dimensional script on a node lacking the
+                    // matching transform throws here; contain it per script so a
+                    // single offender cannot abort the whole attach batch.
                     var entity = new Entity { Bits = entityBits };
-                    behaviour.Entity = new EntityRef(entity);
-                    behaviour.BindDimensionalTransform(entity);
+                    if (!TryBindScriptForAttach(behaviour, entity, scriptName))
+                        continue;
 
                     // Allocate GCHandle.
                     ulong gcHandle = MarshalHelper.Alloc(behaviour);
@@ -142,6 +144,36 @@ public static class PlayModeRuntime
                 *(int*)outBufLenPtr = 0;
             }
             return -1;
+        }
+    }
+
+    /// <summary>
+    /// Bind a single script's entity and dimensional transform for play-mode
+    /// attach, containing any failure to that one script.
+    ///
+    /// <see cref="AcaciaScript.BindDimensionalTransform"/> throws when a
+    /// dimensional script (<see cref="AcaciaScript2D"/> / <see cref="AcaciaScript3D"/>)
+    /// sits on a node lacking the matching transform. The throw is correct, but
+    /// its blast radius is not: it must skip and report that script only, never
+    /// abort the rest of the attach batch.
+    ///
+    /// Returns true if the script bound and may be attached, false if it threw
+    /// and should be skipped. Factored out as an internal method so the
+    /// containment can be exercised in managed-only tests.
+    /// </summary>
+    internal static bool TryBindScriptForAttach(AcaciaScript behaviour, Entity entity, string scriptName)
+    {
+        try
+        {
+            behaviour.Entity = new EntityRef(entity);
+            behaviour.BindDimensionalTransform(entity);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine(
+                $"[Acacia] Skipping script '{scriptName}' on entity {entity.Bits:X}: failed to bind during play enter: {ex}");
+            return false;
         }
     }
 

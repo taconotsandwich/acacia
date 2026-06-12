@@ -10,11 +10,35 @@ namespace Acacia.Engine;
 [EditorBrowsable(EditorBrowsableState.Never)]
 public static class ScriptBridge
 {
+    /// <summary>
+    /// Runs a callback dispatch with exception containment.
+    ///
+    /// Every method below is reached from an <c>[UnmanagedCallersOnly]</c>
+    /// entry point. User code and <see cref="AcaciaScript.BindDimensionalTransform"/>
+    /// (a dimensional script on a mismatched node) can throw, and a managed
+    /// exception crossing the unmanaged boundary is undefined behaviour under
+    /// NativeAOT. Each entry point routes through here so a throw is logged on
+    /// the managed-error channel and swallowed rather than tearing down the
+    /// native caller.
+    /// </summary>
+    internal static void Guard(string operation, ulong gcHandle, Action body)
+    {
+        try
+        {
+            body();
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine(
+                $"[Acacia] Script callback '{operation}' (gcHandle {gcHandle:X}) threw and was contained: {ex}");
+        }
+    }
+
     /// <summary>Invokes Awake on a managed behaviour and binds its entity handles.</summary>
     [UnmanagedCallersOnly(EntryPoint = "managed_on_awake")]
     public static void OnAwake(ulong gcHandle, ulong entityBits)
     {
-        InvokeAwake(gcHandle, entityBits);
+        Guard(nameof(OnAwake), gcHandle, () => InvokeAwake(gcHandle, entityBits));
     }
 
     public static void InvokeAwake(ulong gcHandle, ulong entityBits)
@@ -32,7 +56,7 @@ public static class ScriptBridge
     [UnmanagedCallersOnly(EntryPoint = "managed_on_enable")]
     public static void OnEnable(ulong gcHandle, ulong entityBits)
     {
-        InvokeEnable(gcHandle, entityBits);
+        Guard(nameof(OnEnable), gcHandle, () => InvokeEnable(gcHandle, entityBits));
     }
 
     public static void InvokeEnable(ulong gcHandle, ulong entityBits)
@@ -50,7 +74,7 @@ public static class ScriptBridge
     [UnmanagedCallersOnly(EntryPoint = "managed_on_disable")]
     public static void OnDisable(ulong gcHandle, ulong entityBits)
     {
-        InvokeDisable(gcHandle, entityBits);
+        Guard(nameof(OnDisable), gcHandle, () => InvokeDisable(gcHandle, entityBits));
     }
 
     public static void InvokeDisable(ulong gcHandle, ulong entityBits)
@@ -68,7 +92,7 @@ public static class ScriptBridge
     [UnmanagedCallersOnly(EntryPoint = "managed_on_start")]
     public static void OnStart(ulong gcHandle, ulong entityBits)
     {
-        InvokeStart(gcHandle, entityBits);
+        Guard(nameof(OnStart), gcHandle, () => InvokeStart(gcHandle, entityBits));
     }
 
     public static void InvokeStart(ulong gcHandle, ulong entityBits)
@@ -86,7 +110,7 @@ public static class ScriptBridge
     [UnmanagedCallersOnly(EntryPoint = "managed_on_update")]
     public static void OnUpdate(ulong gcHandle, ulong entityBits, float deltaTime)
     {
-        InvokeUpdate(gcHandle, entityBits, deltaTime);
+        Guard(nameof(OnUpdate), gcHandle, () => InvokeUpdate(gcHandle, entityBits, deltaTime));
     }
 
     public static void InvokeUpdate(ulong gcHandle, ulong entityBits, float deltaTime)
@@ -106,7 +130,7 @@ public static class ScriptBridge
     [UnmanagedCallersOnly(EntryPoint = "managed_on_fixed_update")]
     public static void OnFixedUpdate(ulong gcHandle, ulong entityBits, float fixedDeltaTime)
     {
-        InvokeFixedUpdate(gcHandle, entityBits, fixedDeltaTime);
+        Guard(nameof(OnFixedUpdate), gcHandle, () => InvokeFixedUpdate(gcHandle, entityBits, fixedDeltaTime));
     }
 
     public static void InvokeFixedUpdate(ulong gcHandle, ulong entityBits, float fixedDeltaTime)
@@ -126,7 +150,7 @@ public static class ScriptBridge
     [UnmanagedCallersOnly(EntryPoint = "managed_on_late_update")]
     public static void OnLateUpdate(ulong gcHandle, ulong entityBits, float deltaTime)
     {
-        InvokeLateUpdate(gcHandle, entityBits, deltaTime);
+        Guard(nameof(OnLateUpdate), gcHandle, () => InvokeLateUpdate(gcHandle, entityBits, deltaTime));
     }
 
     public static void InvokeLateUpdate(ulong gcHandle, ulong entityBits, float deltaTime)
@@ -146,7 +170,7 @@ public static class ScriptBridge
     [UnmanagedCallersOnly(EntryPoint = "managed_on_destroy")]
     public static void OnDestroy(ulong gcHandle, ulong entityBits)
     {
-        InvokeDestroy(gcHandle, entityBits);
+        Guard(nameof(OnDestroy), gcHandle, () => InvokeDestroy(gcHandle, entityBits));
     }
 
     public static void InvokeDestroy(ulong gcHandle, ulong entityBits)
@@ -176,7 +200,8 @@ public static class ScriptBridge
         int contactsLen,
         float totalImpulse)
     {
-        InvokeCollision(gcHandle, entityBits, otherEntityBits, kind, contactsPtr, contactsLen, totalImpulse);
+        Guard(nameof(OnCollision), gcHandle, () =>
+            InvokeCollision(gcHandle, entityBits, otherEntityBits, kind, contactsPtr, contactsLen, totalImpulse));
     }
 
     public static void InvokeCollision(
@@ -227,7 +252,8 @@ public static class ScriptBridge
         ulong otherEntityBits,
         byte kind)
     {
-        InvokeTrigger(gcHandle, entityBits, otherEntityBits, kind);
+        Guard(nameof(OnTrigger), gcHandle, () =>
+            InvokeTrigger(gcHandle, entityBits, otherEntityBits, kind));
     }
 
     public static void InvokeTrigger(
@@ -254,7 +280,7 @@ public static class ScriptBridge
     [UnmanagedCallersOnly(EntryPoint = "managed_sync_to_ecs")]
     public static void SyncToEcs(ulong gcHandle, nint blobPtr, uint blobSize)
     {
-        InvokeSyncToEcs(gcHandle, blobPtr, blobSize);
+        Guard(nameof(SyncToEcs), gcHandle, () => InvokeSyncToEcs(gcHandle, blobPtr, blobSize));
     }
 
     public static void InvokeSyncToEcs(ulong gcHandle, nint blobPtr, uint blobSize)
@@ -270,7 +296,7 @@ public static class ScriptBridge
     [UnmanagedCallersOnly(EntryPoint = "managed_sync_from_ecs")]
     public static void SyncFromEcs(ulong gcHandle, nint blobPtr, uint blobSize)
     {
-        InvokeSyncFromEcs(gcHandle, blobPtr, blobSize);
+        Guard(nameof(SyncFromEcs), gcHandle, () => InvokeSyncFromEcs(gcHandle, blobPtr, blobSize));
     }
 
     public static void InvokeSyncFromEcs(ulong gcHandle, nint blobPtr, uint blobSize)
@@ -297,7 +323,7 @@ public static class ScriptBridge
     [UnmanagedCallersOnly(EntryPoint = "managed_swap_events")]
     public static void SwapEvents()
     {
-        InvokeSwapEvents();
+        Guard(nameof(SwapEvents), 0, InvokeSwapEvents);
     }
 
     public static void InvokeSwapEvents()
