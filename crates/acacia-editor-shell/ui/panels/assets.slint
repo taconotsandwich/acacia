@@ -334,8 +334,8 @@ export component AssetsPanel inherits Rectangle {
                         }
                     }
                     MenuItem {
-                        title: "Instantiate in Scene";
-                        enabled: EditorBridge.selected-asset-kind == "Node File";
+                        title: "Instantiate";
+                        enabled: EditorBridge.selected-asset-kind == "Node";
                         activated => {
                             EditorBridge.instantiate-node-asset();
                         }
