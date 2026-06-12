@@ -22,7 +22,8 @@ use crate::{
         EditorJobKind, EditorJobOperation, EditorJobRequest, EditorJobSnapshot, EditorService,
     },
     state::{
-        AssetEntry, ConsoleEntry, ConsoleLevel, EditorPanelSnapshot, InspectorField, SceneNode,
+        AssetEntry, ConsoleEntry, ConsoleLevel, EditorPanelSnapshot, InspectorField, NodeDimension,
+        SceneNode,
     },
 };
 
@@ -2047,10 +2048,30 @@ impl EditorHost {
         } else {
             None
         };
+        // An optional `dimension` pins the new node's kind using the same wire
+        // vocabulary as the file format ("general" | "2d" | "3d"). Absent keeps the
+        // inherit behavior; an unrecognized value is a clean argument error.
+        let dimension = match options.and_then(|fields| object_string_field(fields, "dimension")) {
+            Some(key) => match NodeDimension::from_serialized_key(&key) {
+                Some(dimension) => Some(dimension),
+                None => {
+                    return EditorHostResponse::error(
+                        EditorHostErrorKind::InvalidArguments,
+                        format!(
+                            "Route '{}' received an unknown dimension '{key}'; \
+                             expected 'general', '2d', or '3d'.",
+                            request.api
+                        ),
+                    );
+                }
+            },
+            None => None,
+        };
         let (result, node_id) = self.service.create_scene_node_with_options(
             name.as_deref(),
             parent.as_deref(),
             transform,
+            dimension,
         );
         command_response(result, node_id.map(EditorHostValue::String))
     }
@@ -5912,9 +5933,12 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
             "Create a world node.",
             vec![route_arg(
                 "options",
-                "object { name?: string, parent?: string NodeId, transform?: EditorTransform }",
+                "object { name?: string, parent?: string NodeId, transform?: EditorTransform, \
+                 dimension?: \"general\" | \"2d\" | \"3d\" }",
                 false,
-                "Structured create options.",
+                "Structured create options. 'dimension' pins the new node's kind; omit it to \
+                 inherit the parent's kind (top-level defaults to 3D). A general node has no \
+                 transform, so combining dimension='general' with a transform is an error.",
             )],
             "string NodeId | null",
             Vec::new(),
@@ -7302,6 +7326,200 @@ mod tests {
             response.error.unwrap().kind,
             EditorHostErrorKind::InvalidArguments
         );
+    }
+
+    /// A `dimension = "general"` create option produces a top-level general node
+    /// (no parent, so no inheritance) that the snapshot reflects and that
+    /// serializes with no transform table of any kind.
+    #[test]
+    fn host_create_node_dimension_general_at_top_level() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let (mut service, _) =
+            EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+                .unwrap();
+        // Clear any default selection so the no-parent create lands at top level
+        // instead of inheriting the 3D root's kind.
+        service.select_nodes(&[]);
+        let mut host = EditorHost::with_service(service);
+
+        let response = host.dispatch(
+            EditorHostRequest::value("Acacia.Editor.World.WorldNodes.CreateNode").with_argument(
+                "options",
+                object([
+                    ("name", "Manager".to_string().into()),
+                    ("dimension", "general".to_string().into()),
+                ]),
+            ),
+        );
+
+        assert!(
+            response.is_success(),
+            "general create succeeds: {response:?}"
+        );
+        let node_id = response.value.unwrap().as_str().unwrap().to_string();
+
+        // GetNode reflects the new node id at top level.
+        let fetched = host.dispatch(
+            EditorHostRequest::value("Acacia.Editor.World.WorldNodes.GetNode")
+                .with_argument("node", node_id.clone().into()),
+        );
+        assert!(fetched.is_success());
+        let fetched_value = fetched.value.unwrap();
+        assert_eq!(string_field(&fetched_value, "node"), node_id);
+        assert!(matches!(
+            object_field_value(&fetched_value, "parent"),
+            EditorHostValue::Null
+        ));
+
+        let node = host
+            .service()
+            .snapshot()
+            .scene_nodes
+            .into_iter()
+            .find(|node| node.id == node_id)
+            .expect("created node is in the snapshot");
+        assert_eq!(node.dimension(), NodeDimension::General);
+        assert!(node.parent_id.is_none());
+        // The saved node carries no transform table of any kind.
+        let saved = node.to_node_data().expect("general node serializes");
+        assert!(saved.transform_3d.is_none());
+        assert!(saved.transform_2d.is_none());
+        assert_eq!(saved.dimension.as_deref(), Some("general"));
+    }
+
+    /// A `dimension = "2d"` create option produces a top-level 2D node carrying a
+    /// `transform_2d` table.
+    #[test]
+    fn host_create_node_dimension_2d_at_top_level() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let (mut service, _) =
+            EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+                .unwrap();
+        service.select_nodes(&[]);
+        let mut host = EditorHost::with_service(service);
+
+        let response = host.dispatch(
+            EditorHostRequest::value("Acacia.Editor.World.WorldNodes.CreateNode").with_argument(
+                "options",
+                object([
+                    ("name", "Sprite Root".to_string().into()),
+                    ("dimension", "2d".to_string().into()),
+                ]),
+            ),
+        );
+
+        assert!(response.is_success(), "2D create succeeds: {response:?}");
+        let node_id = response.value.unwrap().as_str().unwrap().to_string();
+
+        let node = host
+            .service()
+            .snapshot()
+            .scene_nodes
+            .into_iter()
+            .find(|node| node.id == node_id)
+            .expect("created node is in the snapshot");
+        assert_eq!(node.dimension(), NodeDimension::D2);
+        let saved = node.to_node_data().expect("2D node serializes");
+        assert!(saved.transform_2d.is_some());
+        assert!(saved.transform_3d.is_none());
+        assert_eq!(saved.dimension.as_deref(), Some("2d"));
+    }
+
+    /// An explicit `dimension = "3d"` under a general parent violates the edge rule
+    /// (a general parent accepts only general children) and is a clean command
+    /// failure rather than a silently broken edge.
+    #[test]
+    fn host_create_node_dimension_3d_under_general_parent_fails() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let (mut service, _) =
+            EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+                .unwrap();
+        service.select_nodes(&[]);
+        let mut host = EditorHost::with_service(service);
+
+        // Create a top-level general parent first.
+        let parent_response = host.dispatch(
+            EditorHostRequest::value("Acacia.Editor.World.WorldNodes.CreateNode").with_argument(
+                "options",
+                object([("dimension", "general".to_string().into())]),
+            ),
+        );
+        let parent_id = parent_response.value.unwrap().as_str().unwrap().to_string();
+
+        let response = host.dispatch(
+            EditorHostRequest::value("Acacia.Editor.World.WorldNodes.CreateNode").with_argument(
+                "options",
+                object([
+                    ("parent", parent_id.clone().into()),
+                    ("dimension", "3d".to_string().into()),
+                ]),
+            ),
+        );
+
+        let error = response.error.expect("3D under general parent fails");
+        assert_eq!(error.kind, EditorHostErrorKind::State);
+        // No node was attached under the general parent.
+        assert!(!host
+            .service()
+            .snapshot()
+            .scene_nodes
+            .iter()
+            .any(|node| node.parent_id.as_deref() == Some(parent_id.as_str())));
+    }
+
+    /// An unrecognized `dimension` value is a clean argument error that lists the
+    /// valid keys, not a silent fallback.
+    #[test]
+    fn host_create_node_unknown_dimension_is_invalid_argument() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let (service, _) =
+            EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+                .unwrap();
+        let mut host = EditorHost::with_service(service);
+
+        let response = host.dispatch(
+            EditorHostRequest::value("Acacia.Editor.World.WorldNodes.CreateNode")
+                .with_argument("options", object([("dimension", "4d".to_string().into())])),
+        );
+
+        let error = response.error.expect("unknown dimension fails");
+        assert_eq!(error.kind, EditorHostErrorKind::InvalidArguments);
+        assert!(error.message.contains("general"));
+        assert!(error.message.contains("2d"));
+        assert!(error.message.contains("3d"));
+    }
+
+    /// Omitting `dimension` preserves the historical inherit behavior: a no-parent
+    /// create at top level stays 3D.
+    #[test]
+    fn host_create_node_absent_dimension_inherits() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let (mut service, _) =
+            EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+                .unwrap();
+        service.select_nodes(&[]);
+        let mut host = EditorHost::with_service(service);
+
+        let response = host.dispatch(
+            EditorHostRequest::value("Acacia.Editor.World.WorldNodes.CreateNode")
+                .with_argument("options", object([("name", "Solo".to_string().into())])),
+        );
+
+        assert!(response.is_success());
+        let node_id = response.value.unwrap().as_str().unwrap().to_string();
+        let node = host
+            .service()
+            .snapshot()
+            .scene_nodes
+            .into_iter()
+            .find(|node| node.id == node_id)
+            .expect("created node is in the snapshot");
+        assert_eq!(node.dimension(), NodeDimension::D3);
     }
 
     #[test]

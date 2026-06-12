@@ -291,6 +291,45 @@ public sealed class EditorApiSurfaceTests
         Assert.Equal("image", arguments.GetProperty("importerId").GetProperty("String").GetString());
     }
 
+    [Theory]
+    [InlineData(NodeDimension.General, "general")]
+    [InlineData(NodeDimension.D2, "2d")]
+    [InlineData(NodeDimension.D3, "3d")]
+    public void NativeEditorHost_SerializesNodeCreateDimensionForRustHost(
+        NodeDimension dimension,
+        string expectedKey)
+    {
+        var transport = new RecordingTransport { ResponseJson = HostSuccessString("node-1") };
+
+        using (EditorApi.InstallNativeHost(transport))
+        {
+            var node = WorldNodes.CreateNode(new NodeCreateOptions("Manager", Dimension: dimension));
+            Assert.Equal("node-1", node.Value);
+        }
+
+        using var document = JsonDocument.Parse(transport.RequestJson!);
+        var options = document.RootElement.GetProperty("arguments").GetProperty("options").GetProperty("Object");
+        Assert.Equal("Manager", options.GetProperty("name").GetProperty("String").GetString());
+        Assert.Equal(expectedKey, options.GetProperty("dimension").GetProperty("String").GetString());
+    }
+
+    [Fact]
+    public void NativeEditorHost_OmitsNodeCreateDimensionWhenUnset()
+    {
+        var transport = new RecordingTransport { ResponseJson = HostSuccessString("node-1") };
+
+        using (EditorApi.InstallNativeHost(transport))
+        {
+            WorldNodes.CreateNode(new NodeCreateOptions("Solo"));
+        }
+
+        using var document = JsonDocument.Parse(transport.RequestJson!);
+        var options = document.RootElement.GetProperty("arguments").GetProperty("options").GetProperty("Object");
+        // An unset dimension serializes as the null wire value (the bare "Null"
+        // string) so the host keeps its inherit behavior.
+        Assert.Equal("Null", options.GetProperty("dimension").GetString());
+    }
+
     [Fact]
     public void NativeEditorHost_MapsSessionResponses()
     {

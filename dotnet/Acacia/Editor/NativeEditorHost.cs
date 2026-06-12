@@ -556,6 +556,9 @@ internal static class NativeEditorHostWire
                     ["transform"] = typed.Transform is { } transform
                         ? FromClrValue(transform, entities)
                         : EditorHostWireValue.Null(),
+                    ["dimension"] = typed.Dimension is { } dimension
+                        ? EditorHostWireValue.String(NodeDimensionWireKey(dimension))
+                        : EditorHostWireValue.Null(),
                 }),
             NodeDeleteOptions typed => EditorHostWireValue.Object(
                 new Dictionary<string, EditorHostWireValue>(StringComparer.Ordinal)
@@ -682,6 +685,16 @@ internal static class NativeEditorHostWire
             EditorHostWireValue.F64(value.Z),
             EditorHostWireValue.F64(value.W),
         });
+
+    // The lowercase serialized dimension key the host reads, matching the node
+    // file format and behaviour manifest vocabulary exactly.
+    private static string NodeDimensionWireKey(NodeDimension dimension) => dimension switch
+    {
+        NodeDimension.General => "general",
+        NodeDimension.D2 => "2d",
+        NodeDimension.D3 => "3d",
+        _ => throw new ArgumentOutOfRangeException(nameof(dimension), dimension, "unknown node dimension"),
+    };
 
     private static EditorHostWireValue ToWireColor(Color value) =>
         EditorHostWireValue.List(new[]

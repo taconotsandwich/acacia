@@ -17,10 +17,18 @@ public enum ReparentMode
     KeepLocalTransform,
 }
 
+/// <summary>
+/// Options for creating a world node. <paramref name="Dimension"/> pins the new
+/// node's kind; leave it <see langword="null"/> to inherit the parent's kind (a
+/// top-level node defaults to 3D). A <see cref="NodeDimension.General"/> node has
+/// no transform of any kind, so combining it with <paramref name="Transform"/> is
+/// an error.
+/// </summary>
 public sealed record NodeCreateOptions(
     string Name,
     NodeRef? Parent = null,
-    EditorTransform? Transform = null);
+    EditorTransform? Transform = null,
+    NodeDimension? Dimension = null);
 
 public readonly record struct NodeDeleteOptions(bool KeepChildren);
 
