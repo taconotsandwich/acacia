@@ -2191,11 +2191,17 @@ impl EditorHost {
                 format!("Node '{node_id}' was not found."),
             );
         };
-        EditorHostResponse::success(Some(transform_value(
-            node.position,
-            node.rotation,
-            node.scale,
-        )))
+        // Dimension-aware: a 3D node reports its 3D fields verbatim; a 2D node
+        // reports the truthful 3D view of its `transform_2d` (its real values,
+        // mapped to the wire shape); a general node has no transform of any kind,
+        // so this is a clean State error rather than a lie made of dead fields.
+        let Some((position, rotation, scale)) = node.transform_3d_shape() else {
+            return EditorHostResponse::error(
+                EditorHostErrorKind::State,
+                "a general node has no transform of any kind".to_string(),
+            );
+        };
+        EditorHostResponse::success(Some(transform_value(position, rotation, scale)))
     }
 
     fn set_node_transform_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
@@ -6050,7 +6056,12 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
             "Get a world node transform.",
             vec![route_arg("node", "string NodeId", true, "Node id.")],
             "object EditorTransform { position, rotation, scale }",
-            Vec::new(),
+            vec![
+                "Dimension-aware. A 3D node returns its 3D fields. A 2D node returns the truthful 3D \
+                 view of its 2D transform: position [x, y, 0], rotation the Z-axis quaternion of \
+                 the planar angle, scale [sx, sy, 1]. A general node has no transform of any kind \
+                 and is a State error.",
+            ],
         ),
         "Acacia.Editor.World.WorldNodes.SetTransform" => route_descriptor(
             route,
@@ -6066,7 +6077,13 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
                 ),
             ],
             "command result",
-            vec!["Use transform.{position,rotation,scale}; all three vector fields are required."],
+            vec![
+                "Use transform.{position,rotation,scale}; all three vector fields are required.",
+                "Dimension-aware. A 3D node sets its 3D fields. A 2D node maps the input onto its \
+                 2D transform (x/y position, the Z-axis angle of the rotation, x/y scale; z \
+                 position, the x/y tilt, and z scale are dropped). A general node has no transform \
+                 of any kind and is a State error that writes nothing.",
+            ],
         ),
         "Acacia.Editor.World.WorldNodes.FindByName" => route_descriptor(
             route,
@@ -7488,6 +7505,255 @@ mod tests {
         assert!(saved.transform_2d.is_some());
         assert!(saved.transform_3d.is_none());
         assert_eq!(saved.dimension.as_deref(), Some("2d"));
+    }
+
+    /// Create a top-level node of an explicit kind and return its id. Clears the
+    /// default selection first so the create lands at top level rather than
+    /// inheriting the 3D root's kind.
+    fn create_top_level_node(host: &mut EditorHost, dimension: &str) -> String {
+        host.service_mut().select_nodes(&[]);
+        let response = host.dispatch(
+            EditorHostRequest::value("Acacia.Editor.World.WorldNodes.CreateNode").with_argument(
+                "options",
+                object([("dimension", dimension.to_string().into())]),
+            ),
+        );
+        assert!(
+            response.is_success(),
+            "create {dimension} node: {response:?}"
+        );
+        response.value.unwrap().as_str().unwrap().to_string()
+    }
+
+    /// A nested `transform` object argument for the SetTransform route.
+    fn transform_argument(
+        position: [f64; 3],
+        rotation: [f64; 4],
+        scale: [f64; 3],
+    ) -> EditorHostValue {
+        object([
+            ("position", f64_list(position)),
+            ("rotation", f64_list(rotation)),
+            ("scale", f64_list(scale)),
+        ])
+    }
+
+    fn f64_vec(value: &EditorHostValue, name: &str) -> Vec<f64> {
+        list_field(value, name)
+            .iter()
+            .map(|item| item.as_f64().expect("numeric component"))
+            .collect()
+    }
+
+    /// GetTransform on a 2D node returns the truthful 3D view of its real
+    /// `transform_2d` values (position [x, y, 0], Z-axis quaternion, scale
+    /// [sx, sy, 1]) -- not the dead identity 3D fields.
+    #[test]
+    fn host_get_transform_2d_node_returns_mapped_values() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let (service, _) =
+            EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+                .unwrap();
+        let mut host = EditorHost::with_service(service);
+        let node_id = create_top_level_node(&mut host, "2d");
+
+        // Author real 2D values through the dimension-aware set route.
+        let set = host.dispatch(
+            EditorHostRequest::command("Acacia.Editor.World.WorldNodes.SetTransform")
+                .with_argument("node", node_id.clone().into())
+                .with_argument(
+                    "transform",
+                    transform_argument([3.0, 4.0, 0.0], [0.0, 0.0, 0.0, 1.0], [2.0, 5.0, 1.0]),
+                ),
+        );
+        assert!(set.is_success(), "set 2D transform: {set:?}");
+
+        let got = host.dispatch(
+            EditorHostRequest::value("Acacia.Editor.World.WorldNodes.GetTransform")
+                .with_argument("node", node_id.into()),
+        );
+        let value = got.value.expect("2D node has a transform");
+        assert_eq!(f64_vec(&value, "position"), vec![3.0, 4.0, 0.0]);
+        assert_eq!(f64_vec(&value, "scale"), vec![2.0, 5.0, 1.0]);
+        // Zero planar angle round-trips to the identity quaternion.
+        assert_eq!(f64_vec(&value, "rotation"), vec![0.0, 0.0, 0.0, 1.0]);
+    }
+
+    /// GetTransform on a general node is a clean State error with the campaign's
+    /// no-transform phrasing -- a general node has no transform of any kind.
+    #[test]
+    fn host_get_transform_general_node_errors() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let (service, _) =
+            EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+                .unwrap();
+        let mut host = EditorHost::with_service(service);
+        let node_id = create_top_level_node(&mut host, "general");
+
+        let got = host.dispatch(
+            EditorHostRequest::value("Acacia.Editor.World.WorldNodes.GetTransform")
+                .with_argument("node", node_id.into()),
+        );
+        let error = got.error.expect("general node has no transform");
+        assert_eq!(error.kind, EditorHostErrorKind::State);
+        assert!(
+            error
+                .message
+                .contains("a general node has no transform of any kind"),
+            "phrasing: {}",
+            error.message
+        );
+    }
+
+    /// SetTransform on a 2D node writes `transform_2d` (mapping the 3D-shaped
+    /// input through the create-path projection), serializes without a 3D table,
+    /// and is undoable through the shared Scene command path.
+    #[test]
+    fn host_set_transform_2d_node_writes_transform_2d_and_is_undoable() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let (service, _) =
+            EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+                .unwrap();
+        let mut host = EditorHost::with_service(service);
+        let node_id = create_top_level_node(&mut host, "2d");
+
+        // A non-planar 3D input is projected, not rejected (matching create): the
+        // z position, x/y tilt, and z scale are dropped; the Z-axis angle of the
+        // quaternion (here a 90deg Z rotation) lands as the planar rotation.
+        let half = std::f64::consts::FRAC_PI_4;
+        let set = host.dispatch(
+            EditorHostRequest::command("Acacia.Editor.World.WorldNodes.SetTransform")
+                .with_argument("node", node_id.clone().into())
+                .with_argument(
+                    "transform",
+                    transform_argument(
+                        [7.0, 8.0, 99.0],
+                        [0.0, 0.0, half.sin(), half.cos()],
+                        [3.0, 6.0, 99.0],
+                    ),
+                ),
+        );
+        assert!(set.is_success(), "set 2D transform: {set:?}");
+
+        let node = host
+            .service()
+            .snapshot()
+            .scene_nodes
+            .into_iter()
+            .find(|node| node.id == node_id)
+            .expect("node present");
+        let transform_2d = node.transform_2d.clone().expect("2D node has transform_2d");
+        assert_eq!(transform_2d.position, [7.0, 8.0]);
+        assert_eq!(transform_2d.scale, [3.0, 6.0]);
+        assert!((transform_2d.rotation - std::f32::consts::FRAC_PI_2).abs() < 1.0e-5);
+
+        // The saved node emits only a 2D table; the non-representable z inputs and
+        // the unused 3D fields never reach disk.
+        let saved = node.to_node_data().expect("2D node serializes");
+        assert!(saved.transform_2d.is_some());
+        assert!(saved.transform_3d.is_none());
+
+        // The edit is undoable through the shared EditorCommand::Scene path.
+        let undo = host.dispatch(EditorHostRequest::command(
+            "Acacia.Editor.Undo.EditorUndo.Undo",
+        ));
+        assert!(undo.is_success(), "undo 2D transform: {undo:?}");
+        let reverted = host
+            .service()
+            .snapshot()
+            .scene_nodes
+            .into_iter()
+            .find(|node| node.id == node_id)
+            .expect("node present after undo");
+        let reverted_2d = reverted.transform_2d.clone().unwrap_or_default();
+        assert_eq!(reverted_2d.position, [0.0, 0.0]);
+    }
+
+    /// SetTransform on a general node is a clean State error and writes nothing --
+    /// no transform table is materialized on a marked-general node.
+    #[test]
+    fn host_set_transform_general_node_errors_and_writes_nothing() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let (service, _) =
+            EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+                .unwrap();
+        let mut host = EditorHost::with_service(service);
+        let node_id = create_top_level_node(&mut host, "general");
+
+        let set = host.dispatch(
+            EditorHostRequest::command("Acacia.Editor.World.WorldNodes.SetTransform")
+                .with_argument("node", node_id.clone().into())
+                .with_argument(
+                    "transform",
+                    transform_argument([1.0, 2.0, 3.0], [0.0, 0.0, 0.0, 1.0], [1.0, 1.0, 1.0]),
+                ),
+        );
+        let error = set.error.expect("general node rejects a transform");
+        assert_eq!(error.kind, EditorHostErrorKind::State);
+        assert!(
+            error
+                .message
+                .contains("a general node has no transform of any kind"),
+            "phrasing: {}",
+            error.message
+        );
+
+        // Nothing was written: the node still carries neither transform table.
+        let node = host
+            .service()
+            .snapshot()
+            .scene_nodes
+            .into_iter()
+            .find(|node| node.id == node_id)
+            .expect("node present");
+        assert!(node.transform_2d.is_none());
+        let saved = node.to_node_data().expect("general node serializes");
+        assert!(saved.transform_2d.is_none());
+        assert!(saved.transform_3d.is_none());
+    }
+
+    /// SetTransform then GetTransform on a 2D node returns the representable
+    /// (already-planar) input that was set -- the two mappings round-trip.
+    #[test]
+    fn host_set_then_get_transform_2d_round_trips() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let (service, _) =
+            EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+                .unwrap();
+        let mut host = EditorHost::with_service(service);
+        let node_id = create_top_level_node(&mut host, "2d");
+
+        // Representable (planar) input: z position 0, pure-Z rotation, z scale 1.
+        let half = std::f64::consts::FRAC_PI_6;
+        let position = [1.5, -2.5, 0.0];
+        let rotation = [0.0, 0.0, half.sin(), half.cos()];
+        let scale = [4.0, 0.5, 1.0];
+        let set = host.dispatch(
+            EditorHostRequest::command("Acacia.Editor.World.WorldNodes.SetTransform")
+                .with_argument("node", node_id.clone().into())
+                .with_argument("transform", transform_argument(position, rotation, scale)),
+        );
+        assert!(set.is_success(), "set 2D transform: {set:?}");
+
+        let got = host.dispatch(
+            EditorHostRequest::value("Acacia.Editor.World.WorldNodes.GetTransform")
+                .with_argument("node", node_id.into()),
+        );
+        let value = got.value.expect("2D node has a transform");
+        for (got_component, expected) in f64_vec(&value, "position").into_iter().zip(position) {
+            assert!((got_component - expected).abs() < 1.0e-5);
+        }
+        for (got_component, expected) in f64_vec(&value, "rotation").into_iter().zip(rotation) {
+            assert!((got_component - expected).abs() < 1.0e-5);
+        }
+        for (got_component, expected) in f64_vec(&value, "scale").into_iter().zip(scale) {
+            assert!((got_component - expected).abs() < 1.0e-5);
+        }
     }
 
     /// An explicit `dimension = "3d"` under a general parent violates the edge rule

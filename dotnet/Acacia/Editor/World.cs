@@ -158,9 +158,23 @@ public static class WorldNodes
             EditorApi.Arg("node", node),
             EditorApi.Arg("enabled", enabled));
 
+    /// <summary>Get a node's transform in 3D shape.</summary>
+    /// <remarks>
+    /// Dimension-aware. A 3D node returns its 3D transform. A 2D node returns the
+    /// truthful 3D view of its 2D transform: position <c>[x, y, 0]</c>, rotation the
+    /// Z-axis quaternion of the planar angle, scale <c>[sx, sy, 1]</c>. A general
+    /// node has no transform of any kind and the call fails.
+    /// </remarks>
     public static EditorTransform GetTransform(NodeRef node) =>
         EditorApi.NotReady<EditorTransform>(EditorApi.Arg("node", node));
 
+    /// <summary>Set a node's transform from 3D shape.</summary>
+    /// <remarks>
+    /// Dimension-aware. A 3D node sets its 3D transform. A 2D node maps the input
+    /// onto its 2D transform — x/y position, the Z-axis angle of the rotation, and
+    /// x/y scale; the z position, x/y tilt, and z scale are dropped. A general node
+    /// has no transform of any kind and the call fails, writing nothing.
+    /// </remarks>
     public static void SetTransform(NodeRef node, EditorTransform transform) =>
         EditorApi.NotReady(
             EditorApi.Arg("node", node),
