@@ -70,19 +70,32 @@ impl DockState {
     /// Point persistence at a project root and restore any saved layout. Falls
     /// back to the default tree when there is no valid saved layout. Always
     /// ensures every registered v1 panel is present.
+    ///
+    /// Panels saved as floating are restored into the `floating` set here so
+    /// `ensure_registered_panels` leaves them detached from the tree; the caller
+    /// then recreates a real window for each (see [`DockState::floating_panels`])
+    /// so a restored float is never a windowless ghost.
     pub fn bind_project(&mut self, project_root: PathBuf) {
-        if let Some(tree) = persist::load(&project_root) {
-            self.tree = tree;
+        if let Some(restored) = persist::load(&project_root) {
+            self.tree = restored.tree;
+            self.floating = restored.floating;
             self.ensure_registered_panels();
         }
         self.layout_root = Some(project_root);
+    }
+
+    /// The panels currently torn out into their own floating OS windows, in
+    /// restore order. The startup path iterates this to recreate a window per
+    /// restored float through the same wiring runtime floating uses.
+    pub fn floating_panels(&self) -> Vec<String> {
+        self.floating.clone()
     }
 
     /// Persist the current layout, if bound to a project. Best-effort: an I/O
     /// failure is logged but never blocks editing.
     pub fn save(&self) {
         if let Some(root) = &self.layout_root {
-            if let Err(err) = persist::save(root, &self.tree) {
+            if let Err(err) = persist::save(root, &self.tree, &self.floating) {
                 eprintln!("acacia-editor-shell: failed to save dock layout: {err}");
                 // Surface the persistence failure in the editor console too. This
                 // call site has no window/host handle, so route through `tracing`,
@@ -916,6 +929,50 @@ mod tests {
         // Reset returns to the factory layout (Inspector back).
         second.reset();
         assert!(second.tree.is_mounted(INSPECTOR));
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn bind_project_restores_a_floating_panel_as_floating_not_docked() {
+        let dir =
+            std::env::temp_dir().join(format!("acacia-dock-float-restore-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+
+        // Session 1: float Inspector out into its own window, then persist.
+        let mut first = DockState::new();
+        first.bind_project(dir.clone());
+        assert!(first.float_panel(INSPECTOR));
+        assert!(!first.tree.is_mounted(INSPECTOR));
+        first.save();
+
+        // Session 2: a fresh state binding the same project must restore Inspector
+        // as FLOATING (so the caller recreates its window), never re-docked into
+        // the tree — re-docking is what produced the windowless ghost.
+        let mut second = DockState::new();
+        second.bind_project(dir.clone());
+        assert!(
+            second.is_floating(INSPECTOR),
+            "a panel saved floating restores as floating"
+        );
+        assert!(
+            !second.tree.is_mounted(INSPECTOR),
+            "a restored float must not also be docked"
+        );
+        assert_eq!(
+            second.floating_panels(),
+            vec![INSPECTOR.to_string()],
+            "floating_panels reports the exact set of windows to recreate"
+        );
+        // The Window menu shows it open (open == docked || floating), and because
+        // it is floating the startup path will recreate its window — no ghost.
+        let menu = window_menu_entries(&second.tree, &second.floating);
+        let inspector = menu.iter().find(|entry| entry.id == INSPECTOR).unwrap();
+        assert!(
+            inspector.open,
+            "a restored float shows open in the Window menu"
+        );
 
         let _ = std::fs::remove_dir_all(&dir);
     }
