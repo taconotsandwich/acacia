@@ -7374,6 +7374,110 @@ mod tests {
              regains focus (e.g. after a popup search field closes)"
         );
     }
+
+    /// INVARIANT: every panel's (and the dock tab strip's) LEADING content inset —
+    /// the gap from the left border to the first glyph/icon — is the single shared
+    /// `Theme.content-inset`, so the first column lines up at the same distance
+    /// across every surface. The user complained that panels sat at inconsistent
+    /// distances (4 / 6 / 10 px) from their borders; normalizing the leading inset
+    /// to one constant is the fix. This guards against a new panel (or an edit to
+    /// an existing one) reintroducing a bespoke leading inset.
+    ///
+    /// Tree-row leading insets add `depth * indent-step` and the inspector's deeper
+    /// columns add a fixed delta, both ON TOP of `content-inset`, so those sites are
+    /// asserted to reference `content-inset` rather than to equal a literal.
+    /// Deliberately NOT asserted (internal gutters, not border-to-content): the
+    /// profiler detail-column 4px gutters, the grid-tile 6px card padding, field /
+    /// reference-control inner padding, and the floating overlay insets.
+    #[test]
+    fn all_panel_insets_use_content_inset() {
+        // The shared constant exists and is the 8px the tab strip already used.
+        let theme_src = include_str!("../ui/theme.slint");
+        assert!(
+            theme_src.contains("out property <length> content-inset: 8px;"),
+            "Theme.content-inset must be defined as the shared 8px leading inset"
+        );
+
+        let region_src = include_str!("../ui/dock/region.slint");
+        let hierarchy_src = include_str!("../ui/panels/hierarchy.slint");
+        let assets_src = include_str!("../ui/panels/assets.slint");
+        let console_src = include_str!("../ui/panels/console.slint");
+        let tasks_src = include_str!("../ui/panels/tasks.slint");
+        let profiler_src = include_str!("../ui/panels/profiler.slint");
+        let play_view_src = include_str!("../ui/panels/play_view.slint");
+        let viewport_src = include_str!("../ui/panels/viewport.slint");
+        let inspector_src = include_str!("../ui/panels/inspector.slint");
+
+        // Every normalized leading-inset site references the shared constant. The
+        // count is the minimum a faithful normalization keeps; an edit may add more
+        // (a new panel reusing the inset) but must never drop below it.
+        let sites: &[(&str, &str, usize)] = &[
+            // Dock tab strips: docked per-tab leading + floating tab leading.
+            ("region.slint", region_src, 2),
+            // Hierarchy: reparent-mark strip, filter header, tree rows.
+            ("hierarchy.slint", hierarchy_src, 3),
+            // Assets: folder-tree rows, breadcrumb header, selection strip,
+            // dense-list folder rows, dense-list asset rows.
+            ("assets.slint", assets_src, 5),
+            // Console: action strip + log rows.
+            ("console.slint", console_src, 2),
+            // Tasks: job rows + footer strip.
+            ("tasks.slint", tasks_src, 2),
+            // Profiler: controls strip (the detail-column 4px gutters stay).
+            ("profiler.slint", profiler_src, 1),
+            // Play View: header strip.
+            ("play_view.slint", play_view_src, 1),
+            // Viewport: bottom status strip.
+            ("viewport.slint", viewport_src, 1),
+            // Inspector: prefab strip + node footer + asset footer (the
+            // absolute-x leading columns are asserted separately below).
+            ("inspector.slint", inspector_src, 3),
+        ];
+        for (name, src, min) in sites {
+            let n = src.matches("Theme.content-inset").count();
+            assert!(
+                n >= *min,
+                "{name}: expected at least {min} leading insets to reference \
+                 Theme.content-inset, found {n}"
+            );
+        }
+
+        // The inspector's absolute-x leading columns (header checkbox/chevron,
+        // section-header chevron, field-row leading) are anchored to the constant
+        // so every indent level shifts together; deeper columns add their delta.
+        for needle in [
+            "property <length> checkbox-x: Theme.content-inset;",
+            "property <length> chevron-x: Theme.content-inset;",
+            "property <length> leading-padding: Theme.content-inset + 6px;",
+        ] {
+            assert!(
+                inspector_src.contains(needle),
+                "inspector.slint must anchor its leading column to the constant: `{needle}`"
+            );
+        }
+
+        // No normalized header/row leading inset still uses the legacy per-strip
+        // (`panel-pad-h`) or per-row (`row-pad-h`) horizontal pads: those left a
+        // 6px gap while the tab strip used 8px, which is exactly the inconsistency
+        // being removed. The constants stay defined (the toolbar transport still
+        // uses panel-pad-h as a TRAILING offset), but no leading inset references
+        // them anymore.
+        for (name, src) in [
+            ("hierarchy.slint", hierarchy_src),
+            ("assets.slint", assets_src),
+            ("console.slint", console_src),
+            ("tasks.slint", tasks_src),
+            ("profiler.slint", profiler_src),
+            ("play_view.slint", play_view_src),
+        ] {
+            assert!(
+                !src.contains("padding-left: Theme.panel-pad-h")
+                    && !src.contains("padding-left: Theme.row-pad-h"),
+                "{name}: a leading inset still uses panel-pad-h / row-pad-h; \
+                 normalize it to Theme.content-inset"
+            );
+        }
+    }
 }
 
 /// Headless visual-review harness: renders the full editor chrome through Slint's

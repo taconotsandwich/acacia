@@ -21,8 +21,8 @@ export component ConsolePanel inherits Rectangle {
             height: Theme.toolbar-height;
             background: Theme.header-bg;
             VerticalLayout {
-                padding-left: Theme.panel-pad-h;
-                padding-right: Theme.panel-pad-h;
+                padding-left: Theme.content-inset;
+                padding-right: Theme.content-inset;
                 // Fixed-height layout children pin to padding-top, so split the
                 // strip's slack evenly to center the button/field boxes.
                 padding-top: (Theme.toolbar-height - Theme.field-height) / 2;
@@ -60,8 +60,8 @@ export component ConsolePanel inherits Rectangle {
                 width: parent.width;
                 height: Theme.row-height;
                 HorizontalLayout {
-                    padding-left: Theme.row-pad-h;
-                    padding-right: Theme.row-pad-h;
+                    padding-left: Theme.content-inset;
+                    padding-right: Theme.content-inset;
                     spacing: Theme.spacing-norm;
                     AlignedIcon {
                         source: row.level == "Error"

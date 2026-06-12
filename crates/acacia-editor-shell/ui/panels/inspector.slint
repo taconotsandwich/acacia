@@ -521,9 +521,12 @@ component InspectorHeader inherits Rectangle {
     property <bool> asset-target: EditorBridge.inspector-target-type == "asset";
     property <bool> has-target: EditorBridge.has-inspector-selection;
     property <bool> multi-node-target: root.node-target && EditorBridge.inspector-selection-count > 1;
-    property <length> checkbox-x: 10px;
-    property <length> icon-x: root.node-target ? 34px : 12px;
-    property <length> field-x: root.node-target ? 62px : 48px;
+    // Leading column: the leftmost element (checkbox for a node, icon otherwise)
+    // sits at the shared content inset; the icon and field columns add their
+    // fixed deltas on top so the inter-column spacing is preserved.
+    property <length> checkbox-x: Theme.content-inset;
+    property <length> icon-x: root.node-target ? Theme.content-inset + 24px : Theme.content-inset + 2px;
+    property <length> field-x: root.node-target ? Theme.content-inset + 52px : Theme.content-inset + 38px;
     property <length> field-y: 9px;
     property <length> header-action-width: root.has-target ? 66px : 0px;
     property <length> field-width: Math.max(0px, root.width - root.field-x - root.header-action-width - 12px);
@@ -805,9 +808,12 @@ component SectionHeader inherits Rectangle {
     property <bool> asset-target: root.target-type == "asset";
     property <bool> multi-node-target: root.node-target && EditorBridge.inspector-selection-count > 1;
     property <bool> can-toggle-enabled: root.node-target && root.item.script;
-    property <length> chevron-x: 10px;
-    property <length> check-x: 34px;
-    property <length> title-x: root.can-toggle-enabled ? 58px : 34px;
+    // Leading column: the chevron sits at the shared content inset; the optional
+    // enable check and the title add their fixed deltas on top so the section
+    // header's columns line up with the inspector header above it.
+    property <length> chevron-x: Theme.content-inset;
+    property <length> check-x: Theme.content-inset + 24px;
+    property <length> title-x: root.can-toggle-enabled ? Theme.content-inset + 48px : Theme.content-inset + 24px;
     property <length> action-right: root.node-target && root.item.is-removable && !root.multi-node-target ? 40px : 6px;
 
     height: 34px;
@@ -979,8 +985,10 @@ component FieldEditorRow inherits Rectangle {
     property <length> label-height: root.stacked-value ? 20px : root.field-height;
     property <length> label-column: root.width < 520px ? 118px : 132px;
     // One inset for every target type: the label column must not jump when the
-    // selection moves between a node, an asset, and the project settings.
-    property <length> leading-padding: 16px;
+    // selection moves between a node, an asset, and the project settings. Field
+    // rows indent one step past the shared content inset so their labels read as
+    // nested under the section header (whose chevron sits at content-inset).
+    property <length> leading-padding: Theme.content-inset + 6px;
     property <length> gutter-x: root.leading-padding;
     property <length> label-x: root.leading-padding + 6px;
     property <length> value-x: root.stacked-value
@@ -1841,8 +1849,8 @@ export component InspectorPanel inherits Rectangle {
         HorizontalLayout {
             width: parent.width;
             height: parent.height;
-            padding-left: 8px;
-            padding-right: 8px;
+            padding-left: Theme.content-inset;
+            padding-right: Theme.content-inset;
             spacing: 6px;
 
             Text {
@@ -1913,8 +1921,8 @@ export component InspectorPanel inherits Rectangle {
         HorizontalLayout {
             width: parent.width;
             height: parent.height;
-            padding-left: 8px;
-            padding-right: 8px;
+            padding-left: Theme.content-inset;
+            padding-right: Theme.content-inset;
             padding-top: 6px;
             padding-bottom: 6px;
 
@@ -1949,8 +1957,8 @@ export component InspectorPanel inherits Rectangle {
         HorizontalLayout {
             width: parent.width;
             height: parent.height;
-            padding-left: 8px;
-            padding-right: 8px;
+            padding-left: Theme.content-inset;
+            padding-right: Theme.content-inset;
             padding-top: 6px;
             padding-bottom: 6px;
             spacing: 6px;

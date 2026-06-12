@@ -272,8 +272,8 @@ export component AssetsPanel inherits Rectangle {
                         EditorBridge.select-folder(row.path);
                     }
                     HorizontalLayout {
-                        padding-left: Theme.row-pad-h + row.depth * Theme.indent-step;
-                        padding-right: Theme.row-pad-h;
+                        padding-left: Theme.content-inset + row.depth * Theme.indent-step;
+                        padding-right: Theme.content-inset;
                         spacing: Theme.spacing-norm;
                         IconTextRow {
                             icon: Icons.folder;
@@ -303,8 +303,8 @@ export component AssetsPanel inherits Rectangle {
         background: Theme.header-bg;
         clip: true;
         HorizontalLayout {
-            padding-left: Theme.panel-pad-h;
-            padding-right: Theme.panel-pad-h;
+            padding-left: Theme.content-inset;
+            padding-right: Theme.content-inset;
             padding-top: Theme.panel-pad-v;
             padding-bottom: Theme.panel-pad-v;
             spacing: Theme.spacing-norm;
@@ -382,8 +382,8 @@ export component AssetsPanel inherits Rectangle {
             background: Theme.border;
         }
         HorizontalLayout {
-            padding-left: 8px;
-            padding-right: 8px;
+            padding-left: Theme.content-inset;
+            padding-right: Theme.content-inset;
             // Fixed-height layout children pin to padding-top, so split the
             // strip's slack evenly to center the 26px field boxes.
             padding-top: 4px;
@@ -459,8 +459,8 @@ export component AssetsPanel inherits Rectangle {
                         EditorBridge.select-folder(folder.path);
                     }
                     HorizontalLayout {
-                        padding-left: 8px;
-                        padding-right: 8px;
+                        padding-left: Theme.content-inset;
+                        padding-right: Theme.content-inset;
                         spacing: Theme.spacing-loose;
                         IconTextRow {
                             icon: Icons.folder;
@@ -524,8 +524,8 @@ export component AssetsPanel inherits Rectangle {
                             EditorBridge.select-asset(tile.id);
                         }
                         HorizontalLayout {
-                            padding-left: 8px;
-                            padding-right: 8px;
+                            padding-left: Theme.content-inset;
+                            padding-right: Theme.content-inset;
                             spacing: Theme.spacing-loose;
                             // Image assets show their decoded preview; every other
                             // kind shows its tinted Heroicon glyph instead of the

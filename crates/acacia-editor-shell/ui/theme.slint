@@ -282,6 +282,15 @@ export global Theme {
     out property <length> spacing-norm: 6px;
     out property <length> spacing-loose: 8px;
 
+    // Shared leading content inset: the distance from a panel's (or tab strip's)
+    // left border to its first glyph/icon. One constant so every panel's first
+    // column lines up at the same 8px — matching the dock tab strip, the most
+    // visible surface. Applied as the leading inset on tab strips, panel headers,
+    // list rows, and the inspector's absolute-x leading offsets; deeper tree
+    // indents add `depth * indent-step` on top, and inspector indent levels add
+    // their delta on top, so relative offsets between levels are preserved.
+    out property <length> content-inset: 8px;
+
     // Header/toolbar strip insets (the dense action strips atop each panel).
     out property <length> panel-pad-h: 6px;
     out property <length> panel-pad-v: 2px;

@@ -148,7 +148,7 @@ export component DockLeaf inherits Rectangle {
                     HorizontalLayout {
                         width: parent.width;
                         height: parent.height;
-                        padding-left: 8px;
+                        padding-left: Theme.content-inset;
                         padding-right: 4px;
                         spacing: Theme.spacing-tight;
 
@@ -212,7 +212,7 @@ export component DockLeaf inherits Rectangle {
                     }
 
                     TooltipBubble {
-                        x: 8px;
+                        x: Theme.content-inset;
                         y: parent.height + 5px;
                         text: tab.active ? tab.title : "Select " + tab.title;
                         shown: tab-touch.has-hover;
@@ -780,7 +780,7 @@ export component FloatingPanelWindow inherits Window {
                         background: Theme.accent;
                     }
                     HorizontalLayout {
-                        padding-left: 8px;
+                        padding-left: Theme.content-inset;
                         padding-right: 4px;
                         spacing: Theme.spacing-norm;
                         title-text := Text {

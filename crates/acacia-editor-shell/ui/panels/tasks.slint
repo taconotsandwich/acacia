@@ -39,8 +39,8 @@ export component TasksPanel inherits Rectangle {
                 width: parent.width;
                 height: Theme.row-height;
                 HorizontalLayout {
-                    padding-left: Theme.row-pad-h;
-                    padding-right: Theme.row-pad-h;
+                    padding-left: Theme.content-inset;
+                    padding-right: Theme.content-inset;
                     spacing: Theme.spacing-norm;
                     // Status dot: bright while running, error-tinted on failure,
                     // otherwise dim for queued/done/cancelled.
@@ -123,8 +123,8 @@ export component TasksPanel inherits Rectangle {
                 background: Theme.border;
             }
             HorizontalLayout {
-                padding-left: Theme.panel-pad-h;
-                padding-right: Theme.panel-pad-h;
+                padding-left: Theme.content-inset;
+                padding-right: Theme.content-inset;
                 // Fixed-height children pin to padding-top, so split the strip's
                 // slack to center the caption/button boxes vertically.
                 padding-top: (Theme.toolbar-height - Theme.field-height) / 2;

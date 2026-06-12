@@ -20,8 +20,8 @@ export component ProfilerPanel inherits Rectangle {
             height: Theme.toolbar-height;
             background: Theme.header-bg;
             VerticalLayout {
-                padding-left: Theme.panel-pad-h;
-                padding-right: Theme.panel-pad-h;
+                padding-left: Theme.content-inset;
+                padding-right: Theme.content-inset;
                 // Fixed-height layout children pin to padding-top, so split the
                 // strip's slack evenly to center the control boxes.
                 padding-top: (Theme.toolbar-height - Theme.field-height) / 2;
