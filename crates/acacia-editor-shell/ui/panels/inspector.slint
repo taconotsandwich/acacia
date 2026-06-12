@@ -1680,7 +1680,7 @@ component FieldEditorRow inherits Rectangle {
             tooltip: "Add " + root.item.name + " element";
             enabled: root.row-editable;
             clicked => {
-                EditorBridge.edit-array(EditorBridge.inspector-target-id, root.item.component, root.item.field-key, "insert", -1);
+                EditorBridge.edit-array(root.item.script ? "script" : "component", EditorBridge.inspector-target-id, root.item.component, root.item.field-key, "insert", -1);
             }
         }
     }
@@ -1704,7 +1704,7 @@ component FieldEditorRow inherits Rectangle {
             tooltip: "Move up";
             enabled: root.row-editable && root.item.array-index > 0;
             clicked => {
-                EditorBridge.edit-array(EditorBridge.inspector-target-id, root.item.component, root.item.field-key, "move-up", root.item.array-index);
+                EditorBridge.edit-array(root.item.script ? "script" : "component", EditorBridge.inspector-target-id, root.item.component, root.item.field-key, "move-up", root.item.array-index);
             }
         }
         RowStructureButton {
@@ -1715,7 +1715,7 @@ component FieldEditorRow inherits Rectangle {
             tooltip: "Move down";
             enabled: root.row-editable;
             clicked => {
-                EditorBridge.edit-array(EditorBridge.inspector-target-id, root.item.component, root.item.field-key, "move-down", root.item.array-index);
+                EditorBridge.edit-array(root.item.script ? "script" : "component", EditorBridge.inspector-target-id, root.item.component, root.item.field-key, "move-down", root.item.array-index);
             }
         }
         RowStructureButton {
@@ -1726,7 +1726,7 @@ component FieldEditorRow inherits Rectangle {
             tooltip: "Remove";
             enabled: root.row-editable;
             clicked => {
-                EditorBridge.edit-array(EditorBridge.inspector-target-id, root.item.component, root.item.field-key, "remove", root.item.array-index);
+                EditorBridge.edit-array(root.item.script ? "script" : "component", EditorBridge.inspector-target-id, root.item.component, root.item.field-key, "remove", root.item.array-index);
             }
         }
     }
