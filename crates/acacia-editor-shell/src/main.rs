@@ -2459,14 +2459,24 @@ fn floating_panel_exists(panel: &str) -> bool {
 fn remove_floating_panel(panel: &str) {
     FLOATING_WINDOWS.with(|cell| {
         let mut windows = cell.borrow_mut();
+        let mut removed = Vec::new();
         let mut index = 0;
         while index < windows.len() {
             if windows[index].get_panel_id().as_str() == panel {
                 let _ = windows[index].hide();
-                windows.remove(index);
+                removed.push(windows.remove(index));
             } else {
                 index += 1;
             }
+        }
+        // The dock-back button (and the floating menu bar's panel toggle) reach
+        // here from INSIDE the floating window's own input dispatch. Dropping
+        // the component instance there leaves Slint's process_mouse_input with
+        // a dead weak — WindowInner::component() unwraps None and the panic
+        // aborts across the AppKit frame. Hide now, drop one event-loop pass
+        // later, after the dispatch that delivered the click has unwound.
+        if !removed.is_empty() {
+            slint::Timer::single_shot(Duration::ZERO, move || drop(removed));
         }
     });
 }
