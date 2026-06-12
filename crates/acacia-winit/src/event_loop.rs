@@ -2,6 +2,8 @@ use std::collections::{BTreeMap, HashMap};
 use std::sync::{Arc, Mutex};
 #[cfg(not(target_arch = "wasm32"))]
 use std::time::{Duration, Instant};
+#[cfg(target_arch = "wasm32")]
+use std::{cell::RefCell, rc::Rc};
 
 use acacia_app::{App, CursorLockMode, FullscreenMode, PlayerConfig, Time};
 use acacia_ecs::FixedTimestep;
@@ -22,13 +24,16 @@ use acacia_window::{
 use winit::application::ApplicationHandler;
 use winit::dpi::{LogicalSize, PhysicalSize};
 use winit::event::{ElementState, MouseButton as WinitMouseButton, WindowEvent};
-use winit::event_loop::{ActiveEventLoop, EventLoop};
+use winit::event_loop::{ActiveEventLoop, EventLoop, EventLoopProxy};
 use winit::keyboard::{KeyCode, PhysicalKey};
 #[cfg(target_os = "android")]
 use winit::platform::android::{activity::AndroidApp, EventLoopBuilderExtAndroid};
 #[cfg(target_arch = "wasm32")]
 use winit::platform::web::{EventLoopExtWebSys, WindowAttributesExtWebSys, WindowExtWebSys};
 use winit::window::{CursorGrabMode, Fullscreen, Window, WindowId as WinitWindowId};
+
+#[cfg(target_arch = "wasm32")]
+use wasm_bindgen::{closure::Closure, JsCast};
 
 #[derive(Debug, thiserror::Error)]
 pub enum WinitError {
@@ -38,6 +43,12 @@ pub enum WinitError {
     OsError(#[from] winit::error::OsError),
     #[error("GPU error: {0}")]
     Gpu(#[from] acacia_gpu::GpuError),
+}
+
+#[derive(Debug, Clone, Copy)]
+#[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+enum AcaciaEvent {
+    Redraw,
 }
 
 /// An InputProvider backed by a shared queue that the winit event loop pushes into.
@@ -149,6 +160,43 @@ fn keyboard_controls() -> Vec<ControlInfo> {
         .collect()
 }
 
+#[cfg(target_arch = "wasm32")]
+struct WebFramePump {
+    _callback: Rc<RefCell<Option<Closure<dyn FnMut(f64)>>>>,
+}
+
+#[cfg(target_arch = "wasm32")]
+impl WebFramePump {
+    fn start(window: Arc<Window>, event_proxy: EventLoopProxy<AcaciaEvent>) -> Self {
+        let callback = Rc::new(RefCell::new(None));
+        let callback_for_loop = callback.clone();
+        let closure = Closure::<dyn FnMut(f64)>::new(move |_| {
+            window.request_redraw();
+            let _ = event_proxy.send_event(AcaciaEvent::Redraw);
+            request_animation_frame(&callback_for_loop);
+        });
+
+        *callback.borrow_mut() = Some(closure);
+        request_animation_frame(&callback);
+
+        Self {
+            _callback: callback,
+        }
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+fn request_animation_frame(callback: &Rc<RefCell<Option<Closure<dyn FnMut(f64)>>>>) {
+    let Some(browser_window) = web_sys::window() else {
+        return;
+    };
+    let callback_ref = callback.borrow();
+    let Some(callback) = callback_ref.as_ref() else {
+        return;
+    };
+    let _ = browser_window.request_animation_frame(callback.as_ref().unchecked_ref());
+}
+
 impl InputProvider for WinitInputProvider {
     fn poll(&mut self, events: &mut Vec<RawInputEvent>) {
         let mut queue = self.queue.lock().expect("input queue lock poisoned");
@@ -163,31 +211,345 @@ impl InputProvider for WinitInputProvider {
     fn stop_haptics(&mut self, _device_id: DeviceId) {}
 }
 
+#[cfg(target_arch = "wasm32")]
+struct WebInputBridge {
+    _listeners: Vec<Closure<dyn FnMut(web_sys::Event)>>,
+}
+
+#[cfg(target_arch = "wasm32")]
+impl WebInputBridge {
+    fn install(
+        canvas: &web_sys::HtmlCanvasElement,
+        input_queue: Arc<Mutex<Vec<RawInputEvent>>>,
+        window: Arc<Window>,
+    ) -> Self {
+        let mut listeners = Vec::new();
+        install_pointer_listener(
+            canvas,
+            "pointermove",
+            PointerDispatch::Position,
+            input_queue.clone(),
+            window.clone(),
+            &mut listeners,
+        );
+        install_pointer_listener(
+            canvas,
+            "pointerdown",
+            PointerDispatch::Press,
+            input_queue.clone(),
+            window.clone(),
+            &mut listeners,
+        );
+        install_pointer_listener(
+            canvas,
+            "pointerup",
+            PointerDispatch::Release,
+            input_queue.clone(),
+            window.clone(),
+            &mut listeners,
+        );
+        install_pointer_listener(
+            canvas,
+            "pointercancel",
+            PointerDispatch::Cancel,
+            input_queue.clone(),
+            window.clone(),
+            &mut listeners,
+        );
+        install_keyboard_listener(
+            canvas,
+            "keydown",
+            true,
+            input_queue.clone(),
+            window.clone(),
+            &mut listeners,
+        );
+        install_keyboard_listener(canvas, "keyup", false, input_queue, window, &mut listeners);
+
+        Self {
+            _listeners: listeners,
+        }
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+#[derive(Clone, Copy)]
+enum PointerDispatch {
+    Position,
+    Press,
+    Release,
+    Cancel,
+}
+
+#[cfg(target_arch = "wasm32")]
+fn install_pointer_listener(
+    canvas: &web_sys::HtmlCanvasElement,
+    event_name: &'static str,
+    dispatch: PointerDispatch,
+    input_queue: Arc<Mutex<Vec<RawInputEvent>>>,
+    window: Arc<Window>,
+    listeners: &mut Vec<Closure<dyn FnMut(web_sys::Event)>>,
+) {
+    let canvas_for_event = canvas.clone();
+    let listener = Closure::<dyn FnMut(web_sys::Event)>::new(move |event: web_sys::Event| {
+        let Some(pointer) = event.dyn_ref::<web_sys::PointerEvent>() else {
+            return;
+        };
+        if !pointer.is_primary() {
+            return;
+        }
+
+        event.prevent_default();
+        let position = canvas_pointer_position(&canvas_for_event, pointer);
+        queue_input(
+            &input_queue,
+            "Mouse/Position".to_string(),
+            ActionValue::Vector2(position),
+        );
+
+        match dispatch {
+            PointerDispatch::Position => {}
+            PointerDispatch::Press => {
+                if let Some(button) = pointer_button_name(pointer.button()) {
+                    queue_input(
+                        &input_queue,
+                        format!("Mouse/{button}"),
+                        ActionValue::Bool(true),
+                    );
+                }
+            }
+            PointerDispatch::Release => {
+                if let Some(button) = pointer_button_name(pointer.button()) {
+                    queue_input(
+                        &input_queue,
+                        format!("Mouse/{button}"),
+                        ActionValue::Bool(false),
+                    );
+                }
+            }
+            PointerDispatch::Cancel => {
+                for button in ["LeftButton", "MiddleButton", "RightButton"] {
+                    queue_input(
+                        &input_queue,
+                        format!("Mouse/{button}"),
+                        ActionValue::Bool(false),
+                    );
+                }
+            }
+        }
+
+        window.request_redraw();
+    });
+
+    canvas
+        .add_event_listener_with_callback(event_name, listener.as_ref().unchecked_ref())
+        .expect("failed to install web pointer input listener");
+    listeners.push(listener);
+}
+
+#[cfg(target_arch = "wasm32")]
+fn install_keyboard_listener(
+    canvas: &web_sys::HtmlCanvasElement,
+    event_name: &'static str,
+    pressed: bool,
+    input_queue: Arc<Mutex<Vec<RawInputEvent>>>,
+    window: Arc<Window>,
+    listeners: &mut Vec<Closure<dyn FnMut(web_sys::Event)>>,
+) {
+    let listener = Closure::<dyn FnMut(web_sys::Event)>::new(move |event: web_sys::Event| {
+        let Some(keyboard) = event.dyn_ref::<web_sys::KeyboardEvent>() else {
+            return;
+        };
+        let Some(name) = dom_key_code_to_control_name(&keyboard.code()) else {
+            return;
+        };
+
+        event.prevent_default();
+        queue_input(
+            &input_queue,
+            format!("Keyboard/{name}"),
+            ActionValue::Bool(pressed),
+        );
+        window.request_redraw();
+    });
+
+    canvas
+        .add_event_listener_with_callback(event_name, listener.as_ref().unchecked_ref())
+        .expect("failed to install web keyboard input listener");
+    listeners.push(listener);
+}
+
+#[cfg(target_arch = "wasm32")]
+fn canvas_pointer_position(
+    canvas: &web_sys::HtmlCanvasElement,
+    event: &web_sys::PointerEvent,
+) -> [f32; 2] {
+    let rect = canvas.get_bounding_client_rect();
+    let css_width = rect.width().max(1.0);
+    let css_height = rect.height().max(1.0);
+    let backing_width = f64::from(canvas.width().max(1));
+    let backing_height = f64::from(canvas.height().max(1));
+    let x = ((f64::from(event.client_x()) - rect.left()) * backing_width / css_width)
+        .clamp(0.0, backing_width);
+    let y = ((f64::from(event.client_y()) - rect.top()) * backing_height / css_height)
+        .clamp(0.0, backing_height);
+    [x as f32, y as f32]
+}
+
+#[cfg(target_arch = "wasm32")]
+fn pointer_button_name(button: i16) -> Option<&'static str> {
+    match button {
+        0 => Some("LeftButton"),
+        1 => Some("MiddleButton"),
+        2 => Some("RightButton"),
+        _ => None,
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+fn dom_key_code_to_control_name(code: &str) -> Option<&'static str> {
+    match code {
+        "KeyA" => Some("A"),
+        "KeyB" => Some("B"),
+        "KeyC" => Some("C"),
+        "KeyD" => Some("D"),
+        "KeyE" => Some("E"),
+        "KeyF" => Some("F"),
+        "KeyG" => Some("G"),
+        "KeyH" => Some("H"),
+        "KeyI" => Some("I"),
+        "KeyJ" => Some("J"),
+        "KeyK" => Some("K"),
+        "KeyL" => Some("L"),
+        "KeyM" => Some("M"),
+        "KeyN" => Some("N"),
+        "KeyO" => Some("O"),
+        "KeyP" => Some("P"),
+        "KeyQ" => Some("Q"),
+        "KeyR" => Some("R"),
+        "KeyS" => Some("S"),
+        "KeyT" => Some("T"),
+        "KeyU" => Some("U"),
+        "KeyV" => Some("V"),
+        "KeyW" => Some("W"),
+        "KeyX" => Some("X"),
+        "KeyY" => Some("Y"),
+        "KeyZ" => Some("Z"),
+        "Digit0" => Some("Alpha0"),
+        "Digit1" => Some("Alpha1"),
+        "Digit2" => Some("Alpha2"),
+        "Digit3" => Some("Alpha3"),
+        "Digit4" => Some("Alpha4"),
+        "Digit5" => Some("Alpha5"),
+        "Digit6" => Some("Alpha6"),
+        "Digit7" => Some("Alpha7"),
+        "Digit8" => Some("Alpha8"),
+        "Digit9" => Some("Alpha9"),
+        "Space" => Some("Space"),
+        "Enter" => Some("Enter"),
+        "Escape" => Some("Escape"),
+        "Backspace" => Some("Backspace"),
+        "Tab" => Some("Tab"),
+        "ShiftLeft" => Some("LeftShift"),
+        "ShiftRight" => Some("RightShift"),
+        "ControlLeft" => Some("LeftCtrl"),
+        "ControlRight" => Some("RightCtrl"),
+        "AltLeft" => Some("LeftAlt"),
+        "AltRight" => Some("RightAlt"),
+        "ArrowUp" => Some("ArrowUp"),
+        "ArrowDown" => Some("ArrowDown"),
+        "ArrowLeft" => Some("ArrowLeft"),
+        "ArrowRight" => Some("ArrowRight"),
+        "F1" => Some("F1"),
+        "F2" => Some("F2"),
+        "F3" => Some("F3"),
+        "F4" => Some("F4"),
+        "F5" => Some("F5"),
+        "F6" => Some("F6"),
+        "F7" => Some("F7"),
+        "F8" => Some("F8"),
+        "F9" => Some("F9"),
+        "F10" => Some("F10"),
+        "F11" => Some("F11"),
+        "F12" => Some("F12"),
+        "Delete" => Some("Delete"),
+        "Home" => Some("Home"),
+        "End" => Some("End"),
+        "PageUp" => Some("PageUp"),
+        "PageDown" => Some("PageDown"),
+        "Insert" => Some("Insert"),
+        "CapsLock" => Some("CapsLock"),
+        "Comma" => Some("Comma"),
+        "Period" => Some("Period"),
+        "Slash" => Some("Slash"),
+        "Semicolon" => Some("Semicolon"),
+        "Quote" => Some("Quote"),
+        "BracketLeft" => Some("LeftBracket"),
+        "BracketRight" => Some("RightBracket"),
+        "Backslash" => Some("Backslash"),
+        "Minus" => Some("Minus"),
+        "Equal" => Some("Equals"),
+        "Backquote" => Some("BackQuote"),
+        _ => None,
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+fn queue_input(
+    input_queue: &Arc<Mutex<Vec<RawInputEvent>>>,
+    control_path: String,
+    value: ActionValue,
+) {
+    input_queue
+        .lock()
+        .expect("input queue lock poisoned")
+        .push(RawInputEvent {
+            device_id: DeviceId(0),
+            control_path,
+            value,
+        });
+}
+
 struct AcaciaApp {
     app: App,
     windows: BTreeMap<AcaciaWindowId, Arc<Window>>,
     native_window_ids: HashMap<WinitWindowId, AcaciaWindowId>,
     surfaces: BTreeMap<AcaciaWindowId, Surface<'static>>,
+    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+    event_proxy: EventLoopProxy<AcaciaEvent>,
     input_queue: Arc<Mutex<Vec<RawInputEvent>>>,
     #[cfg(not(target_arch = "wasm32"))]
     frame_start: Instant,
     #[cfg(target_arch = "wasm32")]
     canvas: Option<web_sys::HtmlCanvasElement>,
+    #[cfg(target_arch = "wasm32")]
+    web_input_bridge: Option<WebInputBridge>,
+    #[cfg(target_arch = "wasm32")]
+    web_frame_pump: Option<WebFramePump>,
 }
 
 impl AcaciaApp {
     #[cfg(not(target_arch = "wasm32"))]
-    fn new(app: App, input_queue: Arc<Mutex<Vec<RawInputEvent>>>) -> Self {
+    fn new(
+        app: App,
+        input_queue: Arc<Mutex<Vec<RawInputEvent>>>,
+        event_proxy: EventLoopProxy<AcaciaEvent>,
+    ) -> Self {
         Self {
             app,
             windows: BTreeMap::new(),
             native_window_ids: HashMap::new(),
             surfaces: BTreeMap::new(),
+            event_proxy,
             input_queue,
             #[cfg(not(target_arch = "wasm32"))]
             frame_start: Instant::now(),
             #[cfg(target_arch = "wasm32")]
             canvas: None,
+            #[cfg(target_arch = "wasm32")]
+            web_input_bridge: None,
+            #[cfg(target_arch = "wasm32")]
+            web_frame_pump: None,
         }
     }
 
@@ -196,14 +558,18 @@ impl AcaciaApp {
         app: App,
         input_queue: Arc<Mutex<Vec<RawInputEvent>>>,
         canvas: web_sys::HtmlCanvasElement,
+        event_proxy: EventLoopProxy<AcaciaEvent>,
     ) -> Self {
         Self {
             app,
             windows: BTreeMap::new(),
             native_window_ids: HashMap::new(),
             surfaces: BTreeMap::new(),
+            event_proxy,
             input_queue,
             canvas: Some(canvas),
+            web_input_bridge: None,
+            web_frame_pump: None,
         }
     }
 
@@ -418,6 +784,13 @@ impl AcaciaApp {
         }
     }
 
+    #[cfg(target_arch = "wasm32")]
+    fn request_web_redraw(&self) {
+        if let Some(window) = self.windows.get(&PRIMARY_WINDOW_ID) {
+            window.request_redraw();
+        }
+    }
+
     #[cfg(not(target_arch = "wasm32"))]
     fn frame_target_size(&self) -> PhysicalSize<u32> {
         self.windows
@@ -437,6 +810,103 @@ impl AcaciaApp {
                     .map(|window| window.inner_size())
                     .unwrap_or_default()
             })
+    }
+
+    fn redraw(&mut self, event_loop: &ActiveEventLoop) {
+        let frame_delta = if let Some(time) = self.app.world.get_resource_mut::<Time>() {
+            time.update();
+            Some(time.delta_secs())
+        } else {
+            None
+        };
+        if let (Some(dt), Some(fs)) = (
+            frame_delta,
+            self.app.world.get_resource_mut::<FixedTimestep>(),
+        ) {
+            fs.delta_secs = dt;
+        }
+
+        if let Some(ws) = self.app.world.get_resource_mut::<WindowState>() {
+            ws.resized = false;
+        }
+        if let Some(windows) = self.app.world.get_resource_mut::<Windows>() {
+            for state in windows.states.values_mut() {
+                state.resized = false;
+            }
+        }
+
+        self.process_window_commands(event_loop);
+        self.apply_cursor_state();
+
+        let acquired_frame = if let Some(surface) = self.surfaces.get(&PRIMARY_WINDOW_ID) {
+            match surface.acquire() {
+                Ok(frame) => {
+                    let size = self.frame_target_size();
+                    let width = size.width.max(1);
+                    let height = size.height.max(1);
+                    if let Some(textures) = self.app.world.get_resource_mut::<TextureStore>() {
+                        let texture_handle = textures.import_external(
+                            &frame.texture,
+                            surface.format(),
+                            Extent3d {
+                                width,
+                                height,
+                                depth_or_array_layers: 1,
+                            },
+                            1,
+                        );
+                        self.app.world.insert_resource(FrameTarget::imported(
+                            FrameTargetKind::Swapchain,
+                            texture_handle,
+                            width,
+                            height,
+                            surface.format(),
+                        ));
+                        self.app
+                            .world
+                            .insert_resource(CurrentRenderWindow(PRIMARY_WINDOW_ID));
+                        Some((texture_handle, frame))
+                    } else {
+                        frame.present();
+                        None
+                    }
+                }
+                Err(err) => {
+                    eprintln!("failed to acquire surface frame: {err}");
+                    None
+                }
+            }
+        } else {
+            None
+        };
+
+        self.app.update();
+
+        if let Some((texture_handle, frame)) = acquired_frame {
+            if let Some(textures) = self.app.world.get_resource_mut::<TextureStore>() {
+                let _ = textures.remove_imported(texture_handle);
+            }
+            self.app.world.remove_resource::<FrameTarget>();
+            frame.present();
+        }
+
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let target_frame_rate = self.target_frame_rate();
+            if target_frame_rate > 0 {
+                let target = Duration::from_secs_f64(1.0 / target_frame_rate as f64);
+                let elapsed = self.frame_start.elapsed();
+                if elapsed < target {
+                    std::thread::sleep(target - elapsed);
+                }
+            }
+            self.frame_start = Instant::now();
+        }
+
+        #[cfg(target_arch = "wasm32")]
+        if let Some(window) = self.windows.get(&PRIMARY_WINDOW_ID) {
+            window.request_redraw();
+        }
     }
 
     fn process_window_commands(&mut self, event_loop: &ActiveEventLoop) {
@@ -639,7 +1109,7 @@ fn secondary_window_clear_color(id: AcaciaWindowId) -> wgpu::Color {
     COLORS[index]
 }
 
-impl ApplicationHandler for AcaciaApp {
+impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         if self.windows.contains_key(&PRIMARY_WINDOW_ID) {
             return;
@@ -666,6 +1136,24 @@ impl ApplicationHandler for AcaciaApp {
         self.ensure_window_state_from_descriptor(PRIMARY_WINDOW_ID, &descriptor);
         if !self.create_native_window(event_loop, PRIMARY_WINDOW_ID, &descriptor) {
             event_loop.exit();
+        }
+
+        // Install the browser input bridge and rAF frame pump against the
+        // freshly-created primary window/canvas. The native window factory above
+        // keeps `self.canvas` populated (clone, not take), so the listeners and
+        // frame-target sizing can keep reading it.
+        #[cfg(target_arch = "wasm32")]
+        if let Some(window) = self.windows.get(&PRIMARY_WINDOW_ID).cloned() {
+            if let Some(canvas) = self.canvas.clone() {
+                self.web_input_bridge = Some(WebInputBridge::install(
+                    &canvas,
+                    self.input_queue.clone(),
+                    window.clone(),
+                ));
+            }
+            self.web_frame_pump =
+                Some(WebFramePump::start(window.clone(), self.event_proxy.clone()));
+            window.request_redraw();
         }
     }
 
@@ -753,6 +1241,8 @@ impl ApplicationHandler for AcaciaApp {
                         if id == PRIMARY_WINDOW_ID {
                             self.push_input(control_path, ActionValue::Bool(pressed));
                         }
+                        #[cfg(target_arch = "wasm32")]
+                        self.request_web_redraw();
                     }
                 }
             }
@@ -781,6 +1271,8 @@ impl ApplicationHandler for AcaciaApp {
                     };
                     self.push_input(format!("Mouse/{name}"), ActionValue::Bool(pressed));
                 }
+                #[cfg(target_arch = "wasm32")]
+                self.request_web_redraw();
             }
 
             WindowEvent::CursorMoved { position, .. } => {
@@ -790,6 +1282,8 @@ impl ApplicationHandler for AcaciaApp {
                 if id == PRIMARY_WINDOW_ID {
                     self.push_input("Mouse/Position".to_string(), ActionValue::Vector2([x, y]));
                 }
+                #[cfg(target_arch = "wasm32")]
+                self.request_web_redraw();
             }
 
             WindowEvent::MouseWheel { delta, .. } => {
@@ -804,100 +1298,12 @@ impl ApplicationHandler for AcaciaApp {
                         ActionValue::Vector2([delta_x, delta_y]),
                     );
                 }
+                #[cfg(target_arch = "wasm32")]
+                self.request_web_redraw();
             }
 
             WindowEvent::RedrawRequested if id == PRIMARY_WINDOW_ID => {
-                let frame_delta = if let Some(time) = self.app.world.get_resource_mut::<Time>() {
-                    time.update();
-                    Some(time.delta_secs())
-                } else {
-                    None
-                };
-                if let (Some(dt), Some(fs)) = (
-                    frame_delta,
-                    self.app.world.get_resource_mut::<FixedTimestep>(),
-                ) {
-                    fs.delta_secs = dt;
-                }
-
-                if let Some(ws) = self.app.world.get_resource_mut::<WindowState>() {
-                    ws.resized = false;
-                }
-                if let Some(windows) = self.app.world.get_resource_mut::<Windows>() {
-                    for state in windows.states.values_mut() {
-                        state.resized = false;
-                    }
-                }
-
-                self.process_window_commands(event_loop);
-                self.apply_cursor_state();
-
-                let acquired_frame = if let Some(surface) = self.surfaces.get(&PRIMARY_WINDOW_ID) {
-                    match surface.acquire() {
-                        Ok(frame) => {
-                            let size = self.frame_target_size();
-                            let width = size.width.max(1);
-                            let height = size.height.max(1);
-                            if let Some(textures) =
-                                self.app.world.get_resource_mut::<TextureStore>()
-                            {
-                                let texture_handle = textures.import_external(
-                                    &frame.texture,
-                                    surface.format(),
-                                    Extent3d {
-                                        width,
-                                        height,
-                                        depth_or_array_layers: 1,
-                                    },
-                                    1,
-                                );
-                                self.app.world.insert_resource(FrameTarget::imported(
-                                    FrameTargetKind::Swapchain,
-                                    texture_handle,
-                                    width,
-                                    height,
-                                    surface.format(),
-                                ));
-                                self.app
-                                    .world
-                                    .insert_resource(CurrentRenderWindow(PRIMARY_WINDOW_ID));
-                                Some((texture_handle, frame))
-                            } else {
-                                frame.present();
-                                None
-                            }
-                        }
-                        Err(err) => {
-                            eprintln!("failed to acquire surface frame: {err}");
-                            None
-                        }
-                    }
-                } else {
-                    None
-                };
-
-                self.app.update();
-
-                if let Some((texture_handle, frame)) = acquired_frame {
-                    if let Some(textures) = self.app.world.get_resource_mut::<TextureStore>() {
-                        let _ = textures.remove_imported(texture_handle);
-                    }
-                    self.app.world.remove_resource::<FrameTarget>();
-                    frame.present();
-                }
-
-                #[cfg(not(target_arch = "wasm32"))]
-                {
-                    let target_frame_rate = self.target_frame_rate();
-                    if target_frame_rate > 0 {
-                        let target = Duration::from_secs_f64(1.0 / target_frame_rate as f64);
-                        let elapsed = self.frame_start.elapsed();
-                        if elapsed < target {
-                            std::thread::sleep(target - elapsed);
-                        }
-                    }
-                    self.frame_start = Instant::now();
-                }
+                self.redraw(event_loop);
             }
 
             WindowEvent::RedrawRequested => {
@@ -905,6 +1311,12 @@ impl ApplicationHandler for AcaciaApp {
             }
 
             _ => {}
+        }
+    }
+
+    fn user_event(&mut self, event_loop: &ActiveEventLoop, event: AcaciaEvent) {
+        match event {
+            AcaciaEvent::Redraw => self.redraw(event_loop),
         }
     }
 
@@ -918,19 +1330,21 @@ impl ApplicationHandler for AcaciaApp {
 /// Runs the winit event loop. Takes ownership of the App.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn run(app: App) -> Result<(), WinitError> {
-    let event_loop = EventLoop::new()?;
+    let event_loop = EventLoop::<AcaciaEvent>::with_user_event().build()?;
     run_with_event_loop(app, event_loop)
 }
 
 #[cfg(target_arch = "wasm32")]
 pub fn run_web(app: App, canvas: web_sys::HtmlCanvasElement) -> Result<(), WinitError> {
-    let event_loop = EventLoop::new()?;
+    let event_loop = EventLoop::<AcaciaEvent>::with_user_event().build()?;
     run_with_event_loop_and_canvas(app, event_loop, canvas)
 }
 
 #[cfg(target_os = "android")]
 pub fn run_android(app: App, android_app: AndroidApp) -> Result<(), WinitError> {
-    let event_loop = EventLoop::builder().with_android_app(android_app).build()?;
+    let event_loop = EventLoop::<AcaciaEvent>::with_user_event()
+        .with_android_app(android_app)
+        .build()?;
     run_with_event_loop(app, event_loop)
 }
 
@@ -947,11 +1361,12 @@ fn prepare_app(mut app: App) -> (App, Arc<Mutex<Vec<RawInputEvent>>>) {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn run_with_event_loop(app: App, event_loop: EventLoop<()>) -> Result<(), WinitError> {
+fn run_with_event_loop(app: App, event_loop: EventLoop<AcaciaEvent>) -> Result<(), WinitError> {
     let (app, input_queue) = prepare_app(app);
+    let event_proxy = event_loop.create_proxy();
     event_loop.set_control_flow(winit::event_loop::ControlFlow::Poll);
 
-    let mut acacia_app = AcaciaApp::new(app, input_queue);
+    let mut acacia_app = AcaciaApp::new(app, input_queue, event_proxy);
     event_loop.run_app(&mut acacia_app)?;
     Ok(())
 }
@@ -959,13 +1374,14 @@ fn run_with_event_loop(app: App, event_loop: EventLoop<()>) -> Result<(), WinitE
 #[cfg(target_arch = "wasm32")]
 fn run_with_event_loop_and_canvas(
     app: App,
-    event_loop: EventLoop<()>,
+    event_loop: EventLoop<AcaciaEvent>,
     canvas: web_sys::HtmlCanvasElement,
 ) -> Result<(), WinitError> {
     let (app, input_queue) = prepare_app(app);
+    let event_proxy = event_loop.create_proxy();
     event_loop.set_control_flow(winit::event_loop::ControlFlow::Poll);
 
-    let acacia_app = AcaciaApp::new_with_canvas(app, input_queue, canvas);
+    let acacia_app = AcaciaApp::new_with_canvas(app, input_queue, canvas, event_proxy);
     event_loop.spawn_app(acacia_app);
     Ok(())
 }

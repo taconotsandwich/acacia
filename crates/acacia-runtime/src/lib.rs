@@ -1693,11 +1693,14 @@ fn attach_pending_managed_scripts(app: &mut App) {
             let entity_bits = u64::from_le_bytes(chunk[0..8].try_into().unwrap());
             let type_id = u64::from_le_bytes(chunk[8..16].try_into().unwrap());
             let gc_handle = u64::from_le_bytes(chunk[16..24].try_into().unwrap());
-            let status = acacia_scripting::ffi::script::acacia_script_attach(
-                acacia_scripting::types::FfiEntity(entity_bits),
-                acacia_scripting::types::FfiScriptTypeId(type_id),
-                acacia_scripting::types::FfiGCHandle(gc_handle),
-            );
+            let status = unsafe {
+                acacia_scripting::ffi::script::acacia_script_attach_to_world(
+                    &mut app.world as *mut acacia_ecs::World,
+                    acacia_scripting::types::FfiEntity(entity_bits),
+                    acacia_scripting::types::FfiScriptTypeId(type_id),
+                    acacia_scripting::types::FfiGCHandle(gc_handle),
+                )
+            };
             if status == acacia_scripting::StatusCode::Ok {
                 attached += 1;
             } else {

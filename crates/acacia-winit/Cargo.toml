@@ -21,6 +21,16 @@ wgpu.workspace = true
 thiserror.workspace = true
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
-web-sys = { workspace = true, features = ["HtmlCanvasElement", "Window"] }
+wasm-bindgen.workspace = true
+web-sys = { workspace = true, features = [
+    "DomRect",
+    "Element",
+    "Event",
+    "EventTarget",
+    "HtmlCanvasElement",
+    "KeyboardEvent",
+    "PointerEvent",
+    "Window",
+] }
 
 [dev-dependencies]

@@ -13,6 +13,22 @@ struct UiShadowInstance {
 @group(0) @binding(0) var<uniform> view: mat4x4<f32>;
 @group(0) @binding(1) var<storage, read> instances: array<UiShadowInstance>;
 
+fn linear_to_srgb(c: vec3<f32>) -> vec3<f32> {
+    let cutoff = vec3<f32>(0.0031308);
+    let srgb_lo = c * 12.92;
+    let srgb_hi = 1.055 * pow(max(c, vec3<f32>(0.0)), vec3<f32>(1.0 / 2.4)) - 0.055;
+    return select(srgb_hi, srgb_lo, c <= cutoff);
+}
+
+override TARGET_NEEDS_SRGB_ENCODE: f32 = 0.0;
+
+fn encode_target(color: vec4<f32>) -> vec4<f32> {
+    return vec4<f32>(
+        select(color.rgb, linear_to_srgb(color.rgb), TARGET_NEEDS_SRGB_ENCODE > 0.5),
+        color.a,
+    );
+}
+
 struct VertexOutput {
     @builtin(position) clip_position: vec4<f32>,
     @location(0) uv: vec2<f32>,
@@ -68,5 +84,5 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let inset_alpha = smoothstep(-sigma, sigma, d);
     let alpha = select(outset_alpha, inset_alpha, in.inset > 0.5);
 
-    return vec4<f32>(in.color.rgb, in.color.a * alpha);
+    return encode_target(vec4<f32>(in.color.rgb, in.color.a * alpha));
 }

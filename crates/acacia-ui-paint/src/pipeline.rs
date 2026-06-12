@@ -46,6 +46,7 @@ fn create_ui_pipeline(
     target_format: wgpu::TextureFormat,
     depth_format: Option<wgpu::TextureFormat>,
 ) -> wgpu::RenderPipeline {
+    let fragment_constants = target_color_constants(target_format);
     device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
         label: Some(label),
         layout: Some(layout),
@@ -63,7 +64,10 @@ fn create_ui_pipeline(
                 blend: Some(wgpu::BlendState::ALPHA_BLENDING),
                 write_mask: wgpu::ColorWrites::ALL,
             })],
-            compilation_options: Default::default(),
+            compilation_options: wgpu::PipelineCompilationOptions {
+                constants: &fragment_constants,
+                ..Default::default()
+            },
         }),
         primitive: wgpu::PrimitiveState {
             topology: wgpu::PrimitiveTopology::TriangleList,
@@ -74,6 +78,13 @@ fn create_ui_pipeline(
         multiview_mask: None,
         cache: None,
     })
+}
+
+fn target_color_constants(color_format: wgpu::TextureFormat) -> [(&'static str, f64); 1] {
+    [(
+        "TARGET_NEEDS_SRGB_ENCODE",
+        if color_format.is_srgb() { 0.0 } else { 1.0 },
+    )]
 }
 
 impl UiPipelineRes {
