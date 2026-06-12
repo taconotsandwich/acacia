@@ -127,7 +127,7 @@ fields = [
 [[types]]
 name = "StatusCode"
 kind = "enum"
-variants = ["Ok", "EntityDead", "ComponentNotFound", "ScriptNotFound", "InvalidArgument", "InternalError", "AlreadyExists", "MissingRequiredComponent", "PoolFull", "InvalidHandle"]
+variants = ["Ok", "EntityDead", "ComponentNotFound", "ScriptNotFound", "InvalidArgument", "InternalError", "AlreadyExists", "MissingRequiredComponent", "PoolFull", "InvalidHandle", "DimensionMismatch"]
 
 [[types]]
 name = "FfiColor"

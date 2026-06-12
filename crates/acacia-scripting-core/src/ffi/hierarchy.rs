@@ -41,6 +41,15 @@ pub extern "C" fn acacia_entity_set_parent(child: FfiEntity, parent: FfiEntity) 
     if is_deferred() {
         match (access::is_alive(c), access::is_alive(p)) {
             (Ok(true), Ok(true)) if c != p => {
+                // The dimension marker is authoritative: reject an edge that
+                // would violate the strict v1 hierarchy rules before recording
+                // the overlay or enqueueing the reparent.
+                if access::set_parent_edge_allowed(c, p) == Some(false) {
+                    set_last_error(
+                        "cannot reparent a node under a parent of a different dimension",
+                    );
+                    return StatusCode::DimensionMismatch;
+                }
                 crate::script_commands::overlay_record_parent(c, Some(p));
                 access::enqueue(CoreCommand::SetParent {
                     child: c,
@@ -71,6 +80,10 @@ pub extern "C" fn acacia_entity_set_parent(child: FfiEntity, parent: FfiEntity) 
         StatusCode::InvalidArgument => {
             set_last_error("entity cannot be its own parent");
             StatusCode::InvalidArgument
+        }
+        StatusCode::DimensionMismatch => {
+            set_last_error("cannot reparent a node under a parent of a different dimension");
+            StatusCode::DimensionMismatch
         }
         StatusCode::InternalError => {
             set_last_error("no world pointer set");
@@ -443,6 +456,141 @@ mod tests {
         end_script_overlay();
         exit_deferred();
         let _ = take_commands();
+        clear_world_ptr();
+    }
+
+    // A test-local marker mirroring NodeDimension's wire codes, read back by an
+    // installed dimension-lookup hook (avoids a dependency cycle on acacia-node).
+    #[derive(Clone, Copy)]
+    struct TestDim(u8);
+    impl acacia_ecs::Component for TestDim {
+        fn name() -> &'static str {
+            "TestDimHierarchy"
+        }
+    }
+
+    fn setup_marked() -> World {
+        let mut world = setup();
+        world.register_component::<TestDim>("TestDimHierarchy");
+        crate::node_guard::install_dimension_lookup(|world, entity| {
+            if !world.is_alive(entity) {
+                return None;
+            }
+            world.get_component::<TestDim>(entity).map(|d| d.0)
+        });
+        world
+    }
+
+    fn spawn_dim(world: &mut World, dim: u8) -> FfiEntity {
+        let e = world.spawn();
+        world.add_component(e, TestDim(dim));
+        FfiEntity::from(e)
+    }
+
+    fn parent_of(world: &World, child: FfiEntity) -> Option<acacia_core::Entity> {
+        world
+            .get_component::<acacia_ecs::hierarchy::Parent>(acacia_core::Entity::from(child))
+            .map(|p| p.0)
+    }
+
+    /// Immediate set_parent: a 3D child under a 2D parent is rejected with
+    /// DimensionMismatch and no edge is wired.
+    #[test]
+    fn immediate_set_parent_mismatched_dimensions_rejected() {
+        let mut world = setup_marked();
+        set_world_ptr(&mut world as *mut World);
+
+        let parent = spawn_dim(&mut world, crate::node_guard::DIMENSION_2D);
+        let child = spawn_dim(&mut world, crate::node_guard::DIMENSION_3D);
+
+        assert_eq!(
+            acacia_entity_set_parent(child, parent),
+            StatusCode::DimensionMismatch
+        );
+        clear_world_ptr();
+        assert!(parent_of(&world, child).is_none(), "no edge must be wired");
+    }
+
+    /// Immediate set_parent: a dimensional child under a general parent is
+    /// rejected (general parents accept only general children).
+    #[test]
+    fn immediate_set_parent_dimensional_under_general_rejected() {
+        let mut world = setup_marked();
+        set_world_ptr(&mut world as *mut World);
+
+        let parent = spawn_dim(&mut world, crate::node_guard::DIMENSION_GENERAL);
+        let child = spawn_dim(&mut world, crate::node_guard::DIMENSION_3D);
+
+        assert_eq!(
+            acacia_entity_set_parent(child, parent),
+            StatusCode::DimensionMismatch
+        );
+        clear_world_ptr();
+        assert!(parent_of(&world, child).is_none());
+    }
+
+    /// Immediate set_parent happy paths: same-dimension, and general-under-3D.
+    #[test]
+    fn immediate_set_parent_valid_edges_allowed() {
+        let mut world = setup_marked();
+        set_world_ptr(&mut world as *mut World);
+
+        let d3_parent = spawn_dim(&mut world, crate::node_guard::DIMENSION_3D);
+        let d3_child = spawn_dim(&mut world, crate::node_guard::DIMENSION_3D);
+        assert_eq!(
+            acacia_entity_set_parent(d3_child, d3_parent),
+            StatusCode::Ok
+        );
+
+        let general_child = spawn_dim(&mut world, crate::node_guard::DIMENSION_GENERAL);
+        assert_eq!(
+            acacia_entity_set_parent(general_child, d3_parent),
+            StatusCode::Ok
+        );
+
+        clear_world_ptr();
+        assert_eq!(
+            parent_of(&world, d3_child),
+            Some(acacia_core::Entity::from(d3_parent))
+        );
+        assert_eq!(
+            parent_of(&world, general_child),
+            Some(acacia_core::Entity::from(d3_parent))
+        );
+    }
+
+    /// Deferred set_parent rejects a mismatched edge up front and enqueues nothing.
+    #[test]
+    fn deferred_set_parent_mismatched_dimensions_rejected() {
+        use crate::script_commands::{
+            begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred, take_commands,
+        };
+
+        let mut world = setup_marked();
+        set_world_ptr(&mut world as *mut World);
+
+        let parent = spawn_dim(&mut world, crate::node_guard::DIMENSION_2D);
+        let child = spawn_dim(&mut world, crate::node_guard::DIMENSION_3D);
+
+        enter_deferred();
+        begin_script_overlay();
+
+        assert_eq!(
+            acacia_entity_set_parent(child, parent),
+            StatusCode::DimensionMismatch
+        );
+        assert_eq!(
+            acacia_entity_get_parent(child),
+            FfiEntity(0),
+            "no overlay parent recorded for a rejected edge"
+        );
+
+        end_script_overlay();
+        exit_deferred();
+        assert!(
+            take_commands().is_empty(),
+            "a rejected deferred set_parent must not enqueue"
+        );
         clear_world_ptr();
     }
 }

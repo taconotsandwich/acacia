@@ -33,8 +33,8 @@ pub use plugin::{
     mark_node_entities, mark_node_entity, mark_node_subtree, node_dimension,
     register_layers_node_descriptor, register_node_console_commands,
     register_node_runtime_components, remove_loaded_node_owner_subtree, save_world_node,
-    unload_node, LoadedNode, LoadedNodeOwner, LoadedNodeRegistry, NodeDimension, NodeMarker,
-    NodePlugin,
+    unload_node, validate_dimension_edge_kinds, LoadedNode, LoadedNodeOwner, LoadedNodeRegistry,
+    NodeDimension, NodeMarker, NodePlugin,
 };
 pub use prefab::{
     expand_all_instances, expand_instance, remap_descendant_id, ExpandedNodeMeta, ExpandedSubtree,

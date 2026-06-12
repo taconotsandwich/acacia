@@ -765,7 +765,12 @@ pub fn apply_core_commands(world: &mut acacia_ecs::World, commands: Vec<CoreComm
                 world.despawn(entity);
             }
             CoreCommand::SetParent { child, parent } => {
-                if world.is_alive(child) && world.is_alive(parent) {
+                if world.is_alive(child)
+                    && world.is_alive(parent)
+                    && crate::node_guard::edge_allowed(world, child, parent)
+                {
+                    // Defense-in-depth: the FFI setter rejects dimension-edge
+                    // violations up front; never wire a violating edge here.
                     world.set_parent(child, parent);
                 }
             }
@@ -816,7 +821,15 @@ pub fn apply_core_commands(world: &mut acacia_ecs::World, commands: Vec<CoreComm
                         world.get_component_mut::<acacia_ecs::transform3d::LocalTransform3D>(entity)
                     {
                         *existing = lt;
-                    } else {
+                    } else if crate::node_guard::transform_insert_allowed(
+                        world,
+                        entity,
+                        crate::node_guard::DIMENSION_3D,
+                    ) {
+                        // The authoritative caller-facing rejection happens at the
+                        // FFI setter; this is defense-in-depth so a stale or
+                        // direct-enqueued command never adds a 3D transform to a
+                        // general or 2D node.
                         world.add_component(entity, lt);
                     }
                 }
@@ -837,7 +850,20 @@ pub fn apply_core_commands(world: &mut acacia_ecs::World, commands: Vec<CoreComm
                         rotation: transform.rotation,
                         scale: Vec2::new(transform.scale.x, transform.scale.y),
                     };
-                    world.add_component(entity, lt);
+                    if let Some(existing) =
+                        world.get_component_mut::<acacia_ecs::transform2d::LocalTransform2D>(entity)
+                    {
+                        *existing = lt;
+                    } else if crate::node_guard::transform_insert_allowed(
+                        world,
+                        entity,
+                        crate::node_guard::DIMENSION_2D,
+                    ) {
+                        // Defense-in-depth: the FFI setter is the authoritative
+                        // rejection point; never insert a 2D transform onto a
+                        // general or 3D node here.
+                        world.add_component(entity, lt);
+                    }
                 }
             }
             CoreCommand::SetPosition2D { entity, position } => {
@@ -1142,6 +1168,111 @@ mod tests {
         assert!(lt.is_some(), "LocalTransform3D must exist after flush");
         let lt = lt.unwrap();
         assert_eq!(lt.position, glam::Vec3::new(1.0, 2.0, 3.0));
+    }
+
+    // A test-local marker mirroring NodeDimension's wire codes, read back by an
+    // installed dimension-lookup hook (avoids a dependency cycle on acacia-node).
+    #[derive(Clone, Copy)]
+    struct TestDim(u8);
+    impl acacia_ecs::Component for TestDim {
+        fn name() -> &'static str {
+            "TestDimFlush"
+        }
+    }
+
+    fn install_flush_dim_lookup() {
+        crate::node_guard::install_dimension_lookup(|world, entity| {
+            if !world.is_alive(entity) {
+                return None;
+            }
+            world.get_component::<TestDim>(entity).map(|d| d.0)
+        });
+    }
+
+    fn identity_ffi_transform_3d() -> FfiTransform3D {
+        FfiTransform3D {
+            position: crate::types::FfiVec3 {
+                x: 1.0,
+                y: 2.0,
+                z: 3.0,
+            },
+            rotation: crate::types::FfiQuat {
+                x: 0.0,
+                y: 0.0,
+                z: 0.0,
+                w: 1.0,
+            },
+            scale: crate::types::FfiVec3 {
+                x: 1.0,
+                y: 1.0,
+                z: 1.0,
+            },
+        }
+    }
+
+    /// Defense-in-depth: a SetTransform command targeting a general-marked
+    /// entity inserts no transform at flush.
+    #[test]
+    fn flush_set_transform_on_general_node_inserts_nothing() {
+        install_flush_dim_lookup();
+        let mut world = setup();
+        world.register_component::<LocalTransform3D>("LocalTransform3D");
+        world.register_component::<TestDim>("TestDimFlush");
+        let entity = world.spawn();
+        world.add_component(entity, TestDim(crate::node_guard::DIMENSION_GENERAL));
+
+        push_command(CoreCommand::SetTransform {
+            entity,
+            transform: identity_ffi_transform_3d(),
+        });
+        flush_core_commands(&mut world);
+
+        assert!(
+            world.get_component::<LocalTransform3D>(entity).is_none(),
+            "general node must not receive a transform at flush"
+        );
+    }
+
+    /// A SetTransform command targeting a 3D-marked entity still inserts.
+    #[test]
+    fn flush_set_transform_on_3d_node_inserts() {
+        install_flush_dim_lookup();
+        let mut world = setup();
+        world.register_component::<LocalTransform3D>("LocalTransform3D");
+        world.register_component::<TestDim>("TestDimFlush");
+        let entity = world.spawn();
+        world.add_component(entity, TestDim(crate::node_guard::DIMENSION_3D));
+
+        push_command(CoreCommand::SetTransform {
+            entity,
+            transform: identity_ffi_transform_3d(),
+        });
+        flush_core_commands(&mut world);
+
+        assert!(world.get_component::<LocalTransform3D>(entity).is_some());
+    }
+
+    /// Defense-in-depth: a SetParent command wiring a dimension-violating edge
+    /// is dropped at flush -- no parent edge is created.
+    #[test]
+    fn flush_set_parent_rejects_mismatched_edge() {
+        install_flush_dim_lookup();
+        let mut world = setup();
+        world.register_component::<TestDim>("TestDimFlush");
+        let parent = world.spawn();
+        world.add_component(parent, TestDim(crate::node_guard::DIMENSION_2D));
+        let child = world.spawn();
+        world.add_component(child, TestDim(crate::node_guard::DIMENSION_3D));
+
+        push_command(CoreCommand::SetParent { child, parent });
+        flush_core_commands(&mut world);
+
+        assert!(
+            world
+                .get_component::<acacia_ecs::hierarchy::Parent>(child)
+                .is_none(),
+            "a dimension-violating edge must not be wired at flush"
+        );
     }
 
     #[test]

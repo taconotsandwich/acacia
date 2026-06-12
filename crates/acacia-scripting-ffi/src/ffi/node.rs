@@ -1157,6 +1157,24 @@ pub unsafe extern "C" fn acacia_node_clone(
                 set_last_error("parent entity is not a node");
                 return StatusCode::InvalidArgument;
             }
+
+            // The clone inherits the source root's dimension marker, so validate
+            // the (cloned-root, destination-parent) edge against the strict
+            // hierarchy rules before cloning -- no orphaned clone is ever left
+            // behind on a violation. Markers are authoritative.
+            if let (Some(child_d), Some(parent_d)) = (
+                acacia_node::node_dimension(world, source),
+                acacia_node::node_dimension(world, parent),
+            ) {
+                if acacia_node::validate_dimension_edge_kinds(child_d, parent_d).is_err() {
+                    set_last_error(&format!(
+                        "cannot attach a cloned {} node under a {} parent",
+                        child_d.as_serialized_key(),
+                        parent_d.as_serialized_key()
+                    ));
+                    return StatusCode::DimensionMismatch;
+                }
+            }
         }
 
         match world.clone_entity_recursive(source, parent, transform) {
@@ -1391,6 +1409,91 @@ mod tests {
         assert!(world
             .get_component::<LoadedNodeOwner>(cloned_child)
             .is_none());
+    }
+
+    fn clone_under(source: FfiEntity, parent: FfiEntity) -> (StatusCode, FfiEntity) {
+        let mut out = FfiEntity(0);
+        let status = unsafe {
+            acacia_node_clone(
+                source,
+                parent,
+                1, // has_parent
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                1.0,
+                0, // has_transform_3d
+                &mut out as *mut FfiEntity,
+            )
+        };
+        (status, out)
+    }
+
+    /// Cloning a 3D node under a 2D parent is rejected with DimensionMismatch
+    /// and leaves no orphaned clone behind.
+    #[test]
+    fn node_clone_under_mismatched_parent_rejected_no_orphan() {
+        let mut world = setup_node_world();
+        let source = acacia_node::create_node(&mut world, acacia_node::NodeDimension::D3);
+        let parent = acacia_node::create_node(&mut world, acacia_node::NodeDimension::D2);
+        let before = world.alive_count();
+        assert!(set_world_ptr(&mut world as *mut World));
+
+        let (status, out) = clone_under(FfiEntity::from(source), FfiEntity::from(parent));
+        clear_world_ptr();
+
+        assert_eq!(status, StatusCode::DimensionMismatch);
+        assert_eq!(out, FfiEntity(0), "no clone entity returned");
+        assert_eq!(
+            world.alive_count(),
+            before,
+            "a rejected clone must not leave an orphan entity"
+        );
+    }
+
+    /// Cloning a 3D node under a general parent is rejected (general parents
+    /// accept only general children).
+    #[test]
+    fn node_clone_dimensional_under_general_rejected() {
+        let mut world = setup_node_world();
+        let source = acacia_node::create_node(&mut world, acacia_node::NodeDimension::D3);
+        let parent = acacia_node::create_node(&mut world, acacia_node::NodeDimension::General);
+        let before = world.alive_count();
+        assert!(set_world_ptr(&mut world as *mut World));
+
+        let (status, _out) = clone_under(FfiEntity::from(source), FfiEntity::from(parent));
+        clear_world_ptr();
+
+        assert_eq!(status, StatusCode::DimensionMismatch);
+        assert_eq!(world.alive_count(), before);
+    }
+
+    /// Cloning a 3D node under a 3D parent (same dimension) succeeds, and a
+    /// general node clones under any parent.
+    #[test]
+    fn node_clone_valid_edges_allowed() {
+        let mut world = setup_node_world();
+        let d3_source = acacia_node::create_node(&mut world, acacia_node::NodeDimension::D3);
+        let d3_parent = acacia_node::create_node(&mut world, acacia_node::NodeDimension::D3);
+        let general_source =
+            acacia_node::create_node(&mut world, acacia_node::NodeDimension::General);
+        assert!(set_world_ptr(&mut world as *mut World));
+
+        let (d3_status, d3_out) =
+            clone_under(FfiEntity::from(d3_source), FfiEntity::from(d3_parent));
+        assert_eq!(d3_status, StatusCode::Ok);
+        assert_ne!(d3_out, FfiEntity(0));
+
+        // A general node clones under a 3D parent.
+        let (general_status, general_out) =
+            clone_under(FfiEntity::from(general_source), FfiEntity::from(d3_parent));
+        assert_eq!(general_status, StatusCode::Ok);
+        assert_ne!(general_out, FfiEntity(0));
+
+        clear_world_ptr();
     }
 
     #[test]

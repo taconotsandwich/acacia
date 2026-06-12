@@ -7,6 +7,7 @@ pub mod ffi;
 pub mod field_map;
 pub mod generated;
 pub mod host_marker;
+pub mod node_guard;
 pub mod script_commands;
 pub mod status;
 pub mod time;

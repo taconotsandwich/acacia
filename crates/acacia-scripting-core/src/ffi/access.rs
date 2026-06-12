@@ -248,10 +248,21 @@ pub fn set_parent(child: Entity, parent: Entity) -> StatusCode {
         if child == parent {
             return StatusCode::InvalidArgument;
         }
+        if !crate::node_guard::edge_allowed(world, child, parent) {
+            return StatusCode::DimensionMismatch;
+        }
         world.set_parent(child, parent);
         StatusCode::Ok
     })
     .unwrap_or(StatusCode::InternalError)
+}
+
+/// Whether `parent` may become the parent of `child` under the dimension-edge
+/// rules. Used by the deferred `set_parent` FFI path, which records an overlay
+/// and enqueues the actual reparent instead of going through [`set_parent`].
+/// Unmarked (non-node) entities are unconstrained -- see [`crate::node_guard`].
+pub fn set_parent_edge_allowed(child: Entity, parent: Entity) -> Option<bool> {
+    with_world(|world| crate::node_guard::edge_allowed(world, child, parent))
 }
 
 pub fn remove_parent(child: Entity) -> StatusCode {
@@ -278,4 +289,32 @@ pub fn set_active(entity: Entity, active: bool) -> StatusCode {
 
 pub fn enqueue(command: CoreCommand) {
     push_command(command);
+}
+
+/// Guard a transform-insert FFI setter against the entity's dimension marker.
+///
+/// Returns `Some(status)` when the caller must bail with that status:
+/// - `DimensionMismatch` if the marker forbids a transform of `transform_dim`
+///   on this entity (a general node, or a node of the other dimension);
+/// - `InternalError` if no world pointer is set.
+///
+/// Returns `None` when the write is permitted (no marker, or a matching
+/// dimensional marker) and the caller should proceed with its insert/enqueue.
+/// `transform_dim` is a [`crate::node_guard`] wire code.
+pub fn guard_transform_insert(entity: Entity, transform_dim: u8) -> Option<StatusCode> {
+    match with_world(|world| {
+        crate::node_guard::transform_insert_allowed(world, entity, transform_dim)
+    }) {
+        Some(true) => None,
+        Some(false) => {
+            crate::error_buffer::set_last_error(
+                "cannot add a transform to a node of a different dimension (general nodes have no transform)",
+            );
+            Some(StatusCode::DimensionMismatch)
+        }
+        None => {
+            crate::error_buffer::set_last_error("no world pointer set");
+            Some(StatusCode::InternalError)
+        }
+    }
 }

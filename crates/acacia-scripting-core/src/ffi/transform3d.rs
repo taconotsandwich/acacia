@@ -236,9 +236,17 @@ pub unsafe extern "C" fn acacia_entity_set_transform_3d(
         return StatusCode::InvalidArgument;
     }
 
+    let e = acacia_core::Entity::from(entity);
+
+    // The dimension marker is authoritative: refuse to insert a 3D transform
+    // onto a general or 2D node. A node entity that already owns a matching
+    // transform is unaffected (a mutate-in-place, not an insert).
+    if let Some(status) = access::guard_transform_insert(e, crate::node_guard::DIMENSION_3D) {
+        return status;
+    }
+
     if crate::script_commands::is_deferred() {
         let ffi_t = unsafe { *transform };
-        let e = acacia_core::Entity::from(entity);
         crate::script_commands::overlay_record_transform(e, ffi_t);
         access::enqueue(crate::script_commands::CoreCommand::SetTransform {
             entity: e,
@@ -247,7 +255,6 @@ pub unsafe extern "C" fn acacia_entity_set_transform_3d(
         return StatusCode::Ok;
     }
 
-    let e = acacia_core::Entity::from(entity);
     let ffi_t = unsafe { *transform };
     match access::insert_component(e, LocalTransform3D::from(ffi_t)) {
         StatusCode::Ok => StatusCode::Ok,
@@ -1122,6 +1129,112 @@ mod dual_path_tests {
             .get_component::<LocalTransform3D>(e)
             .expect("set_transform must add the component");
         assert_eq!(live.position, Vec3::new(1.0, 2.0, 3.0));
+    }
+
+    // A test-local marker mirroring NodeDimension's wire codes, read back by an
+    // installed dimension-lookup hook. Avoids a dependency on acacia-node (which
+    // would be a cycle) while exercising the marker-based transform guard.
+    #[derive(Clone, Copy)]
+    struct TestDim(u8);
+    impl acacia_ecs::Component for TestDim {
+        fn name() -> &'static str {
+            "TestDim"
+        }
+    }
+
+    fn install_test_dim_lookup() {
+        crate::node_guard::install_dimension_lookup(|world, entity| {
+            if !world.is_alive(entity) {
+                return None;
+            }
+            world.get_component::<TestDim>(entity).map(|d| d.0)
+        });
+    }
+
+    fn spawn_dim(world: &mut World, dim: u8) -> FfiEntity {
+        world.register_component::<TestDim>("TestDim");
+        let e = world.spawn();
+        world.add_component(e, TestDim(dim));
+        FfiEntity::from(e)
+    }
+
+    /// Immediate set_transform_3d on a general-marked node is rejected with
+    /// DimensionMismatch and inserts nothing.
+    #[test]
+    fn immediate_set_transform_on_general_node_is_rejected() {
+        install_test_dim_lookup();
+        let mut world = fresh_world();
+        let entity = spawn_dim(&mut world, crate::node_guard::DIMENSION_GENERAL);
+        set_world_ptr(&mut world as *mut World);
+
+        let status = unsafe { acacia_entity_set_transform_3d(entity, &identity_ffi_transform()) };
+        assert_eq!(status, StatusCode::DimensionMismatch);
+
+        clear_world_ptr();
+        assert!(
+            world
+                .get_component::<LocalTransform3D>(acacia_core::Entity::from(entity))
+                .is_none(),
+            "general node must not receive a transform"
+        );
+    }
+
+    /// Immediate set_transform_3d on a 2D-marked node is rejected: the 3D
+    /// transform's dimension disagrees with the marker.
+    #[test]
+    fn immediate_set_transform_on_2d_node_is_rejected() {
+        install_test_dim_lookup();
+        let mut world = fresh_world();
+        let entity = spawn_dim(&mut world, crate::node_guard::DIMENSION_2D);
+        set_world_ptr(&mut world as *mut World);
+
+        let status = unsafe { acacia_entity_set_transform_3d(entity, &identity_ffi_transform()) };
+        assert_eq!(status, StatusCode::DimensionMismatch);
+
+        clear_world_ptr();
+        assert!(world
+            .get_component::<LocalTransform3D>(acacia_core::Entity::from(entity))
+            .is_none());
+    }
+
+    /// A 3D-marked node still accepts a 3D transform insert.
+    #[test]
+    fn immediate_set_transform_on_3d_node_is_allowed() {
+        install_test_dim_lookup();
+        let mut world = fresh_world();
+        let entity = spawn_dim(&mut world, crate::node_guard::DIMENSION_3D);
+        set_world_ptr(&mut world as *mut World);
+
+        let status = unsafe { acacia_entity_set_transform_3d(entity, &identity_ffi_transform()) };
+        assert_eq!(status, StatusCode::Ok);
+
+        clear_world_ptr();
+        assert!(world
+            .get_component::<LocalTransform3D>(acacia_core::Entity::from(entity))
+            .is_some());
+    }
+
+    /// Deferred set_transform_3d on a general node is rejected up front and
+    /// enqueues nothing.
+    #[test]
+    fn deferred_set_transform_on_general_node_is_rejected_and_enqueues_nothing() {
+        install_test_dim_lookup();
+        let mut world = fresh_world();
+        let entity = spawn_dim(&mut world, crate::node_guard::DIMENSION_GENERAL);
+        set_world_ptr(&mut world as *mut World);
+        enter_deferred();
+        begin_script_overlay();
+
+        let status = unsafe { acacia_entity_set_transform_3d(entity, &identity_ffi_transform()) };
+        assert_eq!(status, StatusCode::DimensionMismatch);
+
+        end_script_overlay();
+        exit_deferred();
+        assert!(
+            take_commands().is_empty(),
+            "a rejected deferred set_transform must not enqueue a command"
+        );
+        clear_world_ptr();
     }
 
     /// A deferred set_transform on a component-less entity returns Ok (queued),

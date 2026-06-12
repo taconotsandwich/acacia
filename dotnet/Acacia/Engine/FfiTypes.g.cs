@@ -698,6 +698,7 @@ internal enum StatusCode : int
     MissingRequiredComponent = 7,
     PoolFull = 8,
     InvalidHandle = 9,
+    DimensionMismatch = 10,
 }
 
 [StructLayout(LayoutKind.Sequential)]
