@@ -100,8 +100,14 @@ public sealed class NodeAsset : Asset, IDisposable
 
     private Node SpawnLoadedAsset(NodePose? worldPose)
     {
+        // Root placement is a 3D-rooted-asset affordance. Only request it when the
+        // caller supplied a WorldPose; otherwise pass no placement so a general- or
+        // 2D-rooted asset spawns at its authored transforms instead of being
+        // rejected. A WorldPose against a general/2D root surfaces the native
+        // InvalidRootPlacement error rather than silently materializing identity.
         var pose = worldPose ?? NodePose.Identity;
-        Entity entity = NativeMethods.acacia_node_asset_instantiate(_handle, ToFfiTransform(pose));
+        byte hasTransform = (byte)(worldPose.HasValue ? 1 : 0);
+        Entity entity = NativeMethods.acacia_node_asset_instantiate(_handle, ToFfiTransform(pose), hasTransform);
         if (entity.Bits == 0)
             throw new InvalidOperationException(NativeErrors.Describe("Node asset spawn failed."));
         return new Node(entity);

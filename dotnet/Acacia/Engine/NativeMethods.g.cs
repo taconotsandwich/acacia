@@ -2168,9 +2168,9 @@ internal static partial class NativeMethods
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_node_asset_unload(ulong handle);
 
-    /// <summary>Instantiate a node asset at the given 3D transform.</summary>
+    /// <summary>Instantiate a node asset. When has_transform is non-zero the 3D root transform places the root (a 3D-rooted-asset affordance); when zero no root placement is requested and the asset spawns at its authored transforms.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern Entity acacia_node_asset_instantiate(ulong handle, FfiTransform3D transform);
+    internal static extern Entity acacia_node_asset_instantiate(ulong handle, FfiTransform3D transform, byte has_transform);
 
     /// <summary>Read the ParticleEmitter component from an entity.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]

@@ -1184,7 +1184,7 @@ acacia_status_code acacia_node_load_get_root(const uint8_t* node_id_ptr, acacia_
 acacia_status_code acacia_node_clone(uint64_t source_entity, uint64_t parent_entity, uint8_t has_parent, float pos_x, float pos_y, float pos_z, float rot_x, float rot_y, float rot_z, float rot_w, uint8_t has_transform_3d, uint64_t* out_entity);
 uint64_t acacia_node_asset_load_ref(const uint8_t* asset_id_ptr);
 acacia_status_code acacia_node_asset_unload(uint64_t handle);
-acacia_entity acacia_node_asset_instantiate(uint64_t handle, acacia_transform3_d transform);
+acacia_entity acacia_node_asset_instantiate(uint64_t handle, acacia_transform3_d transform, uint8_t has_transform);
 acacia_status_code acacia_particle_emitter_get(acacia_entity entity, acacia_particle_emitter* out);
 acacia_status_code acacia_particle_emitter_set(acacia_entity entity, const acacia_particle_emitter* data);
 acacia_status_code acacia_particle_emitter_play(acacia_entity entity);

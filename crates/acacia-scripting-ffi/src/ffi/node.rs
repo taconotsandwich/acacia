@@ -1492,6 +1492,109 @@ mod tests {
         clear_world_ptr();
     }
 
+    /// Cloning a 2D node (no 3D transform override) preserves the source's 2D
+    /// local transform on the clone. Pose plumbing is dimension-aware: the 3D
+    /// override path is never taken for a 2D root.
+    #[test]
+    fn node_clone_2d_preserves_2d_transform() {
+        use acacia_ecs::transform2d::LocalTransform2D;
+        use glam::Vec2;
+
+        let mut world = setup_node_world();
+        let source = acacia_node::create_node(&mut world, acacia_node::NodeDimension::D2);
+        let local = LocalTransform2D {
+            position: Vec2::new(3.0, -7.0),
+            rotation: 1.25,
+            scale: Vec2::new(2.0, 0.5),
+        };
+        world.add_component(source, local);
+        assert!(set_world_ptr(&mut world as *mut World));
+
+        let mut out = FfiEntity(0);
+        let status = unsafe {
+            acacia_node_clone(
+                FfiEntity::from(source),
+                FfiEntity(0),
+                0, // has_parent
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                1.0,
+                0, // has_transform_3d: never set for a 2D clone
+                &mut out as *mut FfiEntity,
+            )
+        };
+        clear_world_ptr();
+
+        assert_eq!(status, StatusCode::Ok);
+        let cloned = acacia_core::Entity::from(out);
+        assert_eq!(
+            acacia_node::node_dimension(&world, cloned),
+            Some(acacia_node::NodeDimension::D2)
+        );
+        let cloned_local = world
+            .get_component::<LocalTransform2D>(cloned)
+            .copied()
+            .expect("2D clone keeps its 2D local transform");
+        assert_eq!(cloned_local, local);
+        assert!(
+            world
+                .get_component::<acacia_ecs::transform3d::LocalTransform3D>(cloned)
+                .is_none(),
+            "a 2D clone carries no 3D transform"
+        );
+    }
+
+    /// Cloning a general node yields a general clone with no transform component of
+    /// any kind -- there is no pose to clone or override.
+    #[test]
+    fn node_clone_general_has_no_transforms() {
+        let mut world = setup_node_world();
+        let source = acacia_node::create_node(&mut world, acacia_node::NodeDimension::General);
+        assert!(set_world_ptr(&mut world as *mut World));
+
+        let mut out = FfiEntity(0);
+        let status = unsafe {
+            acacia_node_clone(
+                FfiEntity::from(source),
+                FfiEntity(0),
+                0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                1.0,
+                0,
+                &mut out as *mut FfiEntity,
+            )
+        };
+        clear_world_ptr();
+
+        assert_eq!(status, StatusCode::Ok);
+        let cloned = acacia_core::Entity::from(out);
+        assert_eq!(
+            acacia_node::node_dimension(&world, cloned),
+            Some(acacia_node::NodeDimension::General)
+        );
+        assert!(
+            world
+                .get_component::<acacia_ecs::transform3d::LocalTransform3D>(cloned)
+                .is_none(),
+            "a general clone carries no 3D transform"
+        );
+        assert!(
+            world
+                .get_component::<acacia_ecs::transform2d::LocalTransform2D>(cloned)
+                .is_none(),
+            "a general clone carries no 2D transform"
+        );
+    }
+
     #[test]
     fn node_find_by_name_skips_raw_entities() {
         let mut world = setup_node_world();
