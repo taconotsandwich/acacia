@@ -42,7 +42,8 @@ public sealed class Transform3D : Component3D
             unsafe
             {
                 Vec3 v;
-                NativeMethods.acacia_entity_get_global_position_3d(_entity, (IntPtr)(&v));
+                var status = NativeMethods.acacia_entity_get_global_position_3d(_entity, (IntPtr)(&v));
+                ThrowIfFailed(status, "Failed to read world position");
                 return new System.Numerics.Vector3(v.X, v.Y, v.Z);
             }
         }
@@ -70,7 +71,8 @@ public sealed class Transform3D : Component3D
             unsafe
             {
                 Vec3 v;
-                NativeMethods.acacia_entity_get_position_3d(_entity, (IntPtr)(&v));
+                var status = NativeMethods.acacia_entity_get_position_3d(_entity, (IntPtr)(&v));
+                ThrowIfFailed(status, "Failed to read local position");
                 return new System.Numerics.Vector3(v.X, v.Y, v.Z);
             }
         }
@@ -80,7 +82,8 @@ public sealed class Transform3D : Component3D
             unsafe
             {
                 var v = new Vec3 { X = value.X, Y = value.Y, Z = value.Z };
-                NativeMethods.acacia_entity_set_position_3d(_entity, (IntPtr)(&v));
+                var status = NativeMethods.acacia_entity_set_position_3d(_entity, (IntPtr)(&v));
+                ThrowIfFailed(status, "Failed to write local position");
             }
         }
     }
@@ -92,7 +95,8 @@ public sealed class Transform3D : Component3D
         unsafe
         {
             FfiTransform3D t;
-            NativeMethods.acacia_entity_get_global_transform_3d(_entity, (IntPtr)(&t));
+            var status = NativeMethods.acacia_entity_get_global_transform_3d(_entity, (IntPtr)(&t));
+            ThrowIfFailed(status, "Failed to read world transform");
             return FromFfiTransform(t);
         }
     }
@@ -104,7 +108,8 @@ public sealed class Transform3D : Component3D
         unsafe
         {
             FfiTransform3D t;
-            NativeMethods.acacia_entity_get_transform_3d(_entity, (IntPtr)(&t));
+            var status = NativeMethods.acacia_entity_get_transform_3d(_entity, (IntPtr)(&t));
+            ThrowIfFailed(status, "Failed to read local transform");
             return FromFfiTransform(t);
         }
     }
@@ -119,7 +124,8 @@ public sealed class Transform3D : Component3D
         unsafe
         {
             var t = ToFfiTransform(position, rotation, scale);
-            NativeMethods.acacia_entity_set_transform_3d(_entity, (IntPtr)(&t));
+            var status = NativeMethods.acacia_entity_set_transform_3d(_entity, (IntPtr)(&t));
+            ThrowIfFailed(status, "Failed to write local transform");
         }
     }
 
@@ -160,7 +166,8 @@ public sealed class Transform3D : Component3D
             unsafe
             {
                 Quat q;
-                NativeMethods.acacia_entity_get_global_rotation_3d(_entity, (IntPtr)(&q));
+                var status = NativeMethods.acacia_entity_get_global_rotation_3d(_entity, (IntPtr)(&q));
+                ThrowIfFailed(status, "Failed to read world rotation");
                 return new System.Numerics.Quaternion(q.X, q.Y, q.Z, q.W);
             }
         }
@@ -308,13 +315,20 @@ public sealed class Transform3D : Component3D
         unsafe
         {
             FfiTransform3D t;
-            NativeMethods.acacia_entity_get_global_transform_3d(parent, (IntPtr)(&t));
+            var status = NativeMethods.acacia_entity_get_global_transform_3d(parent, (IntPtr)(&t));
+            ThrowIfFailed(status, "Failed to read parent world transform");
             (position, rotation, scale) = FromFfiTransform(t);
             return true;
         }
     }
 
     private void EnsureAlive() => EntityGuards.EnsureAlive(_entity);
+
+    private static void ThrowIfFailed(StatusCode status, string message)
+    {
+        if (status != StatusCode.Ok)
+            throw new InvalidOperationException(NativeErrors.Describe(message, status));
+    }
 
     private static (
         System.Numerics.Vector3 Position,

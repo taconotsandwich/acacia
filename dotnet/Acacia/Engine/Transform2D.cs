@@ -44,7 +44,8 @@ public sealed class Transform2D : Component2D
             unsafe
             {
                 Vec2 v;
-                NativeMethods.acacia_entity_get_position_2d(_entity, (IntPtr)(&v));
+                var status = NativeMethods.acacia_entity_get_position_2d(_entity, (IntPtr)(&v));
+                ThrowIfFailed(status, "Failed to read local position");
                 return new Vector2(v.X, v.Y);
             }
         }
@@ -54,7 +55,8 @@ public sealed class Transform2D : Component2D
             unsafe
             {
                 var v = new Vec2 { X = value.X, Y = value.Y };
-                NativeMethods.acacia_entity_set_position_2d(_entity, (IntPtr)(&v));
+                var status = NativeMethods.acacia_entity_set_position_2d(_entity, (IntPtr)(&v));
+                ThrowIfFailed(status, "Failed to write local position");
             }
         }
     }
@@ -68,7 +70,8 @@ public sealed class Transform2D : Component2D
             unsafe
             {
                 Vec2 v;
-                NativeMethods.acacia_entity_get_global_position_2d(_entity, (IntPtr)(&v));
+                var status = NativeMethods.acacia_entity_get_global_position_2d(_entity, (IntPtr)(&v));
+                ThrowIfFailed(status, "Failed to read world position");
                 return new Vector2(v.X, v.Y);
             }
         }
@@ -94,7 +97,8 @@ public sealed class Transform2D : Component2D
             unsafe
             {
                 float value;
-                NativeMethods.acacia_entity_get_rotation_2d(_entity, (IntPtr)(&value));
+                var status = NativeMethods.acacia_entity_get_rotation_2d(_entity, (IntPtr)(&value));
+                ThrowIfFailed(status, "Failed to read local rotation");
                 return value;
             }
         }
@@ -103,7 +107,8 @@ public sealed class Transform2D : Component2D
             EnsureAlive();
             unsafe
             {
-                NativeMethods.acacia_entity_set_rotation_2d(_entity, (IntPtr)(&value));
+                var status = NativeMethods.acacia_entity_set_rotation_2d(_entity, (IntPtr)(&value));
+                ThrowIfFailed(status, "Failed to write local rotation");
             }
         }
     }
@@ -117,7 +122,8 @@ public sealed class Transform2D : Component2D
             unsafe
             {
                 float value;
-                NativeMethods.acacia_entity_get_global_rotation_2d(_entity, (IntPtr)(&value));
+                var status = NativeMethods.acacia_entity_get_global_rotation_2d(_entity, (IntPtr)(&value));
+                ThrowIfFailed(status, "Failed to read world rotation");
                 return value;
             }
         }
@@ -175,7 +181,8 @@ public sealed class Transform2D : Component2D
         unsafe
         {
             FfiTransform2D t;
-            NativeMethods.acacia_entity_get_transform_2d(_entity, (IntPtr)(&t));
+            var status = NativeMethods.acacia_entity_get_transform_2d(_entity, (IntPtr)(&t));
+            ThrowIfFailed(status, "Failed to read local transform");
             return FromFfiTransform(t);
         }
     }
@@ -187,7 +194,8 @@ public sealed class Transform2D : Component2D
         unsafe
         {
             var t = ToFfiTransform(position, rotation, scale);
-            NativeMethods.acacia_entity_set_transform_2d(_entity, (IntPtr)(&t));
+            var status = NativeMethods.acacia_entity_set_transform_2d(_entity, (IntPtr)(&t));
+            ThrowIfFailed(status, "Failed to write local transform");
         }
     }
 
@@ -214,7 +222,8 @@ public sealed class Transform2D : Component2D
         unsafe
         {
             FfiTransform2D t;
-            NativeMethods.acacia_entity_get_global_transform_2d(_entity, (IntPtr)(&t));
+            var status = NativeMethods.acacia_entity_get_global_transform_2d(_entity, (IntPtr)(&t));
+            ThrowIfFailed(status, "Failed to read world transform");
             return FromFfiTransform(t);
         }
     }
@@ -236,13 +245,20 @@ public sealed class Transform2D : Component2D
         unsafe
         {
             FfiTransform2D t;
-            NativeMethods.acacia_entity_get_global_transform_2d(parent, (IntPtr)(&t));
+            var status = NativeMethods.acacia_entity_get_global_transform_2d(parent, (IntPtr)(&t));
+            ThrowIfFailed(status, "Failed to read parent world transform");
             (position, rotation, scale) = FromFfiTransform(t);
             return true;
         }
     }
 
     private void EnsureAlive() => EntityGuards.EnsureAlive(_entity);
+
+    private static void ThrowIfFailed(StatusCode status, string message)
+    {
+        if (status != StatusCode.Ok)
+            throw new InvalidOperationException(NativeErrors.Describe(message, status));
+    }
 
     private static (Vector2 Position, float Rotation, Vector2 Scale) FromFfiTransform(FfiTransform2D t)
     {
