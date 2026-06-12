@@ -2,8 +2,8 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use acacia_api_desc::{
-    ComponentCategory, ComponentClassification, ComponentDescriptor, DescriptorId, DescriptorKey,
-    DescriptorRef, FieldDescriptor, FieldId, FieldType,
+    ComponentCategory, ComponentClassification, ComponentDescriptor, ComponentDimension,
+    DescriptorId, DescriptorKey, DescriptorRef, FieldDescriptor, FieldId, FieldType,
 };
 use acacia_core::{AssetId, ComponentTypeId, Entity};
 use acacia_ecs::{Resource, World};
@@ -82,6 +82,11 @@ impl NodeComponentDescriptor {
             name,
             ComponentCategory::Custom("node".to_string()),
             ComponentClassification::authoring(),
+            // Generic (reflective / user / generated) registration path; the
+            // dimension is unknown here, so it defaults to `Any`. Builtins that
+            // require a dimension classify it through their explicit per-crate
+            // descriptors instead.
+            ComponentDimension::Any,
         );
         Self::with_component_descriptor(
             name,
@@ -190,6 +195,56 @@ impl NodeComponentRegistry {
         self.register_custom(descriptor);
     }
 
+    /// Register a runtime-only serializable component that declares an explicit
+    /// node dimension. Used for the builtin transform components: their
+    /// descriptors are the node's dimension itself (`LocalTransform3D` /
+    /// `GlobalTransform3D` are `Requires3D`, the 2D pair is `Requires2D`), so the
+    /// editor's Add Component picker never offers a transform on a general node.
+    pub fn register_runtime_with_dimension<T: 'static + Serialize + DeserializeOwned>(
+        &mut self,
+        name: &'static str,
+        dimension: ComponentDimension,
+    ) {
+        let type_id = ComponentTypeId::of::<T>();
+
+        let serialize_fn: SerializeFn = Arc::new(|world, entity| {
+            let component = world.get_component::<T>(entity)?;
+            toml::Value::try_from(component).ok()
+        });
+
+        let deserialize_fn: DeserializeFn = Arc::new(|world, entity, value| {
+            let component: T = value.clone().try_into().map_err(|e: toml::de::Error| {
+                NodeError::ComponentDeserialize {
+                    component: std::any::type_name::<T>().to_string(),
+                    message: e.to_string(),
+                }
+            })?;
+            world.add_component(entity, component);
+            Ok(())
+        });
+
+        let component_descriptor = ComponentDescriptor::new(
+            default_descriptor_key_for_component(name),
+            name,
+            name,
+            ComponentCategory::Custom("node".to_string()),
+            ComponentClassification::authoring(),
+            dimension,
+        );
+
+        let descriptor = NodeComponentDescriptor::with_component_descriptor(
+            name,
+            component_descriptor,
+            type_id,
+            serialize_fn,
+            deserialize_fn,
+            None,
+            Vec::new(),
+        );
+
+        self.register_custom(descriptor);
+    }
+
     /// Register a serializable component with an explicit authored-field
     /// descriptor. This is the non-reflective path used by generated metadata
     /// and tests that need stable field IDs in node files.
@@ -222,6 +277,8 @@ impl NodeComponentRegistry {
             name,
             ComponentCategory::Custom("node".to_string()),
             ComponentClassification::authoring(),
+            // Generic field-driven registration; dimension unknown here -> `Any`.
+            ComponentDimension::Any,
         );
         component_descriptor.fields = fields;
 
@@ -354,6 +411,8 @@ impl NodeComponentRegistry {
             name,
             ComponentCategory::Custom("node".to_string()),
             ComponentClassification::authoring(),
+            // Generic field-driven registration; dimension unknown here -> `Any`.
+            ComponentDimension::Any,
         );
         component_descriptor.fields = fields;
 
@@ -688,6 +747,7 @@ mod tests {
                 "Custom",
                 ComponentCategory::Custom("test".to_string()),
                 ComponentClassification::authoring(),
+                ComponentDimension::Any,
             ),
             type_id: ComponentTypeId::of::<TestHealth>(),
             serialize_fn: Arc::new(|_world, _entity| Some(toml::Value::String("custom".into()))),

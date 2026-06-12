@@ -80,6 +80,7 @@ pub fn register_pointlight2d_descriptor(registry: &mut NodeComponentRegistry) {
         "Point Light 2D",
         desc::ComponentCategory::Rendering,
         desc::ComponentClassification::authoring(),
+        desc::ComponentDimension::Requires2D,
     );
     cd.fields.push(desc::FieldDescriptor::new(
         "Enabled",

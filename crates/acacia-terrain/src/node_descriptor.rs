@@ -231,6 +231,7 @@ pub fn register_terrain_descriptor(registry: &mut NodeComponentRegistry) {
         "Terrain",
         desc::ComponentCategory::Rendering,
         desc::ComponentClassification::authoring(),
+        desc::ComponentDimension::Requires3D,
     );
     cd.fields.push(desc::FieldDescriptor::new(
         "TerrainData",

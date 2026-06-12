@@ -6621,8 +6621,8 @@ mod tests {
     use super::*;
     use crate::state::EditorState;
     use acacia_api_desc::{
-        ComponentCategory, ComponentClassification, ComponentDescriptor, DescriptorKey,
-        DescriptorManifest, DescriptorValue, FieldDescriptor, FieldType,
+        ComponentCategory, ComponentClassification, ComponentDescriptor, ComponentDimension,
+        DescriptorKey, DescriptorManifest, DescriptorValue, FieldDescriptor, FieldType,
     };
 
     fn audio_listener_host() -> (EditorHost, String) {
@@ -6632,6 +6632,7 @@ mod tests {
             "Audio Listener",
             ComponentCategory::Audio,
             ComponentClassification::authoring(),
+            ComponentDimension::Any,
         );
         descriptor
             .fields
@@ -6644,6 +6645,7 @@ mod tests {
             "Audio Emitter",
             ComponentCategory::Audio,
             ComponentClassification::authoring(),
+            ComponentDimension::Any,
         );
         let mut gain = FieldDescriptor::new("gain", "Gain", FieldType::F32);
         gain.default_value = Some(DescriptorValue::new(0.75));
@@ -7508,6 +7510,7 @@ mod tests {
             "Audio Listener",
             ComponentCategory::Audio,
             ComponentClassification::authoring(),
+            ComponentDimension::Any,
         );
         descriptor
             .fields
@@ -7700,6 +7703,7 @@ mod tests {
                 simple_name: "SampleBehaviour".to_string(),
                 type_id: 1,
                 callback_mask: 0,
+                dimension: None,
             }],
             None,
         );

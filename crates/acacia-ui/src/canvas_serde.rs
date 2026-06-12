@@ -162,6 +162,10 @@ pub fn register_ui_canvas_descriptor(registry: &mut NodeComponentRegistry) {
         "UI Canvas",
         desc::ComponentCategory::Ui,
         desc::ComponentClassification::authoring(),
+        // UICanvas functions without a transform (screen-space mode) and only
+        // consumes one opportunistically in world-space mode, so it is `Any` and
+        // may attach to a general node -- the spec precedent for this field.
+        desc::ComponentDimension::Any,
     );
     component_descriptor.fields = vec![
         desc::FieldDescriptor::new(

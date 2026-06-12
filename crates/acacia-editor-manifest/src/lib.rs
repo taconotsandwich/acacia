@@ -415,6 +415,49 @@ mod tests {
         );
     }
 
+    /// The harvested builtin manifest must carry each component's node dimension
+    /// so the editor's Add Component picker can filter by it. This proves the
+    /// `ComponentDimension` classification set on the engine-side descriptors
+    /// flows through the harvest (it rides on the cloned `ComponentDescriptor`)
+    /// into the editor model unchanged.
+    #[test]
+    fn builtin_manifest_carries_component_dimensions() {
+        use acacia_api_desc::ComponentDimension;
+
+        let manifest = build_builtin_manifest();
+
+        let expected: &[(&str, ComponentDimension)] = &[
+            // 2D renderers / physics / lights require a 2D node.
+            ("SpriteRenderer2D", ComponentDimension::Requires2D),
+            ("Tilemap", ComponentDimension::Requires2D),
+            ("Camera2D", ComponentDimension::Requires2D),
+            ("Rigidbody2D", ComponentDimension::Requires2D),
+            ("PointLight2D", ComponentDimension::Requires2D),
+            ("ParticleEmitter2D", ComponentDimension::Requires2D),
+            // 3D renderers / physics / lights require a 3D node.
+            ("MeshRenderer3D", ComponentDimension::Requires3D),
+            ("Camera3D", ComponentDimension::Requires3D),
+            ("DirectionalLight3D", ComponentDimension::Requires3D),
+            ("Rigidbody3D", ComponentDimension::Requires3D),
+            ("ParticleEmitter", ComponentDimension::Requires3D),
+            ("NavMeshSurface", ComponentDimension::Requires3D),
+            ("AudioListener3D", ComponentDimension::Requires3D),
+            // Dimension-agnostic components are `Any` and may attach to a general
+            // node. Layers is a bare mask; UICanvas consumes a transform only
+            // opportunistically (the spec precedent).
+            ("Layers", ComponentDimension::Any),
+        ];
+
+        for (name, dimension) in expected {
+            let descriptor = component(&manifest, name);
+            assert_eq!(
+                descriptor.dimension, *dimension,
+                "builtin `{name}` should classify as {dimension:?}, got {:?}",
+                descriptor.dimension
+            );
+        }
+    }
+
     fn component<'a>(manifest: &'a DescriptorManifest, name: &str) -> &'a ComponentDescriptor {
         manifest
             .components

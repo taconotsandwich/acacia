@@ -55,6 +55,7 @@ pub fn register_mesh_filter_descriptor(registry: &mut NodeComponentRegistry) {
         "Mesh Filter",
         desc::ComponentCategory::Rendering,
         desc::ComponentClassification::authoring(),
+        desc::ComponentDimension::Requires3D,
     );
     component_descriptor.fields.push(desc::FieldDescriptor::new(
         "Mesh",

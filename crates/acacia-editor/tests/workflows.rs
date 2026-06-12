@@ -1,6 +1,6 @@
 use acacia_api_desc::{
-    ComponentCategory, ComponentClassification, ComponentDescriptor, DescriptorKey,
-    DescriptorManifest, DescriptorValue, FieldDescriptor, FieldType,
+    ComponentCategory, ComponentClassification, ComponentDescriptor, ComponentDimension,
+    DescriptorKey, DescriptorManifest, DescriptorValue, FieldDescriptor, FieldType,
 };
 use acacia_editor::{
     host::{EditorHost, EditorHostRequest, EditorHostValue},
@@ -588,6 +588,7 @@ fn headless_component_manifest() -> DescriptorManifest {
         "Headless Emitter",
         ComponentCategory::Custom("test".to_string()),
         ComponentClassification::authoring(),
+        ComponentDimension::Any,
     );
     let mut gain = FieldDescriptor::new("gain", "Gain", FieldType::F32);
     gain.default_value = Some(DescriptorValue::new(0.75));

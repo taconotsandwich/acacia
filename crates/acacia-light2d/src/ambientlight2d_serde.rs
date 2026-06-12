@@ -72,6 +72,7 @@ pub fn register_ambientlight2d_descriptor(registry: &mut NodeComponentRegistry) 
         "Ambient Light 2D",
         desc::ComponentCategory::Rendering,
         desc::ComponentClassification::authoring(),
+        desc::ComponentDimension::Requires2D,
     );
     cd.fields.push(desc::FieldDescriptor::new(
         "Enabled",

@@ -2646,8 +2646,8 @@ mod tests {
     use super::*;
     use crate::state::SceneNode;
     use acacia_api_desc::{
-        ComponentCategory, ComponentClassification, ComponentDescriptor, DescriptorKey,
-        FieldDescriptor, FieldType,
+        ComponentCategory, ComponentClassification, ComponentDescriptor, ComponentDimension,
+        DescriptorKey, FieldDescriptor, FieldType,
     };
 
     fn audio_listener_service() -> (EditorService, String) {
@@ -2657,6 +2657,7 @@ mod tests {
             "Audio Listener",
             ComponentCategory::Audio,
             ComponentClassification::authoring(),
+            ComponentDimension::Any,
         );
         descriptor
             .fields
@@ -3304,6 +3305,7 @@ mod tests {
                 simple_name: "Player".to_string(),
                 type_id: 7,
                 callback_mask: 0,
+                dimension: None,
             }],
             info_message: "C# scripts built to /tmp/out.".to_string(),
         };
@@ -3526,6 +3528,7 @@ mod tests {
                 name,
                 ComponentCategory::Custom("test".to_string()),
                 ComponentClassification::authoring(),
+                ComponentDimension::Any,
             )
         }
         let mut manifest = DescriptorManifest::new();

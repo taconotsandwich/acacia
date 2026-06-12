@@ -1968,6 +1968,7 @@ mod tests {
                 simple_name: "RealBehavior".to_string(),
                 type_id: 1,
                 callback_mask: 0,
+                dimension: None,
             }],
             None,
         );
@@ -1977,6 +1978,7 @@ mod tests {
             "Health",
             ComponentCategory::Core,
             acacia_api_desc::ComponentClassification::authoring(),
+            acacia_api_desc::ComponentDimension::Any,
         );
         descriptor
             .fields
@@ -2024,6 +2026,7 @@ mod tests {
             "Health",
             ComponentCategory::Core,
             acacia_api_desc::ComponentClassification::authoring(),
+            acacia_api_desc::ComponentDimension::Any,
         );
         descriptor
             .fields

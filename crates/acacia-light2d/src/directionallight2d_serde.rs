@@ -87,6 +87,7 @@ pub fn register_directionallight2d_descriptor(registry: &mut NodeComponentRegist
         "Directional Light 2D",
         desc::ComponentCategory::Rendering,
         desc::ComponentClassification::authoring(),
+        desc::ComponentDimension::Requires2D,
     );
     cd.fields.push(desc::FieldDescriptor::new(
         "Enabled",

@@ -353,6 +353,7 @@ pub fn register_camera_descriptor(registry: &mut NodeComponentRegistry) {
         "Camera3D",
         desc::ComponentCategory::Rendering,
         desc::ComponentClassification::authoring(),
+        desc::ComponentDimension::Requires3D,
     );
     component_descriptor.fields.push(desc::FieldDescriptor::new(
         "ProjectionType",

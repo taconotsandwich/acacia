@@ -101,6 +101,7 @@ pub fn register_shadowcaster2d_descriptor(registry: &mut NodeComponentRegistry) 
         "Shadow Caster 2D",
         desc::ComponentCategory::Rendering,
         desc::ComponentClassification::authoring(),
+        desc::ComponentDimension::Requires2D,
     );
     cd.fields.push(desc::FieldDescriptor::new(
         "Shape",

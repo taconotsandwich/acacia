@@ -78,6 +78,7 @@ pub fn register_mesh_renderer_descriptor(registry: &mut NodeComponentRegistry) {
         "Mesh Renderer",
         desc::ComponentCategory::Rendering,
         desc::ComponentClassification::authoring(),
+        desc::ComponentDimension::Requires3D,
     );
     component_descriptor.fields.push(desc::FieldDescriptor::new(
         "Material",

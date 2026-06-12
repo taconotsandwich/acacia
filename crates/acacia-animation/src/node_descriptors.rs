@@ -339,6 +339,9 @@ fn animation_descriptor(
         display_name,
         desc::ComponentCategory::Animation,
         classification,
+        // The 3D skeletal-animation rig (Animator3D, skeleton/skin/morph refs,
+        // pose output) lives on a 3D skinned-mesh node.
+        desc::ComponentDimension::Requires3D,
     );
     descriptor.fields = fields;
     descriptor

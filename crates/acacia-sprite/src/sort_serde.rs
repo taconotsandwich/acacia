@@ -89,6 +89,7 @@ pub fn register_parallax_layer_descriptor(registry: &mut NodeComponentRegistry) 
         "Parallax Layer",
         desc::ComponentCategory::Rendering,
         desc::ComponentClassification::authoring(),
+        desc::ComponentDimension::Requires2D,
     );
     cd.fields.push(desc::FieldDescriptor::new(
         "ScrollX",
@@ -150,6 +151,7 @@ fn register_marker(
         display_name,
         desc::ComponentCategory::Rendering,
         desc::ComponentClassification::authoring(),
+        desc::ComponentDimension::Requires2D,
     );
 
     registry.register_custom(NodeComponentDescriptor::with_component_descriptor(

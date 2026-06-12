@@ -79,12 +79,20 @@ fn vfx_descriptor(
     display_name: &'static str,
     fields: Vec<desc::FieldDescriptor>,
 ) -> desc::ComponentDescriptor {
+    // A particle emitter spawns into world space, so it requires a node of its
+    // dimension. `ParticleEmitter` is 3D; `ParticleEmitter2D` is 2D.
+    let dimension = if name.ends_with("2D") {
+        desc::ComponentDimension::Requires2D
+    } else {
+        desc::ComponentDimension::Requires3D
+    };
     let mut descriptor = desc::ComponentDescriptor::new(
         desc::DescriptorKey::new(format!("acacia.vfx.{name}")).unwrap(),
         name,
         display_name,
         desc::ComponentCategory::Custom("vfx".to_string()),
         desc::ComponentClassification::authoring(),
+        dimension,
     );
     descriptor.fields = fields;
     descriptor

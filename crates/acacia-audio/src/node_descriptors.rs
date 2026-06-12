@@ -262,12 +262,21 @@ fn audio_descriptor(
     display_name: &'static str,
     fields: Vec<desc::FieldDescriptor>,
 ) -> desc::ComponentDescriptor {
+    // Spatial audio sources and listeners are positional, so they require a node
+    // of their dimension. The `3D`/`2D` suffix in the component name is the
+    // authoritative split (`AudioSource3D`/`AudioListener3D` vs the 2D pair).
+    let dimension = if name.ends_with("2D") {
+        desc::ComponentDimension::Requires2D
+    } else {
+        desc::ComponentDimension::Requires3D
+    };
     let mut descriptor = desc::ComponentDescriptor::new(
         desc::DescriptorKey::new(format!("acacia.audio.{name}")).unwrap(),
         name,
         display_name,
         desc::ComponentCategory::Audio,
         desc::ComponentClassification::authoring(),
+        dimension,
     );
     descriptor.fields = fields;
     descriptor

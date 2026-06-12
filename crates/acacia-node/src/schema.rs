@@ -116,6 +116,13 @@ impl ComponentSchema {
             self.name.clone(),
             desc::ComponentCategory::Scripting,
             desc::ComponentClassification::authoring(),
+            // Scripts derive their dimension from the C# base class
+            // (`AcaciaScript` = general, `AcaciaScript2D`/`AcaciaScript3D` = 2D/3D),
+            // but the source generator does not yet record it in this schema.
+            // Until it does, the component descriptor stays `Any`; the editor's
+            // attach-time guard reads the script's dimension from the behaviour
+            // manifest instead.
+            desc::ComponentDimension::Any,
         );
         descriptor.required = self
             .requires

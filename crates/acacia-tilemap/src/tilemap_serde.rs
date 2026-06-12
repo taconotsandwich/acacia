@@ -157,6 +157,7 @@ pub fn register_tilemap_descriptor(registry: &mut NodeComponentRegistry) {
         "Tilemap",
         desc::ComponentCategory::Rendering,
         desc::ComponentClassification::authoring(),
+        desc::ComponentDimension::Requires2D,
     );
     cd.fields.push(desc::FieldDescriptor::new(
         "Tileset",

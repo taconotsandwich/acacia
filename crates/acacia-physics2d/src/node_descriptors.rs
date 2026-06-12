@@ -206,6 +206,9 @@ fn physics2d_descriptor(
         display_name,
         desc::ComponentCategory::Physics,
         desc::ComponentClassification::authoring(),
+        // The 2D physics family (colliders, rigidbody, character controller,
+        // collision layers) simulates in 2D world space.
+        desc::ComponentDimension::Requires2D,
     );
     descriptor.fields = fields;
     descriptor

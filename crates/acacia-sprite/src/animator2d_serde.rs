@@ -65,6 +65,7 @@ pub fn register_animator2d_descriptor(registry: &mut NodeComponentRegistry) {
         "Animator2D",
         desc::ComponentCategory::Rendering,
         desc::ComponentClassification::authoring(),
+        desc::ComponentDimension::Requires2D,
     );
     cd.fields.push(desc::FieldDescriptor::new(
         "Clip",

@@ -167,6 +167,9 @@ fn physics_descriptor(
         display_name,
         desc::ComponentCategory::Physics,
         desc::ComponentClassification::authoring(),
+        // The 3D physics family (colliders, rigidbody, character controller)
+        // simulates in 3D world space.
+        desc::ComponentDimension::Requires3D,
     );
     descriptor.fields = fields;
     descriptor

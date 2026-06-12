@@ -226,6 +226,9 @@ fn render_descriptor(
         display_name,
         desc::ComponentCategory::Rendering,
         desc::ComponentClassification::authoring(),
+        // Every 3D-render component (mesh / skinned-mesh / billboard / decal /
+        // lights) needs a world position, so it requires a 3D node.
+        desc::ComponentDimension::Requires3D,
     );
     descriptor.fields = fields;
     descriptor

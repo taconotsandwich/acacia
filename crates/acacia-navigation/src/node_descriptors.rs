@@ -171,6 +171,8 @@ fn navigation_descriptor(
         display_name,
         desc::ComponentCategory::Custom("navigation".to_string()),
         desc::ComponentClassification::authoring(),
+        // Navigation surfaces, agents, and obstacles are 3D world constructs.
+        desc::ComponentDimension::Requires3D,
     );
     descriptor.fields = fields;
     descriptor
