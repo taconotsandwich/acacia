@@ -478,7 +478,9 @@ public class ScannerTests : IClassFixture<ScannerFixture>
         var ty = prefab.GetProperty("type");
         Assert.Equal("assetRef", ty.GetProperty("kind").GetString());
 
-        var assetType = ty.GetProperty("assetType");
+        // Snake_case key: serde renames the FieldType variant tags only, not the
+        // struct-variant fields, so Rust expects "asset_type" verbatim.
+        var assetType = ty.GetProperty("asset_type");
         Assert.Equal("NodeAsset", assetType.GetProperty("key").GetString());
         // Cross-language guarantee: the generator's UUIDv5 helper must match Rust
         // DescriptorKey::new("NodeAsset").descriptor_id(). This hardcoded value is

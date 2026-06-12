@@ -363,14 +363,18 @@ namespace Acacia.SourceGenerator
             // acacia_api_desc::FieldType. The asset_type DescriptorRef carries the
             // type argument's short name as its key and the matching UUIDv5 id, so
             // the editor's reference picker can kind-filter against T. Both id and
-            // key are required by the Rust DescriptorRef deserializer.
+            // key are required by the Rust DescriptorRef deserializer. NOTE the
+            // snake_case `asset_type` key: serde's `rename_all = "camelCase"` on
+            // the FieldType enum renames the VARIANT tags only, not struct-variant
+            // fields, and a camelCase key would be silently ignored (the Option
+            // field defaults to None, losing the picker filter).
             if (type is INamedTypeSymbol named &&
                 named.Name == "AssetRef" &&
                 named.TypeArguments.Length == 1)
             {
                 string key = named.TypeArguments[0].Name;
                 string id = ComputeDescriptorUuid(key);
-                return "{\"kind\":\"assetRef\",\"assetType\":{\"id\":" +
+                return "{\"kind\":\"assetRef\",\"asset_type\":{\"id\":" +
                     JsonString(id) + ",\"key\":" + JsonString(key) + "}}";
             }
 
