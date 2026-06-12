@@ -2943,11 +2943,29 @@ namespace Acacia.SourceGenerator
                 case "serializable":
                     return "{\"kind\":\"table\",\"fields\":" + BuildNestedDescriptorFieldsJson(field.SubFields) + "}";
                 case "data":
-                    return "{\"kind\":\"assetRef\",\"assetType\":null}";
+                {
+                    string dataKey = GetSimpleName(field.TypeName);
+                    if (!string.IsNullOrEmpty(dataKey))
+                        return "{\"kind\":\"assetRef\",\"asset_type\":{\"id\":" +
+                            JsonString(DescriptorIdForKey(dataKey)) + ",\"key\":" + JsonString(dataKey) + "}}";
+                    return "{\"kind\":\"assetRef\",\"asset_type\":null}";
+                }
                 case "assetRef":
-                    return "{\"kind\":\"assetRef\",\"assetType\":null}";
+                {
+                    string key = field.AssetTypeDisplayName ?? string.Empty;
+                    if (key.Length > 0)
+                        return "{\"kind\":\"assetRef\",\"asset_type\":{\"id\":" +
+                            JsonString(DescriptorIdForKey(key)) + ",\"key\":" + JsonString(key) + "}}";
+                    return "{\"kind\":\"assetRef\",\"asset_type\":null}";
+                }
                 case "assetRefBare":
-                    return "{\"kind\":\"assetRef\",\"assetType\":" + JsonString(GetSimpleName(field.TypeName)) + "}";
+                {
+                    string bareKey = GetSimpleName(field.TypeName);
+                    if (!string.IsNullOrEmpty(bareKey))
+                        return "{\"kind\":\"assetRef\",\"asset_type\":{\"id\":" +
+                            JsonString(DescriptorIdForKey(bareKey)) + ",\"key\":" + JsonString(bareKey) + "}}";
+                    return "{\"kind\":\"assetRef\",\"asset_type\":null}";
+                }
                 case "nodeRef":
                     return "{\"kind\":\"nodeRef\"}";
                 case "componentRef":

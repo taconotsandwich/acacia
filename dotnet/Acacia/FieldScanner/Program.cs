@@ -4,6 +4,7 @@
 // [SerializeField] private fields are ECS-backed too. Enums map to underlying integer type.
 
 using System.Reflection;
+using System.Runtime.Loader;
 using System.Text;
 using System.Text.Json;
 
@@ -33,6 +34,7 @@ static class FieldScanner
             EmitBinary(scan.Types, binOutputDir);
             EmitBehaviorManifest(scan.BehaviorManifestJson, binOutputDir);
             EmitDataManifest(scan.DataManifestJson, binOutputDir);
+            EmitDescriptorManifest(scan.DescriptorManifestJson, binOutputDir);
             return 0;
         }
         catch (Exception ex)
@@ -109,7 +111,10 @@ static class FieldScanner
             "Acacia.Generated.DataAssetManifest")
             ?? "{\"schemaVersion\":1,\"types\":[]}";
 
-        return new ScannedAssembly(ParseManifest(fieldJson), behaviorJson, dataJson);
+        string descriptorJson = ReadDescriptorManifestJson(assemblyPath)
+            ?? "{\"schemaVersion\":1,\"components\":[]}";
+
+        return new ScannedAssembly(ParseManifest(fieldJson), behaviorJson, dataJson, descriptorJson);
     }
 
     static string ReadGeneratedJsonConstant(Assembly assembly, string typeName, string description)
@@ -378,6 +383,47 @@ static class FieldScanner
         WriteIfChanged(path, json + Environment.NewLine);
     }
 
+    static void EmitDescriptorManifest(string json, string outputDir)
+    {
+        Directory.CreateDirectory(outputDir);
+        var path = Path.Combine(outputDir, "descriptor_manifest.json");
+        WriteIfChanged(path, json + Environment.NewLine);
+    }
+
+    // Loads the assembly in an isolated AssemblyLoadContext to invoke the
+    // GeneratedDescriptorManifest.DescriptorManifestJson property getter.
+    // Returns null if the type or property is absent, or if loading fails
+    // (e.g. missing native engine library in the test environment).
+    static string? ReadDescriptorManifestJson(string assemblyPath)
+    {
+        var assemblyDir = Path.GetDirectoryName(Path.GetFullPath(assemblyPath))!;
+        var alc = new AssemblyLoadContext("descriptor-reader", isCollectible: true);
+        alc.Resolving += (context, name) =>
+        {
+            var candidate = Path.Combine(assemblyDir, name.Name + ".dll");
+            return File.Exists(candidate) ? context.LoadFromAssemblyPath(candidate) : null;
+        };
+        try
+        {
+            var asm = alc.LoadFromAssemblyPath(assemblyPath);
+            var type = asm.GetType("Acacia.Engine.GeneratedDescriptorManifest");
+            if (type == null)
+                return null;
+            var prop = type.GetProperty(
+                "DescriptorManifestJson",
+                BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
+            return prop?.GetValue(null) as string;
+        }
+        catch
+        {
+            return null;
+        }
+        finally
+        {
+            alc.Unload();
+        }
+    }
+
     // -----------------------------------------------------------------------
     // Incremental write helpers
     // -----------------------------------------------------------------------
@@ -412,7 +458,7 @@ static class FieldScanner
     // Data types
     // -----------------------------------------------------------------------
 
-    record ScannedAssembly(List<ScannedType> Types, string BehaviorManifestJson, string DataManifestJson);
+    record ScannedAssembly(List<ScannedType> Types, string BehaviorManifestJson, string DataManifestJson, string DescriptorManifestJson);
     record ScannedField(string Name, MappedType Mapped);
     record ScannedDynamicField(string Name, DynamicMappedType Mapped);
     record ScannedType(string FullName, string SimpleName, ulong TypeId, List<ScannedField> Fields, List<ScannedDynamicField> DynamicFields, StructLayout Layout);

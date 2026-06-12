@@ -13,6 +13,7 @@ public class ScannerFixture : IDisposable
     public string BinFile { get; }
     public string BehaviorFile { get; }
     public string DataFile { get; }
+    public string DescriptorFile { get; }
     public int ScannerExitCode { get; }
     public string ScannerStderr { get; }
     public string FixtureDll { get; }
@@ -43,6 +44,7 @@ public class ScannerFixture : IDisposable
         BinFile = Path.Combine(binOut, "field_map.bin");
         BehaviorFile = Path.Combine(binOut, "behavior_manifest.json");
         DataFile = Path.Combine(binOut, "data_manifest.json");
+        DescriptorFile = Path.Combine(binOut, "descriptor_manifest.json");
     }
 
     public void Dispose()
@@ -494,6 +496,30 @@ public class ScannerTests : IClassFixture<ScannerFixture>
     {
         var json = File.ReadAllText(_f.DataFile);
         Assert.DoesNotContain("AbstractData", json);
+    }
+
+    [Fact]
+    public void BehaviorManifest_AssetRef_Field_Has_SnakeCase_AssetType_With_Id_And_Key()
+    {
+        using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(_f.DescriptorFile));
+        var components = doc.RootElement.GetProperty("components");
+        var assetRefScript = components.EnumerateArray()
+            .Single(c => c.GetProperty("key").GetString()!.Contains("AssetRefScript"));
+
+        var prefab = assetRefScript.GetProperty("fields").EnumerateArray()
+            .Single(f => f.GetProperty("name").GetString() == "_prefab");
+
+        var ty = prefab.GetProperty("ty");
+        Assert.Equal("assetRef", ty.GetProperty("kind").GetString());
+
+        // Snake_case key: serde renames FieldType variant tags only, not struct-variant
+        // fields, so Rust expects "asset_type" verbatim (not "assetType").
+        var assetType = ty.GetProperty("asset_type");
+        Assert.Equal("NodeAsset", assetType.GetProperty("key").GetString());
+        // UUIDv5 cross-language guarantee: Uuid::new_v5(NAMESPACE_URL,
+        // "acacia://descriptor/NodeAsset") = aad2d4e0-504a-58ab-89ae-cccd076d754d.
+        Assert.Equal("aad2d4e0-504a-58ab-89ae-cccd076d754d",
+            assetType.GetProperty("id").GetString());
     }
 
     private static System.Text.Json.JsonElement FindDataType(
