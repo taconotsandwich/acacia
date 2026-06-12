@@ -1471,14 +1471,19 @@ fn section_header_row(section: &InspectorSection) -> InspectorRow {
     }
 }
 
-/// Resolve a stored reference UUID to its display label. When no candidate's id
-/// matches (a dangling or unknown reference) the raw id is surfaced as
-/// "missing: <id>" so the bare UUID only ever appears in this exception path.
+/// Resolve a stored reference UUID to its display label. An empty id is the
+/// unset state and reads "None" (matching the picker's clear entry); when a
+/// non-empty id matches no candidate (a dangling or unknown reference) the raw
+/// id is surfaced as "missing: <id>" so the bare UUID only ever appears in
+/// this exception path.
 fn resolve_reference_label<'a, T: 'a>(
     id: &str,
     candidates: impl Iterator<Item = (&'a str, &'a T)>,
     label: impl Fn(&T) -> String,
 ) -> String {
+    if id.is_empty() {
+        return "None".to_string();
+    }
     for (candidate_id, item) in candidates {
         if candidate_id == id {
             return label(item);
@@ -2603,6 +2608,23 @@ mod tests {
         // searchable picker highlights.
         assert_eq!(row.value.as_str(), "Brick");
         assert_eq!(row.raw_value.as_str(), "asset-2");
+    }
+
+    #[test]
+    fn asset_row_shows_none_for_unset_reference() {
+        let assets = vec![AssetEntry::new(
+            "asset-1",
+            "Hero",
+            "Texture",
+            "art/hero.png",
+        )];
+        let field = ref_field("asset", "");
+        let row = inspector_row(&field, &options(&assets, &[]));
+
+        // An empty id is the unset state, not a dangling reference: it reads
+        // "None" like the picker's clear entry instead of "missing:".
+        assert_eq!(row.value.as_str(), "None");
+        assert_eq!(row.raw_value.as_str(), "");
     }
 
     #[test]
