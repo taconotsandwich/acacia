@@ -95,6 +95,12 @@ component ChannelField inherits Rectangle {
     // not rely on text comparison alone.
     property <bool> user-edited: false;
 
+    // Identity of the value this channel commits to; see FlatField's
+    // commit-stamp for why blur commits must verify it against the copy
+    // captured at typing time.
+    in property <string> commit-stamp;
+    property <string> typed-stamp;
+
     height: root.control-height;
     background: root.enabled ? Theme.field-bg : Theme.panel-bg;
     border-color: input.has-focus ? Theme.accent : Theme.soft-border;
@@ -143,6 +149,9 @@ component ChannelField inherits Rectangle {
         }
         edited => {
             root.user-edited = true;
+            // Capture the commit identity synchronously with the keystroke,
+            // before any selection change can retarget this field's bindings.
+            root.typed-stamp = root.commit-stamp;
         }
         // Commit on blur, but only an edit the user actually typed: the
         // backend can change the value under a focused field (undo, a
@@ -156,7 +165,9 @@ component ChannelField inherits Rectangle {
                 // set-text-focus so every window's menu bar gates identically.
                 EditorBridge.set-text-focus(true);
             } else {
-                if (root.user-edited && self.text != root.text) {
+                if (root.user-edited
+                    && root.typed-stamp == root.commit-stamp
+                    && self.text != root.text) {
                     root.accepted(self.text);
                 } else {
                     self.text = root.text;
@@ -608,6 +619,9 @@ component InspectorHeader inherits Rectangle {
         text: root.has-target
             ? (root.multi-node-target ? "Multiple Nodes" : EditorBridge.inspector-target-name)
             : "";
+        // rename-node resolves the inspector target at commit time, so a blur
+        // commit must be dropped when the target swapped under the focused field.
+        commit-stamp: EditorBridge.inspector-target-id + "\n" + EditorBridge.inspector-target-type;
         accepted(value) => {
             if (EditorBridge.inspector-can-rename && !root.multi-node-target) {
                 EditorBridge.rename-node(value);
@@ -994,6 +1008,15 @@ component FieldEditorRow inherits Rectangle {
     property <length> vec4-cell-width: Math.max(0px, (root.value-width - 12px) / 4);
     property <length> rgba-cell-width: Math.max(0px, (root.value-width - 38px) / 4);
     property <bool> row-editable: root.item.editable && !(root.target-type == "node" && EditorBridge.inspector-selection-count > 1);
+    // Live identity of the value this row edits. The text/channel fields
+    // capture it at typing time and drop a blur commit whose identity changed
+    // under them: row delegates are reused in place across an inspector
+    // target swap, so a still-focused field would otherwise commit the old
+    // target's text into the new target's field.
+    property <string> row-stamp: EditorBridge.inspector-target-id
+        + "\n" + root.target-type
+        + "\n" + root.item.component
+        + "\n" + root.item.field-key;
 
     height: root.row-height;
     background: transparent;
@@ -1074,6 +1097,7 @@ component FieldEditorRow inherits Rectangle {
         text-y-nudge: 0px;
         enabled: root.row-editable;
         text: root.item.value;
+        commit-stamp: root.row-stamp;
         accepted(value) => {
             if (root.item.script) {
                 EditorBridge.edit-script-field(root.item.component, root.item.field-key, value);
@@ -1101,6 +1125,7 @@ component FieldEditorRow inherits Rectangle {
             axis: "X";
             text: root.item.value-x;
             enabled: root.row-editable;
+            commit-stamp: root.row-stamp;
             accepted(value) => {
                 if (root.item.script) {
                     EditorBridge.edit-script-field(root.item.component, root.item.field-key, value + ", " + root.item.value-y);
@@ -1121,6 +1146,7 @@ component FieldEditorRow inherits Rectangle {
             axis: "Y";
             text: root.item.value-y;
             enabled: root.row-editable;
+            commit-stamp: root.row-stamp;
             accepted(value) => {
                 if (root.item.script) {
                     EditorBridge.edit-script-field(root.item.component, root.item.field-key, root.item.value-x + ", " + value);
@@ -1149,6 +1175,7 @@ component FieldEditorRow inherits Rectangle {
             axis: "X";
             text: root.item.value-x;
             enabled: root.row-editable;
+            commit-stamp: root.row-stamp;
             accepted(value) => {
                 if (root.item.script) {
                     EditorBridge.edit-script-field(root.item.component, root.item.field-key, value + ", " + root.item.value-y + ", " + root.item.value-z);
@@ -1167,6 +1194,7 @@ component FieldEditorRow inherits Rectangle {
             axis: "Y";
             text: root.item.value-y;
             enabled: root.row-editable;
+            commit-stamp: root.row-stamp;
             accepted(value) => {
                 if (root.item.script) {
                     EditorBridge.edit-script-field(root.item.component, root.item.field-key, root.item.value-x + ", " + value + ", " + root.item.value-z);
@@ -1185,6 +1213,7 @@ component FieldEditorRow inherits Rectangle {
             axis: "Z";
             text: root.item.value-z;
             enabled: root.row-editable;
+            commit-stamp: root.row-stamp;
             accepted(value) => {
                 if (root.item.script) {
                     EditorBridge.edit-script-field(root.item.component, root.item.field-key, root.item.value-x + ", " + root.item.value-y + ", " + value);
@@ -1211,6 +1240,7 @@ component FieldEditorRow inherits Rectangle {
             axis: "X";
             text: root.item.value-x;
             enabled: root.row-editable;
+            commit-stamp: root.row-stamp;
             accepted(value) => {
                 if (root.item.script) {
                     EditorBridge.edit-script-field(root.item.component, root.item.field-key, value + ", " + root.item.value-y + ", " + root.item.value-z + ", " + root.item.value-w);
@@ -1227,6 +1257,7 @@ component FieldEditorRow inherits Rectangle {
             axis: "Y";
             text: root.item.value-y;
             enabled: root.row-editable;
+            commit-stamp: root.row-stamp;
             accepted(value) => {
                 if (root.item.script) {
                     EditorBridge.edit-script-field(root.item.component, root.item.field-key, root.item.value-x + ", " + value + ", " + root.item.value-z + ", " + root.item.value-w);
@@ -1243,6 +1274,7 @@ component FieldEditorRow inherits Rectangle {
             axis: "Z";
             text: root.item.value-z;
             enabled: root.row-editable;
+            commit-stamp: root.row-stamp;
             accepted(value) => {
                 if (root.item.script) {
                     EditorBridge.edit-script-field(root.item.component, root.item.field-key, root.item.value-x + ", " + root.item.value-y + ", " + value + ", " + root.item.value-w);
@@ -1259,6 +1291,7 @@ component FieldEditorRow inherits Rectangle {
             axis: "W";
             text: root.item.value-w;
             enabled: root.row-editable;
+            commit-stamp: root.row-stamp;
             accepted(value) => {
                 if (root.item.script) {
                     EditorBridge.edit-script-field(root.item.component, root.item.field-key, root.item.value-x + ", " + root.item.value-y + ", " + root.item.value-z + ", " + value);
@@ -1292,6 +1325,7 @@ component FieldEditorRow inherits Rectangle {
             axis: "R";
             text: root.item.value-x;
             enabled: root.row-editable;
+            commit-stamp: root.row-stamp;
             accepted(value) => {
                 if (root.packed-rgba-row) {
                     if (root.item.script) {
@@ -1314,6 +1348,7 @@ component FieldEditorRow inherits Rectangle {
             axis: "G";
             text: root.item.value-y;
             enabled: root.row-editable;
+            commit-stamp: root.row-stamp;
             accepted(value) => {
                 if (root.packed-rgba-row) {
                     if (root.item.script) {
@@ -1336,6 +1371,7 @@ component FieldEditorRow inherits Rectangle {
             axis: "B";
             text: root.item.value-z;
             enabled: root.row-editable;
+            commit-stamp: root.row-stamp;
             accepted(value) => {
                 if (root.packed-rgba-row) {
                     if (root.item.script) {
@@ -1358,6 +1394,7 @@ component FieldEditorRow inherits Rectangle {
             axis: "A";
             text: root.item.value-w;
             enabled: root.row-editable;
+            commit-stamp: root.row-stamp;
             accepted(value) => {
                 if (root.packed-rgba-row) {
                     if (root.item.script) {
@@ -1401,6 +1438,7 @@ component FieldEditorRow inherits Rectangle {
             text-y-nudge: 0px;
             text: root.item.value;
             enabled: root.row-editable;
+            commit-stamp: root.row-stamp;
             accepted(value) => {
                 if (root.target-type == "asset") {
                     EditorBridge.edit-asset-field(root.item.field-key, value);

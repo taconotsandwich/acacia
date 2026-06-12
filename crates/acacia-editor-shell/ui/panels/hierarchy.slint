@@ -408,6 +408,10 @@ export component HierarchyPanel inherits Rectangle {
                             control-height: Theme.row-height;
                             text-size: Theme.font-label;
                             text: row.name;
+                            // rename-node resolves the inspector target at commit
+                            // time, so a blur commit must be dropped when the
+                            // selection swapped away mid-rename.
+                            commit-stamp: EditorBridge.inspector-target-id + "\n" + EditorBridge.inspector-target-type;
                             init => {
                                 self.focus();
                             }

@@ -393,6 +393,10 @@ export component AssetsPanel inherits Rectangle {
                 text: EditorBridge.selected-asset-name;
                 placeholder: "Asset name";
                 horizontal-stretch: 1;
+                // rename-asset resolves the selected asset at commit time, so a
+                // blur commit must be dropped when the selection swapped under
+                // the focused field.
+                commit-stamp: EditorBridge.selected-asset-path;
                 accepted(value) => {
                     EditorBridge.rename-asset(value);
                 }
@@ -401,6 +405,9 @@ export component AssetsPanel inherits Rectangle {
                 text: EditorBridge.selected-asset-labels;
                 placeholder: "labels, comma, separated";
                 width: 160px;
+                // set-asset-labels resolves the selected asset at commit time;
+                // same stale-blur hazard as the name field above.
+                commit-stamp: EditorBridge.selected-asset-path;
                 accepted(value) => {
                     EditorBridge.set-asset-labels(value);
                 }

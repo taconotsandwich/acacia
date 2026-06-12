@@ -1537,6 +1537,7 @@ fn log_entry_to_console(entry: &LogEntry) -> ConsoleEntry {
 /// `Console`-only refresh). Used after draining engine logs or pushing command
 /// output, both of which append to the same console model.
 fn sync_all_surfaces(window: &MainWindow, snapshot: &EditorPanelSnapshot) {
+    park_text_focus_before_target_change(window, snapshot);
     THUMBS.with(|thumbs| {
         dock::sinks::sync_all(window, snapshot, thumbs);
         sync_floating_view_state(window);
@@ -1549,11 +1550,58 @@ fn sync_all_surfaces(window: &MainWindow, snapshot: &EditorPanelSnapshot) {
     set_main_window_document_edited(window, snapshot.is_world_dirty);
 }
 
+/// Blur any focused text field before a refresh swaps the inspector to a
+/// different target. Same-length inspector refreshes reuse the row delegates in
+/// place (see `set_inspector_rows_preserving`), so a field left focused across a
+/// target swap keeps its typed text and `user-edited` flag while the row data —
+/// and the bridge `inspector-target-id` that field commits resolve against —
+/// move to the new target underneath it (live-found on browser-quest: an
+/// asset's "axe" kind string offered to a node's Sort Layer). The park keeps
+/// the swap from inheriting a live edit: the phantom caret disappears and the
+/// root scope's `changed has-focus` clears the shared `text-input-focused`
+/// gate, re-arming the menu shortcuts.
+///
+/// What the park can NOT do is direct where the in-flight edit goes: Slint runs
+/// `changed has-focus` deferred in the event loop, so the field's blur callback
+/// fires only AFTER this refresh has installed the new target — every live
+/// property it reads names the new target by then. The blur commit is therefore
+/// identity-stamped in the field widgets themselves (`commit-stamp` captured at
+/// typing time, see FlatField in widgets.slint): a stale commit is dropped, so
+/// a target swap discards an uncommitted edit rather than misdirecting it.
+fn park_text_focus_before_target_change(window: &MainWindow, snapshot: &EditorPanelSnapshot) {
+    let bridge = window.global::<EditorBridge>();
+    if !bridge.get_text_input_focused() {
+        return;
+    }
+    if bridge.get_inspector_target_id().as_str() == snapshot.inspector_target_id
+        && bridge.get_inspector_target_type().as_str() == snapshot.inspector_target_type
+    {
+        return;
+    }
+    // The focused field may live in any window (main or a floating panel), and
+    // window focus is per-window in Slint: park them all so the owning window's
+    // field blurs now. The non-owning windows just re-arm their shortcut roots.
+    window.invoke_give_root_focus();
+    FLOATING_WINDOWS.with(|cell| {
+        for floating in cell.borrow().iter() {
+            floating.invoke_give_root_focus();
+        }
+    });
+}
+
 fn sync_hints_surfaces(
     window: &MainWindow,
     snapshot: &EditorPanelSnapshot,
     hints: &[EditorRefreshHint],
 ) {
+    if hints.iter().any(|hint| {
+        matches!(
+            hint,
+            EditorRefreshHint::Inspector | EditorRefreshHint::Assets
+        )
+    }) {
+        park_text_focus_before_target_change(window, snapshot);
+    }
     THUMBS.with(|thumbs| {
         dock::sinks::sync_hints(window, snapshot, hints, thumbs);
         sync_floating_view_state(window);
@@ -7168,6 +7216,124 @@ mod tests {
                  so the popup's search field unwedges focus on every close path"
             );
         }
+    }
+
+    /// INVARIANT: every refresh funnel that can swap the inspector to a different
+    /// target must call `park_text_focus_before_target_change` before its sinks
+    /// run. Same-length inspector refreshes reuse the row delegates in place (so
+    /// a focused field survives the swap with its typed text and `user-edited`
+    /// flag), wedging the shared `text-input-focused` gate and leaving a phantom
+    /// caret in whatever row lands at that position (live-found on browser-quest:
+    /// an asset's "axe" kind string offered to a node's Sort Layer). The park
+    /// blurs the field at the swap and re-arms the shortcut roots. It does NOT by
+    /// itself decide where the in-flight edit goes — `changed has-focus` runs
+    /// deferred, after the sinks — which is why the blur commit is additionally
+    /// identity-stamped (see `blur_commits_are_identity_stamped`).
+    #[test]
+    fn refresh_funnels_park_text_focus_before_target_swaps() {
+        let main_src = include_str!("main.rs");
+        let fn_body = |name: &str| {
+            let start = main_src
+                .find(name)
+                .unwrap_or_else(|| panic!("`{name}` not found in main.rs"));
+            let len = main_src[start..]
+                .find("\n}\n")
+                .unwrap_or_else(|| panic!("`{name}`: no top-level closing brace"));
+            &main_src[start..start + len]
+        };
+        for funnel in ["fn sync_all_surfaces(", "fn sync_hints_surfaces("] {
+            let body = fn_body(funnel);
+            let park_pos = body.find("park_text_focus_before_target_change(window, snapshot)");
+            let sink_pos = body.find("THUMBS.with");
+            match (park_pos, sink_pos) {
+                (Some(park), Some(sink)) => assert!(
+                    park < sink,
+                    "{funnel} must park text focus BEFORE its sinks swap the rows"
+                ),
+                _ => panic!(
+                    "{funnel} must call park_text_focus_before_target_change(window, snapshot) \
+                     ahead of its THUMBS sink sync"
+                ),
+            }
+        }
+        // The park itself: gate on the shared focus flag, fire only when the
+        // target identity (id or type) actually changes, and give every window's
+        // root scope its focus so the owning window's field blurs.
+        let park = fn_body("fn park_text_focus_before_target_change(");
+        for needle in [
+            "get_text_input_focused()",
+            "get_inspector_target_id()",
+            "get_inspector_target_type()",
+            "window.invoke_give_root_focus()",
+            "floating.invoke_give_root_focus()",
+        ] {
+            assert!(
+                park.contains(needle),
+                "park_text_focus_before_target_change must use `{needle}`"
+            );
+        }
+    }
+
+    /// INVARIANT: blur commits must be identity-guarded. `changed has-focus` runs
+    /// deferred in the event loop, so by the time a parked field's blur callback
+    /// fires, the sinks have already swapped the bridge target and the reused row
+    /// delegates under it — every live property names the NEW target. The only
+    /// state from typing time is what the field captured synchronously in its
+    /// `edited` handler: `typed-stamp`. A blur commit whose live `commit-stamp`
+    /// no longer matches that capture is dropped (live-found on browser-quest:
+    /// with axe.power equal to bluesword.power, an in-flight axe edit landed in
+    /// bluesword — the equal value suppressed the `changed text` re-seed that
+    /// otherwise masks the race).
+    #[test]
+    fn blur_commits_are_identity_stamped() {
+        let widgets_src = include_str!("../ui/widgets.slint");
+        let inspector_src = include_str!("../ui/panels/inspector.slint");
+        let assets_src = include_str!("../ui/panels/assets.slint");
+        let hierarchy_src = include_str!("../ui/panels/hierarchy.slint");
+
+        // Both text widgets capture the stamp at typing time and gate the blur
+        // commit on it still matching.
+        for (label, src) in [("FlatField", widgets_src), ("ChannelField", inspector_src)] {
+            assert!(
+                src.contains("root.typed-stamp = root.commit-stamp"),
+                "{label} must capture commit-stamp synchronously in `edited`"
+            );
+            assert!(
+                src.contains("root.typed-stamp == root.commit-stamp"),
+                "{label} must gate its blur commit on the captured stamp"
+            );
+        }
+
+        // Every inspector value row binds the shared row identity; the header
+        // rename, assets selection strip, and hierarchy inline rename bind the
+        // identity their commit handlers resolve at commit time.
+        assert!(
+            inspector_src.contains("property <string> row-stamp"),
+            "FieldEditorRow must define the shared row identity stamp"
+        );
+        assert!(
+            inspector_src
+                .matches("commit-stamp: root.row-stamp;")
+                .count()
+                >= 15,
+            "every FieldEditorRow text/channel/color widget must bind commit-stamp \
+             (1 text + 13 channels + 1 color)"
+        );
+        assert!(
+            inspector_src.contains("commit-stamp: EditorBridge.inspector-target-id"),
+            "the inspector header rename field must stamp the inspector target"
+        );
+        assert_eq!(
+            assets_src
+                .matches("commit-stamp: EditorBridge.selected-asset-path;")
+                .count(),
+            2,
+            "the assets selection strip name+labels fields must stamp the selected asset"
+        );
+        assert!(
+            hierarchy_src.contains("commit-stamp: EditorBridge.inspector-target-id"),
+            "the hierarchy inline-rename field must stamp the rename target"
+        );
     }
 
     /// `reference-picker-opened` makes the picker-open kind/asset-kind main-owned

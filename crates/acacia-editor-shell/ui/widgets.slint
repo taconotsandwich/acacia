@@ -138,6 +138,18 @@ export component FlatField inherits Rectangle {
     // reapply what the user just undid.
     property <bool> user-edited: false;
 
+    // Identity of the value this field commits to, bound by the caller (for
+    // inspector fields: target id + field key). The blur commit only fires
+    // while the live binding still matches the copy captured at typing time.
+    // `changed has-focus` runs deferred in the event loop, so when the
+    // inspector target swaps under a focused field (the row delegates are
+    // reused in place across a selection change), the blur callback sees the
+    // NEW target in every live property and would commit the old target's
+    // text into the new target's field. Callers that leave it unbound keep
+    // plain blur-commit semantics ("" always matches).
+    in property <string> commit-stamp;
+    property <string> typed-stamp;
+
     height: root.control-height;
     border-radius: Theme.control-radius;
     border-width: 1px;
@@ -182,6 +194,10 @@ export component FlatField inherits Rectangle {
                 }
                 edited => {
                     root.user-edited = true;
+                    // Capture the commit identity synchronously with the
+                    // keystroke, before any selection change can retarget
+                    // this field's bindings.
+                    root.typed-stamp = root.commit-stamp;
                     root.edited(self.text);
                 }
                 // Commit on blur: clicking away commits a pending user edit,
@@ -198,7 +214,9 @@ export component FlatField inherits Rectangle {
                         EditorBridge.set-text-focus(true);
                     } else {
                         if (root.commit-on-blur) {
-                            if (root.user-edited && self.text != root.text) {
+                            if (root.user-edited
+                                && root.typed-stamp == root.commit-stamp
+                                && self.text != root.text) {
                                 root.accepted(self.text);
                             } else {
                                 self.text = root.text;
