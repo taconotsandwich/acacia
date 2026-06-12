@@ -22,8 +22,8 @@ use crate::{
         EditorJobKind, EditorJobOperation, EditorJobRequest, EditorJobSnapshot, EditorService,
     },
     state::{
-        AssetEntry, ConsoleEntry, ConsoleLevel, EditorPanelSnapshot, InspectorField, NodeDimension,
-        SceneNode,
+        AssetEntry, ConsoleEntry, ConsoleLevel, EditorPanelSnapshot, InspectorField, NewNodeParent,
+        NodeDimension, SceneNode,
     },
 };
 
@@ -2067,9 +2067,18 @@ impl EditorHost {
             },
             None => None,
         };
+        // The protocol is deterministic: an omitted (or null) `parent` always
+        // creates at the top level of the open node file, never under the current
+        // editor selection. Only a non-empty id nests the new node. (The in-process
+        // GUI shell keeps its create-under-selection behavior by calling the
+        // service directly with `NewNodeParent::SelectionOrTopLevel`.)
+        let parent = match parent.as_deref() {
+            Some(parent_id) if !parent_id.is_empty() => NewNodeParent::Under(parent_id),
+            _ => NewNodeParent::TopLevel,
+        };
         let (result, node_id) = self.service.create_scene_node_with_options(
             name.as_deref(),
-            parent.as_deref(),
+            parent,
             transform,
             dimension,
         );
@@ -5936,9 +5945,12 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
                 "object { name?: string, parent?: string NodeId, transform?: EditorTransform, \
                  dimension?: \"general\" | \"2d\" | \"3d\" }",
                 false,
-                "Structured create options. 'dimension' pins the new node's kind; omit it to \
-                 inherit the parent's kind (top-level defaults to 3D). A general node has no \
-                 transform, so combining dimension='general' with a transform is an error.",
+                "Structured create options. Omit 'parent' (or pass null) to create at the top \
+                 level of the open node file; pass a node id to create under it (placement is \
+                 deterministic and never depends on the current selection). 'dimension' pins the \
+                 new node's kind; omit it to inherit the parent's kind (top-level defaults to 3D). \
+                 A general node has no transform, so combining dimension='general' with a \
+                 transform is an error.",
             )],
             "string NodeId | null",
             Vec::new(),
@@ -6268,7 +6280,14 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
             "Instantiate a node asset as a new world node.",
             vec![
                 route_arg("nodeAssetPath", "string", true, "Node asset source path."),
-                route_arg("parent", "string NodeId", false, "Optional parent node id."),
+                route_arg(
+                    "parent",
+                    "string NodeId",
+                    false,
+                    "Omit (or pass null) to create at the top level of the open node file; pass a \
+                     node id to create under it. Placement is deterministic and never depends on \
+                     the current selection.",
+                ),
             ],
             "string NodeId",
             Vec::new(),
@@ -7520,6 +7539,280 @@ mod tests {
             .find(|node| node.id == node_id)
             .expect("created node is in the snapshot");
         assert_eq!(node.dimension(), NodeDimension::D3);
+    }
+
+    /// Regression (live-found): the protocol is deterministic. A CreateNode with
+    /// the `parent` option ABSENT lands at the top level of the open node file
+    /// EVEN WHEN a node is selected — it never nests under the current selection
+    /// the way the in-process GUI shell does. (Each create selects the new node,
+    /// so a selection-dependent default silently nested back-to-back creates.)
+    #[test]
+    fn host_create_node_absent_parent_ignores_selection_and_lands_top_level() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let (mut service, _) =
+            EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+                .unwrap();
+        // Select an existing node; the route must still create at top level.
+        let selected = service.snapshot().scene_nodes[0].id.clone();
+        service.select_node(&selected);
+        let mut host = EditorHost::with_service(service);
+
+        let response = host.dispatch(
+            EditorHostRequest::value("Acacia.Editor.World.WorldNodes.CreateNode")
+                .with_argument("options", object([("name", "Detached".to_string().into())])),
+        );
+
+        assert!(response.is_success(), "absent-parent create: {response:?}");
+        let node_id = response.value.unwrap().as_str().unwrap().to_string();
+        let node = host
+            .service()
+            .snapshot()
+            .scene_nodes
+            .into_iter()
+            .find(|node| node.id == node_id)
+            .expect("created node is in the snapshot");
+        assert!(
+            node.parent_id.is_none(),
+            "absent parent must land at top level regardless of selection, got {:?}",
+            node.parent_id
+        );
+    }
+
+    /// Same determinism guarantee for an explicit JSON `null` parent: it means
+    /// top level, never the current selection.
+    #[test]
+    fn host_create_node_null_parent_ignores_selection_and_lands_top_level() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let (mut service, _) =
+            EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+                .unwrap();
+        let selected = service.snapshot().scene_nodes[0].id.clone();
+        service.select_node(&selected);
+        let mut host = EditorHost::with_service(service);
+
+        let response = host.dispatch(
+            EditorHostRequest::value("Acacia.Editor.World.WorldNodes.CreateNode").with_argument(
+                "options",
+                object([
+                    ("name", "Detached".to_string().into()),
+                    ("parent", EditorHostValue::Null),
+                ]),
+            ),
+        );
+
+        assert!(response.is_success(), "null-parent create: {response:?}");
+        let node_id = response.value.unwrap().as_str().unwrap().to_string();
+        let node = host
+            .service()
+            .snapshot()
+            .scene_nodes
+            .into_iter()
+            .find(|node| node.id == node_id)
+            .expect("created node is in the snapshot");
+        assert!(
+            node.parent_id.is_none(),
+            "null parent must land at top level regardless of selection, got {:?}",
+            node.parent_id
+        );
+    }
+
+    /// An explicit non-empty `parent` id still nests the new node under it (the
+    /// deterministic default only governs the absent/null case).
+    #[test]
+    fn host_create_node_explicit_parent_nests_under_it() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let (service, _) =
+            EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+                .unwrap();
+        let parent_id = service.snapshot().scene_nodes[0].id.clone();
+        let mut host = EditorHost::with_service(service);
+
+        let response = host.dispatch(
+            EditorHostRequest::value("Acacia.Editor.World.WorldNodes.CreateNode").with_argument(
+                "options",
+                object([
+                    ("name", "Child".to_string().into()),
+                    ("parent", parent_id.clone().into()),
+                ]),
+            ),
+        );
+
+        assert!(
+            response.is_success(),
+            "explicit-parent create: {response:?}"
+        );
+        let node_id = response.value.unwrap().as_str().unwrap().to_string();
+        let node = host
+            .service()
+            .snapshot()
+            .scene_nodes
+            .into_iter()
+            .find(|node| node.id == node_id)
+            .expect("created node is in the snapshot");
+        assert_eq!(node.parent_id.as_deref(), Some(parent_id.as_str()));
+    }
+
+    /// Regression (live-found): the create-edge failure reads as a CREATE error
+    /// and never leaks the transient new node id (it is rolled back and never
+    /// observable, so an agent that tried to GetNode it would 404). It must name
+    /// the parent id and both kinds, framed as "cannot create".
+    #[test]
+    fn host_create_node_edge_failure_says_create_and_hides_transient_id() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let (mut service, _) =
+            EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+                .unwrap();
+        service.select_nodes(&[]);
+        let mut host = EditorHost::with_service(service);
+
+        // A top-level general parent, then a 2D child under it (forbidden edge).
+        let parent_response = host.dispatch(
+            EditorHostRequest::value("Acacia.Editor.World.WorldNodes.CreateNode").with_argument(
+                "options",
+                object([("dimension", "general".to_string().into())]),
+            ),
+        );
+        let parent_id = parent_response.value.unwrap().as_str().unwrap().to_string();
+
+        let response = host.dispatch(
+            EditorHostRequest::value("Acacia.Editor.World.WorldNodes.CreateNode").with_argument(
+                "options",
+                object([
+                    ("parent", parent_id.clone().into()),
+                    ("dimension", "2d".to_string().into()),
+                ]),
+            ),
+        );
+
+        let error = response.error.expect("2D under general parent fails");
+        assert_eq!(error.kind, EditorHostErrorKind::State);
+        // Framed as a creation error that names the parent and both kinds.
+        assert!(
+            error.message.contains("cannot create"),
+            "message frames a create, got: {}",
+            error.message
+        );
+        assert!(
+            error.message.contains(&parent_id)
+                && error.message.contains("2D")
+                && error.message.contains("General"),
+            "message names the parent id and both kinds, got: {}",
+            error.message
+        );
+        assert!(
+            !error.message.contains("reparent"),
+            "a create must not be phrased as a reparent, got: {}",
+            error.message
+        );
+        // The transient new-node id is never observable: only the root and the
+        // general parent exist, so no third id leaked into the message. (Assert
+        // no extra node was attached under the general parent either.)
+        assert!(!host
+            .service()
+            .snapshot()
+            .scene_nodes
+            .iter()
+            .any(|node| node.parent_id.as_deref() == Some(parent_id.as_str())));
+    }
+
+    /// Build a host whose project carries a saved node asset, returning the host,
+    /// the asset's project-relative path, and the tempdir guard (which the caller
+    /// must keep alive so the asset resolves off disk). Used by the instantiate
+    /// determinism tests below.
+    fn host_with_saved_node_asset() -> (EditorHost, String, tempfile::TempDir) {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let (mut service, _) =
+            EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+                .unwrap();
+        // A child node to capture as a reusable node asset.
+        let (_, child_id) = service.create_scene_node_with_options(
+            Some("Reusable"),
+            crate::state::NewNodeParent::TopLevel,
+            None,
+            None,
+        );
+        let child_id = child_id.expect("child node created");
+        let mut host = EditorHost::with_service(service);
+        let saved = host.dispatch(
+            EditorHostRequest::command("Acacia.Editor.World.NodeAssets.CreateNodeAsset")
+                .with_argument("node", child_id.into())
+                .with_argument("name", "Reusable".into()),
+        );
+        assert!(saved.is_success(), "save node asset: {saved:?}");
+        let asset_path = saved.value.unwrap().as_str().unwrap().to_string();
+        (host, asset_path, temp)
+    }
+
+    /// Regression (live-found): Instantiate is deterministic too. An absent
+    /// `parent` lands the new instance at the top level of the open node file,
+    /// independent of the current selection.
+    #[test]
+    fn host_instantiate_absent_parent_ignores_selection_and_lands_top_level() {
+        let (mut host, asset_path, _temp) = host_with_saved_node_asset();
+        // Select an existing node; instantiate must still land at top level.
+        let selected = host.service().snapshot().scene_nodes[0].id.clone();
+        host.service_mut().select_node(&selected);
+
+        let response = host.dispatch(
+            EditorHostRequest::command("Acacia.Editor.World.NodeAssets.Instantiate")
+                .with_argument("nodeAssetPath", asset_path.into()),
+        );
+
+        assert!(
+            response.is_success(),
+            "absent-parent instantiate: {response:?}"
+        );
+        let node_id = response.value.unwrap().as_str().unwrap().to_string();
+        let node = host
+            .service()
+            .snapshot()
+            .scene_nodes
+            .into_iter()
+            .find(|node| node.id == node_id)
+            .expect("instance is in the snapshot");
+        assert!(
+            node.parent_id.is_none(),
+            "absent parent must land at top level regardless of selection, got {:?}",
+            node.parent_id
+        );
+    }
+
+    /// Same determinism guarantee for Instantiate with an explicit JSON `null`
+    /// parent.
+    #[test]
+    fn host_instantiate_null_parent_ignores_selection_and_lands_top_level() {
+        let (mut host, asset_path, _temp) = host_with_saved_node_asset();
+        let selected = host.service().snapshot().scene_nodes[0].id.clone();
+        host.service_mut().select_node(&selected);
+
+        let response = host.dispatch(
+            EditorHostRequest::command("Acacia.Editor.World.NodeAssets.Instantiate")
+                .with_argument("nodeAssetPath", asset_path.into())
+                .with_argument("parent", EditorHostValue::Null),
+        );
+
+        assert!(
+            response.is_success(),
+            "null-parent instantiate: {response:?}"
+        );
+        let node_id = response.value.unwrap().as_str().unwrap().to_string();
+        let node = host
+            .service()
+            .snapshot()
+            .scene_nodes
+            .into_iter()
+            .find(|node| node.id == node_id)
+            .expect("instance is in the snapshot");
+        assert!(
+            node.parent_id.is_none(),
+            "null parent must land at top level regardless of selection, got {:?}",
+            node.parent_id
+        );
     }
 
     #[test]

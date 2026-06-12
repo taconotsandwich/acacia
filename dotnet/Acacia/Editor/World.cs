@@ -18,11 +18,14 @@ public enum ReparentMode
 }
 
 /// <summary>
-/// Options for creating a world node. <paramref name="Dimension"/> pins the new
-/// node's kind; leave it <see langword="null"/> to inherit the parent's kind (a
-/// top-level node defaults to 3D). A <see cref="NodeDimension.General"/> node has
-/// no transform of any kind, so combining it with <paramref name="Transform"/> is
-/// an error.
+/// Options for creating a world node. Leave <paramref name="Parent"/> unset (its
+/// <see langword="null"/> default, serialized as wire null) to create at the top
+/// level of the open node file; set it to nest the new node under that parent.
+/// Placement is deterministic and never depends on the current editor selection.
+/// <paramref name="Dimension"/> pins the new node's kind; leave it
+/// <see langword="null"/> to inherit the parent's kind (a top-level node defaults
+/// to 3D). A <see cref="NodeDimension.General"/> node has no transform of any
+/// kind, so combining it with <paramref name="Transform"/> is an error.
 /// </summary>
 public sealed record NodeCreateOptions(
     string Name,
@@ -170,7 +173,13 @@ public static class WorldNodes
 /// <summary>Reusable node assets.</summary>
 public static class NodeAssets
 {
-    /// <summary>Instantiate a node asset as a new world-node root or child.</summary>
+    /// <summary>
+    /// Instantiate a node asset as a new world node. Leave <paramref name="parent"/>
+    /// unset (its <see langword="null"/> default, serialized as wire null) to
+    /// create at the top level of the open node file; pass a node to create the
+    /// instance under it. Placement is deterministic and never depends on the
+    /// current editor selection.
+    /// </summary>
     public static NodeRef Instantiate(string nodeAssetPath, NodeRef? parent = null) =>
         EditorApi.NotReady<NodeRef>(
             EditorApi.Arg("nodeAssetPath", nodeAssetPath),
