@@ -784,19 +784,16 @@ export component MainWindow inherits Window {
 
         // Dock area: absolutely-positioned leaves + splitter gutters, driven by
         // the Rust solver. Reports its pixel size back so the solver can lay the
-        // tree out against it, and its window-relative origin so the panel-tab drag
-        // (which streams window coordinates) can reach dock-area space.
+        // tree out against it. Its window-relative origin (needed by the panel-tab
+        // drag, which streams window coordinates) is NOT reported here:
+        // `absolute-position` is not reactive to layout moves, so an init-time or
+        // `changed`-tracked report goes stale. The dragged DockLeaf reports a
+        // fresh origin the moment a drag arms instead (see region.slint).
         dock-region := Rectangle {
             vertical-stretch: 1;
             background: Theme.window-bg;
             clip: true;
 
-            init => {
-                EditorBridge.dock-area-origin(self.absolute-position.x, self.absolute-position.y);
-            }
-            changed absolute-position => {
-                EditorBridge.dock-area-origin(self.absolute-position.x, self.absolute-position.y);
-            }
             changed width => {
                 EditorBridge.dock-area-resized(self.width, self.height);
             }

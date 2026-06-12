@@ -8000,6 +8000,36 @@ mod tests {
             "the drop-zone preview must be gated on a resolved hovered zone"
         );
     }
+
+    /// INVARIANT: the dock-area origin is reported from a FRESH
+    /// `absolute-position` read at the instant a tab drag arms (region.slint),
+    /// never from an init-time or `changed absolute-position` push in
+    /// main.slint. `absolute-position` is not reactive to layout moves, so a
+    /// one-shot report goes stale (pre-layout zero) and shifts every drag
+    /// hit-test and zone preview by the height of the chrome above the dock —
+    /// live symptom: a toolbar-strip drop split the top leaf instead of
+    /// floating, and previews drew 30px above the leaves.
+    #[test]
+    fn dock_area_origin_is_reported_at_drag_arm() {
+        let region_src = include_str!("../ui/dock/region.slint");
+        let arm = region_src
+            .find("EditorBridge.panel-drag-started(")
+            .expect("the tab drag-arm site must exist in region.slint");
+        let report = region_src[..arm]
+            .rfind("EditorBridge.dock-area-origin(")
+            .expect("the drag-arm site must report a fresh dock-area origin first");
+        assert!(
+            region_src[report..arm].contains("root.absolute-position.x - root.leaf.x")
+                && region_src[report..arm].contains("root.absolute-position.y - root.leaf.y"),
+            "the origin must be the leaf's fresh window position minus its solved area rect"
+        );
+
+        let main_src = include_str!("../ui/main.slint");
+        assert!(
+            !main_src.contains("EditorBridge.dock-area-origin("),
+            "main.slint must not push the dock-area origin (such reports go stale)"
+        );
+    }
 }
 
 /// Headless visual-review harness: renders the full editor chrome through Slint's

@@ -169,6 +169,17 @@ export component DockLeaf inherits Rectangle {
                                     || self.pressed-x - self.mouse-x > 5px
                                     || self.mouse-y - self.pressed-y > 5px
                                     || self.pressed-y - self.mouse-y > 5px)) {
+                                // Report the dock area's window origin from a FRESH
+                                // absolute-position read at the instant the drag
+                                // arms. `absolute-position` is not reactive to
+                                // layout moves, so a one-shot init-time report goes
+                                // stale (pre-layout zero) and shifts every
+                                // hit-test/preview by the chrome above the dock.
+                                // origin = this leaf's window position minus its
+                                // area-relative solved rect.
+                                EditorBridge.dock-area-origin(
+                                    root.absolute-position.x - root.leaf.x,
+                                    root.absolute-position.y - root.leaf.y);
                                 EditorBridge.panel-drag-started(tab.panel-id);
                             }
                             if (EditorBridge.panel-drag-active
