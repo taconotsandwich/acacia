@@ -60,8 +60,6 @@ version = "0.1.0"
 
 [build]
 startup_scene = "assets/scenes/main.acacia"
-targets = ["windows", "linux", "macos"]
-aot = false
 
 [audio]
 backend = "builtin"
@@ -85,8 +83,6 @@ version = "0.1.0"
 
 [build]
 startup_scene = "assets/scenes/main.acacia"
-targets = ["windows", "linux", "macos"]
-aot = false
 
 [audio]
 backend = "builtin"
@@ -1238,9 +1234,54 @@ mod tests {
         create_project(&project_path, "parse-test", ScaffoldOptions::default()).unwrap();
 
         let manifest = crate::manifest::ProjectManifest::load(&project_path).unwrap();
-        assert_eq!(
-            manifest.build.startup_scene.as_deref(),
-            Some("assets/scenes/main.acacia")
+        let startup = manifest
+            .build
+            .startup_scene
+            .as_deref()
+            .expect("scaffold must write [build].startup_scene");
+        assert_eq!(startup, "assets/scenes/main.acacia");
+
+        // The consumer's startup key resolves to the node file the scaffold
+        // actually emitted: the scaffolded value is honored, not ignored.
+        assert!(
+            project_path.join(startup).is_file(),
+            "[build].startup_scene must point at a node file the scaffold wrote"
+        );
+    }
+
+    #[test]
+    fn scaffold_build_section_only_writes_consumed_keys() {
+        // Regression: the scaffold used to emit `[build].targets` and
+        // `[build].aot`, but `acacia build` derives target and AOT from CLI
+        // flags and never reads those keys. Scaffolding them advertised
+        // configuration the engine silently ignores. The only `[build]` key
+        // the engine consumes is `startup_scene`, so that is the only one the
+        // scaffold writes.
+        let dir = tempfile::tempdir().unwrap();
+        let project_path = dir.path().join("build-keys");
+
+        create_project(
+            &project_path,
+            "build-keys",
+            ScaffoldOptions {
+                skip_git_init: true,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+
+        let manifest = std::fs::read_to_string(project_path.join("acacia.toml")).unwrap();
+        assert!(
+            manifest.contains("startup_scene = \"assets/scenes/main.acacia\""),
+            "scaffold must keep the consumed [build].startup_scene key"
+        );
+        assert!(
+            !manifest.contains("targets ="),
+            "scaffold must not write the ignored [build].targets key"
+        );
+        assert!(
+            !manifest.contains("aot ="),
+            "scaffold must not write the ignored [build].aot key"
         );
     }
 

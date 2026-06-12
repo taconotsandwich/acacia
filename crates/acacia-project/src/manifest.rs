@@ -196,13 +196,13 @@ impl Default for EngineSection {
 
 #[derive(Debug, Default, Deserialize)]
 pub struct BuildSection {
+    /// Project-relative path to the node file the runtime loads at boot
+    /// (`acacia.toml`'s `[build].startup_scene`). The only `[build]` key the
+    /// engine consumes: the CLI build packs it to `data/scenes/<name>.bin` and
+    /// the runtime/editor resolve it as the startup node. Build target and
+    /// AOT are per-invocation choices passed to `acacia build` as CLI flags,
+    /// so they are intentionally not manifest keys.
     pub startup_scene: Option<String>,
-
-    #[serde(default)]
-    pub targets: Vec<String>,
-
-    #[serde(default)]
-    pub aot: bool,
 }
 
 #[derive(Debug, Deserialize)]
@@ -461,6 +461,9 @@ version = "0.3.0"
 
 [build]
 startup_scene = "assets/scenes/main.acacia"
+# Legacy keys: older manifests carried these; the engine never read them and
+# they are no longer manifest keys. They must still parse (be ignored) so
+# existing projects keep loading.
 targets = ["windows", "linux", "web"]
 aot = true
 
@@ -488,8 +491,6 @@ secret_key_env = "ACACIA_SAVE_KEY"
             manifest.build.startup_scene.as_deref(),
             Some("assets/scenes/main.acacia")
         );
-        assert_eq!(manifest.build.targets, vec!["windows", "linux", "web"]);
-        assert!(manifest.build.aot);
         assert_eq!(manifest.audio.backend, "fmod");
         assert_eq!(manifest.scripting.runtime, "nativeaot");
         assert_eq!(
@@ -512,8 +513,7 @@ secret_key_env = "ACACIA_SAVE_KEY"
         assert_eq!(manifest.project.name, "untitled");
         assert_eq!(manifest.project.version, "0.1.0");
         assert_eq!(manifest.engine.version, "0.1.0");
-        assert!(!manifest.build.aot);
-        assert!(manifest.build.targets.is_empty());
+        assert!(manifest.build.startup_scene.is_none());
         assert_eq!(manifest.audio.backend, "builtin");
         assert_eq!(manifest.scripting.runtime, "coreclr");
         assert_eq!(manifest.editor.auto_save_interval_seconds, 60);
