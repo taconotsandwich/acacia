@@ -31,6 +31,12 @@ impl Resource for GpuDevice {}
 
 impl GpuDevice {
     pub fn new(compatible_surface: Option<&wgpu::Surface<'_>>) -> Result<Self, GpuError> {
+        pollster::block_on(Self::new_async(compatible_surface))
+    }
+
+    pub async fn new_async(
+        compatible_surface: Option<&wgpu::Surface<'_>>,
+    ) -> Result<Self, GpuError> {
         let backends = wgpu::Backends::PRIMARY;
 
         let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor {
@@ -40,7 +46,7 @@ impl GpuDevice {
 
         // Reject software renderers (e.g. lavapipe, SwiftShader) which are
         // extremely slow and burn CPU. Prefer discrete/integrated hardware.
-        let adapter = Self::select_adapter(&instance, compatible_surface)?;
+        let adapter = Self::select_adapter_async(&instance, compatible_surface).await?;
 
         let info = adapter.get_info();
         tracing::info!(
@@ -55,13 +61,14 @@ impl GpuDevice {
 
         let requested_features = Self::required_features() | Self::optional_features(&adapter);
 
-        let (device, queue) =
-            pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
+        let (device, queue) = adapter
+            .request_device(&wgpu::DeviceDescriptor {
                 label: Some("acacia"),
                 required_features: requested_features,
                 required_limits: Self::required_limits(&adapter),
                 ..Default::default()
-            }))?;
+            })
+            .await?;
 
         device.set_device_lost_callback(move |_reason, _msg| {
             device_lost_clone.store(true, Ordering::Release);
@@ -217,22 +224,26 @@ impl GpuDevice {
 
     /// Enumerate adapters, prefer discrete > integrated > other, reject
     /// software fallback.
-    fn select_adapter(
+    async fn select_adapter_async(
         instance: &wgpu::Instance,
         compatible_surface: Option<&wgpu::Surface<'_>>,
     ) -> Result<wgpu::Adapter, GpuError> {
-        let hint_adapter =
-            pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
+        let hint_adapter = instance
+            .request_adapter(&wgpu::RequestAdapterOptions {
                 power_preference: wgpu::PowerPreference::HighPerformance,
                 compatible_surface,
                 force_fallback_adapter: false,
-            }));
+            })
+            .await;
 
         match hint_adapter {
             Ok(a) if a.get_info().device_type != wgpu::DeviceType::Cpu => Ok(a),
+            #[cfg(target_arch = "wasm32")]
+            _ => Err(GpuError::NoAdapter),
+            #[cfg(not(target_arch = "wasm32"))]
             _ => {
                 let mut all: Vec<wgpu::Adapter> =
-                    pollster::block_on(instance.enumerate_adapters(wgpu::Backends::PRIMARY));
+                    instance.enumerate_adapters(wgpu::Backends::PRIMARY).await;
                 all.sort_by_key(|a| match a.get_info().device_type {
                     wgpu::DeviceType::DiscreteGpu => 0,
                     wgpu::DeviceType::IntegratedGpu => 1,

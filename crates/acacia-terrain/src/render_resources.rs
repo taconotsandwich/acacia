@@ -72,6 +72,12 @@ pub struct TerrainRenderResources {
 
 impl Resource for TerrainRenderResources {}
 
+#[cfg(target_arch = "wasm32")]
+unsafe impl Send for TerrainRenderResources {}
+
+#[cfg(target_arch = "wasm32")]
+unsafe impl Sync for TerrainRenderResources {}
+
 impl TerrainRenderResources {
     /// Build a fresh cache, inferring `debug_color_format` from the
     /// LDR fallback in `settings`. Use [`Self::with_debug_format`]

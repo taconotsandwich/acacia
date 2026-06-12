@@ -4,6 +4,7 @@ use acacia_app::{App, MinimalPlugins};
 // which references every API-described `#[no_mangle]` export so the linker
 // keeps it for `[DllImport("acacia_ffi")]` resolution against the host program
 // image. Regenerate with acacia-bindgen (see emit_rust_ffi_retain).
+#[cfg(not(target_arch = "wasm32"))]
 include!("../../../bindings/output/ffi_retain.rs");
 
 pub fn init_logging() {
@@ -20,13 +21,17 @@ pub fn build_app() -> App {
     let mut app = App::new();
     app.add_plugins(MinimalPlugins);
     add_platform_plugins(&mut app);
-    add_project_plugins(&mut app);
-    boot_project(&mut app);
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        add_project_plugins(&mut app);
+        boot_project(&mut app);
+    }
     app
 }
 
 /// Retain the native FFI surface in host binaries that initialize managed
 /// Acacia scripts in-process.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn retain_managed_pinvoke_exports() {
     use std::hint::black_box;
 
@@ -105,6 +110,9 @@ pub fn retain_managed_pinvoke_exports() {
     retain!(acacia_net::ffi::acacia_net_rpc_send);
 }
 
+#[cfg(target_arch = "wasm32")]
+pub fn retain_managed_pinvoke_exports() {}
+
 fn add_platform_plugins(app: &mut App) {
     app.add_plugin(acacia_node::NodePlugin);
     app.add_plugin(acacia_loader::AssetLoaderPlugin);
@@ -113,9 +121,13 @@ fn add_platform_plugins(app: &mut App) {
     app.add_plugin(acacia_input::InputPlugin);
     app.add_plugin(acacia_physics::PhysicsPlugin);
     app.add_plugin(acacia_animation::AnimationPlugin);
+    #[cfg(not(target_arch = "wasm32"))]
     app.add_plugin(acacia_scripting::ScriptingPlugin);
     app.add_plugin(acacia_tween::TweenPlugin::default());
+    #[cfg(not(target_arch = "wasm32"))]
     app.add_plugin(acacia_audio::AudioPlugin);
+    #[cfg(target_arch = "wasm32")]
+    app.add_plugin(acacia_audio::AudioPlugin::without_output());
     // `TerrainPlugin` depends on `AssetServer` (from
     // `AssetLoaderPlugin`) and registers `Collider` defensively so it
     // can sit adjacent to `PhysicsPlugin` regardless of order. Render
@@ -128,6 +140,7 @@ fn add_platform_plugins(app: &mut App) {
     // separate `VfxRenderPlugin` that runs after the geometry render plugins.
     app.add_plugin(acacia_vfx::VfxPlugin);
     app.add_plugin(acacia_render::RenderGraphPlugin);
+    #[cfg(not(target_arch = "wasm32"))]
     app.add_plugin(acacia_gpu::GpuPlugin);
     app.add_plugin(acacia_material::UnlitPlugin);
     app.add_plugin(acacia_material::LitPlugin);
@@ -153,6 +166,7 @@ fn add_platform_plugins(app: &mut App) {
 ///
 /// Reads `runtime.toml` from the discovered data directory. Absent file or
 /// empty list = native-3D defaults already provided by `add_platform_plugins`.
+#[cfg(not(target_arch = "wasm32"))]
 fn add_project_plugins(app: &mut App) {
     let Some(data_dir) = discover_data_dir() else {
         return;
@@ -224,6 +238,7 @@ fn sync_screen_size_from_window(world: &mut acacia_ecs::World) {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn boot_project(app: &mut App) {
     let Some(data_dir) = discover_data_dir() else {
         tracing::info!("acacia runtime data directory not found; starting default scene");
@@ -257,19 +272,23 @@ fn boot_project(app: &mut App) {
     // of defaults. `load_all_settings` scans `<project_path>/ProjectSettings/`,
     // so the directory that *contains* `ProjectSettings/` is `data_dir`.
     acacia_app::load_all_settings(&mut app.world, &data_dir);
+    #[cfg(not(target_arch = "wasm32"))]
     load_managed_scripts(app, &data_dir);
     // Load native C-ABI plugin dylibs after the scripting host wired the
     // `PluginLibraryNotifier`, so each load notifies the C# DllImport resolver.
+    #[cfg(not(target_arch = "wasm32"))]
     load_native_plugins(app, &data_dir, &config.native_plugins);
     // RELEASE static linking: plugins force-linked into the host executable
     // have no dylib to load -- register them with the C# resolver under the
     // `@main` sentinel so `[DllImport("plugin")]` resolves to this process.
+    #[cfg(not(target_arch = "wasm32"))]
     register_static_native_plugins(app, &config.static_native_plugins);
     // Pre-populate DataBridge with every .acaciadata before scripts run so
     // Assets.Load<T : AcaciaData> from inside Update short-circuits at
     // DataBridge.GetCached and avoids the nested-FFI world-borrow path.
     // Ordering: must run after load_managed_scripts (DataBridge needs its
     // RegisterDataType calls) and before load_startup_node / script attach.
+    #[cfg(not(target_arch = "wasm32"))]
     acacia_scripting::ffi::data_asset::pre_cache_acaciadata(&mut app.world, None);
     // Cache C#-consumed project settings (e.g. the render pipeline asset) into the
     // managed DataBridge under their `settings://<stem>` stable ids. Native settings
@@ -285,15 +304,21 @@ fn boot_project(app: &mut App) {
     // configured; a loud, fatal-looking error on mismatch/unknown feature.
     apply_project_renderer_merge(&mut app.world);
     load_startup_node(app, &data_dir, &config);
-    attach_pending_managed_scripts(&mut app.world);
-    // Node assets spawned at runtime carry the same PendingScriptFields the
-    // boot pass above drains; drain again at end of frame so their authored
-    // scripts attach. PostRender runs after every script dispatch phase, so a
-    // spawn from any lifecycle callback is picked up the same frame.
-    app.add_exclusive_system(
-        acacia_ecs::Phase::PostRender,
-        attach_pending_managed_scripts,
-    );
+    // Attaching authored managed scripts is the native path; on wasm the browser
+    // bridge owns managed script lifetime, so the whole attach machinery is
+    // compiled out there.
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        attach_pending_managed_scripts(&mut app.world);
+        // Node assets spawned at runtime carry the same PendingScriptFields the
+        // boot pass above drains; drain again at end of frame so their authored
+        // scripts attach. PostRender runs after every script dispatch phase, so a
+        // spawn from any lifecycle callback is picked up the same frame.
+        app.add_exclusive_system(
+            acacia_ecs::Phase::PostRender,
+            attach_pending_managed_scripts,
+        );
+    }
     ensure_visible_scene(app);
 }
 
@@ -302,6 +327,7 @@ struct RuntimeConfig {
     #[serde(default)]
     project_name: String,
     #[serde(default)]
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     startup_scene: Option<String>,
     #[serde(default)]
     startup_node_bin: Option<String>,
@@ -310,6 +336,11 @@ struct RuntimeConfig {
     /// `add_project_plugins`; unknown IDs log a warning and are skipped.
     #[serde(default)]
     plugins: Vec<String>,
+    /// Data-dir-relative ProjectSettings files to fetch on browser builds,
+    /// populated by the CLI. Native builds continue scanning ProjectSettings/.
+    #[serde(default)]
+    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+    project_settings: Vec<String>,
     /// Project-configured iso projection angle in degrees, sourced from
     /// `acacia.toml`'s `[rendering_2d].isometric_angle`. The runtime
     /// installs `IsometricProjection::from_angle_degrees(angle)` before
@@ -323,6 +354,7 @@ struct RuntimeConfig {
     #[serde(default = "default_persistence_integrity")]
     persistence_integrity: String,
     #[serde(default)]
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     persistence_secret_key_env: Option<String>,
     /// RELEASE static-linked native plugin names. In release builds the CLI
     /// compiles each native plugin as a `staticlib` and force-links it into the
@@ -331,12 +363,14 @@ struct RuntimeConfig {
     /// sentinel. Populated by the CLI from `acacia.toml`'s `[native_plugins]`
     /// on release builds; empty for dev builds.
     #[serde(default)]
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     static_native_plugins: Vec<String>,
     /// Native C-ABI plugin dylibs to load at boot, keyed by manifest name.
     /// Each value is a data-dir-relative path to the compiled dylib. Populated
     /// by the CLI from `acacia.toml`'s `[native_plugins]`. Loaded (and watched
     /// for hot-reload) by `load_native_plugins`.
     #[serde(default)]
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     native_plugins: std::collections::HashMap<String, String>,
 }
 
@@ -347,6 +381,7 @@ impl Default for RuntimeConfig {
             startup_scene: None,
             startup_node_bin: None,
             plugins: Vec::new(),
+            project_settings: Vec::new(),
             isometric_angle: None,
             max_save_slots: default_max_save_slots(),
             persistence_encryption: default_persistence_encryption(),
@@ -359,6 +394,7 @@ impl Default for RuntimeConfig {
 }
 
 impl RuntimeConfig {
+    #[cfg(not(target_arch = "wasm32"))]
     fn load(data_dir: &std::path::Path) -> Result<Self, RuntimeError> {
         let path = data_dir.join("runtime.toml");
         if !path.exists() {
@@ -388,6 +424,38 @@ fn configure_persistence(app: &mut App, config: &RuntimeConfig) {
         config.project_name.as_str()
     };
 
+    #[cfg(target_arch = "wasm32")]
+    {
+        let protection = config
+            .persistence_encryption
+            .parse::<acacia_asset::persistence::PersistenceEncryption>()
+            .and_then(|encryption| {
+                config
+                    .persistence_integrity
+                    .parse::<acacia_asset::persistence::PersistenceIntegrity>()
+                    .map(|integrity| (encryption, integrity))
+            });
+        match protection {
+            Ok((
+                acacia_asset::persistence::PersistenceEncryption::None,
+                acacia_asset::persistence::PersistenceIntegrity::None,
+            )) => {
+                app.world
+                    .insert_resource(acacia_asset::PersistenceManager::browser(
+                        app_name,
+                        config.max_save_slots,
+                    ));
+            }
+            Ok(_) => {
+                tracing::warn!(
+                    "browser persistence protection is not supported; persistence backend disabled"
+                );
+            }
+            Err(err) => tracing::warn!("failed to configure browser persistence: {err}"),
+        }
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
     let manager = match persistence_protection_from_config(config) {
         Ok(Some(protection)) => acacia_asset::PersistenceManager::desktop_with_protection(
             app_name,
@@ -401,12 +469,14 @@ fn configure_persistence(app: &mut App, config: &RuntimeConfig) {
         }
     };
 
+    #[cfg(not(target_arch = "wasm32"))]
     match manager {
         Ok(manager) => app.world.insert_resource(manager),
         Err(err) => tracing::warn!("failed to configure persistence backend: {err}"),
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn persistence_protection_from_config(
     config: &RuntimeConfig,
 ) -> Result<Option<acacia_asset::persistence::PersistenceProtection>, acacia_asset::PersistenceError>
@@ -441,20 +511,37 @@ enum RuntimeError {
     Asset(#[from] acacia_loader::AssetError),
     #[error("{0}")]
     Node(#[from] acacia_node::NodeError),
+    #[cfg(target_arch = "wasm32")]
+    #[error("{0}")]
+    Web(String),
+    #[cfg(target_arch = "wasm32")]
+    #[error("{0}")]
+    Utf8(#[from] std::string::FromUtf8Error),
+    #[cfg(target_arch = "wasm32")]
+    #[error("{0}")]
+    Gpu(#[from] acacia_gpu::GpuError),
+    #[cfg(target_arch = "wasm32")]
+    #[error("{0}")]
+    Winit(#[from] acacia_winit::WinitError),
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 struct ManagedNativeRuntimeResource {
     _runtime: acacia_scripting::hosting::nativeaot::NativeAotRuntime,
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 impl acacia_ecs::Resource for ManagedNativeRuntimeResource {}
 
+#[cfg(not(target_arch = "wasm32"))]
 struct ManagedCoreClrRuntimeResource {
     _host: acacia_scripting::hosting::bridge::CoreClrHost,
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 impl acacia_ecs::Resource for ManagedCoreClrRuntimeResource {}
 
+#[cfg(not(target_arch = "wasm32"))]
 fn discover_data_dir() -> Option<std::path::PathBuf> {
     if let Some(path) = std::env::var_os("ACACIA_DATA_DIR").map(std::path::PathBuf::from) {
         if path.exists() {
@@ -479,6 +566,7 @@ fn discover_data_dir() -> Option<std::path::PathBuf> {
     candidates.into_iter().find(|path| path.exists())
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn mount_asset_data(app: &mut App, data_dir: &std::path::Path) {
     let result = (|| -> Result<(), RuntimeError> {
         let server = app.world.resource_mut::<acacia_loader::AssetServer>();
@@ -497,6 +585,273 @@ fn mount_asset_data(app: &mut App, data_dir: &std::path::Path) {
     }
 }
 
+#[cfg(target_arch = "wasm32")]
+fn mount_asset_data_web(
+    app: &mut App,
+    catalog: acacia_loader::BinaryCatalog,
+    provider: acacia_loader::PackedMemoryProvider,
+) {
+    let server = app.world.resource_mut::<acacia_loader::AssetServer>();
+    server.add_catalog(catalog);
+    if !provider.is_empty() {
+        server.add_provider(provider);
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+fn apply_project_name(app: &mut App, config: &RuntimeConfig) {
+    if config.project_name.is_empty() {
+        return;
+    }
+    tracing::info!("starting Acacia project '{}'", config.project_name);
+    if let Some(window) = app.world.get_resource_mut::<acacia_window::WindowState>() {
+        window.title = config.project_name.clone();
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+async fn build_web_app(
+    config: RuntimeConfig,
+    catalog: acacia_loader::BinaryCatalog,
+    provider: acacia_loader::PackedMemoryProvider,
+    settings: Vec<(String, toml::Table)>,
+    startup_node: Option<(String, Vec<u8>)>,
+) -> Result<App, RuntimeError> {
+    let mut app = build_app();
+    apply_runtime_config(&mut app, &config);
+    apply_project_name(&mut app, &config);
+    configure_persistence(&mut app, &config);
+    mount_asset_data_web(&mut app, catalog, provider);
+    acacia_app::settings::load_settings_tables(&mut app.world, settings);
+
+    if let Some((path, bytes)) = startup_node {
+        load_startup_node_bytes(&mut app, &path, &bytes)?;
+        tracing::info!("loaded startup node {path}");
+    } else {
+        tracing::info!("no startup node configured; starting default scene");
+    }
+
+    ensure_visible_scene(&mut app);
+
+    let gpu = acacia_gpu::GpuDevice::new_async(None).await?;
+    acacia_gpu::GpuPlugin::insert_device(&mut app, gpu);
+    Ok(app)
+}
+
+#[cfg(target_arch = "wasm32")]
+async fn load_web_boot_data(
+    data_base_url: &str,
+) -> Result<
+    (
+        RuntimeConfig,
+        acacia_loader::BinaryCatalog,
+        acacia_loader::PackedMemoryProvider,
+        Vec<(String, toml::Table)>,
+        Option<(String, Vec<u8>)>,
+    ),
+    RuntimeError,
+> {
+    let runtime_url = web_data_url(data_base_url, "runtime.toml")?;
+    let config_text = fetch_text(&runtime_url).await?;
+    let config: RuntimeConfig = toml::from_str(&config_text)?;
+
+    let catalog_url = web_data_url(data_base_url, "catalog.bin")?;
+    let catalog_bytes = fetch_bytes(&catalog_url).await?;
+    let catalog = acacia_loader::BinaryCatalog::from_bytes(&catalog_bytes)?;
+
+    let mut provider = acacia_loader::PackedMemoryProvider::new();
+    for group in catalog_groups(&catalog)? {
+        let url = web_data_url(data_base_url, &group.file)?;
+        let bytes = fetch_bytes(&url).await?;
+        provider.insert_group(group.file, bytes);
+    }
+
+    let mut settings = Vec::new();
+    for path in &config.project_settings {
+        let key = project_setting_key(path)?;
+        let url = web_data_url(data_base_url, path)?;
+        let text = fetch_text(&url).await?;
+        let table = text.parse::<toml::Table>()?;
+        settings.push((key, table));
+    }
+
+    let startup_node = match config.startup_node_bin.as_deref() {
+        Some(path) => {
+            let url = web_data_url(data_base_url, path)?;
+            Some((path.to_string(), fetch_bytes(&url).await?))
+        }
+        None => None,
+    };
+
+    Ok((config, catalog, provider, settings, startup_node))
+}
+
+#[cfg(target_arch = "wasm32")]
+fn catalog_groups(
+    catalog: &acacia_loader::BinaryCatalog,
+) -> Result<Vec<acacia_loader::GroupDescriptor>, RuntimeError> {
+    use acacia_loader::Catalog;
+
+    let mut ids = std::collections::HashSet::new();
+    let mut groups = Vec::new();
+    for entry in catalog.all_entries() {
+        if !ids.insert(entry.content_group) {
+            continue;
+        }
+        let group = catalog
+            .group_descriptor(entry.content_group)
+            .ok_or_else(|| {
+                RuntimeError::Web(format!(
+                    "catalog entry {} references missing group {:?}",
+                    entry.asset_id, entry.content_group
+                ))
+            })?;
+        groups.push(group.clone());
+    }
+    groups.sort_by(|a, b| a.file.cmp(&b.file));
+    Ok(groups)
+}
+
+#[cfg(target_arch = "wasm32")]
+fn project_setting_key(path: &str) -> Result<String, RuntimeError> {
+    validate_web_data_path(path)?;
+    let file_name = std::path::Path::new(path)
+        .file_name()
+        .and_then(|name| name.to_str())
+        .ok_or_else(|| RuntimeError::Web(format!("invalid project settings path '{path}'")))?;
+    let key = file_name.strip_suffix(".acaciadata").ok_or_else(|| {
+        RuntimeError::Web(format!("project settings path '{path}' is not .acaciadata"))
+    })?;
+    if key.is_empty() {
+        return Err(RuntimeError::Web(format!(
+            "project settings path '{path}' has an empty key"
+        )));
+    }
+    Ok(key.to_string())
+}
+
+#[cfg(target_arch = "wasm32")]
+fn web_data_url(base: &str, path: &str) -> Result<String, RuntimeError> {
+    validate_web_data_path(path)?;
+    let trimmed = base.trim();
+    if trimmed.is_empty() {
+        return Err(RuntimeError::Web("web data base URL is empty".to_string()));
+    }
+    if trimmed.ends_with('/') {
+        Ok(format!("{trimmed}{path}"))
+    } else {
+        Ok(format!("{trimmed}/{path}"))
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+fn validate_web_data_path(path: &str) -> Result<(), RuntimeError> {
+    if path.is_empty() {
+        return Err(RuntimeError::Web("web data path is empty".to_string()));
+    }
+    let rel = std::path::Path::new(path);
+    if rel.is_absolute() {
+        return Err(RuntimeError::Web(format!(
+            "web data path '{path}' must be relative"
+        )));
+    }
+    for component in rel.components() {
+        if !matches!(component, std::path::Component::Normal(_)) {
+            return Err(RuntimeError::Web(format!(
+                "web data path '{path}' must not contain traversal components"
+            )));
+        }
+    }
+    Ok(())
+}
+
+#[cfg(target_arch = "wasm32")]
+async fn fetch_text(url: &str) -> Result<String, RuntimeError> {
+    String::from_utf8(fetch_bytes(url).await?).map_err(RuntimeError::from)
+}
+
+#[cfg(target_arch = "wasm32")]
+async fn fetch_bytes(url: &str) -> Result<Vec<u8>, RuntimeError> {
+    use wasm_bindgen::JsCast;
+    use wasm_bindgen_futures::JsFuture;
+
+    let window = web_sys::window()
+        .ok_or_else(|| RuntimeError::Web("browser window is unavailable".to_string()))?;
+    let response_value = JsFuture::from(window.fetch_with_str(url))
+        .await
+        .map_err(js_error)?;
+    let response: web_sys::Response = response_value
+        .dyn_into()
+        .map_err(|err| RuntimeError::Web(format!("fetch {url} returned {err:?}")))?;
+    if !response.ok() {
+        return Err(RuntimeError::Web(format!(
+            "fetch {url} failed with HTTP {}",
+            response.status()
+        )));
+    }
+    let buffer = JsFuture::from(
+        response
+            .array_buffer()
+            .map_err(|err| RuntimeError::Web(format!("failed to read {url}: {err:?}")))?,
+    )
+    .await
+    .map_err(js_error)?;
+    let bytes = js_sys::Uint8Array::new(&buffer);
+    let mut out = vec![0u8; bytes.length() as usize];
+    bytes.copy_to(&mut out);
+    Ok(out)
+}
+
+#[cfg(target_arch = "wasm32")]
+fn canvas_by_id(id: &str) -> Result<web_sys::HtmlCanvasElement, RuntimeError> {
+    use wasm_bindgen::JsCast;
+
+    if id.trim().is_empty() {
+        return Err(RuntimeError::Web("canvas id is empty".to_string()));
+    }
+    let window = web_sys::window()
+        .ok_or_else(|| RuntimeError::Web("browser window is unavailable".to_string()))?;
+    let document = window
+        .document()
+        .ok_or_else(|| RuntimeError::Web("browser document is unavailable".to_string()))?;
+    let element = document
+        .get_element_by_id(id)
+        .ok_or_else(|| RuntimeError::Web(format!("canvas element '{id}' was not found")))?;
+    element
+        .dyn_into::<web_sys::HtmlCanvasElement>()
+        .map_err(|_| RuntimeError::Web(format!("element '{id}' is not a canvas")))
+}
+
+#[cfg(target_arch = "wasm32")]
+fn js_error(value: wasm_bindgen::JsValue) -> RuntimeError {
+    RuntimeError::Web(format!("{value:?}"))
+}
+
+#[cfg(target_arch = "wasm32")]
+fn runtime_error_to_js(err: RuntimeError) -> wasm_bindgen::JsValue {
+    wasm_bindgen::JsValue::from_str(&err.to_string())
+}
+
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen::prelude::wasm_bindgen]
+pub async fn acacia_runtime_run_web(
+    canvas_id: String,
+    data_base_url: String,
+) -> Result<(), wasm_bindgen::JsValue> {
+    init_logging();
+    let result = async {
+        let canvas = canvas_by_id(&canvas_id)?;
+        let (config, catalog, provider, settings, startup_node) =
+            load_web_boot_data(&data_base_url).await?;
+        let app = build_web_app(config, catalog, provider, settings, startup_node).await?;
+        acacia_winit::run_web(app, canvas)?;
+        Ok::<(), RuntimeError>(())
+    }
+    .await;
+    result.map_err(runtime_error_to_js)
+}
+
+#[cfg(not(target_arch = "wasm32"))]
 fn load_managed_scripts(app: &mut App, data_dir: &std::path::Path) {
     let Some(scripts_dir) = data_dir.parent().map(|parent| parent.join("scripts")) else {
         return;
@@ -510,6 +865,7 @@ fn load_managed_scripts(app: &mut App, data_dir: &std::path::Path) {
     load_coreclr_scripts(app, &scripts_dir);
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn load_native_scripts(app: &mut App, scripts_dir: &std::path::Path) -> bool {
     let Some(library) = first_native_script_library(&scripts_dir) else {
         return false;
@@ -566,6 +922,7 @@ fn load_native_scripts(app: &mut App, scripts_dir: &std::path::Path) -> bool {
 /// plugins are still loaded, just without hot-reload. The `DylibWatcher`
 /// resource is only inserted when at least one watcher exists, which is what
 /// makes `App::process_lib_reloads` live.
+#[cfg(not(target_arch = "wasm32"))]
 fn load_native_plugins(
     app: &mut App,
     data_dir: &std::path::Path,
@@ -617,6 +974,7 @@ fn load_native_plugins(
 /// archives were force-linked into the host executable by the CLI, so each
 /// name is registered under the `@main` sentinel and resolved out of the host
 /// process by the C# DllImport resolver.
+#[cfg(not(target_arch = "wasm32"))]
 fn register_static_native_plugins(app: &App, names: &[String]) {
     for name in names {
         app.register_static_native_plugin(name);
@@ -624,6 +982,7 @@ fn register_static_native_plugins(app: &App, names: &[String]) {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn load_coreclr_scripts(app: &mut App, scripts_dir: &std::path::Path) {
     let Some(runtime_config) = first_coreclr_runtime_config(scripts_dir) else {
         return;
@@ -675,6 +1034,7 @@ fn load_coreclr_scripts(app: &mut App, scripts_dir: &std::path::Path) {
 ///
 /// The CoreCLR runtime is process-global: only one managed play session can be
 /// initialized per process, and all calls must occur on the same thread.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn setup_managed_play(
     app: &mut App,
     scripts_dir: &std::path::Path,
@@ -716,10 +1076,11 @@ pub fn setup_managed_play(
     app.world
         .insert_resource(ManagedCoreClrRuntimeResource { _host: host });
 
-    attach_pending_managed_scripts(app);
+    attach_pending_managed_scripts(&mut app.world);
     Ok(true)
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn first_native_script_library(scripts_dir: &std::path::Path) -> Option<std::path::PathBuf> {
     let extension = native_script_extension();
     let mut files = collect_files(scripts_dir).ok()?;
@@ -731,6 +1092,7 @@ fn first_native_script_library(scripts_dir: &std::path::Path) -> Option<std::pat
     })
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn first_coreclr_runtime_config(scripts_dir: &std::path::Path) -> Option<std::path::PathBuf> {
     let mut files = collect_files(scripts_dir).ok()?;
     files.sort();
@@ -741,6 +1103,7 @@ fn first_coreclr_runtime_config(scripts_dir: &std::path::Path) -> Option<std::pa
     })
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn coreclr_runtime_config_stem(path: &std::path::Path) -> Option<String> {
     path.file_name()
         .and_then(|value| value.to_str())
@@ -748,26 +1111,30 @@ fn coreclr_runtime_config_stem(path: &std::path::Path) -> Option<String> {
         .map(str::to_string)
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(all(not(target_arch = "wasm32"), target_os = "macos"))]
 fn native_script_extension() -> &'static str {
     "dylib"
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(all(not(target_arch = "wasm32"), target_os = "linux"))]
 fn native_script_extension() -> &'static str {
     "so"
 }
 
-#[cfg(target_os = "windows")]
+#[cfg(all(not(target_arch = "wasm32"), target_os = "windows"))]
 fn native_script_extension() -> &'static str {
     "dll"
 }
 
-#[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "windows")))]
+#[cfg(all(
+    not(target_arch = "wasm32"),
+    not(any(target_os = "macos", target_os = "linux", target_os = "windows"))
+))]
 fn native_script_extension() -> &'static str {
     "so"
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn load_startup_node(app: &mut App, data_dir: &std::path::Path, config: &RuntimeConfig) {
     let Some(node_path) = config
         .startup_node_bin
@@ -783,53 +1150,63 @@ fn load_startup_node(app: &mut App, data_dir: &std::path::Path, config: &Runtime
         return;
     }
 
+    let display_path = node_path.display().to_string();
     let result = (|| -> Result<(), RuntimeError> {
         let bytes = std::fs::read(&node_path)?;
-        let node_file = acacia_node::binary::read_binary(&bytes)?;
-        let node_id = node_file.header.id;
-        if app
-            .world
-            .resource::<acacia_node::LoadedNodeRegistry>()
-            .is_loaded(node_id)
-        {
-            return Err(RuntimeError::Node(acacia_node::NodeError::DuplicateNodeId(
-                node_id,
-            )));
-        }
-
-        let load = acacia_node::load_node_file_into_world(&mut app.world, &node_file)?;
-        app.world
-            .register_component::<acacia_node::LoadedNodeOwner>("LoadedNodeOwner");
-        for &entity in &load.all_entities {
-            app.world
-                .add_component(entity, acacia_node::LoadedNodeOwner(load.node_id));
-        }
-        app.world
-            .resource_mut::<acacia_node::LoadedNodeRegistry>()
-            .register_node(acacia_node::LoadedNode {
-                node_id: load.node_id,
-                name: load.node_name,
-                path: node_path.display().to_string(),
-                root_entities: load.root_entities,
-            });
-        Ok(())
+        load_startup_node_bytes(app, &display_path, &bytes)
     })();
 
     match result {
         Ok(()) => tracing::info!(
             "loaded startup node {}{}",
-            node_path.display(),
+            display_path,
             config
                 .startup_scene
                 .as_deref()
                 .map(|scene| format!(" from {scene}"))
                 .unwrap_or_default()
         ),
-        Err(err) => tracing::error!("failed to load startup node {}: {err}", node_path.display()),
+        Err(err) => tracing::error!("failed to load startup node {display_path}: {err}"),
     }
 }
 
+fn load_startup_node_bytes(
+    app: &mut App,
+    path_display: &str,
+    bytes: &[u8],
+) -> Result<(), RuntimeError> {
+    let node_file = acacia_node::binary::read_binary(bytes)?;
+    let node_id = node_file.header.id;
+    if app
+        .world
+        .resource::<acacia_node::LoadedNodeRegistry>()
+        .is_loaded(node_id)
+    {
+        return Err(RuntimeError::Node(acacia_node::NodeError::DuplicateNodeId(
+            node_id,
+        )));
+    }
+
+    let load = acacia_node::load_node_file_into_world(&mut app.world, &node_file)?;
+    app.world
+        .register_component::<acacia_node::LoadedNodeOwner>("LoadedNodeOwner");
+    for &entity in &load.all_entities {
+        app.world
+            .add_component(entity, acacia_node::LoadedNodeOwner(load.node_id));
+    }
+    app.world
+        .resource_mut::<acacia_node::LoadedNodeRegistry>()
+        .register_node(acacia_node::LoadedNode {
+            node_id: load.node_id,
+            name: load.node_name,
+            path: path_display.to_string(),
+            root_entities: load.root_entities,
+        });
+    Ok(())
+}
+
 #[derive(Debug)]
+#[cfg(not(target_arch = "wasm32"))]
 struct PendingManagedScriptEntry {
     entity_bits: u64,
     script_name: String,
@@ -843,6 +1220,7 @@ struct PendingManagedScriptEntry {
 /// script) get their authored scripts too; Awake/Start then fire on the next
 /// script dispatch. Failures are log-and-move-on: the pending fields are
 /// consumed up front so a bad entry is reported once, not retried every frame.
+#[cfg(not(target_arch = "wasm32"))]
 fn attach_pending_managed_scripts(world: &mut acacia_ecs::World) {
     let Some(play) = world
         .get_resource::<acacia_scripting::dispatch::ManagedPlayDispatcher>()
@@ -984,6 +1362,7 @@ fn apply_project_renderer_merge(world: &mut acacia_ecs::World) {
 /// Remove `PendingScriptFields` from every entity that carries it. The attach
 /// pass runs once per frame; without this the same authored scripts would be
 /// re-instantiated every frame.
+#[cfg(not(target_arch = "wasm32"))]
 fn consume_pending_script_fields(world: &mut acacia_ecs::World) {
     let type_id = acacia_core::ComponentTypeId::of::<acacia_ecs::PendingScriptFields>();
     let entities: Vec<_> = world
@@ -995,6 +1374,7 @@ fn consume_pending_script_fields(world: &mut acacia_ecs::World) {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn collect_pending_managed_script_entries(
     world: &acacia_ecs::World,
 ) -> Vec<PendingManagedScriptEntry> {
@@ -1025,6 +1405,7 @@ fn collect_pending_managed_script_entries(
     entries
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn normalized_pending_script_toml(script_name: &str, field_toml: &[u8]) -> Option<Vec<u8>> {
     let Ok(toml_text) = std::str::from_utf8(field_toml) else {
         return Some(field_toml.to_vec());
@@ -1046,6 +1427,7 @@ fn normalized_pending_script_toml(script_name: &str, field_toml: &[u8]) -> Optio
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn encode_pending_managed_script_entries(entries: &[PendingManagedScriptEntry]) -> Vec<u8> {
     let mut buffer = Vec::new();
     for entry in entries {
@@ -1189,12 +1571,14 @@ fn spawn_default_cube(app: &mut App) {
     );
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn collect_files(dir: &std::path::Path) -> Result<Vec<std::path::PathBuf>, std::io::Error> {
     let mut files = Vec::new();
     collect_files_inner(dir, &mut files)?;
     Ok(files)
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 fn collect_files_inner(
     dir: &std::path::Path,
     files: &mut Vec<std::path::PathBuf>,
@@ -1211,19 +1595,21 @@ fn collect_files_inner(
     Ok(())
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 pub fn run_native() -> Result<(), acacia_winit::WinitError> {
     init_logging();
     acacia_winit::run_winit(build_app())
 }
 
 #[no_mangle]
+#[cfg(not(target_arch = "wasm32"))]
 pub extern "C" fn acacia_runtime_entry() {
     init_logging();
     let mut app = build_app();
     app.run_once();
 }
 
-#[cfg(not(target_os = "android"))]
+#[cfg(all(not(target_os = "android"), not(target_arch = "wasm32")))]
 #[no_mangle]
 pub extern "C" fn acacia_runtime_run_native() {
     init_logging();

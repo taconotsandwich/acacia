@@ -4,6 +4,7 @@ use acacia_window::{
     CurrentRenderWindow, WindowCommands, WindowDescriptor, WindowEvents, WindowState, Windows,
 };
 
+#[cfg(not(target_arch = "wasm32"))]
 use crate::event_loop::WinitError;
 
 /// Plugin that registers windowing resources. Does not start the event loop --
@@ -39,6 +40,7 @@ impl Plugin for WinitPlugin {
 
 /// Takes ownership of `App` and runs the winit event loop. This never returns
 /// on most platforms (the process exits when the loop ends).
+#[cfg(not(target_arch = "wasm32"))]
 pub fn run_winit(app: App) -> Result<(), WinitError> {
     crate::event_loop::run(app)
 }

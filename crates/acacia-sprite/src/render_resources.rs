@@ -62,6 +62,12 @@ pub struct SpriteRenderResources {
 
 impl Resource for SpriteRenderResources {}
 
+#[cfg(target_arch = "wasm32")]
+unsafe impl Send for SpriteRenderResources {}
+
+#[cfg(target_arch = "wasm32")]
+unsafe impl Sync for SpriteRenderResources {}
+
 impl SpriteRenderResources {
     /// Build resources against the given `RenderTargetSettings`. Color format
     /// defaults to `hdr_format` (the 3D side's HDR target) so sprites can

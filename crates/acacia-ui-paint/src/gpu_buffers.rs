@@ -87,6 +87,12 @@ pub struct UiGpuBuffers {
 
 impl Resource for UiGpuBuffers {}
 
+#[cfg(target_arch = "wasm32")]
+unsafe impl Send for UiGpuBuffers {}
+
+#[cfg(target_arch = "wasm32")]
+unsafe impl Sync for UiGpuBuffers {}
+
 impl UiGpuBuffers {
     pub fn new() -> Self {
         Self {

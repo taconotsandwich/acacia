@@ -29,6 +29,7 @@ server = [
     "acacia-window/server",
     "acacia-render/server",
 ]
+web = []
 
 [dependencies]
 acacia-app = { path = "../acacia-app" }
@@ -41,7 +42,6 @@ thiserror.workspace = true
 toml.workspace = true
 uuid.workspace = true
 glam.workspace = true
-acacia-dylib = { path = "../acacia-dylib" }
 acacia-animation = { path = "../acacia-animation" }
 acacia-asset = { path = "../acacia-asset" }
 acacia-audio = { path = "../acacia-audio" }
@@ -51,12 +51,11 @@ acacia-input = { path = "../acacia-input" }
 acacia-loader = { path = "../acacia-loader" }
 acacia-material = { path = "../acacia-material" }
 acacia-mesh = { path = "../acacia-mesh" }
-acacia-net = { path = "../acacia-net", features = ["ffi"] }
+acacia-net = { path = "../acacia-net", default-features = false }
 acacia-node = { path = "../acacia-node" }
 acacia-physics = { path = "../acacia-physics" }
 acacia-physics2d = { path = "../acacia-physics2d" }
 acacia-render = { path = "../acacia-render" }
-acacia-scripting = { path = "../acacia-scripting", features = ["dotnet"] }
 acacia-sprite = { path = "../acacia-sprite" }
 acacia-terrain = { path = "../acacia-terrain" }
 acacia-tilemap = { path = "../acacia-tilemap" }
@@ -65,6 +64,26 @@ acacia-ui = { path = "../acacia-ui" }
 acacia-vfx = { path = "../acacia-vfx" }
 acacia-window = { path = "../acacia-window" }
 acacia-winit = { path = "../acacia-winit" }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+acacia-dylib = { path = "../acacia-dylib" }
+acacia-net = { path = "../acacia-net", features = ["ffi"] }
+acacia-scripting = { path = "../acacia-scripting", features = ["dotnet"] }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen.workspace = true
+wasm-bindgen-futures.workspace = true
+js-sys.workspace = true
+web-sys = { workspace = true, features = [
+    "Document",
+    "Element",
+    "HtmlCanvasElement",
+    "Request",
+    "RequestInit",
+    "RequestMode",
+    "Response",
+    "Window",
+] }
 
 [dev-dependencies]
 tempfile.workspace = true

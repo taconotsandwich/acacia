@@ -18,6 +18,8 @@ pub use group::{AssetRecord, GroupCompression, GroupFile, GroupPacker};
 pub use hash::{hash_bytes, hash_file};
 pub use importer::{ImportContext, ImportOutput, ImportResult, Importer};
 pub use manifest::{ImportManifest, ManifestEntry, ManifestKey};
+#[cfg(target_arch = "wasm32")]
+pub use persistence::LocalStorageBackend;
 pub use persistence::{
     decode_fields, encode_fields, ConsolePersistenceProvider, ConsoleSdkBackend, FieldType,
     PersistenceBackend, PersistenceEncryption, PersistenceError, PersistenceIntegrity,

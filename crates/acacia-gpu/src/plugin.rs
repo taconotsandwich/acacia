@@ -32,6 +32,10 @@ impl GpuPlugin {
         Ok(())
     }
 
+    pub fn insert_device(app: &mut App, gpu: GpuDevice) {
+        Self::insert_resources(app, gpu);
+    }
+
     fn insert_resources(app: &mut App, gpu: GpuDevice) {
         app.add_resource(gpu);
         Self::insert_gpu_stores(app);

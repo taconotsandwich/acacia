@@ -1,6 +1,8 @@
 use std::collections::{BTreeMap, HashMap};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+#[cfg(not(target_arch = "wasm32"))]
+use std::time::Duration;
+use std::time::Instant;
 
 use acacia_app::{App, CursorLockMode, FullscreenMode, PlayerConfig, Time};
 use acacia_ecs::FixedTimestep;
@@ -25,6 +27,8 @@ use winit::event_loop::{ActiveEventLoop, EventLoop};
 use winit::keyboard::{KeyCode, PhysicalKey};
 #[cfg(target_os = "android")]
 use winit::platform::android::{activity::AndroidApp, EventLoopBuilderExtAndroid};
+#[cfg(target_arch = "wasm32")]
+use winit::platform::web::{EventLoopExtWebSys, WindowAttributesExtWebSys};
 use winit::window::{CursorGrabMode, Fullscreen, Window, WindowId as WinitWindowId};
 
 #[derive(Debug, thiserror::Error)]
@@ -167,9 +171,12 @@ struct AcaciaApp {
     surfaces: BTreeMap<AcaciaWindowId, Surface<'static>>,
     input_queue: Arc<Mutex<Vec<RawInputEvent>>>,
     frame_start: Instant,
+    #[cfg(target_arch = "wasm32")]
+    canvas: Option<web_sys::HtmlCanvasElement>,
 }
 
 impl AcaciaApp {
+    #[cfg(not(target_arch = "wasm32"))]
     fn new(app: App, input_queue: Arc<Mutex<Vec<RawInputEvent>>>) -> Self {
         Self {
             app,
@@ -178,6 +185,25 @@ impl AcaciaApp {
             surfaces: BTreeMap::new(),
             input_queue,
             frame_start: Instant::now(),
+            #[cfg(target_arch = "wasm32")]
+            canvas: None,
+        }
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    fn new_with_canvas(
+        app: App,
+        input_queue: Arc<Mutex<Vec<RawInputEvent>>>,
+        canvas: web_sys::HtmlCanvasElement,
+    ) -> Self {
+        Self {
+            app,
+            windows: BTreeMap::new(),
+            native_window_ids: HashMap::new(),
+            surfaces: BTreeMap::new(),
+            input_queue,
+            frame_start: Instant::now(),
+            canvas: Some(canvas),
         }
     }
 
@@ -189,6 +215,7 @@ impl AcaciaApp {
             .unwrap_or_default()
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     fn target_frame_rate(&self) -> i32 {
         self.app
             .world
@@ -308,6 +335,9 @@ impl AcaciaApp {
             .with_inner_size(LogicalSize::new(descriptor.width, descriptor.height))
             .with_resizable(descriptor.resizable)
             .with_fullscreen(fullscreen);
+
+        #[cfg(target_arch = "wasm32")]
+        let attrs = attrs.with_canvas(self.canvas.take()).with_append(false);
 
         let window = match event_loop.create_window(attrs) {
             Ok(window) => Arc::new(window),
@@ -818,12 +848,15 @@ impl ApplicationHandler for AcaciaApp {
                     frame.present();
                 }
 
-                let target_frame_rate = self.target_frame_rate();
-                if target_frame_rate > 0 {
-                    let target = Duration::from_secs_f64(1.0 / target_frame_rate as f64);
-                    let elapsed = self.frame_start.elapsed();
-                    if elapsed < target {
-                        std::thread::sleep(target - elapsed);
+                #[cfg(not(target_arch = "wasm32"))]
+                {
+                    let target_frame_rate = self.target_frame_rate();
+                    if target_frame_rate > 0 {
+                        let target = Duration::from_secs_f64(1.0 / target_frame_rate as f64);
+                        let elapsed = self.frame_start.elapsed();
+                        if elapsed < target {
+                            std::thread::sleep(target - elapsed);
+                        }
                     }
                 }
                 self.frame_start = Instant::now();
@@ -845,9 +878,16 @@ impl ApplicationHandler for AcaciaApp {
 }
 
 /// Runs the winit event loop. Takes ownership of the App.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn run(app: App) -> Result<(), WinitError> {
     let event_loop = EventLoop::new()?;
     run_with_event_loop(app, event_loop)
+}
+
+#[cfg(target_arch = "wasm32")]
+pub fn run_web(app: App, canvas: web_sys::HtmlCanvasElement) -> Result<(), WinitError> {
+    let event_loop = EventLoop::new()?;
+    run_with_event_loop_and_canvas(app, event_loop, canvas)
 }
 
 #[cfg(target_os = "android")]
@@ -856,7 +896,7 @@ pub fn run_android(app: App, android_app: AndroidApp) -> Result<(), WinitError> 
     run_with_event_loop(app, event_loop)
 }
 
-fn run_with_event_loop(mut app: App, event_loop: EventLoop<()>) -> Result<(), WinitError> {
+fn prepare_app(mut app: App) -> (App, Arc<Mutex<Vec<RawInputEvent>>>) {
     let input_queue = Arc::new(Mutex::new(Vec::<RawInputEvent>::new()));
 
     if let Some(input) = app.world.get_resource_mut::<InputResource>() {
@@ -865,10 +905,30 @@ fn run_with_event_loop(mut app: App, event_loop: EventLoop<()>) -> Result<(), Wi
 
     app.schedule.initialize(&mut app.world);
 
+    (app, input_queue)
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn run_with_event_loop(app: App, event_loop: EventLoop<()>) -> Result<(), WinitError> {
+    let (app, input_queue) = prepare_app(app);
     event_loop.set_control_flow(winit::event_loop::ControlFlow::Poll);
 
     let mut acacia_app = AcaciaApp::new(app, input_queue);
     event_loop.run_app(&mut acacia_app)?;
+    Ok(())
+}
+
+#[cfg(target_arch = "wasm32")]
+fn run_with_event_loop_and_canvas(
+    app: App,
+    event_loop: EventLoop<()>,
+    canvas: web_sys::HtmlCanvasElement,
+) -> Result<(), WinitError> {
+    let (app, input_queue) = prepare_app(app);
+    event_loop.set_control_flow(winit::event_loop::ControlFlow::Poll);
+
+    let acacia_app = AcaciaApp::new_with_canvas(app, input_queue, canvas);
+    event_loop.spawn_app(acacia_app);
     Ok(())
 }
 

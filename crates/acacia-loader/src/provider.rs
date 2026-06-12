@@ -352,6 +352,53 @@ impl AssetProvider for MemoryProvider {
 }
 
 // ---------------------------------------------------------------------------
+// PackedMemoryProvider
+// ---------------------------------------------------------------------------
+
+/// In-memory provider for packed content-group files.
+///
+/// Browser runtimes fetch each group file before app startup, then serve
+/// catalog entries by extracting bytes from the stored group payload.
+pub struct PackedMemoryProvider {
+    groups: HashMap<String, Vec<u8>>,
+}
+
+impl PackedMemoryProvider {
+    pub fn new() -> Self {
+        Self {
+            groups: HashMap::new(),
+        }
+    }
+
+    pub fn insert_group(&mut self, file: impl Into<String>, bytes: Vec<u8>) {
+        self.groups.insert(file.into(), bytes);
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.groups.is_empty()
+    }
+}
+
+impl Default for PackedMemoryProvider {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl AssetProvider for PackedMemoryProvider {
+    fn can_serve(&self, group: &GroupDescriptor) -> bool {
+        self.groups.contains_key(&group.file)
+    }
+
+    fn fetch(&self, group: &GroupDescriptor, entry: &CatalogEntry) -> Result<Vec<u8>, AssetError> {
+        let data = self.groups.get(&group.file).ok_or_else(|| {
+            AssetError::NotFound(format!("packed group {} not in memory", group.file))
+        })?;
+        extract_group_entry_bytes(group, entry, data, &group.file)
+    }
+}
+
+// ---------------------------------------------------------------------------
 // LocalProvider
 // ---------------------------------------------------------------------------
 
@@ -417,6 +464,7 @@ impl AssetProvider for LocalProvider {
 
 /// Async counterpart to `AssetProvider`. Implementations can perform
 /// non-blocking I/O (e.g., network fetches).
+#[cfg(not(target_arch = "wasm32"))]
 #[allow(async_fn_in_trait)]
 pub trait AsyncAssetProvider: Send + Sync + 'static {
     /// Whether this provider can serve assets from the given group.
@@ -445,12 +493,14 @@ pub trait AsyncAssetProvider: Send + Sync + 'static {
 ///
 /// Stores a `reqwest::Client` (async) and `ureq::Agent` (sync) for connection
 /// pooling across requests.
+#[cfg(not(target_arch = "wasm32"))]
 pub struct HttpProvider {
     base_url: String,
     async_client: reqwest::Client,
     sync_agent: ureq::Agent,
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 impl HttpProvider {
     /// Create a new HttpProvider with the given base URL.
     ///
@@ -478,6 +528,7 @@ impl HttpProvider {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 impl AssetProvider for HttpProvider {
     fn can_serve(&self, _group: &GroupDescriptor) -> bool {
         true
@@ -497,6 +548,7 @@ impl AssetProvider for HttpProvider {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 impl AsyncAssetProvider for HttpProvider {
     fn can_serve(&self, _group: &GroupDescriptor) -> bool {
         true
@@ -542,6 +594,7 @@ impl AsyncAssetProvider for HttpProvider {
 }
 
 /// Async wrapper around `LocalProvider` for consistency.
+#[cfg(not(target_arch = "wasm32"))]
 impl AsyncAssetProvider for LocalProvider {
     fn can_serve(&self, _group: &GroupDescriptor) -> bool {
         true

@@ -4,6 +4,8 @@ mod toml_bridge;
 
 mod backend_console;
 mod backend_fs;
+#[cfg(target_arch = "wasm32")]
+mod backend_local_storage;
 mod backend_protected;
 
 use acacia_core::Resource;
@@ -13,6 +15,8 @@ use std::path::PathBuf;
 
 pub use backend_console::{ConsolePersistenceProvider, ConsoleSdkBackend};
 pub use backend_fs::FilesystemBackend;
+#[cfg(target_arch = "wasm32")]
+pub use backend_local_storage::LocalStorageBackend;
 pub use backend_protected::{
     PersistenceEncryption, PersistenceIntegrity, PersistenceProtection, ProtectedBackend,
 };
@@ -92,6 +96,11 @@ impl PersistenceManager {
             ProtectedBackend::new(FilesystemBackend::for_app(app_name)?, protection),
             max_save_slots,
         ))
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    pub fn browser(app_name: &str, max_save_slots: u32) -> Self {
+        Self::new(LocalStorageBackend::for_app(app_name), max_save_slots)
     }
 
     pub fn max_save_slots(&self) -> u32 {

@@ -366,6 +366,8 @@ struct RuntimeManifest {
     persistence_secret_key_env: Option<String>,
     #[serde(default)]
     plugins: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    project_settings: Vec<String>,
     /// Project-configured isometric sort angle in degrees. When `Some`,
     /// the runtime installs `IsometricProjection::from_angle_degrees(angle)`
     /// before `SpritePlugin` runs. When `None`, the renderer falls back to
@@ -388,6 +390,11 @@ fn step_build_native_plugins(ctx: &mut BuildContext) -> Result<(), CliError> {
     if ctx.manifest.native_plugins.is_empty() {
         eprintln!("  no native plugins declared, skipping");
         return Ok(());
+    }
+    if ctx.target == TargetPlatform::Web {
+        return Err(CliError::Other(
+            "web target does not support native plugin libraries".to_string(),
+        ));
     }
 
     let profile_subdir = if ctx.profile.cargo_profile() == "dev" {
@@ -554,6 +561,7 @@ fn dylib_filename_for_target(crate_name: &str, target: TargetPlatform) -> String
         TargetPlatform::Windows => format!("{lib_name}.dll"),
         TargetPlatform::MacOS | TargetPlatform::Ios => format!("lib{lib_name}.dylib"),
         TargetPlatform::Linux | TargetPlatform::Android => format!("lib{lib_name}.so"),
+        TargetPlatform::Web => unreachable!("web target does not build native plugin dylibs"),
     }
 }
 
@@ -568,6 +576,7 @@ fn staticlib_filename_for_target(crate_name: &str, target: TargetPlatform) -> St
         | TargetPlatform::MacOS
         | TargetPlatform::Android
         | TargetPlatform::Ios => format!("lib{lib_name}.a"),
+        TargetPlatform::Web => unreachable!("web target does not build native plugin staticlibs"),
     }
 }
 
@@ -618,6 +627,7 @@ fn step_write_runtime_manifest(ctx: &BuildContext) -> Result<(), CliError> {
         persistence_integrity: persistence_integrity.as_str().to_string(),
         persistence_secret_key_env,
         plugins: ctx.manifest.plugins.resolved(),
+        project_settings: collect_project_settings_manifest_paths(ctx)?,
         isometric_angle: ctx.manifest.rendering_2d.isometric_angle,
         static_native_plugins: ctx.native_plugin_statics.clone(),
         native_plugins: ctx.native_plugin_outputs.clone(),
@@ -626,6 +636,30 @@ fn step_write_runtime_manifest(ctx: &BuildContext) -> Result<(), CliError> {
         .map_err(|e| CliError::Other(format!("failed to serialize runtime metadata: {e}")))?;
     std::fs::write(data_dir.join("runtime.toml"), toml)?;
     Ok(())
+}
+
+fn collect_project_settings_manifest_paths(ctx: &BuildContext) -> Result<Vec<String>, CliError> {
+    let src_dir = ctx.project_dir.join("ProjectSettings");
+    if !src_dir.is_dir() {
+        return Ok(Vec::new());
+    }
+
+    let mut paths = Vec::new();
+    for entry in std::fs::read_dir(&src_dir)? {
+        let entry = entry?;
+        let path = entry.path();
+        if !path.is_file() {
+            continue;
+        }
+        if path.extension().and_then(|e| e.to_str()) != Some("acaciadata") {
+            continue;
+        }
+        if let Some(file_name) = path.file_name().and_then(|name| name.to_str()) {
+            paths.push(format!("ProjectSettings/{file_name}"));
+        }
+    }
+    paths.sort();
+    Ok(paths)
 }
 
 /// Stage `<project>/ProjectSettings/*.acaciadata` into `<build>/data/ProjectSettings/`
@@ -1120,6 +1154,13 @@ fn step_compile_csharp(ctx: &BuildContext) -> Result<PathBuf, CliError> {
     let scripts_dir = ctx.asset_dir.join("scripts");
     let csproj = find_csproj(&scripts_dir);
 
+    if ctx.target == TargetPlatform::Web {
+        ensure_web_has_no_managed_scripts(ctx, csproj.as_deref())?;
+        eprintln!("  web target has no managed script host, skipping C#");
+        std::fs::create_dir_all(&output_dir)?;
+        return Ok(output_dir);
+    }
+
     let Some(csproj) = csproj else {
         eprintln!("  no .csproj found in assets/scripts/, skipping");
         std::fs::create_dir_all(&output_dir)?;
@@ -1231,6 +1272,30 @@ fn step_compile_csharp(ctx: &BuildContext) -> Result<PathBuf, CliError> {
     }
 
     Ok(output_dir)
+}
+
+fn ensure_web_has_no_managed_scripts(
+    ctx: &BuildContext,
+    project_csproj: Option<&Path>,
+) -> Result<(), CliError> {
+    if let Some(csproj) = project_csproj {
+        return Err(CliError::Other(format!(
+            "web target does not support managed C# scripts yet: found {}",
+            csproj.display()
+        )));
+    }
+
+    for (name, dir) in &ctx.package_dirs {
+        let manifest = acacia_pkg::manifest::PackageManifest::load(dir)
+            .map_err(|e| CliError::Other(e.to_string()))?;
+        if !manifest.exports.scripts.is_empty() {
+            return Err(CliError::Other(format!(
+                "web target does not support package script exports yet: package '{name}'"
+            )));
+        }
+    }
+
+    Ok(())
 }
 
 fn refresh_project_directory_build_props(project_dir: &Path) -> Result<(), CliError> {
@@ -1680,8 +1745,15 @@ fn step_compile_runtime(ctx: &BuildContext) -> Result<PathBuf, CliError> {
     // etc., matching the ServerPlugins exclusion list in
     // the design notes. Client-only paths drop out via
     // `#[cfg(not(feature = "server"))]`.
+    let mut features = Vec::new();
     if ctx.headless {
-        command.arg("--features").arg("server");
+        features.push("server");
+    }
+    if ctx.target == TargetPlatform::Web {
+        features.push("web");
+    }
+    if !features.is_empty() {
+        command.arg("--features").arg(features.join(","));
     }
     // RELEASE static linking (the design notes): hand the native-plugin staticlib
     // archives to `acacia-runtime/build.rs`, which force-loads each whole
@@ -1772,8 +1844,69 @@ fn step_link(
             std::fs::copy(runtime, &lib_path)?;
             eprintln!("  staged iOS static library: {}", lib_path.display());
         }
+        TargetPlatform::Web => {
+            let runtime = find_runtime_wasm_artifact(runtime_dir)?;
+            let pkg_dir = output_dir.join("pkg");
+            std::fs::create_dir_all(&pkg_dir)?;
+            run_wasm_bindgen(&runtime, &pkg_dir)?;
+            eprintln!(
+                "  generated web wasm-bindgen package: {}",
+                pkg_dir.display()
+            );
+        }
     }
     Ok(output_dir)
+}
+
+fn find_runtime_wasm_artifact(runtime_dir: &Path) -> Result<PathBuf, CliError> {
+    let binary_name = "acacia_runtime.wasm";
+    let direct = runtime_dir.join(binary_name);
+    if direct.is_file() {
+        return Ok(direct);
+    }
+
+    let files = walk_files(runtime_dir)?;
+    let mut candidates: Vec<PathBuf> = files
+        .into_iter()
+        .filter(|path| {
+            path.file_name()
+                .and_then(|name| name.to_str())
+                .map(|name| name == binary_name)
+                .unwrap_or(false)
+        })
+        .collect();
+    candidates.sort_by_key(|path| {
+        let depth = path.components().count();
+        (depth, path.clone())
+    });
+    candidates.into_iter().next().ok_or_else(|| {
+        CliError::Other(format!(
+            "wasm runtime artifact not found in {}",
+            runtime_dir.display()
+        ))
+    })
+}
+
+fn run_wasm_bindgen(wasm_path: &Path, out_dir: &Path) -> Result<(), CliError> {
+    let output = std::process::Command::new("wasm-bindgen")
+        .arg("--target")
+        .arg("web")
+        .arg("--out-dir")
+        .arg(out_dir)
+        .arg("--out-name")
+        .arg("acacia_runtime")
+        .arg(wasm_path)
+        .output()
+        .map_err(|err| CliError::Other(format!("failed to run wasm-bindgen: {err}")))?;
+
+    if output.status.success() {
+        return Ok(());
+    }
+
+    Err(CliError::Other(format!(
+        "wasm-bindgen failed:\n{}",
+        String::from_utf8_lossy(&output.stderr)
+    )))
 }
 
 fn step_bundle(ctx: &BuildContext, linked_dir: &Path) -> Result<PathBuf, CliError> {
@@ -1816,14 +1949,113 @@ fn step_bundle(ctx: &BuildContext, linked_dir: &Path) -> Result<PathBuf, CliErro
                 output_dir.display()
             );
         }
+        TargetPlatform::Web => {
+            if output_dir.exists() {
+                std::fs::remove_dir_all(&output_dir)?;
+            }
+            std::fs::create_dir_all(&output_dir)?;
+            copy_payload_dir(&linked_dir.join("pkg"), &output_dir.join("pkg"))?;
+            copy_payload_dir(&linked_dir.join("data"), &output_dir.join("data"))?;
+            write_web_bundle_files(&output_dir, app_name)?;
+            eprintln!("  bundled web app to {}", output_dir.display());
+        }
     }
 
     Ok(output_dir)
 }
 
+fn write_web_bundle_files(output_dir: &Path, app_name: &str) -> Result<(), CliError> {
+    let title = html_escape(app_name);
+    let canvas_id = "acacia-canvas";
+    let canvas_id_json = serde_json::to_string(canvas_id)
+        .map_err(|err| CliError::Other(format!("failed to encode canvas id: {err}")))?;
+
+    let index = format!(
+        r#"<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{title}</title>
+  <style>
+    html, body {{
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0b0f14;
+    }}
+    canvas {{
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      outline: none;
+    }}
+    pre#acacia-error {{
+      position: fixed;
+      inset: 16px;
+      margin: 0;
+      padding: 16px;
+      overflow: auto;
+      color: #ffd7d7;
+      background: #2a1010;
+      border: 1px solid #7c2d2d;
+      font: 13px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      white-space: pre-wrap;
+    }}
+  </style>
+</head>
+<body>
+  <canvas id="{canvas_id}" tabindex="0"></canvas>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>
+"#
+    );
+
+    let main = format!(
+        r#"import init, {{ acacia_runtime_run_web }} from "./pkg/acacia_runtime.js";
+
+const canvasId = {canvas_id_json};
+
+try {{
+  await init();
+  await acacia_runtime_run_web(canvasId, "data/");
+}} catch (error) {{
+  console.error(error);
+  const pre = document.createElement("pre");
+  pre.id = "acacia-error";
+  pre.textContent = error instanceof Error ? error.stack ?? error.message : String(error);
+  document.body.append(pre);
+}}
+"#
+    );
+
+    std::fs::write(output_dir.join("index.html"), index)?;
+    std::fs::write(output_dir.join("main.js"), main)?;
+    Ok(())
+}
+
+fn html_escape(value: &str) -> String {
+    let mut escaped = String::with_capacity(value.len());
+    for ch in value.chars() {
+        match ch {
+            '&' => escaped.push_str("&amp;"),
+            '<' => escaped.push_str("&lt;"),
+            '>' => escaped.push_str("&gt;"),
+            '"' => escaped.push_str("&quot;"),
+            '\'' => escaped.push_str("&#39;"),
+            _ => escaped.push(ch),
+        }
+    }
+    escaped
+}
+
 fn runtime_cargo_target_args(target: TargetPlatform) -> Vec<&'static str> {
     if target.is_mobile() {
         // Mobile targets need the cdylib/staticlib for JNI/Frameworks linkage.
+        vec!["--lib"]
+    } else if target == TargetPlatform::Web {
         vec!["--lib"]
     } else {
         vec!["--bin", "acacia-runtime"]
@@ -1930,6 +2162,7 @@ fn find_runtime_artifact(target: TargetPlatform, runtime_dir: &Path) -> Result<P
         TargetPlatform::Linux | TargetPlatform::MacOS => "acacia-runtime",
         TargetPlatform::Android => "libacacia_runtime.so",
         TargetPlatform::Ios => "libacacia_runtime.a",
+        TargetPlatform::Web => "acacia_runtime.wasm",
     };
 
     // Fast path: cargo places the top-level binary directly in the artifact
@@ -3627,6 +3860,7 @@ assets = ["assets/**"]
             persistence_integrity: "none".to_string(),
             persistence_secret_key_env: None,
             plugins: Vec::new(),
+            project_settings: Vec::new(),
             isometric_angle: None,
             static_native_plugins: Vec::new(),
             native_plugins,

@@ -76,6 +76,12 @@ pub struct SpriteInstanceBuffer {
 
 impl Resource for SpriteInstanceBuffer {}
 
+#[cfg(target_arch = "wasm32")]
+unsafe impl Send for SpriteInstanceBuffer {}
+
+#[cfg(target_arch = "wasm32")]
+unsafe impl Sync for SpriteInstanceBuffer {}
+
 impl Default for SpriteInstanceBuffer {
     fn default() -> Self {
         Self::new()

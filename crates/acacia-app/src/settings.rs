@@ -275,7 +275,15 @@ pub fn settings_asset_id(stem: &str) -> String {
 /// keep their default resource values.
 pub fn load_all_settings(world: &mut acacia_ecs::World, project_path: &Path) {
     let files = scan_settings_dir(project_path);
+    load_settings_tables(world, files.into_iter().map(|file| (file.key, file.data)));
+}
 
+/// Load parsed settings tables and apply them to the world using the
+/// registered `SettingsDescriptor` load functions.
+pub fn load_settings_tables(
+    world: &mut acacia_ecs::World,
+    files: impl IntoIterator<Item = (String, toml::Table)>,
+) {
     let registry = match world.get_resource::<SettingsRegistry>() {
         Some(r) => r,
         None => return,
@@ -283,29 +291,26 @@ pub fn load_all_settings(world: &mut acacia_ecs::World, project_path: &Path) {
 
     // Collect matching (descriptor_index, table) pairs so we can drop the
     // immutable borrow on the registry before mutating the world.
-    let to_load: Vec<(usize, toml::Table)> = files
-        .iter()
-        .filter_map(|file| {
+    let to_load: Vec<(usize, String, toml::Table)> = files
+        .into_iter()
+        .filter_map(|(key, table)| {
             let idx = registry
                 .descriptors
                 .iter()
-                .position(|d| d.key == file.key)?;
-            Some((idx, file.data.clone()))
+                .position(|descriptor| descriptor.key == key)?;
+            Some((idx, key, table))
         })
         .collect();
 
     // Now load each one. We need to re-borrow the registry inside the loop
     // because load_fn takes &mut World.
-    for (idx, table) in to_load {
+    for (idx, key, table) in to_load {
         let load_fn = {
             let registry = world.resource::<SettingsRegistry>();
             registry.descriptors[idx].load_fn
         };
         if let Err(e) = load_fn(world, &table) {
-            tracing::warn!("Failed to load settings '{}': {e}", {
-                let registry = world.resource::<SettingsRegistry>();
-                registry.descriptors[idx].key
-            });
+            tracing::warn!("Failed to load settings '{key}': {e}");
         }
     }
 }

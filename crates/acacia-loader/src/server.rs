@@ -120,6 +120,7 @@ pub struct AssetServer {
     load_records: DashMap<AssetId, AssetLoadRecord>,
     fallbacks: DashMap<TypeId, UntypedHandle>,
     /// Multi-threaded tokio runtime for async loads.
+    #[cfg(not(target_arch = "wasm32"))]
     runtime: tokio::runtime::Runtime,
     event_tx: flume::Sender<AssetEvent>,
     event_rx: flume::Receiver<AssetEvent>,
@@ -144,6 +145,7 @@ impl Resource for AssetServer {}
 
 impl AssetServer {
     pub fn new() -> AssetServer {
+        #[cfg(not(target_arch = "wasm32"))]
         let runtime = tokio::runtime::Builder::new_multi_thread()
             .worker_threads(2)
             .thread_name("acacia-asset")
@@ -161,6 +163,7 @@ impl AssetServer {
             handles: DashMap::new(),
             load_records: DashMap::new(),
             fallbacks: DashMap::new(),
+            #[cfg(not(target_arch = "wasm32"))]
             runtime,
             event_tx,
             event_rx,
@@ -939,16 +942,26 @@ impl AssetServer {
             }
         };
 
-        self.runtime.spawn(async move {
-            let result =
-                tokio::task::spawn_blocking(move || provider.fetch(&group_desc, &fetch_entry))
-                    .await;
-            let bytes_result = match result {
-                Ok(inner) => inner,
-                Err(join_err) => Err(AssetError::Provider(format!("task join error: {join_err}"))),
-            };
-            dispatch_loaded(bytes_result);
-        });
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            self.runtime.spawn(async move {
+                let result =
+                    tokio::task::spawn_blocking(move || provider.fetch(&group_desc, &fetch_entry))
+                        .await;
+                let bytes_result = match result {
+                    Ok(inner) => inner,
+                    Err(join_err) => {
+                        Err(AssetError::Provider(format!("task join error: {join_err}")))
+                    }
+                };
+                dispatch_loaded(bytes_result);
+            });
+        }
+
+        #[cfg(target_arch = "wasm32")]
+        {
+            dispatch_loaded(provider.fetch(&group_desc, &fetch_entry));
+        }
     }
 
     fn load_bytes_sync<T: Asset>(&self, handle: &Handle<T>, bytes: &[u8]) {

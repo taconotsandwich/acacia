@@ -1,5 +1,3 @@
-use std::io::Cursor;
-
 use crate::catalog::Compression;
 use crate::error::AssetError;
 
@@ -9,7 +7,14 @@ pub fn compress(data: &[u8], method: Compression) -> Result<Vec<u8>, AssetError>
     match method {
         Compression::None => Ok(data.to_vec()),
         Compression::Lz4 => Ok(lz4_flex::compress_prepend_size(data)),
-        Compression::Zstd => zstd::encode_all(Cursor::new(data), 3).map_err(AssetError::Io),
+        #[cfg(not(target_arch = "wasm32"))]
+        Compression::Zstd => {
+            zstd::encode_all(std::io::Cursor::new(data), 3).map_err(AssetError::Io)
+        }
+        #[cfg(target_arch = "wasm32")]
+        Compression::Zstd => Err(AssetError::Provider(
+            "zstd compression is not supported by the web runtime".to_string(),
+        )),
     }
 }
 
@@ -20,7 +25,12 @@ pub fn decompress(data: &[u8], method: Compression) -> Result<Vec<u8>, AssetErro
         Compression::None => Ok(data.to_vec()),
         Compression::Lz4 => lz4_flex::decompress_size_prepended(data)
             .map_err(|e| AssetError::Deserialize(e.to_string())),
-        Compression::Zstd => zstd::decode_all(Cursor::new(data)).map_err(AssetError::Io),
+        #[cfg(not(target_arch = "wasm32"))]
+        Compression::Zstd => zstd::decode_all(std::io::Cursor::new(data)).map_err(AssetError::Io),
+        #[cfg(target_arch = "wasm32")]
+        Compression::Zstd => Err(AssetError::Provider(
+            "zstd-compressed content groups are not supported by the web runtime".to_string(),
+        )),
     }
 }
 
@@ -48,6 +58,7 @@ mod tests {
         assert_eq!(decompressed, data);
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn round_trip_zstd() {
         let data: Vec<u8> = b"zstd pattern "
@@ -75,6 +86,7 @@ mod tests {
         assert!(decompressed.is_empty());
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn compress_empty_zstd() {
         let compressed = compress(&[], Compression::Zstd).expect("compress failed");
@@ -92,7 +104,12 @@ mod tests {
             .take(1024 * 1024)
             .collect();
 
-        for method in [Compression::None, Compression::Lz4, Compression::Zstd] {
+        #[cfg(target_arch = "wasm32")]
+        let methods = [Compression::None, Compression::Lz4];
+        #[cfg(not(target_arch = "wasm32"))]
+        let methods = [Compression::None, Compression::Lz4, Compression::Zstd];
+
+        for method in methods {
             let compressed = compress(&data, method).expect("compress failed");
             let decompressed = decompress(&compressed, method).expect("decompress failed");
             assert_eq!(decompressed, data, "round-trip failed for {method:?}");
