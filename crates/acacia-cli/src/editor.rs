@@ -231,7 +231,7 @@ mod tests {
                     r#"{{"api":"Acacia.Editor.Launcher.Launcher.OpenProject","arguments":{{"path":"{}"}}}}"#,
                     project.display()
                 ),
-                r#"{"api":"Acacia.Editor.World.WorldNodes.CreateNode","arguments":{"name":"SessionTestNode"}}"#,
+                r#"{"api":"Acacia.Editor.World.WorldNodes.CreateNode","arguments":{"options":{"name":"SessionTestNode"}}}"#,
                 r#"{"api":"Acacia.Editor.Headless.Snapshot"}"#,
                 r#"{"api":"Acacia.Editor.EditorApplication.SaveCurrentWorld","command":true}"#,
             ],
