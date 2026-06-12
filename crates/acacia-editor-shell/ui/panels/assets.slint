@@ -4,220 +4,6 @@ import { AlignedIcon, AlignedText, FlatField, IconTextRow, MenuActionRow, RowIco
 import { EditorBridge } from "../bridge.slint";
 import { ListView } from "std-widgets.slint";
 
-component AssetBrowserActionsButton inherits Rectangle {
-    width: Theme.row-height;
-    height: Theme.row-height;
-
-    RowIconButton {
-        width: 100%;
-        height: 100%;
-        icon: Icons.more;
-        tooltip: "Asset browser actions";
-        clicked => {
-            browser-menu.show();
-        }
-    }
-
-    browser-menu := PopupWindow {
-        close-policy: close-on-click-outside;
-        width: 218px;
-        // Grows by one row per harvested data type (or one row for the empty hint)
-        // so the dynamic "New Data Asset" section never clips the fixed rows below.
-        height: 407px + (EditorBridge.data-asset-types.length > 0
-            ? EditorBridge.data-asset-types.length * 24px
-            : 24px);
-        Rectangle {
-            width: 100%;
-            height: 100%;
-            background: Theme.panel-bg;
-            border-color: Theme.border;
-            border-width: 1px;
-            clip: true;
-
-            VerticalLayout {
-                padding-top: 6px;
-                padding-bottom: 6px;
-                MenuActionRow {
-                    width: 100%;
-                    text: "New Folder";
-                    icon: Icons.folder;
-                    clicked => {
-                        EditorBridge.create-folder();
-                        browser-menu.close();
-                    }
-                }
-                MenuActionRow {
-                    width: 100%;
-                    text: "New Material";
-                    icon: Icons.plus;
-                    clicked => {
-                        EditorBridge.create-material();
-                        browser-menu.close();
-                    }
-                }
-                // One "New <Type> Data" row per harvested data type; a disabled hint
-                // stands in when no schema has been built yet.
-                for type-name in EditorBridge.data-asset-types: MenuActionRow {
-                    width: 100%;
-                    text: "New " + type-name;
-                    icon: Icons.plus;
-                    clicked => {
-                        EditorBridge.create-data-asset(type-name);
-                        browser-menu.close();
-                    }
-                }
-                if EditorBridge.data-asset-types.length == 0: MenuActionRow {
-                    width: 100%;
-                    text: "New Data Asset";
-                    icon: Icons.plus;
-                    enabled: false;
-                }
-                MenuActionRow {
-                    width: 100%;
-                    text: "New Animation Clip";
-                    icon: Icons.plus;
-                    clicked => {
-                        EditorBridge.create-animation-clip();
-                        browser-menu.close();
-                    }
-                }
-                MenuActionRow {
-                    width: 100%;
-                    text: "New UI Document";
-                    icon: Icons.plus;
-                    clicked => {
-                        EditorBridge.create-ui-document();
-                        browser-menu.close();
-                    }
-                }
-                MenuActionRow {
-                    width: 100%;
-                    text: "New Script";
-                    icon: Icons.plus;
-                    clicked => {
-                        EditorBridge.create-script();
-                        browser-menu.close();
-                    }
-                }
-                Rectangle {
-                    height: 1px;
-                    background: Theme.border;
-                }
-                MenuActionRow {
-                    width: 100%;
-                    text: "New Cube";
-                    icon: Icons.plus;
-                    clicked => {
-                        EditorBridge.create-primitive-mesh("cube");
-                        browser-menu.close();
-                    }
-                }
-                MenuActionRow {
-                    width: 100%;
-                    text: "New Sphere";
-                    icon: Icons.plus;
-                    clicked => {
-                        EditorBridge.create-primitive-mesh("sphere");
-                        browser-menu.close();
-                    }
-                }
-                MenuActionRow {
-                    width: 100%;
-                    text: "New Plane";
-                    icon: Icons.plus;
-                    clicked => {
-                        EditorBridge.create-primitive-mesh("plane");
-                        browser-menu.close();
-                    }
-                }
-                MenuActionRow {
-                    width: 100%;
-                    text: "New Capsule";
-                    icon: Icons.plus;
-                    clicked => {
-                        EditorBridge.create-primitive-mesh("capsule");
-                        browser-menu.close();
-                    }
-                }
-                Rectangle {
-                    height: 1px;
-                    background: Theme.border;
-                }
-                MenuActionRow {
-                    width: 100%;
-                    text: "Import Asset";
-                    icon: Icons.import;
-                    clicked => {
-                        EditorBridge.import-asset();
-                        browser-menu.close();
-                    }
-                }
-                MenuActionRow {
-                    width: 100%;
-                    text: "Refresh Database";
-                    icon: Icons.rotate;
-                    clicked => {
-                        EditorBridge.refresh-assets();
-                        browser-menu.close();
-                    }
-                }
-                MenuActionRow {
-                    width: 100%;
-                    text: "Reimport Stale Assets";
-                    icon: Icons.reimport;
-                    clicked => {
-                        EditorBridge.reimport-stale-assets();
-                        browser-menu.close();
-                    }
-                }
-                Rectangle {
-                    height: 1px;
-                    background: Theme.border;
-                }
-                MenuActionRow {
-                    width: 100%;
-                    text: "Thumbnail Grid";
-                    icon: Icons.grid;
-                    enabled: EditorBridge.assets-list-view;
-                    clicked => {
-                        EditorBridge.assets-list-view = false;
-                        browser-menu.close();
-                    }
-                }
-                MenuActionRow {
-                    width: 100%;
-                    text: "Dense List";
-                    icon: Icons.list;
-                    enabled: !EditorBridge.assets-list-view;
-                    clicked => {
-                        EditorBridge.assets-list-view = true;
-                        browser-menu.close();
-                    }
-                }
-            }
-        }
-    }
-}
-
-component AssetActionsButton inherits Rectangle {
-    in property <AssetRow> asset;
-    callback open-menu;
-
-    width: Theme.row-height;
-    height: Theme.row-height;
-
-    RowIconButton {
-        width: 100%;
-        height: 100%;
-        icon: Icons.more;
-        tooltip: "Asset actions";
-        clicked => {
-            EditorBridge.select-asset(root.asset.id);
-            root.open-menu();
-        }
-    }
-}
-
 // Asset browser panel: a two-pane browser. The LEFT pane is the derived folder
 // tree (click a folder to scope the grid). The RIGHT pane carries the breadcrumb,
 // the contextual folder/view menu, a selection-scoped rename field, and the
@@ -304,8 +90,7 @@ export component AssetsPanel inherits Rectangle {
             Rectangle {
                 width: 168px;
                 // Fixed-height layout children pin to padding-top; center the
-                // field box in the strip explicitly (matching the actions
-                // button below).
+                // field box in the strip explicitly.
                 y: (parent.height - self.height) / 2;
                 height: Theme.field-height;
                 HorizontalLayout {
@@ -340,11 +125,6 @@ export component AssetsPanel inherits Rectangle {
                 text: EditorBridge.assets-list-view ? "List" : "Grid";
                 color: Theme.dim-text;
                 label-font-size: Theme.font-caption;
-            }
-            AssetBrowserActionsButton {
-                // Fixed-height layout children pin to padding-top; center the
-                // 24px button in the strip explicitly.
-                y: (parent.height - self.height) / 2;
             }
         }
     }
@@ -421,379 +201,495 @@ export component AssetsPanel inherits Rectangle {
         background: Theme.panel-bg;
         clip: true;
 
-        if EditorBridge.assets-list-view: list-canvas := Rectangle {
-            width: 100%;
-            height: 100%;
-            property <length> row-h: Theme.asset-grid-row-height;
-            property <int> folder-count: EditorBridge.asset-child-folder-rows.length;
-            property <int> item-count: EditorBridge.asset-child-folder-rows.length + EditorBridge.asset-rows.length;
-
-            for folder[folder-index] in EditorBridge.asset-child-folder-rows: Rectangle {
-                width: list-canvas.width;
-                height: list-canvas.row-h;
-                y: folder-index * list-canvas.row-h;
-                background: folder-list-touch.has-hover ? Theme.hover-bg : transparent;
-                Rectangle {
-                    y: parent.height - 1px;
-                    height: 1px;
-                    background: Theme.soft-border;
-                }
-                folder-list-touch := TouchArea {
-                    clicked => {
-                        EditorBridge.select-folder(folder.path);
-                    }
-                    HorizontalLayout {
-                        padding-left: Theme.content-inset;
-                        padding-right: Theme.content-inset;
-                        spacing: Theme.spacing-loose;
-                        IconTextRow {
-                            icon: Icons.folder;
-                            text: folder.name;
-                            content-color: Theme.text;
-                            icon-size: 14px;
-                            label-font-size: Theme.font-label;
-                            gap: 8px;
-                            horizontal-stretch: 1;
-                        }
-                        AlignedText {
-                            text: "Folder";
-                            color: Theme.dim-text;
-                            label-font-size: Theme.font-body;
-                            width: 92px;
-                            overflow: elide;
-                        }
-                        AlignedText {
-                            text: folder.asset-count > 0 ? "\{folder.asset-count}" : "";
-                            color: Theme.dim-text;
-                            label-font-size: Theme.font-body;
-                            width: 74px;
-                            overflow: elide;
-                        }
-                        AlignedText {
-                            text: folder.path;
-                            color: Theme.dim-text;
-                            label-font-size: Theme.font-caption;
-                            horizontal-alignment: right;
-                            width: 220px;
-                            overflow: elide;
-                        }
+        // Native macOS right-click context menu for the browser background
+        // (empty space, no asset under cursor). Auto-trigger is dead
+        // (`enabled: false`): the tile/row TouchAreas and the background
+        // TouchArea below show it programmatically. Text-only by convention,
+        // matching the native MenuBar.
+        browser-ctx := ContextMenuArea {
+            enabled: false;
+            Menu {
+                MenuItem {
+                    title: "New Folder";
+                    activated => {
+                        EditorBridge.create-folder();
                     }
                 }
-            }
-
-            for tile[tile-index] in EditorBridge.asset-rows: Rectangle {
-                width: list-canvas.width;
-                height: list-canvas.row-h;
-                y: (tile-index + list-canvas.folder-count) * list-canvas.row-h;
-                background: tile.selected
-                    ? Theme.selection-bg
-                    : (list-touch.has-hover ? Theme.hover-bg : transparent);
-                Rectangle {
-                    y: parent.height - 1px;
-                    height: 1px;
-                    background: Theme.soft-border;
-                }
-                // Drag the asset id out to drop targets (e.g. inspector
-                // reference fields). The asset id alone identifies it; the
-                // reference picker lists every asset regardless of sub-kind, so
-                // a single constant mime is enough. Panel-tab drags use a
-                // hand-rolled TouchArea (no mime) so the two never collide. The
-                // inner TouchArea still receives plain clicks: a DragArea only
-                // intercepts after the pointer crosses its drag threshold.
-                DragArea {
-                    mime-type: "application/x-acacia-asset";
-                    data: tile.id;
-                    list-touch := TouchArea {
-                        clicked => {
-                            EditorBridge.select-asset(tile.id);
-                        }
-                        HorizontalLayout {
-                            padding-left: Theme.content-inset;
-                            padding-right: Theme.content-inset;
-                            spacing: Theme.spacing-loose;
-                            // Image assets show their decoded preview; every other
-                            // kind shows its tinted Heroicon glyph instead of the
-                            // placeholder swatch (see AssetRow.has-thumbnail/icon).
-                            Rectangle {
-                                width: 22px;
-                                height: 22px;
-                                y: (parent.height - self.height) / 2;
-                                if tile.has-thumbnail: Image {
-                                    source: tile.thumbnail;
-                                    image-fit: contain;
-                                    width: 100%;
-                                    height: 100%;
-                                }
-                                if !tile.has-thumbnail: Icon {
-                                    source: Icons.kind-icon(tile.icon);
-                                    tint: Theme.dim-text;
-                                    width: 16px;
-                                    height: 16px;
-                                    x: (parent.width - self.width) / 2;
-                                    y: (parent.height - self.height) / 2;
-                                }
-                            }
-                            AlignedText {
-                                text: tile.name;
-                                color: Theme.text;
-                                label-font-size: Theme.font-label;
-                                overflow: elide;
-                                horizontal-stretch: 1;
-                            }
-                            AlignedText {
-                                text: tile.kind;
-                                color: Theme.dim-text;
-                                label-font-size: Theme.font-body;
-                                width: 92px;
-                                overflow: elide;
-                            }
-                            AlignedText {
-                                text: tile.state;
-                                color: Theme.dim-text;
-                                label-font-size: Theme.font-body;
-                                width: 74px;
-                                overflow: elide;
-                            }
-                            AlignedText {
-                                text: tile.path;
-                                color: Theme.dim-text;
-                                label-font-size: Theme.font-caption;
-                                horizontal-alignment: right;
-                                width: 220px;
-                                overflow: elide;
-                            }
-                            AssetActionsButton {
-                                asset: tile;
-                                visible: tile.selected || list-touch.has-hover;
-                                open-menu => {
-                                    asset-item-menu.show();
-                                }
-                            }
-                        }
+                MenuItem {
+                    title: "New Material";
+                    activated => {
+                        EditorBridge.create-material();
                     }
                 }
-            }
-        }
-
-        if !EditorBridge.assets-list-view: grid-canvas := Rectangle {
-            width: 100%;
-            height: 100%;
-            property <length> tile-w: 96px;
-            property <length> tile-h: 116px;
-            property <int> folder-count: EditorBridge.asset-child-folder-rows.length;
-            property <int> item-count: EditorBridge.asset-child-folder-rows.length + EditorBridge.asset-rows.length;
-            property <float> columns: Math.max(1, Math.floor(self.width / self.tile-w));
-
-            for folder[idx] in EditorBridge.asset-child-folder-rows: Rectangle {
-                width: grid-canvas.tile-w;
-                height: grid-canvas.tile-h;
-                x: Math.mod(idx, grid-canvas.columns) * grid-canvas.tile-w;
-                y: Math.floor(idx / grid-canvas.columns) * grid-canvas.tile-h;
-                border-radius: 3px;
-                background: folder-grid-touch.has-hover ? Theme.hover-bg : transparent;
-                border-color: transparent;
-                border-width: 1px;
-                folder-grid-touch := TouchArea {
-                    clicked => {
-                        EditorBridge.select-folder(folder.path);
+                // One "New <Type>" item per harvested data type; the disabled
+                // hint stands in when no schema has been built yet.
+                for type-name in EditorBridge.data-asset-types: MenuItem {
+                    title: "New " + type-name;
+                    activated => {
+                        EditorBridge.create-data-asset(type-name);
                     }
-                    VerticalLayout {
-                        padding: 6px;
-                        spacing: Theme.spacing-tight;
-                        AlignedIcon {
-                            source: Icons.folder;
-                            tint: Theme.text;
-                            icon-size: 32px;
-                            width: 100%;
-                            height: 60px;
-                        }
-                        Text {
-                            text: folder.name;
-                            color: Theme.text;
-                            font-size: Theme.font-body;
-                            font-family: Theme.ui-font;
-                            height: 18px;
-                            horizontal-alignment: center;
-                            vertical-alignment: center;
-                            overflow: elide;
-                            wrap: no-wrap;
-                        }
-                        Text {
-                            text: folder.asset-count > 0 ? "\{folder.asset-count} assets" : "Folder";
-                            color: Theme.dim-text;
-                            font-size: Theme.font-caption;
-                            font-family: Theme.ui-font;
-                            height: 18px;
-                            horizontal-alignment: center;
-                            vertical-alignment: center;
-                            overflow: elide;
-                            wrap: no-wrap;
-                        }
+                }
+                if EditorBridge.data-asset-types.length == 0: MenuItem {
+                    title: "New Data Asset";
+                    enabled: false;
+                }
+                MenuItem {
+                    title: "New Animation Clip";
+                    activated => {
+                        EditorBridge.create-animation-clip();
+                    }
+                }
+                MenuItem {
+                    title: "New UI Document";
+                    activated => {
+                        EditorBridge.create-ui-document();
+                    }
+                }
+                MenuItem {
+                    title: "New Script";
+                    activated => {
+                        EditorBridge.create-script();
+                    }
+                }
+                MenuSeparator { }
+                MenuItem {
+                    title: "New Cube";
+                    activated => {
+                        EditorBridge.create-primitive-mesh("cube");
+                    }
+                }
+                MenuItem {
+                    title: "New Sphere";
+                    activated => {
+                        EditorBridge.create-primitive-mesh("sphere");
+                    }
+                }
+                MenuItem {
+                    title: "New Plane";
+                    activated => {
+                        EditorBridge.create-primitive-mesh("plane");
+                    }
+                }
+                MenuItem {
+                    title: "New Capsule";
+                    activated => {
+                        EditorBridge.create-primitive-mesh("capsule");
+                    }
+                }
+                MenuSeparator { }
+                MenuItem {
+                    title: "Import Asset";
+                    activated => {
+                        EditorBridge.import-asset();
+                    }
+                }
+                MenuItem {
+                    title: "Refresh Database";
+                    activated => {
+                        EditorBridge.refresh-assets();
+                    }
+                }
+                MenuItem {
+                    title: "Reimport Stale Assets";
+                    activated => {
+                        EditorBridge.reimport-stale-assets();
+                    }
+                }
+                MenuSeparator { }
+                MenuItem {
+                    title: "Thumbnail Grid";
+                    enabled: EditorBridge.assets-list-view;
+                    activated => {
+                        EditorBridge.assets-list-view = false;
+                    }
+                }
+                MenuItem {
+                    title: "Dense List";
+                    enabled: !EditorBridge.assets-list-view;
+                    activated => {
+                        EditorBridge.assets-list-view = true;
                     }
                 }
             }
 
-            for tile[idx] in EditorBridge.asset-rows: Rectangle {
-                property <int> item-index: idx + grid-canvas.folder-count;
-                width: grid-canvas.tile-w;
-                height: grid-canvas.tile-h;
-                x: Math.mod(self.item-index, grid-canvas.columns) * grid-canvas.tile-w;
-                y: Math.floor(self.item-index / grid-canvas.columns) * grid-canvas.tile-h;
-                border-radius: 3px;
-                background: tile.selected
-                    ? Theme.selection-bg
-                    : (grid-touch.has-hover ? Theme.hover-bg : transparent);
-                border-color: tile.selected ? Theme.accent : transparent;
-                border-width: 1px;
-                // Drag the asset id out (see the list view note). Declared
-                // before the actions button so that button stays on top and
-                // keeps receiving clicks; the DragArea only intercepts after
-                // crossing its drag threshold, so plain tile clicks still
-                // reach grid-touch.
-                DragArea {
-                    mime-type: "application/x-acacia-asset";
-                    data: tile.id;
-                    grid-touch := TouchArea {
-                        clicked => {
-                            EditorBridge.select-asset(tile.id);
-                        }
-                        VerticalLayout {
-                            padding: 6px;
-                            spacing: Theme.spacing-tight;
-                            Rectangle {
-                                width: 100%;
-                                height: 60px;
-                                // Image assets show their decoded preview; every
-                                // other kind shows its tinted Heroicon glyph
-                                // centered in the tile (see has-thumbnail/icon).
-                                if tile.has-thumbnail: Image {
-                                    source: tile.thumbnail;
-                                    image-fit: contain;
-                                    width: 100%;
-                                    height: parent.height;
-                                    y: (parent.height - self.height) / 2;
-                                }
-                                if !tile.has-thumbnail: Icon {
-                                    source: Icons.kind-icon(tile.icon);
-                                    tint: Theme.dim-text;
-                                    width: 32px;
-                                    height: 32px;
-                                    x: (parent.width - self.width) / 2;
-                                    y: (parent.height - self.height) / 2;
-                                }
-                            }
-                            Text {
-                                text: tile.name;
-                                color: Theme.text;
-                                font-size: Theme.font-body;
-                                font-family: Theme.ui-font;
-                                height: 18px;
-                                horizontal-alignment: center;
-                                vertical-alignment: center;
-                                overflow: elide;
-                                wrap: no-wrap;
-                            }
-                            Text {
-                                text: tile.kind + " / " + tile.state;
-                                color: Theme.dim-text;
-                                font-size: Theme.font-caption;
-                                font-family: Theme.ui-font;
-                                height: 18px;
-                                horizontal-alignment: center;
-                                vertical-alignment: center;
-                                overflow: elide;
-                                wrap: no-wrap;
-                            }
-                        }
-                    }
-                }
-                AssetActionsButton {
-                    asset: tile;
-                    visible: tile.selected || grid-touch.has-hover;
-                    x: parent.width - self.width - Theme.spacing-tight;
-                    y: Theme.spacing-tight;
-                    open-menu => {
-                        asset-item-menu.show();
-                    }
-                }
-            }
-        }
-    }
-
-    asset-item-menu-anchor := Rectangle {
-        x: root.width > 214px ? root.width - 206px : 4px;
-        y: Theme.toolbar-height + 6px;
-        width: 1px;
-        height: 1px;
-
-        asset-item-menu := PopupWindow {
-            close-policy: close-on-click-outside;
-            width: 198px;
-            height: 180px;
-            Rectangle {
-                width: 100%;
-                height: 100%;
-                background: Theme.panel-bg;
-                border-color: Theme.border;
-                border-width: 1px;
-                clip: true;
-
-                VerticalLayout {
-                    padding-top: 6px;
-                    padding-bottom: 6px;
-                    MenuActionRow {
-                        width: 100%;
-                        text: "Open";
-                        icon: Icons.open-external;
-                        clicked => {
+            // Native macOS right-click context menu for individual asset items.
+            // Auto-trigger is dead (`enabled: false`): the tile/row TouchAreas
+            // show it programmatically after selecting the asset. Items act on
+            // the SELECTED asset (the select runs before show(), which blocks
+            // synchronously). Text-only by convention, matching the native
+            // MenuBar.
+            item-ctx := ContextMenuArea {
+                enabled: false;
+                Menu {
+                    MenuItem {
+                        title: "Open";
+                        activated => {
                             EditorBridge.open-asset();
-                            asset-item-menu.close();
                         }
                     }
-                    MenuActionRow {
-                        width: 100%;
-                        text: "Reveal in Finder";
-                        icon: Icons.folder;
-                        clicked => {
+                    MenuItem {
+                        title: "Reveal in Finder";
+                        activated => {
                             EditorBridge.reveal-asset();
-                            asset-item-menu.close();
                         }
                     }
-                    MenuActionRow {
-                        width: 100%;
-                        text: "Instantiate in Scene";
-                        icon: Icons.plus;
+                    MenuItem {
+                        title: "Instantiate in Scene";
                         enabled: EditorBridge.selected-asset-kind == "Node File";
-                        clicked => {
+                        activated => {
                             EditorBridge.instantiate-node-asset();
-                            asset-item-menu.close();
                         }
                     }
-                    MenuActionRow {
-                        width: 100%;
-                        text: "Reimport";
-                        icon: Icons.reimport;
-                        clicked => {
+                    MenuItem {
+                        title: "Reimport";
+                        activated => {
                             EditorBridge.reimport-asset();
-                            asset-item-menu.close();
                         }
                     }
-                    MenuActionRow {
-                        width: 100%;
-                        text: "Move";
-                        icon: Icons.move-into;
-                        clicked => {
+                    MenuItem {
+                        title: "Move";
+                        activated => {
                             EditorBridge.move-asset();
-                            asset-item-menu.close();
                         }
                     }
-                    MenuActionRow {
-                        width: 100%;
-                        text: "Delete";
-                        icon: Icons.trash;
-                        clicked => {
+                    MenuItem {
+                        title: "Delete";
+                        activated => {
                             EditorBridge.delete-asset();
-                            asset-item-menu.close();
+                        }
+                    }
+                }
+
+                // Background TouchArea: covers the entire content area beneath
+                // the tiles/rows. Responds ONLY to right-button-down to show
+                // the browser context menu on empty space. Left-button events
+                // fall through (return EventResult.reject) so they reach
+                // deselect logic or are simply ignored; drag behavior is not
+                // perturbed because DragArea is on the tiles, not here.
+                TouchArea {
+                    width: 100%;
+                    height: 100%;
+                    pointer-event(event) => {
+                        if (event.button == PointerEventButton.right
+                            && event.kind == PointerEventKind.down) {
+                            EditorBridge.tooltip-text = "";
+                            browser-ctx.show({
+                                x: self.absolute-position.x - browser-ctx.absolute-position.x + self.mouse-x,
+                                y: self.absolute-position.y - browser-ctx.absolute-position.y + self.mouse-y,
+                            });
+                        }
+                    }
+                }
+
+                if EditorBridge.assets-list-view: list-canvas := Rectangle {
+                    width: 100%;
+                    height: 100%;
+                    property <length> row-h: Theme.asset-grid-row-height;
+                    property <int> folder-count: EditorBridge.asset-child-folder-rows.length;
+                    property <int> item-count: EditorBridge.asset-child-folder-rows.length + EditorBridge.asset-rows.length;
+
+                    for folder[folder-index] in EditorBridge.asset-child-folder-rows: Rectangle {
+                        width: list-canvas.width;
+                        height: list-canvas.row-h;
+                        y: folder-index * list-canvas.row-h;
+                        background: folder-list-touch.has-hover ? Theme.hover-bg : transparent;
+                        Rectangle {
+                            y: parent.height - 1px;
+                            height: 1px;
+                            background: Theme.soft-border;
+                        }
+                        folder-list-touch := TouchArea {
+                            clicked => {
+                                EditorBridge.select-folder(folder.path);
+                            }
+                            HorizontalLayout {
+                                padding-left: Theme.content-inset;
+                                padding-right: Theme.content-inset;
+                                spacing: Theme.spacing-loose;
+                                IconTextRow {
+                                    icon: Icons.folder;
+                                    text: folder.name;
+                                    content-color: Theme.text;
+                                    icon-size: 14px;
+                                    label-font-size: Theme.font-label;
+                                    gap: 8px;
+                                    horizontal-stretch: 1;
+                                }
+                                AlignedText {
+                                    text: "Folder";
+                                    color: Theme.dim-text;
+                                    label-font-size: Theme.font-body;
+                                    width: 92px;
+                                    overflow: elide;
+                                }
+                                AlignedText {
+                                    text: folder.asset-count > 0 ? "\{folder.asset-count}" : "";
+                                    color: Theme.dim-text;
+                                    label-font-size: Theme.font-body;
+                                    width: 74px;
+                                    overflow: elide;
+                                }
+                                AlignedText {
+                                    text: folder.path;
+                                    color: Theme.dim-text;
+                                    label-font-size: Theme.font-caption;
+                                    horizontal-alignment: right;
+                                    width: 220px;
+                                    overflow: elide;
+                                }
+                            }
+                        }
+                    }
+
+                    for tile[tile-index] in EditorBridge.asset-rows: Rectangle {
+                        width: list-canvas.width;
+                        height: list-canvas.row-h;
+                        y: (tile-index + list-canvas.folder-count) * list-canvas.row-h;
+                        background: tile.selected
+                            ? Theme.selection-bg
+                            : (list-touch.has-hover ? Theme.hover-bg : transparent);
+                        Rectangle {
+                            y: parent.height - 1px;
+                            height: 1px;
+                            background: Theme.soft-border;
+                        }
+                        // Drag the asset id out to drop targets (e.g. inspector
+                        // reference fields). The asset id alone identifies it; the
+                        // reference picker lists every asset regardless of sub-kind, so
+                        // a single constant mime is enough. Panel-tab drags use a
+                        // hand-rolled TouchArea (no mime) so the two never collide. The
+                        // inner TouchArea still receives plain clicks: a DragArea only
+                        // intercepts after the pointer crosses its drag threshold.
+                        DragArea {
+                            mime-type: "application/x-acacia-asset";
+                            data: tile.id;
+                            list-touch := TouchArea {
+                                pointer-event(event) => {
+                                    if (event.button == PointerEventButton.left
+                                        && event.kind == PointerEventKind.up) {
+                                        EditorBridge.select-asset(tile.id);
+                                    } else if (event.button == PointerEventButton.right
+                                        && event.kind == PointerEventKind.down) {
+                                        // Right-down: clear the overlay tooltip so it does not
+                                        // linger over the native menu, select this asset (items
+                                        // act on the selection), then show the per-asset context
+                                        // menu. show() enters a nested AppKit tracking loop and
+                                        // blocks synchronously, so it is the LAST statement here.
+                                        EditorBridge.tooltip-text = "";
+                                        EditorBridge.select-asset(tile.id);
+                                        item-ctx.show({
+                                            x: self.absolute-position.x - item-ctx.absolute-position.x + self.mouse-x,
+                                            y: self.absolute-position.y - item-ctx.absolute-position.y + self.mouse-y,
+                                        });
+                                    }
+                                }
+                                HorizontalLayout {
+                                    padding-left: Theme.content-inset;
+                                    padding-right: Theme.content-inset;
+                                    spacing: Theme.spacing-loose;
+                                    // Image assets show their decoded preview; every other
+                                    // kind shows its tinted Heroicon glyph instead of the
+                                    // placeholder swatch (see AssetRow.has-thumbnail/icon).
+                                    Rectangle {
+                                        width: 22px;
+                                        height: 22px;
+                                        y: (parent.height - self.height) / 2;
+                                        if tile.has-thumbnail: Image {
+                                            source: tile.thumbnail;
+                                            image-fit: contain;
+                                            width: 100%;
+                                            height: 100%;
+                                        }
+                                        if !tile.has-thumbnail: Icon {
+                                            source: Icons.kind-icon(tile.icon);
+                                            tint: Theme.dim-text;
+                                            width: 16px;
+                                            height: 16px;
+                                            x: (parent.width - self.width) / 2;
+                                            y: (parent.height - self.height) / 2;
+                                        }
+                                    }
+                                    AlignedText {
+                                        text: tile.name;
+                                        color: Theme.text;
+                                        label-font-size: Theme.font-label;
+                                        overflow: elide;
+                                        horizontal-stretch: 1;
+                                    }
+                                    AlignedText {
+                                        text: tile.kind;
+                                        color: Theme.dim-text;
+                                        label-font-size: Theme.font-body;
+                                        width: 92px;
+                                        overflow: elide;
+                                    }
+                                    AlignedText {
+                                        text: tile.state;
+                                        color: Theme.dim-text;
+                                        label-font-size: Theme.font-body;
+                                        width: 74px;
+                                        overflow: elide;
+                                    }
+                                    AlignedText {
+                                        text: tile.path;
+                                        color: Theme.dim-text;
+                                        label-font-size: Theme.font-caption;
+                                        horizontal-alignment: right;
+                                        width: 220px;
+                                        overflow: elide;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if !EditorBridge.assets-list-view: grid-canvas := Rectangle {
+                    width: 100%;
+                    height: 100%;
+                    property <length> tile-w: 96px;
+                    property <length> tile-h: 116px;
+                    property <int> folder-count: EditorBridge.asset-child-folder-rows.length;
+                    property <int> item-count: EditorBridge.asset-child-folder-rows.length + EditorBridge.asset-rows.length;
+                    property <float> columns: Math.max(1, Math.floor(self.width / self.tile-w));
+
+                    for folder[idx] in EditorBridge.asset-child-folder-rows: Rectangle {
+                        width: grid-canvas.tile-w;
+                        height: grid-canvas.tile-h;
+                        x: Math.mod(idx, grid-canvas.columns) * grid-canvas.tile-w;
+                        y: Math.floor(idx / grid-canvas.columns) * grid-canvas.tile-h;
+                        border-radius: 3px;
+                        background: folder-grid-touch.has-hover ? Theme.hover-bg : transparent;
+                        border-color: transparent;
+                        border-width: 1px;
+                        folder-grid-touch := TouchArea {
+                            clicked => {
+                                EditorBridge.select-folder(folder.path);
+                            }
+                            VerticalLayout {
+                                padding: 6px;
+                                spacing: Theme.spacing-tight;
+                                AlignedIcon {
+                                    source: Icons.folder;
+                                    tint: Theme.text;
+                                    icon-size: 32px;
+                                    width: 100%;
+                                    height: 60px;
+                                }
+                                Text {
+                                    text: folder.name;
+                                    color: Theme.text;
+                                    font-size: Theme.font-body;
+                                    font-family: Theme.ui-font;
+                                    height: 18px;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                    overflow: elide;
+                                    wrap: no-wrap;
+                                }
+                                Text {
+                                    text: folder.asset-count > 0 ? "\{folder.asset-count} assets" : "Folder";
+                                    color: Theme.dim-text;
+                                    font-size: Theme.font-caption;
+                                    font-family: Theme.ui-font;
+                                    height: 18px;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                    overflow: elide;
+                                    wrap: no-wrap;
+                                }
+                            }
+                        }
+                    }
+
+                    for tile[idx] in EditorBridge.asset-rows: Rectangle {
+                        property <int> item-index: idx + grid-canvas.folder-count;
+                        width: grid-canvas.tile-w;
+                        height: grid-canvas.tile-h;
+                        x: Math.mod(self.item-index, grid-canvas.columns) * grid-canvas.tile-w;
+                        y: Math.floor(self.item-index / grid-canvas.columns) * grid-canvas.tile-h;
+                        border-radius: 3px;
+                        background: tile.selected
+                            ? Theme.selection-bg
+                            : (grid-touch.has-hover ? Theme.hover-bg : transparent);
+                        border-color: tile.selected ? Theme.accent : transparent;
+                        border-width: 1px;
+                        // Drag the asset id out (see the list view note). Declared
+                        // before the actions button so that button stays on top and
+                        // keeps receiving clicks; the DragArea only intercepts after
+                        // crossing its drag threshold, so plain tile clicks still
+                        // reach grid-touch.
+                        DragArea {
+                            mime-type: "application/x-acacia-asset";
+                            data: tile.id;
+                            grid-touch := TouchArea {
+                                pointer-event(event) => {
+                                    if (event.button == PointerEventButton.left
+                                        && event.kind == PointerEventKind.up) {
+                                        EditorBridge.select-asset(tile.id);
+                                    } else if (event.button == PointerEventButton.right
+                                        && event.kind == PointerEventKind.down) {
+                                        // Right-down: clear the overlay tooltip so it does not
+                                        // linger over the native menu, select this asset (items
+                                        // act on the selection), then show the per-asset context
+                                        // menu. show() blocks synchronously, so it is last.
+                                        EditorBridge.tooltip-text = "";
+                                        EditorBridge.select-asset(tile.id);
+                                        item-ctx.show({
+                                            x: self.absolute-position.x - item-ctx.absolute-position.x + self.mouse-x,
+                                            y: self.absolute-position.y - item-ctx.absolute-position.y + self.mouse-y,
+                                        });
+                                    }
+                                }
+                                VerticalLayout {
+                                    padding: 6px;
+                                    spacing: Theme.spacing-tight;
+                                    Rectangle {
+                                        width: 100%;
+                                        height: 60px;
+                                        // Image assets show their decoded preview; every
+                                        // other kind shows its tinted Heroicon glyph
+                                        // centered in the tile (see has-thumbnail/icon).
+                                        if tile.has-thumbnail: Image {
+                                            source: tile.thumbnail;
+                                            image-fit: contain;
+                                            width: 100%;
+                                            height: parent.height;
+                                            y: (parent.height - self.height) / 2;
+                                        }
+                                        if !tile.has-thumbnail: Icon {
+                                            source: Icons.kind-icon(tile.icon);
+                                            tint: Theme.dim-text;
+                                            width: 32px;
+                                            height: 32px;
+                                            x: (parent.width - self.width) / 2;
+                                            y: (parent.height - self.height) / 2;
+                                        }
+                                    }
+                                    Text {
+                                        text: tile.name;
+                                        color: Theme.text;
+                                        font-size: Theme.font-body;
+                                        font-family: Theme.ui-font;
+                                        height: 18px;
+                                        horizontal-alignment: center;
+                                        vertical-alignment: center;
+                                        overflow: elide;
+                                        wrap: no-wrap;
+                                    }
+                                    Text {
+                                        text: tile.kind + " / " + tile.state;
+                                        color: Theme.dim-text;
+                                        font-size: Theme.font-caption;
+                                        font-family: Theme.ui-font;
+                                        height: 18px;
+                                        horizontal-alignment: center;
+                                        vertical-alignment: center;
+                                        overflow: elide;
+                                        wrap: no-wrap;
+                                    }
+                                }
+                            }
                         }
                     }
                 }

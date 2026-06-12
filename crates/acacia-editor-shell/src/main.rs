@@ -7332,11 +7332,18 @@ mod tests {
     /// empty list to a disabled Build-Scripts hint. Assert both the main and the
     /// floating MenuBars drive off that model so the verbatim-duplicate menus stay
     /// in sync (and a freshly built schema reaches the picker without a reload).
+    /// Also assert the assets panel's browser-ctx ContextMenuArea iterates the same
+    /// model so the right-click "New <Type>" items stay in sync with the MenuBar.
     #[test]
     fn new_data_asset_menu_iterates_the_dynamic_type_list() {
         let main_src = include_str!("../ui/main.slint");
         let region_src = include_str!("../ui/dock/region.slint");
-        for (name, src) in [("main.slint", main_src), ("region.slint", region_src)] {
+        let assets_src = include_str!("../ui/panels/assets.slint");
+        for (name, src) in [
+            ("main.slint", main_src),
+            ("region.slint", region_src),
+            ("assets.slint", assets_src),
+        ] {
             assert!(
                 src.contains("for type-name in EditorBridge.data-asset-types: MenuItem"),
                 "{name} New Data Asset menu must iterate the data-asset-types model"
@@ -7350,6 +7357,139 @@ mod tests {
                 "{name} New Data Asset menu must gate an empty schema to a hint item"
             );
         }
+    }
+
+    /// INVARIANT: assets panel actions live on NATIVE right-click context menus,
+    /// not the old `AssetBrowserActionsButton` / `AssetActionsButton` ellipsis
+    /// buttons and the hand-rolled PopupWindow menus. Two panel-level
+    /// ContextMenuAreas replace them: `browser-ctx` for the panel background
+    /// (creation / import / view actions) and `item-ctx` for individual asset
+    /// items (open / reveal / instantiate / reimport / move / delete). Both
+    /// have `enabled: false` so the auto-trigger is dead; `browser-ctx` is
+    /// shown from a background TouchArea and `item-ctx` is shown from the
+    /// tile/row TouchAreas after selecting the asset.
+    #[test]
+    fn asset_actions_use_native_context_menus() {
+        let assets_src = include_str!("../ui/panels/assets.slint");
+
+        // Tombstone: the ellipsis button components and the PopupWindow menus
+        // (plus their detached anchors) are gone.
+        assert!(
+            !assets_src.contains("AssetBrowserActionsButton"),
+            "the AssetBrowserActionsButton ellipsis component must be removed from assets.slint"
+        );
+        assert!(
+            !assets_src.contains("AssetActionsButton"),
+            "the AssetActionsButton ellipsis component must be removed from assets.slint"
+        );
+        assert!(
+            !assets_src.contains("browser-menu"),
+            "the hand-rolled browser-menu PopupWindow must be removed from assets.slint"
+        );
+        assert!(
+            !assets_src.contains("asset-item-menu"),
+            "the hand-rolled asset-item-menu PopupWindow (and its anchor) must be removed"
+        );
+
+        // Presence: browser-ctx and item-ctx ContextMenuAreas, both with auto-
+        // trigger disabled.
+        assert_eq!(
+            assets_src
+                .matches("browser-ctx := ContextMenuArea {")
+                .count(),
+            1,
+            "assets panel must have one browser-ctx ContextMenuArea for panel-background right-click"
+        );
+        assert_eq!(
+            assets_src.matches("item-ctx := ContextMenuArea {").count(),
+            1,
+            "assets panel must have one item-ctx ContextMenuArea for per-asset right-click"
+        );
+        // Both ContextMenuAreas have enabled: false so the auto-trigger is dead.
+        assert!(
+            assets_src.matches("enabled: false;").count() >= 2,
+            "both ContextMenuAreas must have enabled: false so the auto-trigger is dead"
+        );
+
+        // browser-ctx carries all creation, import, and view-toggle actions.
+        for title in [
+            "New Folder",
+            "New Material",
+            "New Animation Clip",
+            "New UI Document",
+            "New Script",
+            "New Cube",
+            "New Sphere",
+            "New Plane",
+            "New Capsule",
+            "Import Asset",
+            "Refresh Database",
+            "Reimport Stale Assets",
+            "Thumbnail Grid",
+            "Dense List",
+        ] {
+            assert!(
+                assets_src.contains(&format!("title: \"{title}\";")),
+                "browser-ctx must carry the `{title}` action as a MenuItem title"
+            );
+        }
+
+        // item-ctx carries all per-asset actions.
+        for title in [
+            "Open",
+            "Reveal in Finder",
+            "Instantiate in Scene",
+            "Reimport",
+            "Move",
+            "Delete",
+        ] {
+            assert!(
+                assets_src.contains(&format!("title: \"{title}\";")),
+                "item-ctx must carry the `{title}` action as a MenuItem title"
+            );
+        }
+
+        // View-toggle items keep their enabled gates from the popup (so only the
+        // inactive mode is offered as a clickable option).
+        assert!(
+            assets_src.contains("enabled: EditorBridge.assets-list-view;"),
+            "Thumbnail Grid must be enabled only when list view is active (switching away from it)"
+        );
+        assert!(
+            assets_src.contains("enabled: !EditorBridge.assets-list-view;"),
+            "Dense List must be enabled only when grid view is active (switching away from it)"
+        );
+
+        // Instantiate in Scene keeps its kind gate.
+        assert!(
+            assets_src.contains("enabled: EditorBridge.selected-asset-kind == \"Node File\";"),
+            "Instantiate in Scene must stay gated on selected-asset-kind == Node File"
+        );
+
+        // The tile/row right-click branches select the asset BEFORE showing the
+        // menu (items act on the selection and the native menu blocks
+        // synchronously). Check the ordering via the first occurrence of the
+        // right-button branch pattern.
+        let down_pos = assets_src
+            .find("event.button == PointerEventButton.right")
+            .expect("tile/row TouchAreas must add a right-button branch");
+        let branch = &assets_src[down_pos..];
+        let select_pos = branch
+            .find("EditorBridge.select-asset(tile.id);")
+            .expect("the right-click branch must select the asset before show()");
+        let show_pos = branch
+            .find("item-ctx.show(")
+            .expect("the right-click branch must show item-ctx");
+        assert!(
+            select_pos < show_pos,
+            "the right-click branch must select the asset BEFORE item-ctx.show() so the \
+             synchronously-blocking native menu's items act on the freshly-selected asset"
+        );
+        // The overlay tooltip is cleared so it does not linger over the native menu.
+        assert!(
+            branch[..show_pos].contains("EditorBridge.tooltip-text = \"\";"),
+            "the right-click branch must clear the overlay tooltip before item-ctx.show()"
+        );
     }
 
     /// INVARIANT: every popup that hosts a search FlatField must park focus on the
