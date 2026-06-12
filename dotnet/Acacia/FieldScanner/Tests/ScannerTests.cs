@@ -551,4 +551,67 @@ public class ScannerTests : IClassFixture<ScannerFixture>
         proc.WaitForExit(60_000);
         Assert.NotEqual(0, proc.ExitCode);
     }
+
+    /// <summary>
+    /// When the descriptor reader cannot load the live assembly because a dependency
+    /// is missing (the dogfooding silent path: the IL assembly lacks its co-located
+    /// Acacia.Engine.dll), the scanner must (1) still write the metadata-only outputs
+    /// including a valid empty descriptor_manifest.json (forward progress), (2) name
+    /// the missing dependency on stderr, and (3) exit nonzero so pipelines surface it.
+    /// </summary>
+    [Fact]
+    public void Scanner_Reports_Missing_Dependency_And_Still_Writes_Outputs()
+    {
+        var scannerDir = Path.Combine(Path.GetDirectoryName(_f.FixtureDll)!, "..", "..", "..", "..");
+
+        // Copy only the fixture DLL into an isolated dir, leaving its Acacia.Engine.dll
+        // dependency behind, so the live descriptor-reader load fails to resolve it.
+        var brokenDir = Path.Combine(Path.GetTempPath(), $"acacia-scanner-broken-{Guid.NewGuid()}");
+        var outDir = Path.Combine(Path.GetTempPath(), $"acacia-scanner-broken-out-{Guid.NewGuid()}");
+        Directory.CreateDirectory(brokenDir);
+        Directory.CreateDirectory(outDir);
+        try
+        {
+            var brokenDll = Path.Combine(brokenDir, Path.GetFileName(_f.FixtureDll));
+            File.Copy(_f.FixtureDll, brokenDll);
+
+            var psi = new ProcessStartInfo("dotnet",
+                $"run -c Release --no-build --project \"{scannerDir}\" -- " +
+                $"--assembly \"{brokenDll}\" --rust-output \"{outDir}\" --bin-output \"{outDir}\"")
+            {
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+            };
+            var proc = Process.Start(psi)!;
+            var stderr = proc.StandardError.ReadToEnd();
+            proc.StandardOutput.ReadToEnd();
+            proc.WaitForExit(60_000);
+
+            // Nonzero exit: pipelines must notice rather than ship a stale/empty manifest.
+            Assert.NotEqual(0, proc.ExitCode);
+
+            // Actionable stderr names the missing dependency -- the diagnostic that
+            // previously required UTF-16 fingerprinting of DLLs to discover.
+            Assert.Contains("Acacia.Engine", stderr);
+            Assert.Contains("descriptor_manifest.json", stderr);
+
+            // Forward progress: the metadata-only outputs are still written, and the
+            // descriptor manifest is present but valid-empty (no script fields).
+            Assert.True(File.Exists(Path.Combine(outDir, "field_map.bin")),
+                "field_map.bin must still be written");
+            Assert.True(File.Exists(Path.Combine(outDir, "behavior_manifest.json")),
+                "behavior_manifest.json must still be written");
+            var descriptor = Path.Combine(outDir, "descriptor_manifest.json");
+            Assert.True(File.Exists(descriptor), "descriptor_manifest.json must still be written");
+            using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(descriptor));
+            Assert.Empty(doc.RootElement.GetProperty("components").EnumerateArray());
+        }
+        finally
+        {
+            if (Directory.Exists(brokenDir))
+                Directory.Delete(brokenDir, recursive: true);
+            if (Directory.Exists(outDir))
+                Directory.Delete(outDir, recursive: true);
+        }
+    }
 }

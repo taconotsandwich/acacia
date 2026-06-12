@@ -35,12 +35,83 @@ static class FieldScanner
             EmitBehaviorManifest(scan.BehaviorManifestJson, binOutputDir);
             EmitDataManifest(scan.DataManifestJson, binOutputDir);
             EmitDescriptorManifest(scan.DescriptorManifestJson, binOutputDir);
+
+            // Partial-success policy: the field/behavior/data/descriptor outputs
+            // above are written from metadata-only reflection and always succeed
+            // for a well-formed assembly. The descriptor manifest, however, is read
+            // by *executing* a property getter in the live assembly (it needs the
+            // engine + any native deps loaded). If that execution failed, we still
+            // wrote an empty descriptor manifest (forward progress: field_map.bin and
+            // the rest are usable, the build links) but exit nonzero so the pipeline
+            // surfaces it as a build failure rather than silently shipping an empty
+            // manifest -- the silent path that made scripts show no inspector fields.
+            if (scan.DescriptorLoadError is { } descriptorError)
+            {
+                Console.Error.WriteLine(
+                    "FieldScanner could not load the built assembly to harvest script field " +
+                    "descriptors; descriptor_manifest.json was written empty and scripts will " +
+                    "show no editable fields in the inspector until this is resolved.");
+                Console.Error.WriteLine($"  assembly: {assemblyPath}");
+                WriteFailureDetail(descriptorError);
+                return 1;
+            }
+
             return 0;
         }
         catch (Exception ex)
         {
-            Console.Error.WriteLine($"Error: {ex.Message}");
+            Console.Error.WriteLine($"FieldScanner failed while scanning {assemblyPath}:");
+            WriteFailureDetail(ex);
             return 1;
+        }
+    }
+
+    /// Print an actionable, type-aware breakdown of a reflection/load failure to
+    /// stderr. Generic `ex.Message` hides the real cause for the two failures that
+    /// actually bite here: a `ReflectionTypeLoadException` ("Unable to load one or
+    /// more of the requested types") carries the real per-type reasons only in its
+    /// `LoaderExceptions`, and a missing dependency surfaces as a
+    /// `FileNotFoundException`/`FileLoadException` whose `Message` may omit the file
+    /// name (it lives in `FileName`/`FusionLog`). Both are walked here so the
+    /// console names the missing dependency or the type that failed.
+    static void WriteFailureDetail(Exception ex)
+    {
+        switch (ex)
+        {
+            case ReflectionTypeLoadException rtle:
+                Console.Error.WriteLine($"  reflection type-load failure: {rtle.Message}");
+                foreach (var loaderEx in rtle.LoaderExceptions)
+                {
+                    if (loaderEx is null)
+                        continue;
+                    Console.Error.WriteLine("  caused by:");
+                    WriteFailureDetail(loaderEx);
+                }
+                break;
+
+            case FileNotFoundException fnf:
+                Console.Error.WriteLine(
+                    $"  missing assembly: {(string.IsNullOrEmpty(fnf.FileName) ? fnf.Message : fnf.FileName)}");
+                if (!string.IsNullOrEmpty(fnf.FusionLog))
+                    Console.Error.WriteLine($"  fusion log: {fnf.FusionLog.Trim()}");
+                break;
+
+            case FileLoadException fle:
+                Console.Error.WriteLine(
+                    $"  could not load assembly: {(string.IsNullOrEmpty(fle.FileName) ? fle.Message : fle.FileName)}");
+                if (!string.IsNullOrEmpty(fle.FusionLog))
+                    Console.Error.WriteLine($"  fusion log: {fle.FusionLog.Trim()}");
+                break;
+
+            default:
+                Console.Error.WriteLine($"  {ex.GetType().Name}: {ex.Message}");
+                break;
+        }
+
+        if (ex.InnerException is { } inner && ex is not ReflectionTypeLoadException)
+        {
+            Console.Error.WriteLine("  inner:");
+            WriteFailureDetail(inner);
         }
     }
 
@@ -111,10 +182,11 @@ static class FieldScanner
             "Acacia.Generated.DataAssetManifest")
             ?? "{\"schemaVersion\":1,\"types\":[]}";
 
-        string descriptorJson = ReadDescriptorManifestJson(assemblyPath)
-            ?? "{\"schemaVersion\":1,\"components\":[]}";
+        var (descriptorJson, descriptorError) = ReadDescriptorManifestJson(assemblyPath);
+        descriptorJson ??= "{\"schemaVersion\":1,\"components\":[]}";
 
-        return new ScannedAssembly(ParseManifest(fieldJson), behaviorJson, dataJson, descriptorJson);
+        return new ScannedAssembly(
+            ParseManifest(fieldJson), behaviorJson, dataJson, descriptorJson, descriptorError);
     }
 
     static string ReadGeneratedJsonConstant(Assembly assembly, string typeName, string description)
@@ -392,9 +464,17 @@ static class FieldScanner
 
     // Loads the assembly in an isolated AssemblyLoadContext to invoke the
     // GeneratedDescriptorManifest.DescriptorManifestJson property getter.
-    // Returns null if the type or property is absent, or if loading fails
-    // (e.g. missing native engine library in the test environment).
-    static string? ReadDescriptorManifestJson(string assemblyPath)
+    //
+    // Returns the descriptor JSON on success. On failure returns `(null, error)`:
+    // the second item carries the *real* exception so the caller can write an
+    // actionable message and exit nonzero. The previous version swallowed every
+    // exception and returned null, which collapsed "older assembly with no
+    // descriptor type" (legitimately empty) and "assembly failed to load because a
+    // dependency is missing" (a real failure) into the same silent empty manifest --
+    // the dogfooding silent path that left scripts with no inspector fields and no
+    // diagnostic. A genuinely-absent descriptor type still returns `(null, null)`
+    // (not an error: an older generator simply did not bake one).
+    static (string? Json, Exception? Error) ReadDescriptorManifestJson(string assemblyPath)
     {
         var assemblyDir = Path.GetDirectoryName(Path.GetFullPath(assemblyPath))!;
         var alc = new AssemblyLoadContext("descriptor-reader", isCollectible: true);
@@ -408,15 +488,20 @@ static class FieldScanner
             var asm = alc.LoadFromAssemblyPath(assemblyPath);
             var type = asm.GetType("Acacia.Engine.GeneratedDescriptorManifest");
             if (type == null)
-                return null;
+                return (null, null);
             var prop = type.GetProperty(
                 "DescriptorManifestJson",
                 BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
-            return prop?.GetValue(null) as string;
+            return (prop?.GetValue(null) as string, null);
         }
-        catch
+        catch (TargetInvocationException tie) when (tie.InnerException is not null)
         {
-            return null;
+            // The getter itself threw; surface the underlying cause, not the wrapper.
+            return (null, tie.InnerException);
+        }
+        catch (Exception ex)
+        {
+            return (null, ex);
         }
         finally
         {
@@ -458,7 +543,7 @@ static class FieldScanner
     // Data types
     // -----------------------------------------------------------------------
 
-    record ScannedAssembly(List<ScannedType> Types, string BehaviorManifestJson, string DataManifestJson, string DescriptorManifestJson);
+    record ScannedAssembly(List<ScannedType> Types, string BehaviorManifestJson, string DataManifestJson, string DescriptorManifestJson, Exception? DescriptorLoadError);
     record ScannedField(string Name, MappedType Mapped);
     record ScannedDynamicField(string Name, DynamicMappedType Mapped);
     record ScannedType(string FullName, string SimpleName, ulong TypeId, List<ScannedField> Fields, List<ScannedDynamicField> DynamicFields, StructLayout Layout);
