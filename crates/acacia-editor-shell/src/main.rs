@@ -7546,6 +7546,121 @@ mod tests {
         );
     }
 
+    /// INVARIANT: hierarchy row actions live on a NATIVE right-click context menu,
+    /// not the old per-row "..." ellipsis button + hand-rolled PopupWindow. The
+    /// ellipsis `NodeActionsButton` and the `node-menu` PopupWindow (with its
+    /// detached anchor rectangle) are gone; a single panel-level `ContextMenuArea`
+    /// hosts a `Menu` with the same actions, shown programmatically from the row's
+    /// right-button branch. This guards the tombstone (no button / no popup) and the
+    /// new shape: the Menu carries every action title, the gated items keep their
+    /// enabled expressions, and the row right-click selects the node BEFORE `show()`
+    /// (the items act on the selection, and the native menu blocks synchronously, so
+    /// the select must run first). The "+" create-button popup is a separate
+    /// affordance and deliberately stays a PopupWindow.
+    #[test]
+    fn hierarchy_row_actions_use_native_context_menu() {
+        let hierarchy_src = include_str!("../ui/panels/hierarchy.slint");
+
+        // Tombstone: the ellipsis button component and the node-menu PopupWindow
+        // (plus its anchor) are gone.
+        assert!(
+            !hierarchy_src.contains("NodeActionsButton"),
+            "the per-row ellipsis NodeActionsButton must be removed from hierarchy.slint"
+        );
+        assert!(
+            !hierarchy_src.contains("node-menu"),
+            "the hand-rolled node-menu PopupWindow (and its anchor) must be removed"
+        );
+
+        // Presence: exactly one panel-level ContextMenuArea hosting a Menu. Its
+        // auto-trigger is dead (the row TouchAreas swallow right-down), so it must be
+        // shown programmatically — `enabled: false` makes that explicit.
+        assert_eq!(
+            hierarchy_src
+                .matches("node-ctx := ContextMenuArea {")
+                .count(),
+            1,
+            "the hierarchy panel must wrap its content in one ContextMenuArea (node-ctx)"
+        );
+        assert!(
+            hierarchy_src.contains("enabled: false;"),
+            "the ContextMenuArea auto-trigger must be disabled; the row shows it via show()"
+        );
+
+        // The Menu carries every action title, in popup order, as plain text items
+        // (no `icon:` — native macOS menus are text-only, matching the MenuBar).
+        for title in [
+            "Create Child Node",
+            "Rename",
+            "Duplicate",
+            "Save as Node Asset",
+            "Mark for Reparent",
+            "Move Marked Here",
+            "Delete",
+        ] {
+            assert!(
+                hierarchy_src.contains(&format!("title: \"{title}\";")),
+                "the context menu must keep the `{title}` action as a MenuItem title"
+            );
+        }
+
+        // The gated items keep their enabled expressions from the popup. Rename's
+        // gate spans two lines; match the load-bearing operands rather than the
+        // exact wrap so a reflow does not break the guard.
+        assert!(
+            hierarchy_src.contains("enabled: EditorBridge.inspector-can-rename")
+                && hierarchy_src.contains("&& EditorBridge.inspector-selection-count == 1;"),
+            "Rename must stay gated on inspector-can-rename && one-node selection"
+        );
+        assert!(
+            hierarchy_src.contains("enabled: EditorBridge.inspector-selection-count == 1;"),
+            "Save as Node Asset must stay gated on a single-node selection"
+        );
+        assert!(
+            hierarchy_src.contains("enabled: EditorBridge.reparent-mark-status != \"\";"),
+            "Move Marked Here must stay gated on a pending reparent mark"
+        );
+
+        // Each item fires the same EditorBridge callback the popup row called.
+        for call in [
+            "EditorBridge.create-node();",
+            "EditorBridge.renaming-node-id = EditorBridge.selected-node-id;",
+            "EditorBridge.duplicate-node();",
+            "EditorBridge.save-node-asset();",
+            "EditorBridge.mark-reparent-source();",
+            "EditorBridge.move-into-selected();",
+            "EditorBridge.delete-node();",
+        ] {
+            assert!(
+                hierarchy_src.contains(call),
+                "the context menu must keep firing `{call}`"
+            );
+        }
+
+        // The row's right-button branch selects the node BEFORE showing the menu
+        // (Unity-style: items act on the selection), and `show()` is the last act.
+        let down_pos = hierarchy_src
+            .find("event.button == PointerEventButton.right")
+            .expect("the row TouchArea must add a right-button branch");
+        let branch = &hierarchy_src[down_pos..];
+        let select_pos = branch
+            .find("EditorBridge.select-node(row.id);")
+            .expect("the right-click branch must select the row's node");
+        let show_pos = branch
+            .find("node-ctx.show(")
+            .expect("the right-click branch must show the context menu");
+        assert!(
+            select_pos < show_pos,
+            "the right-click branch must select the node BEFORE node-ctx.show() so the \
+             synchronously-blocking native menu's items act on the freshly-selected node"
+        );
+        // The overlay tooltip is cleared so it does not linger over the native menu.
+        assert!(
+            branch[..show_pos].contains("EditorBridge.tooltip-text = \"\";"),
+            "the right-click branch must clear the overlay tooltip before show()"
+        );
+    }
+
     /// `reference-picker-opened` makes the picker-open kind/asset-kind main-owned
     /// (so a floating picker is not clobbered by the view-state mirror). Like every
     /// panel action it must be forwarded floating-to-main, or opening a reference
