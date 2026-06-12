@@ -911,7 +911,7 @@ mod tests {
     }
 
     fn body_y(scene: &NodeFile) -> f32 {
-        scene.nodes[0].transform_3d.position[1]
+        scene.nodes[0].transform_3d.as_ref().unwrap().position[1]
     }
 
     #[test]
@@ -1043,7 +1043,7 @@ mod tests {
                 order: 0,
                 parent: None,
                 dimension: None,
-                transform_3d: Transform3DData::default(),
+                transform_3d: Some(Transform3DData::default()),
                 transform_2d: None,
                 components,
                 scripts: toml::Table::new(),
@@ -1087,7 +1087,7 @@ mod tests {
                 order: 0,
                 parent: None,
                 dimension: None,
-                transform_3d: Transform3DData::default(),
+                transform_3d: Some(Transform3DData::default()),
                 transform_2d: None,
                 components: toml::Table::new(),
                 scripts,

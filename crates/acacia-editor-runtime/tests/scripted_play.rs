@@ -132,7 +132,7 @@ StepX = 0.5
 
     let step = backend.step(10).unwrap();
     let moved = backend.snapshot().unwrap();
-    let x = moved.nodes[0].transform_3d.position[0];
+    let x = moved.nodes[0].transform_3d.as_ref().unwrap().position[0];
     assert!(
         (x - 5.0).abs() < 1e-3,
         "C# Update should move x to 10*0.5=5.0, got {x}"

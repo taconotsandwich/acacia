@@ -250,10 +250,15 @@ pub fn expand_instance(
         meta: Vec::new(),
         warnings: Vec::new(),
     };
+    // The instance root's 3D placement defaults to identity when the instance
+    // node authored no `[node.transform_3d]` table (general/2D instance nodes, or
+    // a 3D node left at identity). Deep override validation is a later task; this
+    // preserves the prior identity-on-absent behavior.
+    let root_transform_3d = instance_node.transform_3d.clone().unwrap_or_default();
     expand_internal(
         instance_node.id,
         instance_node.parent,
-        &instance_node.transform_3d,
+        &root_transform_3d,
         instance_node.transform_2d.as_ref(),
         instance_node.overrides.as_ref(),
         &source_path,
@@ -363,7 +368,7 @@ fn expand_body(
             let placement_3d = if is_root {
                 root_transform_3d.clone()
             } else {
-                let mut t = node.transform_3d.clone();
+                let mut t = node.transform_3d.clone().unwrap_or_default();
                 if let Some(d) = delta.transform_3d_for(false, node.id) {
                     apply_transform_3d_delta(&mut t, d);
                 }
@@ -411,11 +416,21 @@ fn expand_body(
         expanded.overrides = None;
 
         if is_root {
-            expanded.transform_3d = root_transform_3d.clone();
+            // Keep the root's transform key matching its own dimension: a 3D root
+            // takes the 3D placement, a 2D root takes the 2D placement, a general
+            // root carries neither. (`root_transform_3d` is identity when the root
+            // authored no 3D table, so we must not force a 3D table onto a
+            // non-3D root.)
+            expanded.transform_3d = node
+                .transform_3d
+                .as_ref()
+                .map(|_| root_transform_3d.clone());
             expanded.transform_2d = root_transform_2d.cloned();
         } else {
             if let Some(d) = delta.transform_3d_for(false, node.id) {
-                apply_transform_3d_delta(&mut expanded.transform_3d, d);
+                let mut t = expanded.transform_3d.clone().unwrap_or_default();
+                apply_transform_3d_delta(&mut t, d);
+                expanded.transform_3d = Some(t);
             }
             if let (Some(t2), Some(d)) = (
                 expanded.transform_2d.as_mut(),
@@ -583,7 +598,7 @@ mod tests {
             order: 0,
             parent: parent.map(Uuid::from_u128),
             dimension: None,
-            transform_3d: Transform3DData::default(),
+            transform_3d: Some(Transform3DData::default()),
             transform_2d: None,
             components: toml::Table::new(),
             scripts: toml::Table::new(),
@@ -729,10 +744,13 @@ mod tests {
             nodes: vec![node(0x10, "Root", None)],
         };
         let mut inst = instance_of("p", 0xF0);
-        inst.transform_3d.position = [5.0, 6.0, 7.0];
+        inst.transform_3d.as_mut().unwrap().position = [5.0, 6.0, 7.0];
         let result =
             expand_instance(&inst, &prefab, &mut no_resolver(), &mut HashSet::new()).unwrap();
-        assert_eq!(result.nodes[0].transform_3d.position, [5.0, 6.0, 7.0]);
+        assert_eq!(
+            result.nodes[0].transform_3d.as_ref().unwrap().position,
+            [5.0, 6.0, 7.0]
+        );
     }
 
     #[test]

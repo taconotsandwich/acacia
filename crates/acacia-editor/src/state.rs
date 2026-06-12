@@ -357,6 +357,15 @@ impl NodeDimension {
             Self::D2 => "2D",
         }
     }
+
+    /// The lowercase serialized `dimension` key written to the node file,
+    /// matching `acacia_node::NodeDimension::as_serialized_key`.
+    pub fn as_serialized_key(self) -> &'static str {
+        match self {
+            Self::D3 => "3d",
+            Self::D2 => "2d",
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -401,15 +410,18 @@ impl SceneNode {
 
     pub fn from_node_data(node: NodeData) -> Self {
         let active = editor_metadata_bool(&node.components, "active").unwrap_or(true);
+        // A general or 2D node has no 3D transform table; the editor keeps the
+        // 3D position/rotation/scale at identity for those (they are unused).
+        let transform_3d = node.transform_3d.unwrap_or_default();
         let mut scene_node = Self {
             id: node.id.to_string(),
             name: node.name,
             active,
             parent_id: node.parent.map(|value| value.to_string()),
             order: node.order,
-            position: node.transform_3d.position,
-            rotation: node.transform_3d.rotation,
-            scale: node.transform_3d.scale,
+            position: transform_3d.position,
+            rotation: transform_3d.rotation,
+            scale: transform_3d.scale,
             transform_2d: node.transform_2d,
             components: node.components,
             scripts: node.scripts,
@@ -486,17 +498,25 @@ impl SceneNode {
             })
             .transpose()?;
 
+        // The editor currently authors only 2D and 3D nodes; dimension follows
+        // `transform_2d` presence. Emit exactly one transform table to match: a
+        // 3D node carries `transform_3d`, a 2D node carries `transform_2d` only.
+        let dimension = self.dimension();
+        let transform_3d = match dimension {
+            NodeDimension::D2 => None,
+            _ => Some(Transform3DData {
+                position: self.position,
+                rotation: self.rotation,
+                scale: self.scale,
+            }),
+        };
         Ok(NodeData {
             id,
             name: self.name.clone(),
             order: self.order,
             parent,
-            dimension: None,
-            transform_3d: Transform3DData {
-                position: self.position,
-                rotation: self.rotation,
-                scale: self.scale,
-            },
+            dimension: Some(dimension.as_serialized_key().to_string()),
+            transform_3d,
             transform_2d: self.transform_2d.clone(),
             components: self.components.clone(),
             scripts: self.scripts.clone(),
@@ -920,7 +940,7 @@ impl EditorState {
         let header = NodeHeader {
             id: Uuid::new_v4(),
             name: scene_name_from_path(&relative_path),
-            format_version: 1,
+            format_version: 2,
             settings: NodeSettings::default(),
         };
         let root = NodeData {
@@ -928,8 +948,8 @@ impl EditorState {
             name: "Root".to_string(),
             order: 0,
             parent: None,
-            dimension: None,
-            transform_3d: Transform3DData::default(),
+            dimension: Some(NodeDimension::D3.as_serialized_key().to_string()),
+            transform_3d: Some(Transform3DData::default()),
             transform_2d: None,
             components: toml::Table::new(),
             scripts: toml::Table::new(),
@@ -5723,7 +5743,7 @@ mod tests {
                 order: 0,
                 parent: None,
                 dimension: None,
-                transform_3d: Transform3DData::default(),
+                transform_3d: Some(Transform3DData::default()),
                 transform_2d: None,
                 components,
                 scripts: toml::Table::new(),
@@ -7081,8 +7101,9 @@ mod tests {
 
         assert_eq!(node_file.nodes[0].id, node_id);
         assert_eq!(node_file.nodes[0].name, "Player");
-        assert_eq!(node_file.nodes[0].transform_3d.position, [1.0, 2.0, 3.0]);
-        assert_eq!(node_file.nodes[0].transform_3d.scale, [2.0, 2.0, 2.0]);
+        let transform_3d = node_file.nodes[0].transform_3d.as_ref().unwrap();
+        assert_eq!(transform_3d.position, [1.0, 2.0, 3.0]);
+        assert_eq!(transform_3d.scale, [2.0, 2.0, 2.0]);
     }
 
     #[test]
@@ -7150,14 +7171,9 @@ mod tests {
             "0.0001, 0.0002, 0.0003"
         );
         assert_eq!(state.snapshot().selected_node_rotation, "0, 0, 0, 0.0001");
-        assert_eq!(
-            node_file.nodes[0].transform_3d.position,
-            [0.0001, 0.0002, 0.0003]
-        );
-        assert_eq!(
-            node_file.nodes[0].transform_3d.rotation,
-            [0.0, 0.0, 0.0, 0.0001]
-        );
+        let transform_3d = node_file.nodes[0].transform_3d.as_ref().unwrap();
+        assert_eq!(transform_3d.position, [0.0001, 0.0002, 0.0003]);
+        assert_eq!(transform_3d.rotation, [0.0, 0.0, 0.0, 0.0001]);
     }
 
     #[test]
@@ -8009,10 +8025,16 @@ mod tests {
                 .find(|node| node.id == root_id)
                 .expect("subtree contains its root");
             let synthetic_id = Uuid::new_v4();
-            let synthetic_transform_2d = if root_node.transform_2d.is_some() {
+            let synthetic_is_2d = root_node.transform_2d.is_some();
+            let synthetic_transform_2d = if synthetic_is_2d {
                 Some(Transform2DData::default())
             } else {
                 None
+            };
+            let synthetic_transform_3d = if synthetic_is_2d {
+                None
+            } else {
+                Some(Transform3DData::default())
             };
             for node in &mut subtree {
                 if node.id == root_id {
@@ -8027,7 +8049,7 @@ mod tests {
                     order: 0,
                     parent: None,
                     dimension: None,
-                    transform_3d: Transform3DData::default(),
+                    transform_3d: synthetic_transform_3d,
                     transform_2d: synthetic_transform_2d,
                     components: toml::Table::new(),
                     scripts: toml::Table::new(),

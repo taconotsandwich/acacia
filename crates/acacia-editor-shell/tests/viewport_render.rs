@@ -59,6 +59,9 @@ name = "Box"
 order = 1
 parent = "00000000-0000-0000-0000-0000000000d0"
 
+[node.transform_3d]
+position = [0.0, 0.0, 0.0]
+
 [node.components.MeshFilter3D]
 Mesh = "00000000-0000-0000-0000-0000000000f0"
 
@@ -296,7 +299,7 @@ fn play_overlay_applies_live_transform() {
     // transform in the base node file.
     let mut live = cube_scene();
     if let Some(box_node) = live.nodes.iter_mut().find(|node| node.name == "Box") {
-        box_node.transform_3d.position = [1.5, 0.0, 0.0];
+        box_node.transform_3d.as_mut().unwrap().position = [1.5, 0.0, 0.0];
     }
     let mut base = cube_scene();
     overlay_live_transforms(&mut base, &live);
@@ -306,7 +309,10 @@ fn play_overlay_applies_live_transform() {
         .iter()
         .find(|node| node.name == "Box")
         .expect("box node remains authored");
-    assert_eq!(box_node.transform_3d.position, [1.5, 0.0, 0.0]);
+    assert_eq!(
+        box_node.transform_3d.as_ref().unwrap().position,
+        [1.5, 0.0, 0.0]
+    );
     assert!(
         box_node.components.contains_key("MeshFilter3D"),
         "overlaying live transform must not drop authored render components"

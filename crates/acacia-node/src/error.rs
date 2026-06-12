@@ -76,4 +76,11 @@ pub enum NodeError {
         parent: uuid::Uuid,
         parent_kind: String,
     },
+
+    #[error("cannot serialize node \"{name}\" ({node}): {detail}")]
+    MarkerComponentMismatch {
+        node: uuid::Uuid,
+        name: String,
+        detail: String,
+    },
 }

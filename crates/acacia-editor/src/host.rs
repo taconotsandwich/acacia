@@ -6506,11 +6506,13 @@ pub fn overlay_live_transforms(authored: &mut acacia_node::NodeFile, live: &acac
     for node in &live.nodes {
         *live_counts.entry(node.name.as_str()).or_insert(0) += 1;
     }
-    let by_name: BTreeMap<&str, _> = live
+    // Only 3D nodes have a `transform_3d` table to overlay; general/2D live
+    // nodes carry `None` and are skipped.
+    let by_name: BTreeMap<&str, &acacia_node::Transform3DData> = live
         .nodes
         .iter()
         .filter(|node| live_counts.get(node.name.as_str()) == Some(&1))
-        .map(|node| (node.name.as_str(), &node.transform_3d))
+        .filter_map(|node| node.transform_3d.as_ref().map(|t| (node.name.as_str(), t)))
         .collect();
     // Owned keys so this count does not borrow `authored` across the mutation.
     let mut authored_counts: BTreeMap<String, usize> = BTreeMap::new();
@@ -6521,8 +6523,13 @@ pub fn overlay_live_transforms(authored: &mut acacia_node::NodeFile, live: &acac
         if authored_counts.get(node.name.as_str()) != Some(&1) {
             continue;
         }
+        // Overlay only onto an authored 3D node; never force a 3D table onto a
+        // general or 2D node.
+        if node.transform_3d.is_none() {
+            continue;
+        }
         if let Some(transform) = by_name.get(node.name.as_str()) {
-            node.transform_3d = (*transform).clone();
+            node.transform_3d = Some((*transform).clone());
         }
     }
 }
