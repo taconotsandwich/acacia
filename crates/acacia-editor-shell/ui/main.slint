@@ -2,7 +2,7 @@ import { Theme, HierarchyRow, AssetRow, ConsoleRow, TaskRow, InspectorRow, Compo
 import { Icons, Icon } from "icons.slint";
 import { EditorBridge, LeafSlot, SplitterSlot, TabSlot, WindowMenuEntry, RecentProjectRow } from "bridge.slint";
 import { DockLeaf, SplitHandle, FloatingPanelWindow } from "dock/region.slint";
-import { TooltipBubble, FlatField, FlatButton } from "widgets.slint";
+import { TooltipBubble, TooltipLayer, FlatField, FlatButton } from "widgets.slint";
 
 // Re-export the row + dock structs so `slint::include_modules!()` generates the
 // Rust types the sink + bind layers construct by name.
@@ -952,5 +952,15 @@ export component MainWindow inherits Window {
                 }
             }
         }
+    }
+
+    // Window-root tooltip painter, declared LAST so it draws over every panel, dock
+    // leaf, and toolbar. TooltipBubble reporters publish text + window-coordinate
+    // position to the EditorBridge tooltip globals; this paints there above all
+    // chrome. KEEP THIS BLOCK IN SYNC WITH the duplicate in
+    // ui/dock/region.slint's FloatingPanelWindow.
+    if EditorBridge.tooltip-text != "": TooltipLayer {
+        window-width: root.width;
+        window-height: root.height;
     }
 }

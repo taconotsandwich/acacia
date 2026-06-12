@@ -773,7 +773,6 @@ component ComponentActionMenuButton inherits Rectangle {
                 if !root.item.script: MenuActionRow {
                     width: 100%;
                     text: "Reset";
-                    tooltip: "Reset this component to defaults";
                     icon: Icons.rotate;
                     clicked => {
                         EditorBridge.reset-component(root.item.component);
@@ -784,7 +783,6 @@ component ComponentActionMenuButton inherits Rectangle {
                 MenuActionRow {
                     width: 100%;
                     text: root.item.script ? "Remove Script" : "Remove Component";
-                    tooltip: root.item.script ? "Detach this script from the selected node" : "Remove this component from the selected node";
                     icon: Icons.trash;
                     clicked => {
                         if (root.item.script) {

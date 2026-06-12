@@ -6,23 +6,77 @@ import { Icons, Icon } from "icons.slint";
 import { EditorBridge } from "bridge.slint";
 import { ListView } from "std-widgets.slint";
 
+// An invisible tooltip reporter. Hosts still position it (e.g. centered under a
+// button) so its `absolute-position` is the desired bubble origin in window
+// coordinates; on show it publishes its text + position to the EditorBridge
+// tooltip globals, which a single window-root TooltipLayer paints above all
+// chrome. Painting is gone: no background/border, and the internal Text is gated
+// off — only its width binding still drives `root.width` so host centering math
+// keeps evaluating (Slint lowers `visible: false` to a Clip wrapper that
+// suppresses paint but still measures). The root must stay visible: a `visible:`
+// binding on a component's OWN root is ignored by the compiler with a warning.
 export component TooltipBubble inherits Rectangle {
     in property <string> text;
     in property <bool> shown: false;
 
-    visible: root.shown && root.text != "";
     width: Math.min(260px, tip-label.preferred-width + 16px);
+    height: 24px;
+
+    // Which claim this reporter holds; only it may clear the shared text on hide.
+    private property <int> my-claim;
+    changed shown => {
+        if (root.shown && root.text != "") {
+            EditorBridge.tooltip-claim += 1;
+            root.my-claim = EditorBridge.tooltip-claim;
+            EditorBridge.tooltip-text = root.text;
+            EditorBridge.tooltip-x = self.absolute-position.x;
+            EditorBridge.tooltip-y = self.absolute-position.y;
+        } else if (EditorBridge.tooltip-claim == root.my-claim) {
+            EditorBridge.tooltip-text = "";
+        }
+    }
+
+    tip-label := Text {
+        visible: false;
+        width: parent.width - 12px;
+        height: 100%;
+        x: 6px;
+        text: root.text;
+        color: Theme.text;
+        font-size: Theme.font-body;
+        font-family: Theme.ui-font;
+        vertical-alignment: center;
+        horizontal-alignment: center;
+        overflow: elide;
+    }
+}
+
+// The single window-root tooltip painter. Instantiated LAST in each window root
+// (MainWindow + FloatingPanelWindow) so it draws over every panel, dock leaf, and
+// popup-free chrome. Reads the EditorBridge tooltip globals a TooltipBubble
+// reporter publishes; its `if`-wrapped instantiation gates it on non-empty text.
+// Clamps to the window so a bubble near an edge stays fully on-screen. The bubble
+// metrics mirror the old inline TooltipBubble (dark fill, 24px tall, elided).
+export component TooltipLayer inherits Rectangle {
+    // The host window's size, so the bubble can clamp itself fully on-screen — a
+    // component's own root cannot read `parent`, so the window passes its rect in.
+    in property <length> window-width;
+    in property <length> window-height;
+
+    x: clamp(EditorBridge.tooltip-x, 0px, Math.max(0px, root.window-width - self.width));
+    y: clamp(EditorBridge.tooltip-y, 0px, Math.max(0px, root.window-height - self.height));
+    width: Math.min(260px, layer-label.preferred-width + 16px);
     height: 24px;
     background: #050505ee;
     border-color: Theme.loud-border;
     border-width: 1px;
     border-radius: Theme.control-radius;
 
-    tip-label := Text {
+    layer-label := Text {
         width: parent.width - 12px;
         height: 100%;
         x: 6px;
-        text: root.text;
+        text: EditorBridge.tooltip-text;
         color: Theme.text;
         font-size: Theme.font-body;
         font-family: Theme.ui-font;
@@ -521,15 +575,16 @@ export component ComboField inherits Rectangle {
     }
 }
 
+// A popup-menu action row. Popup surfaces (PopupWindow) float ABOVE the main
+// window's tooltip overlay, so a menu row cannot use it — and repo policy bans
+// popup-row tooltips anyway — so this row has no tooltip at all.
 export component MenuActionRow inherits Rectangle {
     in property <string> text;
-    in property <string> tooltip;
     in property <image> icon;
     in property <bool> enabled: true;
     callback clicked;
 
     property <bool> has-icon: root.icon.width > 0;
-    property <string> effective-tooltip: root.tooltip != "" ? root.tooltip : root.text;
     property <color> glyph: root.enabled ? Theme.text : Theme.dim-text.darker(0.15);
 
     height: 28px;
@@ -556,12 +611,6 @@ export component MenuActionRow inherits Rectangle {
                 root.clicked();
             }
         }
-    }
-    TooltipBubble {
-        x: root.width + 4px;
-        y: 2px;
-        text: root.effective-tooltip;
-        shown: touch.has-hover;
     }
 }
 

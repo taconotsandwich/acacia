@@ -40,7 +40,6 @@ component AssetBrowserActionsButton inherits Rectangle {
                 MenuActionRow {
                     width: 100%;
                     text: "New Folder";
-                    tooltip: "Create a new asset folder";
                     icon: Icons.folder;
                     clicked => {
                         EditorBridge.create-folder();
@@ -50,7 +49,6 @@ component AssetBrowserActionsButton inherits Rectangle {
                 MenuActionRow {
                     width: 100%;
                     text: "New Material";
-                    tooltip: "Create a new material asset";
                     icon: Icons.plus;
                     clicked => {
                         EditorBridge.create-material();
@@ -62,7 +60,6 @@ component AssetBrowserActionsButton inherits Rectangle {
                 for type-name in EditorBridge.data-asset-types: MenuActionRow {
                     width: 100%;
                     text: "New " + type-name;
-                    tooltip: "Create a new " + type-name + " data asset";
                     icon: Icons.plus;
                     clicked => {
                         EditorBridge.create-data-asset(type-name);
@@ -72,14 +69,12 @@ component AssetBrowserActionsButton inherits Rectangle {
                 if EditorBridge.data-asset-types.length == 0: MenuActionRow {
                     width: 100%;
                     text: "New Data Asset";
-                    tooltip: "Run Build Scripts to harvest data-asset types";
                     icon: Icons.plus;
                     enabled: false;
                 }
                 MenuActionRow {
                     width: 100%;
                     text: "New Animation Clip";
-                    tooltip: "Create a new animation clip asset";
                     icon: Icons.plus;
                     clicked => {
                         EditorBridge.create-animation-clip();
@@ -89,7 +84,6 @@ component AssetBrowserActionsButton inherits Rectangle {
                 MenuActionRow {
                     width: 100%;
                     text: "New UI Document";
-                    tooltip: "Create a new UI document asset";
                     icon: Icons.plus;
                     clicked => {
                         EditorBridge.create-ui-document();
@@ -99,7 +93,6 @@ component AssetBrowserActionsButton inherits Rectangle {
                 MenuActionRow {
                     width: 100%;
                     text: "New Script";
-                    tooltip: "Create a new C# script asset";
                     icon: Icons.plus;
                     clicked => {
                         EditorBridge.create-script();
@@ -113,7 +106,6 @@ component AssetBrowserActionsButton inherits Rectangle {
                 MenuActionRow {
                     width: 100%;
                     text: "New Cube";
-                    tooltip: "Create a new cube mesh asset";
                     icon: Icons.plus;
                     clicked => {
                         EditorBridge.create-primitive-mesh("cube");
@@ -123,7 +115,6 @@ component AssetBrowserActionsButton inherits Rectangle {
                 MenuActionRow {
                     width: 100%;
                     text: "New Sphere";
-                    tooltip: "Create a new sphere mesh asset";
                     icon: Icons.plus;
                     clicked => {
                         EditorBridge.create-primitive-mesh("sphere");
@@ -133,7 +124,6 @@ component AssetBrowserActionsButton inherits Rectangle {
                 MenuActionRow {
                     width: 100%;
                     text: "New Plane";
-                    tooltip: "Create a new plane mesh asset";
                     icon: Icons.plus;
                     clicked => {
                         EditorBridge.create-primitive-mesh("plane");
@@ -143,7 +133,6 @@ component AssetBrowserActionsButton inherits Rectangle {
                 MenuActionRow {
                     width: 100%;
                     text: "New Capsule";
-                    tooltip: "Create a new capsule mesh asset";
                     icon: Icons.plus;
                     clicked => {
                         EditorBridge.create-primitive-mesh("capsule");
@@ -157,7 +146,6 @@ component AssetBrowserActionsButton inherits Rectangle {
                 MenuActionRow {
                     width: 100%;
                     text: "Import Asset";
-                    tooltip: "Import an asset into the current project";
                     icon: Icons.import;
                     clicked => {
                         EditorBridge.import-asset();
@@ -167,7 +155,6 @@ component AssetBrowserActionsButton inherits Rectangle {
                 MenuActionRow {
                     width: 100%;
                     text: "Refresh Database";
-                    tooltip: "Refresh the asset database";
                     icon: Icons.rotate;
                     clicked => {
                         EditorBridge.refresh-assets();
@@ -177,7 +164,6 @@ component AssetBrowserActionsButton inherits Rectangle {
                 MenuActionRow {
                     width: 100%;
                     text: "Reimport Stale Assets";
-                    tooltip: "Reimport assets with stale import state";
                     icon: Icons.reimport;
                     clicked => {
                         EditorBridge.reimport-stale-assets();
@@ -191,7 +177,6 @@ component AssetBrowserActionsButton inherits Rectangle {
                 MenuActionRow {
                     width: 100%;
                     text: "Thumbnail Grid";
-                    tooltip: "Use thumbnail grid view";
                     icon: Icons.grid;
                     enabled: EditorBridge.assets-list-view;
                     clicked => {
@@ -202,7 +187,6 @@ component AssetBrowserActionsButton inherits Rectangle {
                 MenuActionRow {
                     width: 100%;
                     text: "Dense List";
-                    tooltip: "Use dense asset list view";
                     icon: Icons.list;
                     enabled: !EditorBridge.assets-list-view;
                     clicked => {
@@ -760,7 +744,6 @@ export component AssetsPanel inherits Rectangle {
                     MenuActionRow {
                         width: 100%;
                         text: "Open";
-                        tooltip: "Open the selected asset in its default app";
                         icon: Icons.open-external;
                         clicked => {
                             EditorBridge.open-asset();
@@ -770,7 +753,6 @@ export component AssetsPanel inherits Rectangle {
                     MenuActionRow {
                         width: 100%;
                         text: "Reveal in Finder";
-                        tooltip: "Show the selected asset in the file manager";
                         icon: Icons.folder;
                         clicked => {
                             EditorBridge.reveal-asset();
@@ -780,7 +762,6 @@ export component AssetsPanel inherits Rectangle {
                     MenuActionRow {
                         width: 100%;
                         text: "Instantiate in Scene";
-                        tooltip: "Instantiate this node asset into the scene";
                         icon: Icons.plus;
                         enabled: EditorBridge.selected-asset-kind == "Node File";
                         clicked => {
@@ -791,7 +772,6 @@ export component AssetsPanel inherits Rectangle {
                     MenuActionRow {
                         width: 100%;
                         text: "Reimport";
-                        tooltip: "Reimport the selected asset";
                         icon: Icons.reimport;
                         clicked => {
                             EditorBridge.reimport-asset();
@@ -801,7 +781,6 @@ export component AssetsPanel inherits Rectangle {
                     MenuActionRow {
                         width: 100%;
                         text: "Move";
-                        tooltip: "Move the selected asset";
                         icon: Icons.move-into;
                         clicked => {
                             EditorBridge.move-asset();
@@ -811,7 +790,6 @@ export component AssetsPanel inherits Rectangle {
                     MenuActionRow {
                         width: 100%;
                         text: "Delete";
-                        tooltip: "Delete the selected asset";
                         icon: Icons.trash;
                         clicked => {
                             EditorBridge.delete-asset();

@@ -7984,17 +7984,20 @@ mod tests {
     }
 
     /// INVARIANT: the drag overlay (avatar + drop-zone preview) is gated on
-    /// `panel-drag-active` and declared LAST in the MainWindow root, so Slint's
-    /// declaration-order z-stacking floats it above every other surface (dock
-    /// leaves, splitters, the New Project dialog). It draws the squares-2x2
-    /// heroicon (`Icons.grid`), never a hand-drawn glyph.
+    /// `panel-drag-active` and declared near-LAST in the MainWindow root, so
+    /// Slint's declaration-order z-stacking floats it above every other surface
+    /// (dock leaves, splitters, the New Project dialog). It draws the squares-2x2
+    /// heroicon (`Icons.grid`), never a hand-drawn glyph. The ONLY root child
+    /// permitted after it is the window-root TooltipLayer, which must float above
+    /// even the drag avatar.
     #[test]
     fn panel_drag_overlay_is_gated_and_declared_last() {
         let main_src = include_str!("../ui/main.slint");
 
         // Root-level overlays are gated by a 4-space-indented `if EditorBridge.…`
         // (deeper-nested `if`s, like the preview's own zone gate, carry more
-        // indentation). The drag overlay must be the LAST such root overlay.
+        // indentation). The drag overlay must be the LAST such root overlay save
+        // for the tooltip painter.
         let root_gate = "\n    if EditorBridge.panel-drag-active: Rectangle {";
         let gate_pos = main_src
             .find(root_gate)
@@ -8008,11 +8011,22 @@ mod tests {
             dialog_pos < gate_pos,
             "the drag overlay must be declared after the New Project dialog (last in the root)"
         );
-        // No further ROOT-level gated child may follow the drag overlay.
+        // The only ROOT-level gated child permitted after the drag overlay is the
+        // tooltip painter, which must float above even the drag avatar.
         let tail = &main_src[gate_pos + root_gate.len()..];
+        let after_overlay: Vec<&str> = tail
+            .match_indices("\n    if EditorBridge.")
+            .map(|(i, _)| tail[i + 1..].lines().next().unwrap_or("").trim())
+            .collect();
         assert!(
-            !tail.contains("\n    if EditorBridge."),
-            "no further root-level gated child may be declared after the drag overlay"
+            after_overlay
+                .iter()
+                .all(|line| line.contains("TooltipLayer")),
+            "only the TooltipLayer may be a root-level gated child after the drag overlay, found: {after_overlay:?}"
+        );
+        assert!(
+            tail.contains("TooltipLayer {"),
+            "the TooltipLayer must be declared after the drag overlay so tooltips float on top"
         );
         // Scope the avatar/heroicon checks to the overlay body.
         let tail = &main_src[gate_pos..];
@@ -8061,6 +8075,183 @@ mod tests {
             !main_src.contains("EditorBridge.dock-area-origin("),
             "main.slint must not push the dock-area origin (such reports go stale)"
         );
+    }
+
+    /// INVARIANT: a single window-root TooltipLayer paints tooltips above all
+    /// chrome in every OS window. Inline TooltipBubble rectangles were clipped by
+    /// `clip: true` ancestors and out-stacked by declaration order, so the painter
+    /// must live LAST in each window root — after the panel-drag overlay in
+    /// MainWindow, and inside FloatingPanelWindow.
+    #[test]
+    fn tooltip_layer_present_in_both_windows_after_drag_overlay() {
+        let main_src = include_str!("../ui/main.slint");
+        let region_src = include_str!("../ui/dock/region.slint");
+
+        // MainWindow: the TooltipLayer is declared AFTER the panel-drag overlay
+        // (gated on panel-drag-active), so its instantiation index is higher.
+        let overlay = main_src
+            .find("if EditorBridge.panel-drag-active:")
+            .expect("the panel-drag overlay must exist in main.slint");
+        let layer = main_src
+            .find("TooltipLayer {")
+            .expect("main.slint must instantiate a TooltipLayer");
+        assert!(
+            layer > overlay,
+            "the TooltipLayer must be declared after the panel-drag overlay so it draws on top"
+        );
+        assert!(
+            main_src.contains("if EditorBridge.tooltip-text != \"\": TooltipLayer {"),
+            "main.slint must gate the TooltipLayer on non-empty tooltip text"
+        );
+
+        // FloatingPanelWindow carries its own verbatim-duplicate TooltipLayer.
+        assert!(
+            region_src.contains("if EditorBridge.tooltip-text != \"\": TooltipLayer {"),
+            "region.slint's FloatingPanelWindow must instantiate a gated TooltipLayer"
+        );
+    }
+
+    /// INVARIANT: TooltipBubble is now an invisible reporter — no fill/border, just
+    /// a `changed shown` handler that publishes its text + absolute position to the
+    /// EditorBridge tooltip globals. The painting moved to TooltipLayer.
+    #[test]
+    fn tooltip_bubble_is_invisible_reporter() {
+        let widgets_src = include_str!("../ui/widgets.slint");
+        let start = widgets_src
+            .find("export component TooltipBubble")
+            .expect("TooltipBubble must exist in widgets.slint");
+        let rest = &widgets_src[start..];
+        let end = rest
+            .find("\nexport component")
+            .map(|n| start + n)
+            .expect("TooltipBubble must be followed by another export");
+        let bubble = &widgets_src[start..end];
+
+        assert!(
+            !bubble.contains("background:"),
+            "the TooltipBubble reporter must not paint a fill (it reports, the layer paints)"
+        );
+        assert!(
+            !bubble.contains("border-width:"),
+            "the TooltipBubble reporter must not paint a border"
+        );
+        assert!(
+            bubble.contains("changed shown =>"),
+            "the TooltipBubble reporter must publish through a `changed shown` handler"
+        );
+        assert!(
+            bubble.contains("EditorBridge.tooltip-text = root.text")
+                && bubble.contains("self.absolute-position.x")
+                && bubble.contains("EditorBridge.tooltip-claim == root.my-claim"),
+            "the reporter must publish text + absolute position and guard the hide by claim"
+        );
+
+        // The painter (TooltipLayer) keeps the bubble fill the inline bubble had.
+        assert!(
+            widgets_src.contains("export component TooltipLayer"),
+            "widgets.slint must export the TooltipLayer painter"
+        );
+        let layer_start = widgets_src
+            .find("export component TooltipLayer")
+            .expect("TooltipLayer must exist");
+        assert!(
+            widgets_src[layer_start..].contains("background: #050505ee"),
+            "the TooltipLayer must paint the dark bubble fill (moved off TooltipBubble)"
+        );
+    }
+
+    /// INVARIANT: the tooltip globals are DELIBERATELY NOT mirrored by
+    /// `copy_bridge_view_state`. Every Slint window owns its own EditorBridge
+    /// instance and its own TooltipLayer, so each window's reporters drive that
+    /// window's own bubble — mirroring would cross-publish a hover in one window to
+    /// every other window's overlay.
+    #[test]
+    fn tooltip_globals_not_view_synced() {
+        let main_src = include_str!("main.rs");
+        let start = main_src
+            .find("fn copy_bridge_view_state")
+            .expect("copy_bridge_view_state must exist");
+        let body = &main_src[start..];
+        let end = body
+            .find("\nfn ")
+            .map(|n| start + n)
+            .unwrap_or(main_src.len());
+        let body = &main_src[start..end];
+        // Needles assembled at runtime so this test's own source (scanned via
+        // include_str! of main.rs) does not contain the contiguous strings.
+        for setter in [
+            format!("set_tooltip{}", "_text"),
+            format!("set_tooltip{}", "_x"),
+            format!("set_tooltip{}", "_y"),
+            format!("set_tooltip{}", "_claim"),
+        ] {
+            assert!(
+                !body.contains(&setter),
+                "copy_bridge_view_state must NOT mirror per-window tooltip state: `{setter}`"
+            );
+        }
+    }
+
+    /// INVARIANT: popup-menu rows carry no tooltip. PopupWindow surfaces float ABOVE
+    /// the window-root TooltipLayer, so a popup row's bubble could never use it, and
+    /// repo policy bans popup-row tooltips. MenuActionRow lost its TooltipBubble and
+    /// its `tooltip` property, and no call site passes a `tooltip:` argument.
+    #[test]
+    fn menu_action_rows_have_no_tooltips() {
+        let widgets_src = include_str!("../ui/widgets.slint");
+        let start = widgets_src
+            .find("export component MenuActionRow")
+            .expect("MenuActionRow must exist in widgets.slint");
+        let rest = &widgets_src[start..];
+        let end = rest
+            .find("\nexport component")
+            .map(|n| start + n)
+            .unwrap_or(widgets_src.len());
+        let row = &widgets_src[start..end];
+        assert!(
+            !row.contains("TooltipBubble"),
+            "MenuActionRow must not host a TooltipBubble (popups float above the overlay)"
+        );
+        assert!(
+            !row.contains("tooltip"),
+            "MenuActionRow must drop its tooltip property entirely"
+        );
+
+        // No call site passes a tooltip argument to a MenuActionRow. The tooltip
+        // arguments lived only inside `MenuActionRow { … }` blocks; assert none
+        // survive in the panels that instantiate menu rows.
+        for (name, src) in [
+            (
+                "hierarchy.slint",
+                include_str!("../ui/panels/hierarchy.slint"),
+            ),
+            ("assets.slint", include_str!("../ui/panels/assets.slint")),
+            (
+                "inspector.slint",
+                include_str!("../ui/panels/inspector.slint"),
+            ),
+        ] {
+            let mut depth = 0i32;
+            let mut in_row = false;
+            for line in src.lines() {
+                if line.contains("MenuActionRow {") && !in_row {
+                    in_row = true;
+                    depth = 0;
+                }
+                if in_row {
+                    let trimmed = line.trim_start();
+                    assert!(
+                        !trimmed.starts_with("tooltip:"),
+                        "{name} must not pass a tooltip argument to a MenuActionRow"
+                    );
+                    depth += line.matches('{').count() as i32;
+                    depth -= line.matches('}').count() as i32;
+                    if depth <= 0 {
+                        in_row = false;
+                    }
+                }
+            }
+        }
     }
 }
 

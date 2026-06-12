@@ -89,7 +89,6 @@ component HierarchyCreateButton inherits Rectangle {
                 MenuActionRow {
                     width: 100%;
                     text: "Camera";
-                    tooltip: "Create a node with a 3D camera";
                     icon: Icons.plus;
                     clicked => {
                         EditorBridge.create-node-preset("camera");
@@ -99,7 +98,6 @@ component HierarchyCreateButton inherits Rectangle {
                 MenuActionRow {
                     width: 100%;
                     text: "Camera 2D";
-                    tooltip: "Create a node with a 2D camera";
                     icon: Icons.plus;
                     clicked => {
                         EditorBridge.create-node-preset("camera-2d");
@@ -109,7 +107,6 @@ component HierarchyCreateButton inherits Rectangle {
                 MenuActionRow {
                     width: 100%;
                     text: "Mesh Object";
-                    tooltip: "Create a node with a mesh filter and renderer";
                     icon: Icons.plus;
                     clicked => {
                         EditorBridge.create-node-preset("mesh-object");
@@ -119,7 +116,6 @@ component HierarchyCreateButton inherits Rectangle {
                 MenuActionRow {
                     width: 100%;
                     text: "Sprite";
-                    tooltip: "Create a node with a 2D sprite renderer";
                     icon: Icons.plus;
                     clicked => {
                         EditorBridge.create-node-preset("sprite");
@@ -133,7 +129,6 @@ component HierarchyCreateButton inherits Rectangle {
                 MenuActionRow {
                     width: 100%;
                     text: "Directional Light";
-                    tooltip: "Create a node with a directional light";
                     icon: Icons.plus;
                     clicked => {
                         EditorBridge.create-node-preset("directional-light");
@@ -143,7 +138,6 @@ component HierarchyCreateButton inherits Rectangle {
                 MenuActionRow {
                     width: 100%;
                     text: "Point Light";
-                    tooltip: "Create a node with a point light";
                     icon: Icons.plus;
                     clicked => {
                         EditorBridge.create-node-preset("point-light");
@@ -153,7 +147,6 @@ component HierarchyCreateButton inherits Rectangle {
                 MenuActionRow {
                     width: 100%;
                     text: "Spot Light";
-                    tooltip: "Create a node with a spot light";
                     icon: Icons.plus;
                     clicked => {
                         EditorBridge.create-node-preset("spot-light");
@@ -167,7 +160,6 @@ component HierarchyCreateButton inherits Rectangle {
                 MenuActionRow {
                     width: 100%;
                     text: "Particle Emitter";
-                    tooltip: "Create a node with a particle emitter";
                     icon: Icons.plus;
                     clicked => {
                         EditorBridge.create-node-preset("particles");
@@ -177,7 +169,6 @@ component HierarchyCreateButton inherits Rectangle {
                 MenuActionRow {
                     width: 100%;
                     text: "Audio Source";
-                    tooltip: "Create a node with a 3D audio source";
                     icon: Icons.plus;
                     clicked => {
                         EditorBridge.create-node-preset("audio-source");
@@ -268,6 +259,13 @@ export component HierarchyPanel inherits Rectangle {
 
         ListView {
             vertical-stretch: 1;
+            // A delegate destroyed mid-hover (ListView recycling) never fires its
+            // tooltip's shown->false handler, so its bubble would stick. Clearing the
+            // shared tooltip on any scroll covers that — hiding a row tooltip while the
+            // list scrolls is correct UX regardless of which row last claimed it.
+            changed viewport-y => {
+                EditorBridge.tooltip-text = "";
+            }
             for row in EditorBridge.hierarchy-rows: Rectangle {
                 property <string> row-tooltip: row.script-count > 0
                     ? (row.script-count == 1 ? "1 script" : "" + row.script-count + " scripts")
@@ -511,7 +509,6 @@ export component HierarchyPanel inherits Rectangle {
                     MenuActionRow {
                         width: 100%;
                         text: "Create Child Node";
-                        tooltip: "Create a child node under this node";
                         icon: Icons.plus;
                         clicked => {
                             EditorBridge.create-node();
@@ -525,7 +522,6 @@ export component HierarchyPanel inherits Rectangle {
                     MenuActionRow {
                         width: 100%;
                         text: "Rename";
-                        tooltip: "Rename this node inline (F2)";
                         icon: Icons.rename;
                         enabled: EditorBridge.inspector-can-rename
                             && EditorBridge.inspector-selection-count == 1;
@@ -537,7 +533,6 @@ export component HierarchyPanel inherits Rectangle {
                     MenuActionRow {
                         width: 100%;
                         text: "Duplicate";
-                        tooltip: "Duplicate this node";
                         icon: Icons.duplicate;
                         clicked => {
                             EditorBridge.duplicate-node();
@@ -547,7 +542,6 @@ export component HierarchyPanel inherits Rectangle {
                     MenuActionRow {
                         width: 100%;
                         text: "Save as Node Asset";
-                        tooltip: "Save this node's subtree as a reusable node asset";
                         icon: Icons.save;
                         enabled: EditorBridge.inspector-selection-count == 1;
                         clicked => {
@@ -558,7 +552,6 @@ export component HierarchyPanel inherits Rectangle {
                     MenuActionRow {
                         width: 100%;
                         text: "Mark for Reparent";
-                        tooltip: "Mark this node as the reparent source";
                         icon: Icons.flag;
                         clicked => {
                             EditorBridge.mark-reparent-source();
@@ -568,7 +561,6 @@ export component HierarchyPanel inherits Rectangle {
                     MenuActionRow {
                         width: 100%;
                         text: "Move Marked Here";
-                        tooltip: "Move the marked node under the selected node";
                         icon: Icons.move-into;
                         enabled: EditorBridge.reparent-mark-status != "";
                         clicked => {
@@ -579,7 +571,6 @@ export component HierarchyPanel inherits Rectangle {
                     MenuActionRow {
                         width: 100%;
                         text: "Delete";
-                        tooltip: "Delete the selected node";
                         icon: Icons.trash;
                         clicked => {
                             EditorBridge.delete-node();

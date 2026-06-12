@@ -1,7 +1,7 @@
 import { Theme } from "../theme.slint";
 import { EditorBridge, LeafSlot, SplitterSlot } from "../bridge.slint";
 import { Icons } from "../icons.slint";
-import { FlatButton, TooltipBubble } from "../widgets.slint";
+import { FlatButton, TooltipBubble, TooltipLayer } from "../widgets.slint";
 import { HierarchyPanel } from "../panels/hierarchy.slint";
 import { InspectorPanel } from "../panels/inspector.slint";
 import { AssetsPanel } from "../panels/assets.slint";
@@ -798,6 +798,15 @@ export component FloatingPanelWindow inherits Window {
             width: root.width;
             height: Math.max(0px, root.height - Theme.tab-height);
             panel-id: root.panel-id;
+        }
+
+        // Window-root tooltip painter, declared LAST so it draws over the panel
+        // body and tab strip. Mirrors this window's own EditorBridge tooltip
+        // globals (each window owns its instance, so reporters here drive this
+        // bubble). KEEP THIS BLOCK IN SYNC WITH ui/main.slint's MainWindow copy.
+        if EditorBridge.tooltip-text != "": TooltipLayer {
+            window-width: root.width;
+            window-height: root.height;
         }
     }
 }
