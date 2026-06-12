@@ -1,16 +1,17 @@
 import { Theme, AssetRow, FolderRow } from "../theme.slint";
 import { Icons, Icon } from "../icons.slint";
-import { AlignedIcon, AlignedText, FlatField, IconTextRow, MenuActionRow, RowIconButton } from "../widgets.slint";
+import { AlignedIcon, AlignedText, FlatField, IconTextRow } from "../widgets.slint";
 import { EditorBridge } from "../bridge.slint";
 import { ListView } from "std-widgets.slint";
 
 // Asset browser panel: a two-pane browser. The LEFT pane is the derived folder
-// tree (click a folder to scope the grid). The RIGHT pane carries the breadcrumb,
-// the contextual folder/view menu, a selection-scoped rename field, and the
-// wrapping thumbnail grid or dense list for assets directly in that folder.
-// Content only; the titled frame / tab header is supplied by whatever docks it.
-// All data and actions flow through the EditorBridge global so a re-tabbed panel
-// needs no per-instance sync.
+// tree (click a folder to scope the grid). The RIGHT pane carries a header with
+// the folder breadcrumb and a search field, a selection-scoped rename strip, and
+// the wrapping thumbnail grid or dense list for assets directly in that folder.
+// Creation, import, refresh, and the grid/list view toggle all live in the
+// browser right-click context menu (no header buttons). Content only; the titled
+// frame / tab header is supplied by whatever docks it. All data and actions flow
+// through the EditorBridge global so a re-tabbed panel needs no per-instance sync.
 export component AssetsPanel inherits Rectangle {
     background: Theme.panel-bg;
 
@@ -75,9 +76,15 @@ export component AssetsPanel inherits Rectangle {
         HorizontalLayout {
             padding-left: Theme.content-inset;
             padding-right: Theme.content-inset;
-            padding-top: Theme.panel-pad-v;
-            padding-bottom: Theme.panel-pad-v;
+            // Fixed-height layout children pin to padding-top, so split the
+            // strip's slack evenly to center the field box, matching the
+            // hierarchy header.
+            padding-top: (Theme.toolbar-height - Theme.field-height) / 2;
+            padding-bottom: (Theme.toolbar-height - Theme.field-height) / 2;
             spacing: Theme.spacing-norm;
+            // Breadcrumb: the current folder scope, the only textual indicator of
+            // which folder the grid is showing. View mode (grid/list), creation,
+            // import, and refresh all live in the browser right-click menu.
             AlignedText {
                 text: EditorBridge.asset-browser-folder == "" ? "Assets" : "Assets / " + EditorBridge.asset-browser-folder;
                 color: Theme.dim-text;
@@ -86,45 +93,30 @@ export component AssetsPanel inherits Rectangle {
                 horizontal-stretch: 1;
             }
             // Search box: substring match on the asset name, scoped to the
-            // current folder subtree. Empty shows the folder-scoped grid.
+            // current folder subtree. Empty shows the folder-scoped grid. The
+            // glyph and field are direct layout children (no centering wrapper):
+            // the strip padding centers the field box, mirroring the hierarchy
+            // filter.
             Rectangle {
-                width: 168px;
-                // Fixed-height layout children pin to padding-top; center the
-                // field box in the strip explicitly.
-                y: (parent.height - self.height) / 2;
-                height: Theme.field-height;
-                HorizontalLayout {
-                    spacing: Theme.spacing-norm;
-                    // Center the search glyph on the field's content box so the
-                    // icon and the field text share a midline (with the
-                    // JetBrains baseline nudge), mirroring the hierarchy filter.
-                    Rectangle {
-                        width: 14px;
-                        Icon {
-                            source: Icons.search;
-                            tint: Theme.dim-text;
-                            width: 14px;
-                            height: 14px;
-                            x: (parent.width - self.width) / 2;
-                            y: (parent.height - self.height) / 2 + Theme.baseline-nudge;
-                        }
-                    }
-                    FlatField {
-                        placeholder: "Search";
-                        horizontal-stretch: 1;
-                        // Live search: `edited` already drives the result grid;
-                        // clicking away must not fire a commit.
-                        commit-on-blur: false;
-                        edited(value) => {
-                            EditorBridge.asset-filter-changed(value);
-                        }
-                    }
+                width: 14px;
+                Icon {
+                    source: Icons.search;
+                    tint: Theme.dim-text;
+                    width: 14px;
+                    height: 14px;
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2 + Theme.baseline-nudge;
                 }
             }
-            AlignedText {
-                text: EditorBridge.assets-list-view ? "List" : "Grid";
-                color: Theme.dim-text;
-                label-font-size: Theme.font-caption;
+            FlatField {
+                placeholder: "Search";
+                width: 168px;
+                // Live search: `edited` already drives the result grid;
+                // clicking away must not fire a commit.
+                commit-on-blur: false;
+                edited(value) => {
+                    EditorBridge.asset-filter-changed(value);
+                }
             }
         }
     }
