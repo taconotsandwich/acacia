@@ -22,6 +22,18 @@ impl CollisionMatrix {
         Self { masks: [0; 32] }
     }
 
+    /// Build a matrix from raw per-layer bitmask rows. Used to apply the
+    /// authored `CollisionMatrices` bridge resource published by project
+    /// settings.
+    pub fn from_masks(masks: [u32; 32]) -> Self {
+        Self { masks }
+    }
+
+    /// Borrow the raw per-layer bitmask rows.
+    pub fn masks(&self) -> &[u32; 32] {
+        &self.masks
+    }
+
     /// Enable collision between two layers (symmetric).
     pub fn enable(&mut self, layer_a: u32, layer_b: u32) {
         assert!(layer_a < 32 && layer_b < 32, "layer must be 0..=31");

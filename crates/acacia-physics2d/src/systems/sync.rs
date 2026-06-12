@@ -4,6 +4,7 @@ use acacia_core::{ComponentTypeId, Entity};
 use acacia_ecs::hierarchy::Parent;
 use acacia_ecs::query::filter::{Changed, Without};
 use acacia_ecs::system::param::{Query, Res, ResMut};
+use acacia_ecs::tags::CollisionMatrices;
 use acacia_ecs::{GlobalTransform2D, LocalTransform2D, World};
 use hashbrown::HashMap;
 
@@ -12,6 +13,43 @@ use crate::components::{
 };
 use crate::layers::{CollisionMatrix2D, Layers2D};
 use crate::resources::PhysicsWorlds2D;
+
+/// Apply the authored 2D collision matrix (published by project settings as
+/// the dimension-agnostic [`CollisionMatrices`] bridge resource) into the
+/// runtime [`CollisionMatrix2D`] resource consumed by collider construction.
+///
+/// Runs before `physics_sync_2d` so newly-built rapier colliders pick up the
+/// authored layer filtering. The copy is gated on a value comparison, so it
+/// is a no-op once the matrices agree and for projects that never authored a
+/// matrix (both stay all-collide). When the bridge is absent the runtime
+/// matrix is left untouched, preserving its all-collide default. Filtering
+/// applies on the next world load — colliders built before a settings change
+/// keep their existing interaction groups.
+pub fn apply_collision_matrix_2d(
+    bridge: Option<Res<CollisionMatrices>>,
+    mut matrix: ResMut<CollisionMatrix2D>,
+) {
+    if let Some(bridge) = bridge {
+        if matrix.masks != bridge.matrix_2d {
+            *matrix = CollisionMatrix2D::from_masks(bridge.matrix_2d);
+        }
+    }
+}
+
+/// `&mut World` variant of [`apply_collision_matrix_2d`] used by the exclusive
+/// `physics2d_simulate` (Script-mode) path, which does not run the scheduled
+/// FixedUpdate systems.
+pub(crate) fn apply_collision_matrix_2d_exclusive(world: &mut World) {
+    let Some(bridge) = world.get_resource::<CollisionMatrices>() else {
+        return;
+    };
+    let target = bridge.matrix_2d;
+    if let Some(matrix) = world.get_resource_mut::<CollisionMatrix2D>() {
+        if matrix.masks != target {
+            matrix.masks = target;
+        }
+    }
+}
 
 /// Maximum depth we walk when resolving a child collider's owning body via
 /// the `Parent` chain. Bounded to keep sync deterministic and to refuse to
@@ -205,6 +243,10 @@ fn resolve_owning_body(
 
 /// `&mut World` variant used by `App::physics2d_simulate`.
 pub fn sync_2d_exclusive(world: &mut World) {
+    // Pull the authored matrix from the settings bridge before reading the
+    // runtime matrix below, so the manual Script-mode path filters with the
+    // same layers as the scheduled FixedUpdate path.
+    apply_collision_matrix_2d_exclusive(world);
     let snapshots = collect_rigidbody_snapshots(world);
     let child_snapshots = collect_child_collider_snapshots(world);
     let parent_map = collect_parent_map(world);

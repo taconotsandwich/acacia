@@ -2,6 +2,7 @@ use acacia_core::Entity;
 use acacia_ecs::hierarchy::Parent;
 use acacia_ecs::query::filter::{Changed, Without};
 use acacia_ecs::system::param::{Query, Res, ResMut};
+use acacia_ecs::tags::CollisionMatrices;
 use acacia_ecs::{GlobalTransform3D, LocalTransform3D};
 
 use crate::components::Collider as EcsCollider;
@@ -9,6 +10,29 @@ use crate::components::{BodyType, ColliderProps, Rigidbody3D};
 use crate::conversions::isometry_to_rapier;
 use crate::layers::{CollisionMatrix, Layers};
 use crate::resources::{PhysicsConfig, PhysicsWorld};
+
+/// Apply the authored 3D collision matrix (published by project settings as
+/// the dimension-agnostic [`CollisionMatrices`] bridge resource) into the
+/// runtime [`CollisionMatrix`] resource consumed by collider construction.
+///
+/// Runs before `physics_sync` so newly-built rapier colliders pick up the
+/// authored layer filtering. The copy is gated on a value comparison, so it
+/// is a no-op once the matrices agree (the common steady state) and for
+/// projects that never authored a matrix (both stay all-collide). When the
+/// bridge is absent the runtime matrix is left untouched, preserving its
+/// all-collide default. Filtering applies on the next world load — colliders
+/// built before a settings change keep their existing interaction groups.
+pub fn apply_collision_matrix(
+    bridge: Option<Res<CollisionMatrices>>,
+    mut matrix: ResMut<CollisionMatrix>,
+) {
+    let Some(bridge) = bridge else {
+        return;
+    };
+    if matrix.masks() != &bridge.matrix_3d {
+        *matrix = CollisionMatrix::from_masks(bridge.matrix_3d);
+    }
+}
 
 type SyncQuery<'w> = Query<
     'w,
