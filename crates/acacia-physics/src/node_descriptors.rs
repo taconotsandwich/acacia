@@ -149,7 +149,7 @@ pub fn register_character_controller_descriptor(registry: &mut NodeComponentRegi
                 field("slope_limit", "Slope Limit", desc::FieldType::F32),
                 field("step_height", "Step Height", desc::FieldType::F32),
                 field("snap_to_ground", "Snap To Ground", desc::FieldType::F32),
-                field("layers", "Layers", desc::FieldType::U32),
+                layer_mask_field("layers", "Layers"),
                 field("max_iterations", "Max Iterations", desc::FieldType::U32),
             ],
         ),
@@ -181,6 +181,18 @@ fn field(
     ty: desc::FieldType,
 ) -> desc::FieldDescriptor {
     desc::FieldDescriptor::new(name, display_name, ty)
+}
+
+/// A `u32` collision-layer mask. The `Flags` attribute marks the field as a
+/// 32-bit bitmask so the inspector renders the layer-mask checklist (decoding
+/// authored layer names) instead of a raw integer field. The same attribute
+/// name backs the C# `[Flags]` script-field mapping, so both share one widget.
+fn layer_mask_field(name: &'static str, display_name: &'static str) -> desc::FieldDescriptor {
+    let mut descriptor = field(name, display_name, desc::FieldType::U32);
+    descriptor
+        .attributes
+        .push(desc::FieldAttribute::marker("Flags"));
+    descriptor
 }
 
 fn combine_mode_field(name: &'static str, display_name: &'static str) -> desc::FieldDescriptor {

@@ -308,6 +308,115 @@ component ReferenceOptionItem inherits Rectangle {
     }
 }
 
+// A 32-bit layer-mask editor: shows a readable summary of the set layers and
+// opens a checklist popup of the 32 layer names (authored names, or "Layer N"
+// fallbacks, supplied in `layer-names`). Each row reflects whether its bit is
+// set in `raw-mask` and toggling it commits the new mask through `toggled(bit,
+// checked)` — the host flips the bit in `u32` and writes it through the same
+// undoable path as any other field. The popup mirrors the reference picker's
+// focus-park pattern so closing it never wedges the window's focus chain.
+component LayerMaskField inherits Rectangle {
+    // Decoded summary shown collapsed ("Default, Enemy (+2)" / "None" / "All").
+    in property <string> summary;
+    // The current decimal mask string; the popup decodes each bit against it.
+    in property <string> raw-mask;
+    // The 32 layer names, one per bit, already resolved by the host.
+    in property <[string]> layer-names;
+    in property <bool> enabled: true;
+    in property <string> tooltip;
+    in property <bool> tooltip-above: false;
+    in property <length> control-height: Theme.field-height;
+    in property <length> text-size: Theme.font-body;
+    // Emits (bit-index, desired-checked) when a checklist row is toggled.
+    callback toggled(int, bool);
+
+    property <string> effective-tooltip: root.tooltip != "" ? root.tooltip : "Edit layers";
+
+    height: root.control-height;
+    border-radius: Theme.control-radius;
+    border-width: 1px;
+    border-color: touch.has-hover ? Theme.accent : Theme.border;
+    background: root.enabled ? Theme.field-bg : Theme.panel-bg;
+    clip: true;
+
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 6px;
+        spacing: Theme.spacing-norm;
+        AlignedText {
+            text: root.summary;
+            color: root.enabled ? Theme.text : Theme.dim-text;
+            label-font-size: root.text-size;
+            overflow: elide;
+            horizontal-stretch: 1;
+        }
+        AlignedIcon {
+            source: Icons.chevron-down;
+            tint: root.enabled ? Theme.text : Theme.dim-text;
+            icon-size: 12px;
+            y-nudge: 0px;
+        }
+    }
+
+    touch := TouchArea {
+        mouse-cursor: root.enabled ? MouseCursor.pointer : MouseCursor.default;
+        clicked => {
+            if (root.enabled && root.layer-names.length > 0) {
+                // Park focus on the host window's root scope before showing the
+                // popup (same wedge-avoidance as the reference picker): the
+                // checklist has no text input, but closing by click-outside must
+                // still leave the window's focus chain clean.
+                EditorBridge.focus-window-root();
+                menu.show();
+            }
+        }
+    }
+
+    TooltipBubble {
+        x: (root.width - self.width) / 2;
+        y: root.tooltip-above ? -self.height - 5px : root.height + 5px;
+        text: root.effective-tooltip;
+        shown: touch.has-hover;
+    }
+
+    menu := PopupWindow {
+        close-policy: close-on-click-outside;
+        x: 0;
+        y: root.height + 4px;
+        width: Math.max(200px, root.width);
+        // Anchored list of 32 rows with a sane ceiling so it never runs off the
+        // panel; the ListView scrolls past the cap.
+        height: Math.min(360px, root.layer-names.length * 26px + 12px);
+
+        Rectangle {
+            width: 100%;
+            height: 100%;
+            background: #070707;
+            border-color: Theme.loud-border;
+            border-width: 1px;
+            clip: true;
+
+            ListView {
+                x: 6px;
+                y: 6px;
+                width: Math.max(0px, parent.width - 12px);
+                height: Math.max(0px, parent.height - 12px);
+
+                for name[index] in root.layer-names: MonoCheck {
+                    control-height: 26px;
+                    text: name;
+                    // Decoded in the host (u32-safe); re-reads `raw-mask` after
+                    // each toggle commits and the row refreshes.
+                    checked: EditorBridge.layer-mask-bit-set(root.raw-mask, index);
+                    toggled(value) => {
+                        root.toggled(index, value);
+                    }
+                }
+            }
+        }
+    }
+}
+
 // Unity-style object slot: shows the resolved reference label and opens a
 // searchable dropdown of candidate assets/nodes on click. Selecting an option
 // commits its raw value (the empty "None" value clears the reference).
@@ -1136,6 +1245,40 @@ component FieldEditorRow inherits Rectangle {
             } else {
                 EditorBridge.edit-component-field(root.item.component, root.item.field-key, value);
             }
+        }
+    }
+
+    // A 32-bit layer mask renders as a checklist popup keyed on `Flags`-attributed
+    // U32 fields. The collapsed row shows the decoded summary (`item.value`); the
+    // popup lists the resolved layer names (`item.variants`) and decodes the raw
+    // mask (`item.raw-value`) per bit. Toggling a bit routes to the host's
+    // `edit-layer-mask-bit`, which flips it in `u32` and commits through the same
+    // write path the row's value would use (resolved here as `route`).
+    if root.item.editor-kind == "flags": LayerMaskField {
+        x: root.value-x;
+        y: root.control-y;
+        width: root.value-width;
+        control-height: root.field-height;
+        text-size: Theme.font-body;
+        enabled: root.row-editable;
+        summary: root.item.value;
+        raw-mask: root.item.raw-value;
+        layer-names: root.item.variants;
+        tooltip: root.row-editable ? "Edit " + root.item.name : root.item.name;
+        toggled(bit, checked) => {
+            EditorBridge.edit-layer-mask-bit(
+                root.item.script
+                    ? "script"
+                    : (root.target-type == "asset"
+                        ? "asset"
+                        : (root.target-type == "project-settings"
+                            ? "project-settings"
+                            : "component")),
+                root.item.component,
+                root.item.field-key,
+                root.item.raw-value,
+                bit,
+                checked);
         }
     }
 
