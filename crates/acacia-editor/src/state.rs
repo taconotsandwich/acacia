@@ -1813,6 +1813,36 @@ impl EditorState {
             DropPosition::Before | DropPosition::After => target.parent_id.clone(),
         };
 
+        // Reject a dimension mismatch before mutating, mirroring `reparent_node`:
+        // the hierarchy drag-drop path reaches here directly and would otherwise
+        // bypass that guard, letting a 2D node land under a 3D parent (or vice
+        // versa) and produce a tree the engine loader rejects on reload. The
+        // moved subtree is dimensionally uniform, so comparing the moved node
+        // against the new parent is sufficient; a move to top level is valid.
+        if let Some(new_parent_id) = new_parent.as_deref() {
+            let source_dim = self.scene_nodes[source_index].dimension();
+            let parent_dim = self.node_dimension_for_id(new_parent_id);
+            if source_dim != parent_dim {
+                let child = source_id.to_string();
+                self.console_entries.push(ConsoleEntry::warn(
+                    format!(
+                        "Cannot reparent {} node '{}' under {} node '{new_parent_id}': \
+                         2D and 3D nodes cannot share a parent/child edge.",
+                        source_dim.label(),
+                        self.scene_nodes[source_index].label_for_status(),
+                        parent_dim.label(),
+                    ),
+                    "world nodes",
+                ));
+                return Err(EditorStateError::MixedDimensionReparent {
+                    child,
+                    child_dim: source_dim.label(),
+                    parent: new_parent_id.to_string(),
+                    parent_dim: parent_dim.label(),
+                });
+            }
+        }
+
         // The new parent's children, excluding the source, in their current order.
         let mut siblings = self
             .scene_nodes
@@ -8198,6 +8228,72 @@ mod tests {
             "warning should explain the dimension mismatch, got: {}",
             last.message
         );
+    }
+
+    #[test]
+    fn move_node_across_dimensions_is_rejected_without_mutation() {
+        let mut state = dimension_preset_state();
+        let parent_3d = Uuid::new_v4().to_string();
+        let child_2d = Uuid::new_v4().to_string();
+        // A 3D root and a separate 2D root (multiple roots of different
+        // dimensions are legal). The hierarchy drag-drop path reaches
+        // `move_node` directly, so it must reject a mixed-dimension drop too.
+        state.set_scene_nodes(vec![
+            SceneNode::new(parent_3d.clone(), "Mesh Root"),
+            SceneNode::new(child_2d.clone(), "Sprite Root")
+                .with_transform_2d(Transform2DData::default()),
+        ]);
+        let before = state.scene_nodes.clone();
+        let console_before = state.console_entries.len();
+
+        // Drop the 2D node inside the 3D parent via the drag-drop entry point.
+        let result = state.move_node(&child_2d, &parent_3d, DropPosition::Inside);
+
+        assert!(matches!(
+            result,
+            Err(EditorStateError::MixedDimensionReparent { ref child, .. }) if *child == child_2d
+        ));
+        // No mutation: scene is byte-identical and nothing was pushed onto undo.
+        assert_eq!(state.scene_nodes, before);
+        assert!(!state.snapshot().can_undo);
+        // A console warning was emitted explaining the mismatch.
+        assert!(
+            state.console_entries.len() > console_before,
+            "move rejection should log a console warning"
+        );
+        let last = state.console_entries.last().expect("console entry present");
+        assert!(
+            last.message.contains("2D")
+                && last.message.contains("3D")
+                && last.message.to_lowercase().contains("cannot reparent"),
+            "warning should explain the dimension mismatch, got: {}",
+            last.message
+        );
+    }
+
+    #[test]
+    fn move_node_within_same_dimension_still_succeeds() {
+        let mut state = dimension_preset_state();
+        let parent_3d = Uuid::new_v4().to_string();
+        let other_3d = Uuid::new_v4().to_string();
+        // Two 3D roots: dropping one inside the other is a same-dimension move
+        // and must remain legal after the guard is added.
+        state.set_scene_nodes(vec![
+            SceneNode::new(parent_3d.clone(), "Mesh Root"),
+            SceneNode::new(other_3d.clone(), "Other Root"),
+        ]);
+
+        let result = state.move_node(&other_3d, &parent_3d, DropPosition::Inside);
+
+        assert!(result.is_ok(), "same-dimension move should succeed");
+        let moved = state
+            .scene_nodes
+            .iter()
+            .find(|node| node.id == other_3d)
+            .expect("moved node exists");
+        assert_eq!(moved.parent_id.as_deref(), Some(parent_3d.as_str()));
+        assert!(state.snapshot().can_undo);
+        assert_scene_loads_into_node_world(&state);
     }
 
     #[test]
