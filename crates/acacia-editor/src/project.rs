@@ -1275,10 +1275,12 @@ fn set_project_data_field_journaled(
 }
 
 /// Validate `value` against a harvested data `descriptor` and apply it onto
-/// `document`. String fields clear the key when given an empty value (so a field
-/// can be unset); every other scalar/enum is parsed with the shared component
-/// value parser and written as TOML. Array fields are read-only in the inspector
-/// and never reach this path; if one is targeted anyway it is rejected.
+/// `document`. String and `AssetRef` fields clear the key when given an empty
+/// value (so a field can be unset — an unset reference must not persist as an
+/// empty string, mirroring [`apply_material_field_edit`]); every other
+/// scalar/enum is parsed with the shared component value parser and written as
+/// TOML. Array fields are read-only in the inspector and never reach this path;
+/// if one is targeted anyway it is rejected.
 fn apply_data_field_edit(
     document: &mut toml_edit::DocumentMut,
     descriptor: &DataFieldDescriptor,
@@ -1295,12 +1297,17 @@ fn apply_data_field_edit(
         });
     }
 
-    if matches!(descriptor.ty, FieldType::String) {
+    // Asset references (and plain strings) clear the key when empty; a non-empty
+    // value is stored trimmed.
+    if matches!(
+        descriptor.ty,
+        FieldType::AssetRef { .. } | FieldType::String
+    ) {
         let trimmed = value.trim();
         if trimmed.is_empty() {
             document.as_table_mut().remove(key);
         } else {
-            document[key] = toml_edit::value(value.to_string());
+            document[key] = toml_edit::value(trimmed.to_string());
         }
         return Ok(());
     }
@@ -2937,8 +2944,10 @@ fn data_inspector_field(
         is_overridden: false,
         revert_value: None,
         array_index: -1,
-        // Data fields never carry typed asset references (AssetRef is omitted
-        // from the harvested schema), so this is always `None`.
+        // `AssetRef<T>` fields now appear in the harvested schema, so
+        // `asset_type_for_field` pulls the descriptor key (the type argument's
+        // short class name) out for the reference picker to filter by kind. Bare
+        // refs and non-asset fields yield `None`.
         asset_type: asset_type_for_field(&descriptor.ty),
     }
 }
@@ -5245,8 +5254,9 @@ startup_scene = "assets/scenes/outside-link.acacia"
 
     // ---- Data-asset (.acaciadata) typed inspector + editing ----
 
-    /// A data manifest fixture covering scalar, enum, and array data fields. The
-    /// short type name (`WeaponStatsData`) is what the file's `type` header carries.
+    /// A data manifest fixture covering scalar, enum, array, and asset-ref data
+    /// fields. The short type name (`WeaponStatsData`) is what the file's `type`
+    /// header carries. `icon` is a typed `AssetRef<TextureAsset>`.
     const DATA_MANIFEST_FIXTURE: &str = r#"{
         "schemaVersion": 1,
         "types": [
@@ -5257,7 +5267,18 @@ startup_scene = "assets/scenes/outside-link.acacia"
                 "fields": [
                     { "name": "kind", "tomlKey": "kind", "type": { "kind": "string" } },
                     { "name": "level", "tomlKey": "level", "type": { "kind": "i32" } },
-                    { "name": "power", "tomlKey": "power", "type": { "kind": "i32" } }
+                    { "name": "power", "tomlKey": "power", "type": { "kind": "i32" } },
+                    {
+                        "name": "icon",
+                        "tomlKey": "icon",
+                        "type": {
+                            "kind": "assetRef",
+                            "asset_type": {
+                                "id": "8c4b1d2e-1f3a-5b6c-7d8e-9f0a1b2c3d4e",
+                                "key": "TextureAsset"
+                            }
+                        }
+                    }
                 ]
             },
             {
@@ -5395,9 +5416,10 @@ startup_scene = "assets/scenes/outside-link.acacia"
             .iter()
             .filter(|field| field.group == "WeaponStatsData")
             .collect::<Vec<_>>();
-        // One row per schema field, all editable scalars, grouped under the type
-        // name (NOT "Asset", which the shell auto-promotes).
-        assert_eq!(data_rows.len(), 3);
+        // One row per schema field (3 scalars + the `icon` asset ref), all
+        // editable, grouped under the type name (NOT "Asset", which the shell
+        // auto-promotes).
+        assert_eq!(data_rows.len(), 4);
         assert!(data_rows.iter().all(|field| field.editable));
         assert!(data_rows.iter().all(|field| field.group != "Asset"));
 
@@ -5406,6 +5428,8 @@ startup_scene = "assets/scenes/outside-link.acacia"
         assert_eq!(kind.value, "sword");
         let level = data_rows.iter().find(|f| f.field_key == "level").unwrap();
         assert_eq!(level.value, "3");
+        let icon = data_rows.iter().find(|f| f.field_key == "icon").unwrap();
+        assert_eq!(icon.editor_kind, "asset");
     }
 
     #[test]
@@ -5549,6 +5573,81 @@ startup_scene = "assets/scenes/outside-link.acacia"
             err,
             EditorProjectError::InvalidDataFieldValue { .. }
         ));
+    }
+
+    #[test]
+    fn set_data_asset_ref_field_stores_uuid() {
+        let (_temp, mut state, asset_id, source_file) = project_with_data_asset(
+            Some(DATA_MANIFEST_FIXTURE),
+            "assets/data/sword.acaciadata",
+            "type = \"WeaponStatsData\"\n\nkind = \"sword\"\n",
+        );
+        // A picked reference stores the asset's UUID string verbatim.
+        set_project_asset_field_journaled(
+            &mut state,
+            &asset_id,
+            "icon",
+            "11111111-2222-3333-4444-555555555555",
+        )
+        .unwrap();
+        assert!(std::fs::read_to_string(&source_file)
+            .unwrap()
+            .contains("icon = \"11111111-2222-3333-4444-555555555555\""));
+    }
+
+    #[test]
+    fn clearing_data_asset_ref_field_removes_key() {
+        let (_temp, mut state, asset_id, source_file) = project_with_data_asset(
+            Some(DATA_MANIFEST_FIXTURE),
+            "assets/data/sword.acaciadata",
+            "type = \"WeaponStatsData\"\n\nicon = \"11111111-2222-3333-4444-555555555555\"\n",
+        );
+        // An empty committed value unsets the reference: the key is removed from
+        // the document rather than persisting as an empty string.
+        set_project_asset_field_journaled(&mut state, &asset_id, "icon", "").unwrap();
+        let after = std::fs::read_to_string(&source_file).unwrap();
+        assert!(
+            !after.contains("icon"),
+            "icon key should be removed, got: {after}"
+        );
+    }
+
+    #[test]
+    fn data_asset_ref_inspector_row_is_asset_kind_with_asset_type() {
+        let (_temp, state, asset_id, _file) = project_with_data_asset(
+            Some(DATA_MANIFEST_FIXTURE),
+            "assets/data/sword.acaciadata",
+            "type = \"WeaponStatsData\"\n\nicon = \"11111111-2222-3333-4444-555555555555\"\n",
+        );
+        let rows = inspector_rows_for(&state, &asset_id);
+        let icon = rows
+            .iter()
+            .find(|f| f.group == "WeaponStatsData" && f.name == "icon")
+            .unwrap();
+        // The AssetRef row drives the reference picker: "asset" editor kind, and
+        // the descriptor key so the picker filters by asset kind.
+        assert_eq!(icon.editor_kind, "asset");
+        assert_eq!(icon.asset_type.as_deref(), Some("TextureAsset"));
+        assert_eq!(icon.value, "11111111-2222-3333-4444-555555555555");
+    }
+
+    #[test]
+    fn absent_data_asset_ref_field_displays_empty_without_error() {
+        let (_temp, state, asset_id, _file) = project_with_data_asset(
+            Some(DATA_MANIFEST_FIXTURE),
+            // No `icon` key in the file: the row must still render, with an empty
+            // value (an unset reference), not an error.
+            "assets/data/sword.acaciadata",
+            "type = \"WeaponStatsData\"\n\nkind = \"sword\"\n",
+        );
+        let rows = inspector_rows_for(&state, &asset_id);
+        let icon = rows
+            .iter()
+            .find(|f| f.group == "WeaponStatsData" && f.name == "icon")
+            .unwrap();
+        assert_eq!(icon.editor_kind, "asset");
+        assert_eq!(icon.value, "");
+        assert_eq!(icon.asset_type.as_deref(), Some("TextureAsset"));
     }
 
     #[test]

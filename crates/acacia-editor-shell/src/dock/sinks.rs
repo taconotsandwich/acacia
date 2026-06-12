@@ -449,14 +449,33 @@ fn reference_none_row() -> ReferenceOptionRow {
 /// would hide ALL assets — a mismatch between the descriptor's type name and the
 /// project's registered kinds, which must not leave the picker empty — it falls
 /// back to every asset so a stored reference can still be re-picked.
+///
+/// `AssetRef<AcaciaData>` (expected key normalizing to "acaciadata"/"data") is
+/// the base data-asset reference: it accepts ANY data asset. Concrete game data
+/// types register under their own type name (e.g. "WeaponStatsData"), which the
+/// kind alias table cannot enumerate, so an entry carrying a harvested
+/// `data_type_name` also matches — otherwise such assets would be invisible
+/// until the never-empty fallback kicked in.
 fn filter_assets_by_kind<'a>(assets: &'a [AssetEntry], asset_kind: &str) -> Vec<&'a AssetEntry> {
     let all = || assets.iter().collect::<Vec<_>>();
     if asset_kind.trim().is_empty() {
         return all();
     }
+    let wants_any_data = matches!(
+        asset_kind
+            .chars()
+            .filter(|c| c.is_ascii_alphanumeric())
+            .flat_map(char::to_lowercase)
+            .collect::<String>()
+            .as_str(),
+        "acaciadata" | "data"
+    );
     let filtered: Vec<&AssetEntry> = assets
         .iter()
-        .filter(|asset| asset_kind_matches(&asset.kind, asset_kind))
+        .filter(|asset| {
+            asset_kind_matches(&asset.kind, asset_kind)
+                || (wants_any_data && asset.data_type_name.is_some())
+        })
         .collect();
     if filtered.is_empty() {
         all()
@@ -466,10 +485,22 @@ fn filter_assets_by_kind<'a>(assets: &'a [AssetEntry], asset_kind: &str) -> Vec<
 }
 
 /// Whether an asset's `kind` (the registry type name, or a path-inferred kind
-/// like "Data"/"Node File") matches an expected descriptor type `key` (the C#
-/// asset class name, e.g. "Texture", "AcaciaData"). Compared on a normalized
-/// form (lowercase, alphanumerics only) so "Node File" matches "NodeFile", with
-/// a small alias table for the names that differ between the two vocabularies.
+/// like "Data"/"Node File") matches an expected descriptor type `key`.
+///
+/// The two vocabularies differ. The `expected` key is the C# class name of an
+/// `AssetRef<T>`'s type argument, which the data-asset generator emits verbatim
+/// (e.g. `TextureAsset`, `NodeAsset`, `AcaciaData`). The asset's `kind` is what
+/// the import pipeline stamps as `type_name` (`Texture`, `Mesh`, `Material`,
+/// `AudioClip`, `Sprite`, `TextureAtlas`, `AnimationClip2D`, `Node`, …) or, for
+/// never-built files, a path-inferred kind (`Node File`, `Data`, …). Some C#
+/// classes are named identically to their registry kind (`Sprite`,
+/// `TextureAtlas`, `AnimationClip2D`/`AnimationClip3D`) and match directly; the
+/// rest differ only by the `Asset` suffix or a "File" word.
+///
+/// Comparison is on a normalized form (lowercase, alphanumerics only) so
+/// "Node File" normalizes to "nodefile". The alias table below pairs each
+/// diverging C# class name (left) with the registry / path-inferred kind(s)
+/// (right) it should match; matching is symmetric.
 fn asset_kind_matches(asset_kind: &str, expected: &str) -> bool {
     fn normalize(value: &str) -> String {
         value
@@ -483,11 +514,20 @@ fn asset_kind_matches(asset_kind: &str, expected: &str) -> bool {
     if asset == expected {
         return true;
     }
-    // Descriptor type name (left) <-> registry / path-inferred kind (right).
-    matches!(
-        (expected.as_str(), asset.as_str()),
-        ("acaciadata", "data") | ("data", "acaciadata")
-    )
+    // C# class name (`class`) <-> registry / path-inferred kind (`kind`).
+    let aliased = |class: &str, kind: &str| {
+        matches!(
+            (class, kind),
+            ("textureasset", "texture")
+                | ("audioclipasset", "audioclip")
+                | ("meshasset", "mesh")
+                | ("materialasset", "material")
+                | ("nodeasset", "node")
+                | ("nodeasset", "nodefile")
+                | ("acaciadata", "data")
+        )
+    };
+    aliased(expected.as_str(), asset.as_str()) || aliased(asset.as_str(), expected.as_str())
 }
 
 /// Map an asset `kind` (the registry type name, or a path-inferred kind like
@@ -2675,6 +2715,66 @@ mod tests {
 
         let non_data = AssetEntry::new("t1", "Hero", "Texture", "art/hero.png");
         assert_eq!(asset_data_type_label(&non_data), "");
+    }
+
+    /// Collect the ids of the assets a kind filter keeps, for terse assertions.
+    fn filtered_ids(assets: &[AssetEntry], asset_kind: &str) -> Vec<String> {
+        filter_assets_by_kind(assets, asset_kind)
+            .into_iter()
+            .map(|asset| asset.id.clone())
+            .collect()
+    }
+
+    #[test]
+    fn texture_asset_ref_matches_texture_kind_via_alias() {
+        // `AssetRef<TextureAsset>` (C# class name) must match registry "Texture".
+        let assets = vec![
+            AssetEntry::new("tex", "Hero", "Texture", "art/hero.png"),
+            AssetEntry::new("mesh", "Crate", "Mesh", "art/crate.obj"),
+        ];
+        assert_eq!(filtered_ids(&assets, "TextureAsset"), vec!["tex"]);
+    }
+
+    #[test]
+    fn node_asset_ref_matches_node_file_kind_via_alias() {
+        // `AssetRef<NodeAsset>` must match a path-inferred "Node File" (and the
+        // importer's "Node"), but not a texture.
+        let assets = vec![
+            AssetEntry::new("scene", "Level", "Node File", "scenes/level.acacia"),
+            AssetEntry::new("imported", "Prefab", "Node", "scenes/prefab.acacia"),
+            AssetEntry::new("tex", "Hero", "Texture", "art/hero.png"),
+        ];
+        assert_eq!(
+            filtered_ids(&assets, "NodeAsset"),
+            vec!["scene", "imported"]
+        );
+    }
+
+    #[test]
+    fn concrete_data_type_ref_matches_its_own_type_name() {
+        // `AssetRef<WeaponStatsData>` matches a data asset registered under that
+        // concrete type name, but not an unrelated data type.
+        let assets = vec![
+            AssetEntry::new("weapon", "Axe", "WeaponStatsData", "data/axe.acaciadata")
+                .with_data_type_name("WeaponStatsData"),
+            AssetEntry::new("dialog", "Intro", "DialogData", "data/intro.acaciadata")
+                .with_data_type_name("DialogData"),
+        ];
+        assert_eq!(filtered_ids(&assets, "WeaponStatsData"), vec!["weapon"]);
+    }
+
+    #[test]
+    fn acacia_data_ref_matches_all_data_assets() {
+        // `AssetRef<AcaciaData>` is the base data reference: it accepts BOTH a
+        // path-inferred "Data" asset and a concrete typed one (data_type_name set),
+        // but not a non-data asset.
+        let assets = vec![
+            AssetEntry::new("plain", "Levels", "Data", "data/levels.acaciadata"),
+            AssetEntry::new("typed", "Axe", "WeaponStatsData", "data/axe.acaciadata")
+                .with_data_type_name("WeaponStatsData"),
+            AssetEntry::new("tex", "Hero", "Texture", "art/hero.png"),
+        ];
+        assert_eq!(filtered_ids(&assets, "AcaciaData"), vec!["plain", "typed"]);
     }
 
     #[test]
