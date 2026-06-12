@@ -48,4 +48,32 @@ pub enum NodeError {
 
     #[error("node file must have exactly 1 root node, found {0}")]
     InvalidRootCount(usize),
+
+    #[error("unknown node-file format_version {0}; this build understands versions 1 and 2")]
+    UnknownFormatVersion(u32),
+
+    #[error("node {0} is missing the required `dimension` key (format_version 2 requires it on every node)")]
+    MissingDimension(uuid::Uuid),
+
+    #[error(
+        "node {node} has unknown dimension {value:?}; valid values are \"general\", \"2d\", \"3d\""
+    )]
+    UnknownDimension { node: uuid::Uuid, value: String },
+
+    #[error("node {node} declares dimension \"{dimension}\" but {detail}")]
+    DimensionTransformMismatch {
+        node: uuid::Uuid,
+        dimension: String,
+        detail: String,
+    },
+
+    #[error(
+        "dimension hierarchy violation: {child} ({child_kind}) cannot be a child of {parent} ({parent_kind})"
+    )]
+    InvalidDimensionEdge {
+        child: uuid::Uuid,
+        child_kind: String,
+        parent: uuid::Uuid,
+        parent_kind: String,
+    },
 }

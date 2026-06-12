@@ -661,6 +661,7 @@ fn reference_tree_toml_snapshot() {
                 name: "Root".to_string(),
                 order: 0,
                 parent: None,
+                dimension: None,
                 transform_3d: Transform3DData {
                     position: [1.0, 2.0, 3.0],
                     rotation: [0.0, 0.0, 0.0, 1.0],
@@ -677,6 +678,7 @@ fn reference_tree_toml_snapshot() {
                 name: "Child".to_string(),
                 order: 0,
                 parent: Some(root_uuid),
+                dimension: None,
                 transform_3d: Transform3DData {
                     position: [0.0, 1.0, 0.0],
                     rotation: [0.0, 0.0, 0.0, 1.0],

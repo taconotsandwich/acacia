@@ -582,6 +582,7 @@ mod tests {
             name: name.to_string(),
             order: 0,
             parent: parent.map(Uuid::from_u128),
+            dimension: None,
             transform_3d: Transform3DData::default(),
             transform_2d: None,
             components: toml::Table::new(),

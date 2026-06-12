@@ -2,8 +2,8 @@
 //!
 //! Cross-references the spec at the design notes "Failure Mode Tests":
 //! - Conflicting transforms on the same node -> parse error
-//! - 2D child under 3D parent -> `MixedDimensionHierarchy`
-//! - 3D child under 2D parent -> `MixedDimensionHierarchy`
+//! - 2D child under 3D parent -> `InvalidDimensionEdge`
+//! - 3D child under 2D parent -> `InvalidDimensionEdge`
 //! - Pure 2D parent + 2D child -> loads cleanly, both spawned with LocalTransform2D
 
 use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
@@ -85,8 +85,8 @@ scale = [1.0, 1.0]
     let registry = registry();
     let result = load_node(&mut world, &registry, toml);
     assert!(
-        matches!(result, Err(NodeError::MixedDimensionHierarchy { .. })),
-        "expected MixedDimensionHierarchy, got {:?}",
+        matches!(result, Err(NodeError::InvalidDimensionEdge { .. })),
+        "expected InvalidDimensionEdge, got {:?}",
         result
     );
 }
@@ -122,8 +122,8 @@ scale = [1.0, 1.0, 1.0]
     let registry = registry();
     let result = load_node(&mut world, &registry, toml);
     assert!(
-        matches!(result, Err(NodeError::MixedDimensionHierarchy { .. })),
-        "expected MixedDimensionHierarchy, got {:?}",
+        matches!(result, Err(NodeError::InvalidDimensionEdge { .. })),
+        "expected InvalidDimensionEdge, got {:?}",
         result
     );
 }

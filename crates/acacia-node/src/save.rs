@@ -129,6 +129,10 @@ pub fn save_node(
             name,
             order,
             parent: parent_uuid,
+            // The `dimension` key is written by the serializer task; today save
+            // omits it (skip_serializing_if = Option::is_none) so output is
+            // unchanged on this loader-only commit.
+            dimension: None,
             transform_3d: transform_data,
             transform_2d: transform_2d_data,
             components,
