@@ -1,7 +1,9 @@
 use acacia_app::App;
 use acacia_core::AssetId;
 use acacia_loader::{AssetServer, Handle};
-use acacia_node::{load_node, save_node, to_toml_string, NodeComponentRegistry, NodePlugin};
+use acacia_node::{
+    load_node, save_node, to_toml_string, NodeComponentRegistry, NodeDimension, NodePlugin,
+};
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_paint::{UiDrawList, UiGpuBuffers};
 use acacia_ui_text::{FontSystem, GlyphAtlas};
@@ -184,6 +186,9 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
     let document = AssetId::new();
     let entity = app.world.spawn();
     app.world.assign_id(entity);
+    // UICanvas is `ComponentDimension::Any` and attaches to a general node, which
+    // carries no transform component of any kind.
+    app.world.add_component(entity, NodeDimension::General);
     app.world.add_component(
         entity,
         UICanvas {

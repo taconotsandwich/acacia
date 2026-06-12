@@ -508,7 +508,9 @@ mod tests {
     use crate::{VoiceId, VoicePool};
     use acacia_core::AssetId;
     use acacia_loader::AssetLoaderPlugin;
-    use acacia_node::{load_node, save_node, to_toml_string, NodeComponentRegistry, NodePlugin};
+    use acacia_node::{
+        load_node, save_node, to_toml_string, NodeComponentRegistry, NodeDimension, NodePlugin,
+    };
     use std::collections::HashMap;
     use uuid::Uuid;
 
@@ -619,6 +621,11 @@ mod tests {
         let sound = AssetId::new();
         let entity = app.world.spawn();
         app.world.assign_id(entity);
+        app.world.add_component(entity, NodeDimension::D3);
+        app.world.add_component(
+            entity,
+            acacia_ecs::transform3d::LocalTransform3D::identity(),
+        );
         app.world.add_component(
             entity,
             AudioSource3D {

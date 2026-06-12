@@ -171,7 +171,7 @@ mod tests {
     use acacia_app::App;
     use acacia_core::Entity;
     use acacia_ecs::{GlobalTransform2D, LocalTransform2D};
-    use acacia_node::NodePlugin;
+    use acacia_node::{NodeDimension, NodePlugin};
     use glam::{BVec2, Vec2};
 
     use crate::app_ext::{App2DPhysicsExt, App2DQueriesExt};
@@ -268,6 +268,9 @@ mod tests {
         let mut app = make_app();
         let entity = app.world.spawn();
         app.world.assign_id(entity);
+        app.world.add_component(entity, NodeDimension::D2);
+        app.world
+            .add_component(entity, LocalTransform2D::identity());
         app.world.add_component(
             entity,
             Rigidbody2D {
@@ -294,13 +297,6 @@ mod tests {
                 contact_skin: 0.01,
             },
         );
-        // No LocalTransform2D added: acacia-node's save_node writes the legacy
-        // default 3D transform alongside transform_2d, which the loader's
-        // conflict detector rejects. The 3D crate's analogous test sidesteps
-        // this by also omitting LocalTransform3D. Transform round-trip belongs to
-        // acacia-node's own tests anyway; this test focuses on physics
-        // component fields.
-
         let registry = app
             .world
             .remove_resource::<NodeComponentRegistry>()
@@ -2360,6 +2356,9 @@ mod tests {
         let mut app = make_app();
         let entity = app.world.spawn();
         app.world.assign_id(entity);
+        app.world.add_component(entity, NodeDimension::D2);
+        app.world
+            .add_component(entity, LocalTransform2D::identity());
         app.world.add_component(entity, Layers2D::from_bits(6));
 
         let registry = app

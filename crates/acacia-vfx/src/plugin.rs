@@ -243,8 +243,9 @@ max_particles = 16
         // (Stopped) runtime state through the `#[serde(from = ...Authored)]`
         // shadow (mirrors acacia-render's node round-trip test).
         use acacia_core::{AssetId, AssetRef};
+        use acacia_ecs::transform3d::LocalTransform3D;
         use acacia_node::{
-            load_node, save_node, to_toml_string, NodeComponentRegistry, NodePlugin,
+            load_node, save_node, to_toml_string, NodeComponentRegistry, NodeDimension, NodePlugin,
         };
         use uuid::Uuid;
 
@@ -257,6 +258,9 @@ max_particles = 16
         let effect = AssetId::new();
         let entity = app.world.spawn();
         app.world.assign_id(entity);
+        app.world.add_component(entity, NodeDimension::D3);
+        app.world
+            .add_component(entity, LocalTransform3D::identity());
         let mut emitter = ParticleEmitter::from_ref(AssetRef::new(effect));
         emitter.backend = ParticleBackend::Gpu;
         emitter.seed = 1234;

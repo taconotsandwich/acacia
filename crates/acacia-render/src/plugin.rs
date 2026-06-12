@@ -173,9 +173,12 @@ fn evict_unreferenced_meshes(
 mod tests {
     use super::*;
     use acacia_core::AssetId;
+    use acacia_ecs::transform3d::LocalTransform3D;
     use acacia_loader::Handle;
     use acacia_mesh::Mesh;
-    use acacia_node::{load_node, save_node, to_toml_string, NodeComponentRegistry, NodePlugin};
+    use acacia_node::{
+        load_node, save_node, to_toml_string, NodeComponentRegistry, NodeDimension, NodePlugin,
+    };
     use glam::{Vec2, Vec3};
     use uuid::Uuid;
 
@@ -201,6 +204,9 @@ mod tests {
         let material = AssetId::new();
         let entity = app.world.spawn();
         app.world.assign_id(entity);
+        app.world.add_component(entity, NodeDimension::D3);
+        app.world
+            .add_component(entity, LocalTransform3D::identity());
         app.world.add_component(entity, Camera3D::default());
         app.world.add_component(
             entity,
