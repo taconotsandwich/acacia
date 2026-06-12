@@ -1149,15 +1149,25 @@ fn step_generate_catalog(ctx: &BuildContext) -> Result<(), CliError> {
 fn step_compile_csharp(ctx: &BuildContext) -> Result<PathBuf, CliError> {
     eprintln!("step 11/14: compiling C#...");
 
-    let output_dir = ctx.build_dir.join("scripts-native");
+    let output_dir = if ctx.target == TargetPlatform::Web {
+        ctx.build_dir.join("scripts-web")
+    } else {
+        ctx.build_dir.join("scripts-native")
+    };
 
     let scripts_dir = ctx.asset_dir.join("scripts");
     let csproj = find_csproj(&scripts_dir);
 
     if ctx.target == TargetPlatform::Web {
-        ensure_web_has_no_managed_scripts(ctx, csproj.as_deref())?;
-        eprintln!("  web target has no managed script host, skipping C#");
-        std::fs::create_dir_all(&output_dir)?;
+        if let Some(csproj) = csproj {
+            refresh_project_directory_build_props(&ctx.project_dir)?;
+            build_web_csharp_project(ctx, &csproj, &output_dir)?;
+            eprintln!("  browser-wasm script build complete");
+        } else {
+            eprintln!("  no .csproj found in assets/scripts/, skipping");
+            std::fs::create_dir_all(&output_dir)?;
+        }
+        ensure_web_has_no_package_script_exports(ctx)?;
         return Ok(output_dir);
     }
 
@@ -1274,17 +1284,7 @@ fn step_compile_csharp(ctx: &BuildContext) -> Result<PathBuf, CliError> {
     Ok(output_dir)
 }
 
-fn ensure_web_has_no_managed_scripts(
-    ctx: &BuildContext,
-    project_csproj: Option<&Path>,
-) -> Result<(), CliError> {
-    if let Some(csproj) = project_csproj {
-        return Err(CliError::Other(format!(
-            "web target does not support managed C# scripts yet: found {}",
-            csproj.display()
-        )));
-    }
-
+fn ensure_web_has_no_package_script_exports(ctx: &BuildContext) -> Result<(), CliError> {
     for (name, dir) in &ctx.package_dirs {
         let manifest = acacia_pkg::manifest::PackageManifest::load(dir)
             .map_err(|e| CliError::Other(e.to_string()))?;
@@ -1390,6 +1390,348 @@ fn build_coreclr_project(
     run_field_scanner(csproj, output_dir, field_scan_output_dir, true)
 }
 
+fn build_web_csharp_project(
+    ctx: &BuildContext,
+    csproj: &Path,
+    output_dir: &Path,
+) -> Result<(), CliError> {
+    if output_dir.exists() {
+        std::fs::remove_dir_all(output_dir)?;
+    }
+    std::fs::create_dir_all(output_dir)?;
+
+    ensure_source_generator_dll()?;
+    let (bridge_c, bridge_js, host_js, browser_exports_cs) = write_web_bridge_artifacts(ctx)?;
+    let injected_targets =
+        inject_source_generator_targets_with_extra_compile(csproj, Some(&browser_exports_cs))?;
+    let configuration = match ctx.profile {
+        BuildProfile::Dev => "Debug",
+        BuildProfile::Release => "Release",
+    };
+
+    let publish_output = std::process::Command::new("dotnet")
+        .arg("publish")
+        .arg(csproj)
+        .arg("-c")
+        .arg(configuration)
+        .arg("-r")
+        .arg(ctx.target.dotnet_rid())
+        .arg("-o")
+        .arg(output_dir)
+        .arg("--nologo")
+        .arg("-p:WasmAppHost=false")
+        .arg("-p:OutputType=Exe")
+        .arg("-p:StartupObject=Acacia.Engine.GeneratedRuntimeBootstrap")
+        .arg("-p:InvariantGlobalization=true")
+        .arg("-p:UsingMicrosoftNETSdkWebAssembly=true")
+        .arg(format!("-p:WasmMainJSPath={}", host_js.display()))
+        .arg("-p:AcaciaBrowser=true")
+        .arg(format!("-p:AcaciaWebBridgeC={}", bridge_c.display()))
+        .output();
+
+    let cleanup_result = injected_targets.cleanup();
+    let output = publish_output
+        .map_err(|e| CliError::Other(format!("failed to run dotnet publish: {e}")))?;
+    cleanup_result?;
+
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        return Err(CliError::Other(format!(
+            "dotnet publish browser-wasm failed: stdout: {}\nstderr: {}",
+            stdout.trim(),
+            stderr.trim()
+        )));
+    }
+
+    generate_field_map_from_debug_il(
+        csproj,
+        output_dir,
+        &ctx.cache_dir.join("field-scanner/browser-il"),
+        &ctx.cache_dir.join("field-scanner/browser"),
+    )?;
+    let assembly_name = managed_assembly_name(csproj);
+    write_dotnet_boot_config(output_dir, &assembly_name)?;
+    write_web_managed_config(output_dir, &assembly_name)?;
+    std::fs::copy(&bridge_js, output_dir.join("acacia_web_bridge.js"))?;
+    Ok(())
+}
+
+fn write_web_bridge_artifacts(
+    ctx: &BuildContext,
+) -> Result<(PathBuf, PathBuf, PathBuf, PathBuf), CliError> {
+    let api_dir = workspace_root().join("crates/acacia-bindgen/api");
+    let model = acacia_bindgen::ApiModel::load_dir(&api_dir)
+        .map_err(|err| CliError::Other(format!("failed to load Acacia API model: {err}")))?;
+
+    let bridge_dir = ctx.cache_dir.join("web-bridge");
+    std::fs::create_dir_all(&bridge_dir)?;
+    let c_path = bridge_dir.join("acacia_web_bridge.c");
+    let js_path = bridge_dir.join("acacia_web_bridge.js");
+    let host_js_path = bridge_dir.join("acacia_web_host.js");
+    let browser_exports_cs_path = bridge_dir.join("AcaciaBrowserExports.g.cs");
+    std::fs::write(
+        &c_path,
+        acacia_bindgen::emit_web_bridge::emit_web_bridge_c(&model),
+    )?;
+    std::fs::write(
+        &js_path,
+        acacia_bindgen::emit_web_bridge::emit_web_bridge_js(&model),
+    )?;
+    std::fs::write(&host_js_path, "export {};\n")?;
+    std::fs::write(&browser_exports_cs_path, emit_web_browser_exports_cs())?;
+    Ok((c_path, js_path, host_js_path, browser_exports_cs_path))
+}
+
+fn emit_web_browser_exports_cs() -> &'static str {
+    r#"// <auto-generated/>
+#nullable enable
+using System.Runtime.InteropServices.JavaScript;
+
+namespace Acacia.Engine
+{
+    public static partial class BrowserManagedExports
+    {
+        [JSExport]
+        public static int BrowserInitializeForAcaciaHost() => GeneratedRuntimeBootstrap.InitializeForAcaciaBrowserHostManaged();
+
+        [JSExport]
+        public static void BrowserOnAwake([JSMarshalAs<JSType.BigInt>] long gcHandle, [JSMarshalAs<JSType.BigInt>] long entityBits) =>
+            ScriptBridge.InvokeAwake(U64(gcHandle), U64(entityBits));
+
+        [JSExport]
+        public static void BrowserOnEnable([JSMarshalAs<JSType.BigInt>] long gcHandle, [JSMarshalAs<JSType.BigInt>] long entityBits) =>
+            ScriptBridge.InvokeEnable(U64(gcHandle), U64(entityBits));
+
+        [JSExport]
+        public static void BrowserOnDisable([JSMarshalAs<JSType.BigInt>] long gcHandle, [JSMarshalAs<JSType.BigInt>] long entityBits) =>
+            ScriptBridge.InvokeDisable(U64(gcHandle), U64(entityBits));
+
+        [JSExport]
+        public static void BrowserOnStart([JSMarshalAs<JSType.BigInt>] long gcHandle, [JSMarshalAs<JSType.BigInt>] long entityBits) =>
+            ScriptBridge.InvokeStart(U64(gcHandle), U64(entityBits));
+
+        [JSExport]
+        public static void BrowserOnUpdate([JSMarshalAs<JSType.BigInt>] long gcHandle, [JSMarshalAs<JSType.BigInt>] long entityBits, float deltaTime) =>
+            ScriptBridge.InvokeUpdate(U64(gcHandle), U64(entityBits), deltaTime);
+
+        [JSExport]
+        public static void BrowserOnFixedUpdate([JSMarshalAs<JSType.BigInt>] long gcHandle, [JSMarshalAs<JSType.BigInt>] long entityBits, float fixedDeltaTime) =>
+            ScriptBridge.InvokeFixedUpdate(U64(gcHandle), U64(entityBits), fixedDeltaTime);
+
+        [JSExport]
+        public static void BrowserOnLateUpdate([JSMarshalAs<JSType.BigInt>] long gcHandle, [JSMarshalAs<JSType.BigInt>] long entityBits, float deltaTime) =>
+            ScriptBridge.InvokeLateUpdate(U64(gcHandle), U64(entityBits), deltaTime);
+
+        [JSExport]
+        public static void BrowserOnDestroy([JSMarshalAs<JSType.BigInt>] long gcHandle, [JSMarshalAs<JSType.BigInt>] long entityBits) =>
+            ScriptBridge.InvokeDestroy(U64(gcHandle), U64(entityBits));
+
+        [JSExport]
+        public static void BrowserOnCollision(
+            [JSMarshalAs<JSType.BigInt>] long gcHandle,
+            [JSMarshalAs<JSType.BigInt>] long entityBits,
+            [JSMarshalAs<JSType.BigInt>] long otherEntityBits,
+            int kind,
+            int contactsPtr,
+            int contactsLen,
+            float totalImpulse) =>
+            ScriptBridge.InvokeCollision(U64(gcHandle), U64(entityBits), U64(otherEntityBits), U8(kind), (nint)contactsPtr, contactsLen, totalImpulse);
+
+        [JSExport]
+        public static void BrowserOnTrigger(
+            [JSMarshalAs<JSType.BigInt>] long gcHandle,
+            [JSMarshalAs<JSType.BigInt>] long entityBits,
+            [JSMarshalAs<JSType.BigInt>] long otherEntityBits,
+            int kind) =>
+            ScriptBridge.InvokeTrigger(U64(gcHandle), U64(entityBits), U64(otherEntityBits), U8(kind));
+
+        [JSExport]
+        public static void BrowserSyncToEcs([JSMarshalAs<JSType.BigInt>] long gcHandle, int blobPtr, int blobSize) =>
+            ScriptBridge.InvokeSyncToEcs(U64(gcHandle), (nint)blobPtr, U32(blobSize));
+
+        [JSExport]
+        public static void BrowserSyncFromEcs([JSMarshalAs<JSType.BigInt>] long gcHandle, int blobPtr, int blobSize) =>
+            ScriptBridge.InvokeSyncFromEcs(U64(gcHandle), (nint)blobPtr, U32(blobSize));
+
+        [JSExport]
+        public static void BrowserSwapEvents() => ScriptBridge.InvokeSwapEvents();
+
+        [JSExport]
+        public static int BrowserPlayEnter(int bufPtr, int bufLen, int outBufPtrPtr, int outBufLenPtr) =>
+            PlayModeRuntime.InvokeEnter((nint)bufPtr, bufLen, (nint)outBufPtrPtr, (nint)outBufLenPtr);
+
+        [JSExport]
+        public static void BrowserPlayExit() => PlayModeRuntime.InvokeExit();
+
+        [JSExport]
+        public static void BrowserPlayFree(int ptr) => PlayModeRuntime.InvokeFree((nint)ptr);
+
+        [JSExport]
+        public static int BrowserDataLoad(int assetIdPtr, int assetIdLen, [JSMarshalAs<JSType.BigInt>] long typeId, int tomlPtr, int tomlLen) =>
+            DataBridge.InvokeLoadDataAsset((nint)assetIdPtr, assetIdLen, U64(typeId), (nint)tomlPtr, tomlLen);
+
+        [JSExport]
+        public static int BrowserDataEvict(int assetIdPtr, int assetIdLen) =>
+            DataBridge.InvokeEvictDataAsset((nint)assetIdPtr, assetIdLen);
+
+        [JSExport]
+        public static int BrowserDataReload(int assetIdPtr, int assetIdLen, int tomlPtr, int tomlLen) =>
+            DataBridge.InvokeReloadDataAsset((nint)assetIdPtr, assetIdLen, (nint)tomlPtr, tomlLen);
+
+        private static ulong U64(long value) => unchecked((ulong)value);
+
+        private static uint U32(int value) => unchecked((uint)value);
+
+        private static byte U8(int value) => unchecked((byte)value);
+    }
+}
+"#
+}
+
+fn write_dotnet_boot_config(output_dir: &Path, main_assembly_name: &str) -> Result<(), CliError> {
+    let mut assemblies = Vec::new();
+    let mut pdbs = Vec::new();
+    let mut icu = Vec::new();
+    let mut wasm_symbols = Vec::new();
+    let mut has_native_wasm = false;
+    let mut has_native_js = false;
+    let mut has_runtime_js = false;
+    let mut has_diagnostics_js = false;
+
+    for entry in std::fs::read_dir(output_dir)? {
+        let entry = entry?;
+        if !entry.file_type()?.is_file() {
+            continue;
+        }
+        let name = entry.file_name();
+        let Some(name) = name.to_str() else { continue };
+        match name {
+            "dotnet.native.wasm" => has_native_wasm = true,
+            "dotnet.native.js" => has_native_js = true,
+            "dotnet.runtime.js" => has_runtime_js = true,
+            "dotnet.diagnostics.js" => has_diagnostics_js = true,
+            _ => {
+                if name.ends_with(".dll") {
+                    assemblies.push(name.to_string());
+                } else if name.ends_with(".pdb") {
+                    pdbs.push(name.to_string());
+                } else if name.ends_with(".dat") && name.starts_with("icudt") {
+                    icu.push(name.to_string());
+                } else if name == "dotnet.native.js.symbols" {
+                    wasm_symbols.push(name.to_string());
+                }
+            }
+        }
+    }
+
+    if !has_native_wasm || !has_native_js || !has_runtime_js {
+        return Err(CliError::Other(format!(
+            "browser-wasm publish output in {} is missing one or more required .NET runtime assets",
+            output_dir.display()
+        )));
+    }
+
+    assemblies.sort();
+    pdbs.sort();
+    icu.sort();
+    wasm_symbols.sort();
+
+    let mut config = String::new();
+    config.push_str("// Auto-generated by acacia build. Do not edit.\n");
+    config.push_str("export const config = {\n");
+    config.push_str("  mainAssemblyName: ");
+    config.push_str(&js_string_literal(main_assembly_name));
+    config.push_str(",\n");
+    config.push_str("  globalizationMode: \"invariant\",\n");
+    config.push_str("  debugLevel: 0,\n");
+    config.push_str("  resources: {\n");
+    config.push_str("    wasmNative: [{ name: \"dotnet.native.wasm\" }],\n");
+    config.push_str("    jsModuleNative: [{ name: \"dotnet.native.js\" }],\n");
+    config.push_str("    jsModuleRuntime: [{ name: \"dotnet.runtime.js\" }],\n");
+    if has_diagnostics_js {
+        config.push_str("    jsModuleDiagnostics: [{ name: \"dotnet.diagnostics.js\" }],\n");
+    }
+    config.push_str("    assembly: ");
+    push_resource_array(&mut config, &assemblies);
+    config.push_str(",\n");
+    config.push_str("    pdb: ");
+    push_resource_array(&mut config, &pdbs);
+    config.push_str(",\n");
+    if !icu.is_empty() {
+        config.push_str("    icu: ");
+        push_resource_array(&mut config, &icu);
+        config.push_str(",\n");
+    }
+    if !wasm_symbols.is_empty() {
+        config.push_str("    wasmSymbols: ");
+        push_resource_array(&mut config, &wasm_symbols);
+        config.push_str(",\n");
+    }
+    config.push_str("  },\n");
+    config.push_str("};\n");
+    std::fs::write(output_dir.join("dotnet.boot.js"), config)?;
+    Ok(())
+}
+
+fn write_web_managed_config(output_dir: &Path, assembly_name: &str) -> Result<(), CliError> {
+    let mut config = String::new();
+    config.push_str("// Auto-generated by acacia build. Do not edit.\n");
+    config.push_str("export const mainAssemblyName = ");
+    config.push_str(&js_string_literal(assembly_name));
+    config.push_str(";\n");
+    std::fs::write(output_dir.join("acacia_managed_config.js"), config)?;
+    Ok(())
+}
+
+fn push_resource_array(out: &mut String, names: &[String]) {
+    out.push('[');
+    for (index, name) in names.iter().enumerate() {
+        if index > 0 {
+            out.push_str(", ");
+        }
+        out.push_str("{ name: ");
+        out.push_str(&js_string_literal(name));
+        out.push_str(" }");
+    }
+    out.push(']');
+}
+
+fn js_string_literal(value: &str) -> String {
+    let mut out = String::from("\"");
+    for ch in value.chars() {
+        match ch {
+            '\\' => out.push_str("\\\\"),
+            '"' => out.push_str("\\\""),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            c if c.is_control() => {
+                use std::fmt::Write as _;
+                let _ = write!(out, "\\u{:04x}", c as u32);
+            }
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
+}
+
+fn xml_attribute_escape(value: &str) -> String {
+    let mut out = String::with_capacity(value.len());
+    for ch in value.chars() {
+        match ch {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            '"' => out.push_str("&quot;"),
+            '\'' => out.push_str("&apos;"),
+            c => out.push(c),
+        }
+    }
+    out
+}
+
 /// Side-effect guard returned from [`inject_source_generator_targets`]. Wraps
 /// the targets-file path so the caller can clean it up after `dotnet build`
 /// runs, regardless of exit status.
@@ -1454,11 +1796,24 @@ fn ensure_source_generator_dll() -> Result<(), CliError> {
 /// If the user already supplied a `Directory.Build.targets`, leave it
 /// alone -- their project knows what it's doing.
 fn inject_source_generator_targets(csproj: &Path) -> Result<InjectedTargets, CliError> {
+    inject_source_generator_targets_with_extra_compile(csproj, None)
+}
+
+fn inject_source_generator_targets_with_extra_compile(
+    csproj: &Path,
+    extra_compile: Option<&Path>,
+) -> Result<InjectedTargets, CliError> {
     let Some(scripts_dir) = csproj.parent() else {
         return Ok(InjectedTargets { path: None });
     };
     let targets_path = scripts_dir.join("Directory.Build.targets");
     if targets_path.exists() {
+        if extra_compile.is_some() {
+            return Err(CliError::Other(format!(
+                "browser-wasm script build requires temporary Acacia MSBuild targets to include generated browser exports, but {} already exists",
+                targets_path.display()
+            )));
+        }
         return Ok(InjectedTargets { path: None });
     }
 
@@ -1467,6 +1822,17 @@ fn inject_source_generator_targets(csproj: &Path) -> Result<InjectedTargets, Cli
     let generator_dll = workspace_root().join(
         "dotnet/Acacia/SourceGenerator/bin/Release/netstandard2.0/Acacia.SourceGenerator.dll",
     );
+    let extra_compile_item = extra_compile
+        .map(|path| {
+            format!(
+                r#"
+  <ItemGroup Condition="'$(AcaciaBrowser)' == 'true'">
+    <Compile Include="{}" Link="AcaciaBrowserExports.g.cs" />
+  </ItemGroup>"#,
+                xml_attribute_escape(&path.display().to_string())
+            )
+        })
+        .unwrap_or_default();
 
     // For the Native AOT publish we use a pre-built analyzer DLL (`<Analyzer>`)
     // rather than `<ProjectReference>`: PublishAot walks the project-reference
@@ -1489,7 +1855,12 @@ fn inject_source_generator_targets(csproj: &Path) -> Result<InjectedTargets, Cli
   </PropertyGroup>
   <ItemGroup>
     <CompilerVisibleProperty Include="AcaciaGameAssembly" />
+    <CompilerVisibleProperty Include="AcaciaBrowser" />
+    <CompilerVisibleProperty Include="AcaciaWebBridgeC" />
   </ItemGroup>
+  <PropertyGroup Condition="'$(AcaciaBrowser)' == 'true'">
+    <DefineConstants>$(DefineConstants);ACACIA_BROWSER</DefineConstants>
+  </PropertyGroup>
   <PropertyGroup Condition="'$(AcaciaNativeAot)' == 'true'">
     <!-- Native AOT publish: produce a shared library so the Rust host's
          dlsym(library, "acacia_managed_init") can find the entry point.
@@ -1507,7 +1878,11 @@ fn inject_source_generator_targets(csproj: &Path) -> Result<InjectedTargets, Cli
     <TrimmerRootAssembly Include="$(AssemblyName)" />
     <TrimmerRootAssembly Include="Acacia.Engine" />
   </ItemGroup>
-  <ItemGroup Condition="'$(AcaciaNativeAot)' != 'true'">
+  <ItemGroup Condition="'$(AcaciaBrowser)' == 'true' And '$(AcaciaWebBridgeC)' != ''">
+    <NativeFileReference Include="$(AcaciaWebBridgeC)" />
+  </ItemGroup>
+{extra_compile_item}
+  <ItemGroup Condition="'$(AcaciaNativeAot)' != 'true' And '$(AcaciaBrowser)' != 'true'">
     <!-- Directory.Build.props registers the prebuilt generator for IDE use.
          Remove it from CoreCLR builds so the ProjectReference analyzer is not
          loaded alongside the prebuilt DLL. -->
@@ -1516,13 +1891,15 @@ fn inject_source_generator_targets(csproj: &Path) -> Result<InjectedTargets, Cli
                       OutputItemType="Analyzer"
                       ReferenceOutputAssembly="false" />
   </ItemGroup>
-  <ItemGroup Condition="'$(AcaciaNativeAot)' == 'true'">
+  <ItemGroup Condition="'$(AcaciaNativeAot)' == 'true' Or '$(AcaciaBrowser)' == 'true'">
+    <Analyzer Remove="@(Analyzer-&gt;WithMetadataValue('Filename','Acacia.SourceGenerator'))" />
     <Analyzer Include="{generator_dll}" />
   </ItemGroup>
 </Project>
 "#,
         generator_csproj = generator_csproj.display(),
         generator_dll = generator_dll.display(),
+        extra_compile_item = extra_compile_item,
     );
 
     std::fs::write(&targets_path, body)?;
@@ -1604,21 +1981,22 @@ fn generate_field_map_for_nativeaot(
     il_build_dir: &Path,
     field_scan_output_dir: &Path,
 ) -> Result<(), CliError> {
+    generate_field_map_from_debug_il(csproj, output_dir, il_build_dir, field_scan_output_dir)
+}
+
+fn generate_field_map_from_debug_il(
+    csproj: &Path,
+    output_dir: &Path,
+    il_build_dir: &Path,
+    field_scan_output_dir: &Path,
+) -> Result<(), CliError> {
+    if il_build_dir.exists() {
+        std::fs::remove_dir_all(il_build_dir)?;
+    }
     std::fs::create_dir_all(il_build_dir)?;
 
-    // Attach the Acacia source generator (without AcaciaNativeAot/PublishAot, so
-    // it stays a plain Library IL build) so the generated EcsFieldManifest the
-    // scanner reads is present, matching `build_coreclr_project`.
     let injected_targets = inject_source_generator_targets(csproj)?;
 
-    // Build Debug, not Release. This IL build exists only so FieldScanner can
-    // reflect serialized-field layout (struct shapes + the generated
-    // EcsFieldManifest), which is fixed by type/attribute declarations, not by
-    // optimization level -- a Debug build is faster and yields a byte-identical
-    // field_map.bin (verified by diffing Debug vs Release output). The native
-    // runtime is still built Release/AOT separately. This holds as long as
-    // serialized ECS fields are not gated behind `#if DEBUG`/`#if RELEASE`,
-    // which would make the data model config-dependent (an anti-pattern).
     let build_status = std::process::Command::new("dotnet")
         .arg("build")
         .arg(csproj)
@@ -1643,9 +2021,6 @@ fn generate_field_map_for_nativeaot(
         )));
     }
 
-    // Scan the freshly-built IL assembly and write field_map.bin into the
-    // NativeAOT output dir (scripts-native) so step_link stages it. Required:
-    // the NativeAOT runtime loader throws if field_map.bin is missing.
     run_field_scanner(csproj, il_build_dir, field_scan_output_dir, true)?;
     let generated = il_build_dir.join("field_map.bin");
     if !generated.exists() {
@@ -1956,6 +2331,7 @@ fn step_bundle(ctx: &BuildContext, linked_dir: &Path) -> Result<PathBuf, CliErro
             std::fs::create_dir_all(&output_dir)?;
             copy_payload_dir(&linked_dir.join("pkg"), &output_dir.join("pkg"))?;
             copy_payload_dir(&linked_dir.join("data"), &output_dir.join("data"))?;
+            copy_payload_dir(&linked_dir.join("scripts"), &output_dir.join("scripts"))?;
             write_web_bundle_files(&output_dir, app_name)?;
             eprintln!("  bundled web app to {}", output_dir.display());
         }
@@ -2019,14 +2395,74 @@ fn write_web_bundle_files(output_dir: &Path, app_name: &str) -> Result<(), CliEr
 const canvasId = {canvas_id_json};
 
 try {{
-  await init();
-  await acacia_runtime_run_web(canvasId, "data/");
+  installDefaultManagedBridge();
+  const rust = await init();
+  await installManagedScriptsIfPresent(rust);
+  await acacia_runtime_run_web(canvasId, "data/", "scripts/");
 }} catch (error) {{
   console.error(error);
   const pre = document.createElement("pre");
   pre.id = "acacia-error";
   pre.textContent = error instanceof Error ? error.stack ?? error.message : String(error);
   document.body.append(pre);
+}}
+
+function installDefaultManagedBridge() {{
+  globalThis.__acaciaManagedHasScripts = () => false;
+  globalThis.__acaciaManagedInit = () => 0;
+  globalThis.__acaciaManagedOnAwake = missingManagedCallback("OnAwake");
+  globalThis.__acaciaManagedOnEnable = missingManagedCallback("OnEnable");
+  globalThis.__acaciaManagedOnDisable = missingManagedCallback("OnDisable");
+  globalThis.__acaciaManagedOnStart = missingManagedCallback("OnStart");
+  globalThis.__acaciaManagedOnUpdate = missingManagedCallback("OnUpdate");
+  globalThis.__acaciaManagedOnFixedUpdate = missingManagedCallback("OnFixedUpdate");
+  globalThis.__acaciaManagedOnLateUpdate = missingManagedCallback("OnLateUpdate");
+  globalThis.__acaciaManagedOnDestroy = missingManagedCallback("OnDestroy");
+  globalThis.__acaciaManagedOnCollision = missingManagedCallback("OnCollision");
+  globalThis.__acaciaManagedOnTrigger = missingManagedCallback("OnTrigger");
+  globalThis.__acaciaManagedSyncFromEcs = missingManagedCallback("SyncFromEcs");
+  globalThis.__acaciaManagedSyncToEcs = missingManagedCallback("SyncToEcs");
+  globalThis.__acaciaManagedSwapEvents = missingManagedCallback("SwapEvents");
+  globalThis.__acaciaManagedDataLoad = missingManagedCallback("DataLoad");
+  globalThis.__acaciaManagedDataEvict = missingManagedCallback("DataEvict");
+  globalThis.__acaciaManagedDataReload = missingManagedCallback("DataReload");
+  globalThis.__acaciaManagedPlayEnter = missingManagedCallback("PlayEnter");
+  globalThis.__acaciaManagedPlayExit = missingManagedCallback("PlayExit");
+  globalThis.__acaciaManagedPlayFree = missingManagedCallback("PlayFree");
+}}
+
+function missingManagedCallback(name) {{
+  return () => {{
+    throw new Error(`Acacia managed callback ${{name}} was invoked before browser scripts were installed`);
+  }};
+}}
+
+async function installManagedScriptsIfPresent(rust) {{
+  let probe;
+  try {{
+    probe = await fetch("./scripts/dotnet.boot.js", {{ method: "HEAD", cache: "no-cache" }});
+  }} catch (error) {{
+    throw new Error(`failed to check Acacia managed browser bundle: ${{error}}`);
+  }}
+  if (probe.status === 404) {{
+    return;
+  }}
+  if (!probe.ok) {{
+    throw new Error(`failed to check Acacia managed browser bundle: HTTP ${{probe.status}}`);
+  }}
+
+  const [dotnetModule, bridgeModule, managedConfig] = await Promise.all([
+    import("./scripts/dotnet.js"),
+    import("./scripts/acacia_web_bridge.js"),
+    import("./scripts/acacia_managed_config.js"),
+  ]);
+  bridgeModule.installAcaciaWebBridge(rust);
+  const dotnetApi = await dotnetModule.dotnet
+    .withConfigSrc("./dotnet.boot.js")
+    .withMainAssembly(managedConfig.mainAssemblyName)
+    .create();
+  const exportsRoot = await dotnetApi.getAssemblyExports(managedConfig.mainAssemblyName);
+  bridgeModule.installAcaciaManagedBridge(dotnetApi, exportsRoot, rust);
 }}
 "#
     );

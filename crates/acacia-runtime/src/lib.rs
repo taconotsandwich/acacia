@@ -4,7 +4,6 @@ use acacia_app::{App, MinimalPlugins};
 // which references every API-described `#[no_mangle]` export so the linker
 // keeps it for `[DllImport("acacia_ffi")]` resolution against the host program
 // image. Regenerate with acacia-bindgen (see emit_rust_ffi_retain).
-#[cfg(not(target_arch = "wasm32"))]
 include!("../../../bindings/output/ffi_retain.rs");
 
 pub fn init_logging() {
@@ -31,7 +30,6 @@ pub fn build_app() -> App {
 
 /// Retain the native FFI surface in host binaries that initialize managed
 /// Acacia scripts in-process.
-#[cfg(not(target_arch = "wasm32"))]
 pub fn retain_managed_pinvoke_exports() {
     use std::hint::black_box;
 
@@ -44,6 +42,7 @@ pub fn retain_managed_pinvoke_exports() {
     // Sentinel probed by the managed NativeLibraryResolver to confirm the
     // current process image carries the live FFI surface. Must stay in the
     // dynamic symbol table; see crates/acacia-scripting-core/src/host_marker.rs.
+    #[cfg(not(target_arch = "wasm32"))]
     retain!(acacia_scripting::acacia_ffi_main_program_marker);
 
     // The bulk of the FFI surface is described by the acacia-bindgen API
@@ -53,8 +52,8 @@ pub fn retain_managed_pinvoke_exports() {
     retain_generated_ffi_exports();
 
     // Supplement: FFI exports not (yet) in the API model -- audio, 2D sprite,
-    // particle event, and networking surfaces. Retain these manually until
-    // they are migrated into the descriptors.
+    // and networking surfaces. Retain these the legacy way until they are
+    // migrated into the descriptors.
     retain!(acacia_scripting::ffi::audio::acacia_audio_play);
     retain!(acacia_scripting::ffi::audio::acacia_audio_play_at);
     retain!(acacia_scripting::ffi::audio::acacia_audio_play_at_2d);
@@ -87,31 +86,23 @@ pub fn retain_managed_pinvoke_exports() {
     retain!(acacia_scripting::ffi::sprite_renderer::acacia_sprite_renderer2d_get_sorting_order);
     retain!(acacia_scripting::ffi::particle_events::acacia_particle_death_events_read);
     retain!(acacia_scripting::ffi::particle_events::acacia_particle_collision_events_read);
-    // Terrain tile content surface (hand-written, outside the bindgen API
-    // model). Lets scripts supply tile content into an authored terrain.
-    retain!(acacia_scripting::ffi::terrain::acacia_terrain_create_tile);
-    retain!(acacia_scripting::ffi::terrain::acacia_terrain_update_tile);
-    retain!(acacia_scripting::ffi::terrain::acacia_terrain_write_heights);
-    retain!(acacia_scripting::ffi::terrain::acacia_terrain_read_heights);
-    retain!(acacia_scripting::ffi::terrain::acacia_terrain_release_tile);
-    retain!(acacia_scripting::ffi::terrain::acacia_terrain_get_tile_state);
-    retain!(acacia_net::ffi::acacia_net_message_type_id_from_path);
-    retain!(acacia_net::ffi::acacia_net_listen);
-    retain!(acacia_net::ffi::acacia_net_connect);
-    retain!(acacia_net::ffi::acacia_net_disconnect);
-    retain!(acacia_net::ffi::acacia_net_connections);
-    retain!(acacia_net::ffi::acacia_net_register_send);
-    retain!(acacia_net::ffi::acacia_net_register_recv);
-    retain!(acacia_net::ffi::acacia_net_send_bytes);
-    retain!(acacia_net::ffi::acacia_net_broadcast_bytes);
-    retain!(acacia_net::ffi::acacia_net_inbox_drain);
-    retain!(acacia_net::ffi::acacia_net_inbox_len);
-    retain!(acacia_net::ffi::acacia_net_drain_events);
-    retain!(acacia_net::ffi::acacia_net_rpc_send);
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        retain!(acacia_net::ffi::acacia_net_message_type_id_from_path);
+        retain!(acacia_net::ffi::acacia_net_listen);
+        retain!(acacia_net::ffi::acacia_net_connect);
+        retain!(acacia_net::ffi::acacia_net_disconnect);
+        retain!(acacia_net::ffi::acacia_net_connections);
+        retain!(acacia_net::ffi::acacia_net_register_send);
+        retain!(acacia_net::ffi::acacia_net_register_recv);
+        retain!(acacia_net::ffi::acacia_net_send_bytes);
+        retain!(acacia_net::ffi::acacia_net_broadcast_bytes);
+        retain!(acacia_net::ffi::acacia_net_inbox_drain);
+        retain!(acacia_net::ffi::acacia_net_inbox_len);
+        retain!(acacia_net::ffi::acacia_net_drain_events);
+        retain!(acacia_net::ffi::acacia_net_rpc_send);
+    }
 }
-
-#[cfg(target_arch = "wasm32")]
-pub fn retain_managed_pinvoke_exports() {}
 
 fn add_platform_plugins(app: &mut App) {
     app.add_plugin(acacia_node::NodePlugin);
@@ -121,7 +112,6 @@ fn add_platform_plugins(app: &mut App) {
     app.add_plugin(acacia_input::InputPlugin);
     app.add_plugin(acacia_physics::PhysicsPlugin);
     app.add_plugin(acacia_animation::AnimationPlugin);
-    #[cfg(not(target_arch = "wasm32"))]
     app.add_plugin(acacia_scripting::ScriptingPlugin);
     app.add_plugin(acacia_tween::TweenPlugin::default());
     #[cfg(not(target_arch = "wasm32"))]
@@ -134,11 +124,6 @@ fn add_platform_plugins(app: &mut App) {
     // wiring lives in a separate `TerrainRenderPlugin` that lands
     // with the render slice and runs after `RenderGraphPlugin`.
     app.add_plugin(acacia_terrain::TerrainPlugin);
-    // `VfxPlugin` needs only the `AssetServer` (for effect resolution, set up
-    // by `AssetLoaderPlugin`) and registers the `ParticleEmitter` component
-    // descriptors before the startup scene loads. Render wiring lives in a
-    // separate `VfxRenderPlugin` that runs after the geometry render plugins.
-    app.add_plugin(acacia_vfx::VfxPlugin);
     app.add_plugin(acacia_render::RenderGraphPlugin);
     #[cfg(not(target_arch = "wasm32"))]
     app.add_plugin(acacia_gpu::GpuPlugin);
@@ -150,11 +135,6 @@ fn add_platform_plugins(app: &mut App) {
     // It registers the GBuffer/shadow/debug render features and the
     // `EarlyUpdate` lazy GPU-pipeline init system.
     app.add_plugin(acacia_terrain::TerrainRenderPlugin);
-    // `VfxRenderPlugin` appends the vfx billboard feature after the geometry
-    // passes that produce the `"depth"` slot (the GBuffer from `UnlitPlugin` /
-    // `TerrainRenderPlugin`) and before the UI features, so particles
-    // depth-test against the scene and draw under the HUD.
-    app.add_plugin(acacia_vfx::VfxRenderPlugin);
     app.add_plugin(acacia_ui::UiPlugin);
     app.add_plugin(acacia_winit::WinitPlugin);
 }
@@ -290,35 +270,9 @@ fn boot_project(app: &mut App) {
     // RegisterDataType calls) and before load_startup_node / script attach.
     #[cfg(not(target_arch = "wasm32"))]
     acacia_scripting::ffi::data_asset::pre_cache_acaciadata(&mut app.world, None);
-    // Cache C#-consumed project settings (e.g. the render pipeline asset) into the
-    // managed DataBridge under their `settings://<stem>` stable ids. Native settings
-    // were already applied as resources by `load_all_settings`, but settings with no
-    // native provider are not in the asset catalog and would otherwise never reach
-    // `ProjectSettings.Get<T>()`. Must run before the renderer merge below, which
-    // resolves the project's configured renderer through that managed lookup.
-    acacia_scripting::ffi::data_asset::pre_cache_project_settings(&mut app.world, &data_dir);
-    // Additive startup merge: layer the project's authored renderer asset onto
-    // the plugin-assembled pipeline. Runs after the asset cache is populated (so
-    // the renderer + feature assets resolve out of `DataBridge.GetCached`) and
-    // before the startup node / first frame. A clean no-op when no renderer is
-    // configured; a loud, fatal-looking error on mismatch/unknown feature.
-    apply_project_renderer_merge(&mut app.world);
     load_startup_node(app, &data_dir, &config);
-    // Attaching authored managed scripts is the native path; on wasm the browser
-    // bridge owns managed script lifetime, so the whole attach machinery is
-    // compiled out there.
     #[cfg(not(target_arch = "wasm32"))]
-    {
-        attach_pending_managed_scripts(&mut app.world);
-        // Node assets spawned at runtime carry the same PendingScriptFields the
-        // boot pass above drains; drain again at end of frame so their authored
-        // scripts attach. PostRender runs after every script dispatch phase, so a
-        // spawn from any lifecycle callback is picked up the same frame.
-        app.add_exclusive_system(
-            acacia_ecs::Phase::PostRender,
-            attach_pending_managed_scripts,
-        );
-    }
+    attach_pending_managed_scripts(app);
     ensure_visible_scene(app);
 }
 
@@ -615,6 +569,7 @@ async fn build_web_app(
     catalog: acacia_loader::BinaryCatalog,
     provider: acacia_loader::PackedMemoryProvider,
     settings: Vec<(String, toml::Table)>,
+    field_map: Option<Vec<u8>>,
     startup_node: Option<(String, Vec<u8>)>,
 ) -> Result<App, RuntimeError> {
     let mut app = build_app();
@@ -624,6 +579,13 @@ async fn build_web_app(
     mount_asset_data_web(&mut app, catalog, provider);
     acacia_app::settings::load_settings_tables(&mut app.world, settings);
 
+    if let Some(field_map) = field_map {
+        install_web_field_map(&mut app, &field_map)?;
+    }
+    if init_web_managed_scripts(&mut app)? {
+        acacia_scripting::ffi::data_asset::pre_cache_acaciadata(&mut app.world, None);
+    }
+
     if let Some((path, bytes)) = startup_node {
         load_startup_node_bytes(&mut app, &path, &bytes)?;
         tracing::info!("loaded startup node {path}");
@@ -631,6 +593,7 @@ async fn build_web_app(
         tracing::info!("no startup node configured; starting default scene");
     }
 
+    attach_pending_managed_scripts(&mut app);
     ensure_visible_scene(&mut app);
 
     let gpu = acacia_gpu::GpuDevice::new_async(None).await?;
@@ -641,12 +604,14 @@ async fn build_web_app(
 #[cfg(target_arch = "wasm32")]
 async fn load_web_boot_data(
     data_base_url: &str,
+    scripts_base_url: &str,
 ) -> Result<
     (
         RuntimeConfig,
         acacia_loader::BinaryCatalog,
         acacia_loader::PackedMemoryProvider,
         Vec<(String, toml::Table)>,
+        Option<Vec<u8>>,
         Option<(String, Vec<u8>)>,
     ),
     RuntimeError,
@@ -683,7 +648,10 @@ async fn load_web_boot_data(
         None => None,
     };
 
-    Ok((config, catalog, provider, settings, startup_node))
+    let field_map_url = web_data_url(scripts_base_url, "field_map.bin")?;
+    let field_map = fetch_optional_bytes(&field_map_url).await?;
+
+    Ok((config, catalog, provider, settings, field_map, startup_node))
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -771,6 +739,41 @@ async fn fetch_text(url: &str) -> Result<String, RuntimeError> {
 }
 
 #[cfg(target_arch = "wasm32")]
+async fn fetch_optional_bytes(url: &str) -> Result<Option<Vec<u8>>, RuntimeError> {
+    use wasm_bindgen::JsCast;
+    use wasm_bindgen_futures::JsFuture;
+
+    let window = web_sys::window()
+        .ok_or_else(|| RuntimeError::Web("browser window is unavailable".to_string()))?;
+    let response_value = JsFuture::from(window.fetch_with_str(url))
+        .await
+        .map_err(js_error)?;
+    let response: web_sys::Response = response_value
+        .dyn_into()
+        .map_err(|err| RuntimeError::Web(format!("fetch {url} returned {err:?}")))?;
+    if response.status() == 404 {
+        return Ok(None);
+    }
+    if !response.ok() {
+        return Err(RuntimeError::Web(format!(
+            "fetch {url} failed with HTTP {}",
+            response.status()
+        )));
+    }
+    let buffer = JsFuture::from(
+        response
+            .array_buffer()
+            .map_err(|err| RuntimeError::Web(format!("failed to read {url}: {err:?}")))?,
+    )
+    .await
+    .map_err(js_error)?;
+    let bytes = js_sys::Uint8Array::new(&buffer);
+    let mut out = vec![0u8; bytes.length() as usize];
+    bytes.copy_to(&mut out);
+    Ok(Some(out))
+}
+
+#[cfg(target_arch = "wasm32")]
 async fn fetch_bytes(url: &str) -> Result<Vec<u8>, RuntimeError> {
     use wasm_bindgen::JsCast;
     use wasm_bindgen_futures::JsFuture;
@@ -834,16 +837,320 @@ fn runtime_error_to_js(err: RuntimeError) -> wasm_bindgen::JsValue {
 
 #[cfg(target_arch = "wasm32")]
 #[wasm_bindgen::prelude::wasm_bindgen]
+extern "C" {
+    #[wasm_bindgen(js_namespace = globalThis, js_name = __acaciaManagedHasScripts)]
+    fn js_managed_has_scripts() -> bool;
+
+    #[wasm_bindgen(js_namespace = globalThis, js_name = __acaciaManagedInit)]
+    fn js_managed_init() -> i32;
+
+    #[wasm_bindgen(js_namespace = globalThis, js_name = __acaciaManagedOnAwake)]
+    fn js_managed_on_awake(gc_handle: u64, entity_bits: u64);
+
+    #[wasm_bindgen(js_namespace = globalThis, js_name = __acaciaManagedOnEnable)]
+    fn js_managed_on_enable(gc_handle: u64, entity_bits: u64);
+
+    #[wasm_bindgen(js_namespace = globalThis, js_name = __acaciaManagedOnDisable)]
+    fn js_managed_on_disable(gc_handle: u64, entity_bits: u64);
+
+    #[wasm_bindgen(js_namespace = globalThis, js_name = __acaciaManagedOnStart)]
+    fn js_managed_on_start(gc_handle: u64, entity_bits: u64);
+
+    #[wasm_bindgen(js_namespace = globalThis, js_name = __acaciaManagedOnUpdate)]
+    fn js_managed_on_update(gc_handle: u64, entity_bits: u64, delta_time: f32);
+
+    #[wasm_bindgen(js_namespace = globalThis, js_name = __acaciaManagedOnFixedUpdate)]
+    fn js_managed_on_fixed_update(gc_handle: u64, entity_bits: u64, fixed_delta_time: f32);
+
+    #[wasm_bindgen(js_namespace = globalThis, js_name = __acaciaManagedOnLateUpdate)]
+    fn js_managed_on_late_update(gc_handle: u64, entity_bits: u64, delta_time: f32);
+
+    #[wasm_bindgen(js_namespace = globalThis, js_name = __acaciaManagedOnDestroy)]
+    fn js_managed_on_destroy(gc_handle: u64, entity_bits: u64);
+
+    #[wasm_bindgen(js_namespace = globalThis, js_name = __acaciaManagedOnCollision)]
+    fn js_managed_on_collision(
+        gc_handle: u64,
+        entity_bits: u64,
+        other_entity_bits: u64,
+        kind: u8,
+        contacts_ptr: u32,
+        contacts_len: i32,
+        total_impulse: f32,
+    );
+
+    #[wasm_bindgen(js_namespace = globalThis, js_name = __acaciaManagedOnTrigger)]
+    fn js_managed_on_trigger(gc_handle: u64, entity_bits: u64, other_entity_bits: u64, kind: u8);
+
+    #[wasm_bindgen(js_namespace = globalThis, js_name = __acaciaManagedSyncFromEcs)]
+    fn js_managed_sync_from_ecs(gc_handle: u64, blob_ptr: u32, blob_size: u32);
+
+    #[wasm_bindgen(js_namespace = globalThis, js_name = __acaciaManagedSyncToEcs)]
+    fn js_managed_sync_to_ecs(gc_handle: u64, blob_ptr: u32, blob_size: u32);
+
+    #[wasm_bindgen(js_namespace = globalThis, js_name = __acaciaManagedSwapEvents)]
+    fn js_managed_swap_events();
+
+    #[wasm_bindgen(js_namespace = globalThis, js_name = __acaciaManagedPlayEnter)]
+    fn js_managed_play_enter(buf_ptr: u32, buf_len: i32, out_buf_ptr: u32, out_buf_len: u32)
+        -> i32;
+
+    #[wasm_bindgen(js_namespace = globalThis, js_name = __acaciaManagedPlayExit)]
+    fn js_managed_play_exit();
+
+    #[wasm_bindgen(js_namespace = globalThis, js_name = __acaciaManagedPlayFree)]
+    fn js_managed_play_free(ptr: u32);
+
+    #[wasm_bindgen(js_namespace = globalThis, js_name = __acaciaManagedDataLoad)]
+    fn js_managed_data_load(
+        asset_id_ptr: u32,
+        asset_id_len: i32,
+        type_id: u64,
+        toml_ptr: u32,
+        toml_len: i32,
+    ) -> i32;
+
+    #[wasm_bindgen(js_namespace = globalThis, js_name = __acaciaManagedDataEvict)]
+    fn js_managed_data_evict(asset_id_ptr: u32, asset_id_len: i32) -> i32;
+
+    #[wasm_bindgen(js_namespace = globalThis, js_name = __acaciaManagedDataReload)]
+    fn js_managed_data_reload(
+        asset_id_ptr: u32,
+        asset_id_len: i32,
+        toml_ptr: u32,
+        toml_len: i32,
+    ) -> i32;
+}
+
+#[cfg(target_arch = "wasm32")]
+fn install_web_field_map(app: &mut App, data: &[u8]) -> Result<(), RuntimeError> {
+    let entries = acacia_scripting::field_map::parse_field_map(data).map_err(|err| {
+        RuntimeError::Web(format!("failed to parse scripts/field_map.bin: {err}"))
+    })?;
+    app.world
+        .insert_resource(acacia_scripting::field_map::FieldMapResource::from_entries(
+            entries,
+        ));
+    Ok(())
+}
+
+#[cfg(target_arch = "wasm32")]
+fn init_web_managed_scripts(app: &mut App) -> Result<bool, RuntimeError> {
+    if !js_managed_has_scripts() {
+        return Ok(false);
+    }
+
+    let Some(_world_guard) =
+        acacia_scripting::ffi::world_ptr::enter_world_ptr(&mut app.world as *mut acacia_ecs::World)
+    else {
+        return Err(RuntimeError::Web(
+            "failed to enter world pointer while initializing browser managed scripts".to_string(),
+        ));
+    };
+
+    let status = js_managed_init();
+    if status != 0 {
+        return Err(RuntimeError::Web(format!(
+            "browser managed script bootstrap failed with status {status}"
+        )));
+    }
+
+    app.world
+        .insert_resource(acacia_scripting::dispatch::ScriptDispatcher {
+            on_start: Some(web_managed_on_start),
+            on_update: Some(web_managed_on_update),
+            on_fixed_update: Some(web_managed_on_fixed_update),
+            on_late_update: Some(web_managed_on_late_update),
+            on_destroy: Some(web_managed_on_destroy),
+            on_awake: Some(web_managed_on_awake),
+            on_enable: Some(web_managed_on_enable),
+            on_disable: Some(web_managed_on_disable),
+            on_collision: Some(web_managed_on_collision),
+            on_trigger: Some(web_managed_on_trigger),
+            on_sync_from_ecs: Some(web_managed_sync_from_ecs),
+            on_sync_to_ecs: Some(web_managed_sync_to_ecs),
+            swap_events: Some(web_managed_swap_events),
+        });
+    app.world
+        .insert_resource(acacia_scripting::data_dispatch::DataDispatcher {
+            load: Some(web_managed_data_load),
+            evict: Some(web_managed_data_evict),
+            reload: Some(web_managed_data_reload),
+        });
+    app.world
+        .insert_resource(acacia_scripting::dispatch::ManagedPlayDispatcher {
+            enter: web_managed_play_enter,
+            exit: Some(web_managed_play_exit),
+            free: web_managed_play_free,
+        });
+    Ok(true)
+}
+
+#[cfg(target_arch = "wasm32")]
+unsafe extern "C" fn web_managed_on_awake(gc_handle: u64, entity_bits: u64) {
+    js_managed_on_awake(gc_handle, entity_bits);
+}
+
+#[cfg(target_arch = "wasm32")]
+unsafe extern "C" fn web_managed_on_enable(gc_handle: u64, entity_bits: u64) {
+    js_managed_on_enable(gc_handle, entity_bits);
+}
+
+#[cfg(target_arch = "wasm32")]
+unsafe extern "C" fn web_managed_on_disable(gc_handle: u64, entity_bits: u64) {
+    js_managed_on_disable(gc_handle, entity_bits);
+}
+
+#[cfg(target_arch = "wasm32")]
+unsafe extern "C" fn web_managed_on_start(gc_handle: u64, entity_bits: u64) {
+    js_managed_on_start(gc_handle, entity_bits);
+}
+
+#[cfg(target_arch = "wasm32")]
+unsafe extern "C" fn web_managed_on_update(gc_handle: u64, entity_bits: u64, delta_time: f32) {
+    js_managed_on_update(gc_handle, entity_bits, delta_time);
+}
+
+#[cfg(target_arch = "wasm32")]
+unsafe extern "C" fn web_managed_on_fixed_update(
+    gc_handle: u64,
+    entity_bits: u64,
+    fixed_delta_time: f32,
+) {
+    js_managed_on_fixed_update(gc_handle, entity_bits, fixed_delta_time);
+}
+
+#[cfg(target_arch = "wasm32")]
+unsafe extern "C" fn web_managed_on_late_update(gc_handle: u64, entity_bits: u64, delta_time: f32) {
+    js_managed_on_late_update(gc_handle, entity_bits, delta_time);
+}
+
+#[cfg(target_arch = "wasm32")]
+unsafe extern "C" fn web_managed_on_destroy(gc_handle: u64, entity_bits: u64) {
+    js_managed_on_destroy(gc_handle, entity_bits);
+}
+
+#[cfg(target_arch = "wasm32")]
+unsafe extern "C" fn web_managed_on_collision(
+    gc_handle: u64,
+    entity_bits: u64,
+    other_entity_bits: u64,
+    kind: u8,
+    contacts_ptr: *const u8,
+    contacts_len: i32,
+    total_impulse: f32,
+) {
+    js_managed_on_collision(
+        gc_handle,
+        entity_bits,
+        other_entity_bits,
+        kind,
+        contacts_ptr as u32,
+        contacts_len,
+        total_impulse,
+    );
+}
+
+#[cfg(target_arch = "wasm32")]
+unsafe extern "C" fn web_managed_on_trigger(
+    gc_handle: u64,
+    entity_bits: u64,
+    other_entity_bits: u64,
+    kind: u8,
+) {
+    js_managed_on_trigger(gc_handle, entity_bits, other_entity_bits, kind);
+}
+
+#[cfg(target_arch = "wasm32")]
+unsafe extern "C" fn web_managed_sync_from_ecs(
+    gc_handle: u64,
+    blob_ptr: *const u8,
+    blob_size: u32,
+) {
+    js_managed_sync_from_ecs(gc_handle, blob_ptr as u32, blob_size);
+}
+
+#[cfg(target_arch = "wasm32")]
+unsafe extern "C" fn web_managed_sync_to_ecs(gc_handle: u64, blob_ptr: *mut u8, blob_size: u32) {
+    js_managed_sync_to_ecs(gc_handle, blob_ptr as u32, blob_size);
+}
+
+#[cfg(target_arch = "wasm32")]
+unsafe extern "C" fn web_managed_swap_events() {
+    js_managed_swap_events();
+}
+
+#[cfg(target_arch = "wasm32")]
+unsafe extern "C" fn web_managed_play_enter(
+    buf_ptr: *const u8,
+    buf_len: i32,
+    out_buf_ptr: *mut *mut u8,
+    out_buf_len: *mut i32,
+) -> i32 {
+    js_managed_play_enter(
+        buf_ptr as u32,
+        buf_len,
+        out_buf_ptr as u32,
+        out_buf_len as u32,
+    )
+}
+
+#[cfg(target_arch = "wasm32")]
+unsafe extern "C" fn web_managed_play_exit() {
+    js_managed_play_exit();
+}
+
+#[cfg(target_arch = "wasm32")]
+unsafe extern "C" fn web_managed_play_free(ptr: *mut u8) {
+    js_managed_play_free(ptr as u32);
+}
+
+#[cfg(target_arch = "wasm32")]
+unsafe extern "C" fn web_managed_data_load(
+    asset_id_ptr: *const u8,
+    asset_id_len: i32,
+    type_id: u64,
+    toml_ptr: *const u8,
+    toml_len: i32,
+) -> i32 {
+    js_managed_data_load(
+        asset_id_ptr as u32,
+        asset_id_len,
+        type_id,
+        toml_ptr as u32,
+        toml_len,
+    )
+}
+
+#[cfg(target_arch = "wasm32")]
+unsafe extern "C" fn web_managed_data_evict(asset_id_ptr: *const u8, asset_id_len: i32) -> i32 {
+    js_managed_data_evict(asset_id_ptr as u32, asset_id_len)
+}
+
+#[cfg(target_arch = "wasm32")]
+unsafe extern "C" fn web_managed_data_reload(
+    asset_id_ptr: *const u8,
+    asset_id_len: i32,
+    toml_ptr: *const u8,
+    toml_len: i32,
+) -> i32 {
+    js_managed_data_reload(asset_id_ptr as u32, asset_id_len, toml_ptr as u32, toml_len)
+}
+
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen::prelude::wasm_bindgen]
 pub async fn acacia_runtime_run_web(
     canvas_id: String,
     data_base_url: String,
+    scripts_base_url: String,
 ) -> Result<(), wasm_bindgen::JsValue> {
     init_logging();
     let result = async {
         let canvas = canvas_by_id(&canvas_id)?;
-        let (config, catalog, provider, settings, startup_node) =
-            load_web_boot_data(&data_base_url).await?;
-        let app = build_web_app(config, catalog, provider, settings, startup_node).await?;
+        let (config, catalog, provider, settings, field_map, startup_node) =
+            load_web_boot_data(&data_base_url, &scripts_base_url).await?;
+        let app =
+            build_web_app(config, catalog, provider, settings, field_map, startup_node).await?;
         acacia_winit::run_web(app, canvas)?;
         Ok::<(), RuntimeError>(())
     }
@@ -1076,7 +1383,7 @@ pub fn setup_managed_play(
     app.world
         .insert_resource(ManagedCoreClrRuntimeResource { _host: host });
 
-    attach_pending_managed_scripts(&mut app.world);
+    attach_pending_managed_scripts(app);
     Ok(true)
 }
 
@@ -1206,34 +1513,25 @@ fn load_startup_node_bytes(
 }
 
 #[derive(Debug)]
-#[cfg(not(target_arch = "wasm32"))]
 struct PendingManagedScriptEntry {
     entity_bits: u64,
     script_name: String,
     field_toml: Vec<u8>,
 }
 
-/// Instantiate and attach managed scripts authored in node data, consuming the
-/// `PendingScriptFields` the node loader stamped on spawned entities. Called
-/// once at boot after `load_startup_node`, and again every frame at
-/// `Phase::PostRender` so node assets spawned at runtime (`World.Spawn` from a
-/// script) get their authored scripts too; Awake/Start then fire on the next
-/// script dispatch. Failures are log-and-move-on: the pending fields are
-/// consumed up front so a bad entry is reported once, not retried every frame.
-#[cfg(not(target_arch = "wasm32"))]
-fn attach_pending_managed_scripts(world: &mut acacia_ecs::World) {
-    let Some(play) = world
+fn attach_pending_managed_scripts(app: &mut App) {
+    let Some(play) = app
+        .world
         .get_resource::<acacia_scripting::dispatch::ManagedPlayDispatcher>()
         .copied()
     else {
         return;
     };
 
-    let entries = collect_pending_managed_script_entries(world);
+    let entries = collect_pending_managed_script_entries(&app.world);
     if entries.is_empty() {
         return;
     }
-    consume_pending_script_fields(world);
 
     let buffer = encode_pending_managed_script_entries(&entries);
     if buffer.len() > i32::MAX as usize {
@@ -1249,9 +1547,9 @@ fn attach_pending_managed_scripts(world: &mut acacia_ecs::World) {
     let mut attached = 0usize;
     let mut failed = 0usize;
     {
-        let Some(_world_guard) =
-            acacia_scripting::ffi::world_ptr::enter_world_ptr(world as *mut acacia_ecs::World)
-        else {
+        let Some(_world_guard) = acacia_scripting::ffi::world_ptr::enter_world_ptr(
+            &mut app.world as *mut acacia_ecs::World,
+        ) else {
             tracing::error!("failed to enter world pointer while attaching managed scripts");
             unsafe { (play.free)(out_ptr) };
             return;
@@ -1320,61 +1618,6 @@ fn attach_pending_managed_scripts(world: &mut acacia_ecs::World) {
     }
 }
 
-/// Run the additive startup merge once: invoke the managed
-/// `ApplyProjectRenderer` entry, which loads the project's authored renderer
-/// asset and merges its features onto the plugin-assembled `RenderPipeline`.
-///
-/// Called once during boot, after `pre_cache_acaciadata` (so the renderer and
-/// its feature assets resolve from the managed `DataBridge` cache without
-/// re-entering FFI) and before the first frame. A clean no-op when the project
-/// has no managed runtime (e.g. headless tests) or no callback resolved. On a
-/// non-zero return the merge failed (unloadable renderer, unknown feature id,
-/// rendering-path mismatch, ...); the managed side already wrote the detail to
-/// stderr, and this surfaces it loudly at `error` level.
-fn apply_project_renderer_merge(world: &mut acacia_ecs::World) {
-    let Some(apply) = world
-        .get_resource::<acacia_scripting::dispatch::ManagedPlayDispatcher>()
-        .and_then(|play| play.apply_project_renderer)
-    else {
-        return;
-    };
-
-    let Some(_world_guard) =
-        acacia_scripting::ffi::world_ptr::enter_world_ptr(world as *mut acacia_ecs::World)
-    else {
-        tracing::error!("failed to enter world pointer while applying the project renderer");
-        return;
-    };
-
-    // Safety: `apply` was resolved from an `[UnmanagedCallersOnly]` method with
-    // the `() -> i32` signature.
-    let rc = unsafe { apply() };
-    if rc == 0 {
-        tracing::info!("applied project renderer asset (additive startup merge)");
-    } else {
-        tracing::error!(
-            "project renderer additive merge failed (code {rc}); the authored renderer asset \
-             was not applied -- see the managed error above"
-        );
-    }
-}
-
-/// Remove `PendingScriptFields` from every entity that carries it. The attach
-/// pass runs once per frame; without this the same authored scripts would be
-/// re-instantiated every frame.
-#[cfg(not(target_arch = "wasm32"))]
-fn consume_pending_script_fields(world: &mut acacia_ecs::World) {
-    let type_id = acacia_core::ComponentTypeId::of::<acacia_ecs::PendingScriptFields>();
-    let entities: Vec<_> = world
-        .iter_component_by_id(type_id)
-        .map(|(entity, _)| entity)
-        .collect();
-    for entity in entities {
-        world.remove_component::<acacia_ecs::PendingScriptFields>(entity);
-    }
-}
-
-#[cfg(not(target_arch = "wasm32"))]
 fn collect_pending_managed_script_entries(
     world: &acacia_ecs::World,
 ) -> Vec<PendingManagedScriptEntry> {
@@ -1405,7 +1648,6 @@ fn collect_pending_managed_script_entries(
     entries
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn normalized_pending_script_toml(script_name: &str, field_toml: &[u8]) -> Option<Vec<u8>> {
     let Ok(toml_text) = std::str::from_utf8(field_toml) else {
         return Some(field_toml.to_vec());
@@ -1427,7 +1669,6 @@ fn normalized_pending_script_toml(script_name: &str, field_toml: &[u8]) -> Optio
     }
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 fn encode_pending_managed_script_entries(entries: &[PendingManagedScriptEntry]) -> Vec<u8> {
     let mut buffer = Vec::new();
     for entry in entries {
@@ -1714,53 +1955,6 @@ mod tests {
             tilemap < sprite,
             "runtime 2D group must render tilemaps before sprites; features: {features:?}"
         );
-    }
-
-    #[test]
-    fn attach_pending_managed_scripts_consumes_pending_fields() {
-        use std::sync::atomic::{AtomicUsize, Ordering};
-
-        static ENTER_CALLS: AtomicUsize = AtomicUsize::new(0);
-
-        unsafe extern "C" fn fake_enter(
-            _buf_ptr: *const u8,
-            _buf_len: i32,
-            _out_buf_ptr: *mut *mut u8,
-            _out_buf_len: *mut i32,
-        ) -> i32 {
-            ENTER_CALLS.fetch_add(1, Ordering::SeqCst);
-            0
-        }
-        unsafe extern "C" fn fake_free(_ptr: *mut u8) {}
-
-        let mut world = acacia_ecs::World::new();
-        world.insert_resource(acacia_scripting::dispatch::ManagedPlayDispatcher {
-            enter: fake_enter,
-            exit: None,
-            free: fake_free,
-            apply_project_renderer: None,
-        });
-
-        let entity = world.spawn();
-        world.register_component::<acacia_ecs::PendingScriptFields>("PendingScriptFields");
-        let mut pending = acacia_ecs::PendingScriptFields::default();
-        pending
-            .scripts
-            .insert("Game.Scripts.Spawned".to_string(), Vec::new());
-        world.add_component(entity, pending);
-
-        attach_pending_managed_scripts(&mut world);
-        assert_eq!(ENTER_CALLS.load(Ordering::SeqCst), 1);
-        assert!(
-            world
-                .get_component::<acacia_ecs::PendingScriptFields>(entity)
-                .is_none(),
-            "pending script fields must be consumed by the attach pass"
-        );
-
-        // The per-frame drain must not re-enter managed code once consumed.
-        attach_pending_managed_scripts(&mut world);
-        assert_eq!(ENTER_CALLS.load(Ordering::SeqCst), 1);
     }
 
     #[test]

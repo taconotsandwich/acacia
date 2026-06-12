@@ -17,6 +17,12 @@ pub fn primitive_size(ty: &str) -> Option<usize> {
 }
 
 pub fn field_size(ty: &str, all_types: &[TypeDef]) -> FieldSize {
+    if let Some((inner, len)) = parse_fixed_array(ty) {
+        return match field_size(inner, all_types) {
+            FieldSize::Fixed(size) => FieldSize::Fixed(size.saturating_mul(len)),
+            FieldSize::PlatformDependent => FieldSize::PlatformDependent,
+        };
+    }
     if parse_asset_ref(ty).is_some() {
         return FieldSize::Fixed(16);
     }
@@ -60,6 +66,9 @@ pub fn compute_struct_size(fields: &[FieldDesc], all_types: &[TypeDef]) -> Field
 }
 
 pub fn field_alignment(ty: &str, all_types: &[TypeDef]) -> usize {
+    if let Some((inner, _)) = parse_fixed_array(ty) {
+        return field_alignment(inner, all_types);
+    }
     if parse_asset_ref(ty).is_some() {
         return 1;
     }
@@ -83,6 +92,13 @@ pub fn field_alignment(ty: &str, all_types: &[TypeDef]) -> usize {
     } else {
         1
     }
+}
+
+pub fn parse_fixed_array(ty: &str) -> Option<(&str, usize)> {
+    let body = ty.strip_prefix('[')?.strip_suffix(']')?;
+    let (inner, len) = body.split_once(';')?;
+    let len = len.trim().parse::<usize>().ok()?;
+    Some((inner.trim(), len))
 }
 
 fn align_to(offset: usize, align: usize) -> usize {

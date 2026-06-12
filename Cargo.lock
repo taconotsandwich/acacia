@@ -164,6 +164,7 @@ name = "acacia-cli"
 version = "0.1.0"
 dependencies = [
  "acacia-asset",
+ "acacia-bindgen",
  "acacia-core",
  "acacia-dylib",
  "acacia-editor",

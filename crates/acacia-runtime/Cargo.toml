@@ -56,6 +56,7 @@ acacia-node = { path = "../acacia-node" }
 acacia-physics = { path = "../acacia-physics" }
 acacia-physics2d = { path = "../acacia-physics2d" }
 acacia-render = { path = "../acacia-render" }
+acacia-scripting = { path = "../acacia-scripting" }
 acacia-sprite = { path = "../acacia-sprite" }
 acacia-terrain = { path = "../acacia-terrain" }
 acacia-tilemap = { path = "../acacia-tilemap" }

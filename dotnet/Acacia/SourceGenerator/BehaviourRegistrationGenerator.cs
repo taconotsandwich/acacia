@@ -1628,6 +1628,11 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("            ScriptBridge.InstallPluginResolver(typeof(GeneratedRuntimeBootstrap).Assembly);");
             sb.AppendLine("        }");
             sb.AppendLine();
+            sb.AppendLine("#if ACACIA_BROWSER");
+            sb.AppendLine("        public static int Main() => 0;");
+            sb.AppendLine("#endif");
+            sb.AppendLine();
+            sb.AppendLine("#if !ACACIA_BROWSER");
             // Native AOT FFI exports use named EntryPoints.
             sb.AppendLine("        [UnmanagedCallersOnly(EntryPoint = \"acacia_managed_init\")]");
             sb.AppendLine("        public static int NativeInit()");
@@ -1707,6 +1712,8 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("            return InitializeForAcaciaHostManaged();");
             sb.AppendLine("        }");
             sb.AppendLine();
+            sb.AppendLine("#endif");
+            sb.AppendLine();
             sb.AppendLine("        internal static int InitializeForAcaciaHostManaged()");
             sb.AppendLine("        {");
             sb.AppendLine("            try");
@@ -1731,6 +1738,26 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("                return -1;");
             sb.AppendLine("            }");
             sb.AppendLine("        }");
+            sb.AppendLine();
+            sb.AppendLine("#if ACACIA_BROWSER");
+            sb.AppendLine("        internal static int InitializeForAcaciaBrowserHostManaged()");
+            sb.AppendLine("        {");
+            sb.AppendLine("            try");
+            sb.AppendLine("            {");
+            sb.AppendLine("                ScriptRegistration.RegisterAll();");
+            sb.AppendLine("                DataRegistration.RegisterAll();");
+            sb.AppendLine("                ScriptSync.RegisterAll();");
+            sb.AppendLine("                GeneratedScriptSerializer.Register();");
+            sb.AppendLine("                return 0;");
+            sb.AppendLine("            }");
+            sb.AppendLine("            catch (System.Exception ex)");
+            sb.AppendLine("            {");
+            sb.AppendLine("                System.Console.Error.WriteLine(\"Acacia browser managed bootstrap failed: \" + ex);");
+            sb.AppendLine("                return -1;");
+            sb.AppendLine("            }");
+            sb.AppendLine("        }");
+            sb.AppendLine();
+            sb.AppendLine("#endif");
             sb.AppendLine();
             sb.AppendLine("        private static void InitializeManagedOnly()");
             sb.AppendLine("        {");

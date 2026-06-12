@@ -887,6 +887,11 @@ pub struct VfxGpuBillboardPipeline {
     sample_count: u32,
 }
 
+#[cfg(target_arch = "wasm32")]
+unsafe impl Send for VfxGpuBillboardPipeline {}
+#[cfg(target_arch = "wasm32")]
+unsafe impl Sync for VfxGpuBillboardPipeline {}
+
 impl Resource for VfxGpuBillboardPipeline {}
 
 impl VfxGpuBillboardPipeline {

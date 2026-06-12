@@ -448,6 +448,11 @@ pub struct VfxRenderResources {
     sample_count: u32,
 }
 
+#[cfg(target_arch = "wasm32")]
+unsafe impl Send for VfxRenderResources {}
+#[cfg(target_arch = "wasm32")]
+unsafe impl Sync for VfxRenderResources {}
+
 impl Resource for VfxRenderResources {}
 
 impl VfxRenderResources {
@@ -684,6 +689,11 @@ pub struct VfxViewBuffer {
     buffer_2d: wgpu::Buffer,
     bind_group_2d: wgpu::BindGroup,
 }
+
+#[cfg(target_arch = "wasm32")]
+unsafe impl Send for VfxViewBuffer {}
+#[cfg(target_arch = "wasm32")]
+unsafe impl Sync for VfxViewBuffer {}
 
 impl Resource for VfxViewBuffer {}
 

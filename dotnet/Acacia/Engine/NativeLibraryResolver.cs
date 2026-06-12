@@ -76,6 +76,9 @@ internal static class NativeLibraryResolver
     /// </summary>
     internal static void EnsureInstalledFor(System.Reflection.Assembly assembly)
     {
+        if (OperatingSystem.IsBrowser())
+            return;
+
         lock (Gate)
         {
             if (_installed.Contains(assembly))

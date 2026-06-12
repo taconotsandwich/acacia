@@ -71,7 +71,8 @@ pub use tiled::{
     read_tile, write_tile, NavMeshTile, TileCoord, TileDeserializeError, TilePortal, TiledNavMesh,
     TiledNavMeshQuery, TiledPoly,
 };
+#[cfg(not(target_arch = "wasm32"))]
+pub use tiled_streaming::FilesystemTileSource;
 pub use tiled_streaming::{
-    FilesystemTileSource, StreamingTickResult, TileRetryPolicy, TileSource, TileSourceError,
-    TileStreamingPolicy,
+    StreamingTickResult, TileRetryPolicy, TileSource, TileSourceError, TileStreamingPolicy,
 };

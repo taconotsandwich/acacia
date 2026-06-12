@@ -9,6 +9,7 @@ path = "src/main.rs"
 
 [dependencies]
 acacia-asset = { path = "../acacia-asset" }
+acacia-bindgen = { path = "../acacia-bindgen" }
 acacia-core = { path = "../acacia-core" }
 acacia-dylib = { path = "../acacia-dylib" }
 acacia-fbx = { path = "../acacia-fbx" }

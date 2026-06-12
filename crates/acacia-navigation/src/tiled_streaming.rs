@@ -30,6 +30,7 @@
 use std::error::Error;
 use std::fmt;
 use std::future::Future;
+#[cfg(not(target_arch = "wasm32"))]
 use std::path::PathBuf;
 use std::pin::Pin;
 
@@ -45,8 +46,8 @@ pub type TileLoadFuture =
 /// Read-only source of ATIL tile blob bytes. The engine, FFI, and the
 /// streaming policy all reference the source via `Arc<dyn TileSource>`, so
 /// the trait is object-safe (no generic methods, no `async fn`). Use
-/// [`FilesystemTileSource`] for the on-disk default, or implement this trait
-/// against a pak/archive store.
+/// `FilesystemTileSource` for the on-disk default on native targets, or
+/// implement this trait against a pak/archive store.
 ///
 /// The future must be `Send` so the source can be driven from any tokio
 /// worker thread. `'static` ensures the future can outlive the source
@@ -96,12 +97,14 @@ impl Error for TileSourceError {}
 ///
 /// Reads go through [`tokio::fs::read`] so they yield to the runtime
 /// rather than blocking a worker thread.
+#[cfg(not(target_arch = "wasm32"))]
 #[derive(Debug, Clone)]
 pub struct FilesystemTileSource {
     tile_dir: PathBuf,
     name_pattern: String,
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 impl FilesystemTileSource {
     /// Construct a filesystem source rooted at `tile_dir`. Files are
     /// expected at `tile_dir/tile_{x}_{z}.atil`.
@@ -133,6 +136,7 @@ impl FilesystemTileSource {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 impl TileSource for FilesystemTileSource {
     fn load_tile_bytes(&self, coord: TileCoord) -> TileLoadFuture {
         let path = self.path_for(coord);

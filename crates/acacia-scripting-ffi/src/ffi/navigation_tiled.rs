@@ -17,13 +17,15 @@
 //! [`TiledNavMesh`] generation counter drives per-agent path invalidation.
 
 use std::collections::HashMap;
-use std::ffi::{c_char, CStr};
+use std::ffi::c_char;
+#[cfg(not(target_arch = "wasm32"))]
+use std::ffi::CStr;
 use std::sync::{Arc, Mutex, OnceLock};
 
 use acacia_navigation::tiled::{TiledNavMesh, TiledNavMeshQuery};
-use acacia_navigation::{
-    FilesystemTileSource, NavigationWorld, TileCoord, TileRetryPolicy, TileStreamingPolicy,
-};
+#[cfg(not(target_arch = "wasm32"))]
+use acacia_navigation::FilesystemTileSource;
+use acacia_navigation::{NavigationWorld, TileCoord, TileRetryPolicy, TileStreamingPolicy};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::FfiVec3;
@@ -506,12 +508,22 @@ pub unsafe extern "C" fn acacia_test_world_uninstall(handle: u64) -> bool {
 fn streaming_runtime() -> &'static tokio::runtime::Runtime {
     static RUNTIME: OnceLock<tokio::runtime::Runtime> = OnceLock::new();
     RUNTIME.get_or_init(|| {
-        tokio::runtime::Builder::new_multi_thread()
-            .worker_threads(2)
-            .enable_all()
-            .thread_name("acacia-tile-stream")
-            .build()
-            .expect("failed to build tokio runtime for tile streaming")
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            return tokio::runtime::Builder::new_multi_thread()
+                .worker_threads(2)
+                .enable_all()
+                .thread_name("acacia-tile-stream")
+                .build()
+                .expect("failed to build tokio runtime for tile streaming");
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .expect("failed to build tokio runtime for tile streaming")
+        }
     })
 }
 
@@ -621,25 +633,36 @@ pub unsafe extern "C" fn acacia_tiled_nav_set_filesystem_source(
     handle: u64,
     tile_dir: *const c_char,
 ) -> bool {
-    if handle == 0 || tile_dir.is_null() {
+    #[cfg(target_arch = "wasm32")]
+    {
+        let _ = handle;
+        let _ = tile_dir;
+        set_last_error("filesystem tile sources are not available on web");
         return false;
     }
-    let cstr = unsafe { CStr::from_ptr(tile_dir) };
-    let path = match cstr.to_str() {
-        Ok(s) => s,
-        Err(_) => {
-            set_last_error("tile_dir must be valid UTF-8");
+
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        if handle == 0 || tile_dir.is_null() {
             return false;
         }
-    };
-    let reg = lock_registry();
-    let entry = match reg.entries.get(&handle) {
-        Some(e) => e,
-        None => return false,
-    };
-    let source = Arc::new(FilesystemTileSource::new(path));
-    entry.tiled.set_streaming_source(source);
-    true
+        let cstr = unsafe { CStr::from_ptr(tile_dir) };
+        let path = match cstr.to_str() {
+            Ok(s) => s,
+            Err(_) => {
+                set_last_error("tile_dir must be valid UTF-8");
+                return false;
+            }
+        };
+        let reg = lock_registry();
+        let entry = match reg.entries.get(&handle) {
+            Some(e) => e,
+            None => return false,
+        };
+        let source = Arc::new(FilesystemTileSource::new(path));
+        entry.tiled.set_streaming_source(source);
+        true
+    }
 }
 
 /// Drive the streaming subsystem one tick. The counters from
