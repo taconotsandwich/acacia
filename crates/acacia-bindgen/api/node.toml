@@ -1,10 +1,4 @@
 [[functions]]
-name = "acacia_node_create"
-returns = "Entity"
-params = []
-doc = "Create a user-facing 3D Node entity."
-
-[[functions]]
 name = "acacia_node_create_with_dimension"
 returns = "Entity"
 params = [

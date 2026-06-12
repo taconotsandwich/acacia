@@ -87,7 +87,13 @@ public class RuntimeReferenceApiValidationTests
         Assert.Throws<InvalidEntityException>(() => node.ChildCount);
         Assert.Throws<ArgumentException>(() => World.Spawn(AssetRef<NodeAsset>.Empty));
         Assert.Throws<ArgumentException>(() => World.SpawnAsync(AssetRef<NodeAsset>.Empty));
-        Assert.Throws<ArgumentException>(() => World.CreateNode(""));
+        Assert.Throws<ArgumentException>(() => World.CreateNode("", NodeDimension.D3));
+        Assert.Throws<ArgumentOutOfRangeException>(() => World.CreateNode((NodeDimension)99));
+        var identityPose = new NodePose(Vector3.Zero, Quaternion.Identity, Vector3.One);
+        Assert.Throws<ArgumentException>(
+            () => World.CreateNode(NodeDimension.General, new SpawnOptions { WorldPose = identityPose }));
+        Assert.Throws<ArgumentException>(
+            () => World.CreateNode("General", NodeDimension.General, new SpawnOptions { WorldPose = identityPose }));
         Assert.Throws<ArgumentException>(() => World.GetNode(default));
         Assert.Throws<ArgumentException>(() => World.GetNode(NodePath.Self));
         Assert.False(World.TryGetNode(NodeId.Empty, out _));

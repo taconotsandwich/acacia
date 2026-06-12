@@ -48,26 +48,6 @@ fn require_non_blank(value: String, field: &str) -> Result<String, StatusCode> {
     Ok(value)
 }
 
-/// Create a new user-facing 3D Node entity.
-///
-/// Retained as the 3D-creating path while the dimension-less C# API is migrated
-/// to [`acacia_node_create_with_dimension`].
-#[no_mangle]
-pub extern "C" fn acacia_node_create() -> FfiEntity {
-    match with_world_mut(|world| {
-        FfiEntity::from(acacia_node::create_node(
-            world,
-            acacia_node::NodeDimension::D3,
-        ))
-    }) {
-        Some(entity) => entity,
-        None => {
-            set_last_error("no world pointer set");
-            FfiEntity(0)
-        }
-    }
-}
-
 /// Create a new user-facing Node entity with an explicit dimension.
 ///
 /// `dimension` is the [`acacia_node::NodeDimension`] wire code: `0` general,
@@ -1213,6 +1193,11 @@ mod tests {
         world
     }
 
+    /// Create a 3D node through the FFI export under test, asserting it succeeds.
+    fn create_3d_node_ffi() -> FfiEntity {
+        acacia_node_create_with_dimension(acacia_node::NodeDimension::D3.as_u8())
+    }
+
     fn add_loaded_graph(world: &mut World) -> (FfiEntity, FfiEntity, uuid::Uuid) {
         let root = acacia_node::create_node(world, acacia_node::NodeDimension::D3);
         let child = acacia_node::create_node(world, acacia_node::NodeDimension::D3);
@@ -1237,7 +1222,7 @@ mod tests {
     #[test]
     fn node_create_without_world_returns_null_entity() {
         clear_world_ptr();
-        let entity = acacia_node_create();
+        let entity = create_3d_node_ffi();
         assert_eq!(entity, FfiEntity(0));
     }
 
@@ -1246,10 +1231,21 @@ mod tests {
         let mut world = setup_node_world();
         assert!(set_world_ptr(&mut world as *mut World));
 
-        let entity = acacia_node_create();
+        let entity = create_3d_node_ffi();
 
         assert_ne!(entity, FfiEntity(0));
         assert_eq!(acacia_node_is_node(entity), FfiBool::TRUE);
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn node_create_with_dimension_rejects_invalid_code() {
+        let mut world = setup_node_world();
+        assert!(set_world_ptr(&mut world as *mut World));
+
+        let entity = acacia_node_create_with_dimension(99);
+
+        assert_eq!(entity, FfiEntity(0));
         clear_world_ptr();
     }
 
@@ -1502,7 +1498,7 @@ mod tests {
         let raw = world.spawn();
         world.add_component(raw, Name::new("Target"));
         assert!(set_world_ptr(&mut world as *mut World));
-        let node = acacia_node_create();
+        let node = create_3d_node_ffi();
         let node_entity = acacia_core::Entity::from(node);
         world.add_component(node_entity, Name::new("Target"));
 
@@ -1530,7 +1526,7 @@ mod tests {
         let raw = world.spawn();
         world.add_component(raw, GameTag::new("Enemy"));
         assert!(set_world_ptr(&mut world as *mut World));
-        let node = acacia_node_create();
+        let node = create_3d_node_ffi();
         let node_entity = acacia_core::Entity::from(node);
         world.add_component(node_entity, GameTag::new("Enemy"));
 

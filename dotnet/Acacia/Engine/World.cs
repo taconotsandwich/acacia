@@ -71,14 +71,25 @@ public static class World
         return asset.SpawnAsync(options, ct);
     }
 
-    /// <summary>Create a blank live node in the current world.</summary>
-    public static Node CreateNode(SpawnOptions options = default)
+    /// <summary>
+    /// Create a blank live node of the given dimension in the current world. A
+    /// <see cref="NodeDimension.General"/> node has no transform of any kind, so
+    /// supplying <see cref="SpawnOptions.WorldPose"/> for one is a caller error.
+    /// </summary>
+    public static Node CreateNode(NodeDimension dimension, SpawnOptions options = default)
     {
+        EnumGuards.ThrowIfUndefined(dimension, nameof(dimension));
         if (options.WorldPose is { } worldPose)
+        {
+            if (dimension == NodeDimension.General)
+                throw new ArgumentException(
+                    "A general node has no transform, so it cannot be placed with a world pose.",
+                    nameof(options));
             RuntimeReferenceGuards.RequireNodePose(worldPose, nameof(options.WorldPose));
+        }
         options.Parent?.EnsureAlive();
 
-        Entity entity = NativeMethods.acacia_node_create();
+        Entity entity = NativeMethods.acacia_node_create_with_dimension((byte)dimension);
         if (entity.Bits == 0)
             throw new InvalidOperationException(NativeErrors.Describe("Node creation failed."));
 
@@ -87,11 +98,11 @@ public static class World
         return node;
     }
 
-    /// <summary>Create a blank live node with an editor/display name.</summary>
-    public static Node CreateNode(string name, SpawnOptions options = default)
+    /// <summary>Create a blank live node of the given dimension with an editor/display name.</summary>
+    public static Node CreateNode(string name, NodeDimension dimension, SpawnOptions options = default)
     {
         RuntimeReferenceGuards.RequireName(name, nameof(name));
-        Node node = CreateNode(options);
+        Node node = CreateNode(dimension, options);
         node.Name = name;
         return node;
     }

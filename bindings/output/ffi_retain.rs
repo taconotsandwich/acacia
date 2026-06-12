@@ -485,7 +485,6 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_node_asset_load_ref();
         fn acacia_node_asset_unload();
         fn acacia_node_clone();
-        fn acacia_node_create();
         fn acacia_node_create_with_dimension();
         fn acacia_node_destroy();
         fn acacia_node_destroy_deferred();
@@ -1241,7 +1240,6 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_node_asset_load_ref as *const () as usize);
     black_box(acacia_node_asset_unload as *const () as usize);
     black_box(acacia_node_clone as *const () as usize);
-    black_box(acacia_node_create as *const () as usize);
     black_box(acacia_node_create_with_dimension as *const () as usize);
     black_box(acacia_node_destroy as *const () as usize);
     black_box(acacia_node_destroy_deferred as *const () as usize);

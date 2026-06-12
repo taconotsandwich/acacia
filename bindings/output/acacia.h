@@ -1151,7 +1151,6 @@ acacia_status_code acacia_nav_debug_set_overlay_alpha(float alpha);
 float acacia_nav_debug_get_overlay_alpha(void);
 int32_t acacia_nav_debug_loaded_agent_types(uint32_t* out_ids, uint32_t out_capacity);
 uint8_t acacia_nav_debug_get_stats(uint32_t agent_type_id, acacia_nav_mesh_stats_ffi* out_stats);
-acacia_entity acacia_node_create(void);
 acacia_entity acacia_node_create_with_dimension(uint8_t dimension);
 acacia_status_code acacia_node_get_dimension(acacia_entity entity, uint8_t* out_dimension);
 uint8_t acacia_node_is_node(acacia_entity entity);

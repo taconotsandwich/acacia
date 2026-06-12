@@ -132,6 +132,23 @@ public sealed class Node : IEquatable<Node>
         }
     }
 
+    /// <summary>The dimension kind this node was created with. Fixed for the node's lifetime.</summary>
+    public NodeDimension Dimension
+    {
+        get
+        {
+            EnsureAlive();
+            unsafe
+            {
+                byte code;
+                var status = NativeMethods.acacia_node_get_dimension(Inner, (IntPtr)(&code));
+                if (status != StatusCode.Ok)
+                    throw new InvalidOperationException(NativeErrors.Describe("Node dimension lookup failed", status));
+                return (NodeDimension)code;
+            }
+        }
+    }
+
     /// <summary>The 3D transform attached to this node.</summary>
     public Transform3D Transform3D => Require<Transform3D>();
 
@@ -330,7 +347,8 @@ public sealed class Node : IEquatable<Node>
 
     /// <summary>Get a required component or script, throwing if absent.</summary>
     public T Require<T>() where T : Component =>
-        Get<T>() ?? throw new InvalidOperationException($"Node '{Name}' does not have component {typeof(T).Name}.");
+        Get<T>() ?? throw new InvalidOperationException(
+            $"Node '{Name}' (dimension {TryGetDimension()}) does not have component {typeof(T).Name}.");
 
     /// <summary>Resolve a relative child path from this node.</summary>
     public Node? GetNode(NodePath path)
@@ -404,6 +422,23 @@ public sealed class Node : IEquatable<Node>
     {
         var (position, rotation, scale) = Transform3D.GetWorldTransform();
         return new NodePose(position, rotation, scale);
+    }
+
+    /// <summary>
+    /// Read this node's dimension for diagnostics, falling back to a placeholder
+    /// rather than throwing. Used only on the <see cref="Require{T}"/> failure path.
+    /// </summary>
+    private string TryGetDimension()
+    {
+        if (!IsAlive)
+            return "unknown";
+
+        unsafe
+        {
+            byte code;
+            var status = NativeMethods.acacia_node_get_dimension(Inner, (IntPtr)(&code));
+            return status == StatusCode.Ok ? ((NodeDimension)code).ToString() : "unknown";
+        }
     }
 
     private Node? FindDirectChild(string name)

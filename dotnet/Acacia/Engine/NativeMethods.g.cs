@@ -2036,10 +2036,6 @@ internal static partial class NativeMethods
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern byte acacia_nav_debug_get_stats(uint agent_type_id, IntPtr out_stats);
 
-    /// <summary>Create a user-facing 3D Node entity.</summary>
-    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern Entity acacia_node_create();
-
     /// <summary>Create a user-facing Node entity with an explicit dimension (0 general, 1 2D, 2 3D).</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern Entity acacia_node_create_with_dimension(byte dimension);

@@ -283,7 +283,7 @@ public static class Audio
         ArgumentNullException.ThrowIfNull(sound);
         EnsureUsableAsset(sound);
 
-        Entity entity = NativeMethods.acacia_node_create();
+        Entity entity = NativeMethods.acacia_node_create_with_dimension((byte)NodeDimension.D3);
         if (entity.Bits == 0)
             throw new InvalidOperationException("Audio runtime node creation failed.");
 
@@ -298,7 +298,7 @@ public static class Audio
         ArgumentNullException.ThrowIfNull(sound);
         EnsureUsableAsset(sound);
 
-        Entity entity = NativeMethods.acacia_node_create();
+        Entity entity = NativeMethods.acacia_node_create_with_dimension((byte)NodeDimension.D2);
         if (entity.Bits == 0)
             throw new InvalidOperationException("Audio runtime node creation failed.");
 
