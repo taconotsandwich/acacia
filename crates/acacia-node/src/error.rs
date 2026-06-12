@@ -83,4 +83,21 @@ pub enum NodeError {
         name: String,
         detail: String,
     },
+
+    #[error(
+        "instance override for node {node} contains a `dimension` key; a node's kind is defined solely by its source file and is not overridable"
+    )]
+    DimensionNotOverridable { node: uuid::Uuid },
+
+    #[error("instance {detail} override targets {node} ({node_kind}), which does not accept it")]
+    InvalidTransformOverride {
+        node: uuid::Uuid,
+        node_kind: String,
+        detail: String,
+    },
+
+    #[error(
+        "root placement (root_transform / WorldPose) is only valid for a 3D-rooted asset; the root {node} is {root_kind}"
+    )]
+    InvalidRootPlacement { node: uuid::Uuid, root_kind: String },
 }

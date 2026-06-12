@@ -40,7 +40,8 @@ use uuid::Uuid;
 
 use crate::error::NodeError;
 use crate::file::{NodeData, NodeFile, Transform2DData, Transform3DData};
-use crate::load::topological_sort;
+use crate::load::{resolve_added_node_dimension, topological_sort};
+use crate::plugin::NodeDimension;
 
 /// Node-key alias for the instance root inside the `structural` maps.
 pub const SELF_KEY: &str = "self";
@@ -185,6 +186,33 @@ impl<'a> OverrideDelta<'a> {
             .map(|arr| arr.iter().collect())
             .unwrap_or_default()
     }
+
+    /// Reject any `dimension` key appearing in a property-override delta. A
+    /// node's kind is defined solely by its source file and is never overridable
+    /// (see the node-dimensionality spec). The key is checked on the root delta
+    /// (keyed by `root_id`) and on every `nodes.<uuid>` section (keyed by that
+    /// uuid). Added-node tables legitimately carry `dimension` and are validated
+    /// separately as full nodes.
+    fn reject_dimension_overrides(&self, root_id: Uuid) -> Result<(), NodeError> {
+        let Some(table) = self.table else {
+            return Ok(());
+        };
+        if table.contains_key("dimension") {
+            return Err(NodeError::DimensionNotOverridable { node: root_id });
+        }
+        if let Some(nodes) = table.get("nodes").and_then(toml::Value::as_table) {
+            for (key, value) in nodes {
+                let is_dim_override = value
+                    .as_table()
+                    .is_some_and(|t| t.contains_key("dimension"));
+                if is_dim_override {
+                    let node = key.parse::<Uuid>().unwrap_or_else(|_| Uuid::nil());
+                    return Err(NodeError::DimensionNotOverridable { node });
+                }
+            }
+        }
+        Ok(())
+    }
 }
 
 /// Provenance for one top-level instance after expansion: which expanded
@@ -215,7 +243,13 @@ pub fn expand_all_instances(
         };
         let prefab = resolver.resolve(&path)?;
         let mut guard = HashSet::new();
-        let sub = expand_instance(node, &prefab, resolver, &mut guard)?;
+        let sub = expand_instance_versioned(
+            node,
+            &prefab,
+            node_file.header.format_version,
+            resolver,
+            &mut guard,
+        )?;
         metas.push(InstanceRootMeta {
             instance_root_id: node.id,
             source_path: path,
@@ -243,6 +277,21 @@ pub fn expand_instance(
     resolver: &mut dyn PrefabResolver,
     cycle_guard: &mut HashSet<String>,
 ) -> Result<ExpandedSubtree, NodeError> {
+    // No containing-file version in hand on this public entry point: fall back to
+    // the prefab's own `format_version` for added-node dimension resolution. The
+    // instance file and its prefabs are co-versioned in practice, so this is the
+    // soundest available proxy without a breaking signature change.
+    let version = prefab.header.format_version;
+    expand_instance_versioned(instance_node, prefab, version, resolver, cycle_guard)
+}
+
+fn expand_instance_versioned(
+    instance_node: &NodeData,
+    prefab: &NodeFile,
+    file_version: u32,
+    resolver: &mut dyn PrefabResolver,
+    cycle_guard: &mut HashSet<String>,
+) -> Result<ExpandedSubtree, NodeError> {
     let source_path = instance_node.instance.clone().unwrap_or_default();
     let mut subtree = ExpandedSubtree {
         nodes: Vec::new(),
@@ -263,6 +312,7 @@ pub fn expand_instance(
         instance_node.overrides.as_ref(),
         &source_path,
         prefab,
+        file_version,
         resolver,
         cycle_guard,
         &mut subtree,
@@ -279,6 +329,7 @@ fn expand_internal(
     overrides: Option<&toml::Table>,
     source_path: &str,
     prefab: &NodeFile,
+    file_version: u32,
     resolver: &mut dyn PrefabResolver,
     cycle_guard: &mut HashSet<String>,
     out: &mut ExpandedSubtree,
@@ -294,6 +345,7 @@ fn expand_internal(
         overrides,
         source_path,
         prefab,
+        file_version,
         resolver,
         cycle_guard,
         out,
@@ -311,11 +363,52 @@ fn expand_body(
     overrides: Option<&toml::Table>,
     source_path: &str,
     prefab: &NodeFile,
+    file_version: u32,
     resolver: &mut dyn PrefabResolver,
     cycle_guard: &mut HashSet<String>,
     out: &mut ExpandedSubtree,
 ) -> Result<(), NodeError> {
     let delta = OverrideDelta::new(overrides);
+
+    // A node's kind is defined solely by its source file: reject any attempt to
+    // override `dimension` through the delta before doing any work.
+    delta.reject_dimension_overrides(root_id)?;
+
+    // Resolve every prefab node's authoritative dimension so transform overrides
+    // can be validated against the target node's kind (a transform override on a
+    // general node, or a cross-dimension override, is a load error in v2). This
+    // also surfaces a malformed prefab (missing/disagreeing dimension key) at
+    // expansion time. The returned map is keyed by the prefab-internal node id.
+    let prefab_dims = crate::load::resolve_typed_node_dimensions(prefab)?;
+
+    // A transform override must match the target node's kind: `transform_3d` only
+    // on a 3D node, `transform_2d` only on a 2D node, and neither on a general
+    // node. Cross-dimension or general-targeted transform overrides were silent
+    // no-ops before v2; they are now load errors so a misdirected placement is
+    // never silently dropped. Descendant override keys reference the
+    // prefab-internal node id; an orphan key (no matching prefab node) is left to
+    // the existing orphan-warning path.
+    for node in &prefab.nodes {
+        let Some(&dim) = prefab_dims.get(&node.id) else {
+            continue;
+        };
+        let has_3d = delta.transform_3d_for(false, node.id).is_some();
+        let has_2d = delta.transform_2d_for(false, node.id).is_some();
+        if has_3d && dim != NodeDimension::D3 {
+            return Err(NodeError::InvalidTransformOverride {
+                node: node.id,
+                node_kind: dim.as_serialized_key().to_string(),
+                detail: "transform_3d".to_string(),
+            });
+        }
+        if has_2d && dim != NodeDimension::D2 {
+            return Err(NodeError::InvalidTransformOverride {
+                node: node.id,
+                node_kind: dim.as_serialized_key().to_string(),
+                detail: "transform_2d".to_string(),
+            });
+        }
+    }
 
     // Identify the single prefab root.
     let roots: Vec<&NodeData> = prefab.nodes.iter().filter(|n| n.parent.is_none()).collect();
@@ -380,6 +473,7 @@ fn expand_body(
                 node.transform_2d.clone()
             };
             let before_len = out.nodes.len();
+            let nested_version = nested_prefab.header.format_version;
             expand_internal(
                 expanded_id,
                 expanded_parent,
@@ -388,6 +482,7 @@ fn expand_body(
                 node.overrides.as_ref(),
                 &nested_path,
                 &nested_prefab,
+                nested_version,
                 resolver,
                 cycle_guard,
                 out,
@@ -459,11 +554,28 @@ fn expand_body(
         out.nodes.push(expanded);
     }
 
-    // Structural added child nodes (authored directly on the instance).
+    // Structural added child nodes (authored directly on the instance). An
+    // added node embeds a full node table, so it is validated like any node: its
+    // own declared dimension (v2 requires the `dimension` key and rejects a
+    // transform table that disagrees; v1 infers and never yields general), and
+    // the strict direct-edge rule against its attachment point. The default
+    // attachment is the instance root, whose kind is the prefab root's resolved
+    // dimension; a dimensional added node under a general root, or a different
+    // dimension than a dimensional root, is rejected. An added node that names
+    // its own parent attaches there; that edge is covered by the whole-file
+    // `validate_dimensional_hierarchy` pass after expansion.
+    let root_dim = prefab_dims.get(&prefab_root_id).copied();
     for value in delta.added_nodes() {
         match value.clone().try_into::<NodeData>() {
             Ok(mut added) => {
-                if added.parent.is_none() {
+                let added_dim = resolve_added_node_dimension(&added, file_version)?;
+                let attaches_to_root = added.parent.is_none();
+                if attaches_to_root {
+                    if let Some(parent_dim) = root_dim {
+                        crate::load::validate_dimension_edge(
+                            added.id, added_dim, root_id, parent_dim,
+                        )?;
+                    }
                     added.parent = Some(root_id);
                 }
                 added.instance = None;
@@ -915,5 +1027,330 @@ mod tests {
             expand_instance(&inst, &prefab, &mut no_resolver(), &mut HashSet::new()).unwrap();
         let extra = result.nodes.iter().find(|n| n.name == "Extra").unwrap();
         assert_eq!(extra.parent, Some(inst.id));
+    }
+
+    // ---- Instance-override dimension validation (v2) ----
+
+    /// A v2 [`NodeHeader`] so that prefab dimension resolution requires the
+    /// `dimension` key and validates transform agreement.
+    fn header_v2() -> crate::file::NodeHeader {
+        crate::file::NodeHeader {
+            id: Uuid::from_u128(0xAB),
+            name: "prefab".to_string(),
+            format_version: 2,
+            settings: Default::default(),
+        }
+    }
+
+    /// A v2 node carrying an explicit `dimension` and the matching (or no)
+    /// transform table.
+    fn node_dim(id: u128, name: &str, parent: Option<u128>, dim: &str) -> NodeData {
+        let mut n = node(id, name, parent);
+        n.dimension = Some(dim.to_string());
+        match dim {
+            "2d" => {
+                n.transform_3d = None;
+                n.transform_2d = Some(Transform2DData::default());
+            }
+            "general" => {
+                n.transform_3d = None;
+                n.transform_2d = None;
+            }
+            // "3d": keep the default 3D transform from `node`.
+            _ => {}
+        }
+        n
+    }
+
+    fn structural_added(added: &[NodeData]) -> toml::Table {
+        let values: Vec<toml::Value> = added
+            .iter()
+            .map(|n| toml::Value::try_from(n).unwrap())
+            .collect();
+        let mut overrides = toml::Table::new();
+        overrides.insert(
+            "structural".into(),
+            toml::Value::Table(table(&[("added_nodes", toml::Value::Array(values))])),
+        );
+        overrides
+    }
+
+    /// A `dimension` key in the root override delta is rejected: a node's kind is
+    /// defined solely by its source file and is not overridable.
+    #[test]
+    fn override_dimension_key_rejected_root() {
+        let prefab = NodeFile {
+            header: header_v2(),
+            nodes: vec![node_dim(0x10, "Root", None, "3d")],
+        };
+        let mut inst = instance_of("p", 0xF0);
+        let mut overrides = toml::Table::new();
+        overrides.insert("dimension".into(), "general".into());
+        inst.overrides = Some(overrides);
+        let err =
+            expand_instance(&inst, &prefab, &mut no_resolver(), &mut HashSet::new()).unwrap_err();
+        assert!(
+            matches!(err, NodeError::DimensionNotOverridable { node } if node == inst.id),
+            "got {err:?}"
+        );
+    }
+
+    /// A `dimension` key in a descendant (`nodes.<uuid>`) override delta is
+    /// likewise rejected, naming the targeted node.
+    #[test]
+    fn override_dimension_key_rejected_descendant() {
+        let prefab = NodeFile {
+            header: header_v2(),
+            nodes: vec![
+                node_dim(0x10, "Root", None, "3d"),
+                node_dim(0x11, "Child", Some(0x10), "3d"),
+            ],
+        };
+        let mut inst = instance_of("p", 0xF0);
+        let child_key = Uuid::from_u128(0x11).to_string();
+        let mut overrides = toml::Table::new();
+        overrides.insert(
+            "nodes".into(),
+            toml::Value::Table(table(&[(
+                child_key.as_str(),
+                toml::Value::Table(table(&[("dimension", "2d".into())])),
+            )])),
+        );
+        inst.overrides = Some(overrides);
+        let err =
+            expand_instance(&inst, &prefab, &mut no_resolver(), &mut HashSet::new()).unwrap_err();
+        assert!(
+            matches!(err, NodeError::DimensionNotOverridable { node } if node == Uuid::from_u128(0x11)),
+            "got {err:?}"
+        );
+    }
+
+    /// A `transform_3d` override targeting a general descendant is a load error;
+    /// before v2 it silently no-oped.
+    #[test]
+    fn override_transform_on_general_node_rejected() {
+        let prefab = NodeFile {
+            header: header_v2(),
+            nodes: vec![
+                node_dim(0x10, "Root", None, "3d"),
+                node_dim(0x11, "Logic", Some(0x10), "general"),
+            ],
+        };
+        let mut inst = instance_of("p", 0xF0);
+        let child_key = Uuid::from_u128(0x11).to_string();
+        let mut overrides = toml::Table::new();
+        overrides.insert(
+            "nodes".into(),
+            toml::Value::Table(table(&[(
+                child_key.as_str(),
+                toml::Value::Table(table(&[(
+                    "transform_3d",
+                    toml::Value::Table(table(&[(
+                        "position",
+                        toml::Value::Array(vec![1.0.into(), 2.0.into(), 3.0.into()]),
+                    )])),
+                )])),
+            )])),
+        );
+        inst.overrides = Some(overrides);
+        let err =
+            expand_instance(&inst, &prefab, &mut no_resolver(), &mut HashSet::new()).unwrap_err();
+        assert!(
+            matches!(
+                err,
+                NodeError::InvalidTransformOverride { node, ref detail, .. }
+                    if node == Uuid::from_u128(0x11) && detail == "transform_3d"
+            ),
+            "got {err:?}"
+        );
+    }
+
+    /// A cross-dimension transform override (`transform_3d` on a 2D node) is a
+    /// load error; before v2 it silently no-oped.
+    #[test]
+    fn override_cross_dimension_transform_rejected() {
+        let prefab = NodeFile {
+            header: header_v2(),
+            nodes: vec![
+                node_dim(0x10, "Root", None, "2d"),
+                node_dim(0x11, "Child", Some(0x10), "2d"),
+            ],
+        };
+        let mut inst = instance_of("p", 0xF0);
+        let child_key = Uuid::from_u128(0x11).to_string();
+        let mut overrides = toml::Table::new();
+        overrides.insert(
+            "nodes".into(),
+            toml::Value::Table(table(&[(
+                child_key.as_str(),
+                toml::Value::Table(table(&[(
+                    "transform_3d",
+                    toml::Value::Table(table(&[(
+                        "position",
+                        toml::Value::Array(vec![1.0.into(), 2.0.into(), 3.0.into()]),
+                    )])),
+                )])),
+            )])),
+        );
+        inst.overrides = Some(overrides);
+        let err =
+            expand_instance(&inst, &prefab, &mut no_resolver(), &mut HashSet::new()).unwrap_err();
+        assert!(
+            matches!(
+                err,
+                NodeError::InvalidTransformOverride { ref detail, ref node_kind, .. }
+                    if detail == "transform_3d" && node_kind == "2d"
+            ),
+            "got {err:?}"
+        );
+    }
+
+    /// A `transform_2d` override on a 2D descendant applies exactly as before.
+    #[test]
+    fn override_transform_2d_on_2d_node_applies() {
+        let prefab = NodeFile {
+            header: header_v2(),
+            nodes: vec![
+                node_dim(0x10, "Root", None, "2d"),
+                node_dim(0x11, "Child", Some(0x10), "2d"),
+            ],
+        };
+        let mut inst = instance_of("p", 0xF0);
+        inst.dimension = Some("2d".to_string());
+        inst.transform_3d = None;
+        inst.transform_2d = Some(Transform2DData::default());
+        let child_key = Uuid::from_u128(0x11).to_string();
+        let mut overrides = toml::Table::new();
+        overrides.insert(
+            "nodes".into(),
+            toml::Value::Table(table(&[(
+                child_key.as_str(),
+                toml::Value::Table(table(&[(
+                    "transform_2d",
+                    toml::Value::Table(table(&[(
+                        "position",
+                        toml::Value::Array(vec![4.0.into(), 5.0.into()]),
+                    )])),
+                )])),
+            )])),
+        );
+        inst.overrides = Some(overrides);
+        let result =
+            expand_instance(&inst, &prefab, &mut no_resolver(), &mut HashSet::new()).unwrap();
+        let child = result.nodes.iter().find(|n| n.name == "Child").unwrap();
+        assert_eq!(child.transform_2d.as_ref().unwrap().position, [4.0, 5.0]);
+    }
+
+    /// A `transform_3d` override on a 3D descendant applies exactly as before.
+    #[test]
+    fn override_transform_3d_on_3d_node_applies() {
+        let prefab = NodeFile {
+            header: header_v2(),
+            nodes: vec![
+                node_dim(0x10, "Root", None, "3d"),
+                node_dim(0x11, "Child", Some(0x10), "3d"),
+            ],
+        };
+        let mut inst = instance_of("p", 0xF0);
+        let child_key = Uuid::from_u128(0x11).to_string();
+        let mut overrides = toml::Table::new();
+        overrides.insert(
+            "nodes".into(),
+            toml::Value::Table(table(&[(
+                child_key.as_str(),
+                toml::Value::Table(table(&[(
+                    "transform_3d",
+                    toml::Value::Table(table(&[(
+                        "position",
+                        toml::Value::Array(vec![7.0.into(), 8.0.into(), 9.0.into()]),
+                    )])),
+                )])),
+            )])),
+        );
+        inst.overrides = Some(overrides);
+        let result =
+            expand_instance(&inst, &prefab, &mut no_resolver(), &mut HashSet::new()).unwrap();
+        let child = result.nodes.iter().find(|n| n.name == "Child").unwrap();
+        assert_eq!(
+            child.transform_3d.as_ref().unwrap().position,
+            [7.0, 8.0, 9.0]
+        );
+    }
+
+    /// An added *general* node under a dimensional (3D) instance root is allowed:
+    /// a general node's parent may be any kind.
+    #[test]
+    fn added_general_under_dimensional_root_ok() {
+        let prefab = NodeFile {
+            header: header_v2(),
+            nodes: vec![node_dim(0x10, "Root", None, "3d")],
+        };
+        let mut inst = instance_of("p", 0xF0);
+        let added = node_dim(0x30, "Logic", None, "general");
+        inst.overrides = Some(structural_added(&[added]));
+        let result =
+            expand_instance(&inst, &prefab, &mut no_resolver(), &mut HashSet::new()).unwrap();
+        let logic = result.nodes.iter().find(|n| n.name == "Logic").unwrap();
+        assert_eq!(logic.parent, Some(inst.id));
+    }
+
+    /// An added *dimensional* (3D) node under a general instance root is rejected:
+    /// a general node's children must all be general.
+    #[test]
+    fn added_dimensional_under_general_root_rejected() {
+        let prefab = NodeFile {
+            header: header_v2(),
+            nodes: vec![node_dim(0x10, "Root", None, "general")],
+        };
+        let mut inst = instance_of("p", 0xF0);
+        inst.dimension = Some("general".to_string());
+        inst.transform_3d = None;
+        let added = node_dim(0x30, "Box", None, "3d");
+        inst.overrides = Some(structural_added(&[added]));
+        let err =
+            expand_instance(&inst, &prefab, &mut no_resolver(), &mut HashSet::new()).unwrap_err();
+        assert!(
+            matches!(err, NodeError::InvalidDimensionEdge { .. }),
+            "got {err:?}"
+        );
+    }
+
+    /// An added node of a *different* dimension than a dimensional root is
+    /// rejected: two dimensional nodes on an edge must share a dimension.
+    #[test]
+    fn added_cross_dimension_node_rejected() {
+        let prefab = NodeFile {
+            header: header_v2(),
+            nodes: vec![node_dim(0x10, "Root", None, "3d")],
+        };
+        let mut inst = instance_of("p", 0xF0);
+        let added = node_dim(0x30, "Sprite", None, "2d");
+        inst.overrides = Some(structural_added(&[added]));
+        let err =
+            expand_instance(&inst, &prefab, &mut no_resolver(), &mut HashSet::new()).unwrap_err();
+        assert!(
+            matches!(err, NodeError::InvalidDimensionEdge { .. }),
+            "got {err:?}"
+        );
+    }
+
+    /// An added node missing the `dimension` key in a v2 instance file is a load
+    /// error (the key is required on every v2 node).
+    #[test]
+    fn added_node_missing_dimension_in_v2_rejected() {
+        let prefab = NodeFile {
+            header: header_v2(),
+            nodes: vec![node_dim(0x10, "Root", None, "3d")],
+        };
+        let mut inst = instance_of("p", 0xF0);
+        // `node()` produces a 3D-shaped table with no `dimension` key.
+        let added = node(0x30, "Extra", None);
+        inst.overrides = Some(structural_added(&[added]));
+        let err =
+            expand_instance(&inst, &prefab, &mut no_resolver(), &mut HashSet::new()).unwrap_err();
+        assert!(
+            matches!(err, NodeError::MissingDimension(id) if id == Uuid::from_u128(0x30)),
+            "got {err:?}"
+        );
     }
 }
