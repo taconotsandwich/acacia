@@ -1,6 +1,6 @@
 import { Theme, HierarchyRow } from "../theme.slint";
 import { Icons, Icon } from "../icons.slint";
-import { FlatField, MenuActionRow, MonoCheck, RowIconButton, TooltipBubble } from "../widgets.slint";
+import { FlatField, MenuActionRow, RowIconButton, TooltipBubble } from "../widgets.slint";
 import { EditorBridge } from "../bridge.slint";
 import { ListView } from "std-widgets.slint";
 
@@ -363,16 +363,10 @@ export component HierarchyPanel inherits Rectangle {
                                 }
                             }
                         }
-                        // Active/visibility toggle. Kept compact so the row still
-                        // scans as a Unity-like object list, not a property table.
-                        MonoCheck {
-                            width: 18px;
-                            checked: row.active;
-                            tooltip: row.active ? "Disable node" : "Enable node";
-                            toggled(value) => {
-                                EditorBridge.set-node-active(row.id, value);
-                            }
-                        }
+                        // Decorative node marker. Enabling/disabling a node lives on
+                        // the inspector header checkbox (one undoable command); a
+                        // per-row toggle here only fed back a 2px dot and dimmed the
+                        // name, so it read as broken and was removed.
                         Rectangle {
                             width: 12px;
                             height: Theme.row-height;

@@ -7336,6 +7336,45 @@ mod tests {
         );
     }
 
+    /// INVARIANT: hierarchy rows carry NO per-row active toggle. The row used to
+    /// host a `MonoCheck` wired to `set-node-active`, but its only feedback was a
+    /// 2px dot plus name dimming, so beside the decorative marker square it read as
+    /// a second, broken square. It was removed; enable/disable now lives solely on
+    /// the inspector header checkbox (the same undoable `set-node-active` path), so
+    /// this asserts the row drops the widget while the inspector keeps the feature.
+    #[test]
+    fn hierarchy_rows_have_no_active_toggle() {
+        let hierarchy_src = include_str!("../ui/panels/hierarchy.slint");
+        let inspector_src = include_str!("../ui/panels/inspector.slint");
+
+        // No per-row toggle: the row neither instantiates a MonoCheck nor wires the
+        // node-active callback from a row delegate.
+        assert!(
+            !hierarchy_src.contains("MonoCheck"),
+            "hierarchy rows must not host a per-row active-toggle MonoCheck"
+        );
+        assert!(
+            !hierarchy_src.contains("set-node-active"),
+            "the hierarchy row must not wire set-node-active; enable/disable lives \
+             on the inspector header"
+        );
+
+        // The decorative marker square stays.
+        assert!(
+            hierarchy_src.contains("width: 8px;") && hierarchy_src.contains("height: 8px;"),
+            "the decorative 8x8 node-marker square must remain on the row"
+        );
+
+        // Enable/disable is not lost: the inspector header checkbox still drives the
+        // same undoable set-node-active path.
+        assert!(
+            inspector_src
+                .contains("EditorBridge.set-node-active(EditorBridge.inspector-target-id, value)"),
+            "the inspector header checkbox must keep driving set-node-active so node \
+             enable/disable survives removing the row toggle"
+        );
+    }
+
     /// `reference-picker-opened` makes the picker-open kind/asset-kind main-owned
     /// (so a floating picker is not clobbered by the view-state mirror). Like every
     /// panel action it must be forwarded floating-to-main, or opening a reference
