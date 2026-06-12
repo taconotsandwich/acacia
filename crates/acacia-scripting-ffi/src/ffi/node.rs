@@ -48,14 +48,88 @@ fn require_non_blank(value: String, field: &str) -> Result<String, StatusCode> {
     Ok(value)
 }
 
-/// Create a new user-facing Node entity.
+/// Create a new user-facing 3D Node entity.
+///
+/// Retained as the 3D-creating path while the dimension-less C# API is migrated
+/// to [`acacia_node_create_with_dimension`].
 #[no_mangle]
 pub extern "C" fn acacia_node_create() -> FfiEntity {
-    match with_world_mut(|world| FfiEntity::from(acacia_node::create_node(world))) {
+    match with_world_mut(|world| {
+        FfiEntity::from(acacia_node::create_node(
+            world,
+            acacia_node::NodeDimension::D3,
+        ))
+    }) {
         Some(entity) => entity,
         None => {
             set_last_error("no world pointer set");
             FfiEntity(0)
+        }
+    }
+}
+
+/// Create a new user-facing Node entity with an explicit dimension.
+///
+/// `dimension` is the [`acacia_node::NodeDimension`] wire code: `0` general,
+/// `1` 2D, `2` 3D. An out-of-range value sets the last error and returns a null
+/// entity.
+#[no_mangle]
+pub extern "C" fn acacia_node_create_with_dimension(dimension: u8) -> FfiEntity {
+    let Some(dimension) = acacia_node::NodeDimension::from_u8(dimension) else {
+        set_last_error(&format!("invalid node dimension code: {dimension}"));
+        return FfiEntity(0);
+    };
+
+    match with_world_mut(|world| FfiEntity::from(acacia_node::create_node(world, dimension))) {
+        Some(entity) => entity,
+        None => {
+            set_last_error("no world pointer set");
+            FfiEntity(0)
+        }
+    }
+}
+
+/// Return the dimension marker of a node entity as a wire code.
+///
+/// Writes the [`acacia_node::NodeDimension`] code (`0` general, `1` 2D, `2` 3D)
+/// to `out_dimension`. Fails if the entity is dead or carries no node-dimension
+/// marker.
+///
+/// # Safety
+///
+/// `out_dimension` must point to a writable `u8`.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_node_get_dimension(
+    entity: FfiEntity,
+    out_dimension: *mut u8,
+) -> StatusCode {
+    if out_dimension.is_null() {
+        set_last_error("null out_dimension pointer");
+        return StatusCode::InvalidArgument;
+    }
+
+    match with_world(|world| {
+        let entity = acacia_core::Entity::from(entity);
+        if !world.is_alive(entity) {
+            set_last_error("entity is not alive");
+            return StatusCode::EntityDead;
+        }
+
+        match acacia_node::node_dimension(world, entity) {
+            Some(dimension) => {
+                unsafe { *out_dimension = dimension.as_u8() };
+                StatusCode::Ok
+            }
+            None => {
+                set_last_error("entity has no node dimension marker");
+                StatusCode::ComponentNotFound
+            }
+        }
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
         }
     }
 }
@@ -1122,8 +1196,8 @@ mod tests {
     }
 
     fn add_loaded_graph(world: &mut World) -> (FfiEntity, FfiEntity, uuid::Uuid) {
-        let root = acacia_node::create_node(world);
-        let child = acacia_node::create_node(world);
+        let root = acacia_node::create_node(world, acacia_node::NodeDimension::D3);
+        let child = acacia_node::create_node(world, acacia_node::NodeDimension::D3);
         world.set_parent(child, root);
 
         let node_id = uuid::Uuid::new_v4();
@@ -1206,8 +1280,8 @@ mod tests {
     #[test]
     fn node_destroy_recursive_destroys_children() {
         let mut world = setup_node_world();
-        let root = acacia_node::create_node(&mut world);
-        let child = acacia_node::create_node(&mut world);
+        let root = acacia_node::create_node(&mut world, acacia_node::NodeDimension::D3);
+        let child = acacia_node::create_node(&mut world, acacia_node::NodeDimension::D3);
         world.set_parent(child, root);
         assert!(set_world_ptr(&mut world as *mut World));
 
@@ -1248,8 +1322,8 @@ mod tests {
     #[test]
     fn node_destroy_deferred_schedules_current_subtree() {
         let mut world = setup_node_world();
-        let root = acacia_node::create_node(&mut world);
-        let child = acacia_node::create_node(&mut world);
+        let root = acacia_node::create_node(&mut world, acacia_node::NodeDimension::D3);
+        let child = acacia_node::create_node(&mut world, acacia_node::NodeDimension::D3);
         world.set_parent(child, root);
         assert!(set_world_ptr(&mut world as *mut World));
 
@@ -1385,7 +1459,7 @@ mod tests {
     #[test]
     fn node_groups_reject_blank_group_names() {
         let mut world = setup_node_world();
-        let node = acacia_node::create_node(&mut world);
+        let node = acacia_node::create_node(&mut world, acacia_node::NodeDimension::D3);
         assert!(set_world_ptr(&mut world as *mut World));
 
         assert_eq!(

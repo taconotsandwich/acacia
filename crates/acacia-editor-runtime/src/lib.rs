@@ -899,7 +899,7 @@ mod tests {
     /// TOML.
     fn falling_body_scene(start_y: f32) -> NodeFile {
         let mut app = RuntimePlayBackend::build_app();
-        let entity = create_node(&mut app.world);
+        let entity = create_node(&mut app.world, acacia_node::NodeDimension::D3);
         app.world.assign_id(entity);
         app.world.add_component(entity, Rigidbody3D::default());
         app.world.add_component(entity, Collider::sphere(0.5));

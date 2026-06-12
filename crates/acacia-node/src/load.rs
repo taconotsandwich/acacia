@@ -21,6 +21,7 @@ use crate::file::{
     Transform3DData,
 };
 use crate::instance::{NodeInstance, NodeInstanceSource};
+use crate::plugin::NodeDimension;
 use crate::registry::{NodeComponentDescriptor, NodeComponentRegistry};
 
 const MIN_QUAT_LENGTH_SQUARED: f32 = 1.0e-12;
@@ -445,6 +446,10 @@ fn load_parsed(
         };
 
         // Branch on dimension: 2D nodes use LocalTransform2D, 3D use LocalTransform3D.
+        // Stamp the authoritative dimension marker from legacy inference
+        // (transform_2d present = 2D, otherwise 3D). v1 files never produce a
+        // general node; v2 marker parsing lands in the serializer task.
+        world.register_component::<NodeDimension>("NodeDimension");
         if let Some(t2) = &node.transform_2d {
             let local_2d = match local_transform_2d_from_data(node.id, t2) {
                 Ok(local) => local,
@@ -453,6 +458,7 @@ fn load_parsed(
                     return Err(err);
                 }
             };
+            world.add_component(entity, NodeDimension::D2);
             world.register_component::<LocalTransform2D>("LocalTransform2D");
             world.add_component(entity, local_2d);
         } else {
@@ -463,6 +469,7 @@ fn load_parsed(
                     return Err(err);
                 }
             };
+            world.add_component(entity, NodeDimension::D3);
             world.register_component::<LocalTransform3D>("LocalTransform3D");
             world.add_component(entity, local_transform);
         }
@@ -751,6 +758,9 @@ fn instantiate_node_file_internal(
 
         // Branch on dimension. The `root_transform` override is a 3D-only
         // affordance; if the file is 2D we always use the file's transform_2d.
+        // Stamp the authoritative dimension marker from legacy inference
+        // (transform_2d present = 2D, otherwise 3D), matching the loader pass.
+        world.register_component::<NodeDimension>("NodeDimension");
         if let Some(t2) = &node.transform_2d {
             let local_2d = match local_transform_2d_from_data(node.id, t2) {
                 Ok(local) => local,
@@ -759,6 +769,7 @@ fn instantiate_node_file_internal(
                     return Err(err);
                 }
             };
+            world.add_component(entity, NodeDimension::D2);
             world.register_component::<LocalTransform2D>("LocalTransform2D");
             world.add_component(entity, local_2d);
         } else {
@@ -789,6 +800,7 @@ fn instantiate_node_file_internal(
                     }
                 }
             };
+            world.add_component(entity, NodeDimension::D3);
             world.register_component::<LocalTransform3D>("LocalTransform3D");
             world.add_component(entity, local_transform);
         }
@@ -2593,5 +2605,73 @@ scale = [1.0, 1.0, 1.0]
         let result = load_node(&mut world, &registry, toml_str);
         assert!(matches!(result, Err(NodeError::InvalidRootCount(2))));
         assert_eq!(world.alive_count(), 0);
+    }
+
+    /// Every loaded entity carries a dimension marker matching legacy inference:
+    /// a node with a `transform_2d` table loads as 2D, otherwise 3D. v1 files
+    /// never produce a general node. A single file cannot mix dimensions, so the
+    /// 2D and 3D cases load from separate files into one world.
+    #[test]
+    fn loaded_nodes_carry_inferred_dimension_markers() {
+        use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
+
+        let registry = NodeComponentRegistry::new();
+        let mut world = setup_world();
+        // The 2D transform-propagation pass materializes GlobalTransform2D, so the
+        // world must know both 2D transform types before loading a 2D node.
+        world.register_component::<LocalTransform2D>("LocalTransform2D");
+        world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+
+        let toml_3d = r#"
+[node_file]
+id = "00000000-0000-0000-0000-000000000001"
+name = "Tree3D"
+format_version = 1
+
+[[node]]
+id = "00000000-0000-0000-0000-000000000010"
+name = "Root3D"
+order = 0
+
+[node.transform_3d]
+position = [0.0, 0.0, 0.0]
+rotation = [0.0, 0.0, 0.0, 1.0]
+scale = [1.0, 1.0, 1.0]
+"#;
+        let toml_2d = r#"
+[node_file]
+id = "00000000-0000-0000-0000-000000000002"
+name = "Tree2D"
+format_version = 1
+
+[[node]]
+id = "00000000-0000-0000-0000-000000000020"
+name = "Root2D"
+order = 0
+
+[node.transform_2d]
+position = [0.0, 0.0]
+rotation = 0.0
+scale = [1.0, 1.0]
+"#;
+
+        load_node(&mut world, &registry, toml_3d).unwrap();
+        load_node(&mut world, &registry, toml_2d).unwrap();
+
+        let root_3d = world
+            .lookup_by_id(Uuid::parse_str("00000000-0000-0000-0000-000000000010").unwrap())
+            .unwrap();
+        let root_2d = world
+            .lookup_by_id(Uuid::parse_str("00000000-0000-0000-0000-000000000020").unwrap())
+            .unwrap();
+
+        assert_eq!(
+            crate::plugin::node_dimension(&world, root_3d),
+            Some(NodeDimension::D3)
+        );
+        assert_eq!(
+            crate::plugin::node_dimension(&world, root_2d),
+            Some(NodeDimension::D2)
+        );
     }
 }

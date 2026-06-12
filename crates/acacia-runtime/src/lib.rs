@@ -1121,7 +1121,7 @@ fn ensure_visible_scene(app: &mut App) {
 }
 
 fn spawn_default_camera(app: &mut App) {
-    let entity = acacia_node::create_node(&mut app.world);
+    let entity = acacia_node::create_node(&mut app.world, acacia_node::NodeDimension::D3);
     let transform = acacia_ecs::GlobalTransform3D {
         position: glam::Vec3::new(0.0, 0.0, 4.0),
         rotation: glam::Quat::IDENTITY,
@@ -1169,7 +1169,7 @@ fn spawn_default_cube(app: &mut App) {
         }
     }
 
-    let entity = acacia_node::create_node(&mut app.world);
+    let entity = acacia_node::create_node(&mut app.world, acacia_node::NodeDimension::D3);
     app.world.add_component(
         entity,
         acacia_render::MeshFilter {

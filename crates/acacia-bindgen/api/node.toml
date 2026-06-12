@@ -2,7 +2,24 @@
 name = "acacia_node_create"
 returns = "Entity"
 params = []
-doc = "Create a user-facing Node entity."
+doc = "Create a user-facing 3D Node entity."
+
+[[functions]]
+name = "acacia_node_create_with_dimension"
+returns = "Entity"
+params = [
+    { name = "dimension", type = "u8" },
+]
+doc = "Create a user-facing Node entity with an explicit dimension (0 general, 1 2D, 2 3D)."
+
+[[functions]]
+name = "acacia_node_get_dimension"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_dimension", type = "*mut u8" },
+]
+doc = "Get the dimension marker of a node entity as a wire code (0 general, 1 2D, 2 3D)."
 
 [[functions]]
 name = "acacia_node_is_node"
