@@ -1250,17 +1250,46 @@ impl DrawListBuilder {
 // GPU upload: push draw list + glyph atlas to GPU
 // ---------------------------------------------------------------------------
 
+fn ui_pipeline_target_format(
+    world: &World,
+    settings: &acacia_render::RenderTargetSettings,
+) -> Option<wgpu::TextureFormat> {
+    let Some(pipeline) = world.get_resource::<acacia_render::RenderPipeline>() else {
+        return Some(settings.ldr_format);
+    };
+    let Some(feature) = pipeline
+        .feature_info()
+        .into_iter()
+        .find(|feature| feature.id == "acacia::ui_overlay")
+    else {
+        return Some(settings.ldr_format);
+    };
+    let Some(target) = feature.produces.iter().find_map(|slot| match slot {
+        acacia_render::PipelineSlot::Color(name) => Some(name.as_str()),
+        acacia_render::PipelineSlot::Depth(_) | acacia_render::PipelineSlot::Buffer(_) => None,
+    }) else {
+        return Some(settings.ldr_format);
+    };
+
+    match target {
+        "ldr" => Some(settings.ldr_format),
+        "hdr" => Some(settings.hdr_format),
+        acacia_render::FRAME_TARGET_GRAPH_OUTPUT => world
+            .get_resource::<acacia_render::FrameTarget>()
+            .map(|target| target.format),
+        _ => None,
+    }
+}
+
 pub fn ui_gpu_upload_system(world: &mut World) {
-    let target_format = world
+    let target_settings = world
         .get_resource::<acacia_render::RenderTargetSettings>()
         .copied()
-        .unwrap_or_default()
-        .ldr_format;
-    let depth_format = world
-        .get_resource::<acacia_render::RenderTargetSettings>()
-        .copied()
-        .unwrap_or_default()
-        .depth_format;
+        .unwrap_or_default();
+    let Some(target_format) = ui_pipeline_target_format(world, &target_settings) else {
+        return;
+    };
+    let depth_format = target_settings.depth_format;
     let needs_pipeline = world
         .get_resource::<UiPipelineRes>()
         .map_or(true, |pipeline| {
@@ -1373,16 +1402,14 @@ pub fn ui_gpu_upload_system(world: &mut World) {
 /// stored as a world resource (e.g. in the editor where it lives on the engine
 /// struct behind an `Arc`).
 pub fn ui_gpu_upload_with_device(world: &mut World, gpu: &acacia_gpu::GpuDevice) {
-    let target_format = world
+    let target_settings = world
         .get_resource::<acacia_render::RenderTargetSettings>()
         .copied()
-        .unwrap_or_default()
-        .ldr_format;
-    let depth_format = world
-        .get_resource::<acacia_render::RenderTargetSettings>()
-        .copied()
-        .unwrap_or_default()
-        .depth_format;
+        .unwrap_or_default();
+    let Some(target_format) = ui_pipeline_target_format(world, &target_settings) else {
+        return;
+    };
+    let depth_format = target_settings.depth_format;
     let needs_pipeline = world
         .get_resource::<UiPipelineRes>()
         .map_or(true, |pipeline| {

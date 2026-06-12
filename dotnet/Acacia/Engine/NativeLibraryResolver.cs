@@ -38,10 +38,14 @@ internal static class NativeLibraryResolver
     // single-line retain, so the probe is now load-bearing and explicit.
     private static readonly Lazy<bool> _mainProgramHasFfi = new(() =>
     {
+#if ACACIA_BROWSER
+        return false;
+#else
         return NativeLibrary.TryGetExport(
             NativeLibrary.GetMainProgramHandle(),
             "acacia_ffi_main_program_marker",
             out _);
+#endif
     });
 
     internal static bool MainProgramHasFfi => _mainProgramHasFfi.Value;
@@ -76,6 +80,9 @@ internal static class NativeLibraryResolver
     /// </summary>
     internal static void EnsureInstalledFor(System.Reflection.Assembly assembly)
     {
+#if ACACIA_BROWSER
+        return;
+#else
         if (OperatingSystem.IsBrowser())
             return;
 
@@ -89,6 +96,7 @@ internal static class NativeLibraryResolver
                 static (libraryName, _, searchPath) => Resolve(libraryName, searchPath));
             _installed.Add(assembly);
         }
+#endif
     }
 
     internal static void RegisterPluginLibrary(string name, string path)
@@ -150,6 +158,9 @@ internal static class NativeLibraryResolver
 
     private static IntPtr Resolve(string libraryName, DllImportSearchPath? searchPath)
     {
+#if ACACIA_BROWSER
+        return IntPtr.Zero;
+#else
         // W7: network FFI ships as its own cdylib (`libacacia_net.so` /
         // `acacia_net.dll` / `libacacia_net.dylib`) so dotnet-test hosts can
         // load it by name without the runtime aggregate being present.
@@ -211,5 +222,6 @@ internal static class NativeLibraryResolver
             return NativeLibrary.GetMainProgramHandle();
 
         return path == null ? IntPtr.Zero : NativeLibrary.Load(path);
+#endif
     }
 }

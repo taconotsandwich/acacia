@@ -12,7 +12,9 @@ pub use batch::{
     UiWorldSpaceDrawList,
 };
 pub use batcher::build_draw_list;
-pub use feature::{UiOverlayFeature, UiScreenCameraFeature, UiWorldSpaceFeature};
+pub use feature::{
+    UiOverlayFeature, UiOverlayTargetFeature, UiScreenCameraFeature, UiWorldSpaceFeature,
+};
 pub use gpu_buffers::{ImageTextureEntry, UiGpuBuffers};
 pub use instance::{UiImageInstance, UiRectInstance, UiShadowInstance, UiTextInstance};
 pub use paint_list::PaintList;

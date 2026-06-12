@@ -1,4 +1,5 @@
 use std::collections::{HashMap, HashSet};
+use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
 use acacia_core::AssetId;
@@ -1402,12 +1403,16 @@ fn build_web_csharp_project(
 
     ensure_source_generator_dll()?;
     let (bridge_c, bridge_js, host_js, browser_exports_cs) = write_web_bridge_artifacts(ctx)?;
-    let injected_targets =
-        inject_source_generator_targets_with_extra_compile(csproj, Some(&browser_exports_cs))?;
     let configuration = match ctx.profile {
         BuildProfile::Dev => "Debug",
         BuildProfile::Release => "Release",
     };
+    let browser_engine_dll = build_browser_engine_dll(ctx, configuration)?;
+    let injected_targets = inject_source_generator_targets_with_extra_compile(
+        csproj,
+        Some(&browser_exports_cs),
+        Some(&browser_engine_dll),
+    )?;
 
     let publish_output = std::process::Command::new("dotnet")
         .arg("publish")
@@ -1424,6 +1429,7 @@ fn build_web_csharp_project(
         .arg("-p:StartupObject=Acacia.Engine.GeneratedRuntimeBootstrap")
         .arg("-p:InvariantGlobalization=true")
         .arg("-p:UsingMicrosoftNETSdkWebAssembly=true")
+        .arg("-p:WasmBuildNative=true")
         .arg(format!("-p:WasmMainJSPath={}", host_js.display()))
         .arg("-p:AcaciaBrowser=true")
         .arg(format!("-p:AcaciaWebBridgeC={}", bridge_c.display()))
@@ -1444,6 +1450,7 @@ fn build_web_csharp_project(
         )));
     }
 
+    stage_relinked_browser_native_assets(ctx, output_dir, configuration)?;
     generate_field_map_from_debug_il(
         csproj,
         output_dir,
@@ -1455,6 +1462,132 @@ fn build_web_csharp_project(
     write_web_managed_config(output_dir, &assembly_name)?;
     std::fs::copy(&bridge_js, output_dir.join("acacia_web_bridge.js"))?;
     Ok(())
+}
+
+fn stage_relinked_browser_native_assets(
+    ctx: &BuildContext,
+    output_dir: &Path,
+    configuration: &str,
+) -> Result<(), CliError> {
+    let obj_root = ctx.cache_dir.join("scripts/obj");
+    let mut wasm_candidates = Vec::new();
+    if obj_root.exists() {
+        for path in walk_files(&obj_root)? {
+            if path.file_name() == Some(OsStr::new("dotnet.native.wasm"))
+                && is_browser_publish_native_asset(&path, configuration)
+            {
+                wasm_candidates.push(path);
+            }
+        }
+    }
+
+    if wasm_candidates.len() != 1 {
+        let found = wasm_candidates
+            .iter()
+            .map(|path| path.display().to_string())
+            .collect::<Vec<_>>()
+            .join("\n  ");
+        return Err(CliError::Other(format!(
+            "browser-wasm publish did not produce exactly one relinked dotnet.native.wasm for {configuration}; found {}{}",
+            wasm_candidates.len(),
+            if found.is_empty() {
+                String::new()
+            } else {
+                format!(":\n  {found}")
+            }
+        )));
+    }
+
+    let native_dir = wasm_candidates[0].parent().ok_or_else(|| {
+        CliError::Other("relinked browser native asset has no parent".to_string())
+    })?;
+    for name in ["dotnet.native.wasm", "dotnet.native.js"] {
+        let src = native_dir.join(name);
+        if !src.exists() {
+            return Err(CliError::Other(format!(
+                "browser-wasm publish did not produce required relinked native asset {}",
+                src.display()
+            )));
+        }
+        std::fs::copy(&src, output_dir.join(name))?;
+    }
+
+    let symbols_src = native_dir.join("dotnet.native.js.symbols");
+    let symbols_dst = output_dir.join("dotnet.native.js.symbols");
+    if symbols_src.exists() {
+        std::fs::copy(symbols_src, symbols_dst)?;
+    } else if symbols_dst.exists() {
+        std::fs::remove_file(symbols_dst)?;
+    }
+
+    Ok(())
+}
+
+fn is_browser_publish_native_asset(path: &Path, configuration: &str) -> bool {
+    let Some(parent) = path.parent() else {
+        return false;
+    };
+    if parent.file_name() != Some(OsStr::new("for-publish")) {
+        return false;
+    }
+    let Some(wasm_dir) = parent.parent() else {
+        return false;
+    };
+    if wasm_dir.file_name() != Some(OsStr::new("wasm")) {
+        return false;
+    }
+    path.components()
+        .any(|component| component.as_os_str() == OsStr::new(configuration))
+        && path
+            .components()
+            .any(|component| component.as_os_str() == OsStr::new("browser-wasm"))
+}
+
+fn build_browser_engine_dll(ctx: &BuildContext, configuration: &str) -> Result<PathBuf, CliError> {
+    let csproj = workspace_root().join("dotnet/Acacia/Engine/Acacia.Engine.csproj");
+    let output_dir = ctx.build_dir.join("engine-browser");
+    if output_dir.exists() {
+        std::fs::remove_dir_all(&output_dir)?;
+    }
+    std::fs::create_dir_all(&output_dir)?;
+
+    let output = std::process::Command::new("dotnet")
+        .arg("build")
+        .arg(&csproj)
+        .arg("-c")
+        .arg(configuration)
+        .arg("-o")
+        .arg(&output_dir)
+        .arg("--nologo")
+        .arg("-v")
+        .arg("quiet")
+        .arg("-p:AcaciaBrowser=true")
+        .output()
+        .map_err(|err| {
+            CliError::Other(format!(
+                "failed to invoke browser Acacia.Engine build: {err}"
+            ))
+        })?;
+
+    if !output.status.success() {
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        return Err(CliError::Other(format!(
+            "browser Acacia.Engine build failed (exit {:?}).\nstdout:\n{}\nstderr:\n{}",
+            output.status.code(),
+            stdout,
+            stderr,
+        )));
+    }
+
+    let dll = output_dir.join("Acacia.Engine.dll");
+    if !dll.exists() {
+        return Err(CliError::Other(format!(
+            "browser Acacia.Engine build did not produce {}",
+            dll.display()
+        )));
+    }
+    Ok(dll)
 }
 
 fn write_web_bridge_artifacts(
@@ -1796,21 +1929,22 @@ fn ensure_source_generator_dll() -> Result<(), CliError> {
 /// If the user already supplied a `Directory.Build.targets`, leave it
 /// alone -- their project knows what it's doing.
 fn inject_source_generator_targets(csproj: &Path) -> Result<InjectedTargets, CliError> {
-    inject_source_generator_targets_with_extra_compile(csproj, None)
+    inject_source_generator_targets_with_extra_compile(csproj, None, None)
 }
 
 fn inject_source_generator_targets_with_extra_compile(
     csproj: &Path,
     extra_compile: Option<&Path>,
+    browser_engine_dll: Option<&Path>,
 ) -> Result<InjectedTargets, CliError> {
     let Some(scripts_dir) = csproj.parent() else {
         return Ok(InjectedTargets { path: None });
     };
     let targets_path = scripts_dir.join("Directory.Build.targets");
     if targets_path.exists() {
-        if extra_compile.is_some() {
+        if extra_compile.is_some() || browser_engine_dll.is_some() {
             return Err(CliError::Other(format!(
-                "browser-wasm script build requires temporary Acacia MSBuild targets to include generated browser exports, but {} already exists",
+                "browser-wasm script build requires temporary Acacia MSBuild targets, but {} already exists",
                 targets_path.display()
             )));
         }
@@ -1828,6 +1962,20 @@ fn inject_source_generator_targets_with_extra_compile(
                 r#"
   <ItemGroup Condition="'$(AcaciaBrowser)' == 'true'">
     <Compile Include="{}" Link="AcaciaBrowserExports.g.cs" />
+  </ItemGroup>"#,
+                xml_attribute_escape(&path.display().to_string())
+            )
+        })
+        .unwrap_or_default();
+    let browser_engine_reference_item = browser_engine_dll
+        .map(|path| {
+            format!(
+                r#"
+  <ItemGroup Condition="'$(AcaciaBrowser)' == 'true'">
+    <Reference Remove="Acacia.Engine" />
+    <Reference Include="Acacia.Engine">
+      <HintPath>{}</HintPath>
+    </Reference>
   </ItemGroup>"#,
                 xml_attribute_escape(&path.display().to_string())
             )
@@ -1881,6 +2029,7 @@ fn inject_source_generator_targets_with_extra_compile(
   <ItemGroup Condition="'$(AcaciaBrowser)' == 'true' And '$(AcaciaWebBridgeC)' != ''">
     <NativeFileReference Include="$(AcaciaWebBridgeC)" />
   </ItemGroup>
+{browser_engine_reference_item}
 {extra_compile_item}
   <ItemGroup Condition="'$(AcaciaNativeAot)' != 'true' And '$(AcaciaBrowser)' != 'true'">
     <!-- Directory.Build.props registers the prebuilt generator for IDE use.
@@ -1899,6 +2048,7 @@ fn inject_source_generator_targets_with_extra_compile(
 "#,
         generator_csproj = generator_csproj.display(),
         generator_dll = generator_dll.display(),
+        browser_engine_reference_item = browser_engine_reference_item,
         extra_compile_item = extra_compile_item,
     );
 
@@ -2395,6 +2545,7 @@ fn write_web_bundle_files(output_dir: &Path, app_name: &str) -> Result<(), CliEr
 const canvasId = {canvas_id_json};
 
 try {{
+  ensureWebGpuAvailable();
   installDefaultManagedBridge();
   const rust = await init();
   await installManagedScriptsIfPresent(rust);
@@ -2405,6 +2556,12 @@ try {{
   pre.id = "acacia-error";
   pre.textContent = error instanceof Error ? error.stack ?? error.message : String(error);
   document.body.append(pre);
+}}
+
+function ensureWebGpuAvailable() {{
+  if (!globalThis.navigator?.gpu) {{
+    throw new Error("Acacia web target requires WebGPU (navigator.gpu). Use a browser/runtime with WebGPU enabled.");
+  }}
 }}
 
 function installDefaultManagedBridge() {{

@@ -32,9 +32,9 @@ use crate::target_settings::RenderTargetSettings;
 
 /// Plugin that inserts a `RenderGraph` resource and registers render
 /// components with the World and serialization registry.
-pub struct RenderGraphPlugin;
+pub struct RenderCorePlugin;
 
-impl Plugin for RenderGraphPlugin {
+impl Plugin for RenderCorePlugin {
     fn build(&self, app: &mut App) {
         app.add_resource(RenderGraph::new(0, 0));
         app.add_resource(ImmediateDrawQueue::new());
@@ -82,7 +82,16 @@ impl Plugin for RenderGraphPlugin {
             register_point_light_descriptor(registry);
             register_spot_light_descriptor(registry);
         }
+    }
+}
 
+/// Plugin that inserts render core resources/components and registers the 3D
+/// render graph PreRender systems.
+pub struct RenderGraphPlugin;
+
+impl Plugin for RenderGraphPlugin {
+    fn build(&self, app: &mut App) {
+        app.add_plugin(RenderCorePlugin);
         app.schedule.add_system_to_set(
             Phase::PreRender,
             "SyncMeshAssets",

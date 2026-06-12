@@ -6,7 +6,11 @@ namespace Acacia.Engine;
 
 internal static partial class NativeMethods
 {
+#if ACACIA_BROWSER
+    private const string BindgenLibName = "acacia_web_bridge";
+#else
     private const string BindgenLibName = "acacia_ffi";
+#endif
 
     /// <summary>Check whether an entity is active.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
@@ -2615,6 +2619,66 @@ internal static partial class NativeMethods
     /// <summary>Read the current Sprite asset id from an entity's SpriteRenderer2D component.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_sprite_renderer2d_get_sprite(Entity entity, IntPtr out_asset_id_ptr);
+
+    /// <summary>Try to sample terrain height at a world-space XZ position.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_terrain_try_sample_height(Entity entity, float world_x, float world_z, IntPtr out_height);
+
+    /// <summary>Probe whether a world-space XZ position is a terrain hole.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern int acacia_terrain_is_hole(Entity entity, float world_x, float world_z);
+
+    /// <summary>Sample the terrain surface normal at a world-space XZ position.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_terrain_sample_normal(Entity entity, float world_x, float world_z, IntPtr out_nx, IntPtr out_ny, IntPtr out_nz);
+
+    /// <summary>Sample terrain splat weights at a world-space XZ position.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern int acacia_terrain_sample_splat(Entity entity, float world_x, float world_z, IntPtr out_weights, int max_weights);
+
+    /// <summary>Raycast against terrain and write hit position, normal, and distance.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern int acacia_terrain_raycast(Entity entity, float origin_x, float origin_y, float origin_z, float direction_x, float direction_y, float direction_z, float max_distance, float step_size, IntPtr out_hit_x, IntPtr out_hit_y, IntPtr out_hit_z, IntPtr out_normal_x, IntPtr out_normal_y, IntPtr out_normal_z, IntPtr out_distance);
+
+    /// <summary>Read the terrain height range.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_terrain_get_height_range(Entity entity, IntPtr out_min, IntPtr out_max);
+
+    /// <summary>Read the terrain grid size.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_terrain_get_grid_size(Entity entity, IntPtr out_width, IntPtr out_height);
+
+    /// <summary>Read the terrain layer count.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern int acacia_terrain_get_layer_count(Entity entity);
+
+    /// <summary>Read the terrain tile world size.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern float acacia_terrain_get_tile_world_size(Entity entity);
+
+    /// <summary>Set terrain height inside an editor brush footprint.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_terrain_editor_set_height(Entity entity, float world_x, float world_z, float brush_radius, float target_height, float falloff);
+
+    /// <summary>Add terrain height inside an editor brush footprint.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_terrain_editor_add_height(Entity entity, float world_x, float world_z, float brush_radius, float delta_height, float falloff);
+
+    /// <summary>Smooth terrain height inside an editor brush footprint.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_terrain_editor_smooth(Entity entity, float world_x, float world_z, float brush_radius, float strength, float falloff);
+
+    /// <summary>Flatten terrain inside an editor brush footprint.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_terrain_editor_flatten(Entity entity, float world_x, float world_z, float brush_radius, float target_height, float falloff);
+
+    /// <summary>Paint a terrain splat layer inside an editor brush footprint.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_terrain_editor_paint(Entity entity, float world_x, float world_z, float brush_radius, int layer_index, float strength, float falloff);
+
+    /// <summary>Set or clear terrain hole bits inside an editor brush footprint.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_terrain_editor_set_hole(Entity entity, float world_x, float world_z, float brush_radius, byte punch);
 
     /// <summary>Create a new runtime Texture2D with the given dimensions and format.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]

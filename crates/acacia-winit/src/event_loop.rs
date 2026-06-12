@@ -1,8 +1,7 @@
 use std::collections::{BTreeMap, HashMap};
 use std::sync::{Arc, Mutex};
 #[cfg(not(target_arch = "wasm32"))]
-use std::time::Duration;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use acacia_app::{App, CursorLockMode, FullscreenMode, PlayerConfig, Time};
 use acacia_ecs::FixedTimestep;
@@ -28,7 +27,7 @@ use winit::keyboard::{KeyCode, PhysicalKey};
 #[cfg(target_os = "android")]
 use winit::platform::android::{activity::AndroidApp, EventLoopBuilderExtAndroid};
 #[cfg(target_arch = "wasm32")]
-use winit::platform::web::{EventLoopExtWebSys, WindowAttributesExtWebSys};
+use winit::platform::web::{EventLoopExtWebSys, WindowAttributesExtWebSys, WindowExtWebSys};
 use winit::window::{CursorGrabMode, Fullscreen, Window, WindowId as WinitWindowId};
 
 #[derive(Debug, thiserror::Error)]
@@ -170,6 +169,7 @@ struct AcaciaApp {
     native_window_ids: HashMap<WinitWindowId, AcaciaWindowId>,
     surfaces: BTreeMap<AcaciaWindowId, Surface<'static>>,
     input_queue: Arc<Mutex<Vec<RawInputEvent>>>,
+    #[cfg(not(target_arch = "wasm32"))]
     frame_start: Instant,
     #[cfg(target_arch = "wasm32")]
     canvas: Option<web_sys::HtmlCanvasElement>,
@@ -184,6 +184,7 @@ impl AcaciaApp {
             native_window_ids: HashMap::new(),
             surfaces: BTreeMap::new(),
             input_queue,
+            #[cfg(not(target_arch = "wasm32"))]
             frame_start: Instant::now(),
             #[cfg(target_arch = "wasm32")]
             canvas: None,
@@ -202,7 +203,6 @@ impl AcaciaApp {
             native_window_ids: HashMap::new(),
             surfaces: BTreeMap::new(),
             input_queue,
-            frame_start: Instant::now(),
             canvas: Some(canvas),
         }
     }
@@ -337,7 +337,7 @@ impl AcaciaApp {
             .with_fullscreen(fullscreen);
 
         #[cfg(target_arch = "wasm32")]
-        let attrs = attrs.with_canvas(self.canvas.take()).with_append(false);
+        let attrs = attrs.with_canvas(self.canvas.clone()).with_append(false);
 
         let window = match event_loop.create_window(attrs) {
             Ok(window) => Arc::new(window),
@@ -346,6 +346,13 @@ impl AcaciaApp {
                 return false;
             }
         };
+
+        #[cfg(target_arch = "wasm32")]
+        let canvas_size = self
+            .canvas
+            .clone()
+            .or_else(|| window.canvas())
+            .map(|canvas| sync_canvas_backing_size(&canvas));
 
         window.set_cursor_visible(descriptor.cursor_visible);
         let grab = match descriptor.cursor_grab {
@@ -362,7 +369,10 @@ impl AcaciaApp {
         }
 
         if let Some(gpu) = self.app.world.get_resource::<GpuDevice>() {
+            #[cfg(not(target_arch = "wasm32"))]
             let size = window.inner_size();
+            #[cfg(target_arch = "wasm32")]
+            let size = canvas_size.unwrap_or_else(|| window.inner_size());
             match Surface::new(gpu, window.clone(), size.width.max(1), size.height.max(1)) {
                 Ok(surface) => {
                     self.surfaces.insert(id, surface);
@@ -373,7 +383,10 @@ impl AcaciaApp {
             }
         }
 
+        #[cfg(not(target_arch = "wasm32"))]
         let size = window.inner_size();
+        #[cfg(target_arch = "wasm32")]
+        let size = canvas_size.unwrap_or_else(|| window.inner_size());
         let scale_factor = window.scale_factor();
         self.native_window_ids.insert(window.id(), id);
         self.windows.insert(id, window);
@@ -403,6 +416,27 @@ impl AcaciaApp {
         if let Some(windows) = self.app.world.get_resource_mut::<Windows>() {
             windows.remove(id);
         }
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn frame_target_size(&self) -> PhysicalSize<u32> {
+        self.windows
+            .get(&PRIMARY_WINDOW_ID)
+            .map(|window| window.inner_size())
+            .unwrap_or_default()
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    fn frame_target_size(&self) -> PhysicalSize<u32> {
+        self.canvas
+            .as_ref()
+            .map(|canvas| PhysicalSize::new(canvas.width().max(1), canvas.height().max(1)))
+            .unwrap_or_else(|| {
+                self.windows
+                    .get(&PRIMARY_WINDOW_ID)
+                    .map(|window| window.inner_size())
+                    .unwrap_or_default()
+            })
     }
 
     fn process_window_commands(&mut self, event_loop: &ActiveEventLoop) {
@@ -647,6 +681,14 @@ impl ApplicationHandler for AcaciaApp {
 
         match event {
             WindowEvent::Resized(size) if size.width > 0 && size.height > 0 => {
+                #[cfg(target_arch = "wasm32")]
+                let size = self
+                    .canvas
+                    .clone()
+                    .or_else(|| self.windows.get(&id).and_then(|window| window.canvas()))
+                    .map(|canvas| sync_canvas_backing_size(&canvas))
+                    .unwrap_or(size);
+
                 self.update_window_state(id, |ws| {
                     ws.width = size.width;
                     ws.height = size.height;
@@ -793,11 +835,7 @@ impl ApplicationHandler for AcaciaApp {
                 let acquired_frame = if let Some(surface) = self.surfaces.get(&PRIMARY_WINDOW_ID) {
                     match surface.acquire() {
                         Ok(frame) => {
-                            let size = self
-                                .windows
-                                .get(&PRIMARY_WINDOW_ID)
-                                .map(|window| window.inner_size())
-                                .unwrap_or_default();
+                            let size = self.frame_target_size();
                             let width = size.width.max(1);
                             let height = size.height.max(1);
                             if let Some(textures) =
@@ -858,8 +896,8 @@ impl ApplicationHandler for AcaciaApp {
                             std::thread::sleep(target - elapsed);
                         }
                     }
+                    self.frame_start = Instant::now();
                 }
-                self.frame_start = Instant::now();
             }
 
             WindowEvent::RedrawRequested => {
@@ -930,6 +968,46 @@ fn run_with_event_loop_and_canvas(
     let acacia_app = AcaciaApp::new_with_canvas(app, input_queue, canvas);
     event_loop.spawn_app(acacia_app);
     Ok(())
+}
+
+#[cfg(target_arch = "wasm32")]
+fn sync_canvas_backing_size(canvas: &web_sys::HtmlCanvasElement) -> PhysicalSize<u32> {
+    let fallback_width = canvas.width().max(1);
+    let fallback_height = canvas.height().max(1);
+
+    let Some(window) = web_sys::window() else {
+        return PhysicalSize::new(fallback_width, fallback_height);
+    };
+
+    let css_width = window
+        .inner_width()
+        .ok()
+        .and_then(|value| value.as_f64())
+        .filter(|value| *value > 0.0)
+        .unwrap_or(fallback_width as f64);
+    let css_height = window
+        .inner_height()
+        .ok()
+        .and_then(|value| value.as_f64())
+        .filter(|value| *value > 0.0)
+        .unwrap_or(fallback_height as f64);
+    let scale = window.device_pixel_ratio().max(1.0);
+    let width = physical_canvas_extent(css_width, scale);
+    let height = physical_canvas_extent(css_height, scale);
+
+    if canvas.width() != width {
+        canvas.set_width(width);
+    }
+    if canvas.height() != height {
+        canvas.set_height(height);
+    }
+
+    PhysicalSize::new(width, height)
+}
+
+#[cfg(target_arch = "wasm32")]
+fn physical_canvas_extent(css_extent: f64, scale: f64) -> u32 {
+    (css_extent * scale).round().clamp(1.0, u32::MAX as f64) as u32
 }
 
 fn keycode_to_control_name(key: KeyCode) -> &'static str {

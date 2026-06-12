@@ -84,7 +84,7 @@ pub use node_descriptors::{
 };
 pub use pass::{MultiviewConfig, PassId, PassKind, StencilPassConfig};
 pub use pipeline::RenderPipeline;
-pub use plugin::RenderGraphPlugin;
+pub use plugin::{RenderCorePlugin, RenderGraphPlugin};
 pub use resource::{ResourceSizing, VirtualResourceDesc, VirtualResourceId};
 pub use shadow::{
     compute_cascade_splits, compute_cascade_view_proj, CascadeData, MultiviewSupport, ShadowAtlas,

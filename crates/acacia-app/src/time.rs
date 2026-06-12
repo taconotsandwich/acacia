@@ -1,9 +1,35 @@
 use acacia_ecs::Resource;
 
+#[cfg(target_arch = "wasm32")]
+#[derive(Clone, Copy)]
+struct ClockInstant(f64);
+
+#[cfg(not(target_arch = "wasm32"))]
 type ClockInstant = std::time::Instant;
 
+fn clock_now() -> ClockInstant {
+    ClockInstant::now()
+}
+
+#[cfg(not(target_arch = "wasm32"))]
 fn seconds_since(now: ClockInstant, earlier: ClockInstant) -> f64 {
     now.duration_since(earlier).as_secs_f64()
+}
+
+#[cfg(target_arch = "wasm32")]
+fn seconds_since(now: ClockInstant, earlier: ClockInstant) -> f64 {
+    (now.0 - earlier.0).max(0.0)
+}
+
+#[cfg(target_arch = "wasm32")]
+impl ClockInstant {
+    fn now() -> Self {
+        let window = web_sys::window().expect("browser window is unavailable for Acacia time");
+        let performance = window
+            .performance()
+            .expect("browser performance clock is unavailable for Acacia time");
+        Self(performance.now() / 1_000.0)
+    }
 }
 
 pub struct Time {
@@ -16,7 +42,7 @@ pub struct Time {
 
 impl Time {
     pub fn new() -> Self {
-        let now = ClockInstant::now();
+        let now = clock_now();
         Self {
             delta_secs: 0.0,
             total_secs: 0.0,
@@ -27,7 +53,7 @@ impl Time {
     }
 
     pub fn update(&mut self) {
-        let now = ClockInstant::now();
+        let now = clock_now();
         self.delta_secs = seconds_since(now, self.last_instant) as f32;
         self.total_secs = seconds_since(now, self.first_instant);
         self.frame_count += 1;

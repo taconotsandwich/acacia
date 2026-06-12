@@ -67,7 +67,11 @@ pub fn emit_csharp_native_methods(model: &ApiModel) -> Vec<(String, String)> {
 
         writeln!(out, "\nnamespace {root_ns};\n").unwrap();
         out.push_str("internal static partial class NativeMethods\n{\n");
-        out.push_str("    private const string BindgenLibName = \"acacia_ffi\";\n\n");
+        out.push_str("#if ACACIA_BROWSER\n");
+        out.push_str("    private const string BindgenLibName = \"acacia_web_bridge\";\n");
+        out.push_str("#else\n");
+        out.push_str("    private const string BindgenLibName = \"acacia_ffi\";\n");
+        out.push_str("#endif\n\n");
 
         let emit_out_params = root_ns != DEFAULT_NAMESPACE;
 
@@ -592,6 +596,8 @@ mod tests {
         let files = emit_csharp_native_methods(&test_model());
         let (_, content) = &files[0];
         assert!(content.contains("acacia_ffi"));
+        assert!(content.contains("acacia_web_bridge"));
+        assert!(content.contains("ACACIA_BROWSER"));
     }
 
     #[test]

@@ -92,7 +92,7 @@ impl PhaseExecutor {
             exclusive_systems: Vec::new(),
             flat_systems: Vec::new(),
             graph: None,
-            parallel: true,
+            parallel: !cfg!(target_arch = "wasm32"),
         }
     }
 

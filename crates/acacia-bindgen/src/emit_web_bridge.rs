@@ -837,16 +837,11 @@ class AcaciaWebBridge {
   }
 
   rustMalloc(size, align) {
-    if (size <= 0) {
-      return 0;
-    }
-    return this.rust.__wbindgen_malloc(size, align);
+    return acaciaRustMalloc(this.rust, size, align);
   }
 
   rustFree(ptr, size, align) {
-    if (ptr !== 0 && size > 0) {
-      this.rust.__wbindgen_free(ptr, size, align);
-    }
+    acaciaRustFree(this.rust, ptr, size, align);
   }
 
   rustHeap() {
@@ -984,7 +979,7 @@ class AcaciaManagedBridge {
         rustView.setInt32(Number(outLenPtr), 0, true);
         return created;
       }
-      const rustResponsePtr = this.rust.__wbindgen_malloc(responseLen, 1);
+      const rustResponsePtr = acaciaRustMalloc(this.rust, responseLen, 1);
       this.rustHeap().set(this.managedHeap().subarray(managedResponsePtr, managedResponsePtr + responseLen), rustResponsePtr);
       rustView.setUint32(Number(outPtrPtr), rustResponsePtr, true);
       rustView.setInt32(Number(outLenPtr), responseLen, true);
@@ -1003,7 +998,7 @@ class AcaciaManagedBridge {
     const len = this.responseAllocations.get(rustPtr);
     if (len !== undefined) {
       this.responseAllocations.delete(rustPtr);
-      this.rust.__wbindgen_free(rustPtr, len, 1);
+      acaciaRustFree(this.rust, rustPtr, len, 1);
     }
   }
 
@@ -1045,6 +1040,35 @@ class AcaciaManagedBridge {
   rustView() {
     return new DataView(this.rust.memory.buffer);
   }
+}
+
+function acaciaRustMalloc(rust, size, align) {
+  const byteLength = Number(size);
+  if (byteLength <= 0) {
+    return 0;
+  }
+  const allocator = rust.acacia_web_bridge_alloc;
+  if (typeof allocator !== "function") {
+    throw new Error("Acacia web bridge missing Rust export: acacia_web_bridge_alloc");
+  }
+  const ptr = Number(allocator(byteLength, Number(align)));
+  if (ptr === 0) {
+    throw new Error(`Acacia web bridge allocation failed for ${byteLength} bytes`);
+  }
+  return ptr;
+}
+
+function acaciaRustFree(rust, ptr, size, align) {
+  const address = Number(ptr);
+  const byteLength = Number(size);
+  if (address === 0 || byteLength <= 0) {
+    return;
+  }
+  const free = rust.acacia_web_bridge_free;
+  if (typeof free !== "function") {
+    throw new Error("Acacia web bridge missing Rust export: acacia_web_bridge_free");
+  }
+  free(address, byteLength, Number(align));
 }
 
 function pointerByteLength(param, args) {

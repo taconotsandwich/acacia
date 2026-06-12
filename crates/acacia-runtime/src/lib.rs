@@ -2,10 +2,11 @@ use acacia_app::{App, MinimalPlugins};
 
 // Generated FFI-export retention: defines `retain_generated_ffi_exports()`,
 // which references every API-described `#[no_mangle]` export so the linker
-// keeps it for `[DllImport("acacia_ffi")]` resolution against the host program
-// image. Regenerate with acacia-bindgen (see emit_rust_ffi_retain).
+// keeps it available for managed P/Invoke resolution. Regenerate with
+// acacia-bindgen (see emit_rust_ffi_retain).
 include!("../../../bindings/output/ffi_retain.rs");
 
+#[cfg(not(target_arch = "wasm32"))]
 pub fn init_logging() {
     let _ = tracing_subscriber::fmt()
         .with_env_filter(
@@ -13,6 +14,44 @@ pub fn init_logging() {
                 .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info")),
         )
         .try_init();
+}
+
+#[cfg(target_arch = "wasm32")]
+pub fn init_logging() {}
+
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen::prelude::wasm_bindgen]
+pub fn acacia_web_bridge_alloc(size: u32, align: u32) -> u32 {
+    if size == 0 {
+        return 0;
+    }
+    let Some(layout) = web_bridge_layout(size, align) else {
+        wasm_bindgen::throw_str("invalid Acacia web bridge allocation layout");
+    };
+    let ptr = unsafe { std::alloc::alloc(layout) };
+    if ptr.is_null() {
+        std::alloc::handle_alloc_error(layout);
+    }
+    ptr as u32
+}
+
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen::prelude::wasm_bindgen]
+pub fn acacia_web_bridge_free(ptr: u32, size: u32, align: u32) {
+    if ptr == 0 || size == 0 {
+        return;
+    }
+    let Some(layout) = web_bridge_layout(size, align) else {
+        wasm_bindgen::throw_str("invalid Acacia web bridge free layout");
+    };
+    unsafe {
+        std::alloc::dealloc(ptr as usize as *mut u8, layout);
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+fn web_bridge_layout(size: u32, align: u32) -> Option<std::alloc::Layout> {
+    std::alloc::Layout::from_size_align(size as usize, align.max(1) as usize).ok()
 }
 
 pub fn build_app() -> App {
@@ -105,6 +144,18 @@ pub fn retain_managed_pinvoke_exports() {
 }
 
 fn add_platform_plugins(app: &mut App) {
+    add_platform_plugins_before_gpu(app);
+    #[cfg(not(target_arch = "wasm32"))]
+    app.add_plugin(acacia_gpu::GpuPlugin);
+    add_platform_plugins_after_gpu(app);
+}
+
+fn add_platform_plugins_before_gpu(app: &mut App) {
+    add_platform_plugins_before_render_core(app);
+    app.add_plugin(acacia_render::RenderGraphPlugin);
+}
+
+fn add_platform_plugins_before_render_core(app: &mut App) {
     app.add_plugin(acacia_node::NodePlugin);
     app.add_plugin(acacia_loader::AssetLoaderPlugin);
     app.add_plugin(acacia_mesh::MeshPlugin);
@@ -124,9 +175,14 @@ fn add_platform_plugins(app: &mut App) {
     // wiring lives in a separate `TerrainRenderPlugin` that lands
     // with the render slice and runs after `RenderGraphPlugin`.
     app.add_plugin(acacia_terrain::TerrainPlugin);
-    app.add_plugin(acacia_render::RenderGraphPlugin);
-    #[cfg(not(target_arch = "wasm32"))]
-    app.add_plugin(acacia_gpu::GpuPlugin);
+}
+
+fn add_platform_plugins_after_gpu(app: &mut App) {
+    add_platform_render_plugins_after_gpu(app);
+    add_platform_tail_plugins(app);
+}
+
+fn add_platform_render_plugins_after_gpu(app: &mut App) {
     app.add_plugin(acacia_material::UnlitPlugin);
     app.add_plugin(acacia_material::LitPlugin);
     app.add_plugin(acacia_material::PbrPlugin);
@@ -135,8 +191,34 @@ fn add_platform_plugins(app: &mut App) {
     // It registers the GBuffer/shadow/debug render features and the
     // `EarlyUpdate` lazy GPU-pipeline init system.
     app.add_plugin(acacia_terrain::TerrainRenderPlugin);
+}
+
+fn add_platform_tail_plugins(app: &mut App) {
     app.add_plugin(acacia_ui::UiPlugin);
     app.add_plugin(acacia_winit::WinitPlugin);
+}
+
+#[cfg(target_arch = "wasm32")]
+fn add_web_2d_tail_plugins(app: &mut App) {
+    app.add_plugin(acacia_ui::UiPlugin::with_overlay_target(
+        acacia_render::FRAME_TARGET_GRAPH_OUTPUT,
+    ));
+    app.add_plugin(acacia_winit::WinitPlugin);
+}
+
+#[cfg(target_arch = "wasm32")]
+fn add_web_2d_render_pipeline(app: &mut App) {
+    if app
+        .world
+        .get_resource::<acacia_render::RenderPipeline>()
+        .is_none()
+    {
+        app.add_resource(acacia_render::RenderPipeline::new());
+    }
+    app.schedule.add_exclusive_system(
+        acacia_ecs::Phase::Render,
+        acacia_material::render_pipeline_system,
+    );
 }
 
 /// Register optional `PluginGroup`s that the project opts into via
@@ -344,6 +426,14 @@ impl Default for RuntimeConfig {
             static_native_plugins: Vec::new(),
             native_plugins: std::collections::HashMap::new(),
         }
+    }
+}
+
+impl RuntimeConfig {
+    #[cfg(target_arch = "wasm32")]
+    fn is_2d_only(&self) -> bool {
+        self.plugins.iter().any(|group| group == "2D")
+            && !self.plugins.iter().any(|group| group == "3D")
     }
 }
 
@@ -572,8 +662,27 @@ async fn build_web_app(
     field_map: Option<Vec<u8>>,
     startup_node: Option<(String, Vec<u8>)>,
 ) -> Result<App, RuntimeError> {
-    let mut app = build_app();
+    retain_managed_pinvoke_exports();
+    let gpu = acacia_gpu::GpuDevice::new_async(None).await?;
+    let mut app = App::new();
+    app.add_plugins(MinimalPlugins);
+    let web_2d_only = config.is_2d_only();
+    if web_2d_only {
+        add_platform_plugins_before_render_core(&mut app);
+        app.add_plugin(acacia_render::RenderCorePlugin);
+    } else {
+        add_platform_plugins_before_gpu(&mut app);
+    }
+    acacia_gpu::GpuPlugin::insert_device(&mut app, gpu);
+    if web_2d_only {
+        add_web_2d_render_pipeline(&mut app);
+    } else {
+        add_platform_plugins_after_gpu(&mut app);
+    }
     apply_runtime_config(&mut app, &config);
+    if web_2d_only {
+        add_web_2d_tail_plugins(&mut app);
+    }
     apply_project_name(&mut app, &config);
     configure_persistence(&mut app, &config);
     mount_asset_data_web(&mut app, catalog, provider);
@@ -595,9 +704,6 @@ async fn build_web_app(
 
     attach_pending_managed_scripts(&mut app);
     ensure_visible_scene(&mut app);
-
-    let gpu = acacia_gpu::GpuDevice::new_async(None).await?;
-    acacia_gpu::GpuPlugin::insert_device(&mut app, gpu);
     Ok(app)
 }
 

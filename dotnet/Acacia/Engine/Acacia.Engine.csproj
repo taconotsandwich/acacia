@@ -11,6 +11,9 @@
   <PropertyGroup Condition="'$(AcaciaEditor)' == 'true'">
     <DefineConstants>$(DefineConstants);ACACIA_EDITOR</DefineConstants>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(AcaciaBrowser)' == 'true'">
+    <DefineConstants>$(DefineConstants);ACACIA_BROWSER</DefineConstants>
+  </PropertyGroup>
   <ItemGroup>
     <Compile Remove="Tests/**" />
   </ItemGroup>

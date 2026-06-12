@@ -8,7 +8,11 @@ namespace Acacia.Engine.Lighting2D;
 /// </summary>
 internal static class NativeMethodsLight2D
 {
+#if ACACIA_BROWSER
+    private const string LibName = "acacia_web_bridge";
+#else
     private const string LibName = "acacia_ffi";
+#endif
 
     /// <summary>
     /// Read whichever 2D light component (<see cref="PointLight2D"/>,

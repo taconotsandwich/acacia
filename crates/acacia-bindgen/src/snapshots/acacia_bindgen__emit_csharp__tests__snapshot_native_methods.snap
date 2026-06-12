@@ -11,7 +11,11 @@ namespace Acacia.Engine;
 
 internal static partial class NativeMethods
 {
+#if ACACIA_BROWSER
+    private const string BindgenLibName = "acacia_web_bridge";
+#else
     private const string BindgenLibName = "acacia_ffi";
+#endif
 
     /// <summary>Create entity.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]

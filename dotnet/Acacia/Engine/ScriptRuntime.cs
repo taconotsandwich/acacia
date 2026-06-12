@@ -292,6 +292,12 @@ public static class ScriptRuntime
         if (_fieldMapLoaded)
             return;
 
+#if ACACIA_BROWSER
+        if (!LoadFieldMap("field_map.bin"))
+            throw new InvalidOperationException("Failed to initialize browser ECS field map.");
+        _fieldMapLoaded = true;
+        return;
+#else
         if (OperatingSystem.IsBrowser())
         {
             if (!LoadFieldMap("field_map.bin"))
@@ -318,6 +324,7 @@ public static class ScriptRuntime
         throw new FileNotFoundException(
             "ECS field map not found. Run Acacia.FieldScanner and deploy field_map.bin next to the managed assembly.",
             string.Join(Path.PathSeparator, candidates));
+#endif
     }
 
     public static bool LoadFieldMap(string path)

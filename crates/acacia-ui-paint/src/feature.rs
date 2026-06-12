@@ -243,6 +243,16 @@ fn world_canvas_2d_matrix(
 
 pub struct UiOverlayFeature;
 
+pub struct UiOverlayTargetFeature {
+    target: &'static str,
+}
+
+impl UiOverlayTargetFeature {
+    pub fn new(target: &'static str) -> Self {
+        Self { target }
+    }
+}
+
 impl RenderFeature for UiOverlayFeature {
     fn id(&self) -> &'static str {
         "acacia::ui_overlay"
@@ -265,44 +275,87 @@ impl RenderFeature for UiOverlayFeature {
     }
 
     fn build(&self, graph: &mut RenderGraph, world: &World) {
-        let ldr_format = world
+        build_ui_overlay_pass("ldr", graph, world);
+    }
+}
+
+impl RenderFeature for UiOverlayTargetFeature {
+    fn id(&self) -> &'static str {
+        "acacia::ui_overlay"
+    }
+
+    fn name(&self) -> &str {
+        "UI Overlay"
+    }
+
+    fn description(&self) -> &str {
+        "Screen-space UI rendering overlay"
+    }
+
+    fn requires(&self) -> Vec<PipelineSlot> {
+        vec![PipelineSlot::Color(self.target.into())]
+    }
+
+    fn produces(&self) -> Vec<PipelineSlot> {
+        vec![PipelineSlot::Color(self.target.into())]
+    }
+
+    fn build(&self, graph: &mut RenderGraph, world: &World) {
+        build_ui_overlay_pass(self.target, graph, world);
+    }
+}
+
+fn build_ui_overlay_pass(target: &'static str, graph: &mut RenderGraph, world: &World) {
+    let format = if target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT {
+        world
+            .get_resource::<acacia_render::FrameTarget>()
+            .map(|target| target.format)
+            .unwrap_or_else(|| {
+                world
+                    .get_resource::<RenderTargetSettings>()
+                    .copied()
+                    .unwrap_or_default()
+                    .ldr_format
+            })
+    } else {
+        world
             .get_resource::<RenderTargetSettings>()
             .copied()
             .unwrap_or_default()
-            .ldr_format;
+            .ldr_format
+    };
 
-        graph.add_pass("ui_overlay", |b| {
-            b.read("ldr");
-            b.write_color("ldr", ldr_format);
-            b.set_execute_with_world(move |ctx, world, _res| {
-                let Some(pipeline_res) = world.get_resource::<UiPipelineRes>() else {
-                    return;
-                };
-                let Some(draw_list) = world.get_resource::<UiDrawList>() else {
-                    return;
-                };
-                let Some(overlay_list) = world.get_resource::<UiOverlayDrawList>() else {
-                    return;
-                };
-                let Some(gpu_buffers) = world.get_resource::<UiGpuBuffers>() else {
-                    return;
-                };
-                if overlay_list.entries.is_empty() {
-                    return;
-                }
-                let render_window = current_render_window(world);
-                render_ui_entries(
-                    ctx.wgpu_pass(),
-                    &overlay_list.entries,
-                    draw_list,
-                    pipeline_res,
-                    gpu_buffers,
-                    |entry| entry_targets_render_window(entry, render_window),
-                    |_| false,
-                );
-            });
+    graph.add_pass("ui_overlay", |b| {
+        b.read(target);
+        b.write_color(target, format);
+        b.set_execute_with_world(move |ctx, world, _res| {
+            let Some(pipeline_res) = world.get_resource::<UiPipelineRes>() else {
+                return;
+            };
+            let Some(draw_list) = world.get_resource::<UiDrawList>() else {
+                return;
+            };
+            let Some(overlay_list) = world.get_resource::<UiOverlayDrawList>() else {
+                return;
+            };
+            let Some(gpu_buffers) = world.get_resource::<UiGpuBuffers>() else {
+                return;
+            };
+            if overlay_list.entries.is_empty() {
+                return;
+            }
+            let render_window = current_render_window(world);
+            render_ui_entries(
+                ctx.wgpu_pass(),
+                &overlay_list.entries,
+                draw_list,
+                pipeline_res,
+                gpu_buffers,
+                |entry| entry_targets_render_window(entry, render_window),
+                |_| false,
+            );
         });
-    }
+    });
 }
 
 // ---------------------------------------------------------------------------

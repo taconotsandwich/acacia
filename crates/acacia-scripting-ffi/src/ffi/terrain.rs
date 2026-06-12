@@ -913,19 +913,20 @@ pub extern "C" fn acacia_terrain_editor_paint(
 }
 
 /// Toggle the hole bit at every vertex inside the brush footprint.
-/// `punch == true` marks vertices as holes (vertex shader discards,
-/// physics returns sentinel); `punch == false` clears the hole
-/// flag. Matches `SetHole(Vector2 worldPos, float brushRadius, bool
-/// punch)`. The hole brush always runs at constant falloff because
-/// the underlying mask is binary — soft falloff produces noisy
-/// rasterised circle edges instead of a clean circular hole.
+/// `punch != 0` marks vertices as holes (vertex shader discards,
+/// physics returns sentinel); `punch == 0` clears the hole flag.
+/// Matches `SetHole(Vector2 worldPos, float brushRadius, bool punch)`
+/// through an explicit byte-sized FFI flag. The hole brush always runs
+/// at constant falloff because the underlying mask is binary — soft
+/// falloff produces noisy rasterised circle edges instead of a clean
+/// circular hole.
 #[no_mangle]
 pub extern "C" fn acacia_terrain_editor_set_hole(
     entity: FfiEntity,
     world_x: f32,
     world_z: f32,
     brush_radius: f32,
-    punch: bool,
+    punch: u8,
 ) -> StatusCode {
     if !world_x.is_finite()
         || !world_z.is_finite()
@@ -951,7 +952,7 @@ pub extern "C" fn acacia_terrain_editor_set_hole(
         |tile_data, terrain, local_x, local_z| {
             let hit = Vec3::new(local_x, 0.0, local_z);
             let tool = HoleTool {
-                action: if punch {
+                action: if punch != 0 {
                     HoleAction::Set
                 } else {
                     HoleAction::Clear
@@ -2719,12 +2720,12 @@ mod tests {
         // Pre-condition: solid terrain.
         let before = acacia_terrain_is_hole(entity, 32.0, 32.0);
         assert_eq!(before, 0, "should be solid before punch");
-        let status = acacia_terrain_editor_set_hole(entity, 32.0, 32.0, 16.0, true);
+        let status = acacia_terrain_editor_set_hole(entity, 32.0, 32.0, 16.0, 1);
         assert_eq!(status, StatusCode::Ok);
         let after = acacia_terrain_is_hole(entity, 32.0, 32.0);
         assert_eq!(after, 1, "should report hole after punch");
         // Clearing the hole returns the vertex to "solid".
-        let status = acacia_terrain_editor_set_hole(entity, 32.0, 32.0, 16.0, false);
+        let status = acacia_terrain_editor_set_hole(entity, 32.0, 32.0, 16.0, 0);
         assert_eq!(status, StatusCode::Ok);
         let cleared = acacia_terrain_is_hole(entity, 32.0, 32.0);
         assert_eq!(cleared, 0, "should be solid again after clear");

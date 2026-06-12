@@ -4,8 +4,7 @@
 // component to scripts: read-only configuration (cached from the
 // underlying `TerrainData` asset) plus the CPU-side sampling
 // queries (`SampleHeight`, `SampleNormal`, `SampleSplat`, `IsHole`,
-// `Raycast`) wired to the Rust FFI exports declared in
-// `NativeMethodsTerrain.cs`.
+// `Raycast`) wired to the generated Rust FFI exports.
 //
 // ## Entity attachment
 //
