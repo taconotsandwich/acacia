@@ -7478,6 +7478,78 @@ mod tests {
             );
         }
     }
+
+    /// INVARIANT: a DockLeaf draws NO outline of its own. The user reported
+    /// "multiple parallel gray lines" between adjacent panels: each leaf used to
+    /// stamp a 1px border on all four sides, so two leaves flanking a gutter showed
+    /// two leaf borders PLUS the splitter's 2px rest stripe — up to four lines in
+    /// the 4px gap. The fix drops the leaf's border-width/color/radius entirely;
+    /// the single hairline between panels is now only the splitter rest stripe
+    /// (guarded by `splitter_rest_stripe_is_single_line`). This asserts the leaf
+    /// root declares no resting border so a future edit can't reintroduce the
+    /// doubled lines.
+    ///
+    /// The match is scoped to the DockLeaf root block (its `background:
+    /// Theme.panel-bg;` line up to the first child `Rectangle {`) so unrelated,
+    /// legitimate borders elsewhere in the file — the dock-out icon's hover button
+    /// radius and the transient drop-highlight overlays — don't trip the guard.
+    #[test]
+    fn dock_leaf_has_no_self_border() {
+        let region_src = include_str!("../ui/dock/region.slint");
+        let leaf_marker = "export component DockLeaf inherits Rectangle {";
+        let start = region_src
+            .find(leaf_marker)
+            .expect("DockLeaf component must exist");
+        // The leaf root's own properties run from the component header to its first
+        // child element (the tab-strip `Rectangle {`). Borders are only declared in
+        // that header region; everything after is child chrome.
+        let after_header = &region_src[start + leaf_marker.len()..];
+        let body_start = after_header
+            .find("Rectangle {")
+            .expect("DockLeaf must contain a child Rectangle (the tab strip)");
+        let root_block = &after_header[..body_start];
+        assert!(
+            root_block.contains("background: Theme.panel-bg;"),
+            "sanity: the captured DockLeaf root block should hold its background"
+        );
+        for forbidden in ["border-width", "border-color", "border-radius"] {
+            assert!(
+                !root_block.contains(forbidden),
+                "DockLeaf root must not declare `{forbidden}`: leaves draw no self-\
+                 outline, or adjacent panels stack doubled gray lines along the gutter"
+            );
+        }
+    }
+
+    /// INVARIANT: the splitter's RESTING separator is exactly one 1px hairline in
+    /// `Theme.border` — the sole line shown between two adjacent panels. The active
+    /// (hover/drag) affordance still swells to 4px accent with grip dots; that is
+    /// deliberately unchanged. This guards the rest dimensions against drifting back
+    /// to the old 2px stripe (which, stacked against the former leaf borders, read as
+    /// a thick smudge of gray lines) and against the rest color losing `Theme.border`.
+    #[test]
+    fn splitter_rest_stripe_is_single_line() {
+        let region_src = include_str!("../ui/dock/region.slint");
+        // The rest/active stripe is the SplitHandle child whose size ternaries pick
+        // 1px at rest and 4px when active, colored border-at-rest / accent-when-active.
+        assert!(
+            region_src.contains("width: sp.vertical ? (root.active ? 4px : 1px) : parent.width;"),
+            "splitter rest stripe width must be 1px (active 4px) on the vertical axis"
+        );
+        assert!(
+            region_src.contains("height: sp.vertical ? parent.height : (root.active ? 4px : 1px);"),
+            "splitter rest stripe height must be 1px (active 4px) on the horizontal axis"
+        );
+        assert!(
+            region_src.contains("background: root.active ? Theme.accent : Theme.border;"),
+            "splitter rest stripe must paint Theme.border at rest (Theme.accent when active)"
+        );
+        // Belt-and-suspenders: the old 2px rest size must be gone from the stripe.
+        assert!(
+            !region_src.contains("(root.active ? 4px : 2px)"),
+            "the old 2px splitter rest stripe must be replaced by the 1px hairline"
+        );
+    }
 }
 
 /// Headless visual-review harness: renders the full editor chrome through Slint's

@@ -92,9 +92,10 @@ export component DockLeaf inherits Rectangle {
     in property <LeafSlot> leaf;
     in property <int> leaf-index;
     background: Theme.panel-bg;
-    border-radius: Theme.panel-radius;
-    border-color: Theme.border;
-    border-width: 1px;
+    // No self-border: adjacent leaves would otherwise stack their 1px outlines on
+    // each side of the gutter, doubling (or quadrupling, with the splitter stripe)
+    // the gray lines between panels. The single hairline between panels is the
+    // splitter's rest stripe (see SplitHandle below); leaves draw no outline.
     clip: true;
 
     Rectangle {
@@ -305,8 +306,10 @@ export component SplitHandle inherits TouchArea {
     Rectangle {
         x: sp.vertical ? (parent.width - self.width) / 2 : 0px;
         y: sp.vertical ? 0px : (parent.height - self.height) / 2;
-        width: sp.vertical ? (root.active ? 4px : 2px) : parent.width;
-        height: sp.vertical ? parent.height : (root.active ? 4px : 2px);
+        // Rest: a single 1px Theme.border hairline — the ONLY line between two
+        // adjacent panels. Active/hover swells to the 4px accent affordance.
+        width: sp.vertical ? (root.active ? 4px : 1px) : parent.width;
+        height: sp.vertical ? parent.height : (root.active ? 4px : 1px);
         background: root.active ? Theme.accent : Theme.border;
     }
 
