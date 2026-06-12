@@ -98,9 +98,17 @@ namespace Acacia.SourceGenerator
             INamedTypeSymbol owner, Dictionary<string, NestedTypeInfo> nestedTypes)
         {
             List<DataFieldInfo> fields = new List<DataFieldInfo>();
+            int fieldIndex = 0;
             foreach (IFieldSymbol field in GetDataFields(owner))
             {
-                string? conversion = GetConversionExpression(field.Type);
+                // The conversion template may bake a per-field temporary name (e.g. the
+                // AssetRef TryParse `out var`), so each field gets a unique index. Increment
+                // for every candidate, converted or not, so the index stays stable
+                // regardless of which are dropped. Each type's fields are emitted in their
+                // own populate method, so restarting at 0 per collection keeps the
+                // temporaries unique within that scope.
+                int index = fieldIndex++;
+                string? conversion = GetConversionExpression(field.Type, index);
                 if (conversion != null)
                 {
                     // A scalar/vector/array reaches here only when the conversion succeeded, so the
@@ -214,7 +222,7 @@ namespace Acacia.SourceGenerator
             return false;
         }
 
-        private static string? GetConversionExpression(ITypeSymbol type)
+        private static string? GetConversionExpression(ITypeSymbol type, int fieldIndex)
         {
             if (type.TypeKind == TypeKind.Enum)
             {
@@ -264,6 +272,23 @@ namespace Acacia.SourceGenerator
                     return "TomlReader.ToFloatArray({0})";
                 if (arrayType.ElementType.SpecialType == SpecialType.System_String)
                     return "TomlReader.ToStringArray({0})";
+            }
+
+            // AssetRef<T>: load the authored UUID from the TOML string into a typed
+            // ref. AssetRef<T>.TryParse never throws and yields the empty ref for a
+            // missing/blank/invalid value, so an absent or malformed UUID degrades to
+            // AssetRef<T>.Empty rather than failing the whole populate pass. The
+            // ternary returns the same `out var` on both arms (its value is the
+            // populated-or-empty ref); the per-field `__ref{i}` name keeps the
+            // temporary unique across the flattened populate delegate.
+            if (type is INamedTypeSymbol named &&
+                named.Name == "AssetRef" &&
+                named.TypeArguments.Length == 1)
+            {
+                string assetRef = named.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
+                string temp = "__ref" + fieldIndex.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                return "(" + assetRef + ".TryParse(Convert.ToString({0}), out var " + temp + ") ? " +
+                    temp + " : " + temp + ")";
             }
 
             return null;
@@ -334,7 +359,68 @@ namespace Acacia.SourceGenerator
                 }
             }
 
+            // AssetRef<T> harvests as the typed `assetRef` variant of
+            // acacia_api_desc::FieldType. The asset_type DescriptorRef carries the
+            // type argument's short name as its key and the matching UUIDv5 id, so
+            // the editor's reference picker can kind-filter against T. Both id and
+            // key are required by the Rust DescriptorRef deserializer.
+            if (type is INamedTypeSymbol named &&
+                named.Name == "AssetRef" &&
+                named.TypeArguments.Length == 1)
+            {
+                string key = named.TypeArguments[0].Name;
+                string id = ComputeDescriptorUuid(key);
+                return "{\"kind\":\"assetRef\",\"assetType\":{\"id\":" +
+                    JsonString(id) + ",\"key\":" + JsonString(key) + "}}";
+            }
+
             return null;
+        }
+
+        /// <summary>
+        /// UUIDv5 for a descriptor key, matching Rust
+        /// <c>acacia_api_desc::DescriptorKey::descriptor_id</c>:
+        /// <c>Uuid::new_v5(NAMESPACE_URL, "acacia://descriptor/{key}")</c>. Computed
+        /// here (rather than at runtime) so the harvested manifest carries the same
+        /// stable id the Rust editor expects, guaranteeing the cross-language
+        /// DescriptorRef round-trips. SHA1 over the 16-byte big-endian URL-namespace
+        /// UUID followed by the UTF-8 name; first 16 bytes become the id with the v5
+        /// version and RFC 4122 variant bits stamped in.
+        /// </summary>
+        private static string ComputeDescriptorUuid(string key)
+        {
+            // RFC 4122 URL namespace UUID 6ba7b811-9dad-11d1-80b4-00c04fd430c8,
+            // serialized big-endian (network byte order).
+            byte[] namespaceBytes =
+            {
+                0x6b, 0xa7, 0xb8, 0x11, 0x9d, 0xad, 0x11, 0xd1,
+                0x80, 0xb4, 0x00, 0xc0, 0x4f, 0xd4, 0x30, 0xc8,
+            };
+
+            byte[] nameBytes = Encoding.UTF8.GetBytes("acacia://descriptor/" + key);
+            byte[] input = new byte[namespaceBytes.Length + nameBytes.Length];
+            System.Buffer.BlockCopy(namespaceBytes, 0, input, 0, namespaceBytes.Length);
+            System.Buffer.BlockCopy(nameBytes, 0, input, namespaceBytes.Length, nameBytes.Length);
+
+            byte[] hash;
+            using (System.Security.Cryptography.SHA1 sha1 = System.Security.Cryptography.SHA1.Create())
+            {
+                hash = sha1.ComputeHash(input);
+            }
+
+            byte[] uuid = new byte[16];
+            System.Array.Copy(hash, uuid, 16);
+            uuid[6] = (byte)((uuid[6] & 0x0F) | 0x50); // version 5
+            uuid[8] = (byte)((uuid[8] & 0x3F) | 0x80); // RFC 4122 variant
+
+            StringBuilder sb = new StringBuilder(36);
+            for (int i = 0; i < 16; i++)
+            {
+                if (i == 4 || i == 6 || i == 8 || i == 10)
+                    sb.Append('-');
+                sb.Append(uuid[i].ToString("x2", System.Globalization.CultureInfo.InvariantCulture));
+            }
+            return sb.ToString();
         }
 
         /// <summary>

@@ -78,8 +78,8 @@ public class DialogData : AcaciaData
 }
 
 /// <summary>Data asset exercising every supported scalar/array/enum data field,
-/// plus an AssetRef field the runtime cannot load (must be omitted from the
-/// harvested manifest).</summary>
+/// plus an AssetRef field harvested as a typed `assetRef` manifest entry and
+/// loaded via AssetRef&lt;T&gt;.TryParse in the runtime populate delegate.</summary>
 public enum LootRarity { Common, Rare, Epic }
 public class AllDataTypes : AcaciaData
 {
@@ -99,8 +99,8 @@ public class AllDataTypes : AcaciaData
     public long[] longArray = System.Array.Empty<long>();
     public float[] floatArray = System.Array.Empty<float>();
     public string[] stringArray = System.Array.Empty<string>();
-    // GetConversionExpression has no mapping for AssetRef, so this must be
-    // omitted from the harvested schema (the runtime skips it today).
+    // AssetRef is harvested as a typed `assetRef` manifest entry (asset_type
+    // keyed by "NodeAsset") and converted via AssetRef<NodeAsset>.TryParse.
     public AssetRef<NodeAsset> prefab;
 }
 

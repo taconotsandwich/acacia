@@ -457,6 +457,7 @@ public class ScannerTests : IClassFixture<ScannerFixture>
         Assert.Equal("array", fields["longArray"]);
         Assert.Equal("array", fields["floatArray"]);
         Assert.Equal("array", fields["stringArray"]);
+        Assert.Equal("assetRef", fields["prefab"]);
 
         // The enum carries its member names for a dropdown.
         var rarity = all.GetProperty("fields").EnumerateArray()
@@ -467,12 +468,23 @@ public class ScannerTests : IClassFixture<ScannerFixture>
     }
 
     [Fact]
-    public void DataManifest_Omits_Unsupported_AssetRef_Field()
+    public void DataManifest_Includes_AssetRef_Field_With_AssetRef_Kind()
     {
         using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(_f.DataFile));
         var all = FindDataType(doc, "Acacia.FieldScanner.TestFixtures.AllDataTypes");
-        Assert.DoesNotContain(all.GetProperty("fields").EnumerateArray(),
-            f => f.GetProperty("name").GetString() == "prefab");
+        var prefab = all.GetProperty("fields").EnumerateArray()
+            .Single(f => f.GetProperty("name").GetString() == "prefab");
+
+        var ty = prefab.GetProperty("type");
+        Assert.Equal("assetRef", ty.GetProperty("kind").GetString());
+
+        var assetType = ty.GetProperty("assetType");
+        Assert.Equal("NodeAsset", assetType.GetProperty("key").GetString());
+        // Cross-language guarantee: the generator's UUIDv5 helper must match Rust
+        // DescriptorKey::new("NodeAsset").descriptor_id(). This hardcoded value is
+        // Uuid::new_v5(NAMESPACE_URL, "acacia://descriptor/NodeAsset").
+        Assert.Equal("aad2d4e0-504a-58ab-89ae-cccd076d754d",
+            assetType.GetProperty("id").GetString());
     }
 
     [Fact]
