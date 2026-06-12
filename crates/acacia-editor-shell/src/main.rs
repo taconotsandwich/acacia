@@ -2398,8 +2398,40 @@ fn show_floating_panel(
         });
         return;
     }
+    // `show()` alone does not guarantee front ordering: when the float is
+    // created inside a drag-release handler, AppKit finishes processing the
+    // release in the (key) main window, which re-raises it over the brand-new
+    // float — live symptom: a tab dragged outside the dock "floated" invisibly
+    // behind the maximized main window.
+    order_window_front(floating.window());
     FLOATING_WINDOWS.with(|cell| cell.borrow_mut().push(floating));
 }
+
+/// Order a just-shown window above its siblings and make it key. See the call
+/// site in [`show_floating_panel`] for why `show()` alone is not enough.
+#[cfg(target_os = "macos")]
+fn order_window_front(window: &slint::Window) {
+    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+
+    let provider = window.window_handle();
+    let Ok(handle) = provider.window_handle() else {
+        return;
+    };
+    let RawWindowHandle::AppKit(appkit) = handle.as_raw() else {
+        return;
+    };
+    // SAFETY: as in `set_main_window_document_edited` — the pointer is a live
+    // NSView owned by the Slint winit backend for the duration of this call
+    // (we are on the UI thread, mid event-loop).
+    let ns_view: &objc2_app_kit::NSView =
+        unsafe { appkit.ns_view.cast::<objc2_app_kit::NSView>().as_ref() };
+    if let Some(ns_window) = ns_view.window() {
+        ns_window.makeKeyAndOrderFront(None);
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+fn order_window_front(_window: &slint::Window) {}
 
 fn sync_all_surfaces_to_floating(
     window: &MainWindow,
