@@ -729,12 +729,10 @@ fn data_dir_candidates(
 ) -> Vec<std::path::PathBuf> {
     let mut candidates = Vec::new();
     if let Some(parent) = exe.and_then(std::path::Path::parent) {
-        // Desktop / dev layout: assets sit beside the executable.
+        // Desktop / dev layout and iOS app bundle: assets sit beside the
+        // executable. On iOS the bundle is flat — the executable and `data`
+        // both live at the `<App>.app` root.
         candidates.push(parent.join("data"));
-        // iOS app bundle: the executable lives at the bundle root and the
-        // bundler stages assets through a copied `Resources/` folder, so the
-        // data dir lands at `<App>.app/Resources/data`.
-        candidates.push(parent.join("Resources/data"));
         if let Some(contents) = parent.parent() {
             // macOS `.app`: `<App>.app/Contents/MacOS/<exe>` → sibling Resources.
             candidates.push(contents.join("Resources/data"));
@@ -2158,11 +2156,10 @@ mod tests {
     fn data_dir_candidates_cover_platform_layouts() {
         use std::path::{Path, PathBuf};
 
-        // iOS: the executable is at the app-bundle root; assets staged through
-        // the copied `Resources/` folder must be discoverable.
+        // iOS: the bundle is flat — the executable and `data` both sit at the
+        // `<App>.app` root, so assets are discovered beside the executable.
         let ios = data_dir_candidates(Some(Path::new("/var/containers/App.app/MyGame")), None);
         assert!(ios.contains(&PathBuf::from("/var/containers/App.app/data")));
-        assert!(ios.contains(&PathBuf::from("/var/containers/App.app/Resources/data")));
 
         // macOS: `<App>.app/Contents/MacOS/<exe>` keeps assets in the sibling
         // Resources directory.
