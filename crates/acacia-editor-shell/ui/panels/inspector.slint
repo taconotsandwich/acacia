@@ -636,19 +636,15 @@ component InspectorHeader inherits Rectangle {
     property <length> checkbox-x: Theme.content-inset;
     property <length> icon-x: root.node-target ? Theme.content-inset + 24px : Theme.content-inset + 2px;
     property <length> field-x: root.node-target ? Theme.content-inset + 52px : Theme.content-inset + 38px;
-    property <length> field-y: 9px;
+    // Name-row controls are centered in the shared toolbar-height band the same
+    // way every other panel header pins its strip: (32 - 26) / 2 = 3px.
+    property <length> field-y: (Theme.toolbar-height - Theme.field-height) / 2;
     property <length> header-action-width: root.has-target ? 66px : 0px;
     property <length> field-width: Math.max(0px, root.width - root.field-x - root.header-action-width - 12px);
-    property <length> meta-y: 40px;
-    property <length> meta-gap: 8px;
-    property <length> meta-label-width: 64px;
-    property <length> meta-field-width: Math.max(58px, (root.field-width - root.meta-label-width * 2 - root.meta-gap - 4px) / 2);
-    property <length> meta-second-x: root.field-x + root.meta-label-width + root.meta-field-width + root.meta-gap;
 
-    // Node and asset headers carry a meta sub-row below the name row; the
-    // project-settings / empty header ends at the name row (y 9..31), so it
-    // closes symmetrically at 40px instead of leaving a dead band.
-    height: root.asset-target ? 84px : (root.node-target ? 76px : 40px);
+    // The node and no-selection headers are a single shared-height strip; only
+    // the asset header keeps a meta sub-row (Type / path) below the name row.
+    height: root.asset-target ? (Theme.toolbar-height + 52px) : Theme.toolbar-height;
     background: Theme.header-bg;
 
     Rectangle {
@@ -661,7 +657,7 @@ component InspectorHeader inherits Rectangle {
         x: root.checkbox-x;
         y: root.field-y;
         width: 18px;
-        control-height: 22px;
+        control-height: Theme.field-height;
         checked: EditorBridge.inspector-target-enabled;
         enabled: root.has-target && EditorBridge.inspector-target-id != "" && !root.multi-node-target;
         tooltip: root.multi-node-target
@@ -675,8 +671,8 @@ component InspectorHeader inherits Rectangle {
     if root.node-target: Rectangle {
         x: root.icon-x;
         y: root.field-y;
-        width: 22px;
-        height: 22px;
+        width: Theme.field-height;
+        height: Theme.field-height;
         background: #0f0f0f;
         border-color: Theme.soft-border;
         border-width: 1px;
@@ -693,8 +689,8 @@ component InspectorHeader inherits Rectangle {
     if root.asset-target: Rectangle {
         x: root.icon-x;
         y: root.field-y;
-        width: 22px;
-        height: 22px;
+        width: Theme.field-height;
+        height: Theme.field-height;
         background: #0f0f0f;
         border-color: Theme.soft-border;
         border-width: 1px;
@@ -716,7 +712,7 @@ component InspectorHeader inherits Rectangle {
         source: Icons.info;
         tint: Theme.dim-text;
         width: 18px;
-        height: 22px;
+        height: Theme.field-height;
         icon-size: 15px;
     }
 
@@ -725,7 +721,7 @@ component InspectorHeader inherits Rectangle {
         y: root.field-y;
         width: root.field-width;
         enabled: EditorBridge.inspector-can-rename && !root.multi-node-target;
-        control-height: 22px;
+        control-height: Theme.field-height;
         text-size: Theme.font-body;
         placeholder: "No selection";
         text: root.has-target
@@ -744,9 +740,9 @@ component InspectorHeader inherits Rectangle {
     if root.has-target: FlatButton {
         x: root.width - 66px;
         y: root.field-y;
-        width: 22px;
-        height: 22px;
-        control-height: 22px;
+        width: Theme.field-height;
+        height: Theme.field-height;
+        control-height: Theme.field-height;
         icon: Icons.lock;
         active: EditorBridge.inspector-locked;
         tooltip: EditorBridge.inspector-locked ? "Unlock Inspector" : "Lock Inspector to this target";
@@ -758,9 +754,9 @@ component InspectorHeader inherits Rectangle {
     if root.has-target: FlatButton {
         x: root.width - 34px;
         y: root.field-y;
-        width: 22px;
-        height: 22px;
-        control-height: 22px;
+        width: Theme.field-height;
+        height: Theme.field-height;
+        control-height: Theme.field-height;
         icon: Icons.info;
         active: EditorBridge.inspector-debug;
         tooltip: EditorBridge.inspector-debug ? "Show normal Inspector" : "Show Debug Inspector";
@@ -769,51 +765,11 @@ component InspectorHeader inherits Rectangle {
         }
     }
 
-    if root.node-target: InspectorText {
-        x: root.field-x;
-        y: root.meta-y;
-        width: root.meta-label-width;
-        height: 22px;
-        text: root.multi-node-target ? "Active" : "Components";
-        content-color: Theme.dim-text;
-        text-size: Theme.font-caption;
-    }
-
-    if root.node-target: ReadOnlyValue {
-        x: root.field-x + root.meta-label-width;
-        y: root.meta-y;
-        width: root.meta-field-width;
-        control-height: 22px;
-        text-size: Theme.font-caption;
-        text: root.multi-node-target
-            ? EditorBridge.selected-node-name
-            : "" + EditorBridge.inspector-target-component-count;
-    }
-
-    if root.node-target: InspectorText {
-        x: root.meta-second-x;
-        y: root.meta-y;
-        width: root.meta-label-width;
-        height: 22px;
-        text: root.multi-node-target ? "Count" : "Scripts";
-        content-color: Theme.dim-text;
-        text-size: Theme.font-caption;
-    }
-
-    if root.node-target: ReadOnlyValue {
-        x: root.meta-second-x + root.meta-label-width;
-        y: root.meta-y;
-        width: root.meta-field-width;
-        control-height: 22px;
-        text-size: Theme.font-caption;
-        text: root.multi-node-target
-            ? ("" + EditorBridge.inspector-selection-count + " nodes")
-            : "" + EditorBridge.inspector-target-script-count;
-    }
-
+    // The asset header keeps a Type / path meta block below the name-row band;
+    // both rows hang off the shared toolbar-height strip so they track it.
     if root.asset-target: InspectorText {
         x: root.field-x;
-        y: 42px;
+        y: Theme.toolbar-height + 6px;
         width: 34px;
         height: 18px;
         text: "Type";
@@ -823,7 +779,7 @@ component InspectorHeader inherits Rectangle {
 
     if root.asset-target: ReadOnlyValue {
         x: root.field-x + 38px;
-        y: 40px;
+        y: Theme.toolbar-height + 4px;
         width: Math.max(0px, root.field-width - 38px);
         control-height: 22px;
         text-size: Theme.font-caption;
@@ -838,7 +794,7 @@ component InspectorHeader inherits Rectangle {
 
     if root.asset-target: InspectorText {
         x: root.field-x;
-        y: 64px;
+        y: Theme.toolbar-height + 28px;
         width: root.field-width;
         height: 18px;
         text: EditorBridge.selected-asset-path;
@@ -1985,7 +1941,7 @@ export component InspectorPanel inherits Rectangle {
     property <bool> node-target: EditorBridge.inspector-target-type == "node";
     property <bool> asset-target: EditorBridge.inspector-target-type == "asset";
     property <bool> show-prefab: root.node-target && EditorBridge.is-prefab-instance;
-    property <length> header-height: root.asset-target ? 84px : (root.node-target ? 76px : 40px);
+    property <length> header-height: root.asset-target ? (Theme.toolbar-height + 52px) : Theme.toolbar-height;
     property <length> prefab-height: Theme.row-height + 8px;
     property <length> footer-height: 40px;
     property <length> actual-prefab-height: root.show-prefab ? root.prefab-height : 0px;
