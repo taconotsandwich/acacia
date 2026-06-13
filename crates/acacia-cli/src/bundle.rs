@@ -540,8 +540,25 @@ fn ios_pbxproj(app_name: &str, bundle_id_suffix: &str) -> String {
                 000000000000000000000007 /* Resources */,
                 000000000000000000000008 /* Libraries */,
                 000000000000000000000009 /* App */,
+                00000000000000000000000A /* Frameworks */,
                 000000000000000000000004 /* Products */,
             );
+            sourceTree = "<group>";
+        }};
+        00000000000000000000000A /* Frameworks */ = {{
+            isa = PBXGroup;
+            children = (
+                000000000000000000000060 /* Metal.framework */,
+                000000000000000000000061 /* QuartzCore.framework */,
+                000000000000000000000062 /* UIKit.framework */,
+                000000000000000000000063 /* Foundation.framework */,
+                000000000000000000000064 /* CoreFoundation.framework */,
+                000000000000000000000065 /* CoreGraphics.framework */,
+                000000000000000000000066 /* Security.framework */,
+                000000000000000000000067 /* AudioToolbox.framework */,
+                000000000000000000000068 /* CoreAudio.framework */,
+            );
+            name = Frameworks;
             sourceTree = "<group>";
         }};
         000000000000000000000004 /* Products */ = {{
@@ -605,6 +622,69 @@ fn ios_pbxproj(app_name: &str, bundle_id_suffix: &str) -> String {
             path = Info.plist;
             sourceTree = "<group>";
         }};
+        000000000000000000000060 /* Metal.framework */ = {{
+            isa = PBXFileReference;
+            lastKnownFileType = wrapper.framework;
+            name = Metal.framework;
+            path = System/Library/Frameworks/Metal.framework;
+            sourceTree = SDKROOT;
+        }};
+        000000000000000000000061 /* QuartzCore.framework */ = {{
+            isa = PBXFileReference;
+            lastKnownFileType = wrapper.framework;
+            name = QuartzCore.framework;
+            path = System/Library/Frameworks/QuartzCore.framework;
+            sourceTree = SDKROOT;
+        }};
+        000000000000000000000062 /* UIKit.framework */ = {{
+            isa = PBXFileReference;
+            lastKnownFileType = wrapper.framework;
+            name = UIKit.framework;
+            path = System/Library/Frameworks/UIKit.framework;
+            sourceTree = SDKROOT;
+        }};
+        000000000000000000000063 /* Foundation.framework */ = {{
+            isa = PBXFileReference;
+            lastKnownFileType = wrapper.framework;
+            name = Foundation.framework;
+            path = System/Library/Frameworks/Foundation.framework;
+            sourceTree = SDKROOT;
+        }};
+        000000000000000000000064 /* CoreFoundation.framework */ = {{
+            isa = PBXFileReference;
+            lastKnownFileType = wrapper.framework;
+            name = CoreFoundation.framework;
+            path = System/Library/Frameworks/CoreFoundation.framework;
+            sourceTree = SDKROOT;
+        }};
+        000000000000000000000065 /* CoreGraphics.framework */ = {{
+            isa = PBXFileReference;
+            lastKnownFileType = wrapper.framework;
+            name = CoreGraphics.framework;
+            path = System/Library/Frameworks/CoreGraphics.framework;
+            sourceTree = SDKROOT;
+        }};
+        000000000000000000000066 /* Security.framework */ = {{
+            isa = PBXFileReference;
+            lastKnownFileType = wrapper.framework;
+            name = Security.framework;
+            path = System/Library/Frameworks/Security.framework;
+            sourceTree = SDKROOT;
+        }};
+        000000000000000000000067 /* AudioToolbox.framework */ = {{
+            isa = PBXFileReference;
+            lastKnownFileType = wrapper.framework;
+            name = AudioToolbox.framework;
+            path = System/Library/Frameworks/AudioToolbox.framework;
+            sourceTree = SDKROOT;
+        }};
+        000000000000000000000068 /* CoreAudio.framework */ = {{
+            isa = PBXFileReference;
+            lastKnownFileType = wrapper.framework;
+            name = CoreAudio.framework;
+            path = System/Library/Frameworks/CoreAudio.framework;
+            sourceTree = SDKROOT;
+        }};
         000000000000000000000050 /* main.m in Sources */ = {{
             isa = PBXBuildFile;
             fileRef = 000000000000000000000040 /* main.m */;
@@ -617,6 +697,42 @@ fn ios_pbxproj(app_name: &str, bundle_id_suffix: &str) -> String {
             isa = PBXBuildFile;
             fileRef = 000000000000000000000041 /* Resources */;
         }};
+        000000000000000000000070 /* Metal.framework in Frameworks */ = {{
+            isa = PBXBuildFile;
+            fileRef = 000000000000000000000060 /* Metal.framework */;
+        }};
+        000000000000000000000071 /* QuartzCore.framework in Frameworks */ = {{
+            isa = PBXBuildFile;
+            fileRef = 000000000000000000000061 /* QuartzCore.framework */;
+        }};
+        000000000000000000000072 /* UIKit.framework in Frameworks */ = {{
+            isa = PBXBuildFile;
+            fileRef = 000000000000000000000062 /* UIKit.framework */;
+        }};
+        000000000000000000000073 /* Foundation.framework in Frameworks */ = {{
+            isa = PBXBuildFile;
+            fileRef = 000000000000000000000063 /* Foundation.framework */;
+        }};
+        000000000000000000000074 /* CoreFoundation.framework in Frameworks */ = {{
+            isa = PBXBuildFile;
+            fileRef = 000000000000000000000064 /* CoreFoundation.framework */;
+        }};
+        000000000000000000000075 /* CoreGraphics.framework in Frameworks */ = {{
+            isa = PBXBuildFile;
+            fileRef = 000000000000000000000065 /* CoreGraphics.framework */;
+        }};
+        000000000000000000000076 /* Security.framework in Frameworks */ = {{
+            isa = PBXBuildFile;
+            fileRef = 000000000000000000000066 /* Security.framework */;
+        }};
+        000000000000000000000077 /* AudioToolbox.framework in Frameworks */ = {{
+            isa = PBXBuildFile;
+            fileRef = 000000000000000000000067 /* AudioToolbox.framework */;
+        }};
+        000000000000000000000078 /* CoreAudio.framework in Frameworks */ = {{
+            isa = PBXBuildFile;
+            fileRef = 000000000000000000000068 /* CoreAudio.framework */;
+        }};
         000000000000000000000010 /* Sources */ = {{
             isa = PBXSourcesBuildPhase;
             buildActionMask = 2147483647;
@@ -626,7 +742,18 @@ fn ios_pbxproj(app_name: &str, bundle_id_suffix: &str) -> String {
         000000000000000000000011 /* Frameworks */ = {{
             isa = PBXFrameworksBuildPhase;
             buildActionMask = 2147483647;
-            files = (000000000000000000000051 /* libacacia_runtime.a in Frameworks */);
+            files = (
+                000000000000000000000051 /* libacacia_runtime.a in Frameworks */,
+                000000000000000000000070 /* Metal.framework in Frameworks */,
+                000000000000000000000071 /* QuartzCore.framework in Frameworks */,
+                000000000000000000000072 /* UIKit.framework in Frameworks */,
+                000000000000000000000073 /* Foundation.framework in Frameworks */,
+                000000000000000000000074 /* CoreFoundation.framework in Frameworks */,
+                000000000000000000000075 /* CoreGraphics.framework in Frameworks */,
+                000000000000000000000076 /* Security.framework in Frameworks */,
+                000000000000000000000077 /* AudioToolbox.framework in Frameworks */,
+                000000000000000000000078 /* CoreAudio.framework in Frameworks */,
+            );
             runOnlyForDeploymentPostprocessing = 0;
         }};
         000000000000000000000012 /* Resources */ = {{
@@ -674,7 +801,7 @@ fn ios_pbxproj(app_name: &str, bundle_id_suffix: &str) -> String {
                 INFOPLIST_FILE = App/Info.plist;
                 IPHONEOS_DEPLOYMENT_TARGET = 13.0;
                 LIBRARY_SEARCH_PATHS = "$(PROJECT_DIR)/Libraries";
-                OTHER_LDFLAGS = "-lacacia_runtime";
+                OTHER_LDFLAGS = "-lacacia_runtime -lobjc -liconv";
                 PRODUCT_BUNDLE_IDENTIFIER = com.acacia.{bundle_id_suffix};
                 PRODUCT_NAME = "{app_name}";
                 SDKROOT = iphoneos;
@@ -689,7 +816,7 @@ fn ios_pbxproj(app_name: &str, bundle_id_suffix: &str) -> String {
                 INFOPLIST_FILE = App/Info.plist;
                 IPHONEOS_DEPLOYMENT_TARGET = 13.0;
                 LIBRARY_SEARCH_PATHS = "$(PROJECT_DIR)/Libraries";
-                OTHER_LDFLAGS = "-lacacia_runtime";
+                OTHER_LDFLAGS = "-lacacia_runtime -lobjc -liconv";
                 PRODUCT_BUNDLE_IDENTIFIER = com.acacia.{bundle_id_suffix};
                 PRODUCT_NAME = "{app_name}";
                 SDKROOT = iphoneos;
@@ -750,6 +877,56 @@ mod tests {
         let script = std::fs::read_to_string(dir.path().join("TestGame/launch.sh")).unwrap();
         assert!(script.starts_with("#!/bin/sh"));
         assert!(script.contains("./TestGame"));
+    }
+
+    #[test]
+    fn test_bundle_ios() {
+        let dir = tempfile::tempdir().unwrap();
+        let linked = dir.path().join("linked");
+        std::fs::create_dir_all(&linked).unwrap();
+        std::fs::write(linked.join("libacacia_runtime.a"), "fake").unwrap();
+        std::fs::create_dir_all(linked.join("data")).unwrap();
+        std::fs::write(linked.join("data/catalog.bin"), "fake").unwrap();
+
+        let out = dir.path().join("out");
+        bundle_ios(&out, "TestGame", &linked).unwrap();
+
+        let project = out.join("TestGame-ios");
+        assert!(project.join("Libraries/libacacia_runtime.a").exists());
+        assert!(project.join("Sources/main.m").exists());
+        assert!(project.join("App/Info.plist").exists());
+        assert!(project.join("Resources/data/catalog.bin").exists());
+
+        let pbxproj =
+            std::fs::read_to_string(project.join("TestGame.xcodeproj/project.pbxproj")).unwrap();
+        // Every system framework the Rust static library needs to relink under
+        // Xcode must appear both as a file reference and in the Frameworks phase.
+        // This set is the one the linked iOS binary actually loads (verified
+        // with `otool -L`): wgpu/Metal, winit/UIKit, audio, and their
+        // dependencies.
+        for framework in [
+            "Metal.framework",
+            "QuartzCore.framework",
+            "UIKit.framework",
+            "Foundation.framework",
+            "CoreFoundation.framework",
+            "CoreGraphics.framework",
+            "Security.framework",
+            "AudioToolbox.framework",
+            "CoreAudio.framework",
+        ] {
+            assert!(
+                pbxproj.contains(&format!("{framework} in Frameworks")),
+                "{framework} missing from Frameworks build phase"
+            );
+            assert!(
+                pbxproj.contains(&format!("path = System/Library/Frameworks/{framework};")),
+                "{framework} missing a SDKROOT file reference"
+            );
+        }
+        assert!(pbxproj.contains("libacacia_runtime.a in Frameworks"));
+        // The objc runtime and iconv arrive as dylibs, not frameworks.
+        assert!(pbxproj.contains("-lobjc -liconv"));
     }
 
     #[test]
