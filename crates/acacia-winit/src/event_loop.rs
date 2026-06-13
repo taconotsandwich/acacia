@@ -3,7 +3,10 @@ use std::sync::{Arc, Mutex};
 #[cfg(not(target_arch = "wasm32"))]
 use std::time::{Duration, Instant};
 #[cfg(target_arch = "wasm32")]
-use std::{cell::RefCell, rc::Rc};
+use std::{
+    cell::{Cell, RefCell},
+    rc::Rc,
+};
 
 use acacia_app::{App, CursorLockMode, FullscreenMode, PlayerConfig, Time};
 use acacia_ecs::FixedTimestep;
@@ -167,10 +170,23 @@ struct WebFramePump {
 
 #[cfg(target_arch = "wasm32")]
 impl WebFramePump {
-    fn start(window: Arc<Window>, event_proxy: EventLoopProxy<AcaciaEvent>) -> Self {
+    fn start(
+        window: Arc<Window>,
+        event_proxy: EventLoopProxy<AcaciaEvent>,
+        frame_gate: Rc<Cell<bool>>,
+    ) -> Self {
         let callback = Rc::new(RefCell::new(None));
         let callback_for_loop = callback.clone();
         let closure = Closure::<dyn FnMut(f64)>::new(move |_| {
+            // Arm exactly one redraw for this animation frame. winit may surface
+            // the redraw through either `RedrawRequested` (request_redraw) or the
+            // user event (send_event) depending on the browser, and both are sent
+            // here so the loop keeps running whichever path the browser delivers.
+            // `redraw()` consumes this gate so the per-frame work (time/update/
+            // present) runs at most once even though multiple redraw requests are
+            // queued each frame (this pump, the redraw self-reschedule,
+            // `about_to_wait`, and input handlers all funnel into `redraw()`).
+            frame_gate.set(true);
             window.request_redraw();
             let _ = event_proxy.send_event(AcaciaEvent::Redraw);
             request_animation_frame(&callback_for_loop);
@@ -341,9 +357,12 @@ fn install_pointer_listener(
         window.request_redraw();
     });
 
-    canvas
-        .add_event_listener_with_callback(event_name, listener.as_ref().unchecked_ref())
-        .expect("failed to install web pointer input listener");
+    if let Err(err) =
+        canvas.add_event_listener_with_callback(event_name, listener.as_ref().unchecked_ref())
+    {
+        eprintln!("failed to install web pointer input listener for {event_name}: {err:?}");
+        return;
+    }
     listeners.push(listener);
 }
 
@@ -373,9 +392,12 @@ fn install_keyboard_listener(
         window.request_redraw();
     });
 
-    canvas
-        .add_event_listener_with_callback(event_name, listener.as_ref().unchecked_ref())
-        .expect("failed to install web keyboard input listener");
+    if let Err(err) =
+        canvas.add_event_listener_with_callback(event_name, listener.as_ref().unchecked_ref())
+    {
+        eprintln!("failed to install web keyboard input listener for {event_name}: {err:?}");
+        return;
+    }
     listeners.push(listener);
 }
 
@@ -526,6 +548,11 @@ struct AcaciaApp {
     web_input_bridge: Option<WebInputBridge>,
     #[cfg(target_arch = "wasm32")]
     web_frame_pump: Option<WebFramePump>,
+    /// Armed once per `requestAnimationFrame` tick by [`WebFramePump`] and
+    /// consumed at the top of [`AcaciaApp::redraw`] so a frame renders at most
+    /// once even when several redraw requests collapse into the same frame.
+    #[cfg(target_arch = "wasm32")]
+    web_frame_gate: Rc<Cell<bool>>,
 }
 
 impl AcaciaApp {
@@ -550,6 +577,8 @@ impl AcaciaApp {
             web_input_bridge: None,
             #[cfg(target_arch = "wasm32")]
             web_frame_pump: None,
+            #[cfg(target_arch = "wasm32")]
+            web_frame_gate: Rc::new(Cell::new(false)),
         }
     }
 
@@ -570,6 +599,7 @@ impl AcaciaApp {
             canvas: Some(canvas),
             web_input_bridge: None,
             web_frame_pump: None,
+            web_frame_gate: Rc::new(Cell::new(false)),
         }
     }
 
@@ -813,6 +843,17 @@ impl AcaciaApp {
     }
 
     fn redraw(&mut self, event_loop: &ActiveEventLoop) {
+        // On web the frame pump arms `web_frame_gate` once per animation frame and
+        // emits both a `request_redraw()` and a user event; either may reach
+        // `redraw()`, and `about_to_wait`/input handlers queue further redraws.
+        // Consume the gate so the frame's work runs at most once per rAF tick.
+        #[cfg(target_arch = "wasm32")]
+        {
+            if !self.web_frame_gate.replace(false) {
+                return;
+            }
+        }
+
         let frame_delta = if let Some(time) = self.app.world.get_resource_mut::<Time>() {
             time.update();
             Some(time.delta_secs())
@@ -1151,8 +1192,11 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
                     window.clone(),
                 ));
             }
-            self.web_frame_pump =
-                Some(WebFramePump::start(window.clone(), self.event_proxy.clone()));
+            self.web_frame_pump = Some(WebFramePump::start(
+                window.clone(),
+                self.event_proxy.clone(),
+                self.web_frame_gate.clone(),
+            ));
             window.request_redraw();
         }
     }
