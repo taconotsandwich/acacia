@@ -5,7 +5,7 @@ use acacia_import::profile::{PlatformProfile, TextureFormatOverride};
 #[derive(Debug, thiserror::Error)]
 pub enum PlatformError {
     #[error(
-        "unknown target platform '{0}'. Valid targets: windows, linux, macos, android, ios, web"
+        "unknown target platform '{0}'. Valid targets: windows, linux, macos, android, ios, ios-sim, web"
     )]
     UnknownPlatform(String),
 
@@ -20,6 +20,7 @@ pub enum TargetPlatform {
     MacOS,
     Android,
     Ios,
+    IosSimulator,
     Web,
 }
 
@@ -33,6 +34,7 @@ impl FromStr for TargetPlatform {
             "macos" | "osx" | "mac" => Ok(Self::MacOS),
             "android" => Ok(Self::Android),
             "ios" => Ok(Self::Ios),
+            "ios-sim" | "iossimulator" | "ios-simulator" => Ok(Self::IosSimulator),
             "web" | "browser" => Ok(Self::Web),
             other => Err(PlatformError::UnknownPlatform(other.to_string())),
         }
@@ -47,6 +49,7 @@ impl TargetPlatform {
             Self::MacOS => "aarch64-apple-darwin",
             Self::Android => "aarch64-linux-android",
             Self::Ios => "aarch64-apple-ios",
+            Self::IosSimulator => "aarch64-apple-ios-sim",
             Self::Web => "wasm32-unknown-unknown",
         }
     }
@@ -62,19 +65,22 @@ impl TargetPlatform {
             // plain `.so` we dlopen from the Rust runtime.
             Self::Android => "linux-bionic-arm64",
             Self::Ios => "ios-arm64",
+            Self::IosSimulator => "iossimulator-arm64",
             Self::Web => "browser-wasm",
         }
     }
 
-    /// Platforms with no CoreCLR runtime, where C# must always be compiled
-    /// through NativeAOT regardless of the build profile. (Desktop dev builds
-    /// use CoreCLR for fast iteration; a device has no such fallback.)
+    /// Platforms that must always compile C# through NativeAOT regardless of the
+    /// build profile. Desktop dev builds use CoreCLR for fast iteration; a device
+    /// target has no such fallback — Android ships no CoreCLR runtime, and iOS
+    /// forbids JIT entirely, so its managed runtime is AOT-compiled and statically
+    /// linked into the app.
     pub fn requires_nativeaot(&self) -> bool {
-        matches!(self, Self::Android)
+        matches!(self, Self::Android | Self::Ios | Self::IosSimulator)
     }
 
     pub fn is_mobile(&self) -> bool {
-        matches!(self, Self::Android | Self::Ios)
+        matches!(self, Self::Android | Self::Ios | Self::IosSimulator)
     }
 
     pub fn detect_host() -> Self {
@@ -108,7 +114,7 @@ impl TargetPlatform {
                 texture_format: TextureFormatOverride::Astc,
                 max_texture_size: 2048,
             },
-            Self::Ios => PlatformProfile {
+            Self::Ios | Self::IosSimulator => PlatformProfile {
                 name: "ios".to_string(),
                 texture_format: TextureFormatOverride::Astc,
                 max_texture_size: 4096,
@@ -191,6 +197,14 @@ mod tests {
             TargetPlatform::Ios
         );
         assert_eq!(
+            "ios-sim".parse::<TargetPlatform>().unwrap(),
+            TargetPlatform::IosSimulator
+        );
+        assert_eq!(
+            "iossimulator".parse::<TargetPlatform>().unwrap(),
+            TargetPlatform::IosSimulator
+        );
+        assert_eq!(
             "web".parse::<TargetPlatform>().unwrap(),
             TargetPlatform::Web
         );
@@ -238,6 +252,11 @@ mod tests {
             "x86_64-unknown-linux-gnu"
         );
         assert_eq!(TargetPlatform::MacOS.rust_target(), "aarch64-apple-darwin");
+        assert_eq!(TargetPlatform::Ios.rust_target(), "aarch64-apple-ios");
+        assert_eq!(
+            TargetPlatform::IosSimulator.rust_target(),
+            "aarch64-apple-ios-sim"
+        );
         assert_eq!(TargetPlatform::Web.rust_target(), "wasm32-unknown-unknown");
     }
 
@@ -247,12 +266,19 @@ mod tests {
         assert_eq!(TargetPlatform::Linux.dotnet_rid(), "linux-x64");
         assert_eq!(TargetPlatform::MacOS.dotnet_rid(), "osx-arm64");
         assert_eq!(TargetPlatform::Android.dotnet_rid(), "linux-bionic-arm64");
+        assert_eq!(TargetPlatform::Ios.dotnet_rid(), "ios-arm64");
+        assert_eq!(
+            TargetPlatform::IosSimulator.dotnet_rid(),
+            "iossimulator-arm64"
+        );
         assert_eq!(TargetPlatform::Web.dotnet_rid(), "browser-wasm");
     }
 
     #[test]
-    fn android_requires_nativeaot() {
+    fn device_targets_require_nativeaot() {
         assert!(TargetPlatform::Android.requires_nativeaot());
+        assert!(TargetPlatform::Ios.requires_nativeaot());
+        assert!(TargetPlatform::IosSimulator.requires_nativeaot());
         assert!(!TargetPlatform::MacOS.requires_nativeaot());
         assert!(!TargetPlatform::Web.requires_nativeaot());
     }

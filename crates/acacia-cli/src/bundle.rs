@@ -1,5 +1,7 @@
 use std::path::{Path, PathBuf};
 
+use crate::platform::TargetPlatform;
+
 /// Bundle a game build into a macOS .app bundle.
 pub fn bundle_macos(
     output_dir: &Path,
@@ -331,18 +333,25 @@ pub fn bundle_ios(
     output_dir: &Path,
     app_name: &str,
     linked_dir: &Path,
+    target: TargetPlatform,
 ) -> Result<(), std::io::Error> {
+    // Device and simulator share every file; they differ only in which SDK
+    // Xcode links against. `aarch64-apple-ios-sim` -> iphonesimulator,
+    // `aarch64-apple-ios` -> iphoneos.
+    let sdkroot = if target == TargetPlatform::IosSimulator {
+        "iphonesimulator"
+    } else {
+        "iphoneos"
+    };
     let project_dir = output_dir.join(format!("{app_name}-ios"));
     let app_dir = project_dir.join("App");
     let libraries_dir = project_dir.join("Libraries");
     let sources_dir = project_dir.join("Sources");
-    let resources_dir = project_dir.join("Resources");
     let xcodeproj_dir = project_dir.join(format!("{app_name}.xcodeproj"));
 
     std::fs::create_dir_all(&app_dir)?;
     std::fs::create_dir_all(&libraries_dir)?;
     std::fs::create_dir_all(&sources_dir)?;
-    std::fs::create_dir_all(&resources_dir)?;
     std::fs::create_dir_all(&xcodeproj_dir)?;
 
     let runtime = find_named_or_ext(linked_dir, "libacacia_runtime.a", "a").ok_or_else(|| {
@@ -352,8 +361,14 @@ pub fn bundle_ios(
         )
     })?;
     std::fs::copy(runtime, libraries_dir.join("libacacia_runtime.a"))?;
-    copy_optional_dir(&linked_dir.join("data"), &resources_dir.join("data"))?;
-    copy_optional_dir(&linked_dir.join("scripts"), &resources_dir.join("scripts"))?;
+    // iOS app bundles are flat: resources must land at the `.app` root, not in a
+    // `Resources/` subdirectory (that is the macOS layout, which MobileInstallation
+    // rejects with "bundle format unrecognized"). Stage `data`/`scripts` directly
+    // under the project dir so the pbxproj folder references copy them to
+    // `<App>.app/data` and `<App>.app/scripts`, where the runtime's data-dir
+    // discovery probes first (the executable's sibling `data`).
+    copy_optional_dir(&linked_dir.join("data"), &project_dir.join("data"))?;
+    copy_optional_dir(&linked_dir.join("scripts"), &project_dir.join("scripts"))?;
 
     std::fs::write(
         sources_dir.join("main.m"),
@@ -397,12 +412,14 @@ int main(int argc, char * argv[]) {
     )?;
     std::fs::write(
         xcodeproj_dir.join("project.pbxproj"),
-        ios_pbxproj(app_name, &sanitize_identifier(app_name)),
+        ios_pbxproj(app_name, &sanitize_identifier(app_name), sdkroot),
     )?;
-    std::fs::write(
-        project_dir.join("README.txt"),
-        "This bundle contains an Xcode project, the Acacia iOS runtime static library, Objective-C entrypoint, Info.plist, and staged resources. Use Xcode signing to produce an installable IPA.\n",
-    )?;
+    let readme = if target == TargetPlatform::IosSimulator {
+        "This bundle contains an Xcode project, the Acacia iOS runtime static library, Objective-C entrypoint, Info.plist, and staged resources. It targets the iOS Simulator (SDKROOT=iphonesimulator); build with `xcodebuild -project <name>.xcodeproj -sdk iphonesimulator` and run via `xcrun simctl install/launch` (no code signing required).\n"
+    } else {
+        "This bundle contains an Xcode project, the Acacia iOS runtime static library, Objective-C entrypoint, Info.plist, and staged resources. It targets iOS devices (SDKROOT=iphoneos); use Xcode signing to produce an installable IPA.\n"
+    };
+    std::fs::write(project_dir.join("README.txt"), readme)?;
 
     Ok(())
 }
@@ -489,7 +506,7 @@ pub(crate) fn sanitize_identifier(value: &str) -> String {
     }
 }
 
-fn ios_pbxproj(app_name: &str, bundle_id_suffix: &str) -> String {
+fn ios_pbxproj(app_name: &str, bundle_id_suffix: &str, sdkroot: &str) -> String {
     format!(
         r#"// !$*UTF8*$!
 {{
@@ -575,8 +592,11 @@ fn ios_pbxproj(app_name: &str, bundle_id_suffix: &str) -> String {
         }};
         000000000000000000000007 /* Resources */ = {{
             isa = PBXGroup;
-            children = (000000000000000000000041 /* Resources */);
-            path = Resources;
+            children = (
+                000000000000000000000041 /* data */,
+                000000000000000000000044 /* scripts */,
+            );
+            name = Resources;
             sourceTree = "<group>";
         }};
         000000000000000000000008 /* Libraries */ = {{
@@ -604,10 +624,16 @@ fn ios_pbxproj(app_name: &str, bundle_id_suffix: &str) -> String {
             path = main.m;
             sourceTree = "<group>";
         }};
-        000000000000000000000041 /* Resources */ = {{
+        000000000000000000000041 /* data */ = {{
             isa = PBXFileReference;
             lastKnownFileType = folder;
-            path = .;
+            path = data;
+            sourceTree = "<group>";
+        }};
+        000000000000000000000044 /* scripts */ = {{
+            isa = PBXFileReference;
+            lastKnownFileType = folder;
+            path = scripts;
             sourceTree = "<group>";
         }};
         000000000000000000000042 /* libacacia_runtime.a */ = {{
@@ -693,9 +719,13 @@ fn ios_pbxproj(app_name: &str, bundle_id_suffix: &str) -> String {
             isa = PBXBuildFile;
             fileRef = 000000000000000000000042 /* libacacia_runtime.a */;
         }};
-        000000000000000000000052 /* Resources in Resources */ = {{
+        000000000000000000000052 /* data in Resources */ = {{
             isa = PBXBuildFile;
-            fileRef = 000000000000000000000041 /* Resources */;
+            fileRef = 000000000000000000000041 /* data */;
+        }};
+        000000000000000000000053 /* scripts in Resources */ = {{
+            isa = PBXBuildFile;
+            fileRef = 000000000000000000000044 /* scripts */;
         }};
         000000000000000000000070 /* Metal.framework in Frameworks */ = {{
             isa = PBXBuildFile;
@@ -759,7 +789,10 @@ fn ios_pbxproj(app_name: &str, bundle_id_suffix: &str) -> String {
         000000000000000000000012 /* Resources */ = {{
             isa = PBXResourcesBuildPhase;
             buildActionMask = 2147483647;
-            files = (000000000000000000000052 /* Resources in Resources */);
+            files = (
+                000000000000000000000052 /* data in Resources */,
+                000000000000000000000053 /* scripts in Resources */,
+            );
             runOnlyForDeploymentPostprocessing = 0;
         }};
         000000000000000000000020 /* Build configuration list for PBXProject */ = {{
@@ -783,14 +816,14 @@ fn ios_pbxproj(app_name: &str, bundle_id_suffix: &str) -> String {
         000000000000000000000021 /* Debug */ = {{
             isa = XCBuildConfiguration;
             buildSettings = {{
-                SDKROOT = iphoneos;
+                SDKROOT = {sdkroot};
             }};
             name = Debug;
         }};
         000000000000000000000022 /* Release */ = {{
             isa = XCBuildConfiguration;
             buildSettings = {{
-                SDKROOT = iphoneos;
+                SDKROOT = {sdkroot};
             }};
             name = Release;
         }};
@@ -804,7 +837,8 @@ fn ios_pbxproj(app_name: &str, bundle_id_suffix: &str) -> String {
                 OTHER_LDFLAGS = "-lacacia_runtime -lobjc -liconv";
                 PRODUCT_BUNDLE_IDENTIFIER = com.acacia.{bundle_id_suffix};
                 PRODUCT_NAME = "{app_name}";
-                SDKROOT = iphoneos;
+                SDKROOT = {sdkroot};
+                SUPPORTED_PLATFORMS = {sdkroot};
                 TARGETED_DEVICE_FAMILY = "1,2";
             }};
             name = Debug;
@@ -819,7 +853,8 @@ fn ios_pbxproj(app_name: &str, bundle_id_suffix: &str) -> String {
                 OTHER_LDFLAGS = "-lacacia_runtime -lobjc -liconv";
                 PRODUCT_BUNDLE_IDENTIFIER = com.acacia.{bundle_id_suffix};
                 PRODUCT_NAME = "{app_name}";
-                SDKROOT = iphoneos;
+                SDKROOT = {sdkroot};
+                SUPPORTED_PLATFORMS = {sdkroot};
                 TARGETED_DEVICE_FAMILY = "1,2";
             }};
             name = Release;
@@ -830,6 +865,7 @@ fn ios_pbxproj(app_name: &str, bundle_id_suffix: &str) -> String {
 "#,
         app_name = app_name,
         bundle_id_suffix = bundle_id_suffix,
+        sdkroot = sdkroot,
     )
 }
 
@@ -889,16 +925,22 @@ mod tests {
         std::fs::write(linked.join("data/catalog.bin"), "fake").unwrap();
 
         let out = dir.path().join("out");
-        bundle_ios(&out, "TestGame", &linked).unwrap();
+        bundle_ios(&out, "TestGame", &linked, TargetPlatform::Ios).unwrap();
 
         let project = out.join("TestGame-ios");
         assert!(project.join("Libraries/libacacia_runtime.a").exists());
         assert!(project.join("Sources/main.m").exists());
         assert!(project.join("App/Info.plist").exists());
-        assert!(project.join("Resources/data/catalog.bin").exists());
+        // iOS bundles are flat: assets stage at the project root so xcodebuild
+        // copies them to `<App>.app/data`, not `<App>.app/Resources/data`
+        // (the macOS layout MobileInstallation rejects).
+        assert!(project.join("data/catalog.bin").exists());
 
         let pbxproj =
             std::fs::read_to_string(project.join("TestGame.xcodeproj/project.pbxproj")).unwrap();
+        // Device target links against the device SDK.
+        assert!(pbxproj.contains("SDKROOT = iphoneos;"));
+        assert!(!pbxproj.contains("iphonesimulator"));
         // Every system framework the Rust static library needs to relink under
         // Xcode must appear both as a file reference and in the Frameworks phase.
         // This set is the one the linked iOS binary actually loads (verified
@@ -927,6 +969,36 @@ mod tests {
         assert!(pbxproj.contains("libacacia_runtime.a in Frameworks"));
         // The objc runtime and iconv arrive as dylibs, not frameworks.
         assert!(pbxproj.contains("-lobjc -liconv"));
+    }
+
+    #[test]
+    fn test_bundle_ios_simulator() {
+        let dir = tempfile::tempdir().unwrap();
+        let linked = dir.path().join("linked");
+        std::fs::create_dir_all(&linked).unwrap();
+        std::fs::write(linked.join("libacacia_runtime.a"), "fake").unwrap();
+
+        let out = dir.path().join("out");
+        bundle_ios(&out, "TestGame", &linked, TargetPlatform::IosSimulator).unwrap();
+
+        let project = out.join("TestGame-ios");
+        // The simulator bundle is byte-identical to the device bundle except for
+        // the SDK it links against: iphonesimulator, never iphoneos.
+        assert!(project.join("Libraries/libacacia_runtime.a").exists());
+        assert!(project.join("Sources/main.m").exists());
+
+        let pbxproj =
+            std::fs::read_to_string(project.join("TestGame.xcodeproj/project.pbxproj")).unwrap();
+        assert!(pbxproj.contains("SDKROOT = iphonesimulator;"));
+        assert!(pbxproj.contains("SUPPORTED_PLATFORMS = iphonesimulator;"));
+        assert!(!pbxproj.contains("iphoneos"));
+        // The same frameworks and runtime link regardless of SDK.
+        assert!(pbxproj.contains("libacacia_runtime.a in Frameworks"));
+        assert!(pbxproj.contains("Metal.framework in Frameworks"));
+        assert!(pbxproj.contains("-lobjc -liconv"));
+
+        let readme = std::fs::read_to_string(project.join("README.txt")).unwrap();
+        assert!(readme.contains("iphonesimulator"));
     }
 
     #[test]
