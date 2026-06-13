@@ -1414,12 +1414,12 @@ fn load_managed_scripts(app: &mut App, data_dir: &std::path::Path) {
 
 #[cfg(not(target_arch = "wasm32"))]
 fn load_native_scripts(app: &mut App, scripts_dir: &std::path::Path) -> bool {
-    let Some(library) = first_native_script_library(&scripts_dir) else {
+    let Some((runtime_result, source)) = open_native_runtime(scripts_dir) else {
         return false;
     };
 
     let result = (|| -> Result<(), acacia_scripting::hosting::runtime::ScriptingError> {
-        let runtime = acacia_scripting::hosting::nativeaot::NativeAotRuntime::load(&library)?;
+        let runtime = runtime_result?;
         let (dispatcher, data_dispatcher) = {
             let Some(_world_guard) = acacia_scripting::ffi::world_ptr::enter_world_ptr(
                 &mut app.world as *mut acacia_ecs::World,
@@ -1450,7 +1450,7 @@ fn load_native_scripts(app: &mut App, scripts_dir: &std::path::Path) -> bool {
 
     match result {
         Ok(()) => {
-            tracing::info!("loaded NativeAOT scripts from {}", library.display());
+            tracing::info!("loaded NativeAOT scripts from {source}");
             true
         }
         Err(err) => {
@@ -1458,6 +1458,41 @@ fn load_native_scripts(app: &mut App, scripts_dir: &std::path::Path) -> bool {
             false
         }
     }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+type NativeRuntimeLoad = (
+    Result<
+        acacia_scripting::hosting::nativeaot::NativeAotRuntime,
+        acacia_scripting::hosting::runtime::ScriptingError,
+    >,
+    String,
+);
+
+/// Acquire the NativeAOT runtime for this platform along with a description of
+/// where it came from. On most targets the managed runtime is a shared library
+/// staged next to the scripts, so resolve and load it (returns `None` when no
+/// such library is present). On iOS the managed runtime is statically linked
+/// into the app binary — there is no app-private library to `dlopen` — so bind
+/// directly to its exported entry points. The build only links such a binary
+/// when the scripts were AOT-compiled, and the caller has already verified the
+/// scripts directory exists, so the runtime is always available there.
+#[cfg(all(not(target_arch = "wasm32"), not(target_os = "ios")))]
+fn open_native_runtime(scripts_dir: &std::path::Path) -> Option<NativeRuntimeLoad> {
+    let library = first_native_script_library(scripts_dir)?;
+    let source = library.display().to_string();
+    Some((
+        acacia_scripting::hosting::nativeaot::NativeAotRuntime::load(&library),
+        source,
+    ))
+}
+
+#[cfg(all(not(target_arch = "wasm32"), target_os = "ios"))]
+fn open_native_runtime(_scripts_dir: &std::path::Path) -> Option<NativeRuntimeLoad> {
+    Some((
+        acacia_scripting::hosting::nativeaot::NativeAotRuntime::from_static(),
+        "statically linked app binary".to_string(),
+    ))
 }
 
 /// Load each configured native C-ABI plugin dylib from the data dir and, if a
@@ -1634,7 +1669,9 @@ pub fn setup_managed_play(
 #[cfg(all(not(target_arch = "wasm32"), target_os = "android"))]
 const ANDROID_MANAGED_SONAME: &str = "libacacia_managed_scripts.so";
 
-#[cfg(not(target_arch = "wasm32"))]
+// iOS statically links its managed NativeAOT scripts into the app binary, so
+// there is no library file to scan for; the static loader binds them directly.
+#[cfg(all(not(target_arch = "wasm32"), not(target_os = "ios")))]
 fn first_native_script_library(scripts_dir: &std::path::Path) -> Option<std::path::PathBuf> {
     // Android: the managed library lives in the read-only `nativeLibraryDir`
     // (staged into the APK's `jniLibs/`), not the extracted, writable scripts
@@ -1707,7 +1744,8 @@ fn native_script_extension() -> &'static str {
         target_os = "macos",
         target_os = "linux",
         target_os = "windows",
-        target_os = "android"
+        target_os = "android",
+        target_os = "ios"
     ))
 ))]
 fn native_script_extension() -> &'static str {
