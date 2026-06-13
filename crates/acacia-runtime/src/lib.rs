@@ -712,20 +712,38 @@ fn discover_data_dir() -> Option<std::path::PathBuf> {
     }
 
     let exe = std::env::current_exe().ok();
+    let cwd = std::env::current_dir().ok();
+    data_dir_candidates(exe.as_deref(), cwd.as_deref())
+        .into_iter()
+        .find(|path| path.exists())
+}
+
+/// Build the ordered list of locations to probe for the asset `data` dir,
+/// given the executable path and current working directory.
+///
+/// Split out from [`discover_data_dir`] so the platform-specific layouts can be
+/// unit-tested without depending on the real process environment.
+fn data_dir_candidates(
+    exe: Option<&std::path::Path>,
+    cwd: Option<&std::path::Path>,
+) -> Vec<std::path::PathBuf> {
     let mut candidates = Vec::new();
-    if let Some(exe) = exe.as_ref() {
-        if let Some(parent) = exe.parent() {
-            candidates.push(parent.join("data"));
-            if let Some(contents) = parent.parent() {
-                candidates.push(contents.join("Resources/data"));
-            }
+    if let Some(parent) = exe.and_then(std::path::Path::parent) {
+        // Desktop / dev layout: assets sit beside the executable.
+        candidates.push(parent.join("data"));
+        // iOS app bundle: the executable lives at the bundle root and the
+        // bundler stages assets through a copied `Resources/` folder, so the
+        // data dir lands at `<App>.app/Resources/data`.
+        candidates.push(parent.join("Resources/data"));
+        if let Some(contents) = parent.parent() {
+            // macOS `.app`: `<App>.app/Contents/MacOS/<exe>` → sibling Resources.
+            candidates.push(contents.join("Resources/data"));
         }
     }
-    if let Ok(cwd) = std::env::current_dir() {
+    if let Some(cwd) = cwd {
         candidates.push(cwd.join("data"));
     }
-
-    candidates.into_iter().find(|path| path.exists())
+    candidates
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -2135,6 +2153,27 @@ fn android_main(android_app: acacia_winit::AndroidApp) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn data_dir_candidates_cover_platform_layouts() {
+        use std::path::{Path, PathBuf};
+
+        // iOS: the executable is at the app-bundle root; assets staged through
+        // the copied `Resources/` folder must be discoverable.
+        let ios = data_dir_candidates(Some(Path::new("/var/containers/App.app/MyGame")), None);
+        assert!(ios.contains(&PathBuf::from("/var/containers/App.app/data")));
+        assert!(ios.contains(&PathBuf::from("/var/containers/App.app/Resources/data")));
+
+        // macOS: `<App>.app/Contents/MacOS/<exe>` keeps assets in the sibling
+        // Resources directory.
+        let macos =
+            data_dir_candidates(Some(Path::new("/Apps/Game.app/Contents/MacOS/Game")), None);
+        assert!(macos.contains(&PathBuf::from("/Apps/Game.app/Contents/Resources/data")));
+
+        // The working directory is always probed when provided.
+        let cwd = data_dir_candidates(None, Some(Path::new("/work")));
+        assert_eq!(cwd, vec![PathBuf::from("/work/data")]);
+    }
 
     #[test]
     fn default_scene_has_camera_and_renderable() {
