@@ -146,12 +146,32 @@ pub fn build_app() -> App {
     retain_managed_pinvoke_exports();
     let mut app = App::new();
     app.add_plugins(MinimalPlugins);
-    add_platform_plugins(&mut app);
     #[cfg(not(target_arch = "wasm32"))]
     {
-        add_project_plugins(&mut app);
+        // Resolve the project's plugin groups before assembling render plugins
+        // so a 2D-only project can skip the 3D material pipelines entirely.
+        // Those pipelines bind up to 6 descriptor sets, exceeding the
+        // `maxBoundDescriptorSets` minimum of 4 that mobile Vulkan -- and the
+        // Android emulator's SwiftShader device -- enforce. Mirrors the 2D-only
+        // branch of `build_web_app`.
+        let config = discover_data_dir()
+            .map(|dir| RuntimeConfig::load(&dir).unwrap_or_default())
+            .unwrap_or_default();
+        if config.is_2d_only() {
+            add_platform_plugins_before_render_core(&mut app);
+            app.add_plugin(acacia_render::RenderCorePlugin);
+            app.add_plugin(acacia_gpu::GpuPlugin);
+            add_2d_render_pipeline(&mut app);
+            apply_runtime_config(&mut app, &config);
+            add_2d_tail_plugins(&mut app);
+        } else {
+            add_platform_plugins(&mut app);
+            add_project_plugins(&mut app);
+        }
         boot_project(&mut app);
     }
+    #[cfg(target_arch = "wasm32")]
+    add_platform_plugins(&mut app);
     app
 }
 
@@ -286,16 +306,22 @@ fn add_platform_tail_plugins(app: &mut App) {
     app.add_plugin(acacia_winit::WinitPlugin);
 }
 
-#[cfg(target_arch = "wasm32")]
-fn add_web_2d_tail_plugins(app: &mut App) {
+/// Tail plugins for the 2D-only render path: the UI overlays the 2D
+/// pipeline's graph-output target, then windowing closes out the plugin set.
+/// Shared by the native and web 2D-only boot paths.
+fn add_2d_tail_plugins(app: &mut App) {
     app.add_plugin(acacia_ui::UiPlugin::with_overlay_target(
         acacia_render::FRAME_TARGET_GRAPH_OUTPUT,
     ));
     app.add_plugin(acacia_winit::WinitPlugin);
 }
 
-#[cfg(target_arch = "wasm32")]
-fn add_web_2d_render_pipeline(app: &mut App) {
+/// Install the 2D render pipeline used when a project skips the 3D material
+/// plugins. Creates the `RenderPipeline` resource (if absent) and drives it
+/// each frame from `Phase::Render`. Shared by the native and web 2D-only boot
+/// paths; must run before the `2D` plugin group so the sprite/tilemap render
+/// features have a `RenderPipeline` to register into.
+fn add_2d_render_pipeline(app: &mut App) {
     if app
         .world
         .get_resource::<acacia_render::RenderPipeline>()
@@ -518,7 +544,11 @@ impl Default for RuntimeConfig {
 }
 
 impl RuntimeConfig {
-    #[cfg(target_arch = "wasm32")]
+    /// A project is 2D-only when it opts into the `2D` plugin group and not
+    /// `3D`. Such projects skip the 3D material pipelines, which bind up to 6
+    /// descriptor sets and exceed the `maxBoundDescriptorSets` minimum of 4
+    /// that mobile Vulkan (and the Android emulator's SwiftShader) enforce, and
+    /// render through the 2D pipeline instead.
     fn is_2d_only(&self) -> bool {
         self.plugins.iter().any(|group| group == "2D")
             && !self.plugins.iter().any(|group| group == "3D")
@@ -763,13 +793,13 @@ async fn build_web_app(
     }
     acacia_gpu::GpuPlugin::insert_device(&mut app, gpu);
     if web_2d_only {
-        add_web_2d_render_pipeline(&mut app);
+        add_2d_render_pipeline(&mut app);
     } else {
         add_platform_plugins_after_gpu(&mut app);
     }
     apply_runtime_config(&mut app, &config);
     if web_2d_only {
-        add_web_2d_tail_plugins(&mut app);
+        add_2d_tail_plugins(&mut app);
     }
     apply_project_name(&mut app, &config);
     configure_persistence(&mut app, &config);
