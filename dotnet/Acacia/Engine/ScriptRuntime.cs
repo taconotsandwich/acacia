@@ -345,6 +345,24 @@ public static class ScriptRuntime
     {
         var paths = new List<string>();
 
+        // When the managed library is not co-located with its data files -- on
+        // Android the `.so` loads from the read-only nativeLibraryDir while
+        // assets are extracted to internal storage -- neither AppContext nor the
+        // current directory points at the field map. The runtime exports
+        // ACACIA_DATA_DIR at the extracted "data" directory; field_map.bin sits
+        // under its sibling "scripts" directory. Probe these first.
+        var dataDir = Environment.GetEnvironmentVariable("ACACIA_DATA_DIR");
+        if (!string.IsNullOrWhiteSpace(dataDir))
+        {
+            var trimmed = dataDir.TrimEnd(
+                Path.DirectorySeparatorChar,
+                Path.AltDirectorySeparatorChar);
+            paths.Add(Path.Combine(trimmed, "field_map.bin"));
+            var root = Path.GetDirectoryName(trimmed);
+            if (!string.IsNullOrWhiteSpace(root))
+                paths.Add(Path.Combine(root, "scripts", "field_map.bin"));
+        }
+
         if (!string.IsNullOrWhiteSpace(AppContext.BaseDirectory))
         {
             paths.Add(Path.Combine(AppContext.BaseDirectory, "field_map.bin"));

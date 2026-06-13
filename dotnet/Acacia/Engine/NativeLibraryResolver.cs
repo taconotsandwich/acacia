@@ -52,13 +52,33 @@ internal static class NativeLibraryResolver
 
     private static readonly Lazy<bool> _mainProgramHasNativeRegistrationFfi = new(() =>
     {
-        if (!_mainProgramHasFfi.Value)
+        // Desktop / iOS: the FFI (including the native registration surface) is
+        // linked into the main program.
+        if (_mainProgramHasFfi.Value)
+        {
+            return NativeLibrary.TryGetExport(
+                NativeLibrary.GetMainProgramHandle(),
+                "acacia_data_register_type",
+                out _);
+        }
+
+        // `dotnet test` and other non-runtime hosts ship the `acacia_net`
+        // cdylib, which carries only the networking ABI subset (no
+        // `acacia_data_register_type`) and drives its own `WORLD_CONTEXT`.
+        // They must keep registering managed factories only, so bail before
+        // touching the runtime aggregate -- loading it here would route their
+        // P/Invokes at a foreign world. The device build never ships
+        // `acacia_net`, so this probe is false only off-device.
+        if (NativeLibrary.TryLoad("acacia_net", typeof(NativeMethods).Assembly, null, out _))
             return false;
 
-        return NativeLibrary.TryGetExport(
-            NativeLibrary.GetMainProgramHandle(),
-            "acacia_data_register_type",
-            out _);
+        // Android: the native registration FFI is exported by the
+        // already-loaded `libacacia_runtime.so` (the NativeActivity's library).
+        // The `app_process` main-program handle cannot see those symbols, so
+        // resolve the runtime by soname -- mirrors the `acacia_ffi` resolution
+        // in `Resolve`.
+        return NativeLibrary.TryLoad("acacia_runtime", typeof(NativeMethods).Assembly, null, out IntPtr runtime)
+            && NativeLibrary.TryGetExport(runtime, "acacia_data_register_type", out _);
     });
 
     internal static bool MainProgramHasNativeRegistrationFfi =>
@@ -205,6 +225,21 @@ internal static class NativeLibraryResolver
 
             if (NativeLibrary.TryLoad("acacia_net", typeof(NativeMethods).Assembly, searchPath, out IntPtr netHandle))
                 return netHandle;
+
+            // Android: the engine FFI is exported by `libacacia_runtime.so`,
+            // which the NativeActivity loads into an isolated linker namespace.
+            // The managed scripts ship as a SEPARATE `.so`, so their P/Invokes
+            // resolve through this callback rather than self-linkage (as on iOS,
+            // where the FFI is statically linked into the main binary and the
+            // `_mainProgramHasFfi` branch above wins). `GetMainProgramHandle()`
+            // is `dlopen(NULL)` -> the `app_process` zygote, whose `dlsym`
+            // cannot see the runtime library's symbols, and no `acacia_net`
+            // cdylib ships on device. Resolve the runtime aggregate by soname:
+            // `dlopen` returns the already-loaded instance with the full FFI
+            // surface (entity, asset, audio, UI, networking, ...).
+            if (NativeLibrary.TryLoad("acacia_runtime", typeof(NativeMethods).Assembly, searchPath, out IntPtr runtimeHandle))
+                return runtimeHandle;
+
             return NativeLibrary.GetMainProgramHandle();
         }
 

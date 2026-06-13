@@ -50,7 +50,17 @@ pub struct NativeAotRuntime {
 impl NativeAotRuntime {
     /// Load a NativeAOT-compiled shared library and resolve its entry points.
     pub fn load(lib_path: &Path) -> Result<Self, ScriptingError> {
-        if !lib_path.exists() {
+        // A bare soname (no directory component) is resolved by the dynamic
+        // linker's search path rather than the filesystem. This is how Android
+        // loads the managed library from the read-only `nativeLibraryDir`,
+        // where the runtime cannot name an absolute path. Only verify existence
+        // for real filesystem paths, where a missing file yields a clearer
+        // error than a raw `dlopen` failure would.
+        let is_soname = match lib_path.parent() {
+            Some(parent) => parent.as_os_str().is_empty(),
+            None => true,
+        };
+        if !is_soname && !lib_path.exists() {
             return Err(ScriptingError::AssemblyNotFound(
                 lib_path.display().to_string(),
             ));

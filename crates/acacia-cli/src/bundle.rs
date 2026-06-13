@@ -114,6 +114,12 @@ pub fn bundle_android(
     let jni_dir = main_dir.join("jniLibs/arm64-v8a");
     let assets_dir = main_dir.join("assets");
 
+    // Re-stage the inputs we own from scratch so a rebuild never ships a stale
+    // managed library or asset left behind by an earlier bundle (e.g. a `.so`
+    // that has since moved from `assets/` to `jniLibs/`). Gradle's own build
+    // outputs live elsewhere in the project and are left untouched.
+    let _ = std::fs::remove_dir_all(&jni_dir);
+    let _ = std::fs::remove_dir_all(&assets_dir);
     std::fs::create_dir_all(&jni_dir)?;
     std::fs::create_dir_all(&assets_dir)?;
 
@@ -123,7 +129,11 @@ pub fn bundle_android(
         })?;
     std::fs::copy(native_lib, jni_dir.join("libacacia_runtime.so"))?;
     copy_optional_dir(&linked_dir.join("data"), &assets_dir.join("data"))?;
-    copy_optional_dir(&linked_dir.join("scripts"), &assets_dir.join("scripts"))?;
+    stage_android_scripts(
+        &linked_dir.join("scripts"),
+        &jni_dir,
+        &assets_dir.join("scripts"),
+    )?;
 
     std::fs::write(
         project_dir.join("settings.gradle"),
@@ -225,6 +235,70 @@ android {{
 /// Name of the asset-extraction manifest emitted into `assets/`. Must match the
 /// constant the Android runtime reads (`acacia-winit` asset extraction).
 const ANDROID_ASSET_MANIFEST: &str = "acacia_asset_manifest.txt";
+
+/// Fixed soname under which the managed NativeAOT scripting library is staged
+/// into `jniLibs/`. Android API 29+ refuses to `dlopen` executable code from
+/// app-writable storage, so the managed library cannot ride along in the
+/// extracted `assets/scripts/` tree like other platforms; it must live in the
+/// read-only `nativeLibraryDir`. The runtime loads it by this exact name (see
+/// the matching constant in `acacia-runtime`), letting the dynamic linker
+/// resolve it from `nativeLibraryDir`.
+const ANDROID_MANAGED_SONAME: &str = "libacacia_managed_scripts.so";
+
+/// Stage a project's managed-scripting payload into the Android Gradle project.
+///
+/// The NativeAOT shared library goes into `jniLibs/` (read-only
+/// `nativeLibraryDir`) under [`ANDROID_MANAGED_SONAME`]; the runtime loads it
+/// from there by name. Data files the managed runtime reads at startup --
+/// notably `field_map.bin` -- go into `assets/scripts/` for extraction to
+/// internal storage. NativeAOT debug artifacts (`*.so.dbg`, `*.pdb`) and the
+/// engine's XML doc are dropped: none are needed at runtime, and a stripped
+/// Android build would otherwise carry tens of megabytes of dead weight.
+///
+/// Only the first shared library (sorted, matching the runtime's selection) is
+/// staged as the managed library; a project is expected to produce a single
+/// game assembly.
+fn stage_android_scripts(
+    scripts_src: &Path,
+    jni_dir: &Path,
+    assets_scripts_dir: &Path,
+) -> Result<(), std::io::Error> {
+    if !scripts_src.is_dir() {
+        return Ok(());
+    }
+
+    let mut entries: Vec<PathBuf> = std::fs::read_dir(scripts_src)?
+        .filter_map(|entry| entry.ok().map(|entry| entry.path()))
+        .filter(|path| path.is_file())
+        .collect();
+    entries.sort();
+
+    let mut managed_lib_staged = false;
+    for path in entries {
+        let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
+            continue;
+        };
+        let extension = path.extension().and_then(|e| e.to_str()).unwrap_or("");
+
+        if extension == "so" {
+            if !managed_lib_staged {
+                std::fs::create_dir_all(jni_dir)?;
+                std::fs::copy(&path, jni_dir.join(ANDROID_MANAGED_SONAME))?;
+                managed_lib_staged = true;
+            }
+            continue;
+        }
+
+        if matches!(extension, "dbg" | "pdb" | "xml") {
+            continue;
+        }
+
+        std::fs::create_dir_all(assets_scripts_dir)?;
+        std::fs::copy(&path, assets_scripts_dir.join(name))?;
+    }
+
+    Ok(())
+}
 
 fn write_android_asset_manifest(assets_dir: &Path) -> Result<(), std::io::Error> {
     let mut lines: Vec<String> = collect_files(assets_dir)?

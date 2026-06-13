@@ -1611,16 +1611,41 @@ pub fn setup_managed_play(
     Ok(true)
 }
 
+/// Soname under which the Android bundler stages the managed NativeAOT
+/// scripting library into the APK's `jniLibs/`. Must match the constant of the
+/// same name in `acacia-cli`'s Android bundler. It is loaded by this bare name
+/// so the dynamic linker resolves it from the read-only `nativeLibraryDir`.
+#[cfg(all(not(target_arch = "wasm32"), target_os = "android"))]
+const ANDROID_MANAGED_SONAME: &str = "libacacia_managed_scripts.so";
+
 #[cfg(not(target_arch = "wasm32"))]
 fn first_native_script_library(scripts_dir: &std::path::Path) -> Option<std::path::PathBuf> {
-    let extension = native_script_extension();
-    let mut files = collect_files(scripts_dir).ok()?;
-    files.sort();
-    files.into_iter().find(|path| {
-        path.extension()
-            .and_then(|value| value.to_str())
-            .is_some_and(|value| value == extension)
-    })
+    // Android: the managed library lives in the read-only `nativeLibraryDir`
+    // (staged into the APK's `jniLibs/`), not the extracted, writable scripts
+    // dir, because API 29+ refuses to `dlopen` executable code from app
+    // storage. Load it by the fixed soname the bundler uses and let the dynamic
+    // linker resolve it from `nativeLibraryDir`. `field_map.bin`, co-located in
+    // the extracted scripts dir, marks a managed payload: it is only produced
+    // when the project actually has scripts.
+    #[cfg(target_os = "android")]
+    {
+        scripts_dir
+            .join("field_map.bin")
+            .exists()
+            .then(|| std::path::PathBuf::from(ANDROID_MANAGED_SONAME))
+    }
+
+    #[cfg(not(target_os = "android"))]
+    {
+        let extension = native_script_extension();
+        let mut files = collect_files(scripts_dir).ok()?;
+        files.sort();
+        files.into_iter().find(|path| {
+            path.extension()
+                .and_then(|value| value.to_str())
+                .is_some_and(|value| value == extension)
+        })
+    }
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -1657,9 +1682,17 @@ fn native_script_extension() -> &'static str {
     "dll"
 }
 
+// Android resolves its managed library by soname rather than by scanning for a
+// file extension (see `first_native_script_library`), so it needs no entry
+// here; excluding it keeps this helper from compiling unused on that target.
 #[cfg(all(
     not(target_arch = "wasm32"),
-    not(any(target_os = "macos", target_os = "linux", target_os = "windows"))
+    not(any(
+        target_os = "macos",
+        target_os = "linux",
+        target_os = "windows",
+        target_os = "android"
+    ))
 ))]
 fn native_script_extension() -> &'static str {
     "so"
