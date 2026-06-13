@@ -1355,6 +1355,7 @@ dependencies = [
  "acacia-render",
  "acacia-window",
  "thiserror 2.0.18",
+ "tracing",
  "wasm-bindgen",
  "web-sys",
  "wgpu",

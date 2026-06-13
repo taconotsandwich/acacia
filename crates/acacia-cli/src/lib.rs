@@ -10,4 +10,5 @@ pub mod migrate;
 pub mod new_project;
 pub mod pkg;
 pub mod platform;
+pub mod run;
 pub mod validate_dlc;

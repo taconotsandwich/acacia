@@ -39,13 +39,27 @@ impl GpuDevice {
     ) -> Result<Self, GpuError> {
         let backends = wgpu::Backends::PRIMARY;
 
+        // Validation layers are not packaged in the APK, and the emulator's
+        // guest Vulkan driver (`vulkan.ranchu.so`) segfaults inside
+        // `vkSetDebugUtilsObjectNameEXT` when wgpu labels objects, so disable
+        // the debug/validation instance flags on Android. Every other platform
+        // keeps wgpu's build-config default (validation on in debug builds).
+        #[cfg(target_os = "android")]
+        let flags = wgpu::InstanceFlags::empty();
+        #[cfg(not(target_os = "android"))]
+        let flags = wgpu::InstanceFlags::default();
+
         let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor {
             backends,
+            flags,
             ..Default::default()
         });
 
-        // Reject software renderers (e.g. lavapipe, SwiftShader) which are
-        // extremely slow and burn CPU. Prefer discrete/integrated hardware.
+        // Prefer discrete/integrated hardware and reject software renderers
+        // (e.g. lavapipe, SwiftShader), which are extremely slow and burn CPU --
+        // except on Android, where a software adapter is accepted as a last
+        // resort so the engine still renders on the SwiftShader emulator (see
+        // `select_adapter_async`).
         let adapter = Self::select_adapter_async(&instance, compatible_surface).await?;
 
         let info = adapter.get_info();
@@ -251,9 +265,29 @@ impl GpuDevice {
                     wgpu::DeviceType::Other => 3,
                     wgpu::DeviceType::Cpu => 4,
                 });
-                all.into_iter()
-                    .find(|a| a.get_info().device_type != wgpu::DeviceType::Cpu)
-                    .ok_or(GpuError::NoAdapter)
+                if let Some(hw) = all
+                    .iter()
+                    .position(|a| a.get_info().device_type != wgpu::DeviceType::Cpu)
+                {
+                    return Ok(all.swap_remove(hw));
+                }
+                // No hardware adapter exists. On Android the only Vulkan device
+                // may be a software rasterizer -- notably the SwiftShader-backed
+                // emulator, whose adapter reports as `Cpu`. There a slow rendered
+                // frame beats a black screen, and real devices always expose a
+                // hardware Vulkan GPU so this path is emulator-only. Every other
+                // platform keeps rejecting software fallbacks so a broken GPU
+                // driver fails loudly instead of silently dropping to llvmpipe.
+                #[cfg(target_os = "android")]
+                if let Some(software) = all.into_iter().next() {
+                    tracing::warn!(
+                        "no hardware GPU adapter found; falling back to software \
+                         rendering on '{}'",
+                        software.get_info().name
+                    );
+                    return Ok(software);
+                }
+                Err(GpuError::NoAdapter)
             }
         }
     }

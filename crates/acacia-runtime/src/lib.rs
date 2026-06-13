@@ -6,7 +6,7 @@ use acacia_app::{App, MinimalPlugins};
 // acacia-bindgen (see emit_rust_ffi_retain).
 include!("../../../bindings/output/ffi_retain.rs");
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
 pub fn init_logging() {
     let _ = tracing_subscriber::fmt()
         .with_env_filter(
@@ -16,8 +16,96 @@ pub fn init_logging() {
         .try_init();
 }
 
+// On Android stdout/stderr are discarded, so route `tracing` through the
+// system log (`liblog`) where it surfaces in `adb logcat`.
+#[cfg(target_os = "android")]
+pub fn init_logging() {
+    let _ = tracing_subscriber::fmt()
+        .with_env_filter(
+            tracing_subscriber::EnvFilter::try_from_default_env()
+                .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info")),
+        )
+        .with_ansi(false)
+        .with_writer(logcat::MakeLogcatWriter)
+        .try_init();
+}
+
 #[cfg(target_arch = "wasm32")]
 pub fn init_logging() {}
+
+/// Bridges `tracing` formatted output to the Android system log so it is
+/// visible through `adb logcat`. Each event is buffered and emitted as a single
+/// `__android_log_write` call when the per-event writer is dropped.
+#[cfg(target_os = "android")]
+mod logcat {
+    use std::ffi::{c_char, c_int, CString};
+    use std::io::{self, Write};
+
+    use tracing_subscriber::fmt::MakeWriter;
+
+    // ANDROID_LOG_INFO from <android/log.h>.
+    const ANDROID_LOG_INFO: c_int = 4;
+    const TAG: &[u8] = b"acacia\0";
+
+    #[link(name = "log")]
+    extern "C" {
+        fn __android_log_write(prio: c_int, tag: *const c_char, text: *const c_char) -> c_int;
+    }
+
+    pub struct LogcatWriter {
+        buf: Vec<u8>,
+    }
+
+    impl Write for LogcatWriter {
+        fn write(&mut self, data: &[u8]) -> io::Result<usize> {
+            self.buf.extend_from_slice(data);
+            Ok(data.len())
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    impl Drop for LogcatWriter {
+        fn drop(&mut self) {
+            if self.buf.is_empty() {
+                return;
+            }
+            // logcat appends its own newline; drop trailing line breaks.
+            while matches!(self.buf.last(), Some(b'\n' | b'\r')) {
+                self.buf.pop();
+            }
+            // Interior NULs would truncate the C string passed to liblog.
+            for byte in &mut self.buf {
+                if *byte == 0 {
+                    *byte = b' ';
+                }
+            }
+            if let Ok(message) = CString::new(std::mem::take(&mut self.buf)) {
+                // SAFETY: `TAG` is NUL-terminated and `message` is a valid
+                // NUL-terminated C string; liblog copies both.
+                unsafe {
+                    __android_log_write(
+                        ANDROID_LOG_INFO,
+                        TAG.as_ptr() as *const c_char,
+                        message.as_ptr(),
+                    );
+                }
+            }
+        }
+    }
+
+    pub struct MakeLogcatWriter;
+
+    impl<'a> MakeWriter<'a> for MakeLogcatWriter {
+        type Writer = LogcatWriter;
+
+        fn make_writer(&'a self) -> Self::Writer {
+            LogcatWriter { buf: Vec::new() }
+        }
+    }
+}
 
 #[cfg(target_arch = "wasm32")]
 #[wasm_bindgen::prelude::wasm_bindgen]
@@ -1972,6 +2060,10 @@ pub extern "C" fn acacia_runtime_run_native() {
 #[no_mangle]
 fn android_main(android_app: acacia_winit::AndroidApp) {
     init_logging();
+    // Extract APK-bundled assets to internal storage and point
+    // `ACACIA_DATA_DIR` at them before `build_app()` boots the project, since
+    // boot reads asset data and managed scripts from that directory.
+    acacia_winit::prepare_android_assets(&android_app);
     if let Err(err) = acacia_winit::run_android(build_app(), android_app) {
         tracing::error!("acacia runtime failed: {err}");
     }

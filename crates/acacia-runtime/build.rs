@@ -11,7 +11,43 @@ fn main() {
     #[cfg(target_os = "linux")]
     println!("cargo:rustc-link-arg-bin=acacia-runtime=-Wl,--export-dynamic");
 
+    link_android_cxx_runtime();
     link_static_native_plugins();
+}
+
+// The Android NDK's `libc++_static.a` -- pulled into the link by C++
+// dependencies such as the `oboe` audio backend -- needs `libc++abi` and
+// `libunwind` for its exception/RTTI symbols (`__cxa_*`, `operator new`/
+// `delete`, `typeinfo for ...`). rustc links with `-nodefaultlibs`, so the NDK
+// clang driver does not add the C++ runtime automatically. Emit the three
+// libraries as a group *after* the default crate libs so the linker can satisfy
+// their circular `libc++_static <-> libc++abi <-> libunwind` references;
+// without this the runtime fails to link the moment any reachable code path
+// touches `std::string`/exceptions inside the static libc++.
+//
+// `rustc-link-arg` (unscoped) applies to every final link product -- both the
+// `libacacia_runtime.so` cdylib loaded by `NativeActivity` and the
+// `acacia-runtime` binary -- which `cargo build -p acacia-runtime` builds
+// together for the Android target.
+//
+// Keyed on `CARGO_CFG_TARGET_OS` (the build *target*) rather than
+// `cfg!(target_os = "android")`: build scripts are compiled for the host, so a
+// `cfg!` check would describe the host (macOS) and never fire on a cross
+// compile.
+fn link_android_cxx_runtime() {
+    println!("cargo:rerun-if-env-changed=CARGO_CFG_TARGET_OS");
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("android") {
+        return;
+    }
+    for arg in [
+        "-Wl,--start-group",
+        "-lc++_static",
+        "-lc++abi",
+        "-lunwind",
+        "-Wl,--end-group",
+    ] {
+        println!("cargo:rustc-link-arg={arg}");
+    }
 }
 
 // RELEASE static linking for native plugins (the design notes). In a release

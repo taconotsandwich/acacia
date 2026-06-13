@@ -11,6 +11,7 @@ use acacia_cli::migrate::{cmd_migrate_rename_materials, cmd_migrate_settings};
 use acacia_cli::new_project::cmd_new;
 use acacia_cli::pkg;
 use acacia_cli::platform::TargetPlatform;
+use acacia_cli::run::cmd_run;
 use acacia_cli::validate_dlc::validate_dlc;
 
 #[derive(Parser)]
@@ -55,6 +56,24 @@ enum Commands {
         /// Path to the base catalog to validate the DLC against. Requires --dlc.
         #[arg(long, requires = "dlc")]
         validate_against: Option<PathBuf>,
+    },
+
+    /// Build an Acacia project and deploy it to a connected device.
+    ///
+    /// Currently Android-only: assembles a debug APK, installs it over `adb`,
+    /// and launches the NativeActivity on the connected device/emulator.
+    Run {
+        /// Path to the project directory.
+        #[arg(long, default_value = ".")]
+        project: PathBuf,
+
+        /// Build profile: dev or release.
+        #[arg(long, default_value = "dev")]
+        profile: String,
+
+        /// Target platform. Currently only `android` is supported.
+        #[arg(long, default_value = "android")]
+        target: String,
     },
 
     /// Create a new Acacia project.
@@ -268,6 +287,28 @@ fn main() {
                 };
                 cmd_build(&project, profile, target, headless)
             }
+        }
+
+        Commands::Run {
+            project,
+            profile,
+            target,
+        } => {
+            let profile = match profile.parse() {
+                Ok(p) => p,
+                Err(e) => {
+                    eprintln!("error: {e}");
+                    std::process::exit(1);
+                }
+            };
+            let target = match target.parse() {
+                Ok(t) => t,
+                Err(e) => {
+                    eprintln!("error: {e}");
+                    std::process::exit(1);
+                }
+            };
+            cmd_run(&project, profile, target)
         }
 
         Commands::New {

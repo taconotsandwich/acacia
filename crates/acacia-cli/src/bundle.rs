@@ -183,7 +183,6 @@ android {{
             r#"<manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application
         android:allowBackup="false"
-        android:extractNativeLibs="true"
         android:hasCode="false"
         android:label="{app_name}">
         <activity
@@ -204,7 +203,54 @@ android {{
         ),
     )?;
 
+    // Emit a manifest of every bundled asset (paths relative to `assets/`).
+    // On Android the runtime cannot recursively enumerate APK asset
+    // directories through AAssetManager, so it reads this list to know which
+    // files to extract to internal storage on launch.
+    write_android_asset_manifest(&assets_dir)?;
+
+    // `local.properties` points Gradle at the host SDK so the emitted project
+    // builds both from our CLI and when opened directly in Android Studio.
+    // Best effort: skipped when no SDK can be located.
+    if let Some(sdk) = resolve_android_sdk() {
+        std::fs::write(
+            project_dir.join("local.properties"),
+            format!("sdk.dir={}\n", sdk.display()),
+        )?;
+    }
+
     Ok(())
+}
+
+/// Name of the asset-extraction manifest emitted into `assets/`. Must match the
+/// constant the Android runtime reads (`acacia-winit` asset extraction).
+const ANDROID_ASSET_MANIFEST: &str = "acacia_asset_manifest.txt";
+
+fn write_android_asset_manifest(assets_dir: &Path) -> Result<(), std::io::Error> {
+    let mut lines: Vec<String> = collect_files(assets_dir)?
+        .iter()
+        .filter_map(|path| path.strip_prefix(assets_dir).ok())
+        .map(|rel| rel.to_string_lossy().replace('\\', "/"))
+        .filter(|rel| rel != ANDROID_ASSET_MANIFEST)
+        .collect();
+    lines.sort();
+    std::fs::write(assets_dir.join(ANDROID_ASSET_MANIFEST), lines.join("\n"))
+}
+
+/// Locate the Android SDK root from the standard environment variables, falling
+/// back to the conventional macOS install path.
+pub(crate) fn resolve_android_sdk() -> Option<PathBuf> {
+    for key in ["ANDROID_HOME", "ANDROID_SDK_ROOT"] {
+        if let Some(value) = std::env::var_os(key) {
+            let path = PathBuf::from(value);
+            if path.exists() {
+                return Some(path);
+            }
+        }
+    }
+    let home = std::env::var_os("HOME")?;
+    let path = PathBuf::from(home).join("Library/Android/sdk");
+    path.exists().then_some(path)
 }
 
 pub fn bundle_ios(
@@ -352,7 +398,7 @@ fn find_named_or_ext(dir: &Path, name: &str, ext: &str) -> Option<PathBuf> {
         })
 }
 
-fn sanitize_identifier(value: &str) -> String {
+pub(crate) fn sanitize_identifier(value: &str) -> String {
     let mut out = String::new();
     for ch in value.chars() {
         if ch.is_ascii_alphanumeric() {

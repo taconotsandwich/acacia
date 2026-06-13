@@ -2677,22 +2677,25 @@ fn configure_runtime_build_env(
         ))
     })?;
     let clang = bin_dir.join("aarch64-linux-android26-clang");
+    let clangxx = bin_dir.join("aarch64-linux-android26-clang++");
     let ar = bin_dir.join("llvm-ar");
-    if !clang.exists() {
-        return Err(CliError::Other(format!(
-            "Android NDK is missing {}",
-            clang.display()
-        )));
-    }
-    if !ar.exists() {
-        return Err(CliError::Other(format!(
-            "Android NDK is missing {}",
-            ar.display()
-        )));
+    for tool in [&clang, &clangxx, &ar] {
+        if !tool.exists() {
+            return Err(CliError::Other(format!(
+                "Android NDK is missing {}",
+                tool.display()
+            )));
+        }
     }
 
     command.env("ANDROID_NDK_HOME", &ndk);
     command.env("CC_aarch64_linux_android", &clang);
+    // C++ deps (oboe audio backend, meshopt) compile through the `cc` crate,
+    // which needs the C++ driver explicitly. Without `CXX_*` cc-rs falls back to
+    // the GNU-style name `aarch64-linux-android-clang++`, which the NDK does not
+    // ship (its drivers carry the API-level suffix, e.g. `...android26-clang++`),
+    // so the C++ sources fail to compile.
+    command.env("CXX_aarch64_linux_android", &clangxx);
     command.env("AR_aarch64_linux_android", &ar);
     command.env("CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER", &clang);
     Ok(())
