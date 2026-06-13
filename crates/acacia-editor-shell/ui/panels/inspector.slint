@@ -1096,7 +1096,10 @@ component FieldEditorRow inherits Rectangle {
     // move-up / move-down / remove structure buttons; the value area shrinks to
     // make room. The "array-header" row's add button sits in the value strip
     // itself (see the array-header branch), so it needs no reserved action width.
-    property <bool> array-element-row: root.item.array-index >= 0;
+    // Fixed-size slots (e.g. the 32 layer-name slots) keep their indexed value
+    // widget but no structure strip: their slot count is structural, so
+    // reordering or deleting a slot is meaningless.
+    property <bool> array-element-row: root.item.array-index >= 0 && !root.item.fixed-size;
     property <length> structure-button-size: 22px;
     property <length> structure-button-gap: 2px;
     property <length> structure-strip-width:

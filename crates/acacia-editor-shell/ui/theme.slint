@@ -135,6 +135,12 @@ export struct InspectorRow {
     // array element row at this index, which renders the move-up/move-down/remove
     // structure-op buttons keyed off the index.
     array-index: int,
+    // When true this indexed row belongs to a fixed-size array (e.g. the 32
+    // layer-name slots): it keeps its indexed value widget but suppresses the
+    // move-up/move-down/remove structure strip, because reordering or deleting a
+    // structural slot is meaningless. False for variable-length component/script
+    // arrays, which keep the full structure-op affordances.
+    fixed-size: bool,
     // For an "asset" reference row, the descriptor key of the asset type the
     // field expects (e.g. "Texture"). The picker filters its list to assets of
     // this kind; empty means "any asset" (a bare AssetRef or a material slot).
