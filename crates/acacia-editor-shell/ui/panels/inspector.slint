@@ -208,11 +208,11 @@ component ReferenceOptionItem inherits Rectangle {
     callback toggled;
 
     property <bool> is-none: !root.option.is-folder && root.option.value == "";
-    // Tree indent: each depth step plus a base inset that keeps the leaf text
-    // column aligned with the search field above (10px).
-    property <length> indent: 10px + root.option.depth * Theme.indent-step;
+    // Tree indent: each depth step plus the shared leading content inset, so the
+    // leaf text column lines up with the hierarchy/assets tree rows.
+    property <length> indent: Theme.content-inset + root.option.depth * Theme.indent-step;
 
-    height: 26px;
+    height: Theme.row-height;
     background: option-touch.has-hover
         ? Theme.hover-bg
         : (root.selected ? Theme.selection-bg-dim : transparent);
@@ -220,8 +220,8 @@ component ReferenceOptionItem inherits Rectangle {
     // Folder branch: chevron + folder icon + name.
     if root.option.is-folder: HorizontalLayout {
         x: root.indent;
-        width: Math.max(0px, parent.width - root.indent - 8px);
-        spacing: 4px;
+        width: Math.max(0px, parent.width - root.indent - Theme.content-inset);
+        spacing: Theme.spacing-tight;
 
         Rectangle {
             width: 14px;
@@ -255,8 +255,8 @@ component ReferenceOptionItem inherits Rectangle {
     // Leaf: kind icon + name (+ dim folder path for an asset).
     if !root.option.is-folder: HorizontalLayout {
         x: root.indent;
-        width: Math.max(0px, parent.width - root.indent - 8px);
-        spacing: 6px;
+        width: Math.max(0px, parent.width - root.indent - Theme.content-inset);
+        spacing: Theme.spacing-norm;
 
         Rectangle {
             width: 16px;
@@ -543,14 +543,14 @@ component ObjectReferenceField inherits Rectangle {
             clip: true;
 
             FlatField {
-                // 5px box inset + 5px inner padding = text at 10px, sharing
-                // the option rows' text column below.
-                x: 5px;
+                // Anchored to the shared content inset so the search box lines up
+                // with the separator and option list below.
+                x: Theme.content-inset;
                 y: 8px;
-                width: Math.max(0px, parent.width - 10px);
+                width: Math.max(0px, parent.width - Theme.content-inset * 2);
                 placeholder: "Search " + (root.editor-kind == "asset" ? "assets" : "nodes");
                 text: EditorBridge.reference-filter;
-                control-height: 26px;
+                control-height: Theme.field-height;
                 text-size: Theme.font-body;
                 // Live filter: `edited` already drives the result list; clicking
                 // away must not fire a commit.
@@ -566,17 +566,17 @@ component ObjectReferenceField inherits Rectangle {
             }
 
             Rectangle {
-                x: 8px;
+                x: Theme.content-inset;
                 y: 42px;
-                width: Math.max(0px, parent.width - 16px);
+                width: Math.max(0px, parent.width - Theme.content-inset * 2);
                 height: 1px;
                 background: Theme.border;
             }
 
             Rectangle {
-                x: 8px;
+                x: Theme.content-inset;
                 y: 48px;
-                width: Math.max(0px, parent.width - 16px);
+                width: Math.max(0px, parent.width - Theme.content-inset * 2);
                 height: Math.max(0px, parent.height - 56px);
                 clip: true;
 
