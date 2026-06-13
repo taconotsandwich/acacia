@@ -1,5 +1,6 @@
 use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, ResMut};
+use acacia_ecs::Active;
 use acacia_ecs::GlobalTransform3D;
 use acacia_ecs::Layers;
 use acacia_loader::{AssetServer, HandleState};
@@ -15,7 +16,7 @@ use crate::visibility::{bounding_sphere, VisibilityBitset};
 /// server-owned handle so culling and GPU upload can observe the loaded mesh.
 pub fn sync_referenced_mesh_assets(
     server: Option<acacia_ecs::Res<'_, AssetServer>>,
-    mut mesh_filters: Query<'_, &mut MeshFilter>,
+    mut mesh_filters: Query<'_, &mut MeshFilter, Active>,
 ) {
     let Some(server) = server else {
         return;
@@ -51,8 +52,8 @@ fn sync_mesh_handle(server: &AssetServer, handle: &mut acacia_loader::Handle<aca
 /// each renderable entity's bounding sphere against the frustum. Results are
 /// written to the `VisibilityBitset` resource -- one bit per entity index.
 pub fn frustum_cull_system(
-    cameras: Query<'_, (&Camera3D, &GlobalTransform3D)>,
-    renderables: Query<'_, (Entity, &GlobalTransform3D, &MeshFilter, Option<&Layers>)>,
+    cameras: Query<'_, (&Camera3D, &GlobalTransform3D), Active>,
+    renderables: Query<'_, (Entity, &GlobalTransform3D, &MeshFilter, Option<&Layers>), Active>,
     mut visibility: ResMut<VisibilityBitset>,
 ) {
     let Some((camera, cam_transform)) = cameras

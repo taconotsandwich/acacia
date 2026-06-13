@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use acacia_api_desc::DescriptorId;
+use acacia_api_desc::{DescriptorId, DescriptorKey};
 use acacia_app::{App, MinimalPlugins};
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::{GlobalTransform3D, World};
@@ -77,7 +77,12 @@ pub fn canonicalize_node_file(
                 canonical.insert(name.clone(), value.clone());
                 continue;
             }
-            match registry.get_by_name(name) {
+            let descriptor = registry.get_by_name(name).or_else(|| {
+                DescriptorKey::new(name.clone())
+                    .ok()
+                    .and_then(|key| registry.get_by_descriptor_key(&key))
+            });
+            match descriptor {
                 Some(descriptor) => {
                     match encode_component_payload(&descriptor.component_descriptor, value.clone())
                     {

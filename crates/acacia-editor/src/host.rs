@@ -8554,7 +8554,7 @@ mod tests {
         let attach = host.dispatch(
             EditorHostRequest::command("Acacia.Editor.Inspection.Inspector.AttachScript")
                 .with_argument("node", node_id.clone().into())
-                .with_argument("script", "SampleBehaviour".into()),
+                .with_argument("script", "Game.SampleBehaviour".into()),
         );
         assert!(attach.is_success(), "attach failed: {:?}", attach.error);
         assert!(host

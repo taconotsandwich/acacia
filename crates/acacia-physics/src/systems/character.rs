@@ -202,7 +202,7 @@ fn resolve_motion(
 }
 
 use acacia_ecs::system::param::Query;
-use acacia_ecs::LocalTransform3D;
+use acacia_ecs::{Active, LocalTransform3D};
 
 pub fn character_move(
     mut query: Query<
@@ -212,6 +212,7 @@ pub fn character_move(
             &'static mut CharacterController3D,
             &'static mut LocalTransform3D,
         ),
+        Active,
     >,
     mut motion_buffer: ResMut<CharacterMotionBuffer>,
     physics_world: ResMut<PhysicsWorld>,

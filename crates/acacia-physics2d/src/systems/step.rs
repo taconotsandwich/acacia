@@ -3,6 +3,7 @@
 
 use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, Res, ResMut};
+use acacia_ecs::Active;
 use hashbrown::HashMap;
 
 use crate::components::{Rigidbody2D, World2DId};
@@ -12,7 +13,7 @@ pub fn physics_step_2d(
     mut worlds: ResMut<PhysicsWorlds2D>,
     config: Res<Physics2DConfig>,
     mut forces: ResMut<ForceBuffer2D>,
-    bodies: Query<(Entity, &Rigidbody2D)>,
+    bodies: Query<(Entity, &Rigidbody2D), Active>,
 ) {
     if config.simulation_mode == SimulationMode::Script {
         return;

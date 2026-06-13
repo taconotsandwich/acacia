@@ -1,5 +1,5 @@
 use acacia_ecs::system::param::{Query, Res, ResMut};
-use acacia_ecs::{GlobalTransform3D, Resource, World};
+use acacia_ecs::{Active, GlobalTransform3D, Resource, World};
 use acacia_gpu::{BindGroupLayoutHandle, BindGroupStore, BufferHandle, BufferStore, GpuDevice};
 use acacia_render::camera::Camera3D;
 use acacia_render::context::RenderResources;
@@ -696,10 +696,10 @@ fn linear_depth_to_ndc(depth: f32, near: f32, far: f32) -> f32 {
 /// Computes cascade data from the active camera and primary directional light.
 #[allow(clippy::too_many_arguments)]
 pub fn prepare_shadows(
-    cameras: Query<'_, (&Camera3D, &GlobalTransform3D)>,
-    directional_lights: Query<'_, (&DirectionalLight, &GlobalTransform3D)>,
-    point_lights: Query<'_, (&PointLight, &GlobalTransform3D)>,
-    spot_lights: Query<'_, (&SpotLight, &GlobalTransform3D)>,
+    cameras: Query<'_, (&Camera3D, &GlobalTransform3D), Active>,
+    directional_lights: Query<'_, (&DirectionalLight, &GlobalTransform3D), Active>,
+    point_lights: Query<'_, (&PointLight, &GlobalTransform3D), Active>,
+    spot_lights: Query<'_, (&SpotLight, &GlobalTransform3D), Active>,
     config: Option<Res<ShadowConfig>>,
     state: Option<ResMut<ShadowState>>,
     shadow_pipeline: Option<Res<ShadowDepthPipelineRes>>,

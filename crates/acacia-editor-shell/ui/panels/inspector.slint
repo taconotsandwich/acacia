@@ -1984,6 +1984,22 @@ export component InspectorPanel inherits Rectangle {
             }
 
             FlatButton {
+                text: "Apply";
+                tooltip: "Apply overrides to prefab";
+                clicked => {
+                    EditorBridge.apply-prefab();
+                }
+            }
+
+            FlatButton {
+                text: "Unpack";
+                tooltip: "Unpack prefab instance";
+                clicked => {
+                    EditorBridge.unpack-prefab();
+                }
+            }
+
+            FlatButton {
                 text: "Revert All";
                 tooltip: "Revert all prefab overrides";
                 clicked => {

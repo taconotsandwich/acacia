@@ -151,7 +151,7 @@ pub fn register_sprite_renderer_descriptor(registry: &mut NodeComponentRegistry)
     let mut cd = desc::ComponentDescriptor::new(
         desc::DescriptorKey::new(DESCRIPTOR_KEY).unwrap(),
         SCHEMA_NAME,
-        "Sprite Renderer",
+        SCHEMA_NAME,
         desc::ComponentCategory::Rendering,
         desc::ComponentClassification::authoring(),
         desc::ComponentDimension::Requires2D,

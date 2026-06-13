@@ -3,7 +3,7 @@ use acacia_ecs::hierarchy::Parent;
 use acacia_ecs::query::filter::{Changed, Without};
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::tags::CollisionMatrices;
-use acacia_ecs::{GlobalTransform3D, LocalTransform3D};
+use acacia_ecs::{Active, GlobalTransform3D, LocalTransform3D};
 
 use crate::components::Collider as EcsCollider;
 use crate::components::{BodyType, ColliderProps, Rigidbody3D};
@@ -44,6 +44,7 @@ type SyncQuery<'w> = Query<
         Option<&'static ColliderProps>,
         Option<&'static Layers>,
     ),
+    Active,
 >;
 
 type ChildColliderQuery<'w> = Query<
@@ -56,7 +57,7 @@ type ChildColliderQuery<'w> = Query<
         &'static Parent,
         Option<&'static LocalTransform3D>,
     ),
-    Without<Rigidbody3D>,
+    (Without<Rigidbody3D>, Active),
 >;
 
 /// Query for entities whose `Collider` component has been mutated since last
@@ -70,7 +71,7 @@ type ChangedColliderQuery<'w> = Query<
         Option<&'static ColliderProps>,
         Option<&'static Layers>,
     ),
-    Changed<EcsCollider>,
+    (Changed<EcsCollider>, Active),
 >;
 
 /// Query for entities whose `ColliderProps` has been mutated since last sync.
@@ -84,7 +85,7 @@ type ChangedPropsQuery<'w> = Query<
         &'static ColliderProps,
         Option<&'static Layers>,
     ),
-    Changed<ColliderProps>,
+    (Changed<ColliderProps>, Active),
 >;
 
 pub fn physics_sync(

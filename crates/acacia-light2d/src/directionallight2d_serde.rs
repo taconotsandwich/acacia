@@ -84,7 +84,7 @@ pub fn register_directionallight2d_descriptor(registry: &mut NodeComponentRegist
     let mut cd = desc::ComponentDescriptor::new(
         desc::DescriptorKey::new(DESCRIPTOR_KEY).unwrap(),
         SCHEMA_NAME,
-        "Directional Light 2D",
+        SCHEMA_NAME,
         desc::ComponentCategory::Rendering,
         desc::ComponentClassification::authoring(),
         desc::ComponentDimension::Requires2D,

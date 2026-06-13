@@ -77,7 +77,7 @@ pub fn register_pointlight2d_descriptor(registry: &mut NodeComponentRegistry) {
     let mut cd = desc::ComponentDescriptor::new(
         desc::DescriptorKey::new(DESCRIPTOR_KEY).unwrap(),
         SCHEMA_NAME,
-        "Point Light 2D",
+        SCHEMA_NAME,
         desc::ComponentCategory::Rendering,
         desc::ComponentClassification::authoring(),
         desc::ComponentDimension::Requires2D,

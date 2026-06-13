@@ -12,7 +12,7 @@
 
 use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, ResMut};
-use acacia_ecs::GlobalTransform3D;
+use acacia_ecs::{Active, GlobalTransform3D};
 use glam::{Vec2, Vec3};
 
 use crate::components::NavMeshObstacle;
@@ -25,7 +25,7 @@ use crate::rvo::RvoSimulation;
 /// `carve_move_threshold`, and re-carve every dirty agent-type variant
 /// against the current obstacle set.
 pub fn nav_mesh_obstacle_system(
-    obstacles: Query<(Entity, &NavMeshObstacle, &GlobalTransform3D)>,
+    obstacles: Query<(Entity, &NavMeshObstacle, &GlobalTransform3D), Active>,
     mut nav_world: ResMut<NavigationWorld>,
     mut rvo: ResMut<RvoSimulation>,
 ) {

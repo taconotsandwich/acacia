@@ -4,7 +4,9 @@ use std::sync::Mutex;
 
 use acacia_app::{App, Plugin};
 use acacia_core::Entity;
-use acacia_ecs::{Added, GlobalTransform2D, GlobalTransform3D, Phase, Query, Res, ResMut, With};
+use acacia_ecs::{
+    Active, Added, GlobalTransform2D, GlobalTransform3D, Phase, Query, Res, ResMut, With,
+};
 use acacia_loader::server::AssetServer;
 
 use crate::command::AudioCommand;
@@ -273,8 +275,8 @@ fn audio_command_drain() {}
 /// and send it to the audio thread. 3D listeners are selected before 2D
 /// listeners when both domains have listeners.
 fn audio_listener_sync(
-    listeners_3d: Query<'_, (&'static AudioListener3D, &'static GlobalTransform3D)>,
-    listeners_2d: Query<'_, (&'static AudioListener2D, &'static GlobalTransform2D)>,
+    listeners_3d: Query<'_, (&'static AudioListener3D, &'static GlobalTransform3D), Active>,
+    listeners_2d: Query<'_, (&'static AudioListener2D, &'static GlobalTransform2D), Active>,
     listener_state: Option<ResMut<'_, ListenerState>>,
     state: Option<Res<'_, AudioState>>,
 ) {
@@ -325,8 +327,8 @@ fn send_listener_state(
 /// `SetVoiceSpatial` commands to update their world-space position on the
 /// audio thread.
 fn audio_source_spatial_update(
-    sources_3d: Query<'_, (&'static AudioSource3D, &'static GlobalTransform3D)>,
-    sources_2d: Query<'_, (&'static AudioSource2D, &'static GlobalTransform2D)>,
+    sources_3d: Query<'_, (&'static AudioSource3D, &'static GlobalTransform3D), Active>,
+    sources_2d: Query<'_, (&'static AudioSource2D, &'static GlobalTransform2D), Active>,
     state: Option<Res<'_, AudioState>>,
 ) {
     let Some(state) = state else { return };
@@ -370,8 +372,8 @@ fn update_source_spatial(state: &AudioState, source: &AudioSourceSettings, posit
 /// `play_on_start: true` and a `play_on_start_clip`, allocate a voice and
 /// send a `PlayVoice` command.
 fn audio_play_on_start(
-    sources_3d: Query<'_, (Entity, &'static AudioSource3D), Added<AudioSource3D>>,
-    sources_2d: Query<'_, (Entity, &'static AudioSource2D), Added<AudioSource2D>>,
+    sources_3d: Query<'_, (Entity, &'static AudioSource3D), (Added<AudioSource3D>, Active)>,
+    sources_2d: Query<'_, (Entity, &'static AudioSource2D), (Added<AudioSource2D>, Active)>,
     state: Option<ResMut<'_, AudioState>>,
 ) {
     let Some(mut state) = state else { return };
@@ -458,8 +460,8 @@ fn play_on_start_source(state: &mut AudioState, key: AudioSourceKey, source: &Au
 /// Cleanup system that detects despawned entities or removed audio sources and
 /// sends StopVoice commands for their voices.
 fn audio_source_cleanup(
-    alive_sources_3d: Query<'_, Entity, With<AudioSource3D>>,
-    alive_sources_2d: Query<'_, Entity, With<AudioSource2D>>,
+    alive_sources_3d: Query<'_, Entity, (With<AudioSource3D>, Active)>,
+    alive_sources_2d: Query<'_, Entity, (With<AudioSource2D>, Active)>,
     state: Option<ResMut<'_, AudioState>>,
 ) {
     let Some(mut state) = state else { return };

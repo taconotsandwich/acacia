@@ -1,6 +1,6 @@
 use acacia_app::{App, Plugin};
 use acacia_ecs::system::param::{Query, Res, ResMut};
-use acacia_ecs::{GlobalTransform3D, Phase};
+use acacia_ecs::{Active, GlobalTransform3D, Phase};
 use acacia_gpu::{BufferStore, GpuDevice};
 use acacia_render::light::{DirectionalLight, PointLight, SpotLight};
 use acacia_render::RenderPipeline;
@@ -62,9 +62,9 @@ impl Plugin for LitPlugin {
 /// Runs in PreRender. Queries all enabled lights, packs them into GpuLight
 /// array, and uploads to the light buffer resource.
 pub fn prepare_lights(
-    dir_lights: Query<'_, (&DirectionalLight, &GlobalTransform3D)>,
-    point_lights: Query<'_, (&PointLight, &GlobalTransform3D)>,
-    spot_lights: Query<'_, (&SpotLight, &GlobalTransform3D)>,
+    dir_lights: Query<'_, (&DirectionalLight, &GlobalTransform3D), Active>,
+    point_lights: Query<'_, (&PointLight, &GlobalTransform3D), Active>,
+    spot_lights: Query<'_, (&SpotLight, &GlobalTransform3D), Active>,
     gpu: Option<Res<GpuDevice>>,
     buffers: Option<Res<BufferStore>>,
     light_buf: Option<ResMut<LightBuffer>>,

@@ -1,8 +1,11 @@
+use std::collections::{HashMap, HashSet};
+
 use acacia_core::{ComponentTypeId, Entity};
 use acacia_ecs::script_host::{CallbackMask, ScriptTypeId};
 use acacia_ecs::script_slot::ScriptSlot;
 use acacia_ecs::script_type_map::ScriptTypeMap;
 use acacia_ecs::world::World;
+use acacia_ecs::Resource;
 
 use acacia_scripting_core::dispatch::{OnSyncFromEcsFn, OnSyncToEcsFn, ScriptDispatcher};
 use acacia_scripting_core::ffi::world_ptr;
@@ -46,10 +49,22 @@ struct SlotSnapshot {
     field_blob_component_id: Option<ComponentTypeId>,
     /// Total size of the field blob in bytes. Zero when no field blob.
     field_blob_size: u32,
+    active_in_hierarchy: bool,
 }
+
+#[derive(Default)]
+pub struct ScriptActiveStates {
+    states: HashMap<(Entity, ComponentTypeId), bool>,
+}
+
+impl Resource for ScriptActiveStates {}
 
 /// Collect all script slots from ECS archetype storage, sorted by execution order.
 fn collect_sorted_slots(world: &World) -> Vec<SlotSnapshot> {
+    collect_script_slots(world, true)
+}
+
+fn collect_script_slots(world: &World, active_only: bool) -> Vec<SlotSnapshot> {
     let stm = match world.get_resource::<ScriptTypeMap>() {
         Some(m) => m,
         None => return Vec::new(),
@@ -75,6 +90,10 @@ fn collect_sorted_slots(world: &World) -> Vec<SlotSnapshot> {
         };
 
         for (entity, ptr) in world.iter_component_by_id(*comp_id) {
+            let active_in_hierarchy = world.is_active_in_hierarchy(entity);
+            if active_only && !active_in_hierarchy {
+                continue;
+            }
             let slot = unsafe { &*(ptr as *const ScriptSlot) };
             all_slots.push(SlotSnapshot {
                 entity,
@@ -87,12 +106,65 @@ fn collect_sorted_slots(world: &World) -> Vec<SlotSnapshot> {
                 execution_order,
                 field_blob_component_id,
                 field_blob_size,
+                active_in_hierarchy,
             });
         }
     }
 
     all_slots.sort_by_key(|s| s.execution_order);
     all_slots
+}
+
+pub fn dispatch_active_transitions(world: &mut World) {
+    let slots = collect_script_slots(world, false);
+    if world.get_resource::<ScriptActiveStates>().is_none() {
+        world.insert_resource(ScriptActiveStates::default());
+    }
+
+    let mut live = HashSet::with_capacity(slots.len());
+    let mut transitions = Vec::new();
+    {
+        let states = world.resource_mut::<ScriptActiveStates>();
+        for slot in &slots {
+            let key = (slot.entity, slot.component_id);
+            live.insert(key);
+            match states.states.insert(key, slot.active_in_hierarchy) {
+                Some(previous) if previous != slot.active_in_hierarchy && slot.enabled != 0 => {
+                    transitions.push((
+                        slot.gc_handle,
+                        slot.entity_bits,
+                        slot.callback_mask,
+                        slot.active_in_hierarchy,
+                    ));
+                }
+                _ => {}
+            }
+        }
+        states.states.retain(|key, _| live.contains(key));
+    }
+
+    if transitions.is_empty() {
+        return;
+    }
+    let dispatcher = world.resource::<ScriptDispatcher>();
+    let on_enable = dispatcher.on_enable;
+    let on_disable = dispatcher.on_disable;
+    for (gc_handle, entity_bits, callback_mask, active) in transitions {
+        let mask = CallbackMask(callback_mask);
+        if active && mask.has(CallbackMask::CB_ON_ENABLE) {
+            if let Some(f) = on_enable {
+                script_commands::begin_script_overlay();
+                unsafe { f(gc_handle, entity_bits) };
+                script_commands::end_script_overlay();
+            }
+        } else if !active && mask.has(CallbackMask::CB_ON_DISABLE) {
+            if let Some(f) = on_disable {
+                script_commands::begin_script_overlay();
+                unsafe { f(gc_handle, entity_bits) };
+                script_commands::end_script_overlay();
+            }
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -233,6 +305,19 @@ pub fn script_update(world: &mut World, delta_time: f32) {
         sync_all_from_ecs(world);
         dispatch_update(world, delta_time);
         sync_all_to_ecs(world);
+    }
+    script_commands::flush_core_commands(world);
+    crate::domain_commands::flush_domain_commands(world);
+    script_commands::flush_world_commands(world);
+}
+
+pub fn script_active_transitions(world: &mut World) {
+    {
+        let Some(_world_guard) = world_ptr::enter_world_ptr(world as *mut World) else {
+            return;
+        };
+        let _deferred_guard = DeferredDispatchGuard::enter();
+        dispatch_active_transitions(world);
     }
     script_commands::flush_core_commands(world);
     crate::domain_commands::flush_domain_commands(world);
@@ -551,6 +636,8 @@ mod tests {
         static UPDATE_COUNT: Cell<u32> = const { Cell::new(0) };
         static FIXED_COUNT: Cell<u32> = const { Cell::new(0) };
         static LATE_COUNT: Cell<u32> = const { Cell::new(0) };
+        static ENABLE_COUNT: Cell<u32> = const { Cell::new(0) };
+        static DISABLE_COUNT: Cell<u32> = const { Cell::new(0) };
     }
 
     fn reset_counts() {
@@ -558,6 +645,8 @@ mod tests {
         UPDATE_COUNT.with(|c| c.set(0));
         FIXED_COUNT.with(|c| c.set(0));
         LATE_COUNT.with(|c| c.set(0));
+        ENABLE_COUNT.with(|c| c.set(0));
+        DISABLE_COUNT.with(|c| c.set(0));
     }
 
     fn start_count() -> u32 {
@@ -576,6 +665,14 @@ mod tests {
         LATE_COUNT.with(|c| c.get())
     }
 
+    fn enable_count() -> u32 {
+        ENABLE_COUNT.with(|c| c.get())
+    }
+
+    fn disable_count() -> u32 {
+        DISABLE_COUNT.with(|c| c.get())
+    }
+
     unsafe extern "C" fn mock_on_start(_gc: u64, _entity: u64) {
         START_COUNT.with(|c| c.set(c.get() + 1));
     }
@@ -590,6 +687,14 @@ mod tests {
 
     unsafe extern "C" fn mock_on_late(_gc: u64, _entity: u64, _dt: f32) {
         LATE_COUNT.with(|c| c.set(c.get() + 1));
+    }
+
+    unsafe extern "C" fn mock_on_enable(_gc: u64, _entity: u64) {
+        ENABLE_COUNT.with(|c| c.set(c.get() + 1));
+    }
+
+    unsafe extern "C" fn mock_on_disable(_gc: u64, _entity: u64) {
+        DISABLE_COUNT.with(|c| c.set(c.get() + 1));
     }
 
     fn entity_bits(e: Entity) -> u64 {
@@ -674,6 +779,8 @@ mod tests {
         dispatcher.on_update = Some(mock_on_update);
         dispatcher.on_fixed_update = Some(mock_on_fixed);
         dispatcher.on_late_update = Some(mock_on_late);
+        dispatcher.on_enable = Some(mock_on_enable);
+        dispatcher.on_disable = Some(mock_on_disable);
         world.insert_resource(dispatcher);
         world.insert_resource(ScriptTypeMap::new());
         world
@@ -699,6 +806,35 @@ mod tests {
             is_script_started(&mut world, entity, tid),
             "script must be marked started after first update"
         );
+    }
+
+    #[test]
+    fn active_hierarchy_transition_dispatches_enable_disable_once() {
+        clear_world_ptr();
+        reset_counts();
+
+        let mut world = setup_world_with_dispatcher();
+        world.register_component::<acacia_ecs::Disabled>("Disabled");
+        world.register_component::<acacia_ecs::DisabledByParent>("DisabledByParent");
+        let entity = world.spawn();
+        let tid = ScriptTypeId(40);
+        register_script_type(&mut world, tid, "ActiveTest", CallbackMask::ALL);
+        add_script(&mut world, entity, tid, 400, CallbackMask::ALL, true, true);
+
+        script_active_transitions(&mut world);
+        assert_eq!(enable_count(), 0, "initial active state is the baseline");
+        assert_eq!(disable_count(), 0, "initial active state is the baseline");
+
+        world.set_active(entity, false);
+        script_active_transitions(&mut world);
+        script_active_transitions(&mut world);
+        assert_eq!(disable_count(), 1, "disable fires once on transition");
+        assert_eq!(enable_count(), 0);
+
+        world.set_active(entity, true);
+        script_active_transitions(&mut world);
+        assert_eq!(enable_count(), 1, "enable fires once on transition");
+        assert_eq!(disable_count(), 1);
     }
 
     #[test]

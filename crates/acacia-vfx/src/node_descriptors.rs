@@ -86,6 +86,7 @@ fn vfx_descriptor(
     } else {
         desc::ComponentDimension::Requires3D
     };
+    let display_name = dimensioned_component_display_name(name, display_name);
     let mut descriptor = desc::ComponentDescriptor::new(
         desc::DescriptorKey::new(format!("acacia.vfx.{name}")).unwrap(),
         name,
@@ -96,6 +97,17 @@ fn vfx_descriptor(
     );
     descriptor.fields = fields;
     descriptor
+}
+
+fn dimensioned_component_display_name(
+    name: &'static str,
+    display_name: &'static str,
+) -> &'static str {
+    if name.ends_with("2D") || name.ends_with("3D") {
+        name
+    } else {
+        display_name
+    }
 }
 
 fn field(

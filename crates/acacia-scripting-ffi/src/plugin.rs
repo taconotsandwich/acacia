@@ -11,7 +11,10 @@ use acacia_scripting_core::StatusCode;
 use acacia_sprite::{Camera2D, PixelsPerUnit, ScreenSize};
 use glam::Vec2;
 
-use crate::systems::{script_fixed_update, script_late_update, script_swap_events, script_update};
+use crate::systems::{
+    script_active_transitions, script_fixed_update, script_late_update, script_swap_events,
+    script_update, ScriptActiveStates,
+};
 use acacia_scripting_core::dispatch::ScriptDispatcher;
 use acacia_scripting_core::time::TimeResource;
 
@@ -38,6 +41,9 @@ impl Plugin for ScriptingPlugin {
         if app.world.get_resource::<LayerNames>().is_none() {
             app.add_resource(LayerNames::default());
         }
+        if app.world.get_resource::<ScriptActiveStates>().is_none() {
+            app.add_resource(ScriptActiveStates::default());
+        }
 
         app.add_exclusive_system(Phase::EarlyUpdate, |world| {
             let Some(app_time) = world.get_resource::<acacia_app::Time>() else {
@@ -57,6 +63,10 @@ impl Plugin for ScriptingPlugin {
 
         app.add_exclusive_system(Phase::EarlyUpdate, |world| {
             script_swap_events(world);
+        });
+
+        app.add_exclusive_system(Phase::EarlyUpdate, |world| {
+            script_active_transitions(world);
         });
 
         app.add_exclusive_system(Phase::Update, |world| {

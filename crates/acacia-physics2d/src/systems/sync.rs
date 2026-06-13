@@ -5,7 +5,7 @@ use acacia_ecs::hierarchy::Parent;
 use acacia_ecs::query::filter::{Changed, Without};
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::tags::CollisionMatrices;
-use acacia_ecs::{GlobalTransform2D, LocalTransform2D, World};
+use acacia_ecs::{Active, GlobalTransform2D, LocalTransform2D, World};
 use hashbrown::HashMap;
 
 use crate::components::{
@@ -78,6 +78,7 @@ type SyncQuery<'w> = Query<
         Option<&'static ColliderProps2D>,
         Option<&'static Layers2D>,
     ),
+    Active,
 >;
 
 type ChangedColliderQuery<'w> = Query<
@@ -89,7 +90,7 @@ type ChangedColliderQuery<'w> = Query<
         Option<&'static ColliderProps2D>,
         Option<&'static Layers2D>,
     ),
-    Changed<Collider2D>,
+    (Changed<Collider2D>, Active),
 >;
 
 /// Snapshot of a `Collider2D + Parent` (no `Rigidbody2D`) entity. Mirrors the
@@ -105,15 +106,15 @@ type ChildColliderQuery2D<'w> = Query<
         &'static Parent,
         Option<&'static LocalTransform2D>,
     ),
-    Without<Rigidbody2D>,
+    (Without<Rigidbody2D>, Active),
 >;
 
 pub fn physics_sync_2d(
     bodies: SyncQuery<'_>,
     changed_colliders: ChangedColliderQuery<'_>,
     children: ChildColliderQuery2D<'_>,
-    parents: Query<(Entity, &'static Parent)>,
-    rigidbodies: Query<(Entity, &'static Rigidbody2D)>,
+    parents: Query<(Entity, &'static Parent), Active>,
+    rigidbodies: Query<(Entity, &'static Rigidbody2D), Active>,
     mut worlds: ResMut<PhysicsWorlds2D>,
     matrix: Res<CollisionMatrix2D>,
 ) {
@@ -322,11 +323,15 @@ pub(crate) fn collect_child_collider_snapshots(
     let collider_tid = ComponentTypeId::of::<Collider2D>();
     let parent_tid = ComponentTypeId::of::<Parent>();
     let rb_tid = ComponentTypeId::of::<Rigidbody2D>();
+    let disabled_tid = ComponentTypeId::of::<acacia_ecs::Disabled>();
+    let disabled_by_parent_tid = ComponentTypeId::of::<acacia_ecs::DisabledByParent>();
     let mut out = Vec::new();
     for table in world.archetypes().tables_iter() {
         if !table.has_component(collider_tid)
             || !table.has_component(parent_tid)
             || table.has_component(rb_tid)
+            || table.has_component(disabled_tid)
+            || table.has_component(disabled_by_parent_tid)
         {
             continue;
         }
@@ -356,9 +361,14 @@ pub(crate) fn collect_child_collider_snapshots(
 /// the compound-collider parent-chain walk.
 fn collect_parent_map(world: &World) -> HashMap<Entity, Entity> {
     let parent_tid = ComponentTypeId::of::<Parent>();
+    let disabled_tid = ComponentTypeId::of::<acacia_ecs::Disabled>();
+    let disabled_by_parent_tid = ComponentTypeId::of::<acacia_ecs::DisabledByParent>();
     let mut out = HashMap::new();
     for table in world.archetypes().tables_iter() {
-        if !table.has_component(parent_tid) {
+        if !table.has_component(parent_tid)
+            || table.has_component(disabled_tid)
+            || table.has_component(disabled_by_parent_tid)
+        {
             continue;
         }
         for entity in table.entities() {
@@ -375,9 +385,14 @@ fn collect_parent_map(world: &World) -> HashMap<Entity, Entity> {
 /// the exclusive path and by `physics_step_2d` for force routing.
 pub(crate) fn collect_rigidbody_snapshots(world: &World) -> Vec<Rigidbody2DSnapshot> {
     let rb_tid = ComponentTypeId::of::<Rigidbody2D>();
+    let disabled_tid = ComponentTypeId::of::<acacia_ecs::Disabled>();
+    let disabled_by_parent_tid = ComponentTypeId::of::<acacia_ecs::DisabledByParent>();
     let mut out = Vec::new();
     for table in world.archetypes().tables_iter() {
-        if !table.has_component(rb_tid) {
+        if !table.has_component(rb_tid)
+            || table.has_component(disabled_tid)
+            || table.has_component(disabled_by_parent_tid)
+        {
             continue;
         }
         for entity in table.entities() {
@@ -405,9 +420,14 @@ pub(crate) fn collect_rigidbody_snapshots(world: &World) -> Vec<Rigidbody2DSnaps
 fn collect_interpolation_toggles(world: &World) -> Vec<(Entity, PrevGlobalTransform2D)> {
     let rb_tid = ComponentTypeId::of::<Rigidbody2D>();
     let prev_tid = ComponentTypeId::of::<PrevGlobalTransform2D>();
+    let disabled_tid = ComponentTypeId::of::<acacia_ecs::Disabled>();
+    let disabled_by_parent_tid = ComponentTypeId::of::<acacia_ecs::DisabledByParent>();
     let mut out = Vec::new();
     for table in world.archetypes().tables_iter() {
-        if !table.has_component(rb_tid) {
+        if !table.has_component(rb_tid)
+            || table.has_component(disabled_tid)
+            || table.has_component(disabled_by_parent_tid)
+        {
             continue;
         }
         for entity in table.entities() {

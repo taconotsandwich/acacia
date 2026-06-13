@@ -7,7 +7,7 @@
 use acacia_core::{ComponentTypeId, Entity};
 use acacia_ecs::hierarchy::Parent;
 use acacia_ecs::system::param::{Query, Res, ResMut};
-use acacia_ecs::{Commands, GlobalTransform2D, LocalTransform2D, World};
+use acacia_ecs::{Active, Commands, GlobalTransform2D, LocalTransform2D, World};
 use glam::Vec2;
 
 use crate::components::{BodyType, PrevGlobalTransform2D, Rigidbody2D};
@@ -24,6 +24,7 @@ type WritebackQuery<'w> = Query<
         Option<&'static mut PrevGlobalTransform2D>,
         Option<&'static Parent>,
     ),
+    Active,
 >;
 
 pub fn physics_writeback_2d(
@@ -111,7 +112,7 @@ pub fn physics_writeback_2d(
 }
 
 pub fn cache_parent_transforms_2d(
-    globals: Query<(Entity, &'static GlobalTransform2D)>,
+    globals: Query<(Entity, &'static GlobalTransform2D), Active>,
     mut cache: ResMut<PhysicsParentTransformCache2D>,
 ) {
     cache.clear();
@@ -186,10 +187,15 @@ fn collect_writeback_data(
     PrevGlobalTransform2D,
 )> {
     let rb_tid = ComponentTypeId::of::<Rigidbody2D>();
+    let disabled_tid = ComponentTypeId::of::<acacia_ecs::Disabled>();
+    let disabled_by_parent_tid = ComponentTypeId::of::<acacia_ecs::DisabledByParent>();
     let worlds = world.resource::<PhysicsWorlds2D>();
     let mut out = Vec::new();
     for table in world.archetypes().tables_iter() {
-        if !table.has_component(rb_tid) {
+        if !table.has_component(rb_tid)
+            || table.has_component(disabled_tid)
+            || table.has_component(disabled_by_parent_tid)
+        {
             continue;
         }
         for entity in table.entities() {

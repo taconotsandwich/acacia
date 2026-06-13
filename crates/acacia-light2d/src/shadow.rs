@@ -18,7 +18,7 @@
 use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, ResMut};
 use acacia_ecs::transform2d::GlobalTransform2D;
-use acacia_ecs::Resource;
+use acacia_ecs::{Active, Resource};
 use glam::Vec2;
 
 use crate::components::{PointLight2D, ShadowCaster2D};
@@ -197,8 +197,8 @@ fn edge_intersects_light_aabb(edge: &ShadowCasterEdge, light_pos: Vec2, radius: 
 /// No-ops when [`ShadowPreparedFrame`] is absent (lazy GPU init has not yet
 /// inserted it). The resource is cleared on every invocation.
 pub fn prepare_shadow_frame(
-    casters: Query<'_, (&'static GlobalTransform2D, &'static ShadowCaster2D)>,
-    point_lights: Query<'_, (Entity, &'static GlobalTransform2D, &'static PointLight2D)>,
+    casters: Query<'_, (&'static GlobalTransform2D, &'static ShadowCaster2D), Active>,
+    point_lights: Query<'_, (Entity, &'static GlobalTransform2D, &'static PointLight2D), Active>,
     prepared: Option<ResMut<'_, ShadowPreparedFrame>>,
 ) {
     let Some(mut prepared) = prepared else {

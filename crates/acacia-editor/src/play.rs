@@ -13,7 +13,7 @@
 
 use std::path::Path;
 
-use acacia_node::NodeFile;
+use acacia_node::{NodeData, NodeFile};
 
 /// Severity of a [`PlayLog`] line surfaced to the editor console.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -251,6 +251,16 @@ pub trait PlayModeBackend: std::fmt::Debug {
         let _ = (vertices, indices, params);
         Err(PlayError::backend(
             "this play backend does not support navmesh baking",
+        ))
+    }
+
+    /// Apply one authoring node's latest serialized values into the active play
+    /// world. The editor uses this for edit-during-play after the authoring
+    /// state accepts an inspector write.
+    fn apply_node(&mut self, node: &NodeData) -> Result<(), PlayError> {
+        let _ = node;
+        Err(PlayError::backend(
+            "this play backend does not support live node edits",
         ))
     }
 

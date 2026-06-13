@@ -31,7 +31,7 @@ pub use blob_vec::BlobVec;
 pub use change_detection::{AtomicBitVec, ChangeDetection, ConsumerId};
 pub use command::{Bundle, Command, CommandQueue, Commands};
 pub use component::Component;
-pub use disable::{Disabled, DisabledByParent};
+pub use disable::{Active, Disabled, DisabledByParent};
 pub use dynamic::DynamicComponents;
 pub use dynamic_script_fields::{DynamicFieldEncoding, DynamicFieldValue, DynamicScriptFields};
 pub use event::{Event, EventQueue, Events};

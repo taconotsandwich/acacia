@@ -374,6 +374,53 @@ value = "HandJoint"
     }
 
     [Fact]
+    public void BehaviourRegistrationGenerator_RegistersRuntimeScriptsBySceneName()
+    {
+        const string userCode = """
+            using Acacia.Engine;
+
+            namespace MyGame
+            {
+                public partial class Player : AcaciaScript, IUpdate
+                {
+                    public void Update() {}
+                }
+            }
+            """;
+
+        SyntaxTree tree = CSharpSyntaxTree.ParseText(userCode);
+        MetadataReference[] references = PlatformReferences();
+        CSharpCompilation compilation = CSharpCompilation.Create(
+            "BehaviourRegistrationGeneratorRuntimeNameTest",
+            new[] { tree },
+            references,
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+
+        GeneratorDriver driver = CSharpGeneratorDriver.Create(
+            new[] { new BehaviourRegistrationGenerator().AsSourceGenerator() });
+        driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out Compilation outputCompilation, out var diagnostics);
+
+        Assert.DoesNotContain(diagnostics, d => d.Severity == DiagnosticSeverity.Error);
+        Assert.DoesNotContain(outputCompilation.GetDiagnostics(), d => d.Severity == DiagnosticSeverity.Error);
+
+        GeneratorRunResult result = Assert.Single(driver.GetRunResult().Results);
+        GeneratedSourceResult registration = Assert.Single(
+            result.GeneratedSources,
+            s => s.HintName == "ScriptRegistration.g.cs");
+        string registrationSource = registration.SourceText.ToString();
+        Assert.Contains("ScriptRuntime.RegisterManagedScriptFactory<global::MyGame.Player>", registrationSource);
+        Assert.Contains(", \"Player\",", registrationSource);
+        Assert.DoesNotContain(", \"MyGame.Player\",", registrationSource);
+
+        GeneratedSourceResult factory = Assert.Single(
+            result.GeneratedSources,
+            s => s.HintName == "ScriptFactory.g.cs");
+        string factorySource = factory.SourceText.ToString();
+        Assert.Contains("case \"Player\":", factorySource);
+        Assert.DoesNotContain("case \"MyGame.Player\":", factorySource);
+    }
+
+    [Fact]
     public void BehaviourRegistrationGenerator_EmitsBehaviorManifest_ForAllConcreteScripts()
     {
         const string userCode = """

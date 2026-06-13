@@ -30,13 +30,14 @@
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use acacia_api_desc::DescriptorId;
+use acacia_api_desc::{DescriptorId, DescriptorKey};
 use acacia_app::console_plugin::{LogReceiverResource, LogStoreResource};
 use acacia_app::{load_all_settings, App, ConsolePlugin, LayerSettings, MinimalPlugins};
 use acacia_console::{LogLevel, LogSource};
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::{
-    DynamicFieldValue, DynamicScriptFields, GlobalTransform3D, ScriptTypeId, ScriptTypeMap, World,
+    DynamicFieldValue, DynamicScriptFields, GlobalTransform3D, LocalTransform2D, LocalTransform3D,
+    ScriptTypeId, ScriptTypeMap, World,
 };
 use acacia_editor::play::{
     NavBakeParams, NavBakeReport, PlayError, PlayLog, PlayLogLevel, PlayModeBackend,
@@ -47,9 +48,14 @@ use acacia_input::InputResource;
 use acacia_loader::Handle;
 use acacia_material::{MaterialStore, UnlitMaterial, UnlitPlugin};
 use acacia_mesh::{cube_mesh, Mesh};
-use acacia_node::file::{component_storage_key, encode_component_payload};
+use acacia_node::file::{
+    component_storage_key, decode_component_fields, encode_component_payload,
+    try_decode_component_payload,
+};
 use acacia_node::{
-    load_node_file_into_world, save_world_node, NodeComponentRegistry, NodeFile, NodePlugin,
+    load_node_file_into_world, save_world_node, script_fields_without_metadata,
+    script_table_enabled, NodeComponentDescriptor, NodeComponentRegistry, NodeData, NodeFile,
+    NodePlugin,
 };
 use acacia_physics::PhysicsPlugin;
 use acacia_render::components::{MaterialId, MeshFilter, MeshRenderer};
@@ -59,6 +65,7 @@ use acacia_scripting::field_map::{dynamic_toml_to_binary, FieldMapResource};
 use acacia_scripting::ScriptingPlugin;
 use acacia_scripting_ffi::ffi::debug::{init_log_collector, set_current_frame};
 use acacia_window::{WindowCommands, WindowState};
+use glam::{Quat, Vec2, Vec3};
 use uuid::Uuid;
 
 /// Set once a scripted session has *attempted* to initialize CoreCLR in this
@@ -429,6 +436,11 @@ impl PlayModeBackend for RuntimePlayBackend {
         .map_err(|err| PlayError::backend(format!("world snapshot failed: {err}")))
     }
 
+    fn apply_node(&mut self, node: &NodeData) -> Result<(), PlayError> {
+        let session = self.session.as_mut().ok_or(PlayError::NotActive)?;
+        apply_node_to_live_world(&mut session.app.world, node)
+    }
+
     fn send_command(&mut self, script: &str, field: &str, value: &str) -> Result<(), PlayError> {
         let session = self.session.as_mut().ok_or(PlayError::NotActive)?;
         if session.scripting.is_none() {
@@ -732,6 +744,169 @@ fn summarize_pixels(pixels: &[u8]) -> (bool, f32) {
     (non_blank, mean as f32)
 }
 
+fn apply_node_to_live_world(world: &mut World, node: &NodeData) -> Result<(), PlayError> {
+    let entity = world
+        .lookup_by_id(node.id)
+        .ok_or_else(|| PlayError::backend(format!("node '{}' is not loaded in play", node.id)))?;
+
+    if node.components.contains_key("Disabled") {
+        return Err(PlayError::backend(
+            "component 'Disabled' is not canonical; use 'acacia.core.Disabled'",
+        ));
+    }
+
+    let active = !node.components.contains_key("acacia.core.Disabled");
+    world.set_active(entity, active);
+
+    if let Some(transform) = &node.transform_3d {
+        world.add_component(
+            entity,
+            LocalTransform3D {
+                position: Vec3::from_array(transform.position),
+                rotation: Quat::from_array(transform.rotation).normalize(),
+                scale: Vec3::from_array(transform.scale),
+            },
+        );
+    }
+    if let Some(transform) = &node.transform_2d {
+        world.add_component(
+            entity,
+            LocalTransform2D {
+                position: Vec2::from_array(transform.position),
+                rotation: transform.rotation,
+                scale: Vec2::from_array(transform.scale),
+            },
+        );
+    }
+
+    let updates = {
+        let registry = world
+            .get_resource::<NodeComponentRegistry>()
+            .ok_or_else(|| PlayError::backend("node component registry is not registered"))?;
+        let mut updates = Vec::new();
+        for (name, value) in &node.components {
+            if name == "acacia.core.Disabled" {
+                continue;
+            }
+            if let Some((descriptor, value)) = live_component_update(registry, name, value)? {
+                updates.push((
+                    descriptor.name.to_string(),
+                    descriptor.deserialize_fn.clone(),
+                    value,
+                ));
+            }
+        }
+        updates
+    };
+
+    for (name, deserialize, value) in updates {
+        deserialize(world, entity, &value)
+            .map_err(|err| PlayError::backend(format!("failed to apply {name}: {err}")))?;
+    }
+
+    apply_script_dynamic_fields(world, entity, node)?;
+
+    world.propagate_active_hierarchy();
+    world.propagate_transforms_3d();
+    world.propagate_transforms_2d();
+    Ok(())
+}
+
+fn apply_script_dynamic_fields(
+    world: &mut World,
+    entity: Entity,
+    node: &NodeData,
+) -> Result<(), PlayError> {
+    if node.scripts.is_empty() {
+        return Ok(());
+    }
+    let updates = {
+        let Some(field_map) = world.get_resource::<FieldMapResource>() else {
+            return Ok(());
+        };
+        let Some(script_types) = world.get_resource::<ScriptTypeMap>() else {
+            return Ok(());
+        };
+        let mut updates = Vec::new();
+        for (script_name, value) in &node.scripts {
+            let Some(script_table) = value.as_table() else {
+                continue;
+            };
+            if !script_table_enabled(script_table) {
+                continue;
+            }
+            let Some(entry) = field_map.get_by_name(script_name) else {
+                continue;
+            };
+            let type_id = ScriptTypeId(entry.type_id);
+            let Some(component_id) = script_types.component_id(type_id) else {
+                continue;
+            };
+            if !world.has_component_by_id(entity, component_id) {
+                continue;
+            }
+            let fields = script_fields_without_metadata(script_table);
+            for dynamic in &entry.dynamic_fields {
+                let Some(value) = fields.get(&dynamic.name) else {
+                    continue;
+                };
+                let bytes = dynamic_toml_to_binary(value, dynamic).ok_or_else(|| {
+                    PlayError::backend(format!(
+                        "failed to encode dynamic script field '{}.{}'",
+                        script_name, dynamic.name
+                    ))
+                })?;
+                updates.push((entry.type_id, dynamic.name.clone(), bytes));
+            }
+        }
+        updates
+    };
+    if updates.is_empty() {
+        return Ok(());
+    }
+    if world.get_component::<DynamicScriptFields>(entity).is_none() {
+        world.add_component(entity, DynamicScriptFields::default());
+    }
+    let fields = world
+        .get_component_mut::<DynamicScriptFields>(entity)
+        .expect("DynamicScriptFields present after ensure");
+    for (type_id, field, bytes) in updates {
+        fields.set(type_id, field, DynamicFieldValue::binary(bytes));
+    }
+    Ok(())
+}
+
+fn live_component_update<'a>(
+    registry: &'a NodeComponentRegistry,
+    name: &str,
+    value: &toml::Value,
+) -> Result<Option<(&'a NodeComponentDescriptor, toml::Value)>, PlayError> {
+    if let Some(descriptor) = registry.get_by_name(name).or_else(|| {
+        DescriptorKey::new(name.to_string())
+            .ok()
+            .and_then(|key| registry.get_by_descriptor_key(&key))
+    }) {
+        return Ok(Some((descriptor, value.clone())));
+    }
+    if name.parse::<DescriptorId>().is_err() {
+        return Ok(None);
+    }
+    let payload = try_decode_component_payload(name, value).map_err(|message| {
+        PlayError::backend(format!("invalid component payload {name}: {message}"))
+    })?;
+    let Some(descriptor) = registry.get_by_descriptor_id(payload.descriptor_id) else {
+        return Ok(None);
+    };
+    let fields = decode_component_fields(&descriptor.component_descriptor, &payload.fields)
+        .map_err(|message| {
+            PlayError::backend(format!(
+                "invalid component fields for '{}': {message}",
+                descriptor.name
+            ))
+        })?;
+    Ok(Some((descriptor, toml::Value::Table(fields))))
+}
+
 /// Rewrite an authoring [`NodeFile`] so its component tables are keyed by
 /// descriptor id (the canonical form `load_node_file_into_world` consumes).
 ///
@@ -761,7 +936,12 @@ fn canonicalize_scene(
                 canonical.insert(name.clone(), value.clone());
                 continue;
             }
-            match registry.get_by_name(name) {
+            let descriptor = registry.get_by_name(name).or_else(|| {
+                DescriptorKey::new(name.clone())
+                    .ok()
+                    .and_then(|key| registry.get_by_descriptor_key(&key))
+            });
+            match descriptor {
                 Some(descriptor) => {
                     match encode_component_payload(&descriptor.component_descriptor, value.clone())
                     {
@@ -929,6 +1109,21 @@ mod tests {
             .expect("scene should serialize")
     }
 
+    fn two_root_scene() -> NodeFile {
+        let mut app = RuntimePlayBackend::build_app();
+        let root_a = create_node(&mut app.world, acacia_node::NodeDimension::D3);
+        app.world.assign_id(root_a);
+        let root_b = create_node(&mut app.world, acacia_node::NodeDimension::D3);
+        app.world.assign_id(root_b);
+        save_world_node(
+            &app.world,
+            Uuid::new_v4(),
+            "TwoRootScene",
+            &[root_a, root_b],
+        )
+        .expect("scene should serialize")
+    }
+
     fn body_y(scene: &NodeFile) -> f32 {
         scene.nodes[0].transform_3d.as_ref().unwrap().position[1]
     }
@@ -946,6 +1141,29 @@ mod tests {
         // The freshly loaded world reads back at the authored height.
         let readback = backend.snapshot().unwrap();
         assert!((body_y(&readback) - 10.0).abs() < 1e-4);
+    }
+
+    #[test]
+    fn enter_loads_multi_root_scene() {
+        let scene = two_root_scene();
+        let mut backend = RuntimePlayBackend::new();
+
+        let result = backend.enter(&scene, Path::new(".")).unwrap();
+
+        assert_eq!(result.frame, 0);
+        assert!(result
+            .logs
+            .iter()
+            .any(|log| log.message.contains("loaded 2 entities")));
+        let readback = backend.snapshot().unwrap();
+        assert_eq!(
+            readback
+                .nodes
+                .iter()
+                .filter(|node| node.parent.is_none())
+                .count(),
+            2
+        );
     }
 
     #[test]
@@ -1094,6 +1312,67 @@ mod tests {
 
         // The session is torn down so the editor stops driving a poisoned world.
         assert!(!backend.is_active());
+    }
+
+    #[test]
+    fn apply_node_updates_live_transform_and_active_state() {
+        let scene = falling_body_scene(4.0);
+        let node_id = scene.nodes[0].id;
+        let mut backend = RuntimePlayBackend::new();
+        backend.enter(&scene, Path::new(".")).unwrap();
+
+        let mut edit = scene.nodes[0].clone();
+        let transform = edit.transform_3d.as_mut().unwrap();
+        transform.position = [1.0, 2.0, 3.0];
+        edit.components.insert(
+            "acacia.core.Disabled".to_string(),
+            toml::Value::Table(toml::Table::new()),
+        );
+        backend.apply_node(&edit).unwrap();
+
+        {
+            let session = backend.session.as_ref().unwrap();
+            let entity = session.app.world.lookup_by_id(node_id).unwrap();
+            let live_transform = session
+                .app
+                .world
+                .get_component::<LocalTransform3D>(entity)
+                .unwrap();
+            assert_eq!(live_transform.position.to_array(), [1.0, 2.0, 3.0]);
+            assert!(!session.app.world.is_active_in_hierarchy(entity));
+        }
+
+        edit.components.remove("acacia.core.Disabled");
+        backend.apply_node(&edit).unwrap();
+
+        let session = backend.session.as_ref().unwrap();
+        let entity = session.app.world.lookup_by_id(node_id).unwrap();
+        assert!(session.app.world.is_active_in_hierarchy(entity));
+    }
+
+    #[test]
+    fn apply_node_rejects_short_disabled_component_key() {
+        let scene = falling_body_scene(4.0);
+        let node_id = scene.nodes[0].id;
+        let mut backend = RuntimePlayBackend::new();
+        backend.enter(&scene, Path::new(".")).unwrap();
+
+        let mut edit = scene.nodes[0].clone();
+        edit.components.insert(
+            "Disabled".to_string(),
+            toml::Value::Table(toml::Table::new()),
+        );
+
+        let err = backend
+            .apply_node(&edit)
+            .expect_err("short Disabled component key must be rejected");
+        assert!(
+            matches!(err, PlayError::Backend(message) if message.contains("acacia.core.Disabled"))
+        );
+
+        let session = backend.session.as_ref().unwrap();
+        let entity = session.app.world.lookup_by_id(node_id).unwrap();
+        assert!(session.app.world.is_active_in_hierarchy(entity));
     }
 
     #[test]

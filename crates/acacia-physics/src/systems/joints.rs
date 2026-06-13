@@ -1,5 +1,6 @@
 use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, Res, ResMut};
+use acacia_ecs::Active;
 use glam::Vec3;
 
 use crate::components::joint::JointType;
@@ -8,7 +9,7 @@ use crate::conversions::vec3_to_rapier;
 use crate::events::JointBrokenEvent;
 use crate::resources::{PhysicsConfig, PhysicsWorld};
 
-pub fn joint_sync(query: Query<(Entity, &Joint)>, mut physics_world: ResMut<PhysicsWorld>) {
+pub fn joint_sync(query: Query<(Entity, &Joint), Active>, mut physics_world: ResMut<PhysicsWorld>) {
     for (entity, joint) in query.iter() {
         if joint.broken || physics_world.has_joint(entity) {
             continue;
@@ -33,7 +34,7 @@ pub fn joint_sync(query: Query<(Entity, &Joint)>, mut physics_world: ResMut<Phys
 /// Check joint constraint forces after each physics step and break joints
 /// that exceed their force/torque thresholds.
 pub fn joint_break_check(
-    mut query: Query<(Entity, &mut Joint)>,
+    mut query: Query<(Entity, &mut Joint), Active>,
     mut physics_world: ResMut<PhysicsWorld>,
     config: Res<PhysicsConfig>,
 ) {

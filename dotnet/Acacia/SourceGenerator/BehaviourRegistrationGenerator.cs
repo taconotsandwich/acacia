@@ -1570,7 +1570,8 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("        {");
             foreach (BehaviourInfo b in behaviours)
             {
-                sb.AppendLine($"            ScriptRuntime.RegisterManagedScriptFactory<{b.CodeQualifiedName}>(0x{b.TypeId:X16}UL, \"{b.FullyQualifiedName}\", 0x{b.CallbackMask:X2}, static () => new {b.CodeQualifiedName}());");
+                string runtimeName = GetSimpleName(b.FullyQualifiedName);
+                sb.AppendLine($"            ScriptRuntime.RegisterManagedScriptFactory<{b.CodeQualifiedName}>(0x{b.TypeId:X16}UL, {JsonString(runtimeName)}, 0x{b.CallbackMask:X2}, static () => new {b.CodeQualifiedName}());");
             }
             sb.AppendLine("        }");
             sb.AppendLine();
@@ -1579,7 +1580,8 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("            RegisterManagedFactories();");
             foreach (BehaviourInfo b in behaviours)
             {
-                sb.AppendLine($"            ScriptRuntime.RegisterScript(0x{b.TypeId:X16}UL, \"{b.FullyQualifiedName}\", 0x{b.CallbackMask:X2});");
+                string runtimeName = GetSimpleName(b.FullyQualifiedName);
+                sb.AppendLine($"            ScriptRuntime.RegisterScript(0x{b.TypeId:X16}UL, {JsonString(runtimeName)}, 0x{b.CallbackMask:X2});");
                 if (b.ExecutionOrder != 0)
                 {
                     sb.AppendLine($"            ScriptRuntime.SetScriptExecutionOrder(0x{b.TypeId:X16}UL, {b.ExecutionOrder});");
@@ -1768,7 +1770,7 @@ namespace Acacia.SourceGenerator
 
             foreach (BehaviourInfo b in behaviours)
             {
-                sb.AppendLine($"                case {JsonString(b.FullyQualifiedName)}:");
+                sb.AppendLine($"                case {JsonString(GetSimpleName(b.FullyQualifiedName))}:");
                 sb.AppendLine($"                    id = 0x{b.TypeId:X16}UL;");
                 sb.AppendLine($"                    callbackMask = 0x{b.CallbackMask:X2};");
                 sb.AppendLine($"                    instance = new {b.CodeQualifiedName}();");

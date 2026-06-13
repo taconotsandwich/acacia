@@ -52,7 +52,7 @@ pub fn register_mesh_filter_descriptor(registry: &mut NodeComponentRegistry) {
     let mut component_descriptor = desc::ComponentDescriptor::new(
         desc::DescriptorKey::new("acacia.render.MeshFilter3D").unwrap(),
         schema_name,
-        "Mesh Filter",
+        schema_name,
         desc::ComponentCategory::Rendering,
         desc::ComponentClassification::authoring(),
         desc::ComponentDimension::Requires3D,

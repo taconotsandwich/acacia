@@ -2,7 +2,7 @@ use std::collections::HashSet;
 
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::system::param::{Query, Res, ResMut};
-use acacia_ecs::{GlobalTransform3D, Layers};
+use acacia_ecs::{Active, GlobalTransform3D, Layers};
 use acacia_gpu::{
     BindGroupStore, BufferStore, GpuDevice, SamplerCache, Tex2DRegistry, TextureStore,
 };
@@ -282,7 +282,7 @@ fn camera_uniforms(camera: &Camera3D, transform: &GlobalTransform3D) -> CameraUn
 /// Runs in PreRender. Selects the highest-priority enabled camera and uploads
 /// its view/projection matrices to the GPU uniform buffer.
 pub fn prepare_camera_uniforms(
-    cameras: Query<'_, (&Camera3D, &GlobalTransform3D)>,
+    cameras: Query<'_, (&Camera3D, &GlobalTransform3D), Active>,
     gpu: Option<Res<GpuDevice>>,
     buffers: Option<Res<BufferStore>>,
     camera_buf: Option<ResMut<CameraUniformBuffer>>,
@@ -304,7 +304,7 @@ pub fn prepare_camera_uniforms(
 
 /// Loads referenced material assets into `MaterialStore` before draw collection.
 pub fn sync_referenced_material_assets(
-    renderers: Query<'_, &MeshRenderer>,
+    renderers: Query<'_, &MeshRenderer, Active>,
     server: Option<Res<'_, AssetServer>>,
     mut material_store: Option<ResMut<'_, MaterialStore>>,
 ) {
@@ -460,6 +460,7 @@ pub fn collect_draw_lists(
             Option<&LodCrossfade>,
             Option<&LodIndex>,
         ),
+        Active,
     >,
     skinned_renderables: Query<
         '_,
@@ -471,6 +472,7 @@ pub fn collect_draw_lists(
             &SkinnedMeshRenderer,
             Option<&LodCrossfade>,
         ),
+        Active,
     >,
     visibility: Res<VisibilityBitset>,
     mut draw_lists: ResMut<DrawLists>,

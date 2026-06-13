@@ -1,5 +1,6 @@
 use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, ResMut};
+use acacia_ecs::Active;
 
 use crate::components::Rigidbody3D;
 use crate::resources::PhysicsWorld;
@@ -9,7 +10,7 @@ use crate::resources::PhysicsWorld;
 /// removes their bodies from Rapier. This prevents orphaned Rapier bodies and
 /// ensures Exit events are emitted for any active collision/trigger pairs.
 pub fn physics_cleanup(
-    query: Query<(Entity, &Rigidbody3D)>,
+    query: Query<(Entity, &Rigidbody3D), Active>,
     mut physics_world: ResMut<PhysicsWorld>,
 ) {
     let tracked = physics_world.tracked_entities();

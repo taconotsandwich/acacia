@@ -458,6 +458,21 @@ mod tests {
         }
     }
 
+    #[test]
+    fn suffixed_builtin_components_display_as_canonical_names() {
+        let manifest = build_builtin_manifest();
+
+        for descriptor in &manifest.components {
+            if descriptor.name.ends_with("2D") || descriptor.name.ends_with("3D") {
+                assert_eq!(
+                    descriptor.display_name, descriptor.name,
+                    "`{}` should display as its canonical suffixed component name",
+                    descriptor.name
+                );
+            }
+        }
+    }
+
     fn component<'a>(manifest: &'a DescriptorManifest, name: &str) -> &'a ComponentDescriptor {
         manifest
             .components

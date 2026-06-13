@@ -32,7 +32,7 @@ use std::sync::Arc;
 
 use acacia_app::Time;
 use acacia_core::AssetId;
-use acacia_ecs::{EventWriter, GlobalTransform2D, GlobalTransform3D, Query, Res, ResMut};
+use acacia_ecs::{Active, EventWriter, GlobalTransform2D, GlobalTransform3D, Query, Res, ResMut};
 use acacia_loader::{AssetServer, HandleState};
 use acacia_physics::queries::{PhysicsQueryFilter, QueryTriggerMode};
 use acacia_physics::PhysicsWorld;
@@ -571,8 +571,8 @@ fn resolve_effect(server: &AssetServer, id: AssetId) -> Option<Arc<ParticleEffec
 /// [`VfxPlugin`]: crate::plugin::VfxPlugin
 pub fn vfx_budget_begin_frame(
     budget: Option<ResMut<'_, VfxBudget>>,
-    emitters_3d: Query<'_, (&'static ParticleEmitter, &'static GlobalTransform3D)>,
-    emitters_2d: Query<'_, (&'static ParticleEmitter2D, &'static GlobalTransform2D)>,
+    emitters_3d: Query<'_, (&'static ParticleEmitter, &'static GlobalTransform3D), Active>,
+    emitters_2d: Query<'_, (&'static ParticleEmitter2D, &'static GlobalTransform2D), Active>,
 ) {
     let Some(mut budget) = budget else {
         return;
@@ -617,7 +617,7 @@ pub fn vfx_budget_begin_frame(
 /// triangle-buffer cache. While the mesh is still loading the data is `None` and
 /// the emitter takes the Point fallback, matching the GPU's no-triangles path.
 pub fn particle_simulate_3d(
-    mut emitters: Query<'_, (&'static mut ParticleEmitter, &'static GlobalTransform3D)>,
+    mut emitters: Query<'_, (&'static mut ParticleEmitter, &'static GlobalTransform3D), Active>,
     time: Option<Res<'_, Time>>,
     server: Option<Res<'_, AssetServer>>,
     physics: Option<Res<'_, PhysicsWorld>>,
@@ -683,7 +683,7 @@ pub fn particle_simulate_3d(
 /// for the emitter world position and (scalar) rotation. Spawned particle
 /// directions are rotated by that angle in the XY plane.
 pub fn particle_simulate_2d(
-    mut emitters: Query<'_, (&'static mut ParticleEmitter2D, &'static GlobalTransform2D)>,
+    mut emitters: Query<'_, (&'static mut ParticleEmitter2D, &'static GlobalTransform2D), Active>,
     time: Option<Res<'_, Time>>,
     server: Option<Res<'_, AssetServer>>,
     physics: Option<Res<'_, PhysicsWorlds2D>>,

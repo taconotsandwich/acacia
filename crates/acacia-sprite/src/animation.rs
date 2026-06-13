@@ -10,7 +10,7 @@
 
 use acacia_app::Time;
 use acacia_ecs::system::param::{Query, Res};
-use acacia_ecs::Component;
+use acacia_ecs::{Active, Component};
 use acacia_loader::Handle;
 
 use crate::sprite_asset::{AnimationClip2D, Sprite};
@@ -157,7 +157,7 @@ impl Animator2D {
 /// precision stays bounded across long play sessions. Under `Once`, clamps
 /// to total duration and sets `finished_pulse` on the tick that finishes.
 pub fn animator2d_tick_system(
-    mut players: Query<'_, &'static mut Animator2D>,
+    mut players: Query<'_, &'static mut Animator2D, Active>,
     time: Option<Res<'_, Time>>,
 ) {
     let dt = time.map_or(0.0, |t| t.delta_secs());

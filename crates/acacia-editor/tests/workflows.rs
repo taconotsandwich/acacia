@@ -28,7 +28,7 @@ fn project_script_attach_save_reopen_workflow() {
 
     service.select_node(&root_id);
     assert!(service
-        .attach_script_to_selected_node("PlayerController")
+        .attach_script_to_selected_node("Game.PlayerController")
         .is_success());
     service.save_world();
 

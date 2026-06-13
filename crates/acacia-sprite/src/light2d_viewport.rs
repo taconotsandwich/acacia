@@ -18,6 +18,7 @@
 
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::transform2d::GlobalTransform2D;
+use acacia_ecs::Active;
 use acacia_light2d::{Light2DActive, Light2DViewport};
 
 use crate::camera2d::{viewport_rect_from_transform, Camera2D, PixelsPerUnit, ScreenSize};
@@ -40,7 +41,7 @@ use crate::camera2d::{viewport_rect_from_transform, Camera2D, PixelsPerUnit, Scr
 /// previous frame; `prepare_lights_2d` will still use whatever value is
 /// present, which is correct (keeps the last valid frame's viewport).
 pub fn prepare_light2d_viewport_system(
-    cameras: Query<'_, (&'static Camera2D, &'static GlobalTransform2D)>,
+    cameras: Query<'_, (&'static Camera2D, &'static GlobalTransform2D), Active>,
     screen: Option<Res<'_, ScreenSize>>,
     ppu: Option<Res<'_, PixelsPerUnit>>,
     light2d_active: Option<Res<'_, Light2DActive>>,
