@@ -1435,10 +1435,12 @@ fn build_web_csharp_project(
         .arg(format!("-p:AcaciaWebBridgeC={}", bridge_c.display()))
         .output();
 
-    let cleanup_result = injected_targets.cleanup();
+    // Always tear down the injected targets file before propagating errors, so
+    // a cleanup failure can't mask the actual publish error (matches the
+    // build_coreclr_project path).
+    let _ = injected_targets.cleanup();
     let output = publish_output
         .map_err(|e| CliError::Other(format!("failed to run dotnet publish: {e}")))?;
-    cleanup_result?;
 
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr);
