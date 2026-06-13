@@ -662,6 +662,19 @@ pub fn build_gpu_driven_unlit_batches(world: &mut World) {
         return;
     }
 
+    // GPU-driven culling compacts draws into an INDIRECT args buffer and issues
+    // multi-draw-indirect. Devices without the INDIRECT_EXECUTION downlevel flag
+    // (e.g. the iOS Simulator) cannot allocate that buffer, so stay on the
+    // legacy direct-draw path there.
+    let supports_indirect = world
+        .get_resource::<GpuDevice>()
+        .map(|g| g.supports_multi_draw_indirect())
+        .unwrap_or(false);
+    if !supports_indirect {
+        clear_gpu_driven_unlit_resources(world);
+        return;
+    }
+
     // Require the full GPU resource set + the populated draw list. Absent any of
     // them there is nothing to route; stay on the legacy path.
     let has_all = world.get_resource::<GpuDevice>().is_some()

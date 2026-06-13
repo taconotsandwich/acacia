@@ -261,7 +261,13 @@ impl ShadowDepthPipelineRes {
         let cascade_count = config.cascade_count.clamp(1, MAX_CASCADES as u32);
         let cascade_resolution = cascade_array_resolution(config, cascade_count);
 
-        let cascade_pipeline = {
+        // Plain MULTIVIEW is a wgpu device feature the iOS Simulator (and some
+        // other GPUs) do not enable. When it is absent, the multiview shader
+        // module + pipeline fail validation, so we skip building them and leave
+        // these `None`; the draw path falls back to the 2D-atlas tiling route
+        // (`use_cascade_array`/`use_point_cube_array`/`use_spot_array` are all
+        // driven by the same `supports_multiview()` check).
+        let cascade_pipeline = if gpu.supports_multiview() {
             let cascade_pipeline_layout =
                 gpu.device()
                     .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -318,6 +324,8 @@ impl ShadowDepthPipelineRes {
                         cache: None,
                     }),
             )
+        } else {
+            None
         };
 
         // --- Multiview point-cube pipeline (one draw broadcast across the six
@@ -349,7 +357,7 @@ impl ShadowDepthPipelineRes {
         );
         let point_cube_resolution = point_cube_resolution(config);
 
-        let point_cube_pipeline = {
+        let point_cube_pipeline = if gpu.supports_multiview() {
             let point_cube_pipeline_layout =
                 gpu.device()
                     .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -404,6 +412,8 @@ impl ShadowDepthPipelineRes {
                         cache: None,
                     }),
             )
+        } else {
+            None
         };
 
         // --- Multiview spot pipeline (one draw broadcast across a window of spot
@@ -435,7 +445,7 @@ impl ShadowDepthPipelineRes {
         );
         let spot_array_resolution = spot_array_resolution(config);
 
-        let spot_pipeline = {
+        let spot_pipeline = if gpu.supports_multiview() {
             let spot_pipeline_layout =
                 gpu.device()
                     .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -491,6 +501,8 @@ impl ShadowDepthPipelineRes {
                         cache: None,
                     }),
             )
+        } else {
+            None
         };
 
         Self {

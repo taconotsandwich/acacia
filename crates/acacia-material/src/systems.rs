@@ -787,9 +787,15 @@ pub fn collect_draw_lists(
         draw_lists.rebuild_instance_buffer(&mut instance_buffer);
         let _ = instance_buffer.upload(&gpu, &mut buffers);
     }
+    // The indirect args buffer is allocated with INDIRECT usage, which requires
+    // the INDIRECT_EXECUTION downlevel flag. On devices that lack it (e.g. the
+    // iOS Simulator) skip building it; the draw features fall back to direct
+    // draws under the same capability check.
     if let Some(mut indirect_draws) = indirect_draws {
-        draw_lists.rebuild_indirect_draws(&mut indirect_draws);
-        let _ = indirect_draws.upload(&gpu, &mut buffers);
+        if gpu.supports_multi_draw_indirect() {
+            draw_lists.rebuild_indirect_draws(&mut indirect_draws);
+            let _ = indirect_draws.upload(&gpu, &mut buffers);
+        }
     }
 }
 
@@ -1462,8 +1468,10 @@ fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: &CameraRend
         let _ = instances.upload(&gpu, &mut buffers);
     }
     if let Some(indirect) = indirect_draws.as_mut() {
-        draw_lists.rebuild_indirect_draws(indirect);
-        let _ = indirect.upload(&gpu, &mut buffers);
+        if gpu.supports_multi_draw_indirect() {
+            draw_lists.rebuild_indirect_draws(indirect);
+            let _ = indirect.upload(&gpu, &mut buffers);
+        }
     }
 
     world.insert_resource(gpu);

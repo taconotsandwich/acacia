@@ -193,6 +193,19 @@ impl GpuDevice {
             .contains(wgpu::DownlevelFlags::INDIRECT_EXECUTION)
     }
 
+    /// Whether the device can sample `texture_depth_cube_array` with a
+    /// `sampler_comparison`, both required by the deferred-lighting
+    /// `HAS_SHADOWS` shader variants (point-light shadow cube arrays + PCF
+    /// comparison sampling). The iOS Simulator and some low-end GPUs lack the
+    /// `CUBE_ARRAY_TEXTURES` / `COMPARISON_SAMPLERS` downlevel flags; on those
+    /// the engine skips building the shadow lighting variants and renders point
+    /// lights without shadows. Real iOS devices and desktop Metal advertise both.
+    pub fn supports_cube_array_shadows(&self) -> bool {
+        let flags = self.adapter.get_downlevel_capabilities().flags;
+        flags.contains(wgpu::DownlevelFlags::CUBE_ARRAY_TEXTURES)
+            && flags.contains(wgpu::DownlevelFlags::COMPARISON_SAMPLERS)
+    }
+
     /// Whether count-buffer variants of multi-draw indirect calls are enabled.
     pub fn supports_multi_draw_indirect_count(&self) -> bool {
         self.features
@@ -415,6 +428,21 @@ mod tests {
             downlevel
                 .flags
                 .contains(wgpu::DownlevelFlags::INDIRECT_EXECUTION),
+        );
+    }
+
+    #[test]
+    fn supports_cube_array_shadows_matches_downlevel_flags() {
+        let Some(gpu) = try_init_gpu() else { return };
+        let downlevel = gpu.adapter().get_downlevel_capabilities();
+        assert_eq!(
+            gpu.supports_cube_array_shadows(),
+            downlevel
+                .flags
+                .contains(wgpu::DownlevelFlags::CUBE_ARRAY_TEXTURES)
+                && downlevel
+                    .flags
+                    .contains(wgpu::DownlevelFlags::COMPARISON_SAMPLERS),
         );
     }
 

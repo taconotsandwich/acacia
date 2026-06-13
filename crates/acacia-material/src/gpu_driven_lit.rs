@@ -336,6 +336,19 @@ pub fn build_gpu_driven_lit_batches(world: &mut World) {
         return;
     }
 
+    // GPU-driven culling compacts draws into an INDIRECT args buffer and issues
+    // multi-draw-indirect. Devices without the INDIRECT_EXECUTION downlevel flag
+    // (e.g. the iOS Simulator) cannot allocate that buffer, so stay on the
+    // legacy direct-draw path there.
+    let supports_indirect = world
+        .get_resource::<GpuDevice>()
+        .map(|g| g.supports_multi_draw_indirect())
+        .unwrap_or(false);
+    if !supports_indirect {
+        clear_gpu_driven_lit_resources(world);
+        return;
+    }
+
     // Forward+ frames stay fully legacy (no BINDLESS+FORWARD_PLUS this slice).
     if forward_plus_active(world) {
         clear_gpu_driven_lit_resources(world);
