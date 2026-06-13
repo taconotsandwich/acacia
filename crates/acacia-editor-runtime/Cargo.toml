@@ -32,3 +32,6 @@ glam = { workspace = true }
 image = { workspace = true }
 toml.workspace = true
 uuid = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }

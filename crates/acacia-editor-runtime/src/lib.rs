@@ -32,7 +32,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use acacia_api_desc::DescriptorId;
 use acacia_app::console_plugin::{LogReceiverResource, LogStoreResource};
-use acacia_app::{App, ConsolePlugin, MinimalPlugins};
+use acacia_app::{load_all_settings, App, ConsolePlugin, LayerSettings, MinimalPlugins};
 use acacia_console::{LogLevel, LogSource};
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::{
@@ -166,6 +166,14 @@ impl RuntimePlayBackend {
         let mut app = App::new();
         app.add_plugin(NodePlugin);
         app.add_plugin(PhysicsPlugin);
+        // Register the layers provider so a later `load_all_settings` applies the
+        // project's authored layer names and collision matrices to this world
+        // (the physics plugin's `apply_collision_matrix` system reads the
+        // `CollisionMatrices` bridge each fixed tick). The scripting tier gets
+        // this from `MinimalPlugins`; the physics-only tier has no plugin group,
+        // so register it here. `PhysicsConfig` is already registered by
+        // `PhysicsPlugin`.
+        app.register_settings::<LayerSettings>();
         app
     }
 
@@ -294,6 +302,17 @@ impl PlayModeBackend for RuntimePlayBackend {
         } else {
             Self::build_app()
         };
+
+        // Apply the project's authored settings before the scene loads, exactly as
+        // a real `acacia run` does in `boot_project`: `load_all_settings` runs each
+        // registered provider's `apply_to_world`, so pressing Play after editing
+        // `ProjectSettings/*.acaciadata` picks the edits up at play start. This
+        // publishes layer names and the per-dimension collision matrices (via
+        // `LayerSettings`) plus `PhysicsConfig`; the physics plugins consume the
+        // matrices on the next fixed tick. Providers whose crates this backend does
+        // not link (input/audio/navigation) are simply absent from the registry and
+        // their files skipped — those subsystems are not part of headless play.
+        load_all_settings(&mut app.world, project_root);
 
         // Translate the editor's authoring scene (components keyed by name) into
         // the canonical descriptor-id form the runtime loader expects. Keep the
@@ -927,6 +946,62 @@ mod tests {
         // The freshly loaded world reads back at the authored height.
         let readback = backend.snapshot().unwrap();
         assert!((body_y(&readback) - 10.0).abs() < 1e-4);
+    }
+
+    #[test]
+    fn enter_hydrates_authored_layer_settings_at_play_start() {
+        use acacia_ecs::tags::{CollisionMatrices, LayerNames};
+
+        // Author a project with custom layer names and a 3D collision matrix that
+        // disables the (0,1) layer pair, exactly as the editor would write it.
+        let project = tempfile::tempdir().unwrap();
+        let settings_dir = project.path().join("ProjectSettings");
+        std::fs::create_dir_all(&settings_dir).unwrap();
+        let mut rows_3d = [u32::MAX; 32];
+        rows_3d[0] = u32::MAX & !(1 << 1);
+        rows_3d[1] = u32::MAX & !(1 << 0);
+        let contents = format!(
+            "layer_names = \"Default,Gameplay,,UI\"\ncollision_matrix_3d = [{}]\n",
+            rows_3d
+                .iter()
+                .map(|m| m.to_string())
+                .collect::<Vec<_>>()
+                .join(", ")
+        );
+        std::fs::write(settings_dir.join("layers.acaciadata"), contents).unwrap();
+
+        let scene = falling_body_scene(10.0);
+        let mut backend = RuntimePlayBackend::new();
+        backend.enter(&scene, project.path()).unwrap();
+
+        // The play world picked up the authored settings at play start: layer
+        // names resolve and the collision matrix bridge carries the disabled pair.
+        let world = &backend.session.as_ref().unwrap().app.world;
+        let names = world.resource::<LayerNames>();
+        assert_eq!(names.get(1), Some("Gameplay"));
+        assert_eq!(names.get(3), Some("UI"));
+        let matrices = world.resource::<CollisionMatrices>();
+        assert_eq!(matrices.matrix_3d[0] & (1 << 1), 0, "(0,1) disabled in 3D");
+        assert_eq!(matrices.matrix_3d[1] & (1 << 0), 0, "(1,0) disabled in 3D");
+        // An absent 2D matrix stays at the all-collide default.
+        assert_eq!(matrices.matrix_2d, [u32::MAX; 32]);
+    }
+
+    #[test]
+    fn enter_without_settings_dir_keeps_default_layers() {
+        use acacia_ecs::tags::LayerNames;
+
+        // No ProjectSettings/ at all: play still starts and the world keeps the
+        // default layer names (the hydration call is a no-op for a missing dir).
+        let project = tempfile::tempdir().unwrap();
+        let scene = falling_body_scene(10.0);
+        let mut backend = RuntimePlayBackend::new();
+        backend.enter(&scene, project.path()).unwrap();
+
+        let world = &backend.session.as_ref().unwrap().app.world;
+        let names = world.resource::<LayerNames>();
+        assert_eq!(names.get(0), Some("Default"));
+        assert_eq!(names.get(1), None);
     }
 
     #[test]
