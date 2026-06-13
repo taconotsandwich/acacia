@@ -232,9 +232,37 @@ fn adb_launch(adb: &Path, serial: Option<&str>, app_id: &str) -> Result<(), CliE
     cmd.arg("shell")
         .arg("am")
         .arg("start")
+        .arg("-W")
         .arg("-n")
         .arg(format!("{app_id}/android.app.NativeActivity"));
-    run_adb_step(cmd, "adb shell am start")
+
+    // `am start` exits 0 even when the activity never launches (e.g. "Error
+    // type 3 / Activity class {...} does not exist"); the failure surfaces only
+    // as an `Error:`/`Error type` line in its output. `-W` makes it wait for the
+    // launch and print a `Status:`/`Error:` block, which we scan -- trusting the
+    // exit code alone would report a successful launch when nothing started.
+    let output = cmd
+        .output()
+        .map_err(|err| CliError::Other(format!("failed to run `adb shell am start`: {err}")))?;
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    let launch_failed = !output.status.success()
+        || stdout.contains("Error:")
+        || stdout.contains("Error type")
+        || stderr.contains("Error:")
+        || stderr.contains("Error type");
+    if launch_failed {
+        let detail = stderr.trim();
+        let detail = if detail.is_empty() {
+            stdout.trim()
+        } else {
+            detail
+        };
+        return Err(CliError::Other(format!(
+            "`adb shell am start` failed to launch {app_id}/android.app.NativeActivity: {detail}"
+        )));
+    }
+    Ok(())
 }
 
 fn run_adb_step(mut cmd: Command, label: &str) -> Result<(), CliError> {
