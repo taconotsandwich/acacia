@@ -56,10 +56,21 @@ impl TargetPlatform {
             Self::Windows => "win-x64",
             Self::Linux => "linux-x64",
             Self::MacOS => "osx-arm64",
-            Self::Android => "linux-arm64",
+            // NativeAOT for Android uses the raw-bionic RID, NOT `android-arm64`
+            // (a Mono/MAUI RID) or `linux-arm64` (glibc). `linux-bionic-arm64`
+            // links against Android's bionic libc via the NDK clang and emits a
+            // plain `.so` we dlopen from the Rust runtime.
+            Self::Android => "linux-bionic-arm64",
             Self::Ios => "ios-arm64",
             Self::Web => "browser-wasm",
         }
+    }
+
+    /// Platforms with no CoreCLR runtime, where C# must always be compiled
+    /// through NativeAOT regardless of the build profile. (Desktop dev builds
+    /// use CoreCLR for fast iteration; a device has no such fallback.)
+    pub fn requires_nativeaot(&self) -> bool {
+        matches!(self, Self::Android)
     }
 
     pub fn is_mobile(&self) -> bool {
@@ -235,7 +246,15 @@ mod tests {
         assert_eq!(TargetPlatform::Windows.dotnet_rid(), "win-x64");
         assert_eq!(TargetPlatform::Linux.dotnet_rid(), "linux-x64");
         assert_eq!(TargetPlatform::MacOS.dotnet_rid(), "osx-arm64");
+        assert_eq!(TargetPlatform::Android.dotnet_rid(), "linux-bionic-arm64");
         assert_eq!(TargetPlatform::Web.dotnet_rid(), "browser-wasm");
+    }
+
+    #[test]
+    fn android_requires_nativeaot() {
+        assert!(TargetPlatform::Android.requires_nativeaot());
+        assert!(!TargetPlatform::MacOS.requires_nativeaot());
+        assert!(!TargetPlatform::Web.requires_nativeaot());
     }
 
     #[test]
