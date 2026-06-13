@@ -370,6 +370,32 @@ pub fn bundle_ios(
     copy_optional_dir(&linked_dir.join("data"), &project_dir.join("data"))?;
     copy_optional_dir(&linked_dir.join("scripts"), &project_dir.join("scripts"))?;
 
+    // When the C# scripts were built as a NativeAOT static archive, stage the
+    // managed game assembly and the runtime-pack libraries it needs into
+    // Libraries/ and statically link them via OTHER_LDFLAGS. CoreCLR (dev)
+    // builds carry no archive, so this is a no-op and the app links only the
+    // Rust runtime.
+    let mut ldflags = vec![
+        "-lacacia_runtime".to_string(),
+        "-lobjc".to_string(),
+        "-liconv".to_string(),
+    ];
+    if let Some(managed) = stage_ios_managed_link(linked_dir, &libraries_dir)? {
+        ldflags.extend(managed);
+        // The managed archive and link manifest are build inputs, not runtime
+        // resources — drop them from the staged `scripts/` payload.
+        let bundle_scripts = project_dir.join("scripts");
+        let _ = std::fs::remove_file(bundle_scripts.join("aot-ios-link.manifest"));
+        if bundle_scripts.exists() {
+            for entry in std::fs::read_dir(&bundle_scripts)? {
+                let path = entry?.path();
+                if path.extension().and_then(|e| e.to_str()) == Some("a") {
+                    let _ = std::fs::remove_file(path);
+                }
+            }
+        }
+    }
+
     std::fs::write(
         sources_dir.join("main.m"),
         r#"#import <UIKit/UIKit.h>
@@ -412,7 +438,7 @@ int main(int argc, char * argv[]) {
     )?;
     std::fs::write(
         xcodeproj_dir.join("project.pbxproj"),
-        ios_pbxproj(app_name, &sanitize_identifier(app_name), sdkroot),
+        ios_pbxproj(app_name, &sanitize_identifier(app_name), sdkroot, &ldflags),
     )?;
     let readme = if target == TargetPlatform::IosSimulator {
         "This bundle contains an Xcode project, the Acacia iOS runtime static library, Objective-C entrypoint, Info.plist, and staged resources. It targets the iOS Simulator (SDKROOT=iphonesimulator); build with `xcodebuild -project <name>.xcodeproj -sdk iphonesimulator` and run via `xcrun simctl install/launch` (no code signing required).\n"
@@ -422,6 +448,73 @@ int main(int argc, char * argv[]) {
     std::fs::write(project_dir.join("README.txt"), readme)?;
 
     Ok(())
+}
+
+/// Stage the managed NativeAOT archive plus the runtime-pack libraries it links
+/// against (recorded in `aot-ios-link.manifest`) into `libraries_dir`, and
+/// return the `OTHER_LDFLAGS` entries that statically link the managed runtime
+/// into the app. Returns `None` when no static archive was produced (CoreCLR
+/// builds), leaving the app with the Rust runtime only.
+fn stage_ios_managed_link(
+    linked_dir: &Path,
+    libraries_dir: &Path,
+) -> Result<Option<Vec<String>>, std::io::Error> {
+    let scripts_dir = linked_dir.join("scripts");
+    let manifest_path = scripts_dir.join("aot-ios-link.manifest");
+    if !manifest_path.exists() {
+        return Ok(None);
+    }
+
+    // The managed game assembly is the single static archive under scripts/.
+    let Some(managed) = collect_files(&scripts_dir)?
+        .into_iter()
+        .find(|p| p.extension().and_then(|e| e.to_str()) == Some("a"))
+    else {
+        return Ok(None);
+    };
+    let managed_name = managed
+        .file_name()
+        .and_then(|n| n.to_str())
+        .ok_or_else(|| {
+            std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                "managed archive has no name",
+            )
+        })?
+        .to_string();
+    std::fs::copy(&managed, libraries_dir.join(&managed_name))?;
+
+    // `-force_load` keeps the whole managed archive so NativeAOT runtime
+    // initialization and reflection metadata are not dead-stripped.
+    let mut flags = vec![
+        "-force_load".to_string(),
+        format!("$(PROJECT_DIR)/Libraries/{managed_name}"),
+    ];
+
+    let manifest = std::fs::read_to_string(&manifest_path)?;
+    for line in manifest.lines() {
+        let line = line.trim();
+        if let Some(lib) = line.strip_prefix("LIB:") {
+            let lib_path = Path::new(lib);
+            let Some(name) = lib_path.file_name().and_then(|n| n.to_str()) else {
+                continue;
+            };
+            if lib_path.exists() {
+                std::fs::copy(lib_path, libraries_dir.join(name))?;
+                flags.push(format!("$(PROJECT_DIR)/Libraries/{name}"));
+            }
+        } else if let Some(framework) = line.strip_prefix("FRAMEWORK:") {
+            flags.push("-framework".to_string());
+            flags.push(framework.to_string());
+        } else if let Some(syslib) = line.strip_prefix("SYSLIB:") {
+            flags.push(format!("-l{syslib}"));
+        }
+    }
+    // The runtime pack's Apple bindings (Network, CryptoKit) link against the
+    // Swift runtime libraries.
+    flags.push("-L/usr/lib/swift".to_string());
+
+    Ok(Some(flags))
 }
 
 fn executable_parent_payload(executable: &Path) -> PathBuf {
@@ -506,7 +599,19 @@ pub(crate) fn sanitize_identifier(value: &str) -> String {
     }
 }
 
-fn ios_pbxproj(app_name: &str, bundle_id_suffix: &str, sdkroot: &str) -> String {
+fn ios_pbxproj(
+    app_name: &str,
+    bundle_id_suffix: &str,
+    sdkroot: &str,
+    ldflags: &[String],
+) -> String {
+    // pbxproj array form, one quoted flag per line, so paths with `$(...)` and
+    // dotted archive names survive without manual shell quoting.
+    let other_ldflags = ldflags
+        .iter()
+        .map(|flag| format!("                    \"{flag}\","))
+        .collect::<Vec<_>>()
+        .join("\n");
     format!(
         r#"// !$*UTF8*$!
 {{
@@ -834,7 +939,9 @@ fn ios_pbxproj(app_name: &str, bundle_id_suffix: &str, sdkroot: &str) -> String 
                 INFOPLIST_FILE = App/Info.plist;
                 IPHONEOS_DEPLOYMENT_TARGET = 13.0;
                 LIBRARY_SEARCH_PATHS = "$(PROJECT_DIR)/Libraries";
-                OTHER_LDFLAGS = "-lacacia_runtime -lobjc -liconv";
+                OTHER_LDFLAGS = (
+{other_ldflags}
+                );
                 PRODUCT_BUNDLE_IDENTIFIER = com.acacia.{bundle_id_suffix};
                 PRODUCT_NAME = "{app_name}";
                 SDKROOT = {sdkroot};
@@ -850,7 +957,9 @@ fn ios_pbxproj(app_name: &str, bundle_id_suffix: &str, sdkroot: &str) -> String 
                 INFOPLIST_FILE = App/Info.plist;
                 IPHONEOS_DEPLOYMENT_TARGET = 13.0;
                 LIBRARY_SEARCH_PATHS = "$(PROJECT_DIR)/Libraries";
-                OTHER_LDFLAGS = "-lacacia_runtime -lobjc -liconv";
+                OTHER_LDFLAGS = (
+{other_ldflags}
+                );
                 PRODUCT_BUNDLE_IDENTIFIER = com.acacia.{bundle_id_suffix};
                 PRODUCT_NAME = "{app_name}";
                 SDKROOT = {sdkroot};
@@ -866,6 +975,7 @@ fn ios_pbxproj(app_name: &str, bundle_id_suffix: &str, sdkroot: &str) -> String 
         app_name = app_name,
         bundle_id_suffix = bundle_id_suffix,
         sdkroot = sdkroot,
+        other_ldflags = other_ldflags,
     )
 }
 
@@ -967,8 +1077,13 @@ mod tests {
             );
         }
         assert!(pbxproj.contains("libacacia_runtime.a in Frameworks"));
-        // The objc runtime and iconv arrive as dylibs, not frameworks.
-        assert!(pbxproj.contains("-lobjc -liconv"));
+        // OTHER_LDFLAGS is emitted in pbxproj array form (one quoted flag each);
+        // the objc runtime and iconv arrive as dylibs, not frameworks. With no
+        // managed archive staged, only the base flags appear.
+        assert!(pbxproj.contains("\"-lacacia_runtime\","));
+        assert!(pbxproj.contains("\"-lobjc\","));
+        assert!(pbxproj.contains("\"-liconv\","));
+        assert!(!pbxproj.contains("-force_load"));
     }
 
     #[test]
@@ -995,10 +1110,58 @@ mod tests {
         // The same frameworks and runtime link regardless of SDK.
         assert!(pbxproj.contains("libacacia_runtime.a in Frameworks"));
         assert!(pbxproj.contains("Metal.framework in Frameworks"));
-        assert!(pbxproj.contains("-lobjc -liconv"));
+        assert!(pbxproj.contains("\"-lobjc\","));
+        assert!(pbxproj.contains("\"-liconv\","));
 
         let readme = std::fs::read_to_string(project.join("README.txt")).unwrap();
         assert!(readme.contains("iphonesimulator"));
+    }
+
+    #[test]
+    fn test_bundle_ios_statically_links_managed_archive() {
+        let dir = tempfile::tempdir().unwrap();
+        let linked = dir.path().join("linked");
+        let scripts = linked.join("scripts");
+        std::fs::create_dir_all(&scripts).unwrap();
+        std::fs::write(linked.join("libacacia_runtime.a"), "fake").unwrap();
+
+        // A NativeAOT static build leaves the managed archive, a link manifest,
+        // and runtime data (field_map.bin) under scripts/.
+        std::fs::write(scripts.join("GameAssembly.a"), "managed").unwrap();
+        std::fs::write(scripts.join("field_map.bin"), "fields").unwrap();
+        let runtime_lib = dir.path().join("nuget/libSystem.Native.a");
+        std::fs::create_dir_all(runtime_lib.parent().unwrap()).unwrap();
+        std::fs::write(&runtime_lib, "runtime").unwrap();
+        std::fs::write(
+            scripts.join("aot-ios-link.manifest"),
+            format!(
+                "LIB:{}\nFRAMEWORK:Foundation\nSYSLIB:swiftCore\n",
+                runtime_lib.display()
+            ),
+        )
+        .unwrap();
+
+        let out = dir.path().join("out");
+        bundle_ios(&out, "TestGame", &linked, TargetPlatform::IosSimulator).unwrap();
+
+        let project = out.join("TestGame-ios");
+        // The managed archive and the runtime-pack library are staged for linking.
+        assert!(project.join("Libraries/GameAssembly.a").exists());
+        assert!(project.join("Libraries/libSystem.Native.a").exists());
+        // Build inputs are pruned from the shipped resources, but runtime data stays.
+        assert!(!project.join("scripts/GameAssembly.a").exists());
+        assert!(!project.join("scripts/aot-ios-link.manifest").exists());
+        assert!(project.join("scripts/field_map.bin").exists());
+
+        let pbxproj =
+            std::fs::read_to_string(project.join("TestGame.xcodeproj/project.pbxproj")).unwrap();
+        assert!(pbxproj.contains("\"-force_load\","));
+        assert!(pbxproj.contains("\"$(PROJECT_DIR)/Libraries/GameAssembly.a\","));
+        assert!(pbxproj.contains("\"$(PROJECT_DIR)/Libraries/libSystem.Native.a\","));
+        assert!(pbxproj.contains("\"-framework\","));
+        assert!(pbxproj.contains("\"Foundation\","));
+        assert!(pbxproj.contains("\"-lswiftCore\","));
+        assert!(pbxproj.contains("\"-L/usr/lib/swift\","));
     }
 
     #[test]

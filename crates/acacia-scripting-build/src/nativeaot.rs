@@ -181,15 +181,20 @@ fn native_lib_name_candidates(project_path: &Path, rid: &str) -> Vec<String> {
     ]
 }
 
-/// The shared-library extension produced by NativeAOT for a given *target* RID.
+/// The library extension produced by NativeAOT for a given *target* RID.
 ///
 /// This is keyed on the publish target, not the host OS: cross-compiling for
 /// Android (`linux-bionic-arm64`) from macOS still emits a `.so`, so a
-/// host-`cfg` choice would look for the wrong file.
+/// host-`cfg` choice would look for the wrong file. iOS is special: it builds a
+/// static archive (`NativeLib=Static`) that Xcode links into the app, so its
+/// RIDs emit a `.a` regardless of the host OS.
 fn native_lib_extension(rid: &str) -> &'static str {
-    if rid.starts_with("win") {
+    if rid.starts_with("ios") {
+        // iOS uses NativeLib=Static -> a managed object archive, not a dylib.
+        "a"
+    } else if rid.starts_with("win") {
         "dll"
-    } else if rid.starts_with("osx") || rid.starts_with("ios") || rid.starts_with("maccatalyst") {
+    } else if rid.starts_with("osx") || rid.starts_with("maccatalyst") {
         "dylib"
     } else {
         // linux, linux-bionic (Android), and other ELF Unix targets.
@@ -390,8 +395,22 @@ mod tests {
         assert_eq!(native_lib_extension("linux-bionic-arm64"), "so");
         assert_eq!(native_lib_extension("linux-x64"), "so");
         assert_eq!(native_lib_extension("osx-arm64"), "dylib");
-        assert_eq!(native_lib_extension("ios-arm64"), "dylib");
+        // iOS publishes a static archive (NativeLib=Static), not a dylib.
+        assert_eq!(native_lib_extension("ios-arm64"), "a");
         assert_eq!(native_lib_extension("win-x64"), "dll");
+    }
+
+    #[test]
+    fn native_lib_name_for_ios_is_static_archive() {
+        let path = Path::new("GameAssembly.csproj");
+        for rid in ["ios-arm64", "iossimulator-arm64"] {
+            let names = native_lib_name_candidates(path, rid);
+            assert!(
+                names.contains(&"GameAssembly.a".to_string()),
+                "expected GameAssembly.a for {rid}, got {names:?}"
+            );
+        }
+        assert_eq!(native_lib_extension("iossimulator-arm64"), "a");
     }
 
     #[test]
