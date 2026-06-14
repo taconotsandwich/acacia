@@ -225,6 +225,16 @@ impl DockTree {
         }
     }
 
+    /// Select the leaf tab containing `panel`. Returns false when the panel is
+    /// not mounted in the dock tree.
+    pub fn select_panel(&mut self, panel: &str) -> bool {
+        let Some((path, tab_index)) = self.find_panel(panel) else {
+            return false;
+        };
+        self.select_tab(&path, tab_index);
+        true
+    }
+
     /// Move the boundary between children `gutter` and `gutter + 1` of the split
     /// at `split_path` to `fraction` (0..1 of the split's extent), keeping the
     /// pair's combined weight constant and never shrinking either side below
@@ -663,6 +673,17 @@ mod tests {
         assert!(!tree.is_selected("assets"));
         assert!(tree.is_selected("console"));
         assert!(!tree.is_selected("missing"));
+    }
+
+    #[test]
+    fn select_panel_selects_the_tab_containing_that_panel() {
+        let mut tree = sample();
+        assert!(tree.is_selected("assets"));
+
+        assert!(tree.select_panel("console"));
+        assert!(!tree.is_selected("assets"));
+        assert!(tree.is_selected("console"));
+        assert!(!tree.select_panel("missing"));
     }
 
     #[test]

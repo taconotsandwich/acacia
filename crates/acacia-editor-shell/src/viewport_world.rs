@@ -59,9 +59,13 @@ fn route_2d_features_through_editor_composite(app: &mut App) {
     );
 
     pipeline.add_feature(Box::new(acacia_material::TonemapFeature::new()));
+    pipeline.add_feature(Box::new(acacia_tilemap::TilemapRenderFeature::with_target(
+        "ldr",
+    )));
+    pipeline.add_feature(Box::new(acacia_sprite::SpriteRenderFeature::with_target(
+        "ldr",
+    )));
     pipeline.add_feature(Box::new(acacia_material::CompositeFeature));
-    pipeline.add_feature(Box::new(acacia_tilemap::TilemapRenderFeature::default()));
-    pipeline.add_feature(Box::new(acacia_sprite::SpriteRenderFeature::default()));
 }
 
 pub fn canonicalize_node_file(
@@ -480,6 +484,41 @@ mod tests {
                 .iter()
                 .any(|feature| feature.id == "acacia::ui_overlay"),
             "World View must install the UI overlay render feature"
+        );
+    }
+
+    #[test]
+    fn editor_viewport_renders_ui_after_2d_world_before_composite() {
+        let app = build_editor_viewport_app();
+        let pipeline = app.world.get_resource::<RenderPipeline>().unwrap();
+        let ids: Vec<&'static str> = pipeline.feature_info().iter().map(|info| info.id).collect();
+        let pos = |id: &str| {
+            ids.iter()
+                .position(|feature_id| *feature_id == id)
+                .unwrap_or_else(|| panic!("missing render feature {id} in {ids:?}"))
+        };
+
+        let tonemap = pos("acacia::tonemap");
+        let tilemap = pos("acacia::tilemap");
+        let sprite = pos("acacia::sprite");
+        let ui = pos("acacia::ui_overlay");
+        let composite = pos("acacia::composite");
+
+        assert!(
+            tonemap < tilemap,
+            "tilemap must draw into LDR after tonemap, got {ids:?}"
+        );
+        assert!(
+            tonemap < sprite,
+            "sprite must draw into LDR after tonemap, got {ids:?}"
+        );
+        assert!(
+            tilemap < ui && sprite < ui,
+            "UI overlay must draw after 2D world content, got {ids:?}"
+        );
+        assert!(
+            ui < composite,
+            "composite must present after UI overlay, got {ids:?}"
         );
     }
 

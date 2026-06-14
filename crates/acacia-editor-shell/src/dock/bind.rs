@@ -81,6 +81,7 @@ impl DockState {
             self.floating = restored.floating;
             self.ensure_registered_panels();
         }
+        self.tree.select_panel(registry::VIEWPORT);
         self.layout_root = Some(project_root);
     }
 
@@ -175,6 +176,10 @@ impl DockState {
 
     pub fn is_floating(&self, panel: &str) -> bool {
         self.floating.iter().any(|floating| floating == panel)
+    }
+
+    pub fn select_panel(&mut self, panel: &str) -> bool {
+        self.tree.select_panel(panel)
     }
 
     /// Select tab `tab_index` in the leaf at solve-order `leaf_index`.
@@ -461,6 +466,30 @@ mod tests {
     use crate::dock::registry::{
         ASSETS, CONSOLE, INSPECTOR, PLAY_VIEW, PROFILER, TASKS, VIEWPORT, WORLD_HIERARCHY,
     };
+    use std::fs;
+    use std::path::{Path, PathBuf};
+
+    struct TempProject(PathBuf);
+
+    impl TempProject {
+        fn new(tag: &str) -> Self {
+            let dir =
+                std::env::temp_dir().join(format!("acacia-dock-bind-{}-{tag}", std::process::id()));
+            let _ = fs::remove_dir_all(&dir);
+            fs::create_dir_all(&dir).unwrap();
+            Self(dir)
+        }
+
+        fn path(&self) -> &Path {
+            &self.0
+        }
+    }
+
+    impl Drop for TempProject {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
 
     /// Build a state solved over a known area, ready for index-resolution tests.
     fn solved(area: Size) -> DockState {
@@ -468,6 +497,21 @@ mod tests {
         state.set_area(area.w, area.h);
         state.resolve();
         state
+    }
+
+    #[test]
+    fn bind_project_restores_world_view_as_authoring_surface() {
+        let project = TempProject::new("world-view-authoring");
+        let mut saved_tree = registry::default_tree();
+        assert!(saved_tree.select_panel(PLAY_VIEW));
+        assert!(saved_tree.is_selected(PLAY_VIEW));
+        persist::save(project.path(), &saved_tree, &[]).unwrap();
+
+        let mut state = DockState::new();
+        state.bind_project(project.path().to_path_buf());
+
+        assert!(state.is_world_view_visible());
+        assert!(!state.is_play_view_visible());
     }
 
     #[test]
