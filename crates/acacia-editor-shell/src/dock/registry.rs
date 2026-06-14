@@ -177,6 +177,31 @@ mod tests {
     }
 
     #[test]
+    fn default_tree_stacks_authoring_hierarchy_tabs_on_the_left() {
+        let tree = default_tree();
+        let DockNode::Split {
+            orientation,
+            children,
+        } = &tree.root
+        else {
+            panic!("default layout root must be a split");
+        };
+        assert_eq!(*orientation, Orientation::Horizontal);
+        let DockNode::Leaf { tabs, selected } = &children[0].node else {
+            panic!("left default layout child must be a hierarchy tab leaf");
+        };
+        assert_eq!(
+            tabs,
+            &vec![
+                WORLD_HIERARCHY.to_string(),
+                NODE_HIERARCHY.to_string(),
+                UI_HIERARCHY.to_string()
+            ]
+        );
+        assert_eq!(*selected, 0, "World Hierarchy is the first authoring view");
+    }
+
+    #[test]
     fn default_tree_is_already_normalized() {
         let mut tree = default_tree();
         let before = tree.clone();
