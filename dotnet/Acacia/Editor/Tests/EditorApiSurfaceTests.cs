@@ -1055,21 +1055,21 @@ public sealed class EditorApiSurfaceTests
     }
 
     [Fact]
-    public void NativeEditorHost_OpenDocumentLoadsUxmlAndRelativeStylesheet()
+    public void NativeEditorHost_OpenDocumentLoadsHtmlAndRelativeStylesheet()
     {
         var directory = Path.Combine(Path.GetTempPath(), $"acacia-editor-ui-{Guid.NewGuid():N}");
         Directory.CreateDirectory(directory);
         try
         {
             File.WriteAllText(Path.Combine(directory, "theme.css"), "Button { color: #f00; }");
-            var documentPath = Path.Combine(directory, "tool.uxml");
+            var documentPath = Path.Combine(directory, "tool.html");
             File.WriteAllText(
                 documentPath,
                 """
-                <UXML>
-                  <Link rel="stylesheet" href="theme.css" />
-                  <Panel><Button name="save" text="Save" /></Panel>
-                </UXML>
+                <html>
+                  <head><link rel="stylesheet" href="theme.css" /></head>
+                  <body><Panel><Button name="save" text="Save" /></Panel></body>
+                </html>
                 """);
 
             var transport = new RecordingTransport();

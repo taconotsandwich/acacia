@@ -6,6 +6,7 @@ use acacia_render::graph::RenderGraph;
 use acacia_render::RenderTargetSettings;
 use acacia_render::{Camera3D, CurrentRenderCamera};
 use acacia_sprite::{build_view_projection, Camera2D, PixelsPerUnit, ScreenSize};
+use acacia_window::{CurrentRenderWindow, PRIMARY_WINDOW_ID};
 use glam::{Mat4, Quat, Vec3};
 
 use crate::batch::{
@@ -130,6 +131,20 @@ fn render_ui_entries(
             depth_test(entry),
         );
     }
+}
+
+fn current_render_window(world: &World) -> acacia_window::WindowId {
+    world
+        .get_resource::<CurrentRenderWindow>()
+        .map(|window| window.0)
+        .unwrap_or(PRIMARY_WINDOW_ID)
+}
+
+fn entry_targets_render_window(
+    entry: &UiCanvasDrawEntry,
+    render_window: acacia_window::WindowId,
+) -> bool {
+    entry.target_window == render_window
 }
 
 fn local_from_canvas_pixels(entry: &UiCanvasDrawEntry) -> Mat4 {
@@ -275,13 +290,14 @@ impl RenderFeature for UiOverlayFeature {
                 if overlay_list.entries.is_empty() {
                     return;
                 }
+                let render_window = current_render_window(world);
                 render_ui_entries(
                     ctx.wgpu_pass(),
                     &overlay_list.entries,
                     draw_list,
                     pipeline_res,
                     gpu_buffers,
-                    |_| true,
+                    |entry| entry_targets_render_window(entry, render_window),
                     |_| false,
                 );
             });
@@ -351,15 +367,19 @@ impl RenderFeature for UiScreenCameraFeature {
                 if camera_list.entries.is_empty() {
                     return;
                 }
+                let render_window = current_render_window(world);
                 render_ui_entries(
                     ctx.wgpu_pass(),
                     &camera_list.entries,
                     draw_list,
                     pipeline_res,
                     gpu_buffers,
-                    |entry| match entry.target_camera {
-                        Some(target_camera) => Some(target_camera) == current_camera.entity,
-                        None => current_camera.is_main,
+                    |entry| {
+                        entry_targets_render_window(entry, render_window)
+                            && match entry.target_camera {
+                                Some(target_camera) => Some(target_camera) == current_camera.entity,
+                                None => current_camera.is_main,
+                            }
                     },
                     |entry| entry.depth_test,
                 );
@@ -445,11 +465,13 @@ impl RenderFeature for UiWorldSpaceFeature {
                     .get_resource::<PixelsPerUnit>()
                     .copied()
                     .unwrap_or_default();
+                let render_window = current_render_window(world);
 
                 let queue = res.gpu.queue();
                 let pass = ctx.wgpu_pass();
                 for (entry_index, entry) in world_list.entries.iter().enumerate() {
-                    if entry.batch_count == 0 {
+                    if entry.batch_count == 0 || !entry_targets_render_window(entry, render_window)
+                    {
                         continue;
                     }
                     let matrix = if let Some((camera, camera_transform)) = camera3d_context {
@@ -499,5 +521,44 @@ impl RenderFeature for UiWorldSpaceFeature {
                 }
             });
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn entry(target_window: acacia_window::WindowId) -> UiCanvasDrawEntry {
+        UiCanvasDrawEntry {
+            entity: acacia_core::Entity::new(0, 1),
+            target_window,
+            sort_order: 0,
+            target_camera: None,
+            pixels_per_unit: 100.0,
+            world_size: [1.0, 1.0],
+            depth_test: false,
+            face_camera: false,
+            batch_start: 0,
+            batch_count: 1,
+        }
+    }
+
+    #[test]
+    fn entries_match_only_the_current_render_window() {
+        let primary = entry(PRIMARY_WINDOW_ID);
+        let secondary = entry(acacia_window::WindowId(7));
+
+        assert!(entry_targets_render_window(&primary, PRIMARY_WINDOW_ID));
+        assert!(!entry_targets_render_window(&secondary, PRIMARY_WINDOW_ID));
+        assert!(entry_targets_render_window(
+            &secondary,
+            acacia_window::WindowId(7)
+        ));
+    }
+
+    #[test]
+    fn missing_current_render_window_defaults_to_primary() {
+        let world = World::new();
+        assert_eq!(current_render_window(&world), PRIMARY_WINDOW_ID);
     }
 }

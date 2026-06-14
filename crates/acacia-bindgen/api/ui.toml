@@ -13,6 +13,7 @@ generate_ffi = true
 fields = [
     { name = "document_id", type = "[u8; 16]" },
     { name = "render_mode", type = "u8" },
+    { name = "target_window", type = "u64" },
     { name = "sort_order", type = "i32" },
     { name = "target_camera", type = "u64" },
     { name = "pixels_per_unit", type = "f32" },

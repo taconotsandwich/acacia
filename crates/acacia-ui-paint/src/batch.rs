@@ -31,6 +31,7 @@ pub struct UiDrawList {
 #[derive(Debug, Clone)]
 pub struct UiCanvasDrawEntry {
     pub entity: acacia_core::Entity,
+    pub target_window: acacia_window::WindowId,
     pub sort_order: i32,
     pub target_camera: Option<acacia_core::Entity>,
     pub pixels_per_unit: f32,

@@ -28,6 +28,23 @@ impl WindowId {
 
 pub const PRIMARY_WINDOW_ID: WindowId = WindowId::PRIMARY;
 
+/// Window currently being rendered by the backend.
+///
+/// The runtime still renders the primary swapchain through the main render graph
+/// today, but UI draw lists already carry a target window. This resource is the
+/// render-pass filter that keeps primary/editor/game-view output deterministic
+/// while the native window backend grows full per-window scene rendering.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CurrentRenderWindow(pub WindowId);
+
+impl Resource for CurrentRenderWindow {}
+
+impl Default for CurrentRenderWindow {
+    fn default() -> Self {
+        Self(PRIMARY_WINDOW_ID)
+    }
+}
+
 /// Mouse button identity that is independent of the window backend.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WindowMouseButton {

@@ -7,13 +7,15 @@ use acacia_ui_layout::DirtyFlags;
 
 /// FFI-safe UICanvas data. The `document_id` is a 16-byte UUID (RFC 4122
 /// big-endian). `render_mode` encodes: 0 = ScreenSpaceOverlay, 1 =
-/// ScreenSpaceCamera, 2 = WorldSpace. `target_camera` is an entity handle for
-/// ScreenSpaceCamera mode; zero means "use the main camera".
+/// ScreenSpaceCamera, 2 = WorldSpace. `target_window` is an acacia window id.
+/// `target_camera` is an entity handle for ScreenSpaceCamera mode; zero means
+/// "use the main camera".
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct FfiUiCanvas {
     pub document_id: [u8; 16],
     pub render_mode: u8,
+    pub target_window: u64,
     pub sort_order: i32,
     pub target_camera: u64,
     pub pixels_per_unit: f32,
@@ -104,6 +106,25 @@ fn validate_target_camera(
     }
 
     Ok(Some(target_camera))
+}
+
+fn validate_target_window(
+    world: &acacia_ecs::World,
+    target_window: u64,
+) -> Result<acacia_window::WindowId, StatusCode> {
+    let id = acacia_window::WindowId(target_window);
+    if let Some(windows) = world.get_resource::<acacia_window::Windows>() {
+        if !windows.contains(id) {
+            set_last_error("target window does not exist");
+            return Err(StatusCode::InvalidArgument);
+        }
+        return Ok(id);
+    }
+    if id != acacia_window::PRIMARY_WINDOW_ID {
+        set_last_error("target window does not exist");
+        return Err(StatusCode::InvalidArgument);
+    }
+    Ok(id)
 }
 
 fn validate_canvas_world_settings(ffi: &FfiUiCanvas) -> Result<(), StatusCode> {
@@ -258,6 +279,7 @@ pub unsafe extern "C" fn acacia_ui_canvas_get(
                     *out_data = FfiUiCanvas {
                         document_id: doc_id,
                         render_mode: render_mode_to_u8(canvas.mode),
+                        target_window: canvas.target_window.0,
                         sort_order: canvas.sort_order,
                         target_camera: optional_entity_to_bits(canvas.target_camera),
                         pixels_per_unit: canvas.pixels_per_unit,
@@ -314,6 +336,10 @@ pub unsafe extern "C" fn acacia_ui_canvas_set(
             Ok(target_camera) => target_camera,
             Err(status) => return status,
         };
+        let target_window = match validate_target_window(world, ffi.target_window) {
+            Ok(target_window) => target_window,
+            Err(status) => return status,
+        };
         if let Err(status) = validate_canvas_world_settings(&ffi) {
             return status;
         }
@@ -322,6 +348,7 @@ pub unsafe extern "C" fn acacia_ui_canvas_set(
             Some(canvas) => {
                 canvas.document = document;
                 canvas.mode = mode;
+                canvas.target_window = target_window;
                 canvas.sort_order = ffi.sort_order;
                 canvas.target_camera = target_camera;
                 canvas.pixels_per_unit = ffi.pixels_per_unit;
@@ -379,6 +406,10 @@ pub unsafe extern "C" fn acacia_ui_canvas_add(
             Ok(target_camera) => target_camera,
             Err(status) => return status,
         };
+        let target_window = match validate_target_window(world, ffi.target_window) {
+            Ok(target_window) => target_window,
+            Err(status) => return status,
+        };
         if let Err(status) = validate_canvas_world_settings(&ffi) {
             return status;
         }
@@ -386,6 +417,7 @@ pub unsafe extern "C" fn acacia_ui_canvas_add(
         let canvas = acacia_ui::UICanvas {
             document,
             mode,
+            target_window,
             sort_order: ffi.sort_order,
             target_camera,
             pixels_per_unit: ffi.pixels_per_unit,
@@ -452,6 +484,7 @@ pub unsafe extern "C" fn acacia_ui_canvas_set_markup(
         };
 
         let mode = canvas.mode;
+        let target_window = canvas.target_window;
         let sort_order = canvas.sort_order;
         let target_camera = canvas.target_camera;
         let pixels_per_unit = canvas.pixels_per_unit;
@@ -463,6 +496,7 @@ pub unsafe extern "C" fn acacia_ui_canvas_set_markup(
         let new_state = acacia_ui::systems::build_canvas_state_from_doc(
             &doc,
             mode,
+            target_window,
             sort_order,
             target_camera,
             pixels_per_unit,
@@ -1349,6 +1383,7 @@ mod tests {
                 uuid::Uuid::from_bytes([0u8; 16]),
             )),
             mode: acacia_ui::RenderMode::ScreenSpaceOverlay,
+            target_window: acacia_window::PRIMARY_WINDOW_ID,
             sort_order: 0,
             target_camera: None,
             pixels_per_unit: 100.0,
@@ -1366,6 +1401,7 @@ mod tests {
             stylesheets: Vec::new(),
             needs_full_rebuild: false,
             render_mode: acacia_ui::RenderMode::ScreenSpaceOverlay,
+            target_window: acacia_window::PRIMARY_WINDOW_ID,
             sort_order: 0,
             target_camera: None,
             pixels_per_unit: 100.0,
@@ -1399,6 +1435,7 @@ mod tests {
         FfiUiCanvas {
             document_id: [0; 16],
             render_mode: 0,
+            target_window: 0,
             sort_order: 0,
             target_camera: 0,
             pixels_per_unit: 100.0,

@@ -16,6 +16,7 @@ use acacia_ui_style::{
     TextAlign,
 };
 use acacia_ui_text::{FontSystem, GlyphAtlas, GlyphKey, ShapedText, TextShaper};
+use acacia_window::{WindowId, WindowState, Windows, PRIMARY_WINDOW_ID};
 
 use crate::transition;
 
@@ -61,9 +62,11 @@ pub fn ui_canvas_sync_system(world: &mut World) {
         let store = unsafe { &mut *store_ptr };
         if let Some(state) = store.get_mut(entity) {
             let old_mode = state.render_mode;
+            let old_target_window = state.target_window;
             let old_pixels_per_unit = state.pixels_per_unit;
             let old_world_size = state.world_size;
             state.render_mode = canvas.mode;
+            state.target_window = canvas.target_window;
             state.sort_order = canvas.sort_order;
             state.target_camera = canvas.target_camera;
             state.pixels_per_unit = canvas.pixels_per_unit;
@@ -71,6 +74,7 @@ pub fn ui_canvas_sync_system(world: &mut World) {
             state.depth_test = canvas.depth_test;
             state.face_camera = canvas.face_camera;
             if old_mode != state.render_mode
+                || old_target_window != state.target_window
                 || old_pixels_per_unit != state.pixels_per_unit
                 || old_world_size != state.world_size
             {
@@ -109,6 +113,7 @@ pub fn ui_canvas_sync_system(world: &mut World) {
             let state = build_canvas_state_from_doc(
                 doc,
                 canvas.mode,
+                canvas.target_window,
                 canvas.sort_order,
                 canvas.target_camera,
                 canvas.pixels_per_unit,
@@ -163,6 +168,7 @@ fn mark_canvas_layout_dirty(state: &mut UICanvasState) {
 pub fn build_canvas_state_from_doc(
     doc: &crate::document::UIDocument,
     mode: crate::canvas::RenderMode,
+    target_window: WindowId,
     sort_order: i32,
     target_camera: Option<acacia_core::Entity>,
     pixels_per_unit: f32,
@@ -207,6 +213,7 @@ pub fn build_canvas_state_from_doc(
         stylesheets: doc.stylesheets.clone(),
         needs_full_rebuild: true,
         render_mode: mode,
+        target_window,
         sort_order,
         target_camera,
         pixels_per_unit,
@@ -380,12 +387,15 @@ pub fn ui_transition_system(world: &mut World) {
 // ---------------------------------------------------------------------------
 
 pub fn ui_layout_system(world: &mut World) {
-    let (vp_w, vp_h) = viewport_size(world);
+    let window_sizes = window_logical_sizes(world);
 
     let Some(store) = world.get_resource_mut::<UiDocumentStore>() else {
         return;
     };
     for (_entity, state) in store.iter_mut() {
+        let Some((vp_w, vp_h)) = canvas_viewport_size(state, &window_sizes) else {
+            continue;
+        };
         let (canvas_w, canvas_h) = canvas_layout_size(state, vp_w, vp_h);
         let has_dirty = state
             .dom
@@ -432,16 +442,51 @@ fn apply_intrinsic_text_sizes(state: &mut UICanvasState) {
     }
 }
 
-fn viewport_size(world: &mut World) -> (f32, f32) {
-    if let Some(ws) = world.get_resource::<acacia_window::WindowState>() {
-        let scale = (ws.scale_factor as f32).max(0.0001);
-        (
-            (ws.width as f32 / scale).max(1.0),
-            (ws.height as f32 / scale).max(1.0),
-        )
-    } else {
-        (1920.0, 1080.0)
+fn logical_size_from_window_state(ws: &WindowState) -> (f32, f32) {
+    let scale = (ws.scale_factor as f32).max(0.0001);
+    (
+        (ws.width as f32 / scale).max(1.0),
+        (ws.height as f32 / scale).max(1.0),
+    )
+}
+
+fn window_logical_sizes(world: &World) -> HashMap<WindowId, (f32, f32)> {
+    let mut sizes = HashMap::new();
+    if let Some(windows) = world.get_resource::<Windows>() {
+        for id in windows.ids() {
+            if let Some(state) = windows.get(id) {
+                sizes.insert(id, logical_size_from_window_state(state));
+            }
+        }
     }
+    if let Some(ws) = world.get_resource::<WindowState>() {
+        sizes.insert(PRIMARY_WINDOW_ID, logical_size_from_window_state(ws));
+    }
+    if sizes.is_empty() {
+        sizes.insert(PRIMARY_WINDOW_ID, (1920.0, 1080.0));
+    }
+    sizes
+}
+
+fn window_scale(world: &World, id: WindowId) -> f32 {
+    if let Some(windows) = world.get_resource::<Windows>() {
+        if let Some(state) = windows.get(id) {
+            return (state.scale_factor as f32).max(0.0001);
+        }
+    }
+    if id == PRIMARY_WINDOW_ID {
+        if let Some(state) = world.get_resource::<WindowState>() {
+            return (state.scale_factor as f32).max(0.0001);
+        }
+    }
+    1.0
+}
+
+fn canvas_viewport_size(
+    state: &UICanvasState,
+    sizes: &HashMap<WindowId, (f32, f32)>,
+) -> Option<(f32, f32)> {
+    sizes.get(&state.target_window).copied()
 }
 
 fn canvas_layout_size(
@@ -547,7 +592,7 @@ fn mark_all_text_dirty(store: &mut UiDocumentStore) {
 }
 
 pub fn ui_text_shaping_system(world: &mut World) {
-    let (vp_w, vp_h) = viewport_size(world);
+    let window_sizes = window_logical_sizes(world);
 
     let Some(font_system) = world.get_resource_mut::<FontSystem>() else {
         return;
@@ -564,6 +609,9 @@ pub fn ui_text_shaping_system(world: &mut World) {
     };
 
     for (_entity, state) in store.iter_mut() {
+        let Some((vp_w, vp_h)) = canvas_viewport_size(state, &window_sizes) else {
+            continue;
+        };
         let (canvas_w, _) = canvas_layout_size(state, vp_w, vp_h);
         let node_count = state.dom.nodes.len();
         for i in 0..node_count {
@@ -674,6 +722,7 @@ pub fn ui_paint_system(world: &mut World) {
 
         let entry = UiCanvasDrawEntry {
             entity: *entity,
+            target_window: state.target_window,
             sort_order: state.sort_order,
             target_camera: state.target_camera,
             pixels_per_unit: state.pixels_per_unit,
@@ -1254,7 +1303,10 @@ pub fn ui_gpu_upload_system(world: &mut World) {
     };
     let atlas_ptr: *mut GlyphAtlas = atlas;
 
-    let (vp_w, vp_h) = viewport_size(world);
+    let (vp_w, vp_h) = window_logical_sizes(world)
+        .get(&PRIMARY_WINDOW_ID)
+        .copied()
+        .unwrap_or((1920.0, 1080.0));
     let view_matrix_count = world
         .get_resource::<UiWorldSpaceDrawList>()
         .map_or(1, |list| list.entries.len() + 1);
@@ -1366,7 +1418,10 @@ pub fn ui_gpu_upload_with_device(world: &mut World, gpu: &acacia_gpu::GpuDevice)
     };
     let atlas_ptr: *mut GlyphAtlas = atlas;
 
-    let (vp_w, vp_h) = viewport_size(world);
+    let (vp_w, vp_h) = window_logical_sizes(world)
+        .get(&PRIMARY_WINDOW_ID)
+        .copied()
+        .unwrap_or((1920.0, 1080.0));
     let view_matrix_count = world
         .get_resource::<UiWorldSpaceDrawList>()
         .map_or(1, |list| list.entries.len() + 1);
@@ -1618,10 +1673,7 @@ fn hit_test_node(
 }
 
 pub fn ui_input_system(world: &mut World) {
-    let scale = world
-        .get_resource::<acacia_window::WindowState>()
-        .map(|state| (state.scale_factor as f32).max(0.0001))
-        .unwrap_or(1.0);
+    let scale = window_scale(world, PRIMARY_WINDOW_ID);
     let (mx, my, any_held, pointer_down, pointer_up, scroll_delta) = {
         let Some(input) = world.get_resource::<acacia_input::InputResource>() else {
             return;
@@ -1658,6 +1710,9 @@ pub fn ui_input_system(world: &mut World) {
     };
 
     for (&entity, state) in store.iter_mut() {
+        if state.target_window != PRIMARY_WINDOW_ID {
+            continue;
+        }
         // Hit-test: depth-first order means later (deeper) nodes overwrite earlier ones
         let mut hovered_node: Option<u32> = None;
         hit_test_node(

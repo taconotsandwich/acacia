@@ -722,6 +722,7 @@ internal unsafe struct FfiUiCanvas
 {
     public fixed byte DocumentId[16];
     public byte RenderMode;
+    public ulong TargetWindow;
     public int SortOrder;
     public ulong TargetCamera;
     public float PixelsPerUnit;

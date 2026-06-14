@@ -624,6 +624,7 @@ typedef uint8_t acacia_ffi_render_mode;
 typedef struct acacia_ffi_ui_canvas {
     acacia_[u8; 16] document_id;
     uint8_t render_mode;
+    uint64_t target_window;
     int32_t sort_order;
     uint64_t target_camera;
     float pixels_per_unit;

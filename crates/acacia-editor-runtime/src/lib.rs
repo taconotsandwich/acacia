@@ -64,7 +64,7 @@ use acacia_render::RenderGraphPlugin;
 use acacia_scripting::field_map::{dynamic_toml_to_binary, FieldMapResource};
 use acacia_scripting::ScriptingPlugin;
 use acacia_scripting_ffi::ffi::debug::{init_log_collector, set_current_frame};
-use acacia_window::{WindowCommands, WindowState, Windows, PRIMARY_WINDOW_ID};
+use acacia_window::{CurrentRenderWindow, WindowCommands, WindowState, Windows, PRIMARY_WINDOW_ID};
 use glam::{Quat, Vec2, Vec3};
 use uuid::Uuid;
 
@@ -152,6 +152,7 @@ impl RuntimePlayBackend {
         if world.get_resource::<WindowCommands>().is_none() {
             world.insert_resource(WindowCommands::default());
         }
+        world.insert_resource(CurrentRenderWindow(PRIMARY_WINDOW_ID));
         if world.get_resource::<Windows>().is_none() {
             let primary = world
                 .get_resource::<WindowState>()

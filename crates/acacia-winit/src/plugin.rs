@@ -1,6 +1,8 @@
 use acacia_app::plugin::Plugin;
 use acacia_app::{App, PlayerConfig, Time};
-use acacia_window::{WindowCommands, WindowDescriptor, WindowEvents, WindowState, Windows};
+use acacia_window::{
+    CurrentRenderWindow, WindowCommands, WindowDescriptor, WindowEvents, WindowState, Windows,
+};
 
 use crate::event_loop::WinitError;
 
@@ -29,6 +31,7 @@ impl Plugin for WinitPlugin {
         });
         app.add_resource(Windows::from_primary(primary_state.clone()));
         app.add_resource(primary_state);
+        app.add_resource(CurrentRenderWindow::default());
         app.add_resource(WindowCommands::default());
         app.add_resource(WindowEvents::default());
     }

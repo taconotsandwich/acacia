@@ -55,7 +55,7 @@ fn coreclr_script_executes_and_mutates_transform() {
     std::env::set_var("ACACIA_ENGINE_DIR", &engine);
 
     // Stage a buildable project: copy the audio-core sample, add a deterministic
-    // mover script, and point a scene node at it.
+    // mover script, and point a node at it.
     let project = std::env::temp_dir().join(format!("acacia-rt-script-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&project);
     let sample = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../samples/audio-core");

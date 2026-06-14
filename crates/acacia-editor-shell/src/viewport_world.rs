@@ -493,6 +493,7 @@ mod tests {
             acacia_ui::UICanvas {
                 document: Handle::new(document_id),
                 mode: acacia_ui::RenderMode::ScreenSpaceOverlay,
+                target_window: acacia_window::PRIMARY_WINDOW_ID,
                 sort_order: 0,
                 target_camera: None,
                 pixels_per_unit: 100.0,
@@ -529,6 +530,7 @@ mod tests {
             acacia_ui::UICanvas {
                 document: Handle::new(document_id),
                 mode: acacia_ui::RenderMode::ScreenSpaceOverlay,
+                target_window: acacia_window::PRIMARY_WINDOW_ID,
                 sort_order: 0,
                 target_camera: None,
                 pixels_per_unit: 100.0,

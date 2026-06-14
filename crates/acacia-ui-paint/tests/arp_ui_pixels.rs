@@ -251,6 +251,7 @@ fn gpu_ui_overlay_rect_paints_over_ldr_pixels() {
     let mut overlay = UiOverlayDrawList::new();
     overlay.entries.push(UiCanvasDrawEntry {
         entity: Entity::new(0, 1),
+        target_window: acacia_window::PRIMARY_WINDOW_ID,
         sort_order: 0,
         target_camera: None,
         pixels_per_unit: 100.0,
@@ -348,6 +349,7 @@ fn gpu_ui_screen_camera_rect_paints_current_camera_pixels() {
     let mut camera_list = UiScreenCameraDrawList::new();
     camera_list.entries.push(UiCanvasDrawEntry {
         entity: Entity::new(0, 1),
+        target_window: acacia_window::PRIMARY_WINDOW_ID,
         sort_order: 0,
         target_camera: None,
         pixels_per_unit: 100.0,
@@ -459,6 +461,7 @@ fn gpu_ui_world_space_rect_uses_canvas_transform() {
     let canvas_entity = world.spawn();
     world_list.entries.push(UiCanvasDrawEntry {
         entity: canvas_entity,
+        target_window: acacia_window::PRIMARY_WINDOW_ID,
         sort_order: 0,
         target_camera: None,
         pixels_per_unit: 32.0,
@@ -605,6 +608,7 @@ fn gpu_ui_world_space_rect_uses_canvas_transform_2d_without_3d_camera() {
     let mut world_list = UiWorldSpaceDrawList::new();
     world_list.entries.push(UiCanvasDrawEntry {
         entity: canvas_entity,
+        target_window: acacia_window::PRIMARY_WINDOW_ID,
         sort_order: 0,
         target_camera: None,
         pixels_per_unit: 32.0,

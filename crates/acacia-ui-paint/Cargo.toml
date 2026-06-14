@@ -18,6 +18,7 @@ acacia-render = { path = "../acacia-render" }
 acacia-sprite = { path = "../acacia-sprite" }
 acacia-ui-layout = { path = "../acacia-ui-layout" }
 acacia-ui-text = { path = "../acacia-ui-text" }
+acacia-window = { path = "../acacia-window" }
 wgpu = { workspace = true }
 bytemuck = { workspace = true }
 glam = { workspace = true }

@@ -14,8 +14,9 @@ use acacia_input::provider::{ControlInfo, DeviceInfo, InputProvider, RawInputEve
 use acacia_input::types::{ActionValue, ControlBindingKind};
 use acacia_render::{FrameTarget, FrameTargetKind};
 use acacia_window::{
-    WindowCommand, WindowCommands, WindowDescriptor, WindowEventKind, WindowEvents,
-    WindowId as AcaciaWindowId, WindowMouseButton, WindowState, Windows, PRIMARY_WINDOW_ID,
+    CurrentRenderWindow, WindowCommand, WindowCommands, WindowDescriptor, WindowEventKind,
+    WindowEvents, WindowId as AcaciaWindowId, WindowMouseButton, WindowState, Windows,
+    PRIMARY_WINDOW_ID,
 };
 use winit::application::ApplicationHandler;
 use winit::dpi::{LogicalSize, PhysicalSize};
@@ -789,6 +790,9 @@ impl ApplicationHandler for AcaciaApp {
                                     height,
                                     surface.format(),
                                 ));
+                                self.app
+                                    .world
+                                    .insert_resource(CurrentRenderWindow(PRIMARY_WINDOW_ID));
                                 Some((texture_handle, frame))
                             } else {
                                 frame.present();

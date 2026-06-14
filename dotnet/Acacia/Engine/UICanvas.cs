@@ -37,6 +37,7 @@ public sealed class UICanvas : Component
         EntityRef entity,
         Guid documentId,
         RenderMode mode = RenderMode.ScreenSpaceOverlay,
+        WindowId? targetWindow = null,
         int sortOrder = 0,
         EntityRef? targetCamera = null)
     {
@@ -50,6 +51,7 @@ public sealed class UICanvas : Component
             FfiUiCanvas data = default;
             UuidConvert.ToBigEndian(documentId, data.DocumentId);
             data.RenderMode = (byte)mode;
+            data.TargetWindow = (targetWindow ?? WindowId.Primary).Value;
             data.SortOrder = sortOrder;
             data.TargetCamera = targetCamera.HasValue ? targetCamera.Value.Inner.Bits : 0;
             data.PixelsPerUnit = 100.0f;
@@ -111,6 +113,18 @@ public sealed class UICanvas : Component
             EnumGuards.ThrowIfUndefined(value, nameof(value));
             var data = ReadData();
             data.RenderMode = (byte)value;
+            WriteData(data);
+        }
+    }
+
+    /// <summary>Window that receives this canvas when using a screen-space render mode.</summary>
+    public WindowId TargetWindow
+    {
+        get => new(ReadData().TargetWindow);
+        set
+        {
+            var data = ReadData();
+            data.TargetWindow = value.Value;
             WriteData(data);
         }
     }

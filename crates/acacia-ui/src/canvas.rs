@@ -1,6 +1,7 @@
 use acacia_core::Entity;
 use acacia_ecs::Component;
 use acacia_loader::Handle;
+use acacia_window::WindowId;
 
 use crate::document::UIDocument;
 
@@ -15,6 +16,7 @@ pub enum RenderMode {
 pub struct UICanvas {
     pub document: Handle<UIDocument>,
     pub mode: RenderMode,
+    pub target_window: WindowId,
     pub sort_order: i32,
     /// Camera entity for `ScreenSpaceCamera` mode. `None` uses the main camera.
     pub target_camera: Option<Entity>,

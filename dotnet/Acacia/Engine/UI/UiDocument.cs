@@ -31,7 +31,7 @@ public sealed class UiDocument
 
     public string? SourcePath { get; private set; }
 
-    public static IReadOnlyList<string> SupportedExtensions { get; } = new[] { ".uxml", ".html" };
+    public static IReadOnlyList<string> SupportedExtensions { get; } = new[] { ".html" };
 
     public static UiDocument Load(string path)
     {
@@ -97,21 +97,25 @@ public sealed class UiDocument
     public string ToMarkup(IEnumerable<StyleSheet> extraStyleSheets)
     {
         ArgumentNullException.ThrowIfNull(extraStyleSheets);
-        var root = new XElement("UXML");
+        var root = new XElement("html");
+        var head = new XElement("head");
+        var body = new XElement("body");
         foreach (var styleSheet in StyleSheets.Concat(extraStyleSheets))
         {
-            root.Add(new XElement("Style", new XCData(styleSheet.Content)));
+            head.Add(new XElement("style", new XCData(styleSheet.Content)));
         }
 
         foreach (var path in StyleSheetPaths)
         {
-            root.Add(new XElement(
-                "Link",
+            head.Add(new XElement(
+                "link",
                 new XAttribute("rel", "stylesheet"),
                 new XAttribute("href", path)));
         }
 
-        root.Add(ToMarkupElement(Root));
+        body.Add(ToMarkupElement(Root));
+        root.Add(head);
+        root.Add(body);
         return root.ToString(SaveOptions.DisableFormatting);
     }
 
@@ -133,7 +137,9 @@ public sealed class UiDocument
 
     private static VisualElement ParseDocumentRoot(XElement rootElement)
     {
-        var children = rootElement.Elements()
+        var body = rootElement.Elements().FirstOrDefault(IsBodyElement)
+            ?? throw new InvalidDataException("UI HTML document must contain a body element.");
+        var children = body.Elements()
             .Where(IsVisualElementNode)
             .Select(ParseElement)
             .ToArray();
@@ -194,18 +200,19 @@ public sealed class UiDocument
     private static bool IsDocumentRoot(XElement element)
     {
         var name = element.Name.LocalName;
-        return string.Equals(name, "UXML", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(name, "UIDocument", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(name, "Document", StringComparison.OrdinalIgnoreCase);
+        return string.Equals(name, "html", StringComparison.OrdinalIgnoreCase);
     }
+
+    private static bool IsBodyElement(XElement element) =>
+        string.Equals(element.Name.LocalName, "body", StringComparison.OrdinalIgnoreCase);
 
     private static bool IsVisualElementNode(XElement element)
     {
         var name = element.Name.LocalName;
         return !string.Equals(name, "Style", StringComparison.OrdinalIgnoreCase)
-            && !string.Equals(name, "StyleSheet", StringComparison.OrdinalIgnoreCase)
             && !string.Equals(name, "Link", StringComparison.OrdinalIgnoreCase)
-            && !string.Equals(name, "Template", StringComparison.OrdinalIgnoreCase);
+            && !string.Equals(name, "head", StringComparison.OrdinalIgnoreCase)
+            && !string.Equals(name, "body", StringComparison.OrdinalIgnoreCase);
     }
 
     private static void CollectStyleSheets(
@@ -217,21 +224,8 @@ public sealed class UiDocument
         foreach (var node in element.DescendantsAndSelf())
         {
             var name = node.Name.LocalName;
-            if (string.Equals(name, "Style", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(name, "StyleSheet", StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(name, "Style", StringComparison.OrdinalIgnoreCase))
             {
-                var path = AttributeValue(node, "src") ?? AttributeValue(node, "href");
-                if (!string.IsNullOrWhiteSpace(path))
-                {
-                    styleSheetPaths.Add(path);
-                    var resolvedPath = ResolvePath(path, baseDirectory);
-                    if (ShouldLoadReferencedStyleSheet(path, baseDirectory))
-                    {
-                        EnsureReferencedStyleSheetExists(resolvedPath);
-                        styleSheets.Add(StyleSheet.Load(resolvedPath));
-                    }
-                }
-
                 var content = string.Concat(node.Nodes().OfType<XText>().Select(text => text.Value)).Trim();
                 if (!string.IsNullOrEmpty(content))
                 {

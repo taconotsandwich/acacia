@@ -125,6 +125,7 @@ pub struct UICanvasState {
     pub stylesheets: Vec<Stylesheet>,
     pub needs_full_rebuild: bool,
     pub render_mode: crate::canvas::RenderMode,
+    pub target_window: acacia_window::WindowId,
     pub sort_order: i32,
     /// Camera entity for `ScreenSpaceCamera` mode. `None` uses the main camera.
     pub target_camera: Option<acacia_core::Entity>,

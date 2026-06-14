@@ -109,12 +109,12 @@ fn css_extraction_from_style_tag() {
 }
 
 #[test]
-fn document_loader_accepts_html_and_uxml_extensions() {
+fn document_loader_accepts_only_html_extension() {
     use acacia_loader::loader::AssetLoader;
 
     let loader = UIDocumentLoader;
 
-    assert_eq!(loader.extensions(), &["html", "uxml"]);
+    assert_eq!(loader.extensions(), &["html"]);
 }
 
 #[test]
@@ -194,6 +194,7 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
         UICanvas {
             document: Handle::<UIDocument>::new(document),
             mode: RenderMode::WorldSpace,
+            target_window: acacia_window::PRIMARY_WINDOW_ID,
             sort_order: 12,
             target_camera: None,
             pixels_per_unit: 64.0,
@@ -244,6 +245,7 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
         "serialized UICanvas document handle should use the AssetServer handle"
     );
     assert_eq!(canvas.mode, RenderMode::WorldSpace);
+    assert_eq!(canvas.target_window, acacia_window::PRIMARY_WINDOW_ID);
     assert_eq!(canvas.sort_order, 12);
     assert_eq!(canvas.target_camera, None);
     assert_eq!(canvas.pixels_per_unit, 64.0);

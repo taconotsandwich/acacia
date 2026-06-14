@@ -688,6 +688,7 @@ impl FfiFfiRenderMode {
 pub struct FfiFfiUiCanvas {
     pub document_id: [u8; 16],
     pub render_mode: u8,
+    pub target_window: u64,
     pub sort_order: i32,
     pub target_camera: u64,
     pub pixels_per_unit: f32,

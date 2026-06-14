@@ -18,7 +18,7 @@ impl AssetLoader for UIDocumentLoader {
     }
 
     fn extensions(&self) -> &[&str] {
-        &["html", "uxml"]
+        &["html"]
     }
 }
 

@@ -481,15 +481,17 @@ public sealed class UiApiTests
     }
 
     [Fact]
-    public void UiDocumentParse_UxmlRootExtractsStyleSheetsAndLinks()
+    public void UiDocumentParse_HtmlRootExtractsStyleSheetsAndLinks()
     {
         var document = UiDocument.Parse(
             """
-            <UXML>
-              <Style>:root { --accent: #f00; } Button.primary { color: var(--accent); }</Style>
-              <Link rel="stylesheet" href="theme.css" />
-              <Panel name="root"><Button name="save" class="primary" /></Panel>
-            </UXML>
+            <html>
+              <head>
+                <style>:root { --accent: #f00; } Button.primary { color: var(--accent); }</style>
+                <link rel="stylesheet" href="theme.css" />
+              </head>
+              <body><Panel name="root"><Button name="save" class="primary" /></Panel></body>
+            </html>
             """);
 
         Assert.IsType<Panel>(document.Root);
@@ -510,8 +512,8 @@ public sealed class UiApiTests
 
         var markup = document.ToMarkup(new[] { StyleSheet.Parse("Button.primary { color: #f00; }") });
 
-        Assert.Contains("<UXML>", markup);
-        Assert.Contains("<Style><![CDATA[Button.primary { color: #f00; }]]></Style>", markup);
+        Assert.Contains("<html>", markup);
+        Assert.Contains("<style><![CDATA[Button.primary { color: #f00; }]]></style>", markup);
         Assert.Contains("name=\"save\"", markup);
         Assert.Contains("class=\"primary\"", markup);
         Assert.Contains("style=\"width: 120px;\"", markup);
@@ -526,18 +528,18 @@ public sealed class UiApiTests
         try
         {
             File.WriteAllText(Path.Combine(directory, "theme.css"), "Button { color: #f00; }");
-            var documentPath = Path.Combine(directory, "view.uxml");
+            var documentPath = Path.Combine(directory, "view.html");
             File.WriteAllText(
                 documentPath,
                 """
-                <UXML>
-                  <Style src="theme.css" />
-                  <Panel><Button name="save" /></Panel>
-                </UXML>
+                <html>
+                  <head><link rel="stylesheet" href="theme.css" /></head>
+                  <body><Panel><Button name="save" /></Panel></body>
+                </html>
                 """);
 
             var document = UiDocument.Load(documentPath);
-            var savedPath = Path.Combine(directory, "saved.uxml");
+            var savedPath = Path.Combine(directory, "saved.html");
 
             Assert.Equal(documentPath, document.SourcePath);
             Assert.Single(document.StyleSheets);
@@ -546,7 +548,7 @@ public sealed class UiApiTests
             document.Save(savedPath);
             Assert.Equal(savedPath, document.SourcePath);
             Assert.True(File.Exists(savedPath));
-            Assert.Contains("<Link rel=\"stylesheet\" href=\"theme.css\" />", File.ReadAllText(savedPath));
+            Assert.Contains("<link rel=\"stylesheet\" href=\"theme.css\" />", File.ReadAllText(savedPath));
         }
         finally
         {
@@ -558,7 +560,7 @@ public sealed class UiApiTests
     public void UiDocumentParse_InvalidMarkupReportsLocation()
     {
         var exception = Assert.Throws<InvalidDataException>(
-            () => UiDocument.Parse("<UXML><Panel></UXML>"));
+            () => UiDocument.Parse("<html><body><Panel></body></html>"));
 
         Assert.Contains("Invalid UI document markup", exception.Message);
         Assert.Contains("line", exception.Message);
@@ -572,14 +574,14 @@ public sealed class UiApiTests
         Directory.CreateDirectory(directory);
         try
         {
-            var documentPath = Path.Combine(directory, "view.uxml");
+            var documentPath = Path.Combine(directory, "view.html");
             File.WriteAllText(
                 documentPath,
                 """
-                <UXML>
-                  <Link rel="stylesheet" href="missing.css" />
-                  <Panel />
-                </UXML>
+                <html>
+                  <head><link rel="stylesheet" href="missing.css" /></head>
+                  <body><Panel /></body>
+                </html>
                 """);
 
             var exception = Assert.Throws<FileNotFoundException>(() => UiDocument.Load(documentPath));
@@ -607,17 +609,17 @@ public sealed class UiApiTests
     {
         var document = UiDocument.Parse(
             """
-            <UXML>
-              <Style>
+            <html>
+              <head><style>
                 :root { --accent: #f00; }
                 Panel Button { background-color: #111; }
                 Button.primary { color: var(--accent); width: 100px; height: 10px; }
                 #save { width: 120px; }
-              </Style>
-              <Panel>
+              </style></head>
+              <body><Panel>
                 <Button name="save" class="primary" style="height: 30px" />
-              </Panel>
-            </UXML>
+              </Panel></body>
+            </html>
             """);
         var panel = new UiPanel { Document = document };
         var button = panel.Q<Button>("save");
@@ -639,12 +641,12 @@ public sealed class UiApiTests
     {
         var document = UiDocument.Parse(
             """
-            <UXML>
-              <Style>
+            <html>
+              <head><style>
                 Button { --accent: #123456; color: var(--accent); }
-              </Style>
-              <Panel><Button name="save" /></Panel>
-            </UXML>
+              </style></head>
+              <body><Panel><Button name="save" /></Panel></body>
+            </html>
             """);
         var panel = new UiPanel { Document = document };
 
