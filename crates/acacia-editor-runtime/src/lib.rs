@@ -64,7 +64,7 @@ use acacia_render::RenderGraphPlugin;
 use acacia_scripting::field_map::{dynamic_toml_to_binary, FieldMapResource};
 use acacia_scripting::ScriptingPlugin;
 use acacia_scripting_ffi::ffi::debug::{init_log_collector, set_current_frame};
-use acacia_window::{WindowCommands, WindowState};
+use acacia_window::{WindowCommands, WindowState, Windows, PRIMARY_WINDOW_ID};
 use glam::{Quat, Vec2, Vec3};
 use uuid::Uuid;
 
@@ -152,17 +152,34 @@ impl RuntimePlayBackend {
         if world.get_resource::<WindowCommands>().is_none() {
             world.insert_resource(WindowCommands::default());
         }
-        let state = world.resource_mut::<WindowState>();
-        state.resized = resized || state.width != width || state.height != height;
-        state.width = width;
-        state.height = height;
-        state.minimized = false;
-        state.focused = true;
+        if world.get_resource::<Windows>().is_none() {
+            let primary = world
+                .get_resource::<WindowState>()
+                .cloned()
+                .unwrap_or_default();
+            world.insert_resource(Windows::from_primary(primary));
+        }
+        {
+            let state = world.resource_mut::<WindowState>();
+            state.id = PRIMARY_WINDOW_ID;
+            state.resized = resized || state.width != width || state.height != height;
+            state.width = width;
+            state.height = height;
+            state.minimized = false;
+            state.focused = true;
+        }
+        let primary = world.resource::<WindowState>().clone();
+        world.resource_mut::<Windows>().sync_primary_state(&primary);
     }
 
     fn clear_window_resize_flag(world: &mut World) {
         if let Some(state) = world.get_resource_mut::<WindowState>() {
             state.resized = false;
+        }
+        if let Some(windows) = world.get_resource_mut::<Windows>() {
+            if let Some(state) = windows.get_mut(PRIMARY_WINDOW_ID) {
+                state.resized = false;
+            }
         }
     }
 

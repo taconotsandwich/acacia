@@ -710,3 +710,17 @@ pub struct FfiFfiUiEvent {
     pub button: u8,
 }
 
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiWindowDescriptor {
+    pub title_ptr: *const u8,
+    pub title_len: i32,
+    pub width: i32,
+    pub height: i32,
+    pub resizable: u8,
+    pub mode: u8,
+    pub vsync: u8,
+    pub cursor_visible: u8,
+    pub cursor_lock_mode: u8,
+}
+

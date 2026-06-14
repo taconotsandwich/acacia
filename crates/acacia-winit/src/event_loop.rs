@@ -1,3 +1,4 @@
+use std::collections::{BTreeMap, HashMap};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -12,15 +13,18 @@ use acacia_input::plugin::InputResource;
 use acacia_input::provider::{ControlInfo, DeviceInfo, InputProvider, RawInputEvent};
 use acacia_input::types::{ActionValue, ControlBindingKind};
 use acacia_render::{FrameTarget, FrameTargetKind};
-use acacia_window::{WindowCommand, WindowCommands, WindowState};
+use acacia_window::{
+    WindowCommand, WindowCommands, WindowDescriptor, WindowEventKind, WindowEvents,
+    WindowId as AcaciaWindowId, WindowMouseButton, WindowState, Windows, PRIMARY_WINDOW_ID,
+};
 use winit::application::ApplicationHandler;
 use winit::dpi::{LogicalSize, PhysicalSize};
-use winit::event::{ElementState, MouseButton, WindowEvent};
+use winit::event::{ElementState, MouseButton as WinitMouseButton, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, EventLoop};
 use winit::keyboard::{KeyCode, PhysicalKey};
 #[cfg(target_os = "android")]
 use winit::platform::android::{activity::AndroidApp, EventLoopBuilderExtAndroid};
-use winit::window::{CursorGrabMode, Fullscreen, Window, WindowId};
+use winit::window::{CursorGrabMode, Fullscreen, Window, WindowId as WinitWindowId};
 
 #[derive(Debug, thiserror::Error)]
 pub enum WinitError {
@@ -157,22 +161,22 @@ impl InputProvider for WinitInputProvider {
 
 struct AcaciaApp {
     app: App,
-    window: Option<Arc<Window>>,
-    surface: Option<Surface<'static>>,
+    windows: BTreeMap<AcaciaWindowId, Arc<Window>>,
+    native_window_ids: HashMap<WinitWindowId, AcaciaWindowId>,
+    surfaces: BTreeMap<AcaciaWindowId, Surface<'static>>,
     input_queue: Arc<Mutex<Vec<RawInputEvent>>>,
     frame_start: Instant,
-    capture: Option<crate::capture::FrameCapture>,
 }
 
 impl AcaciaApp {
     fn new(app: App, input_queue: Arc<Mutex<Vec<RawInputEvent>>>) -> Self {
         Self {
             app,
-            window: None,
-            surface: None,
+            windows: BTreeMap::new(),
+            native_window_ids: HashMap::new(),
+            surfaces: BTreeMap::new(),
             input_queue,
             frame_start: Instant::now(),
-            capture: crate::capture::FrameCapture::from_env(),
         }
     }
 
@@ -204,17 +208,173 @@ impl AcaciaApp {
             .push(event);
     }
 
-    fn update_window_state(&mut self, update: impl FnOnce(&mut WindowState)) {
-        if let Some(state) = self.app.world.get_resource_mut::<WindowState>() {
-            update(state);
+    fn ensure_window_resources(&mut self) {
+        if self.app.world.get_resource::<WindowState>().is_none() {
+            self.app.world.insert_resource(WindowState::default());
+        }
+        if self.app.world.get_resource::<Windows>().is_none() {
+            let primary = self
+                .app
+                .world
+                .get_resource::<WindowState>()
+                .cloned()
+                .unwrap_or_default();
+            self.app
+                .world
+                .insert_resource(Windows::from_primary(primary));
+        }
+        if self.app.world.get_resource::<WindowEvents>().is_none() {
+            self.app.world.insert_resource(WindowEvents::default());
+        }
+    }
+
+    fn update_window_state(
+        &mut self,
+        id: AcaciaWindowId,
+        mut update: impl FnMut(&mut WindowState),
+    ) {
+        self.ensure_window_resources();
+        let primary = self
+            .app
+            .world
+            .get_resource::<Windows>()
+            .map(|windows| windows.primary)
+            .unwrap_or(PRIMARY_WINDOW_ID);
+
+        if let Some(windows) = self.app.world.get_resource_mut::<Windows>() {
+            if windows.get(id).is_none() {
+                windows.insert(WindowState::from_descriptor_for(
+                    id,
+                    &WindowDescriptor::default(),
+                ));
+            }
+            if let Some(state) = windows.get_mut(id) {
+                update(state);
+            }
+        }
+
+        if id == primary {
+            if self.app.world.get_resource::<WindowState>().is_none() {
+                self.app.world.insert_resource(WindowState::default());
+            }
+            if let Some(state) = self.app.world.get_resource_mut::<WindowState>() {
+                update(state);
+            }
+        }
+    }
+
+    fn push_window_event(&mut self, id: AcaciaWindowId, kind: WindowEventKind) {
+        self.ensure_window_resources();
+        if let Some(events) = self.app.world.get_resource_mut::<WindowEvents>() {
+            events.push(id, kind);
+        }
+    }
+
+    fn ensure_window_state_from_descriptor(
+        &mut self,
+        id: AcaciaWindowId,
+        descriptor: &WindowDescriptor,
+    ) {
+        self.ensure_window_resources();
+        if let Some(windows) = self.app.world.get_resource_mut::<Windows>() {
+            if !windows.contains(id) {
+                windows.insert(WindowState::from_descriptor_for(id, descriptor));
+            }
+        }
+        if id == PRIMARY_WINDOW_ID && self.app.world.get_resource::<WindowState>().is_none() {
+            self.app
+                .world
+                .insert_resource(WindowState::from_descriptor(descriptor));
+        }
+    }
+
+    fn create_native_window(
+        &mut self,
+        event_loop: &ActiveEventLoop,
+        id: AcaciaWindowId,
+        descriptor: &WindowDescriptor,
+    ) -> bool {
+        if self.windows.contains_key(&id) {
+            return true;
+        }
+
+        let fullscreen = match descriptor.fullscreen {
+            FullscreenMode::Borderless => Some(Fullscreen::Borderless(None)),
+            _ => None,
+        };
+        let attrs = Window::default_attributes()
+            .with_title(descriptor.title.clone())
+            .with_inner_size(LogicalSize::new(descriptor.width, descriptor.height))
+            .with_resizable(descriptor.resizable)
+            .with_fullscreen(fullscreen);
+
+        let window = match event_loop.create_window(attrs) {
+            Ok(window) => Arc::new(window),
+            Err(err) => {
+                eprintln!("failed to create window: {err}");
+                return false;
+            }
+        };
+
+        window.set_cursor_visible(descriptor.cursor_visible);
+        let grab = match descriptor.cursor_grab {
+            CursorLockMode::None => CursorGrabMode::None,
+            CursorLockMode::Locked => CursorGrabMode::Locked,
+            CursorLockMode::Confined => CursorGrabMode::Confined,
+        };
+        let _ = window.set_cursor_grab(grab);
+
+        if id == PRIMARY_WINDOW_ID {
+            // Make the launch window active so keyboard/click input works
+            // immediately on platforms that separate hover tracking from focus.
+            window.focus_window();
+        }
+
+        if let Some(gpu) = self.app.world.get_resource::<GpuDevice>() {
+            let size = window.inner_size();
+            match Surface::new(gpu, window.clone(), size.width.max(1), size.height.max(1)) {
+                Ok(surface) => {
+                    self.surfaces.insert(id, surface);
+                }
+                Err(e) => {
+                    eprintln!("failed to create surface for window {}: {e}", id.0);
+                }
+            }
+        }
+
+        let size = window.inner_size();
+        let scale_factor = window.scale_factor();
+        self.native_window_ids.insert(window.id(), id);
+        self.windows.insert(id, window);
+        self.update_window_state(id, |state| {
+            state.width = size.width.max(1);
+            state.height = size.height.max(1);
+            state.scale_factor = scale_factor;
+            state.title = descriptor.title.clone();
+            state.fullscreen = descriptor.fullscreen;
+            state.resizable = descriptor.resizable;
+            state.vsync = descriptor.vsync;
+            state.cursor_visible = descriptor.cursor_visible;
+            state.cursor_grab = descriptor.cursor_grab;
+        });
+        true
+    }
+
+    fn remove_native_window(&mut self, id: AcaciaWindowId) {
+        self.surfaces.remove(&id);
+        if let Some(window) = self.windows.remove(&id) {
+            self.native_window_ids.remove(&window.id());
+        }
+        self.remove_window_state(id);
+    }
+
+    fn remove_window_state(&mut self, id: AcaciaWindowId) {
+        if let Some(windows) = self.app.world.get_resource_mut::<Windows>() {
+            windows.remove(id);
         }
     }
 
     fn process_window_commands(&mut self, event_loop: &ActiveEventLoop) {
-        let Some(window) = self.window.as_ref() else {
-            return;
-        };
-        let window = window.clone();
         let drained: Vec<WindowCommand> = {
             let Some(cmds) = self.app.world.get_resource_mut::<WindowCommands>() else {
                 return;
@@ -224,67 +384,88 @@ impl AcaciaApp {
 
         for cmd in drained {
             match cmd {
-                WindowCommand::SetTitle(t) => {
-                    window.set_title(&t);
-                    self.update_window_state(|state| state.title = t);
+                WindowCommand::Create { id, descriptor } => {
+                    self.ensure_window_state_from_descriptor(id, &descriptor);
+                    if !self.create_native_window(event_loop, id, &descriptor) {
+                        self.remove_window_state(id);
+                    }
                 }
-                WindowCommand::SetSize(width, height) => {
+                WindowCommand::SetTitle { id, title } => {
+                    if let Some(window) = self.windows.get(&id) {
+                        window.set_title(&title);
+                    }
+                    self.update_window_state(id, |state| state.title = title.clone());
+                }
+                WindowCommand::SetSize { id, width, height } => {
                     let width = width.max(1);
                     let height = height.max(1);
-                    let _ = window.request_inner_size(PhysicalSize::new(width, height));
-                    self.update_window_state(|state| {
+                    if let Some(window) = self.windows.get(&id) {
+                        let _ = window.request_inner_size(PhysicalSize::new(width, height));
+                    }
+                    self.update_window_state(id, |state| {
                         state.width = width;
                         state.height = height;
                         state.resized = true;
                     });
                 }
-                WindowCommand::SetFullscreen(mode) => {
-                    let fullscreen = match mode {
-                        FullscreenMode::Windowed => None,
-                        FullscreenMode::Borderless => {
-                            Some(Fullscreen::Borderless(window.current_monitor()))
-                        }
-                        FullscreenMode::Exclusive => None,
-                    };
-                    window.set_fullscreen(fullscreen);
-                    self.update_window_state(|state| state.fullscreen = mode);
-                }
-                WindowCommand::SetResizable(resizable) => {
-                    window.set_resizable(resizable);
-                    self.update_window_state(|state| state.resizable = resizable);
-                }
-                WindowCommand::SetVsync(vsync) => {
-                    if let (Some(gpu), Some(surface)) = (
-                        self.app.world.get_resource::<GpuDevice>(),
-                        self.surface.as_mut(),
-                    ) {
-                        surface.set_present_mode(gpu, vsync);
+                WindowCommand::SetFullscreen { id, mode } => {
+                    if let Some(window) = self.windows.get(&id) {
+                        let fullscreen = match mode {
+                            FullscreenMode::Windowed => None,
+                            FullscreenMode::Borderless => {
+                                Some(Fullscreen::Borderless(window.current_monitor()))
+                            }
+                            FullscreenMode::Exclusive => None,
+                        };
+                        window.set_fullscreen(fullscreen);
                     }
-                    self.update_window_state(|state| state.vsync = vsync);
+                    self.update_window_state(id, |state| state.fullscreen = mode);
                 }
-                WindowCommand::SetCursorVisible(v) => {
-                    window.set_cursor_visible(v);
-                    self.update_window_state(|state| state.cursor_visible = v);
+                WindowCommand::SetResizable { id, resizable } => {
+                    if let Some(window) = self.windows.get(&id) {
+                        window.set_resizable(resizable);
+                    }
+                    self.update_window_state(id, |state| state.resizable = resizable);
                 }
-                WindowCommand::SetCursorGrab(mode) => {
-                    let grab = match mode {
-                        CursorLockMode::None => CursorGrabMode::None,
-                        CursorLockMode::Locked => CursorGrabMode::Locked,
-                        CursorLockMode::Confined => CursorGrabMode::Confined,
-                    };
-                    let _ = window.set_cursor_grab(grab);
-                    self.update_window_state(|state| state.cursor_grab = mode);
+                WindowCommand::SetVsync { id, vsync } => {
+                    if let Some(gpu) = self.app.world.get_resource::<GpuDevice>() {
+                        if let Some(surface) = self.surfaces.get_mut(&id) {
+                            surface.set_present_mode(gpu, vsync);
+                        }
+                    }
+                    self.update_window_state(id, |state| state.vsync = vsync);
                 }
-                WindowCommand::Close => {
-                    self.update_window_state(|state| state.close_requested = true);
-                    event_loop.exit();
+                WindowCommand::SetCursorVisible { id, visible } => {
+                    if let Some(window) = self.windows.get(&id) {
+                        window.set_cursor_visible(visible);
+                    }
+                    self.update_window_state(id, |state| state.cursor_visible = visible);
+                }
+                WindowCommand::SetCursorGrab { id, mode } => {
+                    if let Some(window) = self.windows.get(&id) {
+                        let grab = match mode {
+                            CursorLockMode::None => CursorGrabMode::None,
+                            CursorLockMode::Locked => CursorGrabMode::Locked,
+                            CursorLockMode::Confined => CursorGrabMode::Confined,
+                        };
+                        let _ = window.set_cursor_grab(grab);
+                    }
+                    self.update_window_state(id, |state| state.cursor_grab = mode);
+                }
+                WindowCommand::RequestClose { id } => {
+                    self.update_window_state(id, |state| state.close_requested = true);
+                    if id == PRIMARY_WINDOW_ID {
+                        event_loop.exit();
+                    } else {
+                        self.remove_native_window(id);
+                    }
                 }
             }
         }
     }
 
     fn apply_cursor_state(&mut self) {
-        let Some(window) = self.window.as_ref() else {
+        let Some(window) = self.windows.get(&PRIMARY_WINDOW_ID) else {
             return;
         };
         let window = window.clone();
@@ -308,7 +489,7 @@ impl AcaciaApp {
         let _ = window.set_cursor_grab(grab);
         window.set_cursor_visible(visible);
 
-        self.update_window_state(|state| {
+        self.update_window_state(PRIMARY_WINDOW_ID, |state| {
             state.cursor_visible = visible;
             state.cursor_grab = match lock_mode {
                 InputCursorLockMode::None => CursorLockMode::None,
@@ -317,133 +498,170 @@ impl AcaciaApp {
             };
         });
     }
+
+    fn render_secondary_window(&mut self, id: AcaciaWindowId) {
+        let Some(gpu) = self.app.world.get_resource::<GpuDevice>() else {
+            return;
+        };
+        let Some(surface) = self.surfaces.get(&id) else {
+            return;
+        };
+
+        let frame = match surface.acquire() {
+            Ok(frame) => frame,
+            Err(err) => {
+                eprintln!("failed to acquire surface frame for window {}: {err}", id.0);
+                return;
+            }
+        };
+        let view = frame
+            .texture
+            .create_view(&wgpu::TextureViewDescriptor::default());
+        let mut encoder = gpu
+            .device()
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                label: Some("acacia_secondary_window_clear"),
+            });
+        {
+            let _pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("acacia_secondary_window_clear"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: &view,
+                    depth_slice: None,
+                    resolve_target: None,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(secondary_window_clear_color(id)),
+                        store: wgpu::StoreOp::Store,
+                    },
+                })],
+                depth_stencil_attachment: None,
+                ..Default::default()
+            });
+        }
+        gpu.submit(encoder.finish());
+        frame.present();
+    }
+}
+
+fn secondary_window_clear_color(id: AcaciaWindowId) -> wgpu::Color {
+    const COLORS: [wgpu::Color; 4] = [
+        wgpu::Color {
+            r: 0.05,
+            g: 0.16,
+            b: 0.32,
+            a: 1.0,
+        },
+        wgpu::Color {
+            r: 0.18,
+            g: 0.09,
+            b: 0.26,
+            a: 1.0,
+        },
+        wgpu::Color {
+            r: 0.10,
+            g: 0.24,
+            b: 0.18,
+            a: 1.0,
+        },
+        wgpu::Color {
+            r: 0.28,
+            g: 0.20,
+            b: 0.06,
+            a: 1.0,
+        },
+    ];
+    let index = id.0.saturating_sub(1) as usize % COLORS.len();
+    COLORS[index]
 }
 
 impl ApplicationHandler for AcaciaApp {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
-        if self.window.is_some() {
+        if self.windows.contains_key(&PRIMARY_WINDOW_ID) {
             return;
         }
 
         let config = self.player_config();
-
-        let fullscreen = match config.fullscreen_mode {
-            FullscreenMode::Borderless => Some(Fullscreen::Borderless(None)),
-            _ => None,
-        };
-
         let title = self
             .app
             .world
             .get_resource::<WindowState>()
             .map(|state| state.title.clone())
             .unwrap_or_else(|| "Acacia".to_string());
-
-        let attrs = Window::default_attributes()
-            .with_title(title)
-            .with_inner_size(LogicalSize::new(
-                config.default_width,
-                config.default_height,
-            ))
-            .with_resizable(config.resizable)
-            .with_fullscreen(fullscreen);
-
-        let window = match event_loop.create_window(attrs) {
-            Ok(w) => Arc::new(w),
-            Err(e) => {
-                eprintln!("failed to create window: {e}");
-                event_loop.exit();
-                return;
-            }
+        let descriptor = WindowDescriptor {
+            title,
+            width: config.default_width,
+            height: config.default_height,
+            resizable: config.resizable,
+            fullscreen: config.fullscreen_mode,
+            vsync: config.vsync,
+            cursor_visible: config.default_cursor_visible,
+            cursor_grab: config.default_cursor_lock_mode,
         };
 
-        window.set_cursor_visible(config.default_cursor_visible);
-        let grab = match config.default_cursor_lock_mode {
-            CursorLockMode::None => CursorGrabMode::None,
-            CursorLockMode::Locked => CursorGrabMode::Locked,
-            CursorLockMode::Confined => CursorGrabMode::Confined,
-        };
-        let _ = window.set_cursor_grab(grab);
-
-        // Make the new window the key/focused window on launch. Without this,
-        // a freshly-created window receives passive mouse-move tracking but no
-        // keyboard or click events until the user manually activates it (macOS
-        // delivers moved events to the view under the cursor via its tracking
-        // area regardless of key status, but routes key/mouse-down events only
-        // to the key window). Requesting focus here makes the app controllable
-        // immediately after launch.
-        window.focus_window();
-
-        if let Some(gpu) = self.app.world.get_resource::<GpuDevice>() {
-            let size = window.inner_size();
-            // Frame capture copies the presented texture back to the CPU, which
-            // requires COPY_SRC usage on the surface. Request it only in capture
-            // mode so the normal present path keeps its present-only usage.
-            let extra_usage = if self.capture.is_some() {
-                wgpu::TextureUsages::COPY_SRC
-            } else {
-                wgpu::TextureUsages::empty()
-            };
-            match Surface::new_with_usage(
-                gpu,
-                window.clone(),
-                size.width.max(1),
-                size.height.max(1),
-                extra_usage,
-            ) {
-                Ok(surface) => self.surface = Some(surface),
-                Err(e) => eprintln!("failed to create surface: {e}"),
-            }
+        self.ensure_window_state_from_descriptor(PRIMARY_WINDOW_ID, &descriptor);
+        if !self.create_native_window(event_loop, PRIMARY_WINDOW_ID, &descriptor) {
+            event_loop.exit();
         }
-
-        let size = window.inner_size();
-        if let Some(ws) = self.app.world.get_resource_mut::<WindowState>() {
-            ws.width = size.width;
-            ws.height = size.height;
-            ws.scale_factor = window.scale_factor();
-            ws.fullscreen = config.fullscreen_mode;
-            ws.resizable = config.resizable;
-            ws.vsync = config.vsync;
-            ws.cursor_visible = config.default_cursor_visible;
-            ws.cursor_grab = config.default_cursor_lock_mode;
-        }
-
-        self.window = Some(window);
     }
 
     fn window_event(
         &mut self,
         event_loop: &ActiveEventLoop,
-        _window_id: WindowId,
+        window_id: WinitWindowId,
         event: WindowEvent,
     ) {
+        let Some(id) = self.native_window_ids.get(&window_id).copied() else {
+            return;
+        };
+
         match event {
             WindowEvent::Resized(size) if size.width > 0 && size.height > 0 => {
-                if let Some(ws) = self.app.world.get_resource_mut::<WindowState>() {
+                self.update_window_state(id, |ws| {
                     ws.width = size.width;
                     ws.height = size.height;
+                    ws.minimized = false;
                     ws.resized = true;
-                }
+                });
                 if let Some(gpu) = self.app.world.get_resource::<GpuDevice>() {
-                    if let Some(surface) = self.surface.as_mut() {
+                    if let Some(surface) = self.surfaces.get_mut(&id) {
                         surface.resize(gpu, size.width, size.height);
                     }
                 }
+                self.push_window_event(
+                    id,
+                    WindowEventKind::Resized {
+                        width: size.width,
+                        height: size.height,
+                    },
+                );
+                self.push_window_event(id, WindowEventKind::Minimized(false));
             }
 
-            WindowEvent::Resized(_) => {}
+            WindowEvent::Resized(_) => {
+                self.update_window_state(id, |ws| {
+                    ws.minimized = true;
+                    ws.resized = true;
+                });
+                self.push_window_event(id, WindowEventKind::Minimized(true));
+            }
 
             WindowEvent::CloseRequested => {
-                if let Some(ws) = self.app.world.get_resource_mut::<WindowState>() {
+                self.update_window_state(id, |ws| {
                     ws.close_requested = true;
+                });
+                self.push_window_event(id, WindowEventKind::CloseRequested);
+                if id == PRIMARY_WINDOW_ID {
+                    event_loop.exit();
+                } else {
+                    self.remove_native_window(id);
                 }
-                event_loop.exit();
             }
 
             WindowEvent::Focused(focused) => {
-                if let Some(ws) = self.app.world.get_resource_mut::<WindowState>() {
+                self.update_window_state(id, |ws| {
                     ws.focused = focused;
-                }
+                });
+                self.push_window_event(id, WindowEventKind::Focused(focused));
             }
 
             WindowEvent::KeyboardInput { event, .. } => {
@@ -451,43 +669,71 @@ impl ApplicationHandler for AcaciaApp {
                     let name = keycode_to_control_name(key_code);
                     if name != "Unknown" {
                         let control_path = format!("Keyboard/{name}");
-                        let value = ActionValue::Bool(event.state == ElementState::Pressed);
-                        self.push_input(control_path, value);
+                        let pressed = event.state == ElementState::Pressed;
+                        self.push_window_event(
+                            id,
+                            WindowEventKind::KeyboardInput {
+                                control_path: control_path.clone(),
+                                pressed,
+                            },
+                        );
+                        if id == PRIMARY_WINDOW_ID {
+                            self.push_input(control_path, ActionValue::Bool(pressed));
+                        }
                     }
                 }
             }
 
             WindowEvent::MouseInput { button, state, .. } => {
-                let name = match button {
-                    MouseButton::Left => "LeftButton",
-                    MouseButton::Right => "RightButton",
-                    MouseButton::Middle => "MiddleButton",
-                    _ => return,
+                let pressed = state == ElementState::Pressed;
+                let window_button = match button {
+                    WinitMouseButton::Left => WindowMouseButton::Left,
+                    WinitMouseButton::Right => WindowMouseButton::Right,
+                    WinitMouseButton::Middle => WindowMouseButton::Middle,
+                    _ => WindowMouseButton::Other,
                 };
-                let control_path = format!("Mouse/{name}");
-                let value = ActionValue::Bool(state == ElementState::Pressed);
-                self.push_input(control_path, value);
+                self.push_window_event(
+                    id,
+                    WindowEventKind::MouseInput {
+                        button: window_button,
+                        pressed,
+                    },
+                );
+                if id == PRIMARY_WINDOW_ID {
+                    let name = match button {
+                        WinitMouseButton::Left => "LeftButton",
+                        WinitMouseButton::Right => "RightButton",
+                        WinitMouseButton::Middle => "MiddleButton",
+                        _ => return,
+                    };
+                    self.push_input(format!("Mouse/{name}"), ActionValue::Bool(pressed));
+                }
             }
 
             WindowEvent::CursorMoved { position, .. } => {
-                self.push_input(
-                    "Mouse/Position".to_string(),
-                    ActionValue::Vector2([position.x as f32, position.y as f32]),
-                );
+                let x = position.x as f32;
+                let y = position.y as f32;
+                self.push_window_event(id, WindowEventKind::CursorMoved { x, y });
+                if id == PRIMARY_WINDOW_ID {
+                    self.push_input("Mouse/Position".to_string(), ActionValue::Vector2([x, y]));
+                }
             }
 
             WindowEvent::MouseWheel { delta, .. } => {
-                let (dx, dy) = match delta {
+                let (delta_x, delta_y) = match delta {
                     winit::event::MouseScrollDelta::LineDelta(x, y) => (x, y),
                     winit::event::MouseScrollDelta::PixelDelta(pos) => (pos.x as f32, pos.y as f32),
                 };
-                self.push_input(
-                    "Mouse/ScrollWheel".to_string(),
-                    ActionValue::Vector2([dx, dy]),
-                );
+                self.push_window_event(id, WindowEventKind::MouseWheel { delta_x, delta_y });
+                if id == PRIMARY_WINDOW_ID {
+                    self.push_input(
+                        "Mouse/ScrollWheel".to_string(),
+                        ActionValue::Vector2([delta_x, delta_y]),
+                    );
+                }
             }
 
-            WindowEvent::RedrawRequested => {
+            WindowEvent::RedrawRequested if id == PRIMARY_WINDOW_ID => {
                 let frame_delta = if let Some(time) = self.app.world.get_resource_mut::<Time>() {
                     time.update();
                     Some(time.delta_secs())
@@ -504,16 +750,21 @@ impl ApplicationHandler for AcaciaApp {
                 if let Some(ws) = self.app.world.get_resource_mut::<WindowState>() {
                     ws.resized = false;
                 }
+                if let Some(windows) = self.app.world.get_resource_mut::<Windows>() {
+                    for state in windows.states.values_mut() {
+                        state.resized = false;
+                    }
+                }
 
                 self.process_window_commands(event_loop);
                 self.apply_cursor_state();
 
-                let acquired_frame = if let Some(surface) = self.surface.as_ref() {
+                let acquired_frame = if let Some(surface) = self.surfaces.get(&PRIMARY_WINDOW_ID) {
                     match surface.acquire() {
                         Ok(frame) => {
                             let size = self
-                                .window
-                                .as_ref()
+                                .windows
+                                .get(&PRIMARY_WINDOW_ID)
                                 .map(|window| window.inner_size())
                                 .unwrap_or_default();
                             let width = size.width.max(1);
@@ -560,21 +811,7 @@ impl ApplicationHandler for AcaciaApp {
                         let _ = textures.remove_imported(texture_handle);
                     }
                     self.app.world.remove_resource::<FrameTarget>();
-
-                    // Capture the freshly rendered frame before presenting it.
-                    let exit_after_capture = match (
-                        self.capture.as_mut(),
-                        self.app.world.get_resource::<GpuDevice>(),
-                    ) {
-                        (Some(capture), Some(gpu)) => capture.on_frame(gpu, &frame.texture),
-                        _ => false,
-                    };
-
                     frame.present();
-
-                    if exit_after_capture {
-                        event_loop.exit();
-                    }
                 }
 
                 let target_frame_rate = self.target_frame_rate();
@@ -588,12 +825,16 @@ impl ApplicationHandler for AcaciaApp {
                 self.frame_start = Instant::now();
             }
 
+            WindowEvent::RedrawRequested => {
+                self.render_secondary_window(id);
+            }
+
             _ => {}
         }
     }
 
     fn about_to_wait(&mut self, _event_loop: &ActiveEventLoop) {
-        if let Some(window) = &self.window {
+        for window in self.windows.values() {
             window.request_redraw();
         }
     }

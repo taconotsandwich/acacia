@@ -260,6 +260,12 @@ fn ffi_rust_type(ty: &str, all_types: &[crate::schema::TypeDef]) -> String {
     if crate::schema::parse_asset_ref(ty).is_some() {
         return "[u8; 16]".to_owned();
     }
+    if let Some(inner) = ty.strip_prefix("*const ") {
+        return format!("*const {}", ffi_rust_type(inner, all_types));
+    }
+    if let Some(inner) = ty.strip_prefix("*mut ") {
+        return format!("*mut {}", ffi_rust_type(inner, all_types));
+    }
     match ty {
         "f32" => "f32".to_owned(),
         "f64" => "f64".to_owned(),

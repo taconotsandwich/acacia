@@ -644,6 +644,18 @@ typedef struct acacia_ffi_ui_event {
     uint8_t button;
 } acacia_ffi_ui_event;
 
+typedef struct acacia_window_descriptor {
+    const uint8_t* title_ptr;
+    int32_t title_len;
+    int32_t width;
+    int32_t height;
+    uint8_t resizable;
+    uint8_t mode;
+    uint8_t vsync;
+    uint8_t cursor_visible;
+    uint8_t cursor_lock_mode;
+} acacia_window_descriptor;
+
 uint8_t acacia_entity_get_active(acacia_entity entity);
 acacia_status_code acacia_entity_set_active(acacia_entity entity, uint8_t active);
 uint8_t acacia_entity_get_active_in_hierarchy(acacia_entity entity);
@@ -1146,9 +1158,9 @@ uint8_t acacia_tiled_nav_set_filesystem_source(uint64_t handle, const uint8_t* t
 uint8_t acacia_tiled_nav_tick_streaming(uint64_t handle, uint32_t* out_loaded, uint32_t* out_unloaded, uint32_t* out_pending, uint32_t* out_failed, uint32_t* out_excess_in_range);
 acacia_status_code acacia_nav_debug_set_enabled(uint8_t enabled);
 acacia_status_code acacia_nav_debug_set_flags(uint32_t flags);
-uint32_t acacia_nav_debug_get_flags(void);
+acacia_status_code acacia_nav_debug_get_flags(uint32_t* out_flags);
 acacia_status_code acacia_nav_debug_set_overlay_alpha(float alpha);
-float acacia_nav_debug_get_overlay_alpha(void);
+acacia_status_code acacia_nav_debug_get_overlay_alpha(float* out_alpha);
 int32_t acacia_nav_debug_loaded_agent_types(uint32_t* out_ids, uint32_t out_capacity);
 uint8_t acacia_nav_debug_get_stats(uint32_t agent_type_id, acacia_nav_mesh_stats_ffi* out_stats);
 acacia_entity acacia_node_create_with_dimension(uint8_t dimension);
@@ -1366,6 +1378,7 @@ acacia_status_code acacia_ui_canvas_get(acacia_entity entity, acacia_ffi_ui_canv
 acacia_status_code acacia_ui_canvas_set(acacia_entity entity, const acacia_ffi_ui_canvas* data);
 acacia_status_code acacia_ui_canvas_add(acacia_entity entity, const acacia_ffi_ui_canvas* data);
 acacia_status_code acacia_ui_canvas_remove(acacia_entity entity);
+acacia_status_code acacia_ui_canvas_set_markup(acacia_entity entity, const uint8_t* markup_ptr, int32_t markup_len);
 acacia_status_code acacia_ui_query(acacia_entity entity, const uint8_t* selector_ptr, int32_t selector_len, uint64_t* out_handle);
 acacia_status_code acacia_ui_query_on(acacia_entity canvas_entity, const uint8_t* selector_ptr, int32_t selector_len, uint64_t* out_handle);
 acacia_status_code acacia_ui_element_get_text(uint64_t element_handle, const uint8_t** out_ptr, int32_t* out_len);
@@ -1380,27 +1393,32 @@ acacia_status_code acacia_ui_element_has_class(uint64_t element_handle, const ui
 acacia_status_code acacia_ui_element_get_pseudo_state(uint64_t element_handle, uint8_t* out_state);
 int32_t acacia_ui_events_read(acacia_ffi_ui_event* out_events, int32_t out_capacity);
 acacia_status_code acacia_ui_free_string(const uint8_t* ptr, int32_t len);
-int32_t acacia_window_get_width(void);
-int32_t acacia_window_get_height(void);
-acacia_status_code acacia_window_set_size(int32_t width, int32_t height);
-int32_t acacia_window_get_title(uint8_t* out_buf, int32_t buf_len);
-acacia_status_code acacia_window_set_title(const uint8_t* ptr, int32_t len);
-double acacia_window_get_scale_factor(void);
-uint8_t acacia_window_is_focused(void);
-uint8_t acacia_window_is_minimized(void);
-uint8_t acacia_window_is_close_requested(void);
-uint8_t acacia_window_is_resized_this_frame(void);
-uint8_t acacia_window_get_mode(void);
-acacia_status_code acacia_window_set_mode(uint8_t mode);
-uint8_t acacia_window_is_resizable(void);
-acacia_status_code acacia_window_set_resizable(uint8_t resizable);
-uint8_t acacia_window_is_vsync_enabled(void);
-acacia_status_code acacia_window_set_vsync(uint8_t vsync);
-uint8_t acacia_window_is_cursor_visible(void);
-acacia_status_code acacia_window_set_cursor_visible(uint8_t visible);
-uint8_t acacia_window_get_cursor_lock_mode(void);
-acacia_status_code acacia_window_set_cursor_lock_mode(uint8_t mode);
-acacia_status_code acacia_window_request_close(void);
+uint64_t acacia_window_primary_id(void);
+uint8_t acacia_window_exists(uint64_t window_id);
+int32_t acacia_windows_count(void);
+int32_t acacia_windows_get_ids(uint64_t* out_ids, int32_t out_len);
+acacia_status_code acacia_window_create(const acacia_window_descriptor* descriptor, uint64_t* out_window_id);
+int32_t acacia_window_get_width_by_id(uint64_t window_id);
+int32_t acacia_window_get_height_by_id(uint64_t window_id);
+acacia_status_code acacia_window_set_size_by_id(uint64_t window_id, int32_t width, int32_t height);
+int32_t acacia_window_get_title_by_id(uint64_t window_id, uint8_t* out_buf, int32_t buf_len);
+acacia_status_code acacia_window_set_title_by_id(uint64_t window_id, const uint8_t* ptr, int32_t len);
+double acacia_window_get_scale_factor_by_id(uint64_t window_id);
+uint8_t acacia_window_is_focused_by_id(uint64_t window_id);
+uint8_t acacia_window_is_minimized_by_id(uint64_t window_id);
+uint8_t acacia_window_is_close_requested_by_id(uint64_t window_id);
+uint8_t acacia_window_is_resized_this_frame_by_id(uint64_t window_id);
+uint8_t acacia_window_get_mode_by_id(uint64_t window_id);
+acacia_status_code acacia_window_set_mode_by_id(uint64_t window_id, uint8_t mode);
+uint8_t acacia_window_is_resizable_by_id(uint64_t window_id);
+acacia_status_code acacia_window_set_resizable_by_id(uint64_t window_id, uint8_t resizable);
+uint8_t acacia_window_is_vsync_enabled_by_id(uint64_t window_id);
+acacia_status_code acacia_window_set_vsync_by_id(uint64_t window_id, uint8_t vsync);
+uint8_t acacia_window_is_cursor_visible_by_id(uint64_t window_id);
+acacia_status_code acacia_window_set_cursor_visible_by_id(uint64_t window_id, uint8_t visible);
+uint8_t acacia_window_get_cursor_lock_mode_by_id(uint64_t window_id);
+acacia_status_code acacia_window_set_cursor_lock_mode_by_id(uint64_t window_id, uint8_t mode);
+acacia_status_code acacia_window_request_close_by_id(uint64_t window_id);
 
 #ifdef __cplusplus
 }

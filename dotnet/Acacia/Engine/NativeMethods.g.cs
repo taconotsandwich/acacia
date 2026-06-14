@@ -1824,15 +1824,15 @@ internal static partial class NativeMethods
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern void acacia_nav_path_handle_destroy(ulong handle);
 
-    /// <summary>Find the nearest point on the navmesh within max_distance of world_pos.</summary>
+    /// <summary>Find the nearest point on the navmesh within max_distance of world_pos. Returns 1 for hit, 0 for no hit, 255 for invalid runtime state.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern byte acacia_nav_sample_position(Vec3 world_pos, float max_distance, uint agent_type_id, IntPtr out_hit);
 
-    /// <summary>Trace a ray across the navmesh surface. Returns true if the ray exited the mesh (hit), writing the exit point into out_hit.</summary>
+    /// <summary>Trace a ray across the navmesh surface. Returns 1 if the ray exited the mesh, 0 if it did not, 255 for invalid runtime state.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern byte acacia_nav_raycast(Vec3 start, Vec3 end, uint agent_type_id, IntPtr out_hit);
 
-    /// <summary>Whether the goal polygon is reachable from the start polygon for the given agent type.</summary>
+    /// <summary>Whether the goal polygon is reachable from the start polygon for the given agent type. Returns 1 for reachable, 0 for unreachable, 255 for invalid runtime state.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern byte acacia_nav_is_reachable(Vec3 start, Vec3 goal, uint agent_type_id);
 
@@ -1844,7 +1844,7 @@ internal static partial class NativeMethods
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern float acacia_nav_get_area_cost(uint agent_type_id, uint area_index);
 
-    /// <summary>Set a new destination on the entity's NavMeshAgent. Returns true if the destination changed.</summary>
+    /// <summary>Set a new destination on the entity's NavMeshAgent. Returns 1 if the destination changed, 0 if unchanged, 255 for invalid runtime state.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern byte acacia_nav_agent_set_destination(Entity entity, Vec3 target);
 
@@ -1864,27 +1864,27 @@ internal static partial class NativeMethods
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_nav_agent_complete_off_mesh_link(Entity entity);
 
-    /// <summary>Read the current velocity of the entity's NavMeshAgent.</summary>
+    /// <summary>Read the current velocity of the entity's NavMeshAgent. Returns 1 on success, 255 on invalid runtime state.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern byte acacia_nav_agent_get_velocity(Entity entity, IntPtr @out);
 
-    /// <summary>Read the pre-RVO preferred velocity of the entity's NavMeshAgent.</summary>
+    /// <summary>Read the pre-RVO preferred velocity of the entity's NavMeshAgent. Returns 1 on success, 255 on invalid runtime state.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern byte acacia_nav_agent_get_desired_velocity(Entity entity, IntPtr @out);
 
-    /// <summary>Whether the entity's NavMeshAgent currently has a computed path.</summary>
+    /// <summary>Whether the entity's NavMeshAgent currently has a computed path. Returns 1 for true, 0 for false, 255 for invalid runtime state.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern byte acacia_nav_agent_has_path(Entity entity);
 
-    /// <summary>Whether the entity's NavMeshAgent has an active destination but no computed path yet.</summary>
+    /// <summary>Whether the entity's NavMeshAgent has an active destination but no computed path yet. Returns 1 for true, 0 for false, 255 for invalid runtime state.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern byte acacia_nav_agent_path_pending(Entity entity);
 
-    /// <summary>Whether the entity's NavMeshAgent is currently paused at an off-mesh link.</summary>
+    /// <summary>Whether the entity's NavMeshAgent is currently paused at an off-mesh link. Returns 1 for true, 0 for false, 255 for invalid runtime state.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern byte acacia_nav_agent_is_on_off_mesh_link(Entity entity);
 
-    /// <summary>Read the active off-mesh link an entity's NavMeshAgent is traversing. Returns false when the agent has no active link. Use acacia_nav_agent_get_current_off_mesh_link_tag to read the tag bytes.</summary>
+    /// <summary>Read the active off-mesh link an entity's NavMeshAgent is traversing. Returns 1 when data was written, 0 when the agent has no active link, 255 for invalid runtime state. Use acacia_nav_agent_get_current_off_mesh_link_tag to read the tag bytes.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern byte acacia_nav_agent_get_current_off_mesh_link(Entity entity, IntPtr out_data);
 
@@ -1892,11 +1892,11 @@ internal static partial class NativeMethods
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern int acacia_nav_agent_get_current_off_mesh_link_tag(Entity entity, IntPtr out_tag, uint out_capacity);
 
-    /// <summary>Whether the entity's NavMeshAgent has reached its destination.</summary>
+    /// <summary>Whether the entity's NavMeshAgent has reached its destination. Returns 1 for true, 0 for false, 255 for invalid runtime state.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern byte acacia_nav_agent_has_reached(Entity entity);
 
-    /// <summary>Read the current destination of the entity's NavMeshAgent. Returns true if a destination is set.</summary>
+    /// <summary>Read the current destination of the entity's NavMeshAgent. Returns 1 if a destination is set, 0 if no destination is set, 255 for invalid runtime state.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern byte acacia_nav_agent_get_destination(Entity entity, IntPtr @out);
 
@@ -1920,7 +1920,7 @@ internal static partial class NativeMethods
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern int acacia_tiled_nav_load_tile_from_bytes(ulong handle, IntPtr bytes, uint len);
 
-    /// <summary>Unload the tile at (x, z). Returns true when the tile was loaded and is now removed.</summary>
+    /// <summary>Unload the tile at (x, z). Returns 1 when the tile was loaded and is now removed, 0 when absent, 255 for invalid handle.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern byte acacia_tiled_nav_unload_tile(ulong handle, int x, int z);
 
@@ -1928,11 +1928,11 @@ internal static partial class NativeMethods
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern int acacia_tiled_nav_find_path(ulong handle, Vec3 start, Vec3 goal, IntPtr out_waypoints, uint out_capacity, IntPtr out_count, IntPtr out_is_complete, IntPtr out_total_length);
 
-    /// <summary>Register the tiled navmesh identified by `tiled_handle` with the world's NavigationWorld so spawned NavMeshAgents of `agent_type_id` path against it. Returns false on invalid handle or missing world.</summary>
+    /// <summary>Register the tiled navmesh identified by `tiled_handle` with the world's NavigationWorld so spawned NavMeshAgents of `agent_type_id` path against it. Returns 1 on success, 255 on invalid handle or missing world.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern byte acacia_nav_world_register_tiled(uint agent_type_id, ulong tiled_handle);
 
-    /// <summary>Unregister the tiled navmesh previously registered for `agent_type_id`. Returns true if an entry was removed.</summary>
+    /// <summary>Unregister the tiled navmesh previously registered for `agent_type_id`. Returns 1 if an entry was removed, 0 if none was registered, 255 for invalid runtime state.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern byte acacia_nav_world_unregister_tiled(uint agent_type_id);
 
@@ -2956,88 +2956,108 @@ internal static partial class NativeMethods
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_ui_free_string(IntPtr ptr, int len);
 
-    /// <summary>Get the main window width in physical pixels.</summary>
+    /// <summary>Return the stable id of the primary runtime window.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern int acacia_window_get_width();
+    internal static extern ulong acacia_window_primary_id();
 
-    /// <summary>Get the main window height in physical pixels.</summary>
+    /// <summary>Return 1 when a runtime window id is known, 0 when absent, or 255 on FFI error.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern int acacia_window_get_height();
+    internal static extern byte acacia_window_exists(ulong window_id);
 
-    /// <summary>Request a main window size in physical pixels.</summary>
+    /// <summary>Return the number of known runtime windows, or i32::MIN on FFI error.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_window_set_size(int width, int height);
+    internal static extern int acacia_windows_count();
 
-    /// <summary>Get the main window title. Returns bytes written, or negative required length when the buffer is too small.</summary>
+    /// <summary>Copy known runtime window ids. Returns ids written, or negative required count when the buffer is too small.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern int acacia_window_get_title(IntPtr out_buf, int buf_len);
+    internal static extern int acacia_windows_get_ids(IntPtr out_ids, int out_len);
 
-    /// <summary>Set the main window title from UTF-8 bytes.</summary>
+    /// <summary>Create a runtime window from a descriptor and return its id.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_window_set_title(IntPtr ptr, int len);
+    internal static extern StatusCode acacia_window_create(IntPtr descriptor, IntPtr out_window_id);
 
-    /// <summary>Get the main window scale factor.</summary>
+    /// <summary>Get a runtime window width in physical pixels.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern double acacia_window_get_scale_factor();
+    internal static extern int acacia_window_get_width_by_id(ulong window_id);
 
-    /// <summary>Return 1 when the main window is focused.</summary>
+    /// <summary>Get a runtime window height in physical pixels.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern byte acacia_window_is_focused();
+    internal static extern int acacia_window_get_height_by_id(ulong window_id);
 
-    /// <summary>Return 1 when the main window is minimized.</summary>
+    /// <summary>Request a runtime window size in physical pixels.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern byte acacia_window_is_minimized();
+    internal static extern StatusCode acacia_window_set_size_by_id(ulong window_id, int width, int height);
 
-    /// <summary>Return 1 after the main window has requested close.</summary>
+    /// <summary>Get a runtime window title. Returns bytes written, or negative required length when the buffer is too small.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern byte acacia_window_is_close_requested();
+    internal static extern int acacia_window_get_title_by_id(ulong window_id, IntPtr out_buf, int buf_len);
 
-    /// <summary>Return 1 when the main window was resized this frame.</summary>
+    /// <summary>Set a runtime window title from UTF-8 bytes.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern byte acacia_window_is_resized_this_frame();
+    internal static extern StatusCode acacia_window_set_title_by_id(ulong window_id, IntPtr ptr, int len);
 
-    /// <summary>Get the main window mode. 0 = Windowed, 1 = Borderless, 2 = Exclusive.</summary>
+    /// <summary>Get a runtime window scale factor.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern byte acacia_window_get_mode();
+    internal static extern double acacia_window_get_scale_factor_by_id(ulong window_id);
 
-    /// <summary>Set the main window mode. 0 = Windowed, 1 = Borderless, 2 = Exclusive.</summary>
+    /// <summary>Return 1 when a runtime window is focused.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_window_set_mode(byte mode);
+    internal static extern byte acacia_window_is_focused_by_id(ulong window_id);
 
-    /// <summary>Return 1 when the main window is resizable.</summary>
+    /// <summary>Return 1 when a runtime window is minimized.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern byte acacia_window_is_resizable();
+    internal static extern byte acacia_window_is_minimized_by_id(ulong window_id);
 
-    /// <summary>Set whether the main window is resizable.</summary>
+    /// <summary>Return 1 after a runtime window has requested close.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_window_set_resizable(byte resizable);
+    internal static extern byte acacia_window_is_close_requested_by_id(ulong window_id);
 
-    /// <summary>Return 1 when vsync is enabled for the main window surface.</summary>
+    /// <summary>Return 1 when a runtime window was resized this frame.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern byte acacia_window_is_vsync_enabled();
+    internal static extern byte acacia_window_is_resized_this_frame_by_id(ulong window_id);
 
-    /// <summary>Set vsync for the main window surface.</summary>
+    /// <summary>Get a runtime window mode. 0 = Windowed, 1 = Borderless, 2 = Exclusive.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_window_set_vsync(byte vsync);
+    internal static extern byte acacia_window_get_mode_by_id(ulong window_id);
 
-    /// <summary>Return 1 when the OS cursor is visible for the main window.</summary>
+    /// <summary>Set a runtime window mode. 0 = Windowed, 1 = Borderless, 2 = Exclusive.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern byte acacia_window_is_cursor_visible();
+    internal static extern StatusCode acacia_window_set_mode_by_id(ulong window_id, byte mode);
 
-    /// <summary>Set whether the OS cursor is visible for the main window.</summary>
+    /// <summary>Return 1 when a runtime window is resizable.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_window_set_cursor_visible(byte visible);
+    internal static extern byte acacia_window_is_resizable_by_id(ulong window_id);
 
-    /// <summary>Get the cursor lock mode. 0 = None, 1 = Locked, 2 = Confined.</summary>
+    /// <summary>Set whether a runtime window is resizable.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern byte acacia_window_get_cursor_lock_mode();
+    internal static extern StatusCode acacia_window_set_resizable_by_id(ulong window_id, byte resizable);
 
-    /// <summary>Set the cursor lock mode. 0 = None, 1 = Locked, 2 = Confined.</summary>
+    /// <summary>Return 1 when vsync is enabled for a runtime window surface.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_window_set_cursor_lock_mode(byte mode);
+    internal static extern byte acacia_window_is_vsync_enabled_by_id(ulong window_id);
 
-    /// <summary>Request that the main window closes.</summary>
+    /// <summary>Set vsync for a runtime window surface.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern StatusCode acacia_window_request_close();
+    internal static extern StatusCode acacia_window_set_vsync_by_id(ulong window_id, byte vsync);
+
+    /// <summary>Return 1 when the OS cursor is visible for a runtime window.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern byte acacia_window_is_cursor_visible_by_id(ulong window_id);
+
+    /// <summary>Set whether the OS cursor is visible for a runtime window.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_window_set_cursor_visible_by_id(ulong window_id, byte visible);
+
+    /// <summary>Get a runtime window cursor lock mode. 0 = None, 1 = Locked, 2 = Confined.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern byte acacia_window_get_cursor_lock_mode_by_id(ulong window_id);
+
+    /// <summary>Set a runtime window cursor lock mode. 0 = None, 1 = Locked, 2 = Confined.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_window_set_cursor_lock_mode_by_id(ulong window_id, byte mode);
+
+    /// <summary>Request that a runtime window closes.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_window_request_close_by_id(ulong window_id);
 
 }

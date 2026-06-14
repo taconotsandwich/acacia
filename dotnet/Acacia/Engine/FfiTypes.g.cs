@@ -744,3 +744,17 @@ internal struct FfiUiEvent
     public byte Button;
 }
 
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiWindowDescriptor
+{
+    public IntPtr TitlePtr;
+    public int TitleLen;
+    public int Width;
+    public int Height;
+    public byte Resizable;
+    public byte Mode;
+    public byte Vsync;
+    public byte CursorVisible;
+    public byte CursorLockMode;
+}
+

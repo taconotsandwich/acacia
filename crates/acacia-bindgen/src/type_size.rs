@@ -20,6 +20,9 @@ pub fn field_size(ty: &str, all_types: &[TypeDef]) -> FieldSize {
     if parse_asset_ref(ty).is_some() {
         return FieldSize::Fixed(16);
     }
+    if ty.starts_with("*const ") || ty.starts_with("*mut ") {
+        return FieldSize::PlatformDependent;
+    }
     match primitive_size(ty) {
         Some(n) => FieldSize::Fixed(n),
         None if ty == "usize" => FieldSize::PlatformDependent,
@@ -58,6 +61,9 @@ pub fn compute_struct_size(fields: &[FieldDesc], all_types: &[TypeDef]) -> Field
 
 pub fn field_alignment(ty: &str, all_types: &[TypeDef]) -> usize {
     if parse_asset_ref(ty).is_some() {
+        return 1;
+    }
+    if ty.starts_with("*const ") || ty.starts_with("*mut ") {
         return 1;
     }
     if let Some(size) = primitive_size(ty) {
