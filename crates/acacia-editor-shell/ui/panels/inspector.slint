@@ -1321,6 +1321,19 @@ component FieldEditorRow inherits Rectangle {
         }
     }
 
+    if root.item.editor-kind == "node-asset-bool": MonoCheck {
+        x: root.value-x;
+        y: 0;
+        width: 22px;
+        control-height: root.height;
+        checked: root.item.value == "true";
+        enabled: root.row-editable;
+        tooltip: root.row-editable ? "Toggle " + root.item.name : root.item.name;
+        toggled(value) => {
+            EditorBridge.edit-node-asset-field(root.item.raw-value, root.item.component, root.item.field-key, value ? "true" : "false");
+        }
+    }
+
     if root.item.editor-kind == "enum": ComboField {
         x: root.value-x;
         y: root.control-y;
@@ -1371,6 +1384,21 @@ component FieldEditorRow inherits Rectangle {
         }
     }
 
+    if root.item.editor-kind == "node-asset-text": FlatField {
+        x: root.value-x;
+        y: root.control-y;
+        width: root.value-width;
+        control-height: root.field-height;
+        text-size: Theme.font-body;
+        text-y-nudge: 0px;
+        enabled: root.row-editable;
+        text: root.item.value;
+        commit-stamp: root.row-stamp;
+        accepted(value) => {
+            EditorBridge.edit-node-asset-field(root.item.raw-value, root.item.component, root.item.field-key, value);
+        }
+    }
+
     if root.item.editor-kind == "ui-element-field": FlatField {
         x: root.value-x;
         y: root.control-y;
@@ -1416,6 +1444,22 @@ component FieldEditorRow inherits Rectangle {
             } else {
                 EditorBridge.edit-component-field(root.item.component, root.item.field-key, value);
             }
+        }
+    }
+
+    if root.item.editor-kind == "node-asset-int": FlatField {
+        x: root.value-x;
+        y: root.control-y;
+        width: root.value-width;
+        control-height: root.field-height;
+        text-size: Theme.font-body;
+        text-y-nudge: 0px;
+        enabled: root.row-editable;
+        integer: true;
+        text: root.item.value;
+        commit-stamp: root.row-stamp;
+        accepted(value) => {
+            EditorBridge.edit-node-asset-field(root.item.raw-value, root.item.component, root.item.field-key, value);
         }
     }
 

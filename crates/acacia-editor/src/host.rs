@@ -94,6 +94,7 @@ const SUPPORTED_ROUTES: &[&str] = &[
     "Acacia.Editor.Assets.EditorAssets.GetLabels",
     "Acacia.Editor.Assets.EditorAssets.SetLabels",
     "Acacia.Editor.Assets.EditorAssets.SetField",
+    "Acacia.Editor.Assets.NodeAssets.SetNodeField",
     "Acacia.Editor.UI.UIDocuments.SetElementField",
     "Acacia.Editor.UI.UIDocuments.InsertElementTemplate",
     "Acacia.Editor.Assets.EditorAssets.StartAssetEditing",
@@ -1155,6 +1156,9 @@ impl EditorHost {
             "Acacia.Editor.Assets.EditorAssets.GetLabels" => self.asset_labels_route(&request),
             "Acacia.Editor.Assets.EditorAssets.SetLabels" => self.set_asset_labels_route(&request),
             "Acacia.Editor.Assets.EditorAssets.SetField" => self.set_asset_field_route(&request),
+            "Acacia.Editor.Assets.NodeAssets.SetNodeField" => {
+                self.set_node_asset_node_field_route(&request)
+            }
             "Acacia.Editor.UI.UIDocuments.SetElementField" => {
                 self.set_ui_document_element_field_route(&request)
             }
@@ -1851,6 +1855,33 @@ impl EditorHost {
             Err(response) => return response,
         };
         command_response(self.service.set_asset_field(&id, &field, &value), None)
+    }
+
+    fn set_node_asset_node_field_route(
+        &mut self,
+        request: &EditorHostRequest,
+    ) -> EditorHostResponse {
+        let asset = match string_arg(request, "asset") {
+            Ok(asset) => asset,
+            Err(response) => return response,
+        };
+        let node = match string_arg(request, "node") {
+            Ok(node) => node,
+            Err(response) => return response,
+        };
+        let field = match string_arg(request, "field") {
+            Ok(field) => field,
+            Err(response) => return response,
+        };
+        let value = match string_arg(request, "value") {
+            Ok(value) => value,
+            Err(response) => return response,
+        };
+        command_response(
+            self.service
+                .set_node_asset_node_field(&asset, &node, &field, &value),
+            None,
+        )
     }
 
     fn set_ui_document_element_field_route(
@@ -5917,6 +5948,24 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
             "command result",
             vec!["Errors when the asset is not a UIDocument source, the document lacks stable element ids, the element is missing, the field is unsupported, or the markup cannot be parsed. Journaled for undo/redo and reimports the asset."],
         ),
+        "Acacia.Editor.Assets.NodeAssets.SetNodeField" => route_descriptor(
+            route,
+            "command",
+            "Edit one local node field inside a Node asset source file.",
+            vec![
+                route_arg("asset", "string AssetId", true, "Node asset id."),
+                route_arg("node", "string NodeId", true, "Local node id inside the asset."),
+                route_arg(
+                    "field",
+                    "string",
+                    true,
+                    "Node field: name, active, or order.",
+                ),
+                route_arg("value", "string", true, "Serialized field value."),
+            ],
+            "command result",
+            vec!["Errors when the asset is not a Node asset source, the node is missing, the field is unsupported, or the value is invalid. Journaled for undo/redo and reimports the asset."],
+        ),
         "Acacia.Editor.UI.UIDocuments.InsertElementTemplate" => route_descriptor(
             route,
             "command+value",
@@ -8237,6 +8286,38 @@ mod tests {
         assert!(saved.is_success(), "save node asset: {saved:?}");
         let asset_path = saved.value.unwrap().as_str().unwrap().to_string();
         (host, asset_path, temp)
+    }
+
+    #[test]
+    fn host_route_edits_node_asset_node_field() {
+        let (mut host, asset_path, temp) = host_with_saved_node_asset();
+        let asset_id = host
+            .service()
+            .snapshot()
+            .assets
+            .iter()
+            .find(|asset| asset.path == asset_path)
+            .unwrap()
+            .id
+            .clone();
+        let project_dir = temp.path().join("sample-project");
+        let node_path = project_dir.join(&asset_path);
+        let node_toml = acacia_node::read_node_file(&node_path).unwrap();
+        let node_file: acacia_node::NodeFile = toml::from_str(&node_toml).unwrap();
+        let node_id = node_file.nodes[0].id.to_string();
+
+        let response = host.dispatch(
+            EditorHostRequest::command("Acacia.Editor.Assets.NodeAssets.SetNodeField")
+                .with_argument("asset", asset_id.into())
+                .with_argument("node", node_id.into())
+                .with_argument("field", "name".into())
+                .with_argument("value", "Card QA".into()),
+        );
+
+        assert!(response.is_success(), "edit node asset field: {response:?}");
+        let node_toml = acacia_node::read_node_file(&node_path).unwrap();
+        let node_file: acacia_node::NodeFile = toml::from_str(&node_toml).unwrap();
+        assert_eq!(node_file.nodes[0].name, "Card QA");
     }
 
     /// Regression (live-found): Instantiate is deterministic too. An absent
