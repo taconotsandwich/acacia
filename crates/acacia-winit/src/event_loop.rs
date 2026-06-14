@@ -17,6 +17,7 @@ use acacia_input::control_path::DeviceId;
 use acacia_input::cursor::{CursorLockMode as InputCursorLockMode, CursorState};
 use acacia_input::plugin::InputResource;
 use acacia_input::provider::{ControlInfo, DeviceInfo, InputProvider, RawInputEvent};
+use acacia_input::raw::touch::MAX_FINGERS;
 use acacia_input::types::{ActionValue, ControlBindingKind};
 use acacia_render::{FrameTarget, FrameTargetKind};
 use acacia_window::{
@@ -25,7 +26,11 @@ use acacia_window::{
     PRIMARY_WINDOW_ID,
 };
 use winit::application::ApplicationHandler;
-use winit::dpi::{LogicalSize, PhysicalSize};
+use winit::dpi::PhysicalSize;
+// `LogicalSize` only feeds the desktop/web initial-window-size request; mobile
+// lets the OS size the window to the device screen (see `resumed`).
+#[cfg(not(any(target_os = "ios", target_os = "android")))]
+use winit::dpi::LogicalSize;
 use winit::event::{ElementState, MouseButton as WinitMouseButton, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, EventLoop, EventLoopProxy};
 use winit::keyboard::{KeyCode, PhysicalKey};
@@ -240,12 +245,18 @@ impl WebInputBridge {
         window: Arc<Window>,
     ) -> Self {
         let mut listeners = Vec::new();
+        // Slot table shared across the four pointer listeners so a touch contact
+        // keeps the same finger index from `pointerdown` through `pointerup`.
+        // The listeners run on the single-threaded JS event loop, so `RefCell`
+        // is sufficient — no contention is possible.
+        let touch_slots = Rc::new(RefCell::new([None; MAX_FINGERS]));
         install_pointer_listener(
             canvas,
             "pointermove",
             PointerDispatch::Position,
             input_queue.clone(),
             window.clone(),
+            touch_slots.clone(),
             &mut listeners,
         );
         install_pointer_listener(
@@ -254,6 +265,7 @@ impl WebInputBridge {
             PointerDispatch::Press,
             input_queue.clone(),
             window.clone(),
+            touch_slots.clone(),
             &mut listeners,
         );
         install_pointer_listener(
@@ -262,6 +274,7 @@ impl WebInputBridge {
             PointerDispatch::Release,
             input_queue.clone(),
             window.clone(),
+            touch_slots.clone(),
             &mut listeners,
         );
         install_pointer_listener(
@@ -270,6 +283,7 @@ impl WebInputBridge {
             PointerDispatch::Cancel,
             input_queue.clone(),
             window.clone(),
+            touch_slots,
             &mut listeners,
         );
         install_keyboard_listener(
@@ -298,12 +312,14 @@ enum PointerDispatch {
 }
 
 #[cfg(target_arch = "wasm32")]
+#[allow(clippy::type_complexity)]
 fn install_pointer_listener(
     canvas: &web_sys::HtmlCanvasElement,
     event_name: &'static str,
     dispatch: PointerDispatch,
     input_queue: Arc<Mutex<Vec<RawInputEvent>>>,
     window: Arc<Window>,
+    touch_slots: Rc<RefCell<[Option<i32>; MAX_FINGERS]>>,
     listeners: &mut Vec<Closure<dyn FnMut(web_sys::Event)>>,
 ) {
     let canvas_for_event = canvas.clone();
@@ -311,45 +327,74 @@ fn install_pointer_listener(
         let Some(pointer) = event.dyn_ref::<web_sys::PointerEvent>() else {
             return;
         };
-        if !pointer.is_primary() {
-            return;
-        }
 
         event.prevent_default();
         let position = canvas_pointer_position(&canvas_for_event, pointer);
-        queue_input(
-            &input_queue,
-            "Mouse/Position".to_string(),
-            ActionValue::Vector2(position),
-        );
+        let is_touch = matches!(pointer.pointer_type().as_str(), "touch" | "pen");
 
-        match dispatch {
-            PointerDispatch::Position => {}
-            PointerDispatch::Press => {
-                if let Some(button) = pointer_button_name(pointer.button()) {
-                    queue_input(
-                        &input_queue,
-                        format!("Mouse/{button}"),
-                        ActionValue::Bool(true),
-                    );
+        // The primary pointer (of any kind) drives the mouse cursor, mirroring
+        // the browser's own mouse-event synthesis so that mouse-only content
+        // keeps responding to a single touch.
+        if pointer.is_primary() {
+            queue_input(
+                &input_queue,
+                "Mouse/Position".to_string(),
+                ActionValue::Vector2(position),
+            );
+            match dispatch {
+                PointerDispatch::Position => {}
+                PointerDispatch::Press => {
+                    if let Some(button) = pointer_button_name(pointer.button()) {
+                        queue_input(
+                            &input_queue,
+                            format!("Mouse/{button}"),
+                            ActionValue::Bool(true),
+                        );
+                    }
+                }
+                PointerDispatch::Release => {
+                    if let Some(button) = pointer_button_name(pointer.button()) {
+                        queue_input(
+                            &input_queue,
+                            format!("Mouse/{button}"),
+                            ActionValue::Bool(false),
+                        );
+                    }
+                }
+                PointerDispatch::Cancel => {
+                    for button in ["LeftButton", "MiddleButton", "RightButton"] {
+                        queue_input(
+                            &input_queue,
+                            format!("Mouse/{button}"),
+                            ActionValue::Bool(false),
+                        );
+                    }
                 }
             }
-            PointerDispatch::Release => {
-                if let Some(button) = pointer_button_name(pointer.button()) {
-                    queue_input(
-                        &input_queue,
-                        format!("Mouse/{button}"),
-                        ActionValue::Bool(false),
-                    );
+        }
+
+        // Every touch/pen contact — primary or not — additionally drives its own
+        // finger slot, so multi-touch gestures (pinch, two-finger pan) reach the
+        // input system instead of being collapsed onto the single mouse cursor.
+        if is_touch {
+            let kind = match dispatch {
+                PointerDispatch::Press => TouchKind::Began,
+                PointerDispatch::Position => TouchKind::Moved,
+                PointerDispatch::Release => TouchKind::Ended,
+                PointerDispatch::Cancel => TouchKind::Canceled,
+            };
+            let mut slots = touch_slots.borrow_mut();
+            if let Some(slot) = allocate_touch_slot(
+                &mut slots[..],
+                pointer.pointer_id(),
+                kind == TouchKind::Began,
+            ) {
+                let pressure = Some(pointer.pressure());
+                for (control_path, value) in touch_control_events(slot, kind, position, pressure) {
+                    queue_input(&input_queue, control_path, value);
                 }
-            }
-            PointerDispatch::Cancel => {
-                for button in ["LeftButton", "MiddleButton", "RightButton"] {
-                    queue_input(
-                        &input_queue,
-                        format!("Mouse/{button}"),
-                        ActionValue::Bool(false),
-                    );
+                if kind.is_terminal() {
+                    slots[slot] = None;
                 }
             }
         }
@@ -532,6 +577,81 @@ fn queue_input(
         });
 }
 
+/// Engine-facing phase of a touch contact. The numeric `phase_code` matches the
+/// values the input plugin decodes from `TouchScreen/FingerN/Phase`
+/// (1=Began, 2=Moved, 4=Ended, 5=Canceled); Stationary/None are derived
+/// engine-side each frame, so the platform never reports them.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum TouchKind {
+    Began,
+    Moved,
+    Ended,
+    Canceled,
+}
+
+impl TouchKind {
+    fn phase_code(self) -> f32 {
+        match self {
+            TouchKind::Began => 1.0,
+            TouchKind::Moved => 2.0,
+            TouchKind::Ended => 4.0,
+            TouchKind::Canceled => 5.0,
+        }
+    }
+
+    fn is_terminal(self) -> bool {
+        matches!(self, TouchKind::Ended | TouchKind::Canceled)
+    }
+}
+
+/// Translate one platform touch contact into the control-path/value pairs the
+/// input plugin consumes for a finger slot. A live contact (Began/Moved/Ended)
+/// reports its position, and its pressure when the platform supplies a force; a
+/// Canceled contact is already gone, so it reports phase only and the engine
+/// retires the finger on the next frame.
+fn touch_control_events(
+    slot: usize,
+    kind: TouchKind,
+    position: [f32; 2],
+    pressure: Option<f32>,
+) -> Vec<(String, ActionValue)> {
+    let prefix = format!("TouchScreen/Finger{slot}");
+    let mut events = Vec::with_capacity(3);
+    if kind != TouchKind::Canceled {
+        events.push((format!("{prefix}/Position"), ActionValue::Vector2(position)));
+        if let Some(pressure) = pressure {
+            events.push((format!("{prefix}/Pressure"), ActionValue::Axis(pressure)));
+        }
+    }
+    events.push((
+        format!("{prefix}/Phase"),
+        ActionValue::Axis(kind.phase_code()),
+    ));
+    events
+}
+
+/// Resolve the finger slot for a platform contact `id`, keeping the assignment
+/// stable for the contact's lifetime. A new contact (`can_allocate`) claims the
+/// lowest free slot; an existing contact returns its prior slot; a move or
+/// release for a contact we never tracked — or a full slot table — yields
+/// `None` and is dropped.
+fn allocate_touch_slot<T: PartialEq + Copy>(
+    slots: &mut [Option<T>],
+    id: T,
+    can_allocate: bool,
+) -> Option<usize> {
+    if let Some(slot) = slots.iter().position(|s| *s == Some(id)) {
+        return Some(slot);
+    }
+    if can_allocate {
+        if let Some(slot) = slots.iter().position(|s| s.is_none()) {
+            slots[slot] = Some(id);
+            return Some(slot);
+        }
+    }
+    None
+}
+
 struct AcaciaApp {
     app: App,
     windows: BTreeMap<AcaciaWindowId, Arc<Window>>,
@@ -542,6 +662,11 @@ struct AcaciaApp {
     input_queue: Arc<Mutex<Vec<RawInputEvent>>>,
     #[cfg(not(target_arch = "wasm32"))]
     frame_start: Instant,
+    /// Maps each active platform touch contact id to a stable finger slot for
+    /// the contact's lifetime. Native (iOS/Android) only; the web path keeps its
+    /// own slot table inside the pointer-event listeners.
+    #[cfg(not(target_arch = "wasm32"))]
+    touch_slots: [Option<u64>; MAX_FINGERS],
     #[cfg(target_arch = "wasm32")]
     canvas: Option<web_sys::HtmlCanvasElement>,
     #[cfg(target_arch = "wasm32")]
@@ -571,6 +696,8 @@ impl AcaciaApp {
             input_queue,
             #[cfg(not(target_arch = "wasm32"))]
             frame_start: Instant::now(),
+            #[cfg(not(target_arch = "wasm32"))]
+            touch_slots: [None; MAX_FINGERS],
             #[cfg(target_arch = "wasm32")]
             canvas: None,
             #[cfg(target_arch = "wasm32")]
@@ -726,11 +853,24 @@ impl AcaciaApp {
             FullscreenMode::Borderless => Some(Fullscreen::Borderless(None)),
             _ => None,
         };
-        let attrs = Window::default_attributes()
+        // On mobile (iOS/Android) the platform sizes the window to the device
+        // screen. Requesting an explicit inner size makes winit report the
+        // requested logical size scaled by the device factor (e.g. 1920x1080
+        // -> 5760x3240 at 3x) instead of the real drawable, which would
+        // configure the render surface and camera aspect ratio for the wrong
+        // resolution and diverge from the device-space coordinates that touch
+        // events arrive in. Desktop (and web, where it sizes the canvas) honor
+        // the configured window size.
+        #[cfg_attr(any(target_os = "ios", target_os = "android"), allow(unused_mut))]
+        let mut attrs = Window::default_attributes()
             .with_title(descriptor.title.clone())
-            .with_inner_size(LogicalSize::new(descriptor.width, descriptor.height))
             .with_resizable(descriptor.resizable)
             .with_fullscreen(fullscreen);
+
+        #[cfg(not(any(target_os = "ios", target_os = "android")))]
+        {
+            attrs = attrs.with_inner_size(LogicalSize::new(descriptor.width, descriptor.height));
+        }
 
         #[cfg(target_arch = "wasm32")]
         let attrs = attrs.with_canvas(self.canvas.clone()).with_append(false);
@@ -818,6 +958,37 @@ impl AcaciaApp {
     fn request_web_redraw(&self) {
         if let Some(window) = self.windows.get(&PRIMARY_WINDOW_ID) {
             window.request_redraw();
+        }
+    }
+
+    /// Rebuild the render surface for an existing window if it isn't already
+    /// live. `create_native_window` builds the surface alongside the window on
+    /// first launch; this is the mobile re-resume path, where the platform tore
+    /// the surface down (dropped in `suspended`) but kept the window. A no-op
+    /// when the surface already exists or the GPU/window aren't ready yet.
+    fn ensure_surface_for(&mut self, id: AcaciaWindowId) {
+        if self.surfaces.contains_key(&id) {
+            return;
+        }
+        let Some(window) = self.windows.get(&id).cloned() else {
+            return;
+        };
+        #[cfg(not(target_arch = "wasm32"))]
+        let size = window.inner_size();
+        #[cfg(target_arch = "wasm32")]
+        let size = self
+            .canvas
+            .clone()
+            .or_else(|| window.canvas())
+            .map(|canvas| sync_canvas_backing_size(&canvas))
+            .unwrap_or_else(|| window.inner_size());
+        if let Some(gpu) = self.app.world.get_resource::<GpuDevice>() {
+            match Surface::new(gpu, window.clone(), size.width.max(1), size.height.max(1)) {
+                Ok(surface) => {
+                    self.surfaces.insert(id, surface);
+                }
+                Err(e) => eprintln!("failed to create surface for window {}: {e}", id.0),
+            }
         }
     }
 
@@ -1153,6 +1324,19 @@ fn secondary_window_clear_color(id: AcaciaWindowId) -> wgpu::Color {
 impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         if self.windows.contains_key(&PRIMARY_WINDOW_ID) {
+            // Re-resume after a suspend (mobile): the window survives but its
+            // render surface was torn down by the platform and dropped in
+            // `suspended`. Recreate the surface from the same window; the rest of
+            // the one-time setup below has already run. Desktop never re-enters
+            // here — `resumed` fires once at launch.
+            self.ensure_surface_for(PRIMARY_WINDOW_ID);
+            self.update_window_state(PRIMARY_WINDOW_ID, |state| {
+                state.focused = true;
+                state.resized = true;
+            });
+            if let Some(window) = self.windows.get(&PRIMARY_WINDOW_ID) {
+                window.request_redraw();
+            }
             return;
         }
 
@@ -1199,6 +1383,15 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
             ));
             window.request_redraw();
         }
+    }
+
+    fn suspended(&mut self, _event_loop: &ActiveEventLoop) {
+        // Mobile: the platform invalidates the render surface when the app is
+        // backgrounded, and presenting to it afterward is undefined. Drop it so
+        // the no-surface branch of `redraw` runs harmlessly until `resumed`
+        // rebuilds it from the same window. Never delivered on desktop.
+        self.surfaces.remove(&PRIMARY_WINDOW_ID);
+        self.update_window_state(PRIMARY_WINDOW_ID, |state| state.focused = false);
     }
 
     fn window_event(
@@ -1346,6 +1539,32 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
                 self.request_web_redraw();
             }
 
+            // Native touch (iOS/Android). The web build routes touch through the
+            // canvas pointer listeners in `WebInputBridge` instead, so this arm
+            // is compiled out there to avoid double-reporting the same contact.
+            #[cfg(not(target_arch = "wasm32"))]
+            WindowEvent::Touch(touch) => {
+                let kind = match touch.phase {
+                    winit::event::TouchPhase::Started => TouchKind::Began,
+                    winit::event::TouchPhase::Moved => TouchKind::Moved,
+                    winit::event::TouchPhase::Ended => TouchKind::Ended,
+                    winit::event::TouchPhase::Cancelled => TouchKind::Canceled,
+                };
+                let Some(slot) =
+                    allocate_touch_slot(&mut self.touch_slots, touch.id, kind == TouchKind::Began)
+                else {
+                    return;
+                };
+                let position = [touch.location.x as f32, touch.location.y as f32];
+                let pressure = touch.force.map(|force| force.normalized() as f32);
+                for (control_path, value) in touch_control_events(slot, kind, position, pressure) {
+                    self.push_input(control_path, value);
+                }
+                if kind.is_terminal() {
+                    self.touch_slots[slot] = None;
+                }
+            }
+
             WindowEvent::RedrawRequested if id == PRIMARY_WINDOW_ID => {
                 self.redraw(event_loop);
             }
@@ -1473,7 +1692,10 @@ fn prepare_app(mut app: App) -> (App, Arc<Mutex<Vec<RawInputEvent>>>) {
     let input_queue = Arc::new(Mutex::new(Vec::<RawInputEvent>::new()));
 
     if let Some(input) = app.world.get_resource_mut::<InputResource>() {
-        input.set_provider(Box::new(WinitInputProvider::new(input_queue.clone())));
+        // Add — don't replace — so the gamepad provider that `InputPlugin`
+        // registered (gilrs, on by default) survives. `set_provider` clears the
+        // whole registry, which silently dropped controller support.
+        input.add_provider(Box::new(WinitInputProvider::new(input_queue.clone())));
     }
 
     app.schedule.initialize(&mut app.world);
@@ -1631,5 +1853,118 @@ fn keycode_to_control_name(key: KeyCode) -> &'static str {
         KeyCode::Equal => "Equals",
         KeyCode::Backquote => "BackQuote",
         _ => "Unknown",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn paths(events: &[(String, ActionValue)]) -> Vec<&str> {
+        events.iter().map(|(p, _)| p.as_str()).collect()
+    }
+
+    #[test]
+    fn touch_phase_codes_match_input_plugin_decoding() {
+        // The input plugin decodes 1=Began, 2=Moved, 4=Ended, 5=Canceled.
+        assert_eq!(TouchKind::Began.phase_code(), 1.0);
+        assert_eq!(TouchKind::Moved.phase_code(), 2.0);
+        assert_eq!(TouchKind::Ended.phase_code(), 4.0);
+        assert_eq!(TouchKind::Canceled.phase_code(), 5.0);
+    }
+
+    #[test]
+    fn began_reports_position_pressure_and_phase() {
+        let events = touch_control_events(0, TouchKind::Began, [12.0, 34.0], Some(0.5));
+        assert_eq!(
+            paths(&events),
+            [
+                "TouchScreen/Finger0/Position",
+                "TouchScreen/Finger0/Pressure",
+                "TouchScreen/Finger0/Phase",
+            ]
+        );
+        assert!(matches!(events[0].1, ActionValue::Vector2([12.0, 34.0])));
+        assert!(matches!(events[1].1, ActionValue::Axis(0.5)));
+        assert!(matches!(events[2].1, ActionValue::Axis(1.0)));
+    }
+
+    #[test]
+    fn moved_without_force_skips_pressure() {
+        let events = touch_control_events(3, TouchKind::Moved, [1.0, 2.0], None);
+        assert_eq!(
+            paths(&events),
+            ["TouchScreen/Finger3/Position", "TouchScreen/Finger3/Phase"]
+        );
+        assert!(matches!(events[1].1, ActionValue::Axis(2.0)));
+    }
+
+    #[test]
+    fn canceled_reports_phase_only() {
+        // A canceled contact's location is meaningless, so only the phase is
+        // reported; the engine retires the finger on the next frame.
+        let events = touch_control_events(1, TouchKind::Canceled, [9.0, 9.0], Some(1.0));
+        assert_eq!(paths(&events), ["TouchScreen/Finger1/Phase"]);
+        assert!(matches!(events[0].1, ActionValue::Axis(5.0)));
+    }
+
+    #[test]
+    fn slot_assignment_is_stable_across_a_contact_lifetime() {
+        let mut slots: [Option<u64>; MAX_FINGERS] = [None; MAX_FINGERS];
+        // A new contact claims slot 0 and keeps it for moves/release lookups.
+        assert_eq!(allocate_touch_slot(&mut slots, 7, true), Some(0));
+        assert_eq!(allocate_touch_slot(&mut slots, 7, false), Some(0));
+        // A second simultaneous contact takes the next free slot.
+        assert_eq!(allocate_touch_slot(&mut slots, 9, true), Some(1));
+        // Freeing slot 0 lets the lowest-index slot be reused by a later contact.
+        slots[0] = None;
+        assert_eq!(allocate_touch_slot(&mut slots, 42, true), Some(0));
+    }
+
+    #[test]
+    fn untracked_contact_without_allocation_is_dropped() {
+        let mut slots: [Option<u64>; MAX_FINGERS] = [None; MAX_FINGERS];
+        // A move/release for a contact we never saw begin must not allocate.
+        assert_eq!(allocate_touch_slot(&mut slots, 5, false), None);
+        assert!(slots.iter().all(Option::is_none));
+    }
+
+    #[test]
+    fn slot_table_exhaustion_drops_extra_contacts() {
+        let mut slots: [Option<u64>; MAX_FINGERS] = [None; MAX_FINGERS];
+        for id in 0..MAX_FINGERS as u64 {
+            assert!(allocate_touch_slot(&mut slots, id, true).is_some());
+        }
+        // No free slot remains for an 11th simultaneous contact.
+        assert_eq!(allocate_touch_slot(&mut slots, 999, true), None);
+    }
+
+    #[test]
+    fn adding_winit_provider_preserves_existing_gamepad_provider() {
+        // Regression guard for the runner wiring: `prepare_app` must *add* the
+        // winit provider, not replace the registry, or the gamepad provider that
+        // `InputPlugin` registered (gilrs) is silently dropped.
+        use acacia_input::provider::MockProvider;
+        use acacia_input::InputProviderRegistry;
+
+        let mut registry = InputProviderRegistry::new();
+        let pad = DeviceInfo {
+            id: DeviceId(50),
+            device_type: "Gamepad",
+            name: "Pad".to_string(),
+            controls: vec![],
+        };
+        registry.add(Box::new(MockProvider::with_devices(vec![pad])));
+
+        let queue = Arc::new(Mutex::new(Vec::new()));
+        registry.add(Box::new(WinitInputProvider::new(queue)));
+
+        // `poll` refreshes the aggregated device list across providers.
+        let mut events = Vec::new();
+        registry.poll(&mut events);
+        let types: Vec<&str> = registry.devices().iter().map(|d| d.device_type).collect();
+        assert!(types.contains(&"Gamepad"), "gamepad provider was dropped");
+        assert!(types.contains(&"Keyboard"));
+        assert!(types.contains(&"Mouse"));
     }
 }

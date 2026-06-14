@@ -429,6 +429,14 @@ int main(int argc, char * argv[]) {
     <string>1.0</string>
     <key>MinimumOSVersion</key>
     <string>13.0</string>
+    <key>UILaunchScreen</key>
+    <dict/>
+    <key>UISupportedInterfaceOrientations</key>
+    <array>
+        <string>UIInterfaceOrientationPortrait</string>
+        <string>UIInterfaceOrientationLandscapeLeft</string>
+        <string>UIInterfaceOrientationLandscapeRight</string>
+    </array>
 </dict>
 </plist>
 "#,
@@ -1041,6 +1049,12 @@ mod tests {
         assert!(project.join("Libraries/libacacia_runtime.a").exists());
         assert!(project.join("Sources/main.m").exists());
         assert!(project.join("App/Info.plist").exists());
+        // The Info.plist must declare a launch screen. Without `UILaunchScreen`,
+        // iOS 13+ runs the app in compatibility mode: a letterboxed, fixed-size
+        // window that does not fill the device screen and whose root view never
+        // joins the touch responder chain, so `WindowEvent::Touch` never fires.
+        let info_plist = std::fs::read_to_string(project.join("App/Info.plist")).unwrap();
+        assert!(info_plist.contains("UILaunchScreen"));
         // iOS bundles are flat: assets stage at the project root so xcodebuild
         // copies them to `<App>.app/data`, not `<App>.app/Resources/data`
         // (the macOS layout MobileInstallation rejects).
