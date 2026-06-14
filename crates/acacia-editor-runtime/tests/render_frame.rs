@@ -143,17 +143,21 @@ fn render_ui_canvas_overlay_to_image() {
     std::fs::write(
         ui_dir.join("hud.html"),
         r##"
-        <ui>
-          <style>
-            #hud-panel {
-              width: 96px;
-              height: 48px;
-              margin: 16px;
-              background-color: #ff0000;
-            }
-          </style>
-          <panel id="hud-panel"></panel>
-        </ui>
+        <html>
+          <head>
+            <style>
+              #hud-panel {
+                width: 96px;
+                height: 48px;
+                margin: 16px;
+                background-color: #ff0000;
+              }
+            </style>
+          </head>
+          <body>
+            <panel id="hud-panel"></panel>
+          </body>
+        </html>
         "##,
     )
     .expect("write UI document");

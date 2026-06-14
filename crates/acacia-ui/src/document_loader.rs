@@ -83,7 +83,7 @@ mod tests {
     fn parses_new_document_template_into_panel_with_controls() {
         // The same template the editor's "New UI Document" writes; it must parse
         // into a real DOM with the authored controls.
-        let markup = "<ui>\n  <panel class=\"root\">\n    <label text=\"New Document\"></label>\n    <button text=\"Click\"></button>\n  </panel>\n</ui>\n";
+        let markup = "<html>\n  <body>\n    <panel class=\"root\">\n      <label text=\"New Document\"></label>\n      <button text=\"Click\"></button>\n    </panel>\n  </body>\n</html>\n";
         let document = parse_ui_document(markup);
         assert!(document.dom.nodes.iter().any(|node| node.tag == "panel"));
         assert!(document.dom.nodes.iter().any(|node| node.tag == "label"));

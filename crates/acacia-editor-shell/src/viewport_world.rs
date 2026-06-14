@@ -503,7 +503,7 @@ mod tests {
             },
         );
 
-        let markup = b"<ui><label>Hello</label></ui>".to_vec();
+        let markup = b"<html><body><label>Hello</label></body></html>".to_vec();
         let loaded = hydrate_ui_document_assets(&mut app.world, |id| {
             (id == document_id).then(|| markup.clone())
         });
@@ -541,16 +541,20 @@ mod tests {
         );
 
         let markup = br#"
-            <ui>
-              <style>
-                #hud-panel {
-                  width: 96px;
-                  height: 48px;
-                  background-color: #ff0000;
-                }
-              </style>
-              <panel id="hud-panel"></panel>
-            </ui>
+            <html>
+              <head>
+                <style>
+                  #hud-panel {
+                    width: 96px;
+                    height: 48px;
+                    background-color: #ff0000;
+                  }
+                </style>
+              </head>
+              <body>
+                <panel id="hud-panel"></panel>
+              </body>
+            </html>
         "#
         .to_vec();
         assert_eq!(

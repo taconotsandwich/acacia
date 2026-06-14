@@ -34,6 +34,10 @@ pub enum UiDocumentError {
     MissingRoot,
     #[error("UI document has multiple root elements")]
     MultipleRoots,
+    #[error("UI document root must be <html>, got <{0}>")]
+    InvalidRoot(String),
+    #[error("UI HTML document must contain a body element")]
+    MissingBody,
     #[error("UI element <{tag}> is missing required data-acacia-id")]
     MissingElementId { tag: String },
     #[error("UI element id '{0}' appears more than once")]
@@ -93,13 +97,23 @@ pub fn parse_ui_document(markup: &str) -> Result<UiDocumentElement, UiDocumentEr
         return Err(UiDocumentError::Parse("unclosed element".to_string()));
     }
     let root = root.ok_or(UiDocumentError::MissingRoot)?;
+    if !is_html_tag(&root.tag) {
+        return Err(UiDocumentError::InvalidRoot(root.tag.clone()));
+    }
+    if document_body(&root).is_none() {
+        return Err(UiDocumentError::MissingBody);
+    }
     validate_ids(&root)?;
     Ok(root)
 }
 
 pub fn outline_rows(root: &UiDocumentElement) -> Vec<UiDocumentOutlineRow> {
     let mut rows = Vec::new();
-    push_outline_row(root, 0, &mut rows);
+    if let Some(body) = document_body(root) {
+        for child in &body.children {
+            push_outline_row(child, 0, &mut rows);
+        }
+    }
     rows
 }
 
@@ -152,7 +166,13 @@ fn element_from_start(start: &BytesStart<'_>) -> Result<UiDocumentElement, UiDoc
         attrs.push((key, value));
     }
     if id.is_empty() {
-        return Err(UiDocumentError::MissingElementId { tag });
+        return Ok(UiDocumentElement {
+            id,
+            tag,
+            attrs,
+            text: String::new(),
+            children: Vec::new(),
+        });
     }
     Ok(UiDocumentElement {
         id,
@@ -188,12 +208,12 @@ fn validate_ids_inner(
     element: &UiDocumentElement,
     ids: &mut HashSet<String>,
 ) -> Result<(), UiDocumentError> {
-    if element.id.is_empty() {
+    if element.id.is_empty() && is_authored_ui_element(element) {
         return Err(UiDocumentError::MissingElementId {
             tag: element.tag.clone(),
         });
     }
-    if !ids.insert(element.id.clone()) {
+    if !element.id.is_empty() && !ids.insert(element.id.clone()) {
         return Err(UiDocumentError::DuplicateElementId(element.id.clone()));
     }
     for child in &element.children {
@@ -203,6 +223,12 @@ fn validate_ids_inner(
 }
 
 fn push_outline_row(element: &UiDocumentElement, depth: i32, rows: &mut Vec<UiDocumentOutlineRow>) {
+    if !is_authored_ui_element(element) {
+        for child in &element.children {
+            push_outline_row(child, depth, rows);
+        }
+        return;
+    }
     let classes = attr_value(element, "class").unwrap_or_default();
     let inline_style = attr_value(element, "style").unwrap_or_default();
     rows.push(UiDocumentOutlineRow {
@@ -227,6 +253,28 @@ fn element_label(element: &UiDocumentElement) -> String {
     } else {
         format!("{}.{}", element.tag, classes.replace(' ', "."))
     }
+}
+
+fn document_body(element: &UiDocumentElement) -> Option<&UiDocumentElement> {
+    element
+        .children
+        .iter()
+        .find(|child| is_body_tag(&child.tag))
+}
+
+fn is_authored_ui_element(element: &UiDocumentElement) -> bool {
+    !matches!(
+        element.tag.to_ascii_lowercase().as_str(),
+        "html" | "head" | "body" | "style" | "link"
+    )
+}
+
+fn is_html_tag(tag: &str) -> bool {
+    tag.eq_ignore_ascii_case("html")
+}
+
+fn is_body_tag(tag: &str) -> bool {
+    tag.eq_ignore_ascii_case("body")
 }
 
 fn attr_value(element: &UiDocumentElement, name: &str) -> Option<String> {
@@ -320,28 +368,44 @@ fn escape_xml(value: &str) -> String {
 mod tests {
     use super::{edit_ui_element_field, outline_rows, parse_ui_document, serialize_ui_document};
 
-    const MARKUP: &str = r#"<ui data-acacia-id="root">
-  <panel data-acacia-id="panel" class="root">
-    <label data-acacia-id="title">Title</label>
-    <button data-acacia-id="start" class="primary">Start</button>
-  </panel>
-</ui>
+    const MARKUP: &str = r#"<html>
+  <head>
+    <style>
+      #panel { width: 240px; }
+    </style>
+  </head>
+  <body>
+    <panel data-acacia-id="panel" id="panel" class="root">
+      <label data-acacia-id="title">Title</label>
+      <button data-acacia-id="start" class="primary">Start</button>
+    </panel>
+  </body>
+</html>
 "#;
 
     #[test]
     fn parses_stable_ui_outline() {
         let root = parse_ui_document(MARKUP).unwrap();
         let rows = outline_rows(&root);
-        assert_eq!(rows.len(), 4);
-        assert_eq!(rows[0].id, "root");
-        assert_eq!(rows[1].label, "panel.root");
-        assert_eq!(rows[3].text, "Start");
+        assert_eq!(rows.len(), 3);
+        assert_eq!(rows[0].id, "panel");
+        assert_eq!(rows[0].label, "panel.root");
+        assert_eq!(rows[2].text, "Start");
     }
 
     #[test]
     fn rejects_elements_without_stable_ids() {
-        let err = parse_ui_document("<ui><label>Missing</label></ui>").unwrap_err();
+        let err =
+            parse_ui_document("<html><body><label>Missing</label></body></html>").unwrap_err();
         assert!(err.to_string().contains("data-acacia-id"));
+    }
+
+    #[test]
+    fn rejects_non_html_roots() {
+        let old_root = "ui";
+        let markup = format!("<{old_root} data-acacia-id=\"root\"></{old_root}>");
+        let err = parse_ui_document(&markup).unwrap_err();
+        assert!(err.to_string().contains("root must be <html>"));
     }
 
     #[test]
@@ -349,6 +413,8 @@ mod tests {
         let edited = edit_ui_element_field(MARKUP, "start", "text", "Play").unwrap();
         assert!(edited.contains(">Play</button>"));
         assert!(edited.contains("data-acacia-id=\"start\""));
+        assert!(edited.contains("<html>"));
+        assert!(edited.contains("<body>"));
     }
 
     #[test]
@@ -356,7 +422,7 @@ mod tests {
         let edited = edit_ui_element_field(MARKUP, "start", "class", "primary wide").unwrap();
         let root = parse_ui_document(&edited).unwrap();
         let rows = outline_rows(&root);
-        assert_eq!(rows[3].classes, "primary wide");
+        assert_eq!(rows[2].classes, "primary wide");
     }
 
     #[test]
@@ -378,7 +444,7 @@ mod tests {
     #[test]
     fn serializes_empty_elements_with_explicit_end_tags() {
         let root =
-            parse_ui_document(r#"<ui data-acacia-id="root"><label data-acacia-id="label"/></ui>"#)
+            parse_ui_document(r#"<html><body><label data-acacia-id="label"/></body></html>"#)
                 .unwrap();
         assert!(serialize_ui_document(&root).contains("<label data-acacia-id=\"label\"></label>"));
     }
