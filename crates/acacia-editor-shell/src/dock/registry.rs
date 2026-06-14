@@ -5,6 +5,8 @@
 use super::model::{DockChild, DockNode, DockTree, Orientation};
 
 pub const HIERARCHY: &str = "hierarchy";
+pub const NODE_ASSET_HIERARCHY: &str = "node-asset-hierarchy";
+pub const UI_DOCUMENT_HIERARCHY: &str = "ui-document-hierarchy";
 pub const VIEWPORT: &str = "viewport";
 pub const PLAY_VIEW: &str = "play-view";
 pub const INSPECTOR: &str = "inspector";
@@ -37,6 +39,18 @@ const DESCRIPTORS: &[PanelDescriptor] = &[
     PanelDescriptor {
         id: HIERARCHY,
         title: "World Nodes",
+        closable: true,
+        default_region: Region::Left,
+    },
+    PanelDescriptor {
+        id: NODE_ASSET_HIERARCHY,
+        title: "Node Asset",
+        closable: true,
+        default_region: Region::Left,
+    },
+    PanelDescriptor {
+        id: UI_DOCUMENT_HIERARCHY,
+        title: "UI Document",
         closable: true,
         default_region: Region::Left,
     },
@@ -108,15 +122,22 @@ fn child(weight: f32, node: DockNode) -> DockChild {
     DockChild { weight, node }
 }
 
-/// The factory layout: World Nodes on the left, World/Play View over
-/// Assets/Log/Profiler/Tasks in the center, Inspector on the right.
+/// The factory layout: the three authoring hierarchies on the left, World/Play
+/// View over Assets/Log/Profiler/Tasks in the center, Inspector on the right.
 pub fn default_tree() -> DockTree {
     DockTree::new(DockNode::Split {
         orientation: Orientation::Horizontal,
         children: vec![
-            child(0.18, DockNode::leaf(HIERARCHY)),
             child(
-                0.54,
+                0.24,
+                DockNode::leaf_tabs(vec![
+                    HIERARCHY.to_string(),
+                    NODE_ASSET_HIERARCHY.to_string(),
+                    UI_DOCUMENT_HIERARCHY.to_string(),
+                ]),
+            ),
+            child(
+                0.50,
                 DockNode::Split {
                     orientation: Orientation::Vertical,
                     children: vec![
@@ -136,7 +157,7 @@ pub fn default_tree() -> DockTree {
                     ],
                 },
             ),
-            child(0.28, DockNode::leaf(INSPECTOR)),
+            child(0.26, DockNode::leaf(INSPECTOR)),
         ],
     })
 }

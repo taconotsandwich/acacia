@@ -510,7 +510,8 @@ mod tests {
             w: 1000.0,
             h: 700.0,
         });
-        // The first vertical gutter sits between Hierarchy and the center column.
+        // The first vertical gutter sits between the authoring hierarchy leaf
+        // and the center column.
         let sp_index = state
             .layout
             .splitters
@@ -522,14 +523,14 @@ mod tests {
         let cursor = sp.axis_origin + 0.40 * sp.axis_available;
         state.drag_splitter(sp_index, cursor);
         state.resolve();
-        let hierarchy = state
+        let hierarchy_leaf = state
             .layout
             .leaves
             .iter()
-            .find(|l| l.tabs == [HIERARCHY])
+            .find(|l| l.tabs.iter().any(|tab| tab == HIERARCHY))
             .unwrap();
-        // Hierarchy should now occupy roughly 40% of the usable width.
-        let ratio = hierarchy.rect.w / sp.axis_available;
+        // The hierarchy leaf should now occupy roughly 40% of the usable width.
+        let ratio = hierarchy_leaf.rect.w / sp.axis_available;
         assert!(
             (ratio - 0.40).abs() < 0.02,
             "hierarchy width ratio was {ratio}"
