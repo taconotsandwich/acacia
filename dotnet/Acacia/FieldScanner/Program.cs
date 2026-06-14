@@ -156,11 +156,23 @@ static class FieldScanner
     {
         var runtimeDir = Path.GetDirectoryName(typeof(object).Assembly.Location)!;
         var assemblyDir = Path.GetDirectoryName(Path.GetFullPath(assemblyPath))!;
-        var resolver = new PathAssemblyResolver(
-            Directory.GetFiles(runtimeDir, "*.dll")
-                .Concat(Directory.GetFiles(assemblyDir, "*.dll"))
-                .Distinct()
-                .ToArray());
+
+        // Resolve each assembly by file name, preferring the scanned assembly's
+        // own directory over the host runtime. A self-contained publish stages a
+        // complete framework next to the game assembly; for a cross-OS publish
+        // (e.g. win-x64 scanned on a macOS host) those framework assemblies share
+        // an identity with the host runtime's but differ in content, so feeding
+        // both directories to the resolver would hand MetadataLoadContext two
+        // `System.Runtime` of the same identity and it rejects the second.
+        // Preferring assemblyDir keeps reflection self-consistent; reflection
+        // reads metadata only and never runs target-arch code, so loading
+        // win-x64 metadata on a macOS host is safe.
+        var assembliesByName = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var dll in Directory.GetFiles(runtimeDir, "*.dll"))
+            assembliesByName[Path.GetFileName(dll)] = dll;
+        foreach (var dll in Directory.GetFiles(assemblyDir, "*.dll"))
+            assembliesByName[Path.GetFileName(dll)] = dll;
+        var resolver = new PathAssemblyResolver(assembliesByName.Values.ToArray());
 
         using var mlc = new MetadataLoadContext(resolver, coreAssemblyName: "System.Runtime");
         var assembly = mlc.LoadFromAssemblyPath(assemblyPath);
