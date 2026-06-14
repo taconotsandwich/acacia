@@ -46,6 +46,70 @@ pub enum UiDocumentError {
     MissingElement(String),
     #[error("unsupported UI element field '{0}'")]
     UnsupportedField(String),
+    #[error("unsupported UI element template '{0}'")]
+    UnsupportedTemplate(String),
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum UiElementTemplate {
+    Panel,
+    Label,
+    Button,
+}
+
+impl UiElementTemplate {
+    pub fn from_key(key: &str) -> Result<Self, UiDocumentError> {
+        match key {
+            "panel" => Ok(Self::Panel),
+            "label" => Ok(Self::Label),
+            "button" => Ok(Self::Button),
+            other => Err(UiDocumentError::UnsupportedTemplate(other.to_string())),
+        }
+    }
+
+    fn id_base(self) -> &'static str {
+        match self {
+            Self::Panel => "panel",
+            Self::Label => "label",
+            Self::Button => "button",
+        }
+    }
+
+    fn tag(self) -> &'static str {
+        match self {
+            Self::Panel => "panel",
+            Self::Label => "label",
+            Self::Button => "button",
+        }
+    }
+
+    fn class_name(self) -> &'static str {
+        match self {
+            Self::Panel => "acacia-ui-panel",
+            Self::Label => "acacia-ui-label",
+            Self::Button => "acacia-ui-button",
+        }
+    }
+
+    fn text(self) -> &'static str {
+        match self {
+            Self::Panel => "",
+            Self::Label => "Label",
+            Self::Button => "Button",
+        }
+    }
+
+    fn css(self) -> &'static str {
+        match self {
+            Self::Panel => {
+                ".acacia-ui-panel { display: flex; flex-direction: column; gap: 8px; padding: 12px; background-color: rgba(20, 20, 20, 0.78); border-width: 1px; border-color: rgba(255, 255, 255, 0.18); border-radius: 4px; }\n"
+            }
+            Self::Label => ".acacia-ui-label { color: #ffffff; font-size: 16px; }\n",
+            Self::Button => {
+                ".acacia-ui-button { min-width: 96px; min-height: 32px; padding: 6px 12px; background-color: #2f6fed; color: #ffffff; border-width: 1px; border-color: #7fb0ff; border-radius: 4px; text-align: center; cursor: pointer; }\n"
+            }
+        }
+    }
 }
 
 pub fn parse_ui_document(markup: &str) -> Result<UiDocumentElement, UiDocumentError> {
@@ -141,6 +205,30 @@ pub fn edit_ui_element_field(
     }
     validate_ids(&root)?;
     Ok(serialize_ui_document(&root))
+}
+
+pub fn insert_ui_element_template(
+    markup: &str,
+    parent_element_id: &str,
+    template_key: &str,
+) -> Result<(String, String), UiDocumentError> {
+    let template = UiElementTemplate::from_key(template_key)?;
+    let mut root = parse_ui_document(markup)?;
+    let new_id = next_template_element_id(&root, template.id_base());
+    ensure_template_styles(&mut root, template);
+    let element = template_element(template, &new_id);
+
+    if parent_element_id.trim().is_empty() {
+        let body = document_body_mut(&mut root).ok_or(UiDocumentError::MissingBody)?;
+        body.children.push(element);
+    } else {
+        let parent = find_element_mut(&mut root, parent_element_id)
+            .ok_or_else(|| UiDocumentError::MissingElement(parent_element_id.to_string()))?;
+        parent.children.push(element);
+    }
+
+    validate_ids(&root)?;
+    Ok((serialize_ui_document(&root), new_id))
 }
 
 pub fn serialize_ui_document(root: &UiDocumentElement) -> String {
@@ -262,6 +350,13 @@ fn document_body(element: &UiDocumentElement) -> Option<&UiDocumentElement> {
         .find(|child| is_body_tag(&child.tag))
 }
 
+fn document_body_mut(element: &mut UiDocumentElement) -> Option<&mut UiDocumentElement> {
+    element
+        .children
+        .iter_mut()
+        .find(|child| is_body_tag(&child.tag))
+}
+
 fn is_authored_ui_element(element: &UiDocumentElement) -> bool {
     !matches!(
         element.tag.to_ascii_lowercase().as_str(),
@@ -322,6 +417,90 @@ fn find_element_mut<'a>(
     None
 }
 
+fn next_template_element_id(root: &UiDocumentElement, base: &str) -> String {
+    let mut ids = HashSet::new();
+    collect_element_ids(root, &mut ids);
+    if !ids.contains(base) {
+        return base.to_string();
+    }
+    for index in 2.. {
+        let candidate = format!("{base}-{index}");
+        if !ids.contains(candidate.as_str()) {
+            return candidate;
+        }
+    }
+    unreachable!("unbounded id suffix search should always find a free id")
+}
+
+fn collect_element_ids(element: &UiDocumentElement, ids: &mut HashSet<String>) {
+    if !element.id.is_empty() {
+        ids.insert(element.id.clone());
+    }
+    for child in &element.children {
+        collect_element_ids(child, ids);
+    }
+}
+
+fn template_element(template: UiElementTemplate, id: &str) -> UiDocumentElement {
+    UiDocumentElement {
+        id: id.to_string(),
+        tag: template.tag().to_string(),
+        attrs: vec![
+            (UI_ELEMENT_ID_ATTR.to_string(), id.to_string()),
+            ("id".to_string(), id.to_string()),
+            ("class".to_string(), template.class_name().to_string()),
+        ],
+        text: template.text().to_string(),
+        children: Vec::new(),
+    }
+}
+
+fn ensure_template_styles(root: &mut UiDocumentElement, template: UiElementTemplate) {
+    let css = template.css();
+    let head = ensure_head_element(root);
+    let style = ensure_style_element(head);
+    if !style.text.contains(template.class_name()) {
+        if !style.text.trim().is_empty() {
+            style.text.push('\n');
+        }
+        style.text.push_str(css);
+    }
+}
+
+fn ensure_head_element(root: &mut UiDocumentElement) -> &mut UiDocumentElement {
+    let index = root
+        .children
+        .iter()
+        .position(|child| child.tag.eq_ignore_ascii_case("head"))
+        .unwrap_or_else(|| {
+            root.children.insert(0, shell_element("head"));
+            0
+        });
+    &mut root.children[index]
+}
+
+fn ensure_style_element(head: &mut UiDocumentElement) -> &mut UiDocumentElement {
+    let index = head
+        .children
+        .iter()
+        .position(|child| child.tag.eq_ignore_ascii_case("style"))
+        .unwrap_or_else(|| {
+            head.children.push(shell_element("style"));
+            head.children.len() - 1
+        });
+    &mut head.children[index]
+}
+
+fn shell_element(tag: &str) -> UiDocumentElement {
+    UiDocumentElement {
+        id: String::new(),
+        tag: tag.to_string(),
+        attrs: Vec::new(),
+        text: String::new(),
+        children: Vec::new(),
+    }
+}
+
 fn write_element(element: &UiDocumentElement, depth: usize, out: &mut String) {
     let indent = "  ".repeat(depth);
     out.push_str(&indent);
@@ -342,7 +521,20 @@ fn write_element(element: &UiDocumentElement, depth: usize, out: &mut String) {
     }
     out.push('>');
     if !element.text.is_empty() {
-        out.push_str(&escape_xml(&element.text));
+        if element.tag.eq_ignore_ascii_case("style") && element.text.contains('\n') {
+            out.push('\n');
+            for line in element.text.lines() {
+                if line.trim().is_empty() {
+                    continue;
+                }
+                out.push_str(&"  ".repeat(depth + 1));
+                out.push_str(&escape_xml(line.trim()));
+                out.push('\n');
+            }
+            out.push_str(&indent);
+        } else {
+            out.push_str(&escape_xml(&element.text));
+        }
     }
     if !element.children.is_empty() {
         out.push('\n');
@@ -366,7 +558,10 @@ fn escape_xml(value: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{edit_ui_element_field, outline_rows, parse_ui_document, serialize_ui_document};
+    use super::{
+        edit_ui_element_field, insert_ui_element_template, outline_rows, parse_ui_document,
+        serialize_ui_document,
+    };
 
     const MARKUP: &str = r#"<html>
   <head>
@@ -447,5 +642,45 @@ mod tests {
             parse_ui_document(r#"<html><body><label data-acacia-id="label"/></body></html>"#)
                 .unwrap();
         assert!(serialize_ui_document(&root).contains("<label data-acacia-id=\"label\"></label>"));
+    }
+
+    #[test]
+    fn inserts_button_template_with_explicit_id_and_css() {
+        let (edited, inserted_id) = insert_ui_element_template(MARKUP, "panel", "button").unwrap();
+
+        assert_eq!(inserted_id, "button");
+        assert!(edited.contains("data-acacia-id=\"button\""));
+        assert!(edited.contains("class=\"acacia-ui-button\""));
+        assert!(edited.contains(".acacia-ui-button"));
+        assert!(edited.contains("    <style>\n      #panel { width: 240px; }\n"));
+
+        let rows = outline_rows(&parse_ui_document(&edited).unwrap());
+        let inserted = rows
+            .iter()
+            .find(|row| row.id == "button")
+            .expect("inserted button row");
+        assert_eq!(inserted.depth, 1);
+        assert_eq!(inserted.text, "Button");
+    }
+
+    #[test]
+    fn inserts_body_level_template_when_parent_is_empty() {
+        let (edited, inserted_id) = insert_ui_element_template(MARKUP, "", "panel").unwrap();
+
+        assert_eq!(inserted_id, "panel-2");
+        let rows = outline_rows(&parse_ui_document(&edited).unwrap());
+        let inserted = rows
+            .iter()
+            .find(|row| row.id == "panel-2")
+            .expect("inserted panel row");
+        assert_eq!(inserted.depth, 0);
+    }
+
+    #[test]
+    fn rejects_unknown_template_key() {
+        let err = insert_ui_element_template(MARKUP, "panel", "slider")
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("unsupported UI element template"));
     }
 }

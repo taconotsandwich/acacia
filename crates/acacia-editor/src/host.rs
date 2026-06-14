@@ -95,6 +95,7 @@ const SUPPORTED_ROUTES: &[&str] = &[
     "Acacia.Editor.Assets.EditorAssets.SetLabels",
     "Acacia.Editor.Assets.EditorAssets.SetField",
     "Acacia.Editor.UI.UIDocuments.SetElementField",
+    "Acacia.Editor.UI.UIDocuments.InsertElementTemplate",
     "Acacia.Editor.Assets.EditorAssets.StartAssetEditing",
     "Acacia.Editor.Assets.EditorAssets.StopAssetEditing",
     "Acacia.Editor.Undo.EditorUndo.CanUndo",
@@ -1157,6 +1158,9 @@ impl EditorHost {
             "Acacia.Editor.UI.UIDocuments.SetElementField" => {
                 self.set_ui_document_element_field_route(&request)
             }
+            "Acacia.Editor.UI.UIDocuments.InsertElementTemplate" => {
+                self.insert_ui_document_element_template_route(&request)
+            }
             "Acacia.Editor.Assets.EditorAssets.StartAssetEditing"
             | "Acacia.Editor.Assets.EditorAssets.StopAssetEditing" => command_response(
                 EditorCommandResult::no_op(
@@ -1874,6 +1878,25 @@ impl EditorHost {
                 .set_ui_document_element_field(&asset, &element, &field, &value),
             None,
         )
+    }
+
+    fn insert_ui_document_element_template_route(
+        &mut self,
+        request: &EditorHostRequest,
+    ) -> EditorHostResponse {
+        let asset = match string_arg(request, "asset") {
+            Ok(asset) => asset,
+            Err(response) => return response,
+        };
+        let parent = optional_string_arg(request, "parent").unwrap_or_default();
+        let template = match string_arg(request, "template") {
+            Ok(template) => template,
+            Err(response) => return response,
+        };
+        let (result, inserted_id) = self
+            .service
+            .insert_ui_document_template(&asset, &parent, &template);
+        command_response(result, inserted_id.map(EditorHostValue::String))
     }
 
     fn asset_path_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
@@ -5894,6 +5917,28 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
             "command result",
             vec!["Errors when the asset is not a UIDocument source, the document lacks stable element ids, the element is missing, the field is unsupported, or the markup cannot be parsed. Journaled for undo/redo and reimports the asset."],
         ),
+        "Acacia.Editor.UI.UIDocuments.InsertElementTemplate" => route_descriptor(
+            route,
+            "command+value",
+            "Insert one authored HTML/CSS UI element template into a UIDocument. The inserted element receives an explicit data-acacia-id and the matching CSS class/style block.",
+            vec![
+                route_arg("asset", "string AssetId", true, "UIDocument asset id."),
+                route_arg(
+                    "parent",
+                    "string",
+                    false,
+                    "Parent data-acacia-id. Empty or omitted inserts under <body>.",
+                ),
+                route_arg(
+                    "template",
+                    "string",
+                    true,
+                    "Template key: panel, label, or button.",
+                ),
+            ],
+            "string inserted data-acacia-id",
+            vec!["Errors when the asset is not a UIDocument source, the document lacks stable element ids, the parent element is missing, the template key is unknown, or the markup cannot be parsed. Journaled for undo/redo and reimports the asset."],
+        ),
         "Acacia.Editor.Assets.EditorAssets.StartAssetEditing"
         | "Acacia.Editor.Assets.EditorAssets.StopAssetEditing" => route_descriptor(
             route,
@@ -7313,6 +7358,52 @@ mod tests {
             readonly_id.error.unwrap().kind,
             EditorHostErrorKind::Validation
         );
+    }
+
+    #[test]
+    fn host_routes_ui_document_template_insert_and_undo() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let (service, _) =
+            EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+                .unwrap();
+        let mut host = EditorHost::with_service(service);
+
+        let created = host.dispatch(
+            EditorHostRequest::value("Acacia.Editor.Assets.EditorAssets.CreateUIDocument")
+                .with_argument("name", "hud".into()),
+        );
+        assert!(created.is_success());
+        let document_path = created.value.unwrap().as_str().unwrap().to_string();
+        let asset_id = host
+            .service()
+            .snapshot()
+            .assets
+            .iter()
+            .find(|asset| asset.path == document_path)
+            .unwrap()
+            .id
+            .clone();
+
+        let inserted = host.dispatch(
+            EditorHostRequest::value("Acacia.Editor.UI.UIDocuments.InsertElementTemplate")
+                .with_argument("asset", asset_id.clone().into())
+                .with_argument("parent", "panel-root".into())
+                .with_argument("template", "button".into()),
+        );
+        assert!(inserted.is_success());
+        assert_eq!(inserted.value.unwrap().as_str(), Some("button-2"));
+        let markup = std::fs::read_to_string(project_dir.join(&document_path)).unwrap();
+        assert!(markup.contains("data-acacia-id=\"button-2\""));
+        assert!(markup.contains("class=\"acacia-ui-button\""));
+        assert!(markup.contains(".acacia-ui-button"));
+
+        let undone = host.dispatch(EditorHostRequest::command(
+            "Acacia.Editor.Undo.EditorUndo.Undo",
+        ));
+        assert!(undone.is_success());
+        let undone_markup = std::fs::read_to_string(project_dir.join(&document_path)).unwrap();
+        assert!(!undone_markup.contains("data-acacia-id=\"button-2\""));
     }
 
     #[test]
