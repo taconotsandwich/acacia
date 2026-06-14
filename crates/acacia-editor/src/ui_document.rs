@@ -1,0 +1,385 @@
+use std::collections::HashSet;
+
+use quick_xml::events::{BytesStart, Event};
+use quick_xml::Reader;
+
+pub const UI_ELEMENT_ID_ATTR: &str = "data-acacia-id";
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UiDocumentElement {
+    pub id: String,
+    pub tag: String,
+    pub attrs: Vec<(String, String)>,
+    pub text: String,
+    pub children: Vec<UiDocumentElement>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UiDocumentOutlineRow {
+    pub id: String,
+    pub tag: String,
+    pub label: String,
+    pub depth: i32,
+    pub text: String,
+    pub classes: String,
+    pub inline_style: String,
+    pub has_children: bool,
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum UiDocumentError {
+    #[error("failed to parse UI document: {0}")]
+    Parse(String),
+    #[error("UI document has no root element")]
+    MissingRoot,
+    #[error("UI document has multiple root elements")]
+    MultipleRoots,
+    #[error("UI element <{tag}> is missing required data-acacia-id")]
+    MissingElementId { tag: String },
+    #[error("UI element id '{0}' appears more than once")]
+    DuplicateElementId(String),
+    #[error("UI element '{0}' does not exist")]
+    MissingElement(String),
+    #[error("unsupported UI element field '{0}'")]
+    UnsupportedField(String),
+}
+
+pub fn parse_ui_document(markup: &str) -> Result<UiDocumentElement, UiDocumentError> {
+    let mut reader = Reader::from_str(markup);
+    reader.config_mut().trim_text(true);
+    let mut stack: Vec<UiDocumentElement> = Vec::new();
+    let mut root: Option<UiDocumentElement> = None;
+
+    loop {
+        match reader.read_event() {
+            Ok(Event::Start(start)) => {
+                stack.push(element_from_start(&start)?);
+            }
+            Ok(Event::Empty(start)) => {
+                attach_element(&mut stack, &mut root, element_from_start(&start)?)?;
+            }
+            Ok(Event::Text(text)) => {
+                if let Some(current) = stack.last_mut() {
+                    let decoded = text
+                        .decode()
+                        .map_err(|err| UiDocumentError::Parse(err.to_string()))?;
+                    let trimmed = decoded.trim();
+                    if !trimmed.is_empty() {
+                        if !current.text.is_empty() {
+                            current.text.push(' ');
+                        }
+                        current.text.push_str(trimmed);
+                    }
+                }
+            }
+            Ok(Event::End(_)) => {
+                let Some(element) = stack.pop() else {
+                    return Err(UiDocumentError::Parse("unexpected closing tag".to_string()));
+                };
+                attach_element(&mut stack, &mut root, element)?;
+            }
+            Ok(Event::Eof) => break,
+            Ok(Event::Decl(_))
+            | Ok(Event::PI(_))
+            | Ok(Event::DocType(_))
+            | Ok(Event::Comment(_))
+            | Ok(Event::CData(_))
+            | Ok(Event::GeneralRef(_)) => {}
+            Err(err) => return Err(UiDocumentError::Parse(err.to_string())),
+        }
+    }
+
+    if !stack.is_empty() {
+        return Err(UiDocumentError::Parse("unclosed element".to_string()));
+    }
+    let root = root.ok_or(UiDocumentError::MissingRoot)?;
+    validate_ids(&root)?;
+    Ok(root)
+}
+
+pub fn outline_rows(root: &UiDocumentElement) -> Vec<UiDocumentOutlineRow> {
+    let mut rows = Vec::new();
+    push_outline_row(root, 0, &mut rows);
+    rows
+}
+
+pub fn edit_ui_element_field(
+    markup: &str,
+    element_id: &str,
+    field: &str,
+    value: &str,
+) -> Result<String, UiDocumentError> {
+    let mut root = parse_ui_document(markup)?;
+    let element = find_element_mut(&mut root, element_id)
+        .ok_or_else(|| UiDocumentError::MissingElement(element_id.to_string()))?;
+    match field {
+        "text" => element.text = value.to_string(),
+        "class" => set_attr(element, "class", value),
+        "style" => set_attr(element, "style", value),
+        attr if attr.starts_with("attr:") => {
+            let name = &attr["attr:".len()..];
+            if !is_editable_attr_name(name) {
+                return Err(UiDocumentError::UnsupportedField(field.to_string()));
+            }
+            set_attr(element, name, value);
+        }
+        _ => return Err(UiDocumentError::UnsupportedField(field.to_string())),
+    }
+    validate_ids(&root)?;
+    Ok(serialize_ui_document(&root))
+}
+
+pub fn serialize_ui_document(root: &UiDocumentElement) -> String {
+    let mut out = String::new();
+    write_element(root, 0, &mut out);
+    out
+}
+
+fn element_from_start(start: &BytesStart<'_>) -> Result<UiDocumentElement, UiDocumentError> {
+    let tag = String::from_utf8_lossy(start.name().as_ref()).into_owned();
+    let mut attrs = Vec::new();
+    let mut id = String::new();
+    for attr in start.attributes() {
+        let attr = attr.map_err(|err| UiDocumentError::Parse(err.to_string()))?;
+        let key = String::from_utf8_lossy(attr.key.as_ref()).into_owned();
+        let value = attr
+            .unescape_value()
+            .map_err(|err| UiDocumentError::Parse(err.to_string()))?
+            .into_owned();
+        if key == UI_ELEMENT_ID_ATTR {
+            id = value.clone();
+        }
+        attrs.push((key, value));
+    }
+    if id.is_empty() {
+        return Err(UiDocumentError::MissingElementId { tag });
+    }
+    Ok(UiDocumentElement {
+        id,
+        tag,
+        attrs,
+        text: String::new(),
+        children: Vec::new(),
+    })
+}
+
+fn attach_element(
+    stack: &mut [UiDocumentElement],
+    root: &mut Option<UiDocumentElement>,
+    element: UiDocumentElement,
+) -> Result<(), UiDocumentError> {
+    if let Some(parent) = stack.last_mut() {
+        parent.children.push(element);
+        return Ok(());
+    }
+    if root.is_some() {
+        return Err(UiDocumentError::MultipleRoots);
+    }
+    *root = Some(element);
+    Ok(())
+}
+
+fn validate_ids(root: &UiDocumentElement) -> Result<(), UiDocumentError> {
+    let mut ids = HashSet::new();
+    validate_ids_inner(root, &mut ids)
+}
+
+fn validate_ids_inner(
+    element: &UiDocumentElement,
+    ids: &mut HashSet<String>,
+) -> Result<(), UiDocumentError> {
+    if element.id.is_empty() {
+        return Err(UiDocumentError::MissingElementId {
+            tag: element.tag.clone(),
+        });
+    }
+    if !ids.insert(element.id.clone()) {
+        return Err(UiDocumentError::DuplicateElementId(element.id.clone()));
+    }
+    for child in &element.children {
+        validate_ids_inner(child, ids)?;
+    }
+    Ok(())
+}
+
+fn push_outline_row(element: &UiDocumentElement, depth: i32, rows: &mut Vec<UiDocumentOutlineRow>) {
+    let classes = attr_value(element, "class").unwrap_or_default();
+    let inline_style = attr_value(element, "style").unwrap_or_default();
+    rows.push(UiDocumentOutlineRow {
+        id: element.id.clone(),
+        tag: element.tag.clone(),
+        label: element_label(element),
+        depth,
+        text: element.text.clone(),
+        classes,
+        inline_style,
+        has_children: !element.children.is_empty(),
+    });
+    for child in &element.children {
+        push_outline_row(child, depth + 1, rows);
+    }
+}
+
+fn element_label(element: &UiDocumentElement) -> String {
+    let classes = attr_value(element, "class").unwrap_or_default();
+    if classes.is_empty() {
+        element.tag.clone()
+    } else {
+        format!("{}.{}", element.tag, classes.replace(' ', "."))
+    }
+}
+
+fn attr_value(element: &UiDocumentElement, name: &str) -> Option<String> {
+    element
+        .attrs
+        .iter()
+        .find(|(key, _)| key == name)
+        .map(|(_, value)| value.clone())
+}
+
+fn set_attr(element: &mut UiDocumentElement, name: &str, value: &str) {
+    if let Some((_, existing)) = element.attrs.iter_mut().find(|(key, _)| key == name) {
+        if value.is_empty() {
+            element.attrs.retain(|(key, _)| key != name);
+        } else {
+            *existing = value.to_string();
+        }
+        return;
+    }
+    if !value.is_empty() {
+        element.attrs.push((name.to_string(), value.to_string()));
+    }
+}
+
+fn is_editable_attr_name(name: &str) -> bool {
+    !name.is_empty()
+        && name != UI_ELEMENT_ID_ATTR
+        && name
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b':' | b'.'))
+}
+
+fn find_element_mut<'a>(
+    element: &'a mut UiDocumentElement,
+    element_id: &str,
+) -> Option<&'a mut UiDocumentElement> {
+    if element.id == element_id {
+        return Some(element);
+    }
+    for child in &mut element.children {
+        if let Some(found) = find_element_mut(child, element_id) {
+            return Some(found);
+        }
+    }
+    None
+}
+
+fn write_element(element: &UiDocumentElement, depth: usize, out: &mut String) {
+    let indent = "  ".repeat(depth);
+    out.push_str(&indent);
+    out.push('<');
+    out.push_str(&element.tag);
+    for (key, value) in &element.attrs {
+        out.push(' ');
+        out.push_str(key);
+        out.push_str("=\"");
+        out.push_str(&escape_xml(value));
+        out.push('"');
+    }
+    if element.children.is_empty() && element.text.is_empty() {
+        out.push_str("></");
+        out.push_str(&element.tag);
+        out.push_str(">\n");
+        return;
+    }
+    out.push('>');
+    if !element.text.is_empty() {
+        out.push_str(&escape_xml(&element.text));
+    }
+    if !element.children.is_empty() {
+        out.push('\n');
+        for child in &element.children {
+            write_element(child, depth + 1, out);
+        }
+        out.push_str(&indent);
+    }
+    out.push_str("</");
+    out.push_str(&element.tag);
+    out.push_str(">\n");
+}
+
+fn escape_xml(value: &str) -> String {
+    value
+        .replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{edit_ui_element_field, outline_rows, parse_ui_document, serialize_ui_document};
+
+    const MARKUP: &str = r#"<ui data-acacia-id="root">
+  <panel data-acacia-id="panel" class="root">
+    <label data-acacia-id="title">Title</label>
+    <button data-acacia-id="start" class="primary">Start</button>
+  </panel>
+</ui>
+"#;
+
+    #[test]
+    fn parses_stable_ui_outline() {
+        let root = parse_ui_document(MARKUP).unwrap();
+        let rows = outline_rows(&root);
+        assert_eq!(rows.len(), 4);
+        assert_eq!(rows[0].id, "root");
+        assert_eq!(rows[1].label, "panel.root");
+        assert_eq!(rows[3].text, "Start");
+    }
+
+    #[test]
+    fn rejects_elements_without_stable_ids() {
+        let err = parse_ui_document("<ui><label>Missing</label></ui>").unwrap_err();
+        assert!(err.to_string().contains("data-acacia-id"));
+    }
+
+    #[test]
+    fn edits_text_and_serializes_markup() {
+        let edited = edit_ui_element_field(MARKUP, "start", "text", "Play").unwrap();
+        assert!(edited.contains(">Play</button>"));
+        assert!(edited.contains("data-acacia-id=\"start\""));
+    }
+
+    #[test]
+    fn edits_classes_and_preserves_tree() {
+        let edited = edit_ui_element_field(MARKUP, "start", "class", "primary wide").unwrap();
+        let root = parse_ui_document(&edited).unwrap();
+        let rows = outline_rows(&root);
+        assert_eq!(rows[3].classes, "primary wide");
+    }
+
+    #[test]
+    fn edits_explicit_attributes_without_id_aliases() {
+        let edited = edit_ui_element_field(MARKUP, "start", "attr:aria-label", "Begin").unwrap();
+        assert!(edited.contains("aria-label=\"Begin\""));
+
+        let readonly_id = edit_ui_element_field(MARKUP, "start", "attr:data-acacia-id", "other")
+            .unwrap_err()
+            .to_string();
+        assert!(readonly_id.contains("unsupported"));
+
+        let invalid_name = edit_ui_element_field(MARKUP, "start", "attr:aria label", "Begin")
+            .unwrap_err()
+            .to_string();
+        assert!(invalid_name.contains("unsupported"));
+    }
+
+    #[test]
+    fn serializes_empty_elements_with_explicit_end_tags() {
+        let root =
+            parse_ui_document(r#"<ui data-acacia-id="root"><label data-acacia-id="label"/></ui>"#)
+                .unwrap();
+        assert!(serialize_ui_document(&root).contains("<label data-acacia-id=\"label\"></label>"));
+    }
+}

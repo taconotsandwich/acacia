@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use acacia_api_desc as desc;
 use acacia_core::{AssetId, ComponentTypeId};
-use acacia_loader::{AssetServer, Handle};
+use acacia_loader::{AssetServer, Handle, HandleState};
 use acacia_node::{NodeComponentDescriptor, NodeComponentRegistry, NodeError};
 
 use crate::canvas::{RenderMode, UICanvas};
@@ -16,6 +16,7 @@ fn ui_document_handle(world: &acacia_ecs::World, document_id: AssetId) -> Handle
     world
         .get_resource::<AssetServer>()
         .map(|server| server.load::<UIDocument>(document_id))
+        .filter(|handle| handle.state() != HandleState::Missing)
         .unwrap_or_else(|| Handle::new(document_id))
 }
 

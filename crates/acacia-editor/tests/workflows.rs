@@ -24,7 +24,7 @@ fn project_script_attach_save_reopen_workflow() {
     write_behavior_manifest(&project_dir, "Game.PlayerController", "PlayerController");
 
     let (mut service, _) = EditorService::open_project(&project_dir).unwrap();
-    let root_id = service.snapshot().scene_nodes[0].id.clone();
+    let root_id = service.snapshot().nodes[0].id.clone();
 
     service.select_node(&root_id);
     assert!(service
@@ -33,7 +33,7 @@ fn project_script_attach_save_reopen_workflow() {
     service.save_world();
 
     let (reopened, _) = EditorService::open_project(&project_dir).unwrap();
-    let root = &reopened.snapshot().scene_nodes[0];
+    let root = &reopened.snapshot().nodes[0];
 
     assert!(project_dir
         .join("assets/scripts/PlayerController.cs")
@@ -274,7 +274,7 @@ fn headless_host_scene_asset_and_console_routes_workflow() {
     assert!(created.is_success());
     host.set_component_manifest(headless_component_manifest());
 
-    let root_id = host.service().snapshot().scene_nodes[0].id.clone();
+    let root_id = host.service().snapshot().nodes[0].id.clone();
     let created_child = host.dispatch(
         EditorHostRequest::value("Acacia.Editor.World.WorldNodes.CreateNode").with_argument(
             "options",
@@ -449,7 +449,7 @@ fn headless_host_scene_asset_and_console_routes_workflow() {
     let (reopened, _) = EditorService::open_project(&project_dir).unwrap();
     let reopened_snapshot = reopened.snapshot();
     let persisted = reopened_snapshot
-        .scene_nodes
+        .nodes
         .iter()
         .find(|node| node.id == child_id)
         .unwrap();
@@ -511,7 +511,7 @@ fn headless_prefab_instance_override_workflow() {
     std::fs::create_dir_all(prefab_path.parent().unwrap()).unwrap();
     std::fs::write(&prefab_path, EMITTER_PREFAB_TOML).unwrap();
 
-    let root_id = host.service().snapshot().scene_nodes[0].id.clone();
+    let root_id = host.service().snapshot().nodes[0].id.clone();
     let instantiated = host.dispatch(
         EditorHostRequest::command("Acacia.Editor.World.NodeAssets.Instantiate")
             .with_argument("nodeAssetPath", prefab_rel.into())

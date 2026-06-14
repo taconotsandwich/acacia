@@ -74,6 +74,28 @@ Material = "00000000-0000-0000-0000-0000000000f1"
 Enabled = true
 "#;
 
+const UI_DOCUMENT_ID: &str = "11111111-1111-4111-8111-111111111111";
+
+const UI_SCENE: &str = r#"[node_file]
+id = "00000000-0000-0000-0000-0000000000ad"
+name = "UiOverlayTest"
+format_version = 1
+
+[[node]]
+id = "00000000-0000-0000-0000-0000000000f2"
+name = "HUD Canvas"
+order = 0
+
+[node.components.UICanvas]
+Document = "11111111-1111-4111-8111-111111111111"
+RenderMode = "ScreenSpaceOverlay"
+SortOrder = 0
+PixelsPerUnit = 100.0
+WorldSize = [1.0, 1.0]
+DepthTest = true
+FaceCamera = false
+"#;
+
 fn skip_if_no_gpu(err: &acacia_editor::play::PlayError) -> bool {
     let msg = err.to_string();
     if msg.contains("no GPU adapter") {
@@ -107,6 +129,67 @@ fn render_camera_clear_to_image() {
         frame.mean_luma > 0.05,
         "expected a non-black clear color, got mean luma {}",
         frame.mean_luma
+    );
+}
+
+#[test]
+#[ignore = "requires a GPU adapter (run with --ignored)"]
+fn render_ui_canvas_overlay_to_image() {
+    let scene: NodeFile = toml::from_str(UI_SCENE).expect("parse UI scene");
+    let project = tempfile::tempdir().expect("create temp project");
+    let ui_dir = project.path().join("assets/ui");
+    std::fs::create_dir_all(&ui_dir).expect("create UI dir");
+    std::fs::write(
+        ui_dir.join("hud.html"),
+        r##"
+        <ui>
+          <style>
+            #hud-panel {
+              width: 96px;
+              height: 48px;
+              margin: 16px;
+              background-color: #ff0000;
+            }
+          </style>
+          <panel id="hud-panel"></panel>
+        </ui>
+        "##,
+    )
+    .expect("write UI document");
+    std::fs::write(
+        project.path().join("assets.registry"),
+        format!(
+            r#"[[assets]]
+id = "{UI_DOCUMENT_ID}"
+path = "assets/ui/hud.html"
+key = "project://assets/ui/hud.html"
+type_name = "UIDocument"
+"#
+        ),
+    )
+    .expect("write registry");
+
+    let mut backend = RuntimePlayBackend::new();
+    let out = std::env::temp_dir().join("acacia-render-test-ui.png");
+    let _ = std::fs::remove_file(&out);
+
+    let frame = match backend.render_frame(&scene, project.path(), 320, 180, &out) {
+        Ok(frame) => frame,
+        Err(err) if skip_if_no_gpu(&err) => return,
+        Err(err) => panic!("render failed: {err}"),
+    };
+
+    assert!(out.is_file(), "image file should be written");
+    assert_eq!((frame.width, frame.height), (320, 180));
+    let image = image::open(&out)
+        .expect("open rendered UI image")
+        .to_rgba8();
+    let has_red = image
+        .pixels()
+        .any(|px| px[0] > 180 && px[1] < 80 && px[2] < 80 && px[3] == 255);
+    assert!(
+        has_red,
+        "expected rendered play UI overlay to produce red pixels"
     );
 }
 

@@ -23,7 +23,7 @@ use crate::{
     },
     state::{
         AssetEntry, ConsoleEntry, ConsoleLevel, EditorPanelSnapshot, InspectorField, NewNodeParent,
-        NodeDimension, SceneNode,
+        Node, NodeDimension,
     },
 };
 
@@ -94,6 +94,7 @@ const SUPPORTED_ROUTES: &[&str] = &[
     "Acacia.Editor.Assets.EditorAssets.GetLabels",
     "Acacia.Editor.Assets.EditorAssets.SetLabels",
     "Acacia.Editor.Assets.EditorAssets.SetField",
+    "Acacia.Editor.UI.UIDocuments.SetElementField",
     "Acacia.Editor.Assets.EditorAssets.StartAssetEditing",
     "Acacia.Editor.Assets.EditorAssets.StopAssetEditing",
     "Acacia.Editor.Undo.EditorUndo.CanUndo",
@@ -1153,6 +1154,9 @@ impl EditorHost {
             "Acacia.Editor.Assets.EditorAssets.GetLabels" => self.asset_labels_route(&request),
             "Acacia.Editor.Assets.EditorAssets.SetLabels" => self.set_asset_labels_route(&request),
             "Acacia.Editor.Assets.EditorAssets.SetField" => self.set_asset_field_route(&request),
+            "Acacia.Editor.UI.UIDocuments.SetElementField" => {
+                self.set_ui_document_element_field_route(&request)
+            }
             "Acacia.Editor.Assets.EditorAssets.StartAssetEditing"
             | "Acacia.Editor.Assets.EditorAssets.StopAssetEditing" => command_response(
                 EditorCommandResult::no_op(
@@ -1198,7 +1202,7 @@ impl EditorHost {
             "Acacia.Editor.World.WorldNodes.GetRootNodes" => {
                 let snapshot = self.service.snapshot();
                 let roots = snapshot
-                    .scene_nodes
+                    .nodes
                     .iter()
                     .filter(|node| node.parent_id.is_none())
                     .cloned()
@@ -1231,7 +1235,7 @@ impl EditorHost {
                 let value = self
                     .service
                     .snapshot()
-                    .scene_nodes
+                    .nodes
                     .into_iter()
                     .find(|node| node.name == name)
                     .map(|node| node.id.into())
@@ -1845,6 +1849,33 @@ impl EditorHost {
         command_response(self.service.set_asset_field(&id, &field, &value), None)
     }
 
+    fn set_ui_document_element_field_route(
+        &mut self,
+        request: &EditorHostRequest,
+    ) -> EditorHostResponse {
+        let asset = match string_arg(request, "asset") {
+            Ok(asset) => asset,
+            Err(response) => return response,
+        };
+        let element = match string_arg(request, "element") {
+            Ok(element) => element,
+            Err(response) => return response,
+        };
+        let field = match string_arg(request, "field") {
+            Ok(field) => field,
+            Err(response) => return response,
+        };
+        let value = match string_arg(request, "value") {
+            Ok(value) => value,
+            Err(response) => return response,
+        };
+        command_response(
+            self.service
+                .set_ui_document_element_field(&asset, &element, &field, &value),
+            None,
+        )
+    }
+
     fn asset_path_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
         let id = match string_arg(request, "id") {
             Ok(id) => id,
@@ -2076,12 +2107,9 @@ impl EditorHost {
             Some(parent_id) if !parent_id.is_empty() => NewNodeParent::Under(parent_id),
             _ => NewNodeParent::TopLevel,
         };
-        let (result, node_id) = self.service.create_scene_node_with_options(
-            name.as_deref(),
-            parent,
-            transform,
-            dimension,
-        );
+        let (result, node_id) =
+            self.service
+                .create_node_with_options(name.as_deref(), parent, transform, dimension);
         command_response(result, node_id.map(EditorHostValue::String))
     }
 
@@ -2138,14 +2166,14 @@ impl EditorHost {
             Err(response) => return response,
         };
         let snapshot = self.service.snapshot();
-        if !snapshot.scene_nodes.iter().any(|node| node.id == node_id) {
+        if !snapshot.nodes.iter().any(|node| node.id == node_id) {
             return EditorHostResponse::error(
                 EditorHostErrorKind::State,
                 format!("Node '{node_id}' was not found."),
             );
         }
         let children = snapshot
-            .scene_nodes
+            .nodes
             .iter()
             .filter(|node| node.parent_id.as_deref() == Some(node_id.as_str()))
             .cloned()
@@ -2161,7 +2189,7 @@ impl EditorHost {
         };
         let snapshot = self.service.snapshot();
         let Some(node) = snapshot
-            .scene_nodes
+            .nodes
             .iter()
             .find(|node| node.id == node_id)
             .cloned()
@@ -2182,7 +2210,7 @@ impl EditorHost {
         let Some(node) = self
             .service
             .snapshot()
-            .scene_nodes
+            .nodes
             .into_iter()
             .find(|node| node.id == node_id)
         else {
@@ -2333,7 +2361,7 @@ impl EditorHost {
         let roots = self
             .service
             .snapshot()
-            .scene_nodes
+            .nodes
             .into_iter()
             .filter(|node| node.parent_id.is_none())
             .map(|node| EditorHostValue::String(node.id))
@@ -2468,7 +2496,7 @@ impl EditorHost {
         };
         let snapshot = self.service.snapshot();
         for target in &targets {
-            if !snapshot.scene_nodes.iter().any(|node| node.id == *target) {
+            if !snapshot.nodes.iter().any(|node| node.id == *target) {
                 return EditorHostResponse::error(
                     EditorHostErrorKind::State,
                     format!("Node '{target}' was not found."),
@@ -2525,7 +2553,7 @@ impl EditorHost {
             Err(response) => return response,
         };
         let snapshot = self.service.snapshot();
-        let Some(node) = snapshot.scene_nodes.iter().find(|node| node.id == entity) else {
+        let Some(node) = snapshot.nodes.iter().find(|node| node.id == entity) else {
             return EditorHostResponse::error(
                 EditorHostErrorKind::State,
                 format!("Node '{entity}' was not found."),
@@ -2553,7 +2581,7 @@ impl EditorHost {
             Err(response) => return response,
         };
         let snapshot = self.service.snapshot();
-        let Some(node) = snapshot.scene_nodes.iter().find(|node| node.id == entity) else {
+        let Some(node) = snapshot.nodes.iter().find(|node| node.id == entity) else {
             return EditorHostResponse::error(
                 EditorHostErrorKind::State,
                 format!("Node '{entity}' was not found."),
@@ -2623,7 +2651,7 @@ impl EditorHost {
             Err(response) => return response,
         };
         let snapshot = self.service.snapshot();
-        if !snapshot.scene_nodes.iter().any(|node| node.id == entity) {
+        if !snapshot.nodes.iter().any(|node| node.id == entity) {
             return EditorHostResponse::error(
                 EditorHostErrorKind::State,
                 format!("Node '{entity}' was not found."),
@@ -2736,7 +2764,7 @@ impl EditorHost {
                 format!("Component '{}' has no field '{path}'.", descriptor.name),
             );
         };
-        let Some(node) = snapshot.scene_nodes.iter().find(|node| node.id == entity) else {
+        let Some(node) = snapshot.nodes.iter().find(|node| node.id == entity) else {
             return EditorHostResponse::error(
                 EditorHostErrorKind::State,
                 format!("Node '{entity}' was not found."),
@@ -2862,7 +2890,7 @@ impl EditorHost {
                     format!("Component '{}' has no field '{root}'.", descriptor.name),
                 );
             }
-            let Some(node) = snapshot.scene_nodes.iter().find(|node| node.id == entity) else {
+            let Some(node) = snapshot.nodes.iter().find(|node| node.id == entity) else {
                 return EditorHostResponse::error(
                     EditorHostErrorKind::State,
                     format!("Node '{entity}' was not found."),
@@ -3332,7 +3360,7 @@ fn missing_component_manifest_response() -> EditorHostResponse {
 }
 
 fn attached_component_descriptors<'a>(
-    node: &SceneNode,
+    node: &Node,
     manifest: &'a DescriptorManifest,
 ) -> Vec<&'a ComponentDescriptor> {
     node.components
@@ -3359,11 +3387,7 @@ fn inspector_context_value(
             ("components", EditorHostValue::List(Vec::new())),
         ]);
     };
-    let Some(first_node) = snapshot
-        .scene_nodes
-        .iter()
-        .find(|node| node.id == *first_target)
-    else {
+    let Some(first_node) = snapshot.nodes.iter().find(|node| node.id == *first_target) else {
         return object([
             ("nodes", target_values),
             ("components", EditorHostValue::List(Vec::new())),
@@ -3395,7 +3419,7 @@ fn inspector_component_state_value(
                 .iter()
                 .filter_map(|target| {
                     snapshot
-                        .scene_nodes
+                        .nodes
                         .iter()
                         .find(|node| node.id == *target)
                         .and_then(|node| node.components.get(&descriptor.name))
@@ -3419,7 +3443,7 @@ fn inspector_component_state_value(
                 let Some(baseline_components) = snapshot.instance_baselines.get(target) else {
                     return false;
                 };
-                let Some(node) = snapshot.scene_nodes.iter().find(|node| node.id == *target) else {
+                let Some(node) = snapshot.nodes.iter().find(|node| node.id == *target) else {
                     return false;
                 };
                 let Some(table) = node
@@ -4470,10 +4494,10 @@ fn snapshot_value(snapshot: &EditorPanelSnapshot) -> EditorHostValue {
         ("projectName", snapshot.project_name.clone().into()),
         ("projectPath", snapshot.project_path.clone().into()),
         (
-            "worldNodes",
+            "nodes",
             EditorHostValue::List(
                 snapshot
-                    .scene_nodes
+                    .nodes
                     .clone()
                     .into_iter()
                     .map(world_node_value)
@@ -4570,9 +4594,9 @@ fn snapshot_value(snapshot: &EditorPanelSnapshot) -> EditorHostValue {
 /// each as `{ scriptType, fields }`. Scripts serialize separately from native
 /// components, so the inspector context exposes them under their own key.
 fn node_scripts_value(snapshot: &EditorPanelSnapshot, targets: &[String]) -> EditorHostValue {
-    let target_nodes: Vec<&SceneNode> = targets
+    let target_nodes: Vec<&Node> = targets
         .iter()
-        .filter_map(|id| snapshot.scene_nodes.iter().find(|node| node.id == *id))
+        .filter_map(|id| snapshot.nodes.iter().find(|node| node.id == *id))
         .collect();
     let Some((first, rest)) = target_nodes.split_first() else {
         return EditorHostValue::List(Vec::new());
@@ -4655,7 +4679,7 @@ fn toml_to_host_value(value: &toml::Value) -> EditorHostValue {
     }
 }
 
-fn world_node_value(node: SceneNode) -> EditorHostValue {
+fn world_node_value(node: Node) -> EditorHostValue {
     object([
         ("node", node.id.into()),
         ("name", node.name.into()),
@@ -4671,12 +4695,9 @@ fn world_node_value(node: SceneNode) -> EditorHostValue {
     ])
 }
 
-fn world_node_value_with_children(
-    snapshot: &EditorPanelSnapshot,
-    node: SceneNode,
-) -> EditorHostValue {
+fn world_node_value_with_children(snapshot: &EditorPanelSnapshot, node: Node) -> EditorHostValue {
     let children = snapshot
-        .scene_nodes
+        .nodes
         .iter()
         .filter(|child| child.parent_id.as_deref() == Some(node.id.as_str()))
         .map(|child| EditorHostValue::String(child.id.clone()))
@@ -5622,15 +5643,15 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
         "Acacia.Editor.Assets.EditorAssets.CreateUIDocument" => route_descriptor(
             route,
             "command+value",
-            "Create a UI document asset (the UI builder's 'New Document') at assets/ui/<name>.uxml from a default template, and register it. Returns the project-relative path.",
+            "Create a UI document asset at assets/ui/<name>.html from a default template, and register it. Returns the project-relative path.",
             vec![route_arg(
                 "name",
                 "string",
                 true,
-                "Asset file stem; written to assets/ui/<name>.uxml.",
+                "Asset file stem; written to assets/ui/<name>.html.",
             )],
             "string path",
-            vec!["Errors if the name is invalid or assets/ui/<name>.uxml already exists."],
+            vec!["Errors if the name is invalid or assets/ui/<name>.html already exists."],
         ),
         "Acacia.Editor.Assets.EditorAssets.CreateAnimationClip" => route_descriptor(
             route,
@@ -5849,6 +5870,29 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
             ],
             "command result",
             vec!["Errors when the asset is not an editable material, the field is unknown, or the value is invalid. Journaled for undo/redo and reimports the asset."],
+        ),
+        "Acacia.Editor.UI.UIDocuments.SetElementField" => route_descriptor(
+            route,
+            "command",
+            "Edit one field of a UIDocument element identified by its required data-acacia-id.",
+            vec![
+                route_arg("asset", "string AssetId", true, "UIDocument asset id."),
+                route_arg(
+                    "element",
+                    "string",
+                    true,
+                    "Stable element id from the data-acacia-id attribute.",
+                ),
+                route_arg(
+                    "field",
+                    "string",
+                    true,
+                    "Element field: text, class, style, or attr:<name>.",
+                ),
+                route_arg("value", "string", true, "Serialized field value."),
+            ],
+            "command result",
+            vec!["Errors when the asset is not a UIDocument source, the document lacks stable element ids, the element is missing, the field is unsupported, or the markup cannot be parsed. Journaled for undo/redo and reimports the asset."],
         ),
         "Acacia.Editor.Assets.EditorAssets.StartAssetEditing"
         | "Acacia.Editor.Assets.EditorAssets.StopAssetEditing" => route_descriptor(
@@ -6757,7 +6801,7 @@ mod tests {
         manifest.components.push(emitter);
 
         let node_id = uuid::Uuid::new_v4().to_string();
-        let mut node = SceneNode::new(node_id.clone(), "Audio Core");
+        let mut node = Node::new(node_id.clone(), "Audio Core");
         let mut listener = toml::Table::new();
         listener.insert("volume".to_string(), toml::Value::Float(1.0));
         node.components
@@ -6765,7 +6809,7 @@ mod tests {
 
         let mut state = EditorState::default();
         state.set_component_manifest(manifest);
-        state.set_scene_nodes(vec![node]);
+        state.set_nodes(vec![node]);
         (
             EditorHost::with_service(EditorService::from_state(state)),
             node_id,
@@ -6883,9 +6927,9 @@ mod tests {
     #[test]
     fn inspect_surfaces_registered_custom_editors() {
         let node_id = uuid::Uuid::new_v4().to_string();
-        let node = SceneNode::new(node_id.clone(), "Player");
+        let node = Node::new(node_id.clone(), "Player");
         let mut state = EditorState::default();
-        state.set_scene_nodes(vec![node]);
+        state.set_nodes(vec![node]);
         let mut host = EditorHost::with_service(EditorService::from_state(state));
 
         // Register a custom inspector editor (OnInspectorGUI) for a component.
@@ -7006,7 +7050,7 @@ mod tests {
         std::fs::write(asset_dir.join("villain.txt"), "villain").unwrap();
         service.register_asset("custom/hero.txt");
         service.register_asset("custom/villain.txt");
-        let root_id = service.snapshot().scene_nodes[0].id.clone();
+        let root_id = service.snapshot().nodes[0].id.clone();
         let mut host = EditorHost::with_service(service);
 
         let structured_search = host.dispatch(
@@ -7037,7 +7081,7 @@ mod tests {
         let node = host
             .service()
             .snapshot()
-            .scene_nodes
+            .nodes
             .into_iter()
             .find(|node| node.id == node_id)
             .unwrap();
@@ -7078,10 +7122,7 @@ mod tests {
     #[test]
     fn headless_snapshot_reports_inspector_target_state() {
         let mut state = EditorState::default();
-        state.set_scene_nodes(vec![
-            SceneNode::new("node-a", "A"),
-            SceneNode::new("node-b", "B"),
-        ]);
+        state.set_nodes(vec![Node::new("node-a", "A"), Node::new("node-b", "B")]);
         state.select_node("node-a");
         state.set_inspector_locked(true);
         state.set_inspector_debug(true);
@@ -7226,6 +7267,55 @@ mod tests {
     }
 
     #[test]
+    fn host_routes_ui_document_element_field_edit() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let (service, _) =
+            EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+                .unwrap();
+        let mut host = EditorHost::with_service(service);
+
+        let created = host.dispatch(
+            EditorHostRequest::value("Acacia.Editor.Assets.EditorAssets.CreateUIDocument")
+                .with_argument("name", "hud".into()),
+        );
+        assert!(created.is_success());
+        let document_path = created.value.unwrap().as_str().unwrap().to_string();
+        let asset_id = host
+            .service()
+            .snapshot()
+            .assets
+            .iter()
+            .find(|asset| asset.path == document_path)
+            .unwrap()
+            .id
+            .clone();
+
+        let edited = host.dispatch(
+            EditorHostRequest::command("Acacia.Editor.UI.UIDocuments.SetElementField")
+                .with_argument("asset", asset_id.clone().into())
+                .with_argument("element", "title".into())
+                .with_argument("field", "text".into())
+                .with_argument("value", "Health".into()),
+        );
+        assert!(edited.is_success());
+        let markup = std::fs::read_to_string(project_dir.join(&document_path)).unwrap();
+        assert!(markup.contains(">Health</label>"));
+
+        let readonly_id = host.dispatch(
+            EditorHostRequest::command("Acacia.Editor.UI.UIDocuments.SetElementField")
+                .with_argument("asset", asset_id.into())
+                .with_argument("element", "title".into())
+                .with_argument("field", "attr:data-acacia-id".into())
+                .with_argument("value", "other".into()),
+        );
+        assert_eq!(
+            readonly_id.error.unwrap().kind,
+            EditorHostErrorKind::Validation
+        );
+    }
+
+    #[test]
     fn host_routes_asset_rename_delete_and_undo() {
         let temp = tempfile::tempdir().unwrap();
         let project_dir = temp.path().join("sample-project");
@@ -7344,7 +7434,7 @@ mod tests {
         let (service, _) =
             EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
                 .unwrap();
-        let root_id = service.snapshot().scene_nodes[0].id.clone();
+        let root_id = service.snapshot().nodes[0].id.clone();
         let mut host = EditorHost::with_service(service);
 
         let response = host.dispatch(
@@ -7357,7 +7447,7 @@ mod tests {
         assert!(host
             .service()
             .snapshot()
-            .scene_nodes
+            .nodes
             .iter()
             .any(|node| node.id == root_id && node.name == "Player"));
     }
@@ -7369,11 +7459,11 @@ mod tests {
         let (mut service, _) =
             EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
                 .unwrap();
-        let root_id = service.snapshot().scene_nodes[0].id.clone();
-        service.create_scene_node();
+        let root_id = service.snapshot().nodes[0].id.clone();
+        service.create_node();
         let first_child = service.snapshot().selected_node_id.clone();
         service.select_node(&root_id);
-        service.create_scene_node();
+        service.create_node();
         let second_child = service.snapshot().selected_node_id.clone();
         let mut host = EditorHost::with_service(service);
 
@@ -7384,7 +7474,7 @@ mod tests {
         );
 
         assert!(response.is_success());
-        assert!(host.service().snapshot().scene_nodes.iter().any(|node| {
+        assert!(host.service().snapshot().nodes.iter().any(|node| {
             node.id == second_child && node.parent_id.as_deref() == Some(first_child.as_str())
         }));
     }
@@ -7455,7 +7545,7 @@ mod tests {
         let node = host
             .service()
             .snapshot()
-            .scene_nodes
+            .nodes
             .into_iter()
             .find(|node| node.id == node_id)
             .expect("created node is in the snapshot");
@@ -7496,7 +7586,7 @@ mod tests {
         let node = host
             .service()
             .snapshot()
-            .scene_nodes
+            .nodes
             .into_iter()
             .find(|node| node.id == node_id)
             .expect("created node is in the snapshot");
@@ -7641,7 +7731,7 @@ mod tests {
         let node = host
             .service()
             .snapshot()
-            .scene_nodes
+            .nodes
             .into_iter()
             .find(|node| node.id == node_id)
             .expect("node present");
@@ -7664,7 +7754,7 @@ mod tests {
         let reverted = host
             .service()
             .snapshot()
-            .scene_nodes
+            .nodes
             .into_iter()
             .find(|node| node.id == node_id)
             .expect("node present after undo");
@@ -7706,7 +7796,7 @@ mod tests {
         let node = host
             .service()
             .snapshot()
-            .scene_nodes
+            .nodes
             .into_iter()
             .find(|node| node.id == node_id)
             .expect("node present");
@@ -7794,7 +7884,7 @@ mod tests {
         assert!(!host
             .service()
             .snapshot()
-            .scene_nodes
+            .nodes
             .iter()
             .any(|node| node.parent_id.as_deref() == Some(parent_id.as_str())));
     }
@@ -7844,7 +7934,7 @@ mod tests {
         let node = host
             .service()
             .snapshot()
-            .scene_nodes
+            .nodes
             .into_iter()
             .find(|node| node.id == node_id)
             .expect("created node is in the snapshot");
@@ -7864,7 +7954,7 @@ mod tests {
             EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
                 .unwrap();
         // Select an existing node; the route must still create at top level.
-        let selected = service.snapshot().scene_nodes[0].id.clone();
+        let selected = service.snapshot().nodes[0].id.clone();
         service.select_node(&selected);
         let mut host = EditorHost::with_service(service);
 
@@ -7878,7 +7968,7 @@ mod tests {
         let node = host
             .service()
             .snapshot()
-            .scene_nodes
+            .nodes
             .into_iter()
             .find(|node| node.id == node_id)
             .expect("created node is in the snapshot");
@@ -7898,7 +7988,7 @@ mod tests {
         let (mut service, _) =
             EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
                 .unwrap();
-        let selected = service.snapshot().scene_nodes[0].id.clone();
+        let selected = service.snapshot().nodes[0].id.clone();
         service.select_node(&selected);
         let mut host = EditorHost::with_service(service);
 
@@ -7917,7 +8007,7 @@ mod tests {
         let node = host
             .service()
             .snapshot()
-            .scene_nodes
+            .nodes
             .into_iter()
             .find(|node| node.id == node_id)
             .expect("created node is in the snapshot");
@@ -7937,7 +8027,7 @@ mod tests {
         let (service, _) =
             EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
                 .unwrap();
-        let parent_id = service.snapshot().scene_nodes[0].id.clone();
+        let parent_id = service.snapshot().nodes[0].id.clone();
         let mut host = EditorHost::with_service(service);
 
         let response = host.dispatch(
@@ -7958,7 +8048,7 @@ mod tests {
         let node = host
             .service()
             .snapshot()
-            .scene_nodes
+            .nodes
             .into_iter()
             .find(|node| node.id == node_id)
             .expect("created node is in the snapshot");
@@ -8024,7 +8114,7 @@ mod tests {
         assert!(!host
             .service()
             .snapshot()
-            .scene_nodes
+            .nodes
             .iter()
             .any(|node| node.parent_id.as_deref() == Some(parent_id.as_str())));
     }
@@ -8040,7 +8130,7 @@ mod tests {
             EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
                 .unwrap();
         // A child node to capture as a reusable node asset.
-        let (_, child_id) = service.create_scene_node_with_options(
+        let (_, child_id) = service.create_node_with_options(
             Some("Reusable"),
             crate::state::NewNodeParent::TopLevel,
             None,
@@ -8065,7 +8155,7 @@ mod tests {
     fn host_instantiate_absent_parent_ignores_selection_and_lands_top_level() {
         let (mut host, asset_path, _temp) = host_with_saved_node_asset();
         // Select an existing node; instantiate must still land at top level.
-        let selected = host.service().snapshot().scene_nodes[0].id.clone();
+        let selected = host.service().snapshot().nodes[0].id.clone();
         host.service_mut().select_node(&selected);
 
         let response = host.dispatch(
@@ -8081,7 +8171,7 @@ mod tests {
         let node = host
             .service()
             .snapshot()
-            .scene_nodes
+            .nodes
             .into_iter()
             .find(|node| node.id == node_id)
             .expect("instance is in the snapshot");
@@ -8097,7 +8187,7 @@ mod tests {
     #[test]
     fn host_instantiate_null_parent_ignores_selection_and_lands_top_level() {
         let (mut host, asset_path, _temp) = host_with_saved_node_asset();
-        let selected = host.service().snapshot().scene_nodes[0].id.clone();
+        let selected = host.service().snapshot().nodes[0].id.clone();
         host.service_mut().select_node(&selected);
 
         let response = host.dispatch(
@@ -8114,7 +8204,7 @@ mod tests {
         let node = host
             .service()
             .snapshot()
-            .scene_nodes
+            .nodes
             .into_iter()
             .find(|node| node.id == node_id)
             .expect("instance is in the snapshot");
@@ -8360,13 +8450,13 @@ mod tests {
             crate::project::ProjectTemplate::Default,
         )
         .unwrap();
-        let mut nodes = authoring.snapshot().scene_nodes;
+        let mut nodes = authoring.snapshot().nodes;
         let mut listener = toml::Table::new();
         listener.insert("volume".to_string(), toml::Value::Float(0.25));
         nodes[0]
             .components
             .insert("AudioListener".to_string(), toml::Value::Table(listener));
-        authoring.set_scene_nodes(nodes);
+        authoring.set_nodes(nodes);
         crate::project::save_project_scene_from_state(&authoring).unwrap();
 
         // Fresh host with the manifest installed, then open the authored project.
@@ -8384,7 +8474,7 @@ mod tests {
         assert!(opened.is_success());
 
         // Select the loaded root node and confirm the typed component group.
-        let root_id = host.service().snapshot().scene_nodes[0].id.clone();
+        let root_id = host.service().snapshot().nodes[0].id.clone();
         host.service_mut().select_node(&root_id);
         let typed = host
             .service()
@@ -8515,9 +8605,9 @@ mod tests {
 
     fn script_attach_host() -> (EditorHost, String) {
         let node_id = uuid::Uuid::new_v4().to_string();
-        let node = SceneNode::new(node_id.clone(), "Player");
+        let node = Node::new(node_id.clone(), "Player");
         let mut state = EditorState::default();
-        state.set_scene_nodes(vec![node]);
+        state.set_nodes(vec![node]);
         state.set_script_behavior_manifest(
             vec![crate::state::ScriptBehaviorEntry {
                 full_name: "Game.SampleBehaviour".to_string(),
@@ -8560,7 +8650,7 @@ mod tests {
         assert!(host
             .service()
             .snapshot()
-            .scene_nodes
+            .nodes
             .iter()
             .find(|node| node.id == node_id)
             .unwrap()
@@ -8586,7 +8676,7 @@ mod tests {
         assert!(!host
             .service()
             .snapshot()
-            .scene_nodes
+            .nodes
             .iter()
             .find(|node| node.id == node_id)
             .unwrap()

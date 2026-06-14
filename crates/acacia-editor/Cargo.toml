@@ -20,6 +20,7 @@ acacia-mesh = { path = "../acacia-mesh" }
 acacia-node = { path = "../acacia-node" }
 acacia-project = { path = "../acacia-project" }
 acacia-shader = { path = "../acacia-shader" }
+quick-xml = "0.39"
 bincode.workspace = true
 dirs.workspace = true
 image.workspace = true

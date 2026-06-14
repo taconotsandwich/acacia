@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use acacia_api_desc::{DescriptorId, DescriptorKey};
 use acacia_app::{App, MinimalPlugins};
@@ -31,6 +31,7 @@ pub fn build_editor_viewport_app() -> App {
     app.add_plugin(acacia_tilemap::TilemapRenderPlugin);
     app.add_plugin(acacia_sprite::SpriteRenderPlugin);
     route_2d_features_through_editor_composite(&mut app);
+    app.add_plugin(acacia_ui::UiPlugin);
     app.world
         .register_component::<GlobalTransform3D>("GlobalTransform3D");
     app
@@ -149,6 +150,47 @@ pub fn hydrate_mesh_assets(
                 loaded += 1;
             }
         }
+    }
+    loaded
+}
+
+pub fn hydrate_ui_document_assets(
+    world: &mut World,
+    resolve: impl Fn(AssetId) -> Option<Vec<u8>>,
+) -> usize {
+    let pending: HashSet<AssetId> = world
+        .iter_all_instances::<acacia_ui::UICanvas>()
+        .iter()
+        .filter_map(|(_entity, canvas)| {
+            let id = canvas.document.id();
+            if id == AssetId::NIL || canvas.document.get().is_some() {
+                None
+            } else {
+                Some(id)
+            }
+        })
+        .collect();
+
+    if pending.is_empty() {
+        return 0;
+    }
+
+    let mut loaded = 0;
+    let loader = acacia_ui::UIDocumentLoader;
+    for asset_id in pending {
+        let Some(bytes) = resolve(asset_id) else {
+            continue;
+        };
+        let mut ctx = LoadContext::new(asset_id);
+        let document = match loader.load(&bytes, &mut ctx) {
+            Ok(document) => document,
+            Err(_) => continue,
+        };
+        let Some(assets) = world.get_resource_mut::<acacia_ui::UiDocumentAssets>() else {
+            continue;
+        };
+        assets.insert(asset_id, document);
+        loaded += 1;
     }
     loaded
 }
@@ -415,6 +457,127 @@ mod tests {
             .base_texture()
             .map(|handle| handle.get().is_some())
             .unwrap_or(false)
+    }
+
+    #[test]
+    fn editor_viewport_app_registers_ui_preview_path() {
+        let app = build_editor_viewport_app();
+        let registry = app.world.get_resource::<NodeComponentRegistry>().unwrap();
+        assert!(
+            registry.get_by_name("UICanvas").is_some(),
+            "World View must preserve UICanvas instead of dropping it as unknown"
+        );
+        assert!(
+            app.world
+                .get_resource::<acacia_ui::UiDocumentAssets>()
+                .is_some(),
+            "World View must provide the UI document cache used by UICanvas"
+        );
+        let pipeline = app.world.get_resource::<RenderPipeline>().unwrap();
+        assert!(
+            pipeline
+                .feature_info()
+                .iter()
+                .any(|feature| feature.id == "acacia::ui_overlay"),
+            "World View must install the UI overlay render feature"
+        );
+    }
+
+    #[test]
+    fn hydrates_ui_document_assets_from_html_bytes() {
+        let document_id = AssetId::new();
+        let mut app = build_editor_viewport_app();
+        let entity = app.world.spawn();
+        app.world.add_component(
+            entity,
+            acacia_ui::UICanvas {
+                document: Handle::new(document_id),
+                mode: acacia_ui::RenderMode::ScreenSpaceOverlay,
+                sort_order: 0,
+                target_camera: None,
+                pixels_per_unit: 100.0,
+                world_size: [1.0, 1.0],
+                depth_test: true,
+                face_camera: false,
+            },
+        );
+
+        let markup = b"<ui><label>Hello</label></ui>".to_vec();
+        let loaded = hydrate_ui_document_assets(&mut app.world, |id| {
+            (id == document_id).then(|| markup.clone())
+        });
+
+        assert_eq!(loaded, 1);
+        let assets = app
+            .world
+            .get_resource::<acacia_ui::UiDocumentAssets>()
+            .unwrap();
+        assert!(
+            assets.get(document_id).is_some(),
+            "the UI sync system should be able to resolve the document from the cache"
+        );
+    }
+
+    #[test]
+    fn styled_ui_canvas_produces_overlay_draw_entries() {
+        let document_id = AssetId::new();
+        let mut app = build_editor_viewport_app();
+
+        let entity = app.world.spawn();
+        app.world.add_component(
+            entity,
+            acacia_ui::UICanvas {
+                document: Handle::new(document_id),
+                mode: acacia_ui::RenderMode::ScreenSpaceOverlay,
+                sort_order: 0,
+                target_camera: None,
+                pixels_per_unit: 100.0,
+                world_size: [1.0, 1.0],
+                depth_test: true,
+                face_camera: false,
+            },
+        );
+
+        let markup = br#"
+            <ui>
+              <style>
+                #hud-panel {
+                  width: 96px;
+                  height: 48px;
+                  background-color: #ff0000;
+                }
+              </style>
+              <panel id="hud-panel"></panel>
+            </ui>
+        "#
+        .to_vec();
+        assert_eq!(
+            hydrate_ui_document_assets(&mut app.world, |id| {
+                (id == document_id).then(|| markup.clone())
+            }),
+            1
+        );
+
+        app.update();
+
+        let overlay = app
+            .world
+            .get_resource::<acacia_ui_paint::UiOverlayDrawList>()
+            .unwrap();
+        assert_eq!(overlay.entries.len(), 1);
+        assert!(
+            overlay.entries[0].batch_count > 0,
+            "overlay canvas must reference at least one UI batch"
+        );
+
+        let draw_list = app
+            .world
+            .get_resource::<acacia_ui_paint::UiDrawList>()
+            .unwrap();
+        assert!(
+            !draw_list.rect_instances.is_empty(),
+            "styled overlay UI must generate visible rect geometry"
+        );
     }
 
     #[test]

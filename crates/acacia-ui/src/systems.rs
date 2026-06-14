@@ -81,14 +81,17 @@ pub fn ui_canvas_sync_system(world: &mut World) {
 
         // If the handle hasn't been loaded yet, try to populate it from the
         // pre-loaded UiDocumentAssets cache.
-        if canvas.document.get().is_none()
-            && canvas.document.state() == acacia_loader::HandleState::NotLoaded
-            && !assets_ptr.is_null()
-        {
+        let cached_document = if canvas.document.get().is_none() && !assets_ptr.is_null() {
             // SAFETY: UiDocumentAssets is a separate resource from the
             // component storage being queried.
             let assets = unsafe { &*assets_ptr };
-            if let Some(doc) = assets.get(canvas.document.id()) {
+            assets.get(canvas.document.id()).cloned()
+        } else {
+            None
+        };
+
+        if let Some(doc) = cached_document.as_ref() {
+            if canvas.document.state() == acacia_loader::HandleState::NotLoaded {
                 canvas.document.set_loading();
                 canvas.document.set_loaded(crate::document::UIDocument {
                     dom: doc.dom.clone(),
@@ -98,9 +101,13 @@ pub fn ui_canvas_sync_system(world: &mut World) {
             }
         }
 
-        if let Some(doc) = canvas.document.get() {
+        let loaded_document = canvas.document.get();
+        let document = loaded_document
+            .as_deref()
+            .or_else(|| cached_document.as_deref());
+        if let Some(doc) = document {
             let state = build_canvas_state_from_doc(
-                &doc,
+                doc,
                 canvas.mode,
                 canvas.sort_order,
                 canvas.target_camera,

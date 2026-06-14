@@ -34,6 +34,8 @@ acacia-render = { path = "../acacia-render", features = ["profiler-gpu"] }
 acacia-profiler = { path = "../acacia-profiler" }
 acacia-sprite = { path = "../acacia-sprite" }
 acacia-tilemap = { path = "../acacia-tilemap" }
+acacia-ui = { path = "../acacia-ui" }
+acacia-ui-paint = { path = "../acacia-ui-paint" }
 glam = { workspace = true }
 slint = { version = "1.16", features = ["raw-window-handle-06"] }
 rfd = "0.17"

@@ -45,7 +45,7 @@ use acacia_editor::play::{
 };
 use acacia_gpu::{read_texture_rgba8, GpuDevice, GpuPlugin, TextureStore};
 use acacia_input::InputResource;
-use acacia_loader::Handle;
+use acacia_loader::{AssetLoader, Handle, LoadContext};
 use acacia_material::{MaterialStore, UnlitMaterial, UnlitPlugin};
 use acacia_mesh::{cube_mesh, Mesh};
 use acacia_node::file::{
@@ -173,6 +173,7 @@ impl RuntimePlayBackend {
         let mut app = App::new();
         app.add_plugin(NodePlugin);
         app.add_plugin(PhysicsPlugin);
+        app.add_plugin(acacia_ui::UiPlugin);
         // Register the layers provider so a later `load_all_settings` applies the
         // project's authored layer names and collision matrices to this world
         // (the physics plugin's `apply_collision_matrix` system reads the
@@ -200,6 +201,7 @@ impl RuntimePlayBackend {
         app.add_plugin(GpuPlugin);
         // RenderPipeline + render_pipeline_system in Phase::Render.
         app.add_plugin(UnlitPlugin);
+        app.add_plugin(acacia_ui::UiPlugin);
         // GlobalTransform3D is not auto-registered by the plugins above; the
         // renderer reads world-space transforms from it (registration is
         // idempotent if a plugin already did it).
@@ -219,6 +221,7 @@ impl RuntimePlayBackend {
         app.add_plugin(PhysicsPlugin);
         app.add_plugin(ScriptingPlugin);
         app.add_plugin(ConsolePlugin);
+        app.add_plugin(acacia_ui::UiPlugin);
         // The scripting input FFI (`Keyboard.Current.IsPressed`, etc.) reads raw
         // device state from an `InputResource`, and panics if the resource is
         // absent. We do not add the full `InputPlugin` (its poll system would
@@ -544,7 +547,7 @@ impl PlayModeBackend for RuntimePlayBackend {
     fn render_frame(
         &mut self,
         scene: &NodeFile,
-        _project_root: &Path,
+        project_root: &Path,
         width: u32,
         height: u32,
         output: &Path,
@@ -568,6 +571,8 @@ impl PlayModeBackend for RuntimePlayBackend {
         };
         load_node_file_into_world(&mut app.world, &canonical)
             .map_err(|err| PlayError::backend(format!("scene load failed: {err}")))?;
+        hydrate_ui_documents_from_project(&mut app.world, project_root);
+        Self::apply_viewport_size_to_world(&mut app.world, width, height, true);
 
         // Editor preview: stand in a placeholder cube for any mesh that has not
         // been imported yet, so a screenshot shows scene structure rather than an
@@ -983,6 +988,56 @@ fn canonicalize_scene(
     (out, logs)
 }
 
+fn hydrate_ui_documents_from_project(world: &mut World, project_root: &Path) -> usize {
+    let pending: std::collections::HashSet<AssetId> = world
+        .iter_all_instances::<acacia_ui::UICanvas>()
+        .iter()
+        .filter_map(|(_entity, canvas)| {
+            let id = canvas.document.id();
+            if id == AssetId::NIL || canvas.document.get().is_some() {
+                None
+            } else {
+                Some(id)
+            }
+        })
+        .collect();
+
+    if pending.is_empty() {
+        return 0;
+    }
+
+    let loader = acacia_ui::UIDocumentLoader;
+    let mut loaded = 0;
+    for asset_id in pending {
+        let Some(bytes) = read_html_source_from_registry(project_root, asset_id) else {
+            continue;
+        };
+        let mut ctx = LoadContext::new(asset_id);
+        let document = match loader.load(&bytes, &mut ctx) {
+            Ok(document) => document,
+            Err(_) => continue,
+        };
+        let Some(assets) = world.get_resource_mut::<acacia_ui::UiDocumentAssets>() else {
+            continue;
+        };
+        assets.insert(asset_id, document);
+        loaded += 1;
+    }
+    loaded
+}
+
+fn read_html_source_from_registry(project_root: &Path, id: AssetId) -> Option<Vec<u8>> {
+    let registry_text = std::fs::read_to_string(project_root.join("assets.registry")).ok()?;
+    let registry = acacia_asset::AssetRegistry::from_toml(&registry_text).ok()?;
+    let entry = registry.lookup(id)?;
+    let ext = Path::new(&entry.path)
+        .extension()
+        .and_then(|value| value.to_str())?;
+    (ext == "html")
+        .then(|| std::fs::read(project_root.join(&entry.path)).ok())
+        .flatten()
+}
+
 /// Give every unresolved mesh renderer a placeholder cube and default material
 /// so offscreen editor screenshots show scene structure instead of an empty
 /// frame. Renderers whose mesh and material already resolve are left untouched.
@@ -1126,6 +1181,41 @@ mod tests {
 
     fn body_y(scene: &NodeFile) -> f32 {
         scene.nodes[0].transform_3d.as_ref().unwrap().position[1]
+    }
+
+    #[test]
+    fn play_apps_register_ui_canvas_descriptor() {
+        let app = RuntimePlayBackend::build_app();
+        let registry = app.world.get_resource::<NodeComponentRegistry>().unwrap();
+        assert!(
+            registry.get_by_name("UICanvas").is_some(),
+            "play simulation must preserve UICanvas when canonicalizing authoring scenes"
+        );
+        assert!(app
+            .world
+            .get_resource::<acacia_ui::UiDocumentAssets>()
+            .is_some());
+
+        let render_app = RuntimePlayBackend::build_render_app();
+        let registry = render_app
+            .world
+            .get_resource::<NodeComponentRegistry>()
+            .unwrap();
+        assert!(
+            registry.get_by_name("UICanvas").is_some(),
+            "play render snapshots must preserve UICanvas"
+        );
+        let pipeline = render_app
+            .world
+            .get_resource::<acacia_render::RenderPipeline>()
+            .unwrap();
+        assert!(
+            pipeline
+                .feature_info()
+                .iter()
+                .any(|feature| feature.id == "acacia::ui_overlay"),
+            "play render snapshots must install the UI overlay feature"
+        );
     }
 
     #[test]

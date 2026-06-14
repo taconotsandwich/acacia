@@ -91,11 +91,43 @@ fn empty_scene() -> NodeFile {
     toml::from_str(EMPTY_SCENE).expect("parse empty scene")
 }
 
+const UI_DOCUMENT_ID: &str = "11111111-1111-4111-8111-111111111111";
+
+const UI_SCENE: &str = r#"[node_file]
+id = "00000000-0000-0000-0000-0000000000ad"
+name = "UiOverlayTest"
+format_version = 1
+
+[[node]]
+id = "00000000-0000-0000-0000-0000000000f2"
+name = "HUD Canvas"
+order = 0
+
+[node.components.UICanvas]
+Document = "11111111-1111-4111-8111-111111111111"
+RenderMode = "ScreenSpaceOverlay"
+SortOrder = 0
+PixelsPerUnit = 100.0
+WorldSize = [1.0, 1.0]
+DepthTest = true
+FaceCamera = false
+"#;
+
+fn ui_scene() -> NodeFile {
+    toml::from_str(UI_SCENE).expect("parse UI scene")
+}
+
 /// Whether any pixel's RGB differs from the first pixel's, i.e. the frame is more
 /// than a flat clear color (geometry actually rasterized).
 fn non_blank(bytes: &[u8]) -> bool {
     let first = &bytes[0..3];
     bytes.chunks_exact(4).any(|px| &px[0..3] != first)
+}
+
+fn has_red_ui_pixel(bytes: &[u8]) -> bool {
+    bytes
+        .chunks_exact(4)
+        .any(|px| px[0] > 180 && px[1] < 80 && px[2] < 80 && px[3] == 255)
 }
 
 fn render_ready(renderer: &mut ViewportRenderer) -> Vec<u8> {
@@ -110,6 +142,59 @@ fn render_ready(renderer: &mut ViewportRenderer) -> Vec<u8> {
         }
     }
     latest
+}
+
+#[test]
+fn ui_canvas_renders_overlay_pixels() {
+    let mut renderer = ViewportRenderer::new(WIDTH, HEIGHT);
+    if !renderer.gpu_ready() {
+        eprintln!("skipping UI overlay render test: no GPU adapter available");
+        return;
+    }
+
+    let project = tempfile::tempdir().expect("create temp project");
+    let ui_dir = project.path().join("assets/ui");
+    std::fs::create_dir_all(&ui_dir).expect("create UI dir");
+    std::fs::write(
+        ui_dir.join("hud.html"),
+        r##"
+        <ui>
+          <style>
+            #hud-panel {
+              width: 96px;
+              height: 48px;
+              margin: 16px;
+              background-color: #ff0000;
+            }
+          </style>
+          <panel id="hud-panel"></panel>
+        </ui>
+        "##,
+    )
+    .expect("write UI document");
+    std::fs::write(
+        project.path().join("assets.registry"),
+        format!(
+            r#"[[assets]]
+id = "{UI_DOCUMENT_ID}"
+path = "assets/ui/hud.html"
+key = "project://assets/ui/hud.html"
+type_name = "UIDocument"
+"#
+        ),
+    )
+    .expect("write registry");
+
+    renderer.set_project_root(project.path().to_path_buf());
+    renderer.set_world(&ui_scene()).expect("load UI scene");
+
+    let bytes = render_ready(&mut renderer);
+    let (canvases, cached_documents, loaded_documents, mounted, entries, batches, rects) =
+        renderer.ui_overlay_debug_counts();
+    assert!(
+        has_red_ui_pixel(&bytes),
+        "expected rendered UI overlay to contribute red pixels; canvases={canvases}, cached_documents={cached_documents}, loaded_documents={loaded_documents}, mounted={mounted}, entries={entries}, batches={batches}, rects={rects}"
+    );
 }
 
 #[test]

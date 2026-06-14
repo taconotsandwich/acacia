@@ -11,6 +11,7 @@ path = "src/lib.rs"
 acacia-editor = { path = "../acacia-editor" }
 acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-app = { path = "../acacia-app", features = ["console"] }
+acacia-asset = { path = "../acacia-asset" }
 acacia-console = { path = "../acacia-console" }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
@@ -27,6 +28,7 @@ acacia-runtime = { path = "../acacia-runtime" }
 acacia-scripting = { path = "../acacia-scripting" }
 acacia-scripting-ffi = { path = "../acacia-scripting-ffi" }
 acacia-sprite = { path = "../acacia-sprite" }
+acacia-ui = { path = "../acacia-ui" }
 acacia-window = { path = "../acacia-window" }
 glam = { workspace = true }
 image = { workspace = true }

@@ -10,3 +10,4 @@ pub mod recent;
 pub mod service;
 pub mod settings_fields;
 pub mod state;
+pub mod ui_document;

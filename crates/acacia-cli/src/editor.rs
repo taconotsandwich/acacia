@@ -245,12 +245,10 @@ mod tests {
 
         // The snapshot taken AFTER the create reflects the new node, proving the
         // mutation persisted across requests within one session.
-        let world_nodes = responses[2]["value"]["worldNodes"].as_array().unwrap();
+        let nodes = responses[2]["value"]["nodes"].as_array().unwrap();
         assert!(
-            world_nodes
-                .iter()
-                .any(|node| node["name"] == "SessionTestNode"),
-            "created node missing from later snapshot: {world_nodes:?}"
+            nodes.iter().any(|node| node["name"] == "SessionTestNode"),
+            "created node missing from later snapshot: {nodes:?}"
         );
 
         // The save wrote the mutation through to disk.
