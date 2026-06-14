@@ -31,5 +31,10 @@ toml.workspace = true
 toml_edit.workspace = true
 uuid.workspace = true
 
+# Unix-only: kill a build's whole process group on cancel/shutdown so the CLI's
+# heavy grandchildren (dotnet/gradle/xcodebuild) are reaped, not just `acacia`.
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
 [dev-dependencies]
 tempfile.workspace = true
