@@ -4,9 +4,9 @@
 
 use super::model::{DockChild, DockNode, DockTree, Orientation};
 
-pub const HIERARCHY: &str = "hierarchy";
-pub const NODE_ASSET_HIERARCHY: &str = "node-asset-hierarchy";
-pub const UI_DOCUMENT_HIERARCHY: &str = "ui-document-hierarchy";
+pub const WORLD_HIERARCHY: &str = "world-hierarchy";
+pub const NODE_HIERARCHY: &str = "node-hierarchy";
+pub const UI_HIERARCHY: &str = "ui-hierarchy";
 pub const VIEWPORT: &str = "viewport";
 pub const PLAY_VIEW: &str = "play-view";
 pub const INSPECTOR: &str = "inspector";
@@ -37,20 +37,20 @@ pub struct PanelDescriptor {
 
 const DESCRIPTORS: &[PanelDescriptor] = &[
     PanelDescriptor {
-        id: HIERARCHY,
-        title: "World Nodes",
+        id: WORLD_HIERARCHY,
+        title: "World Hierarchy",
         closable: true,
         default_region: Region::Left,
     },
     PanelDescriptor {
-        id: NODE_ASSET_HIERARCHY,
-        title: "Node Asset",
+        id: NODE_HIERARCHY,
+        title: "Node Hierarchy",
         closable: true,
         default_region: Region::Left,
     },
     PanelDescriptor {
-        id: UI_DOCUMENT_HIERARCHY,
-        title: "UI Document",
+        id: UI_HIERARCHY,
+        title: "UI Hierarchy",
         closable: true,
         default_region: Region::Left,
     },
@@ -131,9 +131,9 @@ pub fn default_tree() -> DockTree {
             child(
                 0.24,
                 DockNode::leaf_tabs(vec![
-                    HIERARCHY.to_string(),
-                    NODE_ASSET_HIERARCHY.to_string(),
-                    UI_DOCUMENT_HIERARCHY.to_string(),
+                    WORLD_HIERARCHY.to_string(),
+                    NODE_HIERARCHY.to_string(),
+                    UI_HIERARCHY.to_string(),
                 ]),
             ),
             child(
@@ -186,7 +186,9 @@ mod tests {
 
     #[test]
     fn descriptor_lookup_and_titles() {
-        assert_eq!(title_for(HIERARCHY), "World Nodes");
+        assert_eq!(title_for(WORLD_HIERARCHY), "World Hierarchy");
+        assert_eq!(title_for(NODE_HIERARCHY), "Node Hierarchy");
+        assert_eq!(title_for(UI_HIERARCHY), "UI Hierarchy");
         assert_eq!(title_for("nope"), "nope");
         assert!(is_known(VIEWPORT));
         assert!(!is_known("nope"));

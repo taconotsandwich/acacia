@@ -459,7 +459,7 @@ fn splitter_slot(sp: &SplitterLayout) -> SplitterSlot {
 mod tests {
     use super::*;
     use crate::dock::registry::{
-        ASSETS, CONSOLE, HIERARCHY, INSPECTOR, PLAY_VIEW, PROFILER, TASKS, VIEWPORT,
+        ASSETS, CONSOLE, INSPECTOR, PLAY_VIEW, PROFILER, TASKS, VIEWPORT, WORLD_HIERARCHY,
     };
 
     /// Build a state solved over a known area, ready for index-resolution tests.
@@ -527,7 +527,7 @@ mod tests {
             .layout
             .leaves
             .iter()
-            .find(|l| l.tabs.iter().any(|tab| tab == HIERARCHY))
+            .find(|l| l.tabs.iter().any(|tab| tab == WORLD_HIERARCHY))
             .unwrap();
         // The hierarchy leaf should now occupy roughly 40% of the usable width.
         let ratio = hierarchy_leaf.rect.w / sp.axis_available;
@@ -549,13 +549,13 @@ mod tests {
             .iter()
             .position(|l| l.tabs == [ASSETS, CONSOLE, PROFILER, TASKS])
             .unwrap();
-        // Drop World Nodes into the center of the bottom leaf.
-        state.drop_panel(target, HIERARCHY, 0.5, 0.5);
-        let (path, _) = state.tree.find_panel(HIERARCHY).unwrap();
+        // Drop World Hierarchy into the center of the bottom leaf.
+        state.drop_panel(target, WORLD_HIERARCHY, 0.5, 0.5);
+        let (path, _) = state.tree.find_panel(WORLD_HIERARCHY).unwrap();
         match state.tree.node_at(&path) {
             Some(crate::dock::model::DockNode::Leaf { tabs, .. }) => {
                 assert!(tabs.iter().any(|t| t == CONSOLE), "joined the bottom leaf");
-                assert!(tabs.iter().any(|t| t == HIERARCHY));
+                assert!(tabs.iter().any(|t| t == WORLD_HIERARCHY));
             }
             other => panic!("unexpected node: {other:?}"),
         }
@@ -730,12 +730,16 @@ mod tests {
             .iter()
             .position(|l| l.tabs == [ASSETS, CONSOLE, PROFILER, TASKS])
             .unwrap();
-        state.drop_panel_zone(target, HIERARCHY, crate::dock::model::DropPosition::Center);
-        let (path, _) = state.tree.find_panel(HIERARCHY).unwrap();
+        state.drop_panel_zone(
+            target,
+            WORLD_HIERARCHY,
+            crate::dock::model::DropPosition::Center,
+        );
+        let (path, _) = state.tree.find_panel(WORLD_HIERARCHY).unwrap();
         match state.tree.node_at(&path) {
             Some(crate::dock::model::DockNode::Leaf { tabs, .. }) => {
                 assert!(tabs.iter().any(|t| t == CONSOLE), "joined the bottom leaf");
-                assert!(tabs.iter().any(|t| t == HIERARCHY));
+                assert!(tabs.iter().any(|t| t == WORLD_HIERARCHY));
             }
             other => panic!("unexpected node: {other:?}"),
         }

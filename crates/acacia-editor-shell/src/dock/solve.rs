@@ -248,7 +248,7 @@ mod tests {
         let tree = DockTree::new(DockNode::split(
             Orientation::Horizontal,
             vec![
-                DockNode::leaf("hierarchy"),
+                DockNode::leaf("world-hierarchy"),
                 DockNode::split(
                     Orientation::Vertical,
                     vec![

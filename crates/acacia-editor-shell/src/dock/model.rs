@@ -615,10 +615,10 @@ mod tests {
         DockNode::split(Orientation::Vertical, children)
     }
 
-    /// The default-style tree: [Hierarchy | (Viewport / Assets+Console) | Inspector].
+    /// The default-style tree: [World Hierarchy | (Viewport / Assets+Console) | Inspector].
     fn sample() -> DockTree {
         DockTree::new(h(vec![
-            DockNode::leaf("hierarchy"),
+            DockNode::leaf("world-hierarchy"),
             v(vec![
                 DockNode::leaf("viewport"),
                 DockNode::leaf_tabs(vec!["assets".into(), "console".into()]),
@@ -631,14 +631,20 @@ mod tests {
     fn mounted_panels_lists_every_tab_in_order() {
         assert_eq!(
             sample().mounted_panels(),
-            vec!["hierarchy", "viewport", "assets", "console", "inspector"]
+            vec![
+                "world-hierarchy",
+                "viewport",
+                "assets",
+                "console",
+                "inspector"
+            ]
         );
     }
 
     #[test]
     fn find_panel_returns_path_and_tab_index() {
         let tree = sample();
-        assert_eq!(tree.find_panel("hierarchy"), Some((vec![0], 0)));
+        assert_eq!(tree.find_panel("world-hierarchy"), Some((vec![0], 0)));
         assert_eq!(tree.find_panel("viewport"), Some((vec![1, 0], 0)));
         assert_eq!(tree.find_panel("console"), Some((vec![1, 1], 1)));
         assert_eq!(tree.find_panel("inspector"), Some((vec![2], 0)));
@@ -665,10 +671,10 @@ mod tests {
         tree.close_panel("viewport");
         // The viewport leaf empties; its parent V-split now has one child
         // (assets/console) and collapses up into the root H-split, flattening to
-        // [hierarchy | assets+console | inspector].
+        // [world hierarchy | assets+console | inspector].
         assert_eq!(
             tree.mounted_panels(),
-            vec!["hierarchy", "assets", "console", "inspector"]
+            vec!["world-hierarchy", "assets", "console", "inspector"]
         );
         assert_eq!(tree.find_panel("assets"), Some((vec![1], 0)));
         match &tree.root {
@@ -694,8 +700,8 @@ mod tests {
     #[test]
     fn move_panel_edge_splits_the_target_leaf() {
         let mut tree = DockTree::new(DockNode::leaf("viewport"));
-        tree.move_panel("hierarchy", &[], DropPosition::Edge(Side::Left));
-        // Root becomes a horizontal split with hierarchy before viewport.
+        tree.move_panel("world-hierarchy", &[], DropPosition::Edge(Side::Left));
+        // Root becomes a horizontal split with World Hierarchy before viewport.
         match &tree.root {
             DockNode::Split {
                 orientation,
@@ -706,8 +712,8 @@ mod tests {
             }
             _ => panic!("root should be a split"),
         }
-        assert_eq!(tree.mounted_panels(), vec!["hierarchy", "viewport"]);
-        assert_eq!(tree.find_panel("hierarchy"), Some((vec![0], 0)));
+        assert_eq!(tree.mounted_panels(), vec!["world-hierarchy", "viewport"]);
+        assert_eq!(tree.find_panel("world-hierarchy"), Some((vec![0], 0)));
     }
 
     #[test]
@@ -747,7 +753,7 @@ mod tests {
     fn center_drop_onto_own_solo_leaf_is_noop() {
         let mut tree = sample();
         let before = tree.clone();
-        tree.move_panel("hierarchy", &[0], DropPosition::Center);
+        tree.move_panel("world-hierarchy", &[0], DropPosition::Center);
         assert_eq!(tree, before);
     }
 
@@ -866,9 +872,9 @@ mod tests {
     #[test]
     fn panel_stays_mounted_in_exactly_one_leaf_after_moves() {
         let mut tree = sample();
-        tree.move_panel("hierarchy", &[2], DropPosition::Center);
+        tree.move_panel("world-hierarchy", &[2], DropPosition::Center);
         let mounted = tree.mounted_panels();
-        let count = mounted.iter().filter(|p| *p == "hierarchy").count();
+        let count = mounted.iter().filter(|p| *p == "world-hierarchy").count();
         assert_eq!(count, 1, "a panel must never be mounted twice");
     }
 
@@ -891,7 +897,7 @@ mod tests {
         tree.retain_panels(|id| id != "console");
         assert_eq!(
             tree.mounted_panels(),
-            vec!["hierarchy", "viewport", "assets", "inspector"]
+            vec!["world-hierarchy", "viewport", "assets", "inspector"]
         );
         assert!(!tree.is_mounted("console"));
     }
