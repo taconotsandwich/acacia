@@ -25,7 +25,12 @@ impl CoreClrHost {
         // Safety: single-threaded at this point; no other thread reads this env var.
         unsafe { std::env::set_var("DOTNET_MODIFIABLE_ASSEMBLIES", "debug") };
 
-        let hostfxr_path = discover_hostfxr()?;
+        // Prefer a `libhostfxr` bundled next to the runtime config (a
+        // self-contained desktop release) so a shipped game hosts through its
+        // own bundled CoreCLR rather than whatever runtime is installed on the
+        // player's machine. Falls back to a host-installed runtime when no
+        // bundled host is present (the framework-dependent dev/editor layout).
+        let hostfxr_path = discover_hostfxr(runtime_config.parent())?;
         let hostfxr = Hostfxr::load(&hostfxr_path)?;
         let runtime = CoreClrRuntime::init(&hostfxr, runtime_config)?;
         Ok(Self {

@@ -1406,10 +1406,18 @@ fn load_managed_scripts(app: &mut App, data_dir: &std::path::Path) {
     if !scripts_dir.exists() {
         return;
     }
-    if load_native_scripts(app, &scripts_dir) {
+    // A CoreCLR (JIT) build stages a `*.runtimeconfig.json` next to the managed
+    // assembly. A self-contained desktop release additionally stages the entire
+    // CoreCLR runtime here (libcoreclr/libhostfxr and the framework `.dylib`s);
+    // those must never be mistaken for a NativeAOT managed-script library. So
+    // when a runtime config is present, host via CoreCLR and skip the native
+    // library scan entirely. NativeAOT targets (Android `.so`, iOS static link)
+    // stage no runtime config and fall through to the native loader.
+    if first_coreclr_runtime_config(&scripts_dir).is_some() {
+        load_coreclr_scripts(app, &scripts_dir);
         return;
     }
-    load_coreclr_scripts(app, &scripts_dir);
+    load_native_scripts(app, &scripts_dir);
 }
 
 #[cfg(not(target_arch = "wasm32"))]

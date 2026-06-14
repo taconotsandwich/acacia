@@ -154,10 +154,6 @@ impl FromStr for BuildProfile {
 }
 
 impl BuildProfile {
-    pub fn uses_nativeaot(&self) -> bool {
-        matches!(self, Self::Release)
-    }
-
     pub fn cargo_profile(&self) -> &'static str {
         match self {
             Self::Dev => "dev",
@@ -285,8 +281,6 @@ mod tests {
 
     #[test]
     fn profile_flags() {
-        assert!(!BuildProfile::Dev.uses_nativeaot());
-        assert!(BuildProfile::Release.uses_nativeaot());
         assert_eq!(BuildProfile::Dev.cargo_profile(), "dev");
         assert_eq!(BuildProfile::Release.cargo_profile(), "release");
     }
