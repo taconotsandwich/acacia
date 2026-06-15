@@ -253,6 +253,10 @@ export struct TimelineClipRow {
     track-id: string,
     start-s: float,
     duration-s: float,
+    // Zero-based index of the owning track in `timeline-track-rows`, so the clip
+    // can be drawn on its lane from a single flat loop (Slint has no inline
+    // `for ... if` filter). -1 if the track is somehow absent.
+    lane-index: int,
 }
 
 // High-contrast monochrome palette shared across every panel.
