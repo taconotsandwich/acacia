@@ -175,6 +175,16 @@ export component TimelinePanel inherits Rectangle {
                         0, EditorBridge.timeline-duration-s);
                     EditorBridge.timeline-scrub(EditorBridge.timeline-playhead-s);
                 }
+                // End the scrub on release OR on grab loss (alt-tab / window
+                // deactivation mid-drag delivers `cancel`, not `up`). Without the
+                // cancel arm a lost pointer-up would latch `scrubbing` forever and
+                // silently freeze every inspector->viewport update. Mirrors the
+                // clip move/trim handlers below.
+                if (event.kind == PointerEventKind.cancel
+                    || (event.button == PointerEventButton.left
+                        && event.kind == PointerEventKind.up)) {
+                    EditorBridge.timeline-scrub-end();
+                }
             }
         }
         // Tick marks + labels (visual only; the scrub area underneath still

@@ -272,6 +272,68 @@ public class TimelineTomlTextTests
         Assert.Throws<FormatException>(() => TimelineTomlText.LoadAsset(@"other = 1"));
     }
 
+    /// <summary>
+    /// Round-trips the exact flat <c>.acaciadata</c> shape the editor's timeline writer
+    /// emits (acacia-editor, M1-M4): a root-level <c>type = "Timeline"</c> envelope header
+    /// followed by the timeline payload, with each track stamped a <c>binding</c> slot and
+    /// each clip given a default keyframe ramp + <c>interpolation</c>. The asset layer
+    /// splits the envelope <c>type</c> from the payload (see
+    /// <c>TomlReader.Parse</c>'s <c>(typeName, fields)</c> return); the timeline loader
+    /// consumes only the payload. This asserts the editor-authored payload satisfies the
+    /// strict loader -- no schema/binding/keyframe drift.
+    /// </summary>
+    [Fact]
+    public void Load_EditorAuthoredFlatAcaciaData_RoundTrips()
+    {
+        // Verbatim shape of the acacia-editor writer output (ids made deterministic).
+        const string toml = """
+            type = "Timeline"
+            schema = "acacia.timeline.v1"
+            duration = 10
+            markers = []
+            groups = []
+
+            [[bindings]]
+            id = "Root"
+            kind = "Entity"
+            required = true
+
+            [[tracks]]
+            id = "track-1"
+            name = "Hero Move"
+            type = "TransformPosition"
+            binding = "Root"
+            muted = false
+            locked = false
+
+            [[tracks.clips]]
+            id = "clip-1"
+            start = 0.0
+            duration = 4.0
+            interpolation = "Linear"
+            keyframes = [{ time = 0.0, value = [0.0, 0.0, 0.0] }, { time = 4.0, value = [0.0, 2.0, 0.0] }]
+            """;
+
+        var root = TimelineTomlText.Parse(toml);
+        // Envelope header is present and identifies the asset kind.
+        Assert.Equal("Timeline", root["type"]);
+        // The asset layer hands the loader the payload without the envelope discriminator.
+        root.Remove("type");
+
+        var asset = TimelineTomlLoader.Load(root);
+
+        Assert.Equal(TimelineAsset.V1Schema, asset.Schema);
+        Assert.Equal(10f, asset.Duration);
+        Assert.Equal(new TimelineBindingId("Root"), asset.Bindings[0].Id);
+        Assert.Single(asset.Tracks);
+        Assert.Equal(new TimelineTrackId("track-1"), asset.Tracks[0].Id);
+        Assert.Equal("Hero Move", asset.Tracks[0].Name);
+        Assert.Equal(new TimelineBindingId("Root"), asset.Tracks[0].BindingId);
+        Assert.False(asset.Tracks[0].TypeId.IsUnbound);
+        Assert.Empty(asset.Markers);
+        Assert.Empty(asset.Groups);
+    }
+
     // ---------------------------------------------------------------------
     // Tomlyn-only features that the previous hand-rolled parser did not support.
     // Adding these confirms the library upgrade actually buys us spec compliance.
