@@ -333,7 +333,11 @@ default_renderer = "{renderer_id}"
 "#;
 
 const DEFAULT_RENDERER: &str = r#"type = "AcaciaRendererAsset"
-rendering_path = 0
+# The runtime pipeline is the plugin-assembled deferred shape, so rendering_path
+# MUST be 2 (Deferred): any other value is a loud startup error until path
+# selection is wired to reshape the pipeline. The feature_assets below merge onto
+# that baseline (matching passes replace in place; ui_overlay adds).
+rendering_path = 2
 render_scale = 1.0
 hdr_format = 0
 ldr_format = 0
@@ -867,18 +871,15 @@ pub fn create_project(
         project_dir.join("assets/materials/default.acaciadata"),
         DEFAULT_MATERIAL,
     )?;
-    let feature_assets = [
-        shadow_feature_id,
-        opaque_feature_id,
-        skybox_feature_id,
-        tonemap_feature_id,
-        ui_overlay_feature_id,
-        composite_feature_id,
-    ]
-    .iter()
-    .map(|id| format!("\"{id}\""))
-    .collect::<Vec<_>>()
-    .join(", ");
+    // Authored additively onto the plugin-assembled deferred baseline, so this lists
+    // only dependency-safe passes: shadow (replaces the baseline's in place) and the
+    // UI overlay (added on top). The deferred 3D + post-process passes come from the
+    // baseline; the samples/ renderers show the full chains for full-replace authoring.
+    let feature_assets = [shadow_feature_id, ui_overlay_feature_id]
+        .iter()
+        .map(|id| format!("\"{id}\""))
+        .collect::<Vec<_>>()
+        .join(", ");
     std::fs::write(
         project_dir.join("assets/rendering/default_renderer.acaciadata"),
         DEFAULT_RENDERER.replace("{feature_assets}", &feature_assets),
