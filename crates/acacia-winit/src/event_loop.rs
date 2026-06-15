@@ -662,6 +662,12 @@ struct AcaciaApp {
     input_queue: Arc<Mutex<Vec<RawInputEvent>>>,
     #[cfg(not(target_arch = "wasm32"))]
     frame_start: Instant,
+    /// Active when the `ACACIA_CAPTURE_*` env vars request a headless
+    /// screenshot. Drives a CPU readback of the primary window's presented
+    /// frame to a PNG, then exits. Native-only (the web path renders to a
+    /// live canvas).
+    #[cfg(not(target_arch = "wasm32"))]
+    capture: Option<crate::capture::FrameCapture>,
     /// Maps each active platform touch contact id to a stable finger slot for
     /// the contact's lifetime. Native (iOS/Android) only; the web path keeps its
     /// own slot table inside the pointer-event listeners.
@@ -696,6 +702,8 @@ impl AcaciaApp {
             input_queue,
             #[cfg(not(target_arch = "wasm32"))]
             frame_start: Instant::now(),
+            #[cfg(not(target_arch = "wasm32"))]
+            capture: crate::capture::FrameCapture::from_env(),
             #[cfg(not(target_arch = "wasm32"))]
             touch_slots: [None; MAX_FINGERS],
             #[cfg(target_arch = "wasm32")]
@@ -909,7 +917,14 @@ impl AcaciaApp {
             let size = window.inner_size();
             #[cfg(target_arch = "wasm32")]
             let size = canvas_size.unwrap_or_else(|| window.inner_size());
-            match Surface::new(gpu, window.clone(), size.width.max(1), size.height.max(1)) {
+            let extra_usage = self.surface_extra_usage(id);
+            match Surface::new_with_usage(
+                gpu,
+                window.clone(),
+                size.width.max(1),
+                size.height.max(1),
+                extra_usage,
+            ) {
                 Ok(surface) => {
                     self.surfaces.insert(id, surface);
                 }
@@ -961,6 +976,23 @@ impl AcaciaApp {
         }
     }
 
+    /// Extra surface texture-usage flags for the active render mode. Headless
+    /// frame capture reads the primary window's presented texture back to the
+    /// CPU, which requires `COPY_SRC`; every other surface stays present-only.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn surface_extra_usage(&self, id: AcaciaWindowId) -> wgpu::TextureUsages {
+        if id == PRIMARY_WINDOW_ID && self.capture.is_some() {
+            wgpu::TextureUsages::COPY_SRC
+        } else {
+            wgpu::TextureUsages::empty()
+        }
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    fn surface_extra_usage(&self, _id: AcaciaWindowId) -> wgpu::TextureUsages {
+        wgpu::TextureUsages::empty()
+    }
+
     /// Rebuild the render surface for an existing window if it isn't already
     /// live. `create_native_window` builds the surface alongside the window on
     /// first launch; this is the mobile re-resume path, where the platform tore
@@ -983,7 +1015,14 @@ impl AcaciaApp {
             .map(|canvas| sync_canvas_backing_size(&canvas))
             .unwrap_or_else(|| window.inner_size());
         if let Some(gpu) = self.app.world.get_resource::<GpuDevice>() {
-            match Surface::new(gpu, window.clone(), size.width.max(1), size.height.max(1)) {
+            let extra_usage = self.surface_extra_usage(id);
+            match Surface::new_with_usage(
+                gpu,
+                window.clone(),
+                size.width.max(1),
+                size.height.max(1),
+                extra_usage,
+            ) {
                 Ok(surface) => {
                     self.surfaces.insert(id, surface);
                 }
@@ -1099,7 +1138,25 @@ impl AcaciaApp {
                 let _ = textures.remove_imported(texture_handle);
             }
             self.app.world.remove_resource::<FrameTarget>();
+
+            // Headless frame capture (native only): copy the freshly rendered
+            // swapchain texture back to the CPU before presenting it, then
+            // exit once the requested frame has been written.
+            #[cfg(not(target_arch = "wasm32"))]
+            let exit_after_capture = match (
+                self.capture.as_mut(),
+                self.app.world.get_resource::<GpuDevice>(),
+            ) {
+                (Some(capture), Some(gpu)) => capture.on_frame(gpu, &frame.texture),
+                _ => false,
+            };
+
             frame.present();
+
+            #[cfg(not(target_arch = "wasm32"))]
+            if exit_after_capture {
+                event_loop.exit();
+            }
         }
 
         #[cfg(not(target_arch = "wasm32"))]

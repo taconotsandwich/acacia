@@ -180,3 +180,97 @@ params = [
     { name = "punch", type = "u8" },
 ]
 doc = "Set or clear terrain hole bits inside an editor brush footprint."
+
+# -------------------------------------------------------------------------
+# Terrain tile content surface. Terrain STRUCTURE stays authored (the
+# TerrainData asset); these let a script supply tile CONTENT into an
+# authored grid cell. All pointer params marshal as IntPtr (terrain is in
+# the default `Acacia.Engine` namespace, so the `out_` out-param convention
+# does not apply); the high-level `Terrain` wrapper pins the buffers and
+# passes `(nint)`. Mirrors `acacia-scripting-ffi/src/ffi/terrain.rs`.
+# -------------------------------------------------------------------------
+
+[[functions]]
+name = "acacia_terrain_create_tile"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "x", type = "u32" },
+    { name = "y", type = "u32" },
+    { name = "heights_ptr", type = "*const f32" },
+    { name = "heights_len", type = "u32" },
+    { name = "splats_ptr", type = "*const u8" },
+    { name = "splats_len", type = "u32" },
+    { name = "holes_ptr", type = "*const u8" },
+    { name = "holes_len", type = "u32" },
+]
+doc = "Fill an empty terrain grid cell with caller-supplied tile content; the new tile becomes resident immediately. Returns AlreadyExists if the cell is occupied."
+
+[[functions]]
+name = "acacia_terrain_update_tile"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "x", type = "u32" },
+    { name = "y", type = "u32" },
+    { name = "heights_ptr", type = "*const f32" },
+    { name = "heights_len", type = "u32" },
+    { name = "splats_ptr", type = "*const u8" },
+    { name = "splats_len", type = "u32" },
+    { name = "holes_ptr", type = "*const u8" },
+    { name = "holes_len", type = "u32" },
+]
+doc = "Whole-tile replace of a resident tile's content. Returns InvalidHandle if the tile is not resident."
+
+[[functions]]
+name = "acacia_terrain_write_heights"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "x", type = "u32" },
+    { name = "y", type = "u32" },
+    { name = "region_x", type = "u32" },
+    { name = "region_y", type = "u32" },
+    { name = "region_w", type = "u32" },
+    { name = "region_h", type = "u32" },
+    { name = "heights_ptr", type = "*const f32" },
+    { name = "heights_len", type = "u32" },
+]
+doc = "Write a sub-rectangle of world-space heights into a resident tile's heightmap, row-major."
+
+[[functions]]
+name = "acacia_terrain_read_heights"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "x", type = "u32" },
+    { name = "y", type = "u32" },
+    { name = "region_x", type = "u32" },
+    { name = "region_y", type = "u32" },
+    { name = "region_w", type = "u32" },
+    { name = "region_h", type = "u32" },
+    { name = "out_heights_ptr", type = "*mut f32" },
+    { name = "out_heights_len", type = "u32" },
+]
+doc = "Read a sub-rectangle of a resident tile's heightmap into the caller's buffer as world-space floats, row-major."
+
+[[functions]]
+name = "acacia_terrain_release_tile"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "x", type = "u32" },
+    { name = "y", type = "u32" },
+]
+doc = "Evict a script-created tile: drop its CPU data, release its GPU slot, remove its collider. Returns InvalidHandle for a streamed tile or an empty cell."
+
+[[functions]]
+name = "acacia_terrain_get_tile_state"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "x", type = "u32" },
+    { name = "y", type = "u32" },
+    { name = "out_state", type = "*mut u32" },
+]
+doc = "Write the tile state at (x, y) as a u32: 0 = Unloaded, 1 = Loading, 2 = Loaded, 3 = Active."

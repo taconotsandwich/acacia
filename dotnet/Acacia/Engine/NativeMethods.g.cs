@@ -2680,6 +2680,30 @@ internal static partial class NativeMethods
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_terrain_editor_set_hole(Entity entity, float world_x, float world_z, float brush_radius, byte punch);
 
+    /// <summary>Fill an empty terrain grid cell with caller-supplied tile content; the new tile becomes resident immediately. Returns AlreadyExists if the cell is occupied.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_terrain_create_tile(Entity entity, uint x, uint y, IntPtr heights_ptr, uint heights_len, IntPtr splats_ptr, uint splats_len, IntPtr holes_ptr, uint holes_len);
+
+    /// <summary>Whole-tile replace of a resident tile's content. Returns InvalidHandle if the tile is not resident.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_terrain_update_tile(Entity entity, uint x, uint y, IntPtr heights_ptr, uint heights_len, IntPtr splats_ptr, uint splats_len, IntPtr holes_ptr, uint holes_len);
+
+    /// <summary>Write a sub-rectangle of world-space heights into a resident tile's heightmap, row-major.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_terrain_write_heights(Entity entity, uint x, uint y, uint region_x, uint region_y, uint region_w, uint region_h, IntPtr heights_ptr, uint heights_len);
+
+    /// <summary>Read a sub-rectangle of a resident tile's heightmap into the caller's buffer as world-space floats, row-major.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_terrain_read_heights(Entity entity, uint x, uint y, uint region_x, uint region_y, uint region_w, uint region_h, IntPtr out_heights_ptr, uint out_heights_len);
+
+    /// <summary>Evict a script-created tile: drop its CPU data, release its GPU slot, remove its collider. Returns InvalidHandle for a streamed tile or an empty cell.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_terrain_release_tile(Entity entity, uint x, uint y);
+
+    /// <summary>Write the tile state at (x, y) as a u32: 0 = Unloaded, 1 = Loading, 2 = Loaded, 3 = Active.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_terrain_get_tile_state(Entity entity, uint x, uint y, IntPtr out_state);
+
     /// <summary>Create a new runtime Texture2D with the given dimensions and format.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_texture2d_create(uint width, uint height, byte format, IntPtr out_handle);

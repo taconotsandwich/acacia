@@ -371,6 +371,7 @@ impl NativeAotRuntime {
             fn managed_play_enter();
             fn managed_play_exit();
             fn managed_play_free();
+            fn managed_apply_project_renderer();
         }
 
         // Reinterpret each linked symbol as its typed function-pointer alias.
@@ -410,6 +411,12 @@ impl NativeAotRuntime {
                 play_enter: bind!(managed_play_enter as ManagedPlayEnterFn),
                 play_exit: bind!(managed_play_exit as ManagedPlayExitFn),
                 play_free: bind!(managed_play_free as ManagedPlayFreeFn),
+                // The startup project-renderer merge is a `[UnmanagedCallersOnly]`
+                // export in the same managed class as the play-lifecycle hooks
+                // above, so the force-loaded iOS archive always provides it.
+                apply_project_renderer: Some(bind!(
+                    managed_apply_project_renderer as ManagedApplyProjectRendererFn
+                )),
                 // No dynamic native-plugin loading on iOS -- see the note above.
                 register_plugin_library: None,
                 unregister_plugin_library: None,
