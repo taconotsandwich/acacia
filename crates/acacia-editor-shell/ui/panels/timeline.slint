@@ -1,0 +1,220 @@
+import { Theme } from "../theme.slint";
+import { EditorBridge } from "../bridge.slint";
+import { ListView } from "std-widgets.slint";
+
+// Timeline panel (M1, read-only): a header with the selected timeline's name and
+// duration, a left track gutter (one row per TimelineTrack: name, type, mute/lock
+// flags, clip count), and a right clip list (one row per clip: id, track, time
+// span). The panel reads its data from the EditorBridge global, populated by
+// dock::sinks::set_timeline from the selected timeline `.acaciadata`. Editing,
+// the time-axis canvas, and transport land in later milestones; this is the
+// create-and-inspect increment.
+export component TimelinePanel inherits Rectangle {
+    background: Theme.panel-bg;
+
+    VerticalLayout {
+        // Header: which timeline is shown and its total duration.
+        Rectangle {
+            height: Theme.toolbar-height;
+            background: Theme.header-bg;
+            HorizontalLayout {
+                padding-left: Theme.content-inset;
+                padding-right: Theme.content-inset;
+                spacing: Theme.spacing-loose;
+                Text {
+                    text: EditorBridge.timeline-has-selection
+                        ? EditorBridge.timeline-asset-name
+                        : "Timeline";
+                    color: Theme.text;
+                    font-size: Theme.font-body;
+                    font-family: Theme.ui-font;
+                    font-weight: 700;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                    overflow: elide;
+                }
+                Text {
+                    text: EditorBridge.timeline-has-selection
+                        ? "Duration \{EditorBridge.timeline-duration-s} s"
+                        : "";
+                    color: Theme.dim-text;
+                    font-size: Theme.font-label;
+                    font-family: Theme.ui-font;
+                    vertical-alignment: center;
+                }
+            }
+        }
+
+        // Empty state when no timeline asset is selected.
+        if !EditorBridge.timeline-has-selection: Rectangle {
+            vertical-stretch: 1;
+            Text {
+                text: "Select a timeline asset to inspect its tracks and clips.";
+                color: Theme.dim-text;
+                font-size: Theme.font-body;
+                font-family: Theme.ui-font;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+
+        if EditorBridge.timeline-has-selection: HorizontalLayout {
+            vertical-stretch: 1;
+            padding: 2px;
+            spacing: Theme.spacing-tight;
+
+            // Track gutter.
+            Rectangle {
+                horizontal-stretch: 1;
+                min-width: 200px;
+                VerticalLayout {
+                    Text {
+                        text: "Tracks";
+                        color: Theme.dim-text;
+                        font-size: Theme.font-body;
+                        font-family: Theme.ui-font;
+                        font-weight: 700;
+                        height: Theme.row-height;
+                        vertical-alignment: center;
+                        x: Theme.spacing-tight;
+                    }
+                    ListView {
+                        vertical-stretch: 1;
+                        for row in EditorBridge.timeline-track-rows: Rectangle {
+                            width: parent.width;
+                            height: Theme.row-height;
+                            HorizontalLayout {
+                                padding-left: 4px;
+                                padding-right: 4px;
+                                spacing: Theme.spacing-norm;
+                                Text {
+                                    text: row.name == "" ? row.track-id : row.name;
+                                    color: row.muted ? Theme.dim-text : Theme.text;
+                                    font-size: Theme.font-body;
+                                    font-family: Theme.ui-font;
+                                    vertical-alignment: center;
+                                    horizontal-stretch: 1;
+                                    overflow: elide;
+                                }
+                                Text {
+                                    text: row.type-name;
+                                    color: Theme.dim-text;
+                                    font-size: Theme.font-body;
+                                    font-family: Theme.ui-font;
+                                    vertical-alignment: center;
+                                    width: 130px;
+                                    overflow: elide;
+                                }
+                                // Mute / lock flags, dimmed when off.
+                                Text {
+                                    text: "M";
+                                    color: row.muted ? Theme.text : Theme.soft-border;
+                                    font-size: Theme.font-body;
+                                    font-family: Theme.ui-font;
+                                    vertical-alignment: center;
+                                    width: 14px;
+                                    horizontal-alignment: center;
+                                }
+                                Text {
+                                    text: "L";
+                                    color: row.locked ? Theme.text : Theme.soft-border;
+                                    font-size: Theme.font-body;
+                                    font-family: Theme.ui-font;
+                                    vertical-alignment: center;
+                                    width: 14px;
+                                    horizontal-alignment: center;
+                                }
+                                Text {
+                                    text: row.clip-count == 1 ? "\{row.clip-count} clip" : "\{row.clip-count} clips";
+                                    color: Theme.dim-text;
+                                    font-size: Theme.font-caption;
+                                    font-family: Theme.ui-font;
+                                    vertical-alignment: center;
+                                    width: 56px;
+                                    horizontal-alignment: right;
+                                }
+                            }
+                        }
+                    }
+                    Text {
+                        text: EditorBridge.timeline-track-rows.length == 0 ? "No tracks yet" : "";
+                        color: Theme.dim-text;
+                        font-size: Theme.font-caption;
+                        font-family: Theme.ui-font;
+                        height: EditorBridge.timeline-track-rows.length == 0 ? Theme.row-height : 0px;
+                        vertical-alignment: center;
+                        x: Theme.spacing-tight;
+                        overflow: elide;
+                    }
+                }
+            }
+
+            // Clip list (flat for M1; a time-axis canvas replaces this in M3).
+            Rectangle {
+                horizontal-stretch: 1;
+                min-width: 180px;
+                VerticalLayout {
+                    Text {
+                        text: "Clips";
+                        color: Theme.dim-text;
+                        font-size: Theme.font-body;
+                        font-family: Theme.ui-font;
+                        font-weight: 700;
+                        height: Theme.row-height;
+                        vertical-alignment: center;
+                        x: Theme.spacing-tight;
+                    }
+                    ListView {
+                        vertical-stretch: 1;
+                        for row in EditorBridge.timeline-clip-rows: Rectangle {
+                            width: parent.width;
+                            height: Theme.row-height;
+                            HorizontalLayout {
+                                padding-left: 4px;
+                                padding-right: 4px;
+                                spacing: Theme.spacing-norm;
+                                Text {
+                                    text: row.clip-id == "" ? "(clip)" : row.clip-id;
+                                    color: Theme.text;
+                                    font-size: Theme.font-body;
+                                    font-family: Theme.ui-font;
+                                    vertical-alignment: center;
+                                    horizontal-stretch: 1;
+                                    overflow: elide;
+                                }
+                                Text {
+                                    text: row.track-id;
+                                    color: Theme.dim-text;
+                                    font-size: Theme.font-caption;
+                                    font-family: Theme.ui-font;
+                                    vertical-alignment: center;
+                                    width: 110px;
+                                    overflow: elide;
+                                }
+                                Text {
+                                    text: "\{row.start-s}–\{row.start-s + row.duration-s} s";
+                                    color: Theme.dim-text;
+                                    font-size: Theme.font-body;
+                                    font-family: Theme.ui-font;
+                                    vertical-alignment: center;
+                                    width: 96px;
+                                    horizontal-alignment: right;
+                                }
+                            }
+                        }
+                    }
+                    Text {
+                        text: EditorBridge.timeline-clip-rows.length == 0 ? "No clips yet" : "";
+                        color: Theme.dim-text;
+                        font-size: Theme.font-caption;
+                        font-family: Theme.ui-font;
+                        height: EditorBridge.timeline-clip-rows.length == 0 ? Theme.row-height : 0px;
+                        vertical-alignment: center;
+                        x: Theme.spacing-tight;
+                        overflow: elide;
+                    }
+                }
+            }
+        }
+    }
+}

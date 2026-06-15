@@ -617,8 +617,8 @@ fn sort_bottom_tabs_in_node(node: &mut DockNode, order: &[(&str, usize)]) {
 mod tests {
     use super::*;
     use crate::dock::registry::{
-        ASSETS, ASSET_PREVIEW, DEBUGGER, GAME_VIEW, INSPECTOR, LOG, PROFILER, TASKS, VIEWPORT,
-        WORLD_HIERARCHY,
+        ASSETS, ASSET_PREVIEW, DEBUGGER, GAME_VIEW, INSPECTOR, LOG, PROFILER, TASKS, TIMELINE,
+        VIEWPORT, WORLD_HIERARCHY,
     };
     use std::fs;
     use std::path::{Path, PathBuf};
@@ -797,7 +797,7 @@ mod tests {
             .layout
             .leaves
             .iter()
-            .position(|l| l.tabs == [ASSETS, LOG, DEBUGGER, PROFILER, TASKS])
+            .position(|l| l.tabs == [ASSETS, LOG, DEBUGGER, PROFILER, TIMELINE, TASKS])
             .expect("bottom leaf present");
         state.select_tab(leaf_index, 1);
         let path = state.layout.leaves[leaf_index].path.clone();
@@ -850,7 +850,7 @@ mod tests {
             .layout
             .leaves
             .iter()
-            .position(|l| l.tabs == [ASSETS, LOG, DEBUGGER, PROFILER, TASKS])
+            .position(|l| l.tabs == [ASSETS, LOG, DEBUGGER, PROFILER, TIMELINE, TASKS])
             .unwrap();
         // Drop World Hierarchy into the center of the bottom leaf.
         state.drop_panel(target, WORLD_HIERARCHY, 0.5, 0.5);
@@ -1031,7 +1031,7 @@ mod tests {
             .layout
             .leaves
             .iter()
-            .position(|l| l.tabs == [ASSETS, LOG, DEBUGGER, PROFILER, TASKS])
+            .position(|l| l.tabs == [ASSETS, LOG, DEBUGGER, PROFILER, TIMELINE, TASKS])
             .unwrap();
         state.drop_panel_zone(
             target,

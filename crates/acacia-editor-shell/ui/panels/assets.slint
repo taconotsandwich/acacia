@@ -266,6 +266,12 @@ export component AssetsPanel inherits Rectangle {
                     }
                 }
                 MenuItem {
+                    title: "New Timeline";
+                    activated => {
+                        EditorBridge.create-timeline();
+                    }
+                }
+                MenuItem {
                     title: "New UI Document";
                     activated => {
                         EditorBridge.create-ui-document();

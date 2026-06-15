@@ -235,6 +235,26 @@ export struct GpuPassRow {
     ms-text: string,
 }
 
+// Timeline panel row models. Populated by dock::sinks::set_timeline from the
+// selected timeline `.acaciadata`'s parsed document (the snapshot's
+// timeline_panel). `start-s`/`duration-s` are seconds for lane positioning.
+export struct TimelineTrackRow {
+    track-id: string,
+    name: string,
+    // The track's built-in type, e.g. "TransformPosition" (empty if unspecified).
+    type-name: string,
+    muted: bool,
+    locked: bool,
+    clip-count: int,
+}
+
+export struct TimelineClipRow {
+    clip-id: string,
+    track-id: string,
+    start-s: float,
+    duration-s: float,
+}
+
 // High-contrast monochrome palette shared across every panel.
 export global Theme {
     out property <color> window-bg: #050505;

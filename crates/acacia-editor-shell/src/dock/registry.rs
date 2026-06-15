@@ -14,6 +14,7 @@ pub const ASSETS: &str = "assets";
 pub const LOG: &str = "log";
 pub const DEBUGGER: &str = "debugger";
 pub const PROFILER: &str = "profiler";
+pub const TIMELINE: &str = "timeline";
 pub const TASKS: &str = "tasks";
 
 /// A coarse home region, used to place a panel when it is opened from the Window
@@ -99,6 +100,12 @@ const DESCRIPTORS: &[PanelDescriptor] = &[
         default_region: Region::Bottom,
     },
     PanelDescriptor {
+        id: TIMELINE,
+        title: "Timeline",
+        closable: true,
+        default_region: Region::Bottom,
+    },
+    PanelDescriptor {
         id: TASKS,
         title: "Tasks",
         closable: true,
@@ -164,6 +171,7 @@ pub fn default_tree() -> DockTree {
                                 LOG.to_string(),
                                 DEBUGGER.to_string(),
                                 PROFILER.to_string(),
+                                TIMELINE.to_string(),
                                 TASKS.to_string(),
                             ]),
                         ),
