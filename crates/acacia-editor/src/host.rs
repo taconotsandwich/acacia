@@ -6444,13 +6444,13 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
         "Acacia.Editor.Assets.EditorAssets.CreateTimeline" => route_descriptor(
             route,
             "command+value",
-            "Create an empty timeline asset for the timeline editor at assets/timelines/<name>.actimeline.",
+            "Create an empty timeline asset for the timeline editor at assets/timelines/<name>.acaciadata.",
             vec![
                 route_arg(
                     "name",
                     "string",
                     true,
-                    "Asset file stem; written to assets/timelines/<name>.actimeline.",
+                    "Asset file stem; written to assets/timelines/<name>.acaciadata.",
                 ),
                 route_arg(
                     "duration",
@@ -6461,7 +6461,7 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
             ],
             "string path",
             vec![
-                "The created file contains a [timeline] document with empty tracks, signals, and groups.",
+                "The created file is a typed data asset (type = \"Timeline\") with empty bindings, tracks, markers, and groups.",
                 "The Timeline inspector exposes duration editing and read-only counts.",
             ],
         ),
