@@ -97,6 +97,7 @@ const SUPPORTED_ROUTES: &[&str] = &[
     "Acacia.Editor.Assets.NodeAssets.SetNodeField",
     "Acacia.Editor.UI.UIDocuments.SetElementField",
     "Acacia.Editor.UI.UIDocuments.InsertElementTemplate",
+    "Acacia.Editor.UI.UIDocuments.PrepareAuthoringIds",
     "Acacia.Editor.Assets.EditorAssets.StartAssetEditing",
     "Acacia.Editor.Assets.EditorAssets.StopAssetEditing",
     "Acacia.Editor.Undo.EditorUndo.CanUndo",
@@ -1165,6 +1166,9 @@ impl EditorHost {
             "Acacia.Editor.UI.UIDocuments.InsertElementTemplate" => {
                 self.insert_ui_document_element_template_route(&request)
             }
+            "Acacia.Editor.UI.UIDocuments.PrepareAuthoringIds" => {
+                self.prepare_ui_document_authoring_ids_route(&request)
+            }
             "Acacia.Editor.Assets.EditorAssets.StartAssetEditing"
             | "Acacia.Editor.Assets.EditorAssets.StopAssetEditing" => command_response(
                 EditorCommandResult::no_op(
@@ -1928,6 +1932,17 @@ impl EditorHost {
             .service
             .insert_ui_document_template(&asset, &parent, &template);
         command_response(result, inserted_id.map(EditorHostValue::String))
+    }
+
+    fn prepare_ui_document_authoring_ids_route(
+        &mut self,
+        request: &EditorHostRequest,
+    ) -> EditorHostResponse {
+        let asset = match string_arg(request, "asset") {
+            Ok(asset) => asset,
+            Err(response) => return response,
+        };
+        command_response(self.service.prepare_ui_document_authoring_ids(&asset), None)
     }
 
     fn asset_path_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
@@ -5988,6 +6003,14 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
             "string inserted data-acacia-id",
             vec!["Errors when the asset is not a UIDocument source, the document lacks stable element ids, the parent element is missing, the template key is unknown, or the markup cannot be parsed. Journaled for undo/redo and reimports the asset."],
         ),
+        "Acacia.Editor.UI.UIDocuments.PrepareAuthoringIds" => route_descriptor(
+            route,
+            "command",
+            "Explicitly rewrite an imported UIDocument source to add stable data-acacia-id attributes for strict hierarchy authoring.",
+            vec![route_arg("asset", "string AssetId", true, "UIDocument asset id.")],
+            "command result",
+            vec!["Errors when the asset is not a UIDocument source, existing data-acacia-id values are duplicated, or the markup cannot be parsed. Journaled for undo/redo and reimports the asset."],
+        ),
         "Acacia.Editor.Assets.EditorAssets.StartAssetEditing"
         | "Acacia.Editor.Assets.EditorAssets.StopAssetEditing" => route_descriptor(
             route,
@@ -7453,6 +7476,49 @@ mod tests {
         assert!(undone.is_success());
         let undone_markup = std::fs::read_to_string(project_dir.join(&document_path)).unwrap();
         assert!(!undone_markup.contains("data-acacia-id=\"button-2\""));
+    }
+
+    #[test]
+    fn host_routes_ui_document_prepare_authoring_ids_and_undo() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let (mut service, _) =
+            EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+                .unwrap();
+        let document_path = project_dir.join("assets/ui/imported.html");
+        std::fs::create_dir_all(document_path.parent().unwrap()).unwrap();
+        std::fs::write(
+            &document_path,
+            "<!doctype html>\n<html><head><style>#play { background-image: url(\"play.png\"); }</style></head><body><div id=\"play\"><span>Play</span></div></body></html>\n",
+        )
+        .unwrap();
+        service.register_asset("assets/ui/imported.html");
+        let asset_id = service
+            .snapshot()
+            .assets
+            .iter()
+            .find(|asset| asset.path == "assets/ui/imported.html")
+            .unwrap()
+            .id
+            .clone();
+        let mut host = EditorHost::with_service(service);
+
+        let prepared = host.dispatch(
+            EditorHostRequest::command("Acacia.Editor.UI.UIDocuments.PrepareAuthoringIds")
+                .with_argument("asset", asset_id.into()),
+        );
+        assert!(prepared.is_success());
+        let markup = std::fs::read_to_string(&document_path).unwrap();
+        assert!(markup.contains("id=\"play\" data-acacia-id=\"play\""));
+        assert!(markup.contains("<span data-acacia-id=\"span\">Play</span>"));
+        assert!(markup.contains("url(\"play.png\")"));
+
+        let undone = host.dispatch(EditorHostRequest::command(
+            "Acacia.Editor.Undo.EditorUndo.Undo",
+        ));
+        assert!(undone.is_success());
+        let undone_markup = std::fs::read_to_string(&document_path).unwrap();
+        assert!(!undone_markup.contains("data-acacia-id"));
     }
 
     #[test]

@@ -1101,66 +1101,31 @@ component UiElementRow inherits Rectangle {
     }
 }
 
-component UiTemplateRow inherits Rectangle {
+component UiAuthoringActionRow inherits Rectangle {
     in property <InspectorRow> item;
-
-    property <length> label-width: root.width < 240px ? 0px : 56px;
-    property <length> content-x: Theme.content-inset + root.label-width;
-    property <length> control-y: (root.height - Theme.field-height) / 2;
-    property <length> available-width: Math.max(0px, root.width - root.content-x - Theme.content-inset - Theme.spacing-tight * 2);
-    property <length> button-width: root.available-width / 3;
-    property <bool> compact-buttons: root.button-width < 52px;
 
     background: Theme.panel-bg;
 
     AlignedText {
-        visible: root.label-width > 0px;
         x: Theme.content-inset;
         y: 0;
-        width: root.label-width - Theme.spacing-tight;
+        width: Math.max(0px, root.width - 176px);
         height: 100%;
-        text: "Add";
+        text: root.item.name;
         color: Theme.dim-text;
         label-font-size: Theme.font-label;
         overflow: elide;
     }
 
     FlatButton {
-        x: root.content-x;
-        y: root.control-y;
-        width: root.button-width;
+        x: Math.max(Theme.content-inset + 96px, root.width - 166px);
+        y: (root.height - Theme.field-height) / 2;
+        width: 156px;
         control-height: Theme.field-height;
-        text: root.compact-buttons ? "" : "Panel";
-        icon: Icons.plus;
-        tooltip: "Add Panel to " + root.item.value;
+        text: root.item.value;
+        tooltip: "Write stable data-acacia-id attributes into this UIDocument";
         clicked => {
-            EditorBridge.insert-ui-template(root.item.raw-value, root.item.component, "panel");
-        }
-    }
-
-    FlatButton {
-        x: root.content-x + root.button-width + Theme.spacing-tight;
-        y: root.control-y;
-        width: root.button-width;
-        control-height: Theme.field-height;
-        text: root.compact-buttons ? "" : "Label";
-        icon: Icons.plus;
-        tooltip: "Add Label to " + root.item.value;
-        clicked => {
-            EditorBridge.insert-ui-template(root.item.raw-value, root.item.component, "label");
-        }
-    }
-
-    FlatButton {
-        x: root.content-x + (root.button-width + Theme.spacing-tight) * 2;
-        y: root.control-y;
-        width: root.button-width;
-        control-height: Theme.field-height;
-        text: root.compact-buttons ? "" : "Button";
-        icon: Icons.plus;
-        tooltip: "Add Button to " + root.item.value;
-        clicked => {
-            EditorBridge.insert-ui-template(root.item.raw-value, root.item.component, "button");
+            EditorBridge.prepare-ui-document-authoring(root.item.raw-value);
         }
     }
 }
@@ -1978,10 +1943,10 @@ component InspectorDataRow inherits Rectangle {
     in property <string> target-type;
 
     property <bool> section-row: root.item.editor-kind == "section-header" || root.item.editor-kind == "ui-section-header";
-    property <bool> ui-template-row: root.item.editor-kind == "ui-template-row";
-    property <bool> stacked-value: root.width < 360px && !root.section-row && !root.ui-template-row && root.item.editor-kind != "ui-element" && root.item.editor-kind != "bool";
+    property <bool> ui-authoring-action-row: root.item.editor-kind == "ui-authoring-action-row";
+    property <bool> stacked-value: root.width < 360px && !root.section-row && !root.ui-authoring-action-row && root.item.editor-kind != "ui-element" && root.item.editor-kind != "bool";
 
-    height: root.section-row ? 34px : (root.ui-template-row ? 34px : (root.item.editor-kind == "ui-element" ? 30px : (root.stacked-value ? 54px : 32px)));
+    height: root.section-row ? 34px : (root.ui-authoring-action-row ? 34px : (root.item.editor-kind == "ui-element" ? 30px : (root.stacked-value ? 54px : 32px)));
 
     if root.item.editor-kind == "section-header": SectionHeader {
         width: 100%;
@@ -2002,13 +1967,13 @@ component InspectorDataRow inherits Rectangle {
         item: root.item;
     }
 
-    if root.ui-template-row: UiTemplateRow {
+    if root.ui-authoring-action-row: UiAuthoringActionRow {
         width: 100%;
         height: 100%;
         item: root.item;
     }
 
-    if !root.section-row && !root.ui-template-row && root.item.editor-kind != "ui-element": FieldEditorRow {
+    if !root.section-row && !root.ui-authoring-action-row && root.item.editor-kind != "ui-element": FieldEditorRow {
         width: 100%;
         height: 100%;
         item: root.item;
