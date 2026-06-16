@@ -151,17 +151,17 @@ impl DockState {
     /// Whether the viewport panel is currently docked (gates the readback timer).
     pub fn is_viewport_mounted(&self) -> bool {
         self.tree.is_mounted(registry::VIEWPORT)
-            || self.tree.is_mounted(registry::PLAY_VIEW)
+            || self.tree.is_mounted(registry::GAME_VIEW)
             || self.is_floating(registry::VIEWPORT)
-            || self.is_floating(registry::PLAY_VIEW)
+            || self.is_floating(registry::GAME_VIEW)
     }
 
-    pub fn is_world_view_visible(&self) -> bool {
+    pub fn is_viewport_visible(&self) -> bool {
         self.tree.is_selected(registry::VIEWPORT) || self.is_floating(registry::VIEWPORT)
     }
 
-    pub fn is_play_view_visible(&self) -> bool {
-        self.tree.is_selected(registry::PLAY_VIEW) || self.is_floating(registry::PLAY_VIEW)
+    pub fn is_game_view_visible(&self) -> bool {
+        self.tree.is_selected(registry::GAME_VIEW) || self.is_floating(registry::GAME_VIEW)
     }
 
     /// Whether the profiler panel is currently docked.
@@ -464,7 +464,7 @@ fn splitter_slot(sp: &SplitterLayout) -> SplitterSlot {
 mod tests {
     use super::*;
     use crate::dock::registry::{
-        ASSETS, CONSOLE, INSPECTOR, PLAY_VIEW, PROFILER, TASKS, VIEWPORT, WORLD_HIERARCHY,
+        ASSETS, CONSOLE, GAME_VIEW, INSPECTOR, PROFILER, TASKS, VIEWPORT, WORLD_HIERARCHY,
     };
     use std::fs;
     use std::path::{Path, PathBuf};
@@ -500,18 +500,18 @@ mod tests {
     }
 
     #[test]
-    fn bind_project_restores_world_view_as_authoring_surface() {
-        let project = TempProject::new("world-view-authoring");
+    fn bind_project_restores_viewport_as_authoring_surface() {
+        let project = TempProject::new("viewport-authoring");
         let mut saved_tree = registry::default_tree();
-        assert!(saved_tree.select_panel(PLAY_VIEW));
-        assert!(saved_tree.is_selected(PLAY_VIEW));
+        assert!(saved_tree.select_panel(GAME_VIEW));
+        assert!(saved_tree.is_selected(GAME_VIEW));
         persist::save(project.path(), &saved_tree, &[]).unwrap();
 
         let mut state = DockState::new();
         state.bind_project(project.path().to_path_buf());
 
-        assert!(state.is_world_view_visible());
-        assert!(!state.is_play_view_visible());
+        assert!(state.is_viewport_visible());
+        assert!(!state.is_game_view_visible());
     }
 
     #[test]
@@ -616,7 +616,7 @@ mod tests {
             .layout
             .leaves
             .iter()
-            .position(|l| l.tabs == [VIEWPORT, PLAY_VIEW])
+            .position(|l| l.tabs == [VIEWPORT, GAME_VIEW])
             .unwrap();
         // Drop Inspector on the left edge of the viewport leaf -> a new split.
         state.drop_panel(target, INSPECTOR, 0.05, 0.5);
@@ -734,7 +734,7 @@ mod tests {
             .layout
             .leaves
             .iter()
-            .position(|l| l.tabs == [VIEWPORT, PLAY_VIEW])
+            .position(|l| l.tabs == [VIEWPORT, GAME_VIEW])
             .unwrap();
         let r = a.layout.leaves[target].rect.clone();
         // A left-edge cursor in the body.
@@ -800,7 +800,7 @@ mod tests {
             .layout
             .leaves
             .iter()
-            .position(|l| l.tabs == [VIEWPORT, PLAY_VIEW])
+            .position(|l| l.tabs == [VIEWPORT, GAME_VIEW])
             .unwrap();
         state.drop_panel_zone(
             target,
@@ -849,12 +849,12 @@ mod tests {
     fn viewport_mounted_reflects_the_tree() {
         let mut state = DockState::new();
         assert!(state.is_viewport_mounted());
-        assert!(state.is_world_view_visible() || state.is_play_view_visible());
+        assert!(state.is_viewport_visible() || state.is_game_view_visible());
         state.tree.close_panel(VIEWPORT);
-        state.tree.close_panel(PLAY_VIEW);
+        state.tree.close_panel(GAME_VIEW);
         assert!(!state.is_viewport_mounted());
-        assert!(!state.is_world_view_visible());
-        assert!(!state.is_play_view_visible());
+        assert!(!state.is_viewport_visible());
+        assert!(!state.is_game_view_visible());
         // Inspector is unaffected.
         assert!(state.tree.is_mounted(INSPECTOR));
     }

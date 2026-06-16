@@ -8,7 +8,7 @@ pub const WORLD_HIERARCHY: &str = "world-hierarchy";
 pub const NODE_HIERARCHY: &str = "node-hierarchy";
 pub const UI_HIERARCHY: &str = "ui-hierarchy";
 pub const VIEWPORT: &str = "viewport";
-pub const PLAY_VIEW: &str = "play-view";
+pub const GAME_VIEW: &str = "game-view";
 pub const INSPECTOR: &str = "inspector";
 pub const ASSETS: &str = "assets";
 pub const CONSOLE: &str = "console";
@@ -56,13 +56,13 @@ const DESCRIPTORS: &[PanelDescriptor] = &[
     },
     PanelDescriptor {
         id: VIEWPORT,
-        title: "World View",
+        title: "Viewport",
         closable: false,
         default_region: Region::Center,
     },
     PanelDescriptor {
-        id: PLAY_VIEW,
-        title: "Play View",
+        id: GAME_VIEW,
+        title: "Game View",
         closable: true,
         default_region: Region::Center,
     },
@@ -122,7 +122,7 @@ fn child(weight: f32, node: DockNode) -> DockChild {
     DockChild { weight, node }
 }
 
-/// The factory layout: the three authoring hierarchies on the left, World/Play
+/// The factory layout: the three authoring hierarchies on the left, Viewport/Game
 /// View over Assets/Log/Profiler/Tasks in the center, Inspector on the right.
 pub fn default_tree() -> DockTree {
     DockTree::new(DockNode::Split {
@@ -143,7 +143,7 @@ pub fn default_tree() -> DockTree {
                     children: vec![
                         child(
                             0.70,
-                            DockNode::leaf_tabs(vec![VIEWPORT.to_string(), PLAY_VIEW.to_string()]),
+                            DockNode::leaf_tabs(vec![VIEWPORT.to_string(), GAME_VIEW.to_string()]),
                         ),
                         child(
                             0.30,

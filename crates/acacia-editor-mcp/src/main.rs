@@ -169,7 +169,7 @@ mod tests {
         )
         .unwrap();
         let list: Value = serde_json::from_str(&list).unwrap();
-        assert_eq!(list["result"]["tools"].as_array().unwrap().len(), 6);
+        assert_eq!(list["result"]["tools"].as_array().unwrap().len(), 7);
     }
 
     #[test]

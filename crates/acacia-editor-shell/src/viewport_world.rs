@@ -111,7 +111,7 @@ pub fn canonicalize_node_file(
 
         if !keep_scripts && !node.scripts.is_empty() {
             warnings.push(format!(
-                "Scripts on '{}' are not executed in World View.",
+                "Scripts on '{}' are not executed in the Viewport.",
                 node.name
             ));
             node.scripts = toml::Table::new();
@@ -469,13 +469,13 @@ mod tests {
         let registry = app.world.get_resource::<NodeComponentRegistry>().unwrap();
         assert!(
             registry.get_by_name("UICanvas").is_some(),
-            "World View must preserve UICanvas instead of dropping it as unknown"
+            "Viewport must preserve UICanvas instead of dropping it as unknown"
         );
         assert!(
             app.world
                 .get_resource::<acacia_ui::UiDocumentAssets>()
                 .is_some(),
-            "World View must provide the UI document cache used by UICanvas"
+            "Viewport must provide the UI document cache used by UICanvas"
         );
         let pipeline = app.world.get_resource::<RenderPipeline>().unwrap();
         assert!(
@@ -483,7 +483,7 @@ mod tests {
                 .feature_info()
                 .iter()
                 .any(|feature| feature.id == "acacia::ui_overlay"),
-            "World View must install the UI overlay render feature"
+            "Viewport must install the UI overlay render feature"
         );
     }
 

@@ -50,7 +50,7 @@ component Separator inherits Rectangle {
     background: Theme.border;
 }
 
-export component PlayViewPanel inherits Rectangle {
+export component GameViewPanel inherits Rectangle {
     background: #000000;
     border-color: Theme.border;
     border-width: 1px;
@@ -78,44 +78,44 @@ export component PlayViewPanel inherits Rectangle {
                 // aspect-ratio selector, the stats toggle, and the camera status.
                 SegmentButton {
                     text: "Free";
-                    tooltip: "Use free Play View aspect";
-                    active: EditorBridge.play-view-aspect == 0;
+                    tooltip: "Use free Game View aspect";
+                    active: EditorBridge.game-view-aspect == 0;
                     clicked => {
-                        EditorBridge.play-view-aspect = 0;
+                        EditorBridge.game-view-aspect = 0;
                     }
                 }
                 SegmentButton {
                     text: "16:9";
-                    tooltip: "Use 16:9 Play View aspect";
-                    active: EditorBridge.play-view-aspect == 1;
+                    tooltip: "Use 16:9 Game View aspect";
+                    active: EditorBridge.game-view-aspect == 1;
                     clicked => {
-                        EditorBridge.play-view-aspect = 1;
+                        EditorBridge.game-view-aspect = 1;
                     }
                 }
                 SegmentButton {
                     text: "4:3";
-                    tooltip: "Use 4:3 Play View aspect";
-                    active: EditorBridge.play-view-aspect == 2;
+                    tooltip: "Use 4:3 Game View aspect";
+                    active: EditorBridge.game-view-aspect == 2;
                     clicked => {
-                        EditorBridge.play-view-aspect = 2;
+                        EditorBridge.game-view-aspect = 2;
                     }
                 }
                 Separator {}
                 MonoCheck {
-                    checked: EditorBridge.play-view-stats;
+                    checked: EditorBridge.game-view-stats;
                     text: "Stats";
                     // Match the strip's 28px segment buttons so the check row
                     // shares their top/bottom edges instead of riding high.
                     control-height: Theme.icon-button-size;
-                    tooltip: "Show Play View camera stats";
+                    tooltip: "Show Game View camera stats";
                     toggled(value) => {
-                        EditorBridge.play-view-stats = value;
+                        EditorBridge.game-view-stats = value;
                     }
                 }
                 Text {
-                    text: EditorBridge.play-view-camera-status == ""
+                    text: EditorBridge.game-view-camera-status == ""
                         ? (EditorBridge.is-playing ? "Play" : "Edit")
-                        : EditorBridge.play-view-camera-status;
+                        : EditorBridge.game-view-camera-status;
                     color: Theme.dim-text;
                     font-size: Theme.font-body;
                     font-family: Theme.ui-font;
@@ -135,10 +135,10 @@ export component PlayViewPanel inherits Rectangle {
             background: #000000;
             clip: true;
 
-            property <float> aspect: EditorBridge.play-view-aspect == 1
+            property <float> aspect: EditorBridge.game-view-aspect == 1
                 ? 1.7777778
-                : (EditorBridge.play-view-aspect == 2 ? 1.3333333 : 0.0);
-            property <bool> aspect-locked: EditorBridge.play-view-aspect != 0;
+                : (EditorBridge.game-view-aspect == 2 ? 1.3333333 : 0.0);
+            property <bool> aspect-locked: EditorBridge.game-view-aspect != 0;
             property <length> frame-w: !self.aspect-locked
                 ? self.width
                 : ((self.width / self.height) > self.aspect ? self.height * self.aspect : self.width);
@@ -157,18 +157,18 @@ export component PlayViewPanel inherits Rectangle {
                 clip: true;
 
                 init => {
-                    EditorBridge.play-view-px-width = self.width;
-                    EditorBridge.play-view-px-height = self.height;
+                    EditorBridge.game-view-px-width = self.width;
+                    EditorBridge.game-view-px-height = self.height;
                 }
                 changed width => {
-                    EditorBridge.play-view-px-width = self.width;
+                    EditorBridge.game-view-px-width = self.width;
                 }
                 changed height => {
-                    EditorBridge.play-view-px-height = self.height;
+                    EditorBridge.game-view-px-height = self.height;
                 }
 
                 Image {
-                    source: EditorBridge.play-view-frame;
+                    source: EditorBridge.game-view-frame;
                     image-fit: contain;
                     width: 100%;
                     height: 100%;
@@ -176,11 +176,11 @@ export component PlayViewPanel inherits Rectangle {
 
                 focus-scope := FocusScope {
                     key-pressed(event) => {
-                        EditorBridge.play-view-key(event.text, true);
+                        EditorBridge.game-view-key(event.text, true);
                         accept
                     }
                     key-released(event) => {
-                        EditorBridge.play-view-key(event.text, false);
+                        EditorBridge.game-view-key(event.text, false);
                         accept
                     }
                 }
@@ -191,7 +191,7 @@ export component PlayViewPanel inherits Rectangle {
                             focus-scope.focus();
                         }
                         if (EditorBridge.is-playing && event.kind != PointerEventKind.move) {
-                            EditorBridge.play-view-pointer(
+                            EditorBridge.game-view-pointer(
                                 event.button == PointerEventButton.left ? "left"
                                     : event.button == PointerEventButton.right ? "right"
                                     : event.button == PointerEventButton.middle ? "middle"
@@ -205,13 +205,13 @@ export component PlayViewPanel inherits Rectangle {
                     }
                     moved => {
                         if (EditorBridge.is-playing) {
-                            EditorBridge.play-view-moved(self.mouse-x, self.mouse-y);
+                            EditorBridge.game-view-moved(self.mouse-x, self.mouse-y);
                         }
                     }
                 }
             }
 
-            if EditorBridge.play-view-stats: Rectangle {
+            if EditorBridge.game-view-stats: Rectangle {
                 x: frame.x + 8px;
                 y: frame.y + frame.height - self.height - 8px;
                 width: Math.min(frame.width - 16px, 460px);
@@ -223,7 +223,7 @@ export component PlayViewPanel inherits Rectangle {
                     padding-left: 8px;
                     padding-right: 8px;
                     Text {
-                        text: EditorBridge.play-view-camera-status;
+                        text: EditorBridge.game-view-camera-status;
                         color: Theme.text;
                         font-size: Theme.font-body;
                         font-family: Theme.ui-font;

@@ -1,7 +1,8 @@
-//! The MCP tool surface (6 tools, well under 10) and the mapping from each tool
+//! The MCP tool surface (7 tools, well under 10) and the mapping from each tool
 //! call to a live-control request. `editor.dispatch` is the real surface -- it
-//! reaches all ~98 editor host routes -- and the rest are convenience/live-only
-//! sugar. Every tool forwards to the running editor via [`ShellProxy`].
+//! reaches the editor host routes plus live Viewport/Game View shell routes -- and
+//! the rest are convenience/live-only sugar. Every tool forwards to the running
+//! editor via [`ShellProxy`].
 
 use serde_json::{json, Value};
 
@@ -12,7 +13,7 @@ pub fn tool_list() -> Value {
     json!([
         {
             "name": "editor.dispatch",
-            "description": "Dispatch any editor host route against the LIVE running editor (the full ~98-route API; edits repaint the window). Use editor.describe to discover routes and their arguments.",
+            "description": "Dispatch any editor host route or live Viewport/Game View route against the LIVE running editor; edits repaint the window. Use editor.describe to discover host routes and their arguments.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -34,8 +35,8 @@ pub fn tool_list() -> Value {
             }
         },
         {
-            "name": "editor.render_frame",
-            "description": "Capture the LIVE editor viewport (exactly what is on screen) as a PNG image, optionally at a requested size.",
+            "name": "editor.viewport.render_frame",
+            "description": "Capture the LIVE authoring Viewport as a PNG image, optionally at a requested size.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -45,8 +46,19 @@ pub fn tool_list() -> Value {
             }
         },
         {
-            "name": "editor.play",
-            "description": "Drive the visible play mode: enter starts the simulation in the viewport, exit returns to edit mode, state reports whether play is active.",
+            "name": "editor.game_view.render_frame",
+            "description": "Capture the LIVE Game View as a PNG image using the runtime camera stack, optionally at a requested size.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "width": { "type": "integer", "description": "Optional capture width in pixels." },
+                    "height": { "type": "integer", "description": "Optional capture height in pixels." }
+                }
+            }
+        },
+        {
+            "name": "editor.game_view.play",
+            "description": "Drive the visible Game View play mode: enter starts simulation, exit returns to edit mode, state reports whether play is active.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -98,7 +110,7 @@ pub fn call_tool(proxy: &mut ShellProxy, name: &str, arguments: &Value) -> Value
     let is_error = !reply.get("error").map(Value::is_null).unwrap_or(true);
 
     let mut content = Vec::new();
-    if name == "editor.render_frame" && !is_error {
+    if is_render_frame_tool(name) && !is_error {
         // Return the frame as an MCP image block, and a text block with the meta
         // (size/luma) but WITHOUT the large base64 payload duplicated as text.
         if let Some(b64) = reply
@@ -140,7 +152,7 @@ fn build_request(name: &str, args: &Value) -> Result<Value, String> {
             }),
             None => json!({ "api": "Acacia.Editor.Headless.DescribeRoutes" }),
         }),
-        "editor.render_frame" => {
+        "editor.viewport.render_frame" => {
             let mut arguments = serde_json::Map::new();
             if let Some(width) = args.get("width") {
                 arguments.insert("width".to_string(), width.clone());
@@ -149,14 +161,27 @@ fn build_request(name: &str, args: &Value) -> Result<Value, String> {
                 arguments.insert("height".to_string(), height.clone());
             }
             Ok(json!({
-                "api": "Acacia.Editor.Live.RenderFrame",
+                "api": "Acacia.Editor.Viewport.RenderFrame",
                 "arguments": Value::Object(arguments)
             }))
         }
-        "editor.play" => {
+        "editor.game_view.render_frame" => {
+            let mut arguments = serde_json::Map::new();
+            if let Some(width) = args.get("width") {
+                arguments.insert("width".to_string(), width.clone());
+            }
+            if let Some(height) = args.get("height") {
+                arguments.insert("height".to_string(), height.clone());
+            }
+            Ok(json!({
+                "api": "Acacia.Editor.GameView.RenderFrame",
+                "arguments": Value::Object(arguments)
+            }))
+        }
+        "editor.game_view.play" => {
             let action = get_str("action").unwrap_or("state");
             Ok(json!({
-                "api": "Acacia.Editor.Live.Play",
+                "api": "Acacia.Editor.GameView.Play",
                 "arguments": { "action": action }
             }))
         }
@@ -207,6 +232,13 @@ fn strip_png_payload(mut value: Value) -> Value {
     value
 }
 
+fn is_render_frame_tool(name: &str) -> bool {
+    matches!(
+        name,
+        "editor.viewport.render_frame" | "editor.game_view.render_frame"
+    )
+}
+
 /// An `isError` tool result carrying a readable message.
 fn error_result(message: &str) -> Value {
     json!({
@@ -246,12 +278,25 @@ mod tests {
         assert_eq!(select["api"], "Acacia.Editor.World.Selection.Set");
         assert_eq!(select["arguments"]["node"], "n1");
 
-        let render = build_request("editor.render_frame", &json!({ "width": 320 })).unwrap();
-        assert_eq!(render["api"], "Acacia.Editor.Live.RenderFrame");
-        assert_eq!(render["arguments"]["width"], 320);
+        let viewport_render =
+            build_request("editor.viewport.render_frame", &json!({ "width": 320 })).unwrap();
+        assert_eq!(viewport_render["api"], "Acacia.Editor.Viewport.RenderFrame");
+        assert_eq!(viewport_render["arguments"]["width"], 320);
 
-        let play = build_request("editor.play", &json!({ "action": "enter" })).unwrap();
+        let game_view_render =
+            build_request("editor.game_view.render_frame", &json!({ "height": 180 })).unwrap();
+        assert_eq!(
+            game_view_render["api"],
+            "Acacia.Editor.GameView.RenderFrame"
+        );
+        assert_eq!(game_view_render["arguments"]["height"], 180);
+
+        let play = build_request("editor.game_view.play", &json!({ "action": "enter" })).unwrap();
+        assert_eq!(play["api"], "Acacia.Editor.GameView.Play");
         assert_eq!(play["arguments"]["action"], "enter");
+
+        assert!(build_request("editor.render_frame", &json!({})).is_err());
+        assert!(build_request("editor.play", &json!({})).is_err());
     }
 
     #[test]
@@ -274,10 +319,10 @@ mod tests {
     }
 
     #[test]
-    fn tool_list_exposes_six_tools_under_the_cap() {
+    fn tool_list_exposes_seven_tools_under_the_cap() {
         let tools = tool_list();
         let count = tools.as_array().unwrap().len();
-        assert_eq!(count, 6);
+        assert_eq!(count, 7);
         assert!(count < 10);
     }
 
