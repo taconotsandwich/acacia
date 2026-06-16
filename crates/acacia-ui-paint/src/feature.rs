@@ -24,12 +24,27 @@ fn render_ui_batches(
     gpu_buffers: &UiGpuBuffers,
     view_offset: u32,
     depth_test: bool,
+    target_size: Option<(u32, u32)>,
 ) {
     for batch in batches {
         if batch.instance_count == 0 {
             continue;
         }
-        if let Some([x, y, w, h]) = batch.scissor {
+        if let Some((target_width, target_height)) = target_size {
+            match batch.scissor {
+                Some(scissor) => {
+                    let Some([x, y, w, h]) =
+                        clamp_scissor_to_target(scissor, target_width, target_height)
+                    else {
+                        continue;
+                    };
+                    pass.set_scissor_rect(x, y, w, h);
+                }
+                None => {
+                    pass.set_scissor_rect(0, 0, target_width, target_height);
+                }
+            }
+        } else if let Some([x, y, w, h]) = batch.scissor {
             pass.set_scissor_rect(x, y, w, h);
         }
 
@@ -104,12 +119,26 @@ fn render_ui_batches(
     }
 }
 
+fn clamp_scissor_to_target(
+    [x, y, w, h]: [u32; 4],
+    target_width: u32,
+    target_height: u32,
+) -> Option<[u32; 4]> {
+    if target_width == 0 || target_height == 0 || x >= target_width || y >= target_height {
+        return None;
+    }
+    let w = w.min(target_width - x);
+    let h = h.min(target_height - y);
+    (w > 0 && h > 0).then_some([x, y, w, h])
+}
+
 fn render_ui_entries(
     pass: &mut wgpu::RenderPass<'_>,
     entries: &[UiCanvasDrawEntry],
     draw_list: &UiDrawList,
     pipeline_res: &UiPipelineRes,
     gpu_buffers: &UiGpuBuffers,
+    target_size: Option<(u32, u32)>,
     include_entry: impl Fn(&UiCanvasDrawEntry) -> bool,
     depth_test: impl Fn(&UiCanvasDrawEntry) -> bool,
 ) {
@@ -129,8 +158,15 @@ fn render_ui_entries(
             gpu_buffers,
             view_offset,
             depth_test(entry),
+            target_size,
         );
     }
+}
+
+fn screen_target_size(world: &World) -> Option<(u32, u32)> {
+    world
+        .get_resource::<ScreenSize>()
+        .map(|screen| (screen.width.max(1), screen.height.max(1)))
 }
 
 fn current_render_window(world: &World) -> acacia_window::WindowId {
@@ -345,12 +381,14 @@ fn build_ui_overlay_pass(target: &'static str, graph: &mut RenderGraph, world: &
                 return;
             }
             let render_window = current_render_window(world);
+            let target_size = screen_target_size(world);
             render_ui_entries(
                 ctx.wgpu_pass(),
                 &overlay_list.entries,
                 draw_list,
                 pipeline_res,
                 gpu_buffers,
+                target_size,
                 |entry| entry_targets_render_window(entry, render_window),
                 |_| false,
             );
@@ -421,12 +459,14 @@ impl RenderFeature for UiScreenCameraFeature {
                     return;
                 }
                 let render_window = current_render_window(world);
+                let target_size = screen_target_size(world);
                 render_ui_entries(
                     ctx.wgpu_pass(),
                     &camera_list.entries,
                     draw_list,
                     pipeline_res,
                     gpu_buffers,
+                    target_size,
                     |entry| {
                         entry_targets_render_window(entry, render_window)
                             && match entry.target_camera {
@@ -570,6 +610,7 @@ impl RenderFeature for UiWorldSpaceFeature {
                         gpu_buffers,
                         gpu_buffers.view_dynamic_offset(view_index),
                         entry.depth_test,
+                        Some((screen.width.max(1), screen.height.max(1))),
                     );
                 }
             });
@@ -613,5 +654,15 @@ mod tests {
     fn missing_current_render_window_defaults_to_primary() {
         let world = World::new();
         assert_eq!(current_render_window(&world), PRIMARY_WINDOW_ID);
+    }
+
+    #[test]
+    fn scissor_rects_are_clamped_to_the_render_target() {
+        assert_eq!(
+            clamp_scissor_to_target([0, 2, 392, 30], 320, 180),
+            Some([0, 2, 320, 30])
+        );
+        assert_eq!(clamp_scissor_to_target([400, 0, 10, 10], 320, 180), None);
+        assert_eq!(clamp_scissor_to_target([0, 200, 10, 10], 320, 180), None);
     }
 }
