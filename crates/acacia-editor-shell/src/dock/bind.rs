@@ -164,6 +164,19 @@ impl DockState {
         self.tree.is_selected(registry::GAME_VIEW) || self.is_floating(registry::GAME_VIEW)
     }
 
+    pub fn selected_hierarchy_context(&self) -> Option<&'static str> {
+        self.layout
+            .leaves
+            .iter()
+            .filter_map(|leaf| leaf.tabs.get(leaf.selected))
+            .find_map(|panel| match panel.as_str() {
+                registry::WORLD_HIERARCHY => Some("world"),
+                registry::NODE_HIERARCHY => Some("node"),
+                registry::UI_HIERARCHY => Some("ui"),
+                _ => None,
+            })
+    }
+
     /// Whether the profiler panel is currently docked.
     #[cfg(test)]
     pub fn is_profiler_mounted(&self) -> bool {
