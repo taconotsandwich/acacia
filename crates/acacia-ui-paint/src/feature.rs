@@ -1,6 +1,6 @@
 use acacia_core::ComponentTypeId;
 use acacia_ecs::World;
-use acacia_ecs::{GlobalTransform2D, GlobalTransform3D};
+use acacia_ecs::{GlobalTransform2D, GlobalTransform3D, Resource};
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
 use acacia_render::RenderTargetSettings;
@@ -15,6 +15,18 @@ use crate::batch::{
 };
 use crate::gpu_buffers::UiGpuBuffers;
 use crate::pipeline::UiPipelineRes;
+
+/// Editor authoring mode for ScreenSpaceCamera UI.
+///
+/// When present, the main render camera may preview all screen-space camera UI
+/// entries for the current window, including entries that target an authored
+/// camera entity different from the editor camera. Runtime render paths do not
+/// insert this resource, so Game View and player builds keep exact
+/// target-camera filtering.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct UiScreenCameraAuthoringPreview;
+
+impl Resource for UiScreenCameraAuthoringPreview {}
 
 /// Render all UI batches into the current render pass.
 fn render_ui_batches(
@@ -181,6 +193,20 @@ fn entry_targets_render_window(
     render_window: acacia_window::WindowId,
 ) -> bool {
     entry.target_window == render_window
+}
+
+fn screen_camera_entry_targets_current_camera(
+    entry: &UiCanvasDrawEntry,
+    current_camera: &CurrentRenderCamera,
+    authoring_preview: bool,
+) -> bool {
+    match entry.target_camera {
+        Some(target_camera) => {
+            Some(target_camera) == current_camera.entity
+                || (authoring_preview && current_camera.is_main)
+        }
+        None => current_camera.is_main,
+    }
 }
 
 fn local_from_canvas_pixels(entry: &UiCanvasDrawEntry) -> Mat4 {
@@ -460,6 +486,9 @@ impl RenderFeature for UiScreenCameraFeature {
                 }
                 let render_window = current_render_window(world);
                 let target_size = screen_target_size(world);
+                let authoring_preview = world
+                    .get_resource::<UiScreenCameraAuthoringPreview>()
+                    .is_some();
                 render_ui_entries(
                     ctx.wgpu_pass(),
                     &camera_list.entries,
@@ -469,10 +498,11 @@ impl RenderFeature for UiScreenCameraFeature {
                     target_size,
                     |entry| {
                         entry_targets_render_window(entry, render_window)
-                            && match entry.target_camera {
-                                Some(target_camera) => Some(target_camera) == current_camera.entity,
-                                None => current_camera.is_main,
-                            }
+                            && screen_camera_entry_targets_current_camera(
+                                entry,
+                                current_camera,
+                                authoring_preview,
+                            )
                     },
                     |entry| entry.depth_test,
                 );

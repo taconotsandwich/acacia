@@ -1,47 +1,6 @@
 import { Theme } from "../theme.slint";
 import { EditorBridge } from "../bridge.slint";
-import { MonoCheck, TooltipBubble } from "../widgets.slint";
-
-component SegmentButton inherits Rectangle {
-    in property <string> text;
-    in property <string> tooltip;
-    in property <bool> active;
-    callback clicked;
-
-    height: Theme.icon-button-size;
-    min-width: 42px;
-    border-radius: Theme.control-radius;
-    background: root.active
-        ? Theme.tool-active-bg
-        : (touch.has-hover ? Theme.tool-hover-bg : transparent);
-    border-width: root.active ? 1px : 0px;
-    border-color: root.active ? Theme.loud-border : transparent;
-
-    Text {
-        width: 100%;
-        height: 100%;
-        text: root.text;
-        color: root.active ? Theme.text : Theme.dim-text;
-        font-size: Theme.font-body;
-        font-family: Theme.ui-font;
-        horizontal-alignment: center;
-        vertical-alignment: center;
-        overflow: elide;
-    }
-
-    touch := TouchArea {
-        mouse-cursor: MouseCursor.pointer;
-        clicked => {
-            root.clicked();
-        }
-    }
-    TooltipBubble {
-        x: (root.width - self.width) / 2;
-        y: root.height + 5px;
-        text: root.tooltip != "" ? root.tooltip : root.text;
-        shown: touch.has-hover;
-    }
-}
+import { ComboField, MonoCheck } from "../widgets.slint";
 
 component Separator inherits Rectangle {
     width: 1px;
@@ -74,30 +33,22 @@ export component GameViewPanel inherits Rectangle {
                 spacing: Theme.spacing-norm;
 
                 // Play / Pause / Step moved to the main toolbar's transport
-                // cluster (and the native Edit menu). The header keeps only the
-                // aspect-ratio selector, the stats toggle, and the camera status.
-                SegmentButton {
-                    text: "Free";
-                    tooltip: "Use free Game View aspect";
-                    active: EditorBridge.game-view-aspect == 0;
-                    clicked => {
-                        EditorBridge.game-view-aspect = 0;
-                    }
-                }
-                SegmentButton {
-                    text: "16:9";
-                    tooltip: "Use 16:9 Game View aspect";
-                    active: EditorBridge.game-view-aspect == 1;
-                    clicked => {
-                        EditorBridge.game-view-aspect = 1;
-                    }
-                }
-                SegmentButton {
-                    text: "4:3";
-                    tooltip: "Use 4:3 Game View aspect";
-                    active: EditorBridge.game-view-aspect == 2;
-                    clicked => {
-                        EditorBridge.game-view-aspect = 2;
+                // cluster (and the native Edit menu). The header keeps the
+                // preview profile selector, stats toggle, and camera status.
+                ComboField {
+                    width: 168px;
+                    control-height: Theme.icon-button-size;
+                    text-size: Theme.font-body;
+                    options: EditorBridge.game-view-profiles;
+                    selected-index: EditorBridge.game-view-profile-index;
+                    current-value: EditorBridge.game-view-profiles.length > 0
+                            && EditorBridge.game-view-profile-index >= 0
+                            && EditorBridge.game-view-profile-index < EditorBridge.game-view-profiles.length
+                        ? EditorBridge.game-view-profiles[EditorBridge.game-view-profile-index]
+                        : "";
+                    tooltip: "Choose Game View preview profile";
+                    selected(value, index) => {
+                        EditorBridge.set-game-view-profile(index);
                     }
                 }
                 Separator {}
@@ -135,10 +86,8 @@ export component GameViewPanel inherits Rectangle {
             background: #000000;
             clip: true;
 
-            property <float> aspect: EditorBridge.game-view-aspect == 1
-                ? 1.7777778
-                : (EditorBridge.game-view-aspect == 2 ? 1.3333333 : 0.0);
-            property <bool> aspect-locked: EditorBridge.game-view-aspect != 0;
+            property <float> aspect: EditorBridge.game-view-profile-aspect;
+            property <bool> aspect-locked: self.aspect > 0.0;
             property <length> frame-w: !self.aspect-locked
                 ? self.width
                 : ((self.width / self.height) > self.aspect ? self.height * self.aspect : self.width);

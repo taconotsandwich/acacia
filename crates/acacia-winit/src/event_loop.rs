@@ -1500,6 +1500,38 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
                 self.push_window_event(id, WindowEventKind::Minimized(true));
             }
 
+            WindowEvent::ScaleFactorChanged { scale_factor, .. } => {
+                #[cfg(not(target_arch = "wasm32"))]
+                let size = self
+                    .windows
+                    .get(&id)
+                    .map(|window| window.inner_size())
+                    .unwrap_or_else(|| PhysicalSize::new(1, 1));
+                #[cfg(target_arch = "wasm32")]
+                let size = self
+                    .canvas
+                    .clone()
+                    .or_else(|| self.windows.get(&id).and_then(|window| window.canvas()))
+                    .map(|canvas| sync_canvas_backing_size(&canvas))
+                    .or_else(|| self.windows.get(&id).map(|window| window.inner_size()))
+                    .unwrap_or_else(|| PhysicalSize::new(1, 1));
+
+                self.update_window_state(id, |ws| {
+                    ws.width = size.width.max(1);
+                    ws.height = size.height.max(1);
+                    ws.scale_factor = scale_factor;
+                    ws.minimized = false;
+                    ws.resized = true;
+                });
+                self.push_window_event(
+                    id,
+                    WindowEventKind::Resized {
+                        width: size.width.max(1),
+                        height: size.height.max(1),
+                    },
+                );
+            }
+
             WindowEvent::CloseRequested => {
                 self.update_window_state(id, |ws| {
                     ws.close_requested = true;

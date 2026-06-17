@@ -124,6 +124,7 @@ pub struct UICanvasState {
     pub shaped_text: HashMap<u32, ShapedText>,
     pub stylesheets: Vec<Stylesheet>,
     pub needs_full_rebuild: bool,
+    pub last_layout_size: Option<[f32; 2]>,
     pub render_mode: crate::canvas::RenderMode,
     pub target_window: acacia_window::WindowId,
     pub sort_order: i32,

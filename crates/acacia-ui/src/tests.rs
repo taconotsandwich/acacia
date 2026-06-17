@@ -7,14 +7,17 @@ use acacia_node::{
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_paint::{UiDrawList, UiGpuBuffers};
 use acacia_ui_text::{FontSystem, GlyphAtlas};
+use acacia_window::{WindowState, PRIMARY_WINDOW_ID};
 use uuid::Uuid;
 
 use crate::canvas::{RenderMode, UICanvas};
 use crate::canvas_state::{UiDocumentStore, UiFontAssets};
 use crate::document::UIDocument;
 use crate::document_loader::UIDocumentLoader;
+use crate::geometry_cache::NodeGeometry;
 use crate::html_parser::parse_html;
 use crate::plugin::UiPlugin;
+use crate::systems::{build_canvas_state_from_doc, ui_layout_system};
 
 #[test]
 fn parse_simple_html() {
@@ -174,6 +177,71 @@ fn plugin_registers_ui_document_loader() {
     assert!(
         doc.dom.query_selector("#a").is_some(),
         "loader output should expose the parsed DOM"
+    );
+}
+
+#[test]
+fn ui_layout_recomputes_when_screen_space_viewport_changes() {
+    let document = crate::parse_ui_document(
+        r#"<style>#root { width: 100%; height: 100%; }</style><div id="root"></div>"#,
+    );
+    let mut world = acacia_ecs::World::new();
+    let entity = world.spawn();
+    let mut store = UiDocumentStore::new();
+    store.insert(
+        entity,
+        build_canvas_state_from_doc(
+            &document,
+            RenderMode::ScreenSpaceOverlay,
+            PRIMARY_WINDOW_ID,
+            0,
+            None,
+            100.0,
+            [1.0, 1.0],
+            false,
+            false,
+        ),
+    );
+    world.insert_resource(store);
+    world.insert_resource(WindowState {
+        width: 800,
+        height: 600,
+        scale_factor: 1.0,
+        ..WindowState::default()
+    });
+
+    ui_layout_system(&mut world);
+    {
+        let state = world
+            .resource::<UiDocumentStore>()
+            .get(entity)
+            .expect("canvas should exist");
+        assert_eq!(state.last_layout_size, Some([800.0, 600.0]));
+    }
+    {
+        let state = world
+            .resource_mut::<UiDocumentStore>()
+            .get_mut(entity)
+            .expect("canvas should exist");
+        state.geometry_cache.insert(0, NodeGeometry::default());
+    }
+    {
+        let window = world.resource_mut::<WindowState>();
+        window.width = 1024;
+        window.height = 768;
+        window.resized = true;
+    }
+
+    ui_layout_system(&mut world);
+
+    let state = world
+        .resource::<UiDocumentStore>()
+        .get(entity)
+        .expect("canvas should exist");
+    assert_eq!(state.last_layout_size, Some([1024.0, 768.0]));
+    assert!(
+        state.geometry_cache.get(0).is_none(),
+        "viewport resize should clear cached geometry"
     );
 }
 

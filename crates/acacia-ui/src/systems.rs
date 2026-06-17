@@ -212,6 +212,7 @@ pub fn build_canvas_state_from_doc(
         shaped_text: HashMap::new(),
         stylesheets: doc.stylesheets.clone(),
         needs_full_rebuild: true,
+        last_layout_size: None,
         render_mode: mode,
         target_window,
         sort_order,
@@ -397,6 +398,10 @@ pub fn ui_layout_system(world: &mut World) {
             continue;
         };
         let (canvas_w, canvas_h) = canvas_layout_size(state, vp_w, vp_h);
+        if layout_size_changed(state.last_layout_size, canvas_w, canvas_h) {
+            mark_canvas_layout_dirty(state);
+            state.last_layout_size = Some([canvas_w, canvas_h]);
+        }
         let has_dirty = state
             .dom
             .nodes
@@ -414,6 +419,15 @@ pub fn ui_layout_system(world: &mut World) {
             }
             node.dirty.insert(DirtyFlags::PAINT_DIRTY);
         }
+    }
+}
+
+fn layout_size_changed(last: Option<[f32; 2]>, width: f32, height: f32) -> bool {
+    match last {
+        Some([last_width, last_height]) => {
+            (last_width - width).abs() > f32::EPSILON || (last_height - height).abs() > f32::EPSILON
+        }
+        None => true,
     }
 }
 
