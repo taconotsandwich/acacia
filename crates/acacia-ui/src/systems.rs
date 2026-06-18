@@ -1927,9 +1927,68 @@ fn hit_test_node(
     }
 }
 
+fn canvas_pointer_position(
+    state: &UICanvasState,
+    window_position: [f32; 2],
+    sizes: &HashMap<WindowId, (f32, f32)>,
+    preview: Option<&UiScreenCameraAuthoringPreview>,
+) -> Option<[f32; 2]> {
+    if state.render_mode == crate::canvas::RenderMode::WorldSpace {
+        return Some(window_position);
+    }
+
+    let target = authoring_screen_camera_target(state, preview);
+    let (viewport_width, viewport_height, viewport_x, viewport_y) = if let Some(target) = target {
+        let [rect_x, rect_y, rect_width, rect_height] = target.rect;
+        if rect_width == 0 || rect_height == 0 {
+            return None;
+        }
+
+        let rect_x = rect_x as f32;
+        let rect_y = rect_y as f32;
+        let rect_width = rect_width as f32;
+        let rect_height = rect_height as f32;
+        let [window_x, window_y] = window_position;
+        if window_x < rect_x
+            || window_x > rect_x + rect_width
+            || window_y < rect_y
+            || window_y > rect_y + rect_height
+        {
+            return None;
+        }
+
+        let (target_width, target_height) = target.logical_target_size();
+        (
+            target_width,
+            target_height,
+            (window_x - rect_x) * target_width / rect_width,
+            (window_y - rect_y) * target_height / rect_height,
+        )
+    } else {
+        let (viewport_width, viewport_height) = sizes.get(&state.target_window).copied()?;
+        (
+            viewport_width,
+            viewport_height,
+            window_position[0],
+            window_position[1],
+        )
+    };
+
+    if viewport_width <= 0.0 || viewport_height <= 0.0 {
+        return None;
+    }
+
+    let (layout_width, layout_height) =
+        canvas_layout_size(state, viewport_width, viewport_height);
+    Some([
+        viewport_x * layout_width / viewport_width,
+        viewport_y * layout_height / viewport_height,
+    ])
+}
+
 pub fn ui_input_system(world: &mut World) {
     let scale = window_scale(world, PRIMARY_WINDOW_ID);
-    let (mx, my, any_held, pointer_down, pointer_up, scroll_delta) = {
+    let (window_mx, window_my, any_held, pointer_down, pointer_up, scroll_delta) = {
         let Some(input) = world.get_resource::<acacia_input::InputResource>() else {
             return;
         };
@@ -1955,6 +2014,11 @@ pub fn ui_input_system(world: &mut World) {
         (mx, my, held, pointer_down, pointer_up, scroll)
     };
 
+    let window_sizes = window_logical_sizes(world);
+    let authoring_preview = world
+        .get_resource::<UiScreenCameraAuthoringPreview>()
+        .cloned();
+
     let event_queue_ptr = world
         .get_resource_mut::<UiEventQueue>()
         .map(|queue| queue as *mut UiEventQueue)
@@ -1968,18 +2032,28 @@ pub fn ui_input_system(world: &mut World) {
         if state.target_window != PRIMARY_WINDOW_ID {
             continue;
         }
+        let canvas_position = canvas_pointer_position(
+            state,
+            [window_mx, window_my],
+            &window_sizes,
+            authoring_preview.as_ref(),
+        );
+        let event_position = canvas_position.unwrap_or([window_mx, window_my]);
+
         // Hit-test: depth-first order means later (deeper) nodes overwrite earlier ones
         let mut hovered_node: Option<u32> = None;
-        hit_test_node(
-            &state.dom,
-            &state.layout_tree,
-            state.dom.root,
-            0.0,
-            0.0,
-            mx,
-            my,
-            &mut hovered_node,
-        );
+        if let Some([mx, my]) = canvas_position {
+            hit_test_node(
+                &state.dom,
+                &state.layout_tree,
+                state.dom.root,
+                0.0,
+                0.0,
+                mx,
+                my,
+                &mut hovered_node,
+            );
+        }
 
         if state.hovered_node != hovered_node {
             if let Some(previous) = state.hovered_node {
@@ -1988,7 +2062,7 @@ pub fn ui_input_system(world: &mut World) {
                     UiEventType::PointerExit,
                     entity,
                     previous,
-                    [mx, my],
+                    event_position,
                     [0.0, 0.0],
                     0,
                 );
@@ -1999,7 +2073,7 @@ pub fn ui_input_system(world: &mut World) {
                     UiEventType::PointerEnter,
                     entity,
                     current,
-                    [mx, my],
+                    event_position,
                     [0.0, 0.0],
                     0,
                 );
@@ -2014,7 +2088,7 @@ pub fn ui_input_system(world: &mut World) {
                 UiEventType::PointerDown,
                 entity,
                 target,
-                [mx, my],
+                event_position,
                 [0.0, 0.0],
                 button,
             );
@@ -2027,7 +2101,7 @@ pub fn ui_input_system(world: &mut World) {
                     UiEventType::PointerUp,
                     entity,
                     target,
-                    [mx, my],
+                    event_position,
                     [0.0, 0.0],
                     button,
                 );
@@ -2037,7 +2111,7 @@ pub fn ui_input_system(world: &mut World) {
                         UiEventType::Click,
                         entity,
                         target,
-                        [mx, my],
+                        event_position,
                         [0.0, 0.0],
                         button,
                     );
@@ -2076,7 +2150,7 @@ pub fn ui_input_system(world: &mut World) {
                         UiEventType::Scroll,
                         entity,
                         target_idx,
-                        [mx, my],
+                        event_position,
                         scroll_delta,
                         0,
                     );
@@ -2141,6 +2215,81 @@ fn apply_scroll(state: &mut UICanvasState, node_idx: u32, delta: [f32; 2]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn scaled_overlay_state(reference_resolution: [f32; 2]) -> UICanvasState {
+        let document = crate::parse_ui_document(
+            r#"<style>#root { width: 100%; height: 100%; }</style><div id="root"></div>"#,
+        );
+        build_canvas_state_from_doc(
+            &document,
+            crate::canvas::RenderMode::ScreenSpaceOverlay,
+            CanvasScaleMode::ScaleWithScreenSize,
+            PRIMARY_WINDOW_ID,
+            0,
+            None,
+            reference_resolution,
+            CanvasScreenMatchMode::MatchWidthOrHeight,
+            0.5,
+            100.0,
+            [1.0, 1.0],
+            false,
+            false,
+        )
+    }
+
+    #[test]
+    fn scaled_overlay_pointer_maps_viewport_position_to_canvas_layout() {
+        let state = scaled_overlay_state([1344.0, 768.0]);
+        let mut sizes = HashMap::new();
+        sizes.insert(PRIMARY_WINDOW_ID, (1024.0, 768.0));
+
+        let mapped = canvas_pointer_position(&state, [512.0, 384.0], &sizes, None)
+            .expect("pointer should map into screen-space canvas");
+        let (layout_width, layout_height) = canvas_layout_size(&state, 1024.0, 768.0);
+
+        assert!((mapped[0] - layout_width * 0.5).abs() < 0.001);
+        assert!((mapped[1] - layout_height * 0.5).abs() < 0.001);
+        assert!(
+            (mapped[0] - 512.0).abs() > 1.0,
+            "mismatched aspect ratio must not hit-test in raw viewport coordinates"
+        );
+    }
+
+    #[test]
+    fn screen_camera_authoring_pointer_maps_preview_rect_to_target_layout() {
+        let document = crate::parse_ui_document(
+            r#"<style>#root { width: 100%; height: 100%; }</style><div id="root"></div>"#,
+        );
+        let camera = acacia_core::Entity::new(42, 0);
+        let state = build_canvas_state_from_doc(
+            &document,
+            crate::canvas::RenderMode::ScreenSpaceCamera,
+            CanvasScaleMode::ScaleWithScreenSize,
+            PRIMARY_WINDOW_ID,
+            0,
+            Some(camera),
+            [960.0, 448.0],
+            CanvasScreenMatchMode::MatchWidthOrHeight,
+            0.5,
+            100.0,
+            [1.0, 1.0],
+            false,
+            false,
+        );
+        let mut preview = UiScreenCameraAuthoringPreview::default();
+        preview.set_main_target(camera, [120, 80, 600, 280], [1920, 896], 2.0);
+        let sizes = HashMap::new();
+
+        let mapped = canvas_pointer_position(&state, [420.0, 220.0], &sizes, Some(&preview))
+            .expect("pointer inside authoring rect should map");
+        assert!((mapped[0] - 480.0).abs() < 0.001);
+        assert!((mapped[1] - 224.0).abs() < 0.001);
+
+        assert!(
+            canvas_pointer_position(&state, [100.0, 220.0], &sizes, Some(&preview)).is_none(),
+            "pointer outside authoring rect should not hit the canvas"
+        );
+    }
 
     #[test]
     fn text_align_offsets_lines_inside_layout_width() {
