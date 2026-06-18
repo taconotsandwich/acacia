@@ -693,6 +693,16 @@ impl FfiFfiCanvasScaleMode {
 }
 
 #[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FfiFfiCanvasScreenMatchMode(pub u8);
+
+impl FfiFfiCanvasScreenMatchMode {
+    pub const MATCH_WIDTH_OR_HEIGHT: Self = Self(0);
+    pub const EXPAND: Self = Self(1);
+    pub const SHRINK: Self = Self(2);
+}
+
+#[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiFfiUiCanvas {
     pub document_id: [u8; 16],
@@ -703,6 +713,7 @@ pub struct FfiFfiUiCanvas {
     pub target_camera: u64,
     pub reference_resolution_x: f32,
     pub reference_resolution_y: f32,
+    pub screen_match_mode: u8,
     pub match_width_or_height: f32,
     pub pixels_per_unit: f32,
     pub world_size_x: f32,

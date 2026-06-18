@@ -717,14 +717,32 @@ public enum FfiRenderMode : byte
     WorldSpace = 2,
 }
 
+public enum FfiCanvasScaleMode : byte
+{
+    ConstantPixelSize = 0,
+    ScaleWithScreenSize = 1,
+}
+
+public enum FfiCanvasScreenMatchMode : byte
+{
+    MatchWidthOrHeight = 0,
+    Expand = 1,
+    Shrink = 2,
+}
+
 [StructLayout(LayoutKind.Sequential)]
 internal unsafe struct FfiUiCanvas
 {
     public fixed byte DocumentId[16];
     public byte RenderMode;
+    public byte ScaleMode;
     public ulong TargetWindow;
     public int SortOrder;
     public ulong TargetCamera;
+    public float ReferenceResolutionX;
+    public float ReferenceResolutionY;
+    public byte ScreenMatchMode;
+    public float MatchWidthOrHeight;
     public float PixelsPerUnit;
     public float WorldSizeX;
     public float WorldSizeY;

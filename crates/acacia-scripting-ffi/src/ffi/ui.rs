@@ -8,9 +8,10 @@ use acacia_ui_layout::DirtyFlags;
 /// FFI-safe UICanvas data. The `document_id` is a 16-byte UUID (RFC 4122
 /// big-endian). `render_mode` encodes: 0 = ScreenSpaceOverlay, 1 =
 /// ScreenSpaceCamera, 2 = WorldSpace. `scale_mode` encodes: 0 =
-/// ConstantPixelSize, 1 = ScaleWithScreenSize. `target_window` is an acacia
-/// window id. `target_camera` is an entity handle for ScreenSpaceCamera mode;
-/// zero means "use the main camera".
+/// ConstantPixelSize, 1 = ScaleWithScreenSize. `screen_match_mode` encodes:
+/// 0 = MatchWidthOrHeight, 1 = Expand, 2 = Shrink. `target_window` is an
+/// acacia window id. `target_camera` is an entity handle for
+/// ScreenSpaceCamera mode; zero means "use the main camera".
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct FfiUiCanvas {
@@ -22,6 +23,7 @@ pub struct FfiUiCanvas {
     pub target_camera: u64,
     pub reference_resolution_x: f32,
     pub reference_resolution_y: f32,
+    pub screen_match_mode: u8,
     pub match_width_or_height: f32,
     pub pixels_per_unit: f32,
     pub world_size_x: f32,
@@ -71,6 +73,23 @@ fn u8_to_scale_mode(v: u8) -> Option<acacia_ui::CanvasScaleMode> {
     match v {
         0 => Some(acacia_ui::CanvasScaleMode::ConstantPixelSize),
         1 => Some(acacia_ui::CanvasScaleMode::ScaleWithScreenSize),
+        _ => None,
+    }
+}
+
+fn screen_match_mode_to_u8(mode: acacia_ui::CanvasScreenMatchMode) -> u8 {
+    match mode {
+        acacia_ui::CanvasScreenMatchMode::MatchWidthOrHeight => 0,
+        acacia_ui::CanvasScreenMatchMode::Expand => 1,
+        acacia_ui::CanvasScreenMatchMode::Shrink => 2,
+    }
+}
+
+fn u8_to_screen_match_mode(v: u8) -> Option<acacia_ui::CanvasScreenMatchMode> {
+    match v {
+        0 => Some(acacia_ui::CanvasScreenMatchMode::MatchWidthOrHeight),
+        1 => Some(acacia_ui::CanvasScreenMatchMode::Expand),
+        2 => Some(acacia_ui::CanvasScreenMatchMode::Shrink),
         _ => None,
     }
 }
@@ -317,6 +336,7 @@ pub unsafe extern "C" fn acacia_ui_canvas_get(
                         target_camera: optional_entity_to_bits(canvas.target_camera),
                         reference_resolution_x: canvas.reference_resolution[0],
                         reference_resolution_y: canvas.reference_resolution[1],
+                        screen_match_mode: screen_match_mode_to_u8(canvas.screen_match_mode),
                         match_width_or_height: canvas.match_width_or_height,
                         pixels_per_unit: canvas.pixels_per_unit,
                         world_size_x: canvas.world_size[0],
@@ -375,6 +395,13 @@ pub unsafe extern "C" fn acacia_ui_canvas_set(
                 return StatusCode::InvalidArgument;
             }
         };
+        let screen_match_mode = match u8_to_screen_match_mode(ffi.screen_match_mode) {
+            Some(mode) => mode,
+            None => {
+                set_last_error("invalid screen match mode");
+                return StatusCode::InvalidArgument;
+            }
+        };
         let target_camera = match validate_target_camera(world, ffi.target_camera) {
             Ok(target_camera) => target_camera,
             Err(status) => return status,
@@ -397,6 +424,7 @@ pub unsafe extern "C" fn acacia_ui_canvas_set(
                 canvas.target_camera = target_camera;
                 canvas.reference_resolution =
                     [ffi.reference_resolution_x, ffi.reference_resolution_y];
+                canvas.screen_match_mode = screen_match_mode;
                 canvas.match_width_or_height = ffi.match_width_or_height;
                 canvas.pixels_per_unit = ffi.pixels_per_unit;
                 canvas.world_size = [ffi.world_size_x, ffi.world_size_y];
@@ -456,6 +484,13 @@ pub unsafe extern "C" fn acacia_ui_canvas_add(
                 return StatusCode::InvalidArgument;
             }
         };
+        let screen_match_mode = match u8_to_screen_match_mode(ffi.screen_match_mode) {
+            Some(mode) => mode,
+            None => {
+                set_last_error("invalid screen match mode");
+                return StatusCode::InvalidArgument;
+            }
+        };
         let target_camera = match validate_target_camera(world, ffi.target_camera) {
             Ok(target_camera) => target_camera,
             Err(status) => return status,
@@ -476,6 +511,7 @@ pub unsafe extern "C" fn acacia_ui_canvas_add(
             sort_order: ffi.sort_order,
             target_camera,
             reference_resolution: [ffi.reference_resolution_x, ffi.reference_resolution_y],
+            screen_match_mode,
             match_width_or_height: ffi.match_width_or_height,
             pixels_per_unit: ffi.pixels_per_unit,
             world_size: [ffi.world_size_x, ffi.world_size_y],
@@ -546,6 +582,7 @@ pub unsafe extern "C" fn acacia_ui_canvas_set_markup(
         let sort_order = canvas.sort_order;
         let target_camera = canvas.target_camera;
         let reference_resolution = canvas.reference_resolution;
+        let screen_match_mode = canvas.screen_match_mode;
         let match_width_or_height = canvas.match_width_or_height;
         let pixels_per_unit = canvas.pixels_per_unit;
         let world_size = canvas.world_size;
@@ -561,6 +598,7 @@ pub unsafe extern "C" fn acacia_ui_canvas_set_markup(
             sort_order,
             target_camera,
             reference_resolution,
+            screen_match_mode,
             match_width_or_height,
             pixels_per_unit,
             world_size,
@@ -1451,6 +1489,7 @@ mod tests {
             sort_order: 0,
             target_camera: None,
             reference_resolution: [960.0, 540.0],
+            screen_match_mode: acacia_ui::CanvasScreenMatchMode::MatchWidthOrHeight,
             match_width_or_height: 0.5,
             pixels_per_unit: 100.0,
             world_size: [1.0, 1.0],
@@ -1473,6 +1512,7 @@ mod tests {
             sort_order: 0,
             target_camera: None,
             reference_resolution: [960.0, 540.0],
+            screen_match_mode: acacia_ui::CanvasScreenMatchMode::MatchWidthOrHeight,
             match_width_or_height: 0.5,
             pixels_per_unit: 100.0,
             world_size: [1.0, 1.0],
@@ -1511,6 +1551,7 @@ mod tests {
             target_camera: 0,
             reference_resolution_x: 960.0,
             reference_resolution_y: 540.0,
+            screen_match_mode: 0,
             match_width_or_height: 0.5,
             pixels_per_unit: 100.0,
             world_size_x: 1.0,

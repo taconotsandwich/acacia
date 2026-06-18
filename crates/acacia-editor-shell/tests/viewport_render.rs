@@ -110,6 +110,7 @@ ScaleMode = "ConstantPixelSize"
 TargetWindow = 0
 SortOrder = 0
 ReferenceResolution = [960.0, 540.0]
+ScreenMatchMode = "MatchWidthOrHeight"
 MatchWidthOrHeight = 0.5
 PixelsPerUnit = 100.0
 WorldSize = [1.0, 1.0]

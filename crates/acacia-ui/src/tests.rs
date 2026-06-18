@@ -10,7 +10,7 @@ use acacia_ui_text::{FontSystem, GlyphAtlas};
 use acacia_window::{WindowState, PRIMARY_WINDOW_ID};
 use uuid::Uuid;
 
-use crate::canvas::{CanvasScaleMode, RenderMode, UICanvas};
+use crate::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas};
 use crate::canvas_state::{UiDocumentStore, UiFontAssets};
 use crate::document::UIDocument;
 use crate::document_loader::UIDocumentLoader;
@@ -198,6 +198,7 @@ fn ui_layout_recomputes_when_screen_space_viewport_changes() {
             0,
             None,
             [960.0, 540.0],
+            CanvasScreenMatchMode::MatchWidthOrHeight,
             0.5,
             100.0,
             [1.0, 1.0],
@@ -266,6 +267,7 @@ fn scale_with_screen_size_uses_reference_resolution_for_same_aspect_viewport() {
             0,
             None,
             [960.0, 448.0],
+            CanvasScreenMatchMode::MatchWidthOrHeight,
             0.5,
             100.0,
             [1.0, 1.0],
@@ -292,6 +294,70 @@ fn scale_with_screen_size_uses_reference_resolution_for_same_aspect_viewport() {
     assert!((height - 448.0).abs() < 0.001);
 }
 
+fn layout_size_for_screen_match_mode(
+    screen_match_mode: CanvasScreenMatchMode,
+    viewport_size: [u32; 2],
+) -> [f32; 2] {
+    let document = crate::parse_ui_document(
+        r#"<style>#root { width: 100%; height: 100%; }</style><div id="root"></div>"#,
+    );
+    let mut world = acacia_ecs::World::new();
+    let entity = world.spawn();
+    let mut store = UiDocumentStore::new();
+    store.insert(
+        entity,
+        build_canvas_state_from_doc(
+            &document,
+            RenderMode::ScreenSpaceOverlay,
+            CanvasScaleMode::ScaleWithScreenSize,
+            PRIMARY_WINDOW_ID,
+            0,
+            None,
+            [960.0, 448.0],
+            screen_match_mode,
+            0.5,
+            100.0,
+            [1.0, 1.0],
+            false,
+            false,
+        ),
+    );
+    world.insert_resource(store);
+    world.insert_resource(WindowState {
+        width: viewport_size[0],
+        height: viewport_size[1],
+        scale_factor: 1.0,
+        ..WindowState::default()
+    });
+
+    ui_layout_system(&mut world);
+
+    world
+        .resource::<UiDocumentStore>()
+        .get(entity)
+        .expect("canvas should exist")
+        .last_layout_size
+        .expect("layout should run")
+}
+
+#[test]
+fn scale_with_screen_size_expand_keeps_layout_area_at_least_reference() {
+    let [width, height] =
+        layout_size_for_screen_match_mode(CanvasScreenMatchMode::Expand, [1280, 448]);
+
+    assert!((width - 1280.0).abs() < 0.001);
+    assert!((height - 448.0).abs() < 0.001);
+}
+
+#[test]
+fn scale_with_screen_size_shrink_keeps_layout_area_within_reference() {
+    let [width, height] =
+        layout_size_for_screen_match_mode(CanvasScreenMatchMode::Shrink, [1280, 448]);
+
+    assert!((width - 960.0).abs() < 0.001);
+    assert!((height - 336.0).abs() < 0.001);
+}
+
 #[test]
 fn plugin_node_components_save_and_load_with_stable_fields() {
     let mut app = App::new();
@@ -314,6 +380,7 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
             sort_order: 12,
             target_camera: None,
             reference_resolution: [960.0, 448.0],
+            screen_match_mode: CanvasScreenMatchMode::MatchWidthOrHeight,
             match_width_or_height: 0.0,
             pixels_per_unit: 64.0,
             world_size: [3.0, 2.0],
@@ -368,6 +435,10 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
     assert_eq!(canvas.sort_order, 12);
     assert_eq!(canvas.target_camera, None);
     assert_eq!(canvas.reference_resolution, [960.0, 448.0]);
+    assert_eq!(
+        canvas.screen_match_mode,
+        CanvasScreenMatchMode::MatchWidthOrHeight
+    );
     assert_eq!(canvas.match_width_or_height, 0.0);
     assert_eq!(canvas.pixels_per_unit, 64.0);
     assert_eq!(canvas.world_size, [3.0, 2.0]);

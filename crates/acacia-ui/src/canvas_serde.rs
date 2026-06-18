@@ -6,7 +6,7 @@ use acacia_loader::{AssetServer, Handle, HandleState};
 use acacia_node::{NodeComponentDescriptor, NodeComponentRegistry, NodeError};
 use acacia_window::WindowId;
 
-use crate::canvas::{CanvasScaleMode, RenderMode, UICanvas};
+use crate::canvas::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas};
 use crate::document::UIDocument;
 
 fn ui_canvas_deserialize_error(message: impl Into<String>) -> NodeError {
@@ -140,6 +140,15 @@ pub fn register_ui_canvas_descriptor(registry: &mut NodeComponentRegistry) {
                 toml::Value::Float(canvas.reference_resolution[1] as f64),
             ]),
         );
+        let screen_match_mode_str = match canvas.screen_match_mode {
+            CanvasScreenMatchMode::MatchWidthOrHeight => "MatchWidthOrHeight",
+            CanvasScreenMatchMode::Expand => "Expand",
+            CanvasScreenMatchMode::Shrink => "Shrink",
+        };
+        table.insert(
+            "ScreenMatchMode".into(),
+            toml::Value::String(screen_match_mode_str.into()),
+        );
         table.insert(
             "MatchWidthOrHeight".into(),
             toml::Value::Float(canvas.match_width_or_height as f64),
@@ -219,6 +228,17 @@ pub fn register_ui_canvas_descriptor(registry: &mut NodeComponentRegistry) {
                 "ReferenceResolution must contain finite values greater than zero",
             ));
         }
+        let screen_match_mode_str = required_str(table, "ScreenMatchMode")?;
+        let screen_match_mode = match screen_match_mode_str {
+            "MatchWidthOrHeight" => CanvasScreenMatchMode::MatchWidthOrHeight,
+            "Expand" => CanvasScreenMatchMode::Expand,
+            "Shrink" => CanvasScreenMatchMode::Shrink,
+            _ => {
+                return Err(ui_canvas_deserialize_error(format!(
+                    "invalid ScreenMatchMode '{screen_match_mode_str}'"
+                )));
+            }
+        };
         let match_width_or_height = required_f32(table, "MatchWidthOrHeight")?;
         if !match_width_or_height.is_finite() || !(0.0..=1.0).contains(&match_width_or_height) {
             return Err(ui_canvas_deserialize_error(
@@ -252,6 +272,7 @@ pub fn register_ui_canvas_descriptor(registry: &mut NodeComponentRegistry) {
             sort_order,
             target_camera: None,
             reference_resolution,
+            screen_match_mode,
             match_width_or_height,
             pixels_per_unit,
             world_size,
@@ -281,6 +302,10 @@ pub fn register_ui_canvas_descriptor(registry: &mut NodeComponentRegistry) {
         table.insert(
             "ReferenceResolution".into(),
             toml::Value::Array(vec![toml::Value::Float(960.0), toml::Value::Float(540.0)]),
+        );
+        table.insert(
+            "ScreenMatchMode".into(),
+            toml::Value::String("MatchWidthOrHeight".into()),
         );
         table.insert("MatchWidthOrHeight".into(), toml::Value::Float(0.5));
         table.insert("PixelsPerUnit".into(), toml::Value::Float(100.0));
@@ -337,6 +362,17 @@ pub fn register_ui_canvas_descriptor(registry: &mut NodeComponentRegistry) {
             "ReferenceResolution",
             "Reference Resolution",
             desc::FieldType::Vec2,
+        ),
+        desc::FieldDescriptor::new(
+            "ScreenMatchMode",
+            "Screen Match Mode",
+            desc::FieldType::Enum {
+                variants: vec![
+                    "MatchWidthOrHeight".to_string(),
+                    "Expand".to_string(),
+                    "Shrink".to_string(),
+                ],
+            },
         ),
         desc::FieldDescriptor::new(
             "MatchWidthOrHeight",

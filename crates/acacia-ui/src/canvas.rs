@@ -18,6 +18,13 @@ pub enum CanvasScaleMode {
     ScaleWithScreenSize,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CanvasScreenMatchMode {
+    MatchWidthOrHeight,
+    Expand,
+    Shrink,
+}
+
 #[derive(Component)]
 pub struct UICanvas {
     pub document: Handle<UIDocument>,
@@ -28,6 +35,7 @@ pub struct UICanvas {
     /// Camera entity for `ScreenSpaceCamera` mode. `None` uses the main camera.
     pub target_camera: Option<Entity>,
     pub reference_resolution: [f32; 2],
+    pub screen_match_mode: CanvasScreenMatchMode,
     pub match_width_or_height: f32,
     pub pixels_per_unit: f32,
     pub world_size: [f32; 2],

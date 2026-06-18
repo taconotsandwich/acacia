@@ -132,6 +132,7 @@ pub struct UICanvasState {
     /// Camera entity for `ScreenSpaceCamera` mode. `None` uses the main camera.
     pub target_camera: Option<acacia_core::Entity>,
     pub reference_resolution: [f32; 2],
+    pub screen_match_mode: crate::canvas::CanvasScreenMatchMode,
     pub match_width_or_height: f32,
     pub pixels_per_unit: f32,
     pub world_size: [f32; 2],

@@ -20,7 +20,7 @@ use acacia_window::{WindowId, WindowState, Windows, PRIMARY_WINDOW_ID};
 
 use crate::transition;
 
-use crate::canvas::{CanvasScaleMode, UICanvas};
+use crate::canvas::{CanvasScaleMode, CanvasScreenMatchMode, UICanvas};
 use crate::canvas_state::{
     UICanvasState, UiDocumentAssets, UiDocumentStore, UiEvent, UiEventQueue, UiEventType,
     UiFontAssets,
@@ -65,6 +65,7 @@ pub fn ui_canvas_sync_system(world: &mut World) {
             let old_scale_mode = state.scale_mode;
             let old_target_window = state.target_window;
             let old_reference_resolution = state.reference_resolution;
+            let old_screen_match_mode = state.screen_match_mode;
             let old_match_width_or_height = state.match_width_or_height;
             let old_pixels_per_unit = state.pixels_per_unit;
             let old_world_size = state.world_size;
@@ -74,6 +75,7 @@ pub fn ui_canvas_sync_system(world: &mut World) {
             state.sort_order = canvas.sort_order;
             state.target_camera = canvas.target_camera;
             state.reference_resolution = canvas.reference_resolution;
+            state.screen_match_mode = canvas.screen_match_mode;
             state.match_width_or_height = canvas.match_width_or_height;
             state.pixels_per_unit = canvas.pixels_per_unit;
             state.world_size = canvas.world_size;
@@ -83,6 +85,7 @@ pub fn ui_canvas_sync_system(world: &mut World) {
                 || old_scale_mode != state.scale_mode
                 || old_target_window != state.target_window
                 || old_reference_resolution != state.reference_resolution
+                || old_screen_match_mode != state.screen_match_mode
                 || old_match_width_or_height != state.match_width_or_height
                 || old_pixels_per_unit != state.pixels_per_unit
                 || old_world_size != state.world_size
@@ -127,6 +130,7 @@ pub fn ui_canvas_sync_system(world: &mut World) {
                 canvas.sort_order,
                 canvas.target_camera,
                 canvas.reference_resolution,
+                canvas.screen_match_mode,
                 canvas.match_width_or_height,
                 canvas.pixels_per_unit,
                 canvas.world_size,
@@ -185,6 +189,7 @@ pub fn build_canvas_state_from_doc(
     sort_order: i32,
     target_camera: Option<acacia_core::Entity>,
     reference_resolution: [f32; 2],
+    screen_match_mode: crate::canvas::CanvasScreenMatchMode,
     match_width_or_height: f32,
     pixels_per_unit: f32,
     world_size: [f32; 2],
@@ -234,6 +239,7 @@ pub fn build_canvas_state_from_doc(
         sort_order,
         target_camera,
         reference_resolution,
+        screen_match_mode,
         match_width_or_height,
         pixels_per_unit,
         world_size,
@@ -256,6 +262,7 @@ pub fn replace_canvas_state_document(state: &mut UICanvasState, doc: &crate::doc
         state.sort_order,
         state.target_camera,
         state.reference_resolution,
+        state.screen_match_mode,
         state.match_width_or_height,
         state.pixels_per_unit,
         state.world_size,
@@ -567,12 +574,18 @@ fn scale_with_screen_size_canvas_size(
     let reference_height = state.reference_resolution[1].max(1.0);
     let width_scale = (viewport_width / reference_width).max(0.0001);
     let height_scale = (viewport_height / reference_height).max(0.0001);
-    let match_height = state.match_width_or_height.clamp(0.0, 1.0);
-    let log_width = width_scale.ln();
-    let log_height = height_scale.ln();
-    let scale = ((1.0 - match_height) * log_width + match_height * log_height)
-        .exp()
-        .max(0.0001);
+    let scale = match state.screen_match_mode {
+        CanvasScreenMatchMode::MatchWidthOrHeight => {
+            let match_height = state.match_width_or_height.clamp(0.0, 1.0);
+            let log_width = width_scale.ln();
+            let log_height = height_scale.ln();
+            ((1.0 - match_height) * log_width + match_height * log_height)
+                .exp()
+                .max(0.0001)
+        }
+        CanvasScreenMatchMode::Expand => width_scale.min(height_scale),
+        CanvasScreenMatchMode::Shrink => width_scale.max(height_scale),
+    };
     (
         (viewport_width / scale).max(1.0),
         (viewport_height / scale).max(1.0),
