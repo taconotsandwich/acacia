@@ -1,7 +1,7 @@
 import { Theme } from "../theme.slint";
 import { EditorBridge } from "../bridge.slint";
 import { Icons } from "../icons.slint";
-import { AlignedIcon, ComboField, FlatButton, TooltipBubble } from "../widgets.slint";
+import { AlignedIcon, FlatButton, TooltipBubble } from "../widgets.slint";
 
 // One transform-tool segment in the scene-view overlay. Mirrors the chrome the
 // toolbar's tool group used: transparent when idle, a hover wash, and the
@@ -207,22 +207,6 @@ export component ViewportPanel inherits Rectangle {
                         active: EditorBridge.active-tool == 3;
                         clicked => {
                             EditorBridge.set-tool(3);
-                        }
-                    }
-                    ComboField {
-                        width: 132px;
-                        control-height: Theme.icon-button-size - 4px;
-                        text-size: Theme.font-body;
-                        options: EditorBridge.viewport-target-profiles;
-                        selected-index: EditorBridge.viewport-target-profile-index;
-                        current-value: EditorBridge.viewport-target-profiles.length > 0
-                                && EditorBridge.viewport-target-profile-index >= 0
-                                && EditorBridge.viewport-target-profile-index < EditorBridge.viewport-target-profiles.length
-                            ? EditorBridge.viewport-target-profiles[EditorBridge.viewport-target-profile-index]
-                            : "";
-                        tooltip: "Choose Viewport target";
-                        selected(value, index) => {
-                            EditorBridge.set-viewport-target-profile(index);
                         }
                     }
                 }
