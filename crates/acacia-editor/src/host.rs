@@ -12,7 +12,7 @@ use crate::{
     asset_tree::{
         asset_parent_folder, immediate_child_folder, join_asset_folder, normalize_folder_arg,
     },
-    play::{PlayLog, PlayLogLevel, PlayModeBackend, PlayStepResult},
+    play::{PlayLog, PlayLogLevel, PlayModeBackend, PlayStepResult, ScriptReloadResult},
     recent::{
         LauncherProjectResult, LauncherService, LauncherServiceError, RecentProjectEntry,
         RecentProjectStatus,
@@ -20,6 +20,7 @@ use crate::{
     service::{
         EditorCommandErrorKind, EditorCommandResult, EditorCommandStatus, EditorJobId,
         EditorJobKind, EditorJobOperation, EditorJobRequest, EditorJobSnapshot, EditorService,
+        ScriptChangePolicy, ScriptReloadState,
     },
     state::{
         AssetEntry, ConsoleEntry, ConsoleLevel, EditorPanelSnapshot, InspectorField, NewNodeParent,
@@ -49,6 +50,11 @@ const SUPPORTED_ROUTES: &[&str] = &[
     "Acacia.Editor.EditorApplication.SaveAll",
     "Acacia.Editor.EditorApplication.RepaintAll",
     "Acacia.Editor.Build.BuildScripts",
+    "Acacia.Editor.Scripting.ScriptReloadState",
+    "Acacia.Editor.Scripting.SetScriptChangePolicy",
+    "Acacia.Editor.Scripting.ReloadScripts",
+    "Acacia.Editor.Scripting.LockScriptReload",
+    "Acacia.Editor.Scripting.UnlockScriptReload",
     "Acacia.Editor.Build.BuildPlayer",
     "Acacia.Editor.Build.CreateScript",
     "Acacia.Editor.World.WorldDocument.Current",
@@ -488,6 +494,311 @@ impl EditorHost {
                 format!("Play snapshot failed: {err}"),
             ),
         }
+    }
+
+    pub fn apply_script_build_result_with_reload(
+        &mut self,
+        result: Result<crate::project::BuildOutcome, crate::project::EditorProjectError>,
+    ) -> EditorCommandResult {
+        let build_result = self.service.apply_script_build_result(result);
+        if build_result.status == EditorCommandStatus::Failed {
+            return build_result;
+        }
+
+        let Some(backend) = self.play_backend.as_ref() else {
+            self.service
+                .set_script_reload_state(ScriptReloadState::Idle);
+            return build_result;
+        };
+        if !backend.is_active() || !backend.scripts_loaded() {
+            self.service
+                .set_script_reload_state(ScriptReloadState::Idle);
+            return build_result;
+        }
+
+        if self.service.script_reload_locked() {
+            self.service
+                .set_script_reload_state(ScriptReloadState::ReloadPending);
+            self.emit_script_reload_hook(
+                "script reload pending",
+                "Script reload is locked; reload remains pending.",
+                ConsoleLevel::Warn,
+            );
+            return self.merge_script_reload_message(
+                build_result,
+                "Script reload pending because reload is locked.",
+            );
+        }
+
+        match self.service.script_change_policy() {
+            ScriptChangePolicy::ReloadAndContinue => match self.reload_active_play_scripts() {
+                Ok(reload) => self.merge_script_reload_message(build_result, &reload.message),
+                Err(message) => EditorCommandResult::failed(
+                    format!("C# scripts built, but script reload failed: {message}"),
+                    "scripting",
+                    EditorCommandErrorKind::State,
+                    vec![
+                        crate::service::EditorRefreshHint::Console,
+                        crate::service::EditorRefreshHint::Project,
+                        crate::service::EditorRefreshHint::Jobs,
+                    ],
+                ),
+            },
+            ScriptChangePolicy::ReloadAfterPlay => {
+                self.service
+                    .set_script_reload_state(ScriptReloadState::ReloadPending);
+                self.emit_script_reload_hook(
+                    "script reload pending",
+                    "Script reload deferred until play mode exits.",
+                    ConsoleLevel::Info,
+                );
+                self.merge_script_reload_message(
+                    build_result,
+                    "Script reload pending until play mode exits.",
+                )
+            }
+            ScriptChangePolicy::StopPlayAndReload => {
+                let exit_result = self
+                    .play_backend
+                    .as_mut()
+                    .expect("backend checked above")
+                    .exit();
+                match exit_result {
+                    Ok(()) => {
+                        self.play_mode_state = "Edit".to_string();
+                        self.service
+                            .set_script_reload_state(ScriptReloadState::Idle);
+                        self.emit_script_reload_hook(
+                            "script reload after stop",
+                            "Stopped play mode; rebuilt scripts will load on the next play session.",
+                            ConsoleLevel::Info,
+                        );
+                        self.merge_script_reload_message(
+                            build_result,
+                            "Stopped play mode; rebuilt scripts will load on next play.",
+                        )
+                    }
+                    Err(err) => {
+                        self.service
+                            .set_script_reload_state(ScriptReloadState::ReloadFailed);
+                        self.emit_script_reload_hook(
+                            "script reload failed",
+                            format!("StopPlayAndReload failed: {err}"),
+                            ConsoleLevel::Error,
+                        );
+                        EditorCommandResult::failed(
+                            format!("C# scripts built, but stopping play failed: {err}"),
+                            "scripting",
+                            EditorCommandErrorKind::State,
+                            vec![
+                                crate::service::EditorRefreshHint::Console,
+                                crate::service::EditorRefreshHint::Project,
+                                crate::service::EditorRefreshHint::Jobs,
+                            ],
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    fn reload_active_play_scripts(&mut self) -> Result<ScriptReloadResult, String> {
+        if self.service.script_reload_locked() {
+            self.service
+                .set_script_reload_state(ScriptReloadState::ReloadPending);
+            return Err("script reload is locked".to_string());
+        }
+        let Some(backend) = self.play_backend.as_ref() else {
+            return Err("no play backend is installed".to_string());
+        };
+        if !backend.is_active() {
+            self.service
+                .set_script_reload_state(ScriptReloadState::Idle);
+            return Err("no play session is active".to_string());
+        }
+        if !backend.scripts_loaded() {
+            self.service
+                .set_script_reload_state(ScriptReloadState::Idle);
+            return Err("the active play session has no loaded managed scripts".to_string());
+        }
+
+        self.service
+            .set_script_reload_state(ScriptReloadState::Reloading);
+        self.emit_script_reload_hook(
+            "before script reload",
+            "Before script reload.",
+            ConsoleLevel::Info,
+        );
+        let project_root = PathBuf::from(self.service.project_path());
+        let outcome = self
+            .play_backend
+            .as_mut()
+            .expect("backend checked above")
+            .reload_scripts(&project_root);
+        match outcome {
+            Ok(result) => {
+                self.service
+                    .set_script_reload_state(ScriptReloadState::Idle);
+                self.emit_script_reload_hook(
+                    "after script reload",
+                    result.message.clone(),
+                    ConsoleLevel::Info,
+                );
+                Ok(result)
+            }
+            Err(err) => {
+                let message = err.to_string();
+                self.service
+                    .set_script_reload_state(ScriptReloadState::ReloadFailed);
+                self.emit_script_reload_hook(
+                    "script reload failed",
+                    message.clone(),
+                    ConsoleLevel::Error,
+                );
+                Err(message)
+            }
+        }
+    }
+
+    fn merge_script_reload_message(
+        &self,
+        mut result: EditorCommandResult,
+        reload_message: &str,
+    ) -> EditorCommandResult {
+        result.message = format!("{} {reload_message}", result.message);
+        for hint in [
+            crate::service::EditorRefreshHint::Console,
+            crate::service::EditorRefreshHint::Project,
+            crate::service::EditorRefreshHint::Inspector,
+        ] {
+            if !result.refresh_hints.contains(&hint) {
+                result.refresh_hints.push(hint);
+            }
+        }
+        result
+    }
+
+    fn emit_script_reload_hook(
+        &mut self,
+        hook: impl Into<String>,
+        message: impl Into<String>,
+        level: ConsoleLevel,
+    ) {
+        self.service.push_console_entry(ConsoleEntry {
+            level,
+            message: message.into(),
+            source: hook.into(),
+        });
+    }
+
+    fn scripting_reload_state_route(&self) -> EditorHostResponse {
+        EditorHostResponse::success(Some(object([
+            (
+                "state",
+                script_reload_state_label(self.service.script_reload_state()).into(),
+            ),
+            (
+                "policy",
+                script_change_policy_label(self.service.script_change_policy()).into(),
+            ),
+            ("locked", self.service.script_reload_locked().into()),
+        ])))
+    }
+
+    fn set_script_change_policy_route(
+        &mut self,
+        request: &EditorHostRequest,
+    ) -> EditorHostResponse {
+        let Some(policy) = request
+            .arguments
+            .get("policy")
+            .and_then(EditorHostValue::as_str)
+            .and_then(parse_script_change_policy)
+        else {
+            return EditorHostResponse::error(
+                EditorHostErrorKind::InvalidArguments,
+                "SetScriptChangePolicy requires policy: ReloadAndContinue, ReloadAfterPlay, or StopPlayAndReload.",
+            );
+        };
+        self.service.set_script_change_policy(policy);
+        command_response(
+            EditorCommandResult::succeeded(
+                format!(
+                    "Script change policy set to {}.",
+                    script_change_policy_label(policy)
+                ),
+                "scripting",
+                vec![crate::service::EditorRefreshHint::Project],
+            ),
+            Some(object([
+                ("policy", script_change_policy_label(policy).into()),
+                (
+                    "state",
+                    script_reload_state_label(self.service.script_reload_state()).into(),
+                ),
+            ])),
+        )
+    }
+
+    fn reload_scripts_route(&mut self) -> EditorHostResponse {
+        match self.reload_active_play_scripts() {
+            Ok(result) => command_response(
+                EditorCommandResult::succeeded(
+                    result.message.clone(),
+                    "scripting",
+                    vec![
+                        crate::service::EditorRefreshHint::Console,
+                        crate::service::EditorRefreshHint::Project,
+                        crate::service::EditorRefreshHint::Inspector,
+                    ],
+                ),
+                Some(script_reload_result_value(&result)),
+            ),
+            Err(message) => EditorHostResponse::error(
+                EditorHostErrorKind::State,
+                format!("Script reload failed: {message}"),
+            ),
+        }
+    }
+
+    fn build_scripts_route(&mut self) -> EditorCommandResult {
+        self.service
+            .set_script_reload_state(ScriptReloadState::Building);
+        let cancel = crate::project::BuildCancelHandle::new();
+        let result = crate::project::prepare_build_scripts_params(self.service.project_path())
+            .and_then(|params| crate::project::run_build_scripts_blocking(&params, &cancel));
+        self.apply_script_build_result_with_reload(result)
+    }
+
+    fn lock_script_reload_route(&mut self) -> EditorHostResponse {
+        self.service.lock_script_reload();
+        command_response(
+            EditorCommandResult::succeeded(
+                "Script reload locked.",
+                "scripting",
+                vec![crate::service::EditorRefreshHint::Project],
+            ),
+            Some(object([("locked", true.into())])),
+        )
+    }
+
+    fn unlock_script_reload_route(&mut self) -> EditorHostResponse {
+        let unlocked = self.service.unlock_script_reload();
+        command_response(
+            EditorCommandResult::succeeded(
+                if unlocked {
+                    "Script reload unlocked."
+                } else {
+                    "Script reload was not locked."
+                },
+                "scripting",
+                vec![crate::service::EditorRefreshHint::Project],
+            ),
+            Some(object([(
+                "locked",
+                self.service.script_reload_locked().into(),
+            )])),
+        )
     }
 
     /// Inject a string command into a live play session's script field — the
@@ -1074,8 +1385,15 @@ impl EditorHost {
                 None,
             ),
             "Acacia.Editor.Build.BuildScripts" => {
-                command_response(self.service.build_scripts(), None)
+                command_response(self.build_scripts_route(), None)
             }
+            "Acacia.Editor.Scripting.ScriptReloadState" => self.scripting_reload_state_route(),
+            "Acacia.Editor.Scripting.SetScriptChangePolicy" => {
+                self.set_script_change_policy_route(&request)
+            }
+            "Acacia.Editor.Scripting.ReloadScripts" => self.reload_scripts_route(),
+            "Acacia.Editor.Scripting.LockScriptReload" => self.lock_script_reload_route(),
+            "Acacia.Editor.Scripting.UnlockScriptReload" => self.unlock_script_reload_route(),
             "Acacia.Editor.Build.BuildPlayer" => self.build_player_route(&request),
             "Acacia.Editor.Build.CreateScript" => self.build_create_script_route(&request),
             "Acacia.Editor.Launcher.Launcher.RecentProjects" => {
@@ -5515,6 +5833,51 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
             "command result",
             vec!["On failure the command message carries the dotnet stdout/stderr so an agent can act on compile diagnostics. Requires the dotnet toolchain."],
         ),
+        "Acacia.Editor.Scripting.ScriptReloadState" => route_descriptor(
+            route,
+            "query",
+            "Return the editor script reload lifecycle state, active play-mode script-change policy, and reload lock status.",
+            Vec::new(),
+            "object: { state, policy, locked }",
+            Vec::new(),
+        ),
+        "Acacia.Editor.Scripting.SetScriptChangePolicy" => route_descriptor(
+            route,
+            "command+value",
+            "Set how Build Scripts completion behaves while play mode has managed scripts loaded.",
+            vec![route_arg(
+                "policy",
+                "string",
+                true,
+                "ReloadAndContinue, ReloadAfterPlay, or StopPlayAndReload.",
+            )],
+            "object: { policy, state }",
+            Vec::new(),
+        ),
+        "Acacia.Editor.Scripting.ReloadScripts" => route_descriptor(
+            route,
+            "command+value",
+            "Reload managed scripts inside the active play session using the current built assembly.",
+            Vec::new(),
+            "object: { mode, message }",
+            vec!["Errors when no managed play session is active, reload is locked, or reload/reattach fails."],
+        ),
+        "Acacia.Editor.Scripting.LockScriptReload" => route_descriptor(
+            route,
+            "command+value",
+            "Lock script reload during an unsafe editor interaction. Build Scripts completion leaves reload pending while locked.",
+            Vec::new(),
+            "object: { locked }",
+            Vec::new(),
+        ),
+        "Acacia.Editor.Scripting.UnlockScriptReload" => route_descriptor(
+            route,
+            "command+value",
+            "Release one script reload lock acquired by LockScriptReload.",
+            Vec::new(),
+            "object: { locked }",
+            Vec::new(),
+        ),
         "Acacia.Editor.Build.BuildPlayer" => route_descriptor(
             route,
             "command",
@@ -6807,6 +7170,47 @@ fn render_frame_value(frame: &crate::play::RenderedFrame) -> EditorHostValue {
         ("nonBlank", frame.non_blank.into()),
         ("meanLuma", EditorHostValue::F64(frame.mean_luma as f64)),
     ])
+}
+
+fn script_reload_result_value(result: &ScriptReloadResult) -> EditorHostValue {
+    object([
+        (
+            "mode",
+            match result.mode {
+                crate::play::ScriptReloadMode::Patch => "Patch",
+                crate::play::ScriptReloadMode::Full => "Full",
+            }
+            .into(),
+        ),
+        ("message", result.message.clone().into()),
+    ])
+}
+
+fn script_reload_state_label(state: ScriptReloadState) -> &'static str {
+    match state {
+        ScriptReloadState::Idle => "Idle",
+        ScriptReloadState::Building => "Building",
+        ScriptReloadState::ReloadPending => "ReloadPending",
+        ScriptReloadState::Reloading => "Reloading",
+        ScriptReloadState::ReloadFailed => "ReloadFailed",
+    }
+}
+
+fn script_change_policy_label(policy: ScriptChangePolicy) -> &'static str {
+    match policy {
+        ScriptChangePolicy::ReloadAndContinue => "ReloadAndContinue",
+        ScriptChangePolicy::ReloadAfterPlay => "ReloadAfterPlay",
+        ScriptChangePolicy::StopPlayAndReload => "StopPlayAndReload",
+    }
+}
+
+fn parse_script_change_policy(value: &str) -> Option<ScriptChangePolicy> {
+    match value {
+        "ReloadAndContinue" => Some(ScriptChangePolicy::ReloadAndContinue),
+        "ReloadAfterPlay" => Some(ScriptChangePolicy::ReloadAfterPlay),
+        "StopPlayAndReload" => Some(ScriptChangePolicy::StopPlayAndReload),
+        _ => None,
+    }
 }
 
 /// Parse a flat list of numbers (ints or floats) into `f32`s. Returns `None`
@@ -8741,6 +9145,66 @@ mod tests {
         ));
         assert_eq!(
             invalid.error.unwrap().kind,
+            EditorHostErrorKind::InvalidArguments
+        );
+    }
+
+    #[test]
+    fn host_reports_script_reload_state_policy_and_lock() {
+        let mut host = EditorHost::new();
+
+        let initial = host.dispatch(EditorHostRequest::value(
+            "Acacia.Editor.Scripting.ScriptReloadState",
+        ));
+        assert!(initial.is_success());
+        let initial_value = initial.value.as_ref().expect("state value");
+        assert_eq!(string_field(initial_value, "state"), "Idle");
+        assert_eq!(string_field(initial_value, "policy"), "ReloadAndContinue");
+        assert!(!bool_field(initial_value, "locked"));
+
+        let locked = host.dispatch(EditorHostRequest::command(
+            "Acacia.Editor.Scripting.LockScriptReload",
+        ));
+        assert!(locked.is_success());
+        let after_lock = host.dispatch(EditorHostRequest::value(
+            "Acacia.Editor.Scripting.ScriptReloadState",
+        ));
+        assert!(bool_field(
+            after_lock.value.as_ref().expect("state value"),
+            "locked"
+        ));
+
+        let unlocked = host.dispatch(EditorHostRequest::command(
+            "Acacia.Editor.Scripting.UnlockScriptReload",
+        ));
+        assert!(unlocked.is_success());
+        let after_unlock = host.dispatch(EditorHostRequest::value(
+            "Acacia.Editor.Scripting.ScriptReloadState",
+        ));
+        assert!(!bool_field(
+            after_unlock.value.as_ref().expect("state value"),
+            "locked"
+        ));
+    }
+
+    #[test]
+    fn host_script_change_policy_accepts_only_v1_names() {
+        let mut host = EditorHost::new();
+
+        let accepted = host.dispatch(
+            EditorHostRequest::command("Acacia.Editor.Scripting.SetScriptChangePolicy")
+                .with_argument("policy", "ReloadAfterPlay".into()),
+        );
+        assert!(accepted.is_success());
+        let value = accepted.value.as_ref().expect("policy value");
+        assert_eq!(string_field(value, "policy"), "ReloadAfterPlay");
+
+        let rejected = host.dispatch(
+            EditorHostRequest::command("Acacia.Editor.Scripting.SetScriptChangePolicy")
+                .with_argument("policy", "reload_after_play".into()),
+        );
+        assert_eq!(
+            rejected.error.unwrap().kind,
             EditorHostErrorKind::InvalidArguments
         );
     }

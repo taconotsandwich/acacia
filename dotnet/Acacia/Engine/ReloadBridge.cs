@@ -25,8 +25,30 @@ public static class ReloadBridge
     /// </summary>
     private static string? _lastTypeFingerprint;
 
+    /// <summary>Loads the gameplay assembly into the editor collectible ALC.</summary>
+    [UnmanagedCallersOnly(EntryPoint = nameof(InitializeGameplayAssembly))]
+    public static unsafe int InitializeGameplayAssembly(byte* assemblyPathPtr, int assemblyPathLen)
+    {
+        try
+        {
+            if (assemblyPathPtr == null || assemblyPathLen <= 0)
+                return -1;
+
+            var assemblyPath = System.Text.Encoding.UTF8.GetString(
+                assemblyPathPtr,
+                assemblyPathLen);
+            GameplayAssemblyLoader.Initialize(assemblyPath);
+            return 0;
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine("Acacia gameplay assembly initialize failed: " + ex);
+            return -2;
+        }
+    }
+
     /// <summary>Serializes all tracked script instances into a pinned byte buffer for Rust to read.</summary>
-    [UnmanagedCallersOnly(EntryPoint = "reload_serialize_all")]
+    [UnmanagedCallersOnly(EntryPoint = nameof(SerializeAll))]
     public static unsafe int SerializeAll(byte** bufferPtr, int* bufferLen)
     {
         try
@@ -60,7 +82,7 @@ public static class ReloadBridge
     }
 
     /// <summary>Deserializes script instance state from a Rust-provided byte buffer.</summary>
-    [UnmanagedCallersOnly(EntryPoint = "reload_deserialize_all")]
+    [UnmanagedCallersOnly(EntryPoint = nameof(DeserializeAll))]
     public static unsafe int DeserializeAll(byte* bufferPtr, int bufferLen)
     {
         try
@@ -88,7 +110,7 @@ public static class ReloadBridge
     }
 
     /// <summary>Applies a metadata/IL delta patch to a loaded assembly for EnC hot-reload.</summary>
-    [UnmanagedCallersOnly(EntryPoint = "reload_apply_patch")]
+    [UnmanagedCallersOnly(EntryPoint = nameof(ApplyPatch))]
     public static unsafe int ApplyPatch(
         byte* assemblyNamePtr, int assemblyNameLen,
         byte* metadataDeltaPtr, int metadataDeltaLen,
@@ -119,7 +141,7 @@ public static class ReloadBridge
     }
 
     /// <summary>Returns the reload mode: 0 for patch, 1 for full reload.</summary>
-    [UnmanagedCallersOnly(EntryPoint = "reload_get_mode")]
+    [UnmanagedCallersOnly(EntryPoint = nameof(GetReloadMode))]
     public static int GetReloadMode()
     {
         // 0 = Patch, 1 = Full
@@ -253,7 +275,7 @@ public static class ReloadBridge
     }
 
     /// <summary>Prepares for a full reload by cleaning up dead tracking references.</summary>
-    [UnmanagedCallersOnly(EntryPoint = "reload_prepare")]
+    [UnmanagedCallersOnly(EntryPoint = nameof(PrepareForReload))]
     public static int PrepareForReload()
     {
         try
@@ -268,7 +290,7 @@ public static class ReloadBridge
     }
 
     /// <summary>Completes a full reload by reloading gameplay assemblies and resetting serializer state.</summary>
-    [UnmanagedCallersOnly(EntryPoint = "reload_complete")]
+    [UnmanagedCallersOnly(EntryPoint = nameof(CompleteReload))]
     public static int CompleteReload()
     {
         try

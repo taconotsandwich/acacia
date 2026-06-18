@@ -37,11 +37,11 @@ use acacia_console::{LogLevel, LogSource};
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::{
     DynamicFieldValue, DynamicScriptFields, GlobalTransform3D, LocalTransform2D, LocalTransform3D,
-    ScriptTypeId, ScriptTypeMap, World,
+    PendingScriptFields, ScriptTypeId, ScriptTypeMap, World,
 };
 use acacia_editor::play::{
     NavBakeParams, NavBakeReport, PlayError, PlayLog, PlayLogLevel, PlayModeBackend,
-    PlayStepResult, RenderedFrame,
+    PlayStepResult, RenderedFrame, ScriptReloadMode, ScriptReloadResult,
 };
 use acacia_gpu::{read_texture_rgba8, GpuDevice, GpuPlugin, TextureStore};
 use acacia_input::InputResource;
@@ -85,6 +85,12 @@ static SCRIPTED_SESSION_STARTED: AtomicBool = AtomicBool::new(false);
 const SCRIPTS_DIR: &str = "build/editor/debug/scripts-native";
 const DEFAULT_PLAY_VIEWPORT_WIDTH: u32 = 1280;
 const DEFAULT_PLAY_VIEWPORT_HEIGHT: u32 = 720;
+
+#[derive(Clone)]
+pub struct RuntimeUiCanvasSnapshot {
+    pub node_id: Uuid,
+    pub document: acacia_ui::UIDocument,
+}
 
 /// A [`PlayModeBackend`] backed by a live headless engine `App`.
 pub struct RuntimePlayBackend {
@@ -286,6 +292,34 @@ impl RuntimePlayBackend {
             Err(err) => Err(err.to_string()),
         }
     }
+
+    pub fn ui_canvas_snapshots(&self) -> Result<Vec<RuntimeUiCanvasSnapshot>, PlayError> {
+        let session = self.session.as_ref().ok_or(PlayError::NotActive)?;
+        let Some(store) = session
+            .app
+            .world
+            .get_resource::<acacia_ui::UiDocumentStore>()
+        else {
+            return Ok(Vec::new());
+        };
+        let mut snapshots = Vec::new();
+        for (entity, state) in store.iter() {
+            let node_id = session.app.world.get_entity_id(*entity).ok_or_else(|| {
+                PlayError::backend(format!(
+                    "live UICanvas entity {entity:?} has no node id for Game View mirroring"
+                ))
+            })?;
+            snapshots.push(RuntimeUiCanvasSnapshot {
+                node_id,
+                document: acacia_ui::UIDocument {
+                    dom: state.dom.clone(),
+                    stylesheets: state.stylesheets.clone(),
+                    css_hrefs: Vec::new(),
+                },
+            });
+        }
+        Ok(snapshots)
+    }
 }
 
 impl PlayModeBackend for RuntimePlayBackend {
@@ -460,6 +494,61 @@ impl PlayModeBackend for RuntimePlayBackend {
     fn apply_node(&mut self, node: &NodeData) -> Result<(), PlayError> {
         let session = self.session.as_mut().ok_or(PlayError::NotActive)?;
         apply_node_to_live_world(&mut session.app.world, node)
+    }
+
+    fn reload_scripts(&mut self, _project_root: &Path) -> Result<ScriptReloadResult, PlayError> {
+        let session = self.session.as_mut().ok_or(PlayError::NotActive)?;
+        if session.scripting.is_none() {
+            return Err(PlayError::backend(
+                "no managed scripts are running in this play session",
+            ));
+        }
+
+        let snapshot_entities = reload_snapshot_entities(&session.app.world, &session.entities);
+        let live_script_count = count_live_managed_script_slots(&session.app.world);
+        let snapshot = save_world_node(
+            &session.app.world,
+            session.node_id,
+            &session.node_name,
+            &snapshot_entities,
+        )
+        .map_err(|err| PlayError::backend(format!("script reload snapshot failed: {err}")))?;
+        let staged = stage_reload_pending_script_fields(&mut session.app.world, &snapshot)?;
+        if live_script_count > 0 && staged == 0 {
+            return Err(PlayError::backend(
+                "script reload found live script instances but no audited script field snapshot",
+            ));
+        }
+
+        let report = acacia_runtime::reload_managed_play(&mut session.app.world)
+            .map_err(|err| PlayError::backend(format!("script reload failed: {err}")))?;
+        if report.detached_scripts > 0 && report.reattached_scripts != staged {
+            return Err(PlayError::backend(format!(
+                "script reload reattached {}/{} staged scripts after detaching {} live scripts",
+                report.reattached_scripts, staged, report.detached_scripts
+            )));
+        }
+        session.entities = snapshot_entities;
+
+        let message = if report.patch_requested_without_deltas {
+            format!(
+                "Patch reload was requested, but Build Scripts produced no metadata/IL deltas; ran an explicit full reload and reattached {} script(s).",
+                report.reattached_scripts
+            )
+        } else {
+            format!(
+                "Full script reload completed; reattached {} script(s).",
+                report.reattached_scripts
+            )
+        };
+
+        Ok(ScriptReloadResult {
+            mode: match report.mode {
+                acacia_runtime::ManagedPlayScriptReloadMode::Patch => ScriptReloadMode::Patch,
+                acacia_runtime::ManagedPlayScriptReloadMode::Full => ScriptReloadMode::Full,
+            },
+            message,
+        })
     }
 
     fn send_command(&mut self, script: &str, field: &str, value: &str) -> Result<(), PlayError> {
@@ -739,6 +828,86 @@ impl PlayModeBackend for RuntimePlayBackend {
     fn is_active(&self) -> bool {
         self.session.is_some()
     }
+
+    fn scripts_loaded(&self) -> bool {
+        self.session
+            .as_ref()
+            .is_some_and(|session| session.scripting.is_some())
+    }
+}
+
+fn reload_snapshot_entities(world: &World, session_entities: &[Entity]) -> Vec<Entity> {
+    let mut entities = session_entities.to_vec();
+    for entity in world.all_entities() {
+        if world.get_entity_id(entity).is_some() && !entities.contains(&entity) {
+            entities.push(entity);
+        }
+    }
+    entities
+}
+
+fn count_live_managed_script_slots(world: &World) -> usize {
+    let Some(script_types) = world.get_resource::<ScriptTypeMap>() else {
+        return 0;
+    };
+    script_types
+        .iter_script_components()
+        .map(|(component_id, _)| world.iter_component_by_id(*component_id).count())
+        .sum()
+}
+
+fn stage_reload_pending_script_fields(
+    world: &mut World,
+    snapshot: &NodeFile,
+) -> Result<usize, PlayError> {
+    let mut staged = 0usize;
+    for node in &snapshot.nodes {
+        if node.scripts.is_empty() {
+            continue;
+        }
+        let Some(entity) = world.lookup_by_id(node.id) else {
+            continue;
+        };
+
+        let mut pending = PendingScriptFields::default();
+        for (script_name, value) in &node.scripts {
+            let bytes = if let Some(script_table) = value.as_table() {
+                if !script_table_enabled(script_table) {
+                    continue;
+                }
+                toml::to_string(&script_fields_without_metadata(script_table))
+                    .map_err(|err| {
+                        PlayError::backend(format!(
+                            "failed to serialize reload fields for script '{script_name}': {err}"
+                        ))
+                    })?
+                    .into_bytes()
+            } else {
+                toml::to_string(value)
+                    .map_err(|err| {
+                        PlayError::backend(format!(
+                            "failed to serialize reload value for script '{script_name}': {err}"
+                        ))
+                    })?
+                    .into_bytes()
+            };
+            pending.scripts.insert(script_name.clone(), bytes);
+            staged += 1;
+        }
+
+        if pending.scripts.is_empty() {
+            continue;
+        }
+        world.register_component::<PendingScriptFields>("PendingScriptFields");
+        if let Some(existing) = world.get_component_mut::<PendingScriptFields>(entity) {
+            for (script_name, bytes) in pending.scripts {
+                existing.scripts.insert(script_name, bytes);
+            }
+        } else {
+            world.add_component(entity, pending);
+        }
+    }
+    Ok(staged)
 }
 
 /// Cheap content summary of a tightly packed RGBA8 buffer: whether any pixel

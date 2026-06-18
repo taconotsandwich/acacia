@@ -58,6 +58,18 @@ pub struct PlayStepResult {
     pub logs: Vec<PlayLog>,
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ScriptReloadMode {
+    Patch,
+    Full,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ScriptReloadResult {
+    pub mode: ScriptReloadMode,
+    pub message: String,
+}
+
 /// Result of rendering a scene to an image file. Lets a headless agent confirm
 /// a frame was actually produced (and roughly what is in it) without a display.
 #[derive(Clone, Debug)]
@@ -264,6 +276,20 @@ pub trait PlayModeBackend: std::fmt::Debug {
         ))
     }
 
+    /// Reload the active play session's managed scripts after Build Scripts has
+    /// produced a new assembly. Implementations that own CoreCLR must keep the
+    /// reload inside the live play session so the editor never re-initializes the
+    /// process-global runtime.
+    fn reload_scripts(&mut self, project_root: &Path) -> Result<ScriptReloadResult, PlayError> {
+        let _ = project_root;
+        Err(PlayError::backend(
+            "this play backend does not support script reload",
+        ))
+    }
+
     /// Whether a play session is currently active.
     fn is_active(&self) -> bool;
+
+    /// Whether the active play session has loaded managed scripts.
+    fn scripts_loaded(&self) -> bool;
 }
