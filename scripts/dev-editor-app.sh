@@ -88,7 +88,7 @@ MACOS_DIR="$APP_DIR/Contents/MacOS"
 RESOURCES_DIR="$APP_DIR/Contents/Resources"
 DOTNET_BUNDLE_DIR="$APP_DIR/Contents/lib/dotnet"
 mkdir -p "$MACOS_DIR" "$RESOURCES_DIR" "$DOTNET_BUNDLE_DIR"
-cp "$BIN" "$MACOS_DIR/acacia-editor-shell"
+ln -sf "$BIN" "$MACOS_DIR/acacia-editor-shell"
 PROJECT_ENV="$(printf '%q' "$PROJECT_PATH")"
 
 DOTNET_ENGINE_DIR="$ROOT_DIR/dotnet/Acacia/Engine/bin/$DOTNET_CONFIG/net10.0"
