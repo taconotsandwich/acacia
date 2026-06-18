@@ -1383,6 +1383,25 @@ component FieldEditorRow inherits Rectangle {
         }
     }
 
+    if root.item.editor-kind == "ui-stylesheet-field": FlatField {
+        x: root.value-x;
+        y: root.control-y;
+        width: root.value-width;
+        control-height: root.field-height;
+        text-size: Theme.font-body;
+        text-y-nudge: 0px;
+        enabled: root.row-editable;
+        text: root.item.value;
+        commit-stamp: root.row-stamp;
+        accepted(value) => {
+            EditorBridge.edit-ui-stylesheet-field(
+                root.item.raw-value,
+                root.item.component,
+                root.item.field-key,
+                value);
+        }
+    }
+
     // Unsigned-integer rows reuse the text field with `integer` set, so the
     // widget accepts digits only. The commit wiring is identical to "text"; the
     // backend parses the value as a whole number.

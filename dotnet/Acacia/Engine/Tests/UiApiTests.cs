@@ -595,6 +595,26 @@ public sealed class UiApiTests
     }
 
     [Fact]
+    public void StyleSheetLoad_RejectsNonCssExtension()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), $"acacia-ui-style-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(directory);
+        try
+        {
+            var path = Path.Combine(directory, "theme.style");
+            File.WriteAllText(path, "Button { color: #f00; }");
+
+            var exception = Assert.Throws<InvalidDataException>(() => StyleSheet.Load(path));
+
+            Assert.Contains(".css", exception.Message);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
     public void StyleSheetParse_InvalidDeclarationReportsProblem()
     {
         var exception = Assert.Throws<InvalidDataException>(

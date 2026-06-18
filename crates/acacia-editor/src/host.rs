@@ -102,6 +102,7 @@ const SUPPORTED_ROUTES: &[&str] = &[
     "Acacia.Editor.Assets.EditorAssets.SetField",
     "Acacia.Editor.Assets.NodeAssets.SetNodeField",
     "Acacia.Editor.UI.UIDocuments.SetElementField",
+    "Acacia.Editor.UI.UIDocuments.SetStylesheetField",
     "Acacia.Editor.UI.UIDocuments.InsertElementTemplate",
     "Acacia.Editor.UI.UIDocuments.PrepareAuthoringIds",
     "Acacia.Editor.Assets.EditorAssets.StartAssetEditing",
@@ -1481,6 +1482,9 @@ impl EditorHost {
             "Acacia.Editor.UI.UIDocuments.SetElementField" => {
                 self.set_ui_document_element_field_route(&request)
             }
+            "Acacia.Editor.UI.UIDocuments.SetStylesheetField" => {
+                self.set_ui_document_stylesheet_field_route(&request)
+            }
             "Acacia.Editor.UI.UIDocuments.InsertElementTemplate" => {
                 self.insert_ui_document_element_template_route(&request)
             }
@@ -2229,6 +2233,33 @@ impl EditorHost {
         command_response(
             self.service
                 .set_ui_document_element_field(&asset, &element, &field, &value),
+            None,
+        )
+    }
+
+    fn set_ui_document_stylesheet_field_route(
+        &mut self,
+        request: &EditorHostRequest,
+    ) -> EditorHostResponse {
+        let asset = match string_arg(request, "asset") {
+            Ok(asset) => asset,
+            Err(response) => return response,
+        };
+        let href = match string_arg(request, "href") {
+            Ok(href) => href,
+            Err(response) => return response,
+        };
+        let field = match string_arg(request, "field") {
+            Ok(field) => field,
+            Err(response) => return response,
+        };
+        let value = match string_arg(request, "value") {
+            Ok(value) => value,
+            Err(response) => return response,
+        };
+        command_response(
+            self.service
+                .set_ui_document_stylesheet_field(&asset, &href, &field, &value),
             None,
         )
     }
@@ -6326,6 +6357,29 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
             "command result",
             vec!["Errors when the asset is not a UIDocument source, the document lacks stable element ids, the element is missing, the field is unsupported, or the markup cannot be parsed. Journaled for undo/redo and reimports the asset."],
         ),
+        "Acacia.Editor.UI.UIDocuments.SetStylesheetField" => route_descriptor(
+            route,
+            "command",
+            "Edit one selector or declaration value in a project-local CSS file linked from a UIDocument.",
+            vec![
+                route_arg("asset", "string AssetId", true, "UIDocument asset id."),
+                route_arg(
+                    "href",
+                    "string",
+                    true,
+                    "Stylesheet href exactly as authored in the UIDocument link tag.",
+                ),
+                route_arg(
+                    "field",
+                    "string",
+                    true,
+                    "Stylesheet field: selector:<rule> or decl:<rule>:<declaration>.",
+                ),
+                route_arg("value", "string", true, "Serialized selector or declaration value."),
+            ],
+            "command result",
+            vec!["Errors when the asset is not a UIDocument source, the href is not a project-local .css file, the stylesheet is missing, the field is unsupported, or the CSS source cannot be edited. Journaled for undo/redo and reimports the owning UIDocument asset."],
+        ),
         "Acacia.Editor.Assets.NodeAssets.SetNodeField" => route_descriptor(
             route,
             "command",
@@ -7833,6 +7887,55 @@ mod tests {
         assert_eq!(
             readonly_id.error.unwrap().kind,
             EditorHostErrorKind::Validation
+        );
+    }
+
+    #[test]
+    fn host_routes_ui_document_stylesheet_field_edit() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let (service, _) =
+            EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+                .unwrap();
+        let mut host = EditorHost::with_service(service);
+
+        let created = host.dispatch(
+            EditorHostRequest::value("Acacia.Editor.Assets.EditorAssets.CreateUIDocument")
+                .with_argument("name", "hud".into()),
+        );
+        assert!(created.is_success());
+        let document_path = created.value.unwrap().as_str().unwrap().to_string();
+        let document_file = project_dir.join(&document_path);
+        let stylesheet_file = document_file.parent().unwrap().join("theme.css");
+        std::fs::write(&stylesheet_file, ".root {\n  color: white;\n}\n").unwrap();
+        let markup = std::fs::read_to_string(&document_file).unwrap().replace(
+            "<head>",
+            "<head>\n<link rel=\"stylesheet\" href=\"theme.css\" />",
+        );
+        std::fs::write(&document_file, markup).unwrap();
+        host.service_mut().refresh_assets();
+        let asset_id = host
+            .service()
+            .snapshot()
+            .assets
+            .iter()
+            .find(|asset| asset.path == document_path)
+            .unwrap()
+            .id
+            .clone();
+
+        let edited = host.dispatch(
+            EditorHostRequest::command("Acacia.Editor.UI.UIDocuments.SetStylesheetField")
+                .with_argument("asset", asset_id.into())
+                .with_argument("href", "theme.css".into())
+                .with_argument("field", "decl:0:0".into())
+                .with_argument("value", "#fff".into()),
+        );
+
+        assert!(edited.is_success());
+        assert_eq!(
+            std::fs::read_to_string(&stylesheet_file).unwrap(),
+            ".root {\n  color: #fff;\n}\n"
         );
     }
 

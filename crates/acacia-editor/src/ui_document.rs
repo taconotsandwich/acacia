@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::{collections::HashSet, ops::Range};
 
 use quick_xml::events::{BytesStart, Event};
 use quick_xml::Reader;
@@ -26,6 +26,33 @@ pub struct UiDocumentOutlineRow {
     pub has_children: bool,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UiStylesheetRule {
+    pub index: usize,
+    pub selector: String,
+    pub declarations: Vec<UiStylesheetDeclaration>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UiStylesheetDeclaration {
+    pub index: usize,
+    pub property: String,
+    pub value: String,
+    pub important: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct CssRuleSpan {
+    selector_range: Range<usize>,
+    declarations: Vec<CssDeclarationSpan>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct CssDeclarationSpan {
+    property_range: Range<usize>,
+    value_range: Range<usize>,
+}
+
 #[derive(Debug, thiserror::Error)]
 pub enum UiDocumentError {
     #[error("failed to parse UI document: {0}")]
@@ -48,6 +75,16 @@ pub enum UiDocumentError {
     UnsupportedField(String),
     #[error("unsupported UI element template '{0}'")]
     UnsupportedTemplate(String),
+    #[error("stylesheet rule {0} does not exist")]
+    MissingStylesheetRule(usize),
+    #[error("stylesheet declaration {declaration} does not exist in rule {rule}")]
+    MissingStylesheetDeclaration { rule: usize, declaration: usize },
+    #[error("unsupported stylesheet field '{0}'")]
+    UnsupportedStylesheetField(String),
+    #[error("stylesheet selector cannot be empty")]
+    EmptyStylesheetSelector,
+    #[error("stylesheet declaration value cannot be empty")]
+    EmptyStylesheetDeclarationValue,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -181,6 +218,121 @@ pub fn outline_rows(root: &UiDocumentElement) -> Vec<UiDocumentOutlineRow> {
     rows
 }
 
+pub fn linked_stylesheet_hrefs(markup: &str) -> Result<Vec<String>, UiDocumentError> {
+    let mut reader = Reader::from_str(markup);
+    reader.config_mut().trim_text(false);
+    let mut hrefs = Vec::new();
+
+    loop {
+        match reader.read_event() {
+            Ok(Event::Start(start)) | Ok(Event::Empty(start)) => {
+                if start_name_eq(&start, "link")
+                    && start_attr_value(&start, "rel")?
+                        .is_some_and(|value| value.eq_ignore_ascii_case("stylesheet"))
+                {
+                    if let Some(href) = start_attr_value(&start, "href")? {
+                        let href = href.trim();
+                        if !href.is_empty() {
+                            hrefs.push(href.to_string());
+                        }
+                    }
+                }
+            }
+            Ok(Event::Eof) => break,
+            Ok(Event::Text(_))
+            | Ok(Event::End(_))
+            | Ok(Event::Decl(_))
+            | Ok(Event::PI(_))
+            | Ok(Event::DocType(_))
+            | Ok(Event::Comment(_))
+            | Ok(Event::CData(_))
+            | Ok(Event::GeneralRef(_)) => {}
+            Err(err) => return Err(UiDocumentError::Parse(err.to_string())),
+        }
+    }
+
+    Ok(hrefs)
+}
+
+pub fn stylesheet_rules(css: &str) -> Vec<UiStylesheetRule> {
+    css_rule_spans(css)
+        .into_iter()
+        .enumerate()
+        .map(|(index, span)| UiStylesheetRule {
+            index,
+            selector: css[span.selector_range].trim().to_string(),
+            declarations: span
+                .declarations
+                .into_iter()
+                .enumerate()
+                .map(|(index, declaration)| {
+                    let value = css[declaration.value_range.clone()].trim().to_string();
+                    UiStylesheetDeclaration {
+                        index,
+                        property: css[declaration.property_range].trim().to_string(),
+                        important: css_value_is_important(&value),
+                        value,
+                    }
+                })
+                .collect(),
+        })
+        .collect()
+}
+
+pub fn edit_stylesheet_field(
+    css: &str,
+    field: &str,
+    value: &str,
+) -> Result<String, UiDocumentError> {
+    let spans = css_rule_spans(css);
+    if let Some(rule_index) = field.strip_prefix("selector:") {
+        let rule_index = parse_stylesheet_index(field, rule_index)?;
+        let Some(rule) = spans.get(rule_index) else {
+            return Err(UiDocumentError::MissingStylesheetRule(rule_index));
+        };
+        let value = value.trim();
+        if value.is_empty() {
+            return Err(UiDocumentError::EmptyStylesheetSelector);
+        }
+        return Ok(replace_range(css, rule.selector_range.clone(), value));
+    }
+
+    if let Some(rest) = field.strip_prefix("decl:") {
+        let mut parts = rest.split(':');
+        let rule_index = parts
+            .next()
+            .ok_or_else(|| UiDocumentError::UnsupportedStylesheetField(field.to_string()))
+            .and_then(|part| parse_stylesheet_index(field, part))?;
+        let declaration_index = parts
+            .next()
+            .ok_or_else(|| UiDocumentError::UnsupportedStylesheetField(field.to_string()))
+            .and_then(|part| parse_stylesheet_index(field, part))?;
+        if parts.next().is_some() {
+            return Err(UiDocumentError::UnsupportedStylesheetField(
+                field.to_string(),
+            ));
+        }
+        let Some(rule) = spans.get(rule_index) else {
+            return Err(UiDocumentError::MissingStylesheetRule(rule_index));
+        };
+        let Some(declaration) = rule.declarations.get(declaration_index) else {
+            return Err(UiDocumentError::MissingStylesheetDeclaration {
+                rule: rule_index,
+                declaration: declaration_index,
+            });
+        };
+        let value = value.trim();
+        if value.is_empty() {
+            return Err(UiDocumentError::EmptyStylesheetDeclarationValue);
+        }
+        return Ok(replace_range(css, declaration.value_range.clone(), value));
+    }
+
+    Err(UiDocumentError::UnsupportedStylesheetField(
+        field.to_string(),
+    ))
+}
+
 pub fn edit_ui_element_field(
     markup: &str,
     element_id: &str,
@@ -312,6 +464,23 @@ fn element_from_start(start: &BytesStart<'_>) -> Result<UiDocumentElement, UiDoc
         text: String::new(),
         children: Vec::new(),
     })
+}
+
+fn start_name_eq(start: &BytesStart<'_>, name: &str) -> bool {
+    start.name().as_ref().eq_ignore_ascii_case(name.as_bytes())
+}
+
+fn start_attr_value(start: &BytesStart<'_>, name: &str) -> Result<Option<String>, UiDocumentError> {
+    for attr in start.attributes() {
+        let attr = attr.map_err(|err| UiDocumentError::Parse(err.to_string()))?;
+        if attr.key.as_ref().eq_ignore_ascii_case(name.as_bytes()) {
+            return attr
+                .unescape_value()
+                .map(|value| Some(value.into_owned()))
+                .map_err(|err| UiDocumentError::Parse(err.to_string()));
+        }
+    }
+    Ok(None)
 }
 
 fn attach_element(
@@ -712,11 +881,276 @@ fn escape_attr(value: &str) -> String {
     escape_xml(value)
 }
 
+fn css_rule_spans(css: &str) -> Vec<CssRuleSpan> {
+    let mut spans = Vec::new();
+    let mut search_from = 0;
+    let mut selector_start = 0;
+    while let Some(open_brace) = find_next_css_open_brace(css, search_from) {
+        let selector_range = trimmed_css_selector_range(css, selector_start..open_brace);
+        let Some(close_brace) = find_matching_css_close_brace(css, open_brace) else {
+            break;
+        };
+        let selector = css[selector_range.clone()].trim();
+        if !selector.is_empty() && !selector.starts_with('@') {
+            spans.push(CssRuleSpan {
+                selector_range,
+                declarations: css_declaration_spans(css, open_brace + 1..close_brace),
+            });
+        }
+        search_from = close_brace + 1;
+        selector_start = search_from;
+    }
+    spans
+}
+
+fn trimmed_css_selector_range(source: &str, range: Range<usize>) -> Range<usize> {
+    let mut range = trimmed_range(source, range);
+    loop {
+        let slice = &source[range.clone()];
+        if !slice.starts_with("/*") {
+            return range;
+        }
+        let Some(end) = slice.find("*/") else {
+            return range;
+        };
+        range.start += end + 2;
+        range = trimmed_range(source, range);
+    }
+}
+
+fn css_declaration_spans(css: &str, body_range: Range<usize>) -> Vec<CssDeclarationSpan> {
+    let mut declarations = Vec::new();
+    let mut declaration_start = body_range.start;
+    let mut position = body_range.start;
+    while position < body_range.end {
+        let Some((separator, next_position)) =
+            find_next_css_declaration_separator(css, position, body_range.end)
+        else {
+            break;
+        };
+        let segment = trimmed_range(css, declaration_start..separator);
+        if !segment.is_empty() {
+            if let Some(colon) = find_css_declaration_colon(css, segment.clone()) {
+                let property_range = trimmed_range(css, segment.start..colon);
+                let value_range = trimmed_range(css, colon + 1..segment.end);
+                if !property_range.is_empty() && !value_range.is_empty() {
+                    declarations.push(CssDeclarationSpan {
+                        property_range,
+                        value_range,
+                    });
+                }
+            }
+        }
+        declaration_start = next_position;
+        if next_position <= position {
+            break;
+        }
+        position = next_position;
+    }
+    declarations
+}
+
+fn find_next_css_open_brace(css: &str, mut position: usize) -> Option<usize> {
+    let bytes = css.as_bytes();
+    let mut quote = None;
+    while position < bytes.len() {
+        if skip_css_comment(bytes, &mut position) {
+            continue;
+        }
+        let byte = bytes[position];
+        if let Some(quote_byte) = quote {
+            if byte == b'\\' {
+                position = position.saturating_add(2);
+                continue;
+            }
+            if byte == quote_byte {
+                quote = None;
+            }
+            position += 1;
+            continue;
+        }
+        match byte {
+            b'\'' | b'"' => quote = Some(byte),
+            b'{' => return Some(position),
+            _ => {}
+        }
+        position += 1;
+    }
+    None
+}
+
+fn find_matching_css_close_brace(css: &str, mut position: usize) -> Option<usize> {
+    let bytes = css.as_bytes();
+    let mut quote = None;
+    let mut depth = 0usize;
+    while position < bytes.len() {
+        if skip_css_comment(bytes, &mut position) {
+            continue;
+        }
+        let byte = bytes[position];
+        if let Some(quote_byte) = quote {
+            if byte == b'\\' {
+                position = position.saturating_add(2);
+                continue;
+            }
+            if byte == quote_byte {
+                quote = None;
+            }
+            position += 1;
+            continue;
+        }
+        match byte {
+            b'\'' | b'"' => quote = Some(byte),
+            b'{' => depth += 1,
+            b'}' => {
+                depth = depth.saturating_sub(1);
+                if depth == 0 {
+                    return Some(position);
+                }
+            }
+            _ => {}
+        }
+        position += 1;
+    }
+    None
+}
+
+fn find_next_css_declaration_separator(
+    css: &str,
+    mut position: usize,
+    end: usize,
+) -> Option<(usize, usize)> {
+    let bytes = css.as_bytes();
+    let mut quote = None;
+    let mut paren_depth = 0usize;
+    while position < end {
+        if skip_css_comment(bytes, &mut position) {
+            continue;
+        }
+        let byte = bytes[position];
+        if let Some(quote_byte) = quote {
+            if byte == b'\\' {
+                position = position.saturating_add(2).min(end);
+                continue;
+            }
+            if byte == quote_byte {
+                quote = None;
+            }
+            position += 1;
+            continue;
+        }
+        match byte {
+            b'\'' | b'"' => quote = Some(byte),
+            b'(' => paren_depth += 1,
+            b')' => paren_depth = paren_depth.saturating_sub(1),
+            b';' if paren_depth == 0 => return Some((position, position + 1)),
+            _ => {}
+        }
+        position += 1;
+    }
+    Some((end, end))
+}
+
+fn find_css_declaration_colon(css: &str, range: Range<usize>) -> Option<usize> {
+    let bytes = css.as_bytes();
+    let mut position = range.start;
+    let mut quote = None;
+    let mut paren_depth = 0usize;
+    while position < range.end {
+        if skip_css_comment(bytes, &mut position) {
+            continue;
+        }
+        let byte = bytes[position];
+        if let Some(quote_byte) = quote {
+            if byte == b'\\' {
+                position = position.saturating_add(2).min(range.end);
+                continue;
+            }
+            if byte == quote_byte {
+                quote = None;
+            }
+            position += 1;
+            continue;
+        }
+        match byte {
+            b'\'' | b'"' => quote = Some(byte),
+            b'(' => paren_depth += 1,
+            b')' => paren_depth = paren_depth.saturating_sub(1),
+            b':' if paren_depth == 0 => return Some(position),
+            _ => {}
+        }
+        position += 1;
+    }
+    None
+}
+
+fn skip_css_comment(bytes: &[u8], position: &mut usize) -> bool {
+    if *position + 1 >= bytes.len() || bytes[*position] != b'/' || bytes[*position + 1] != b'*' {
+        return false;
+    }
+    *position += 2;
+    while *position + 1 < bytes.len() {
+        if bytes[*position] == b'*' && bytes[*position + 1] == b'/' {
+            *position += 2;
+            return true;
+        }
+        *position += 1;
+    }
+    *position = bytes.len();
+    true
+}
+
+fn trimmed_range(source: &str, range: Range<usize>) -> Range<usize> {
+    let mut start = range.start;
+    let mut end = range.end;
+    while start < end {
+        let Some(ch) = source[start..end].chars().next() else {
+            break;
+        };
+        if !ch.is_whitespace() {
+            break;
+        }
+        start += ch.len_utf8();
+    }
+    while end > start {
+        let Some(ch) = source[start..end].chars().next_back() else {
+            break;
+        };
+        if !ch.is_whitespace() {
+            break;
+        }
+        end -= ch.len_utf8();
+    }
+    start..end
+}
+
+fn css_value_is_important(value: &str) -> bool {
+    value
+        .split_whitespace()
+        .last()
+        .is_some_and(|part| part.eq_ignore_ascii_case("!important"))
+}
+
+fn parse_stylesheet_index(field: &str, value: &str) -> Result<usize, UiDocumentError> {
+    value
+        .parse()
+        .map_err(|_| UiDocumentError::UnsupportedStylesheetField(field.to_string()))
+}
+
+fn replace_range(source: &str, range: Range<usize>, value: &str) -> String {
+    let mut next = String::with_capacity(source.len() - (range.end - range.start) + value.len());
+    next.push_str(&source[..range.start]);
+    next.push_str(value);
+    next.push_str(&source[range.end..]);
+    next
+}
+
 #[cfg(test)]
 mod tests {
     use super::{
-        add_missing_authoring_ids, edit_ui_element_field, insert_ui_element_template, outline_rows,
-        parse_ui_document, serialize_ui_document,
+        add_missing_authoring_ids, edit_stylesheet_field, edit_ui_element_field,
+        insert_ui_element_template, linked_stylesheet_hrefs, outline_rows, parse_ui_document,
+        serialize_ui_document, stylesheet_rules,
     };
 
     const MARKUP: &str = r#"<html>
@@ -863,6 +1297,66 @@ mod tests {
             .expect("inserted button row");
         assert_eq!(inserted.depth, 1);
         assert_eq!(inserted.text, "Button");
+    }
+
+    #[test]
+    fn extracts_linked_stylesheet_hrefs_from_html() {
+        let hrefs = linked_stylesheet_hrefs(
+            r#"<html><head>
+              <link rel="stylesheet" href="theme.css" />
+              <link rel="icon" href="ignored.png" />
+              <link REL="stylesheet" HREF="layout.css" />
+            </head><body></body></html>"#,
+        )
+        .unwrap();
+
+        assert_eq!(hrefs, vec!["theme.css", "layout.css"]);
+    }
+
+    #[test]
+    fn parses_stylesheet_rules_for_inspector_rows() {
+        let css = r#"
+/* keep comment */
+.panel, #hud {
+  color: white;
+  background-image: url("atlas:ui;panel");
+}
+
+@media screen {
+  .ignored { color: red; }
+}
+
+.button {
+  border-color: #fff !important
+}
+"#;
+
+        let rules = stylesheet_rules(css);
+
+        assert_eq!(rules.len(), 2);
+        assert_eq!(rules[0].selector, ".panel, #hud");
+        assert_eq!(rules[0].declarations[0].property, "color");
+        assert_eq!(rules[0].declarations[0].value, "white");
+        assert_eq!(rules[0].declarations[1].property, "background-image");
+        assert_eq!(rules[0].declarations[1].value, "url(\"atlas:ui;panel\")");
+        assert_eq!(rules[1].selector, ".button");
+        assert!(rules[1].declarations[0].important);
+    }
+
+    #[test]
+    fn edits_stylesheet_selector_and_declaration_value() {
+        let css = ".panel {\n  color: white;\n  width: 120px;\n}\n";
+        let edited = edit_stylesheet_field(css, "selector:0", ".hud-panel").unwrap();
+        assert_eq!(
+            edited,
+            ".hud-panel {\n  color: white;\n  width: 120px;\n}\n"
+        );
+
+        let edited = edit_stylesheet_field(&edited, "decl:0:1", "240px").unwrap();
+        assert_eq!(
+            edited,
+            ".hud-panel {\n  color: white;\n  width: 240px;\n}\n"
+        );
     }
 
     #[test]
