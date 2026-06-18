@@ -17,6 +17,7 @@ acacia-render = { path = "../acacia-render" }
 acacia-sprite = { path = "../acacia-sprite" }
 acacia-terrain = { path = "../acacia-terrain" }
 acacia-tilemap = { path = "../acacia-tilemap" }
+acacia-ui = { path = "../acacia-ui" }
 acacia-vfx = { path = "../acacia-vfx" }
 serde_json.workspace = true
 toml.workspace = true

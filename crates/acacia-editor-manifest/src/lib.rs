@@ -30,6 +30,7 @@ use acacia_render::RenderGraphPlugin;
 use acacia_sprite::SpritePlugin;
 use acacia_terrain::TerrainPlugin;
 use acacia_tilemap::TilemapPlugin;
+use acacia_ui::UiPlugin;
 use acacia_vfx::VfxPlugin;
 
 /// Assemble the manifest of built-in authoring components by harvesting the
@@ -84,6 +85,10 @@ pub fn build_builtin_manifest() -> DescriptorManifest {
     // 2D lighting (PointLight2D / DirectionalLight2D / AmbientLight2D /
     // ShadowCaster2D).
     app.add_plugin(Light2DPlugin);
+    // UI canvas authoring metadata. `UiPlugin` is headless-safe here: it seeds
+    // UI resources and registers the UICanvas descriptor without requiring a
+    // window or GPU device.
+    app.add_plugin(UiPlugin);
 
     let registry = app.world.resource::<NodeComponentRegistry>();
     let mut manifest = DescriptorManifest::new();
@@ -242,6 +247,7 @@ mod tests {
             "Rigidbody3D",
             "AudioListener3D",
             "Layers",
+            "UICanvas",
         ] {
             assert!(
                 names.contains(&expected),
@@ -328,6 +334,37 @@ mod tests {
                 "2D component `{name}` should be authoring-classified so the Add Component picker offers it"
             );
         }
+    }
+
+    #[test]
+    fn builtin_manifest_carries_uicanvas_enum_fields() {
+        let manifest = build_builtin_manifest();
+        let canvas = component(&manifest, "UICanvas");
+
+        let enum_variants = |field_name: &str| -> Vec<&str> {
+            let field = canvas
+                .fields
+                .iter()
+                .find(|field| field.name == field_name)
+                .unwrap_or_else(|| panic!("UICanvas missing `{field_name}` field"));
+            match &field.ty {
+                FieldType::Enum { variants } => variants.iter().map(String::as_str).collect(),
+                ty => panic!("UICanvas `{field_name}` should be enum, got {ty:?}"),
+            }
+        };
+
+        assert_eq!(
+            enum_variants("RenderMode"),
+            vec!["ScreenSpaceOverlay", "ScreenSpaceCamera", "WorldSpace"]
+        );
+        assert_eq!(
+            enum_variants("ScaleMode"),
+            vec!["ConstantPixelSize", "ScaleWithScreenSize"]
+        );
+        assert_eq!(
+            enum_variants("ScreenMatchMode"),
+            vec!["MatchWidthOrHeight", "Expand", "Shrink"]
+        );
     }
 
     /// The 2D-family `AssetRef` fields the engine plugins register as a bare

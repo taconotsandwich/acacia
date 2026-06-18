@@ -338,6 +338,7 @@ dependencies = [
  "acacia-sprite",
  "acacia-terrain",
  "acacia-tilemap",
+ "acacia-ui",
  "acacia-vfx",
  "serde_json",
  "toml 0.8.23",
