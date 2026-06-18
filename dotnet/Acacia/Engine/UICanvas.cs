@@ -64,6 +64,7 @@ public sealed class UICanvas : Component
         EnumGuards.ThrowIfUndefined(screenMatchMode, nameof(screenMatchMode));
         RequirePositiveFinite(referenceResolution, nameof(referenceResolution));
         RequireMatchWidthOrHeight(matchWidthOrHeight, nameof(matchWidthOrHeight));
+        RequireScreenSpaceCameraTarget(mode, targetCamera);
         if (targetCamera.HasValue)
             EntityGuards.EnsureAlive(targetCamera.Value.Inner);
         EntityGuards.EnsureAlive(entity.Inner);
@@ -193,7 +194,7 @@ public sealed class UICanvas : Component
     }
 
     /// <summary>
-    /// Camera3D entity used by <see cref="RenderMode.ScreenSpaceCamera"/>. Null means the main camera.
+    /// Camera entity used by <see cref="RenderMode.ScreenSpaceCamera"/>. Required for camera-space canvases.
     /// </summary>
     public EntityRef? TargetCamera
     {
@@ -217,6 +218,9 @@ public sealed class UICanvas : Component
     }
 
     public void SetTargetCamera(Camera3D? camera) =>
+        TargetCamera = camera?.Entity;
+
+    public void SetTargetCamera(Camera2D? camera) =>
         TargetCamera = camera?.Entity;
 
     public Vector2 ReferenceResolution
@@ -351,6 +355,7 @@ public sealed class UICanvas : Component
         EnumGuards.ThrowIfUndefined(scaleMode, nameof(FfiUiCanvas.ScaleMode));
         var screenMatchMode = (CanvasScreenMatchMode)data.ScreenMatchMode;
         EnumGuards.ThrowIfUndefined(screenMatchMode, nameof(FfiUiCanvas.ScreenMatchMode));
+        RequireScreenSpaceCameraTarget(mode, data.TargetCamera);
         unsafe
         {
             if (UuidConvert.FromBigEndian(data.DocumentId) == Guid.Empty)
@@ -407,5 +412,17 @@ public sealed class UICanvas : Component
     {
         if (!float.IsFinite(value) || value < 0f || value > 1f)
             throw new ArgumentOutOfRangeException(paramName, "MatchWidthOrHeight must be finite and between zero and one.");
+    }
+
+    private static void RequireScreenSpaceCameraTarget(RenderMode mode, EntityRef? targetCamera)
+    {
+        if (mode == RenderMode.ScreenSpaceCamera && !targetCamera.HasValue)
+            throw new InvalidOperationException("ScreenSpaceCamera UICanvas requires a target camera.");
+    }
+
+    private static void RequireScreenSpaceCameraTarget(RenderMode mode, ulong targetCamera)
+    {
+        if (mode == RenderMode.ScreenSpaceCamera && targetCamera == 0)
+            throw new InvalidOperationException("ScreenSpaceCamera UICanvas requires a target camera.");
     }
 }

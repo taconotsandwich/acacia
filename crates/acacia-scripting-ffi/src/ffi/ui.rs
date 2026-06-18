@@ -11,7 +11,8 @@ use acacia_ui_layout::DirtyFlags;
 /// ConstantPixelSize, 1 = ScaleWithScreenSize. `screen_match_mode` encodes:
 /// 0 = MatchWidthOrHeight, 1 = Expand, 2 = Shrink. `target_window` is an
 /// acacia window id. `target_camera` is an entity handle for
-/// ScreenSpaceCamera mode; zero means "use the main camera".
+/// ScreenSpaceCamera mode and is required when `render_mode` is
+/// ScreenSpaceCamera.
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct FfiUiCanvas {
@@ -139,12 +140,26 @@ fn validate_target_camera(
     if world
         .get_component::<acacia_render::Camera3D>(target_camera)
         .is_none()
+        && world
+            .get_component::<acacia_sprite::Camera2D>(target_camera)
+            .is_none()
     {
-        set_last_error("target camera component has no Camera3D component");
+        set_last_error("target camera component has no Camera2D or Camera3D component");
         return Err(StatusCode::InvalidArgument);
     }
 
     Ok(Some(target_camera))
+}
+
+fn validate_screen_space_camera_target(
+    mode: acacia_ui::RenderMode,
+    target_camera: Option<acacia_core::Entity>,
+) -> Result<(), StatusCode> {
+    if mode == acacia_ui::RenderMode::ScreenSpaceCamera && target_camera.is_none() {
+        set_last_error("screen-space camera UICanvas requires target_camera");
+        return Err(StatusCode::InvalidArgument);
+    }
+    Ok(())
 }
 
 fn validate_target_window(
@@ -406,6 +421,9 @@ pub unsafe extern "C" fn acacia_ui_canvas_set(
             Ok(target_camera) => target_camera,
             Err(status) => return status,
         };
+        if let Err(status) = validate_screen_space_camera_target(mode, target_camera) {
+            return status;
+        }
         let target_window = match validate_target_window(world, ffi.target_window) {
             Ok(target_window) => target_window,
             Err(status) => return status,
@@ -495,6 +513,9 @@ pub unsafe extern "C" fn acacia_ui_canvas_add(
             Ok(target_camera) => target_camera,
             Err(status) => return status,
         };
+        if let Err(status) = validate_screen_space_camera_target(mode, target_camera) {
+            return status;
+        }
         let target_window = match validate_target_window(world, ffi.target_window) {
             Ok(target_window) => target_window,
             Err(status) => return status,
@@ -1713,12 +1734,12 @@ mod tests {
     #[test]
     fn canvas_add_get_set_round_trips_target_camera() {
         let mut world = setup();
-        world.register_component::<acacia_render::Camera3D>("Camera3D");
+        world.register_component::<acacia_sprite::Camera2D>("Camera2D");
         set_world_ptr(&mut world as *mut World);
 
         let canvas_entity = world.spawn();
         let camera_entity = world.spawn();
-        world.add_component(camera_entity, acacia_render::Camera3D::default());
+        world.add_component(camera_entity, acacia_sprite::Camera2D::default());
 
         let mut data = default_ffi_canvas();
         data.document_id = [3; 16];
@@ -1737,11 +1758,31 @@ mod tests {
 
         data.target_camera = 0;
         let status = unsafe { acacia_ui_canvas_set(FfiEntity::from(canvas_entity), &data) };
+        assert_eq!(status, StatusCode::InvalidArgument);
+
+        data.render_mode = render_mode_to_u8(acacia_ui::RenderMode::ScreenSpaceOverlay);
+        let status = unsafe { acacia_ui_canvas_set(FfiEntity::from(canvas_entity), &data) };
         assert_eq!(status, StatusCode::Ok);
 
         let status = unsafe { acacia_ui_canvas_get(FfiEntity::from(canvas_entity), &mut out) };
         assert_eq!(status, StatusCode::Ok);
         assert_eq!(out.target_camera, 0);
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn canvas_add_rejects_screen_space_camera_without_target_camera() {
+        let mut world = setup();
+        set_world_ptr(&mut world as *mut World);
+
+        let canvas_entity = world.spawn();
+        let mut data = default_ffi_canvas();
+        data.document_id = [4; 16];
+        data.render_mode = render_mode_to_u8(acacia_ui::RenderMode::ScreenSpaceCamera);
+
+        let status = unsafe { acacia_ui_canvas_add(FfiEntity::from(canvas_entity), &data) };
+        assert_eq!(status, StatusCode::InvalidArgument);
 
         clear_world_ptr();
     }

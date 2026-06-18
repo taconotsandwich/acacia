@@ -370,6 +370,7 @@ fn screen_space_camera_scaled_canvas_uses_full_target_without_authoring_rect() {
     );
     let mut world = acacia_ecs::World::new();
     let entity = world.spawn();
+    let camera = world.spawn();
     let mut store = UiDocumentStore::new();
     store.insert(
         entity,
@@ -379,7 +380,7 @@ fn screen_space_camera_scaled_canvas_uses_full_target_without_authoring_rect() {
             CanvasScaleMode::ScaleWithScreenSize,
             PRIMARY_WINDOW_ID,
             0,
-            None,
+            Some(camera),
             [960.0, 448.0],
             CanvasScreenMatchMode::MatchWidthOrHeight,
             0.5,
@@ -408,6 +409,7 @@ fn screen_space_camera_scaled_canvas_uses_full_target_without_authoring_rect() {
     let camera_entries = &world.resource::<UiScreenCameraDrawList>().entries;
     assert_eq!(camera_entries.len(), 1);
     assert_eq!(camera_entries[0].screen_rect, None);
+    assert_eq!(camera_entries[0].target_camera, Some(camera));
 }
 
 #[test]
@@ -417,6 +419,7 @@ fn screen_space_camera_scaled_canvas_uses_authoring_preview_rect() {
     );
     let mut world = acacia_ecs::World::new();
     let entity = world.spawn();
+    let camera = world.spawn();
     let mut store = UiDocumentStore::new();
     store.insert(
         entity,
@@ -426,7 +429,7 @@ fn screen_space_camera_scaled_canvas_uses_authoring_preview_rect() {
             CanvasScaleMode::ScaleWithScreenSize,
             PRIMARY_WINDOW_ID,
             0,
-            None,
+            Some(camera),
             [960.0, 448.0],
             CanvasScreenMatchMode::MatchWidthOrHeight,
             0.5,
@@ -458,6 +461,70 @@ fn screen_space_camera_scaled_canvas_uses_authoring_preview_rect() {
     let camera_entries = &world.resource::<UiScreenCameraDrawList>().entries;
     assert_eq!(camera_entries.len(), 1);
     assert_eq!(camera_entries[0].screen_rect, Some([0, 0, 600, 280]));
+    assert_eq!(camera_entries[0].target_camera, Some(camera));
+}
+
+#[test]
+fn ui_canvas_descriptor_rejects_screen_space_camera_without_target_camera() {
+    let mut app = App::new();
+    app.add_plugin(NodePlugin);
+    app.add_plugin(UiPlugin);
+
+    let registry = app
+        .world
+        .remove_resource::<NodeComponentRegistry>()
+        .unwrap();
+    let descriptor = registry.get_by_name("UICanvas").unwrap();
+    let entity = app.world.spawn();
+    let mut value = descriptor.default_fn.as_ref().unwrap()();
+    let table = value.as_table_mut().unwrap();
+    table.insert(
+        "RenderMode".to_string(),
+        toml::Value::String("ScreenSpaceCamera".to_string()),
+    );
+
+    let err = (descriptor.deserialize_fn)(&mut app.world, entity, &value).unwrap_err();
+    assert!(
+        err.to_string()
+            .contains("TargetCamera is required when RenderMode is ScreenSpaceCamera"),
+        "unexpected error: {err}"
+    );
+}
+
+#[test]
+fn ui_canvas_descriptor_accepts_screen_space_camera_with_camera2d_target() {
+    let mut app = App::new();
+    app.add_plugin(NodePlugin);
+    app.add_plugin(UiPlugin);
+
+    let camera = app.world.spawn();
+    let camera_id = app.world.assign_id(camera);
+    app.world
+        .register_component::<acacia_sprite::Camera2D>("Camera2D");
+    app.world
+        .add_component(camera, acacia_sprite::Camera2D::default());
+
+    let registry = app
+        .world
+        .remove_resource::<NodeComponentRegistry>()
+        .unwrap();
+    let descriptor = registry.get_by_name("UICanvas").unwrap();
+    let entity = app.world.spawn();
+    let mut value = descriptor.default_fn.as_ref().unwrap()();
+    let table = value.as_table_mut().unwrap();
+    table.insert(
+        "RenderMode".to_string(),
+        toml::Value::String("ScreenSpaceCamera".to_string()),
+    );
+    table.insert(
+        "TargetCamera".to_string(),
+        toml::Value::String(camera_id.to_string()),
+    );
+
+    (descriptor.deserialize_fn)(&mut app.world, entity, &value).unwrap();
+    let canvas = app.world.get_component::<UICanvas>(entity).unwrap();
+    assert_eq!(canvas.mode, RenderMode::ScreenSpaceCamera);
+    assert_eq!(canvas.target_camera, Some(camera));
 }
 
 #[test]

@@ -52,6 +52,46 @@ fn required_bool(table: &toml::Table, field: &str) -> Result<bool, NodeError> {
         .ok_or_else(|| ui_canvas_deserialize_error(format!("missing {field}")))
 }
 
+fn optional_entity_ref(
+    world: &acacia_ecs::World,
+    table: &toml::Table,
+    field: &str,
+) -> Result<Option<acacia_core::Entity>, NodeError> {
+    let Some(value) = table.get(field) else {
+        return Ok(None);
+    };
+    let stored = value
+        .as_str()
+        .ok_or_else(|| ui_canvas_deserialize_error(format!("{field} must be a node id string")))?;
+    if stored.trim().is_empty() {
+        return Ok(None);
+    }
+    let id = uuid::Uuid::parse_str(stored)
+        .map_err(|e| ui_canvas_deserialize_error(format!("invalid {field} UUID: {e}")))?;
+    world
+        .lookup_by_id(id)
+        .ok_or_else(|| ui_canvas_deserialize_error(format!("{field} does not resolve to a node")))
+        .map(Some)
+}
+
+fn validate_target_camera_component(
+    world: &acacia_ecs::World,
+    target_camera: acacia_core::Entity,
+) -> Result<(), NodeError> {
+    if world
+        .get_component::<acacia_render::Camera3D>(target_camera)
+        .is_some()
+        || world
+            .get_component::<acacia_sprite::Camera2D>(target_camera)
+            .is_some()
+    {
+        return Ok(());
+    }
+    Err(ui_canvas_deserialize_error(
+        "TargetCamera must reference a node with Camera2D or Camera3D",
+    ))
+}
+
 fn required_vec2(table: &toml::Table, field: &str) -> Result<[f32; 2], NodeError> {
     let values = table
         .get(field)
@@ -132,6 +172,16 @@ pub fn register_ui_canvas_descriptor(registry: &mut NodeComponentRegistry) {
         table.insert(
             "SortOrder".into(),
             toml::Value::Integer(canvas.sort_order as i64),
+        );
+        table.insert(
+            "TargetCamera".into(),
+            toml::Value::String(
+                canvas
+                    .target_camera
+                    .and_then(|entity| world.get_entity_id(entity))
+                    .map(|id| id.to_string())
+                    .unwrap_or_default(),
+            ),
         );
         table.insert(
             "ReferenceResolution".into(),
@@ -218,6 +268,15 @@ pub fn register_ui_canvas_descriptor(registry: &mut NodeComponentRegistry) {
         let sort_order = i32::try_from(required_i64(table, "SortOrder")?).map_err(|_| {
             ui_canvas_deserialize_error("SortOrder must fit in a signed 32-bit integer")
         })?;
+        let target_camera = optional_entity_ref(world, table, "TargetCamera")?;
+        if mode == RenderMode::ScreenSpaceCamera {
+            let Some(target_camera) = target_camera else {
+                return Err(ui_canvas_deserialize_error(
+                    "TargetCamera is required when RenderMode is ScreenSpaceCamera",
+                ));
+            };
+            validate_target_camera_component(world, target_camera)?;
+        }
         let reference_resolution = required_vec2(table, "ReferenceResolution")?;
         if !reference_resolution[0].is_finite()
             || !reference_resolution[1].is_finite()
@@ -270,7 +329,7 @@ pub fn register_ui_canvas_descriptor(registry: &mut NodeComponentRegistry) {
             scale_mode,
             target_window,
             sort_order,
-            target_camera: None,
+            target_camera,
             reference_resolution,
             screen_match_mode,
             match_width_or_height,
@@ -299,6 +358,7 @@ pub fn register_ui_canvas_descriptor(registry: &mut NodeComponentRegistry) {
         );
         table.insert("TargetWindow".into(), toml::Value::Integer(0));
         table.insert("SortOrder".into(), toml::Value::Integer(0));
+        table.insert("TargetCamera".into(), toml::Value::String(String::new()));
         table.insert(
             "ReferenceResolution".into(),
             toml::Value::Array(vec![toml::Value::Float(960.0), toml::Value::Float(540.0)]),
@@ -358,6 +418,7 @@ pub fn register_ui_canvas_descriptor(registry: &mut NodeComponentRegistry) {
         ),
         desc::FieldDescriptor::new("TargetWindow", "Target Window", desc::FieldType::U64),
         desc::FieldDescriptor::new("SortOrder", "Sort Order", desc::FieldType::I32),
+        desc::FieldDescriptor::new("TargetCamera", "Target Camera", desc::FieldType::EntityRef),
         desc::FieldDescriptor::new(
             "ReferenceResolution",
             "Reference Resolution",

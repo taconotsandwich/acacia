@@ -377,11 +377,12 @@ fn screen_camera_rect_pixels_at(
     gpu_buffers.upload_rect_instances(gpu.queue(), &draw_list.rect_instances);
 
     let mut camera_list = UiScreenCameraDrawList::new();
+    let camera_entity = Entity::new(0, 2);
     camera_list.entries.push(UiCanvasDrawEntry {
         entity: Entity::new(0, 1),
         target_window: acacia_window::PRIMARY_WINDOW_ID,
         sort_order: 0,
-        target_camera: None,
+        target_camera: Some(camera_entity),
         view_index: view_index as u32,
         layout_size,
         screen_rect,
@@ -395,7 +396,7 @@ fn screen_camera_rect_pixels_at(
 
     let mut world = World::new();
     world.insert_resource(CurrentRenderCamera {
-        entity: None,
+        entity: Some(camera_entity),
         is_main: true,
         target_texture: None,
     });
@@ -565,7 +566,9 @@ fn targeted_screen_camera_pixel(authoring_preview: bool) -> Option<[u8; 4]> {
         target_texture: None,
     });
     if authoring_preview {
-        world.insert_resource(UiScreenCameraAuthoringPreview::default());
+        let mut preview = UiScreenCameraAuthoringPreview::default();
+        preview.set_main_rect(authored_camera, [0, 0, width, height]);
+        world.insert_resource(preview);
     }
     world.insert_resource(pipeline_res);
     world.insert_resource(gpu_buffers);

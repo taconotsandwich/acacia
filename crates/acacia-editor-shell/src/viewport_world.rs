@@ -644,6 +644,9 @@ mod tests {
         let document_id = AssetId::new();
         let mut app = build_editor_viewport_app();
 
+        let camera = app.world.spawn();
+        app.world
+            .add_component(camera, acacia_sprite::Camera2D::default());
         let entity = app.world.spawn();
         app.world.add_component(
             entity,
@@ -653,7 +656,7 @@ mod tests {
                 scale_mode: acacia_ui::CanvasScaleMode::ScaleWithScreenSize,
                 target_window: acacia_window::PRIMARY_WINDOW_ID,
                 sort_order: 0,
-                target_camera: None,
+                target_camera: Some(camera),
                 reference_resolution: [960.0, 540.0],
                 screen_match_mode: acacia_ui::CanvasScreenMatchMode::MatchWidthOrHeight,
                 match_width_or_height: 0.5,

@@ -32,7 +32,8 @@ pub struct UICanvas {
     pub scale_mode: CanvasScaleMode,
     pub target_window: WindowId,
     pub sort_order: i32,
-    /// Camera entity for `ScreenSpaceCamera` mode. `None` uses the main camera.
+    /// Camera entity for `ScreenSpaceCamera` mode. Required for screen-space
+    /// camera canvases; overlay and world-space canvases ignore it.
     pub target_camera: Option<Entity>,
     pub reference_resolution: [f32; 2],
     pub screen_match_mode: CanvasScreenMatchMode,

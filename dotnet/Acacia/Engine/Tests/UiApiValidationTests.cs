@@ -74,6 +74,15 @@ public class UiApiValidationTests
                 ReferenceResolution,
                 CanvasScreenMatchMode.MatchWidthOrHeight,
                 2.0f));
+        Assert.Throws<InvalidOperationException>(
+            () => UICanvas.Add(
+                default,
+                Guid.NewGuid(),
+                RenderMode.ScreenSpaceCamera,
+                CanvasScaleMode.ConstantPixelSize,
+                ReferenceResolution,
+                CanvasScreenMatchMode.MatchWidthOrHeight,
+                0.5f));
         Assert.Throws<InvalidEntityException>(
             () => UICanvas.Add(
                 default,
