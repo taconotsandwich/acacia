@@ -1130,6 +1130,44 @@ component UiAuthoringActionRow inherits Rectangle {
     }
 }
 
+component UiStyleSectionHeader inherits Rectangle {
+    in property <InspectorRow> item;
+
+    background: Theme.panel-bg;
+
+    Rectangle {
+        x: Theme.content-inset + 6px;
+        y: root.height - 1px;
+        width: Math.max(0px, root.width - Theme.content-inset - 16px);
+        height: 1px;
+        background: Theme.soft-border;
+    }
+
+    AlignedText {
+        x: Theme.content-inset + 12px;
+        y: 0;
+        width: Math.max(0px, root.width - Theme.content-inset - 168px);
+        height: 100%;
+        text: root.item.name;
+        color: Theme.text;
+        label-font-size: Theme.font-label;
+        font-weight: 700;
+        overflow: elide;
+    }
+
+    AlignedText {
+        x: Math.max(Theme.content-inset + 116px, root.width - 142px);
+        y: 0;
+        width: 132px;
+        height: 100%;
+        text: root.item.value;
+        color: Theme.dim-text;
+        label-font-size: Theme.font-caption;
+        horizontal-alignment: right;
+        overflow: elide;
+    }
+}
+
 // A small bordered icon button for the array structure-op strip (add on the
 // header row; move-up / move-down / remove on each element row). Bordered like a
 // field so it shares the row's top/bottom edges with the adjacent value widget.
@@ -1399,6 +1437,82 @@ component FieldEditorRow inherits Rectangle {
                 root.item.component,
                 root.item.field-key,
                 value);
+        }
+    }
+
+    if root.item.editor-kind == "ui-style-text": FlatField {
+        x: root.value-x;
+        y: root.control-y;
+        width: root.value-width;
+        control-height: root.field-height;
+        text-size: Theme.font-body;
+        text-y-nudge: 0px;
+        enabled: root.row-editable;
+        text: root.item.value;
+        commit-stamp: root.row-stamp;
+        accepted(value) => {
+            EditorBridge.edit-ui-style-property(
+                root.item.raw-value,
+                root.item.component,
+                root.item.field-key,
+                value);
+        }
+    }
+
+    if root.item.editor-kind == "ui-style-enum": ComboField {
+        x: root.value-x;
+        y: root.control-y;
+        width: root.value-width;
+        control-height: root.field-height;
+        text-size: Theme.font-body;
+        icon-y-nudge: 0px;
+        options: root.item.variants;
+        current-value: root.item.value;
+        selected-index: root.item.selected-index;
+        enabled: root.row-editable;
+        tooltip: root.row-editable ? "Choose " + root.item.name : root.item.name;
+        selected(value, index) => {
+            EditorBridge.edit-ui-style-property(
+                root.item.raw-value,
+                root.item.component,
+                root.item.field-key,
+                value);
+        }
+    }
+
+    if root.item.editor-kind == "ui-style-color": Rectangle {
+        x: root.value-x;
+        y: root.control-y;
+        width: root.value-width;
+        height: root.field-height;
+
+        Rectangle {
+            x: 0;
+            y: (parent.height - self.height) / 2;
+            width: 16px;
+            height: 16px;
+            background: root.item.swatch-color;
+            border-color: Theme.border;
+            border-width: 1px;
+        }
+
+        FlatField {
+            x: 24px;
+            y: 0;
+            width: Math.max(0px, parent.width - 24px);
+            control-height: root.field-height;
+            text-size: Theme.font-body;
+            text-y-nudge: 0px;
+            text: root.item.value;
+            enabled: root.row-editable;
+            commit-stamp: root.row-stamp;
+            accepted(value) => {
+                EditorBridge.edit-ui-style-property(
+                    root.item.raw-value,
+                    root.item.component,
+                    root.item.field-key,
+                    value);
+            }
         }
     }
 
@@ -1961,7 +2075,7 @@ component InspectorDataRow inherits Rectangle {
     in property <InspectorRow> item;
     in property <string> target-type;
 
-    property <bool> section-row: root.item.editor-kind == "section-header" || root.item.editor-kind == "ui-section-header";
+    property <bool> section-row: root.item.editor-kind == "section-header" || root.item.editor-kind == "ui-section-header" || root.item.editor-kind == "ui-style-section";
     property <bool> ui-authoring-action-row: root.item.editor-kind == "ui-authoring-action-row";
     property <bool> stacked-value: root.width < 360px && !root.section-row && !root.ui-authoring-action-row && root.item.editor-kind != "ui-element" && root.item.editor-kind != "bool";
 
@@ -1975,6 +2089,12 @@ component InspectorDataRow inherits Rectangle {
     }
 
     if root.item.editor-kind == "ui-section-header": UiDocumentSectionHeader {
+        width: 100%;
+        height: 100%;
+        item: root.item;
+    }
+
+    if root.item.editor-kind == "ui-style-section": UiStyleSectionHeader {
         width: 100%;
         height: 100%;
         item: root.item;
