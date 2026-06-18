@@ -14,7 +14,7 @@ pub use batch::{
 pub use batcher::build_draw_list;
 pub use feature::{
     UiOverlayFeature, UiOverlayTargetFeature, UiScreenCameraAuthoringPreview,
-    UiScreenCameraFeature, UiWorldSpaceFeature,
+    UiScreenCameraAuthoringTarget, UiScreenCameraFeature, UiWorldSpaceFeature,
 };
 pub use gpu_buffers::{ImageTextureEntry, UiGpuBuffers};
 pub use instance::{UiImageInstance, UiRectInstance, UiShadowInstance, UiTextInstance};

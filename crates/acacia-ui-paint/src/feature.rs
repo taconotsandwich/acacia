@@ -25,31 +25,66 @@ use crate::pipeline::UiPipelineRes;
 /// camera entity different from the editor camera. Runtime render paths do not
 /// insert this resource, so Game View and player builds keep exact
 /// target-camera filtering.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct UiScreenCameraAuthoringTarget {
+    pub rect: [u32; 4],
+    pub target_size: [u32; 2],
+    pub target_scale_factor: f32,
+}
+
+impl UiScreenCameraAuthoringTarget {
+    pub fn new(rect: [u32; 4], target_size: [u32; 2], target_scale_factor: f32) -> Self {
+        Self {
+            rect,
+            target_size: [target_size[0].max(1), target_size[1].max(1)],
+            target_scale_factor: target_scale_factor.max(0.0001),
+        }
+    }
+
+    pub fn logical_target_size(self) -> (f32, f32) {
+        let scale = self.target_scale_factor.max(0.0001);
+        (
+            (self.target_size[0] as f32 / scale).max(1.0),
+            (self.target_size[1] as f32 / scale).max(1.0),
+        )
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct UiScreenCameraAuthoringPreview {
-    pub main_rect: Option<[u32; 4]>,
-    pub camera_rects: HashMap<acacia_core::Entity, [u32; 4]>,
+    pub main_target: Option<UiScreenCameraAuthoringTarget>,
+    pub camera_targets: HashMap<acacia_core::Entity, UiScreenCameraAuthoringTarget>,
 }
 
 impl UiScreenCameraAuthoringPreview {
     pub fn is_active(&self) -> bool {
-        self.main_rect.is_some() || !self.camera_rects.is_empty()
+        self.main_target.is_some() || !self.camera_targets.is_empty()
     }
 
-    pub fn clear_rects(&mut self) {
-        self.main_rect = None;
-        self.camera_rects.clear();
+    pub fn clear_targets(&mut self) {
+        self.main_target = None;
+        self.camera_targets.clear();
     }
 
-    pub fn set_main_rect(&mut self, entity: acacia_core::Entity, rect: [u32; 4]) {
-        self.main_rect = Some(rect);
-        self.camera_rects.insert(entity, rect);
+    pub fn set_main_target(
+        &mut self,
+        entity: acacia_core::Entity,
+        rect: [u32; 4],
+        target_size: [u32; 2],
+        target_scale_factor: f32,
+    ) {
+        let target = UiScreenCameraAuthoringTarget::new(rect, target_size, target_scale_factor);
+        self.main_target = Some(target);
+        self.camera_targets.insert(entity, target);
     }
 
-    pub fn rect_for(&self, target_camera: Option<acacia_core::Entity>) -> Option<[u32; 4]> {
+    pub fn target_for(
+        &self,
+        target_camera: Option<acacia_core::Entity>,
+    ) -> Option<UiScreenCameraAuthoringTarget> {
         target_camera
-            .and_then(|entity| self.camera_rects.get(&entity).copied())
-            .or(self.main_rect)
+            .and_then(|entity| self.camera_targets.get(&entity).copied())
+            .or(self.main_target)
     }
 }
 

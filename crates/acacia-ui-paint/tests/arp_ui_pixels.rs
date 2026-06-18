@@ -567,7 +567,7 @@ fn targeted_screen_camera_pixel(authoring_preview: bool) -> Option<[u8; 4]> {
     });
     if authoring_preview {
         let mut preview = UiScreenCameraAuthoringPreview::default();
-        preview.set_main_rect(authored_camera, [0, 0, width, height]);
+        preview.set_main_target(authored_camera, [0, 0, width, height], [width, height], 1.0);
         world.insert_resource(preview);
     }
     world.insert_resource(pipeline_res);

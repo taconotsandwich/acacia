@@ -9,7 +9,8 @@ use acacia_ui_layout::{computed_to_taffy, DirtyFlags, LayoutTree};
 use acacia_ui_paint::{
     BatchKind, PaintList, UiBatch, UiCanvasDrawEntry, UiDrawList, UiGpuBuffers, UiImageInstance,
     UiOverlayDrawList, UiPainter, UiPipelineRes, UiRectInstance, UiScreenCameraAuthoringPreview,
-    UiScreenCameraDrawList, UiShadowInstance, UiTextInstance, UiWorldSpaceDrawList,
+    UiScreenCameraAuthoringTarget, UiScreenCameraDrawList, UiShadowInstance, UiTextInstance,
+    UiWorldSpaceDrawList,
 };
 use acacia_ui_style::{
     ComputedStyle, Display, LengthPercentage, LengthPercentageAuto, Overflow, StyleResolver,
@@ -431,7 +432,6 @@ pub fn ui_transition_system(world: &mut World) {
 
 pub fn ui_layout_system(world: &mut World) {
     let window_sizes = window_logical_sizes(world);
-    let window_scales = window_scale_factors(world);
     let authoring_preview = world
         .get_resource::<UiScreenCameraAuthoringPreview>()
         .cloned();
@@ -440,12 +440,9 @@ pub fn ui_layout_system(world: &mut World) {
         return;
     };
     for (_entity, state) in store.iter_mut() {
-        let Some((vp_w, vp_h)) = canvas_viewport_size(
-            state,
-            &window_sizes,
-            &window_scales,
-            authoring_preview.as_ref(),
-        ) else {
+        let Some((vp_w, vp_h)) =
+            canvas_viewport_size(state, &window_sizes, authoring_preview.as_ref())
+        else {
             continue;
         };
         let (canvas_w, canvas_h) = canvas_layout_size(state, vp_w, vp_h);
@@ -562,32 +559,23 @@ fn window_scale(world: &World, id: WindowId) -> f32 {
     1.0
 }
 
-fn authoring_screen_camera_rect(
+fn authoring_screen_camera_target(
     state: &UICanvasState,
     preview: Option<&UiScreenCameraAuthoringPreview>,
-) -> Option<[u32; 4]> {
+) -> Option<UiScreenCameraAuthoringTarget> {
     if state.render_mode != crate::canvas::RenderMode::ScreenSpaceCamera {
         return None;
     }
-    preview.and_then(|preview| preview.rect_for(state.target_camera))
+    preview.and_then(|preview| preview.target_for(state.target_camera))
 }
 
 fn canvas_viewport_size(
     state: &UICanvasState,
     sizes: &HashMap<WindowId, (f32, f32)>,
-    scale_factors: &HashMap<WindowId, f32>,
     preview: Option<&UiScreenCameraAuthoringPreview>,
 ) -> Option<(f32, f32)> {
-    if let Some([_, _, width, height]) = authoring_screen_camera_rect(state, preview) {
-        let scale = scale_factors
-            .get(&state.target_window)
-            .copied()
-            .unwrap_or(1.0)
-            .max(0.0001);
-        return Some((
-            (width as f32 / scale).max(1.0),
-            (height as f32 / scale).max(1.0),
-        ));
+    if let Some(target) = authoring_screen_camera_target(state, preview) {
+        return Some(target.logical_target_size());
     }
     sizes.get(&state.target_window).copied()
 }
@@ -744,7 +732,6 @@ fn mark_all_text_dirty(store: &mut UiDocumentStore) {
 
 pub fn ui_text_shaping_system(world: &mut World) {
     let window_sizes = window_logical_sizes(world);
-    let window_scales = window_scale_factors(world);
     let authoring_preview = world
         .get_resource::<UiScreenCameraAuthoringPreview>()
         .cloned();
@@ -764,12 +751,9 @@ pub fn ui_text_shaping_system(world: &mut World) {
     };
 
     for (_entity, state) in store.iter_mut() {
-        let Some((vp_w, vp_h)) = canvas_viewport_size(
-            state,
-            &window_sizes,
-            &window_scales,
-            authoring_preview.as_ref(),
-        ) else {
+        let Some((vp_w, vp_h)) =
+            canvas_viewport_size(state, &window_sizes, authoring_preview.as_ref())
+        else {
             continue;
         };
         let (canvas_w, _) = canvas_layout_size(state, vp_w, vp_h);
@@ -912,21 +896,17 @@ pub fn ui_paint_system(world: &mut World) {
             target_camera: state.target_camera,
             view_index,
             layout_size,
-            screen_rect: canvas_viewport_size(
-                state,
-                &window_sizes,
-                &window_scales,
-                authoring_preview.as_ref(),
-            )
-            .and_then(|(vp_w, vp_h)| {
-                let scale_factor = window_scales
-                    .get(&state.target_window)
-                    .copied()
-                    .unwrap_or(1.0);
-                let authoring_rect =
-                    authoring_screen_camera_rect(state, authoring_preview.as_ref());
-                screen_space_camera_rect(state, vp_w, vp_h, scale_factor, authoring_rect)
-            }),
+            screen_rect: canvas_viewport_size(state, &window_sizes, authoring_preview.as_ref())
+                .and_then(|(vp_w, vp_h)| {
+                    let scale_factor = window_scales
+                        .get(&state.target_window)
+                        .copied()
+                        .unwrap_or(1.0);
+                    let authoring_rect =
+                        authoring_screen_camera_target(state, authoring_preview.as_ref())
+                            .map(|target| target.rect);
+                    screen_space_camera_rect(state, vp_w, vp_h, scale_factor, authoring_rect)
+                }),
             pixels_per_unit: state.pixels_per_unit,
             world_size: state.world_size,
             depth_test: state.depth_test,
