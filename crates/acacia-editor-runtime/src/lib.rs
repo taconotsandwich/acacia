@@ -58,6 +58,7 @@ use acacia_node::{
     NodePlugin,
 };
 use acacia_physics::PhysicsPlugin;
+use acacia_project::manifest::{ManifestError, ProjectManifest};
 use acacia_render::components::{MaterialId, MeshFilter, MeshRenderer};
 use acacia_render::frame_target::FrameTargetDescriptor;
 use acacia_render::RenderGraphPlugin;
@@ -236,7 +237,8 @@ impl RuntimePlayBackend {
 
     /// Build the scripting-enabled `App`: physics plus the managed scripting
     /// runtime (`MinimalPlugins` supplies `Time` so scripts see a frame delta),
-    /// and the console plugin so C# `Debug.Log` output can be drained.
+    /// native script API plugins, and the console plugin so C# `Debug.Log`
+    /// output can be drained.
     fn build_scripting_app() -> App {
         acacia_runtime::retain_managed_pinvoke_exports();
         let mut app = App::new();
@@ -244,6 +246,7 @@ impl RuntimePlayBackend {
         app.add_plugin(NodePlugin);
         app.add_plugin(PhysicsPlugin);
         app.add_plugin(ScriptingPlugin);
+        app.add_plugin(acacia_tween::TweenPlugin::default());
         app.add_plugin(ConsolePlugin);
         app.add_plugin(acacia_ui::UiPlugin);
         // The scripting input FFI (`Keyboard.Current.IsPressed`, etc.) reads raw
@@ -254,6 +257,48 @@ impl RuntimePlayBackend {
         // resource so input-reading scripts work headlessly.
         app.world.insert_resource(InputResource::new());
         app
+    }
+
+    /// Apply runtime plugin groups declared by the source project manifest before
+    /// loading the authored scene. This mirrors `acacia run`'s explicit
+    /// `[plugins] groups = [...]` model for editor play: 2D projects get the
+    /// data/runtime plugins needed to deserialize and script sprites, tilemaps,
+    /// and 2D physics.
+    fn apply_project_plugin_groups(app: &mut App, project_root: &Path) -> Result<(), PlayError> {
+        let manifest = match ProjectManifest::load(project_root) {
+            Ok(manifest) => manifest,
+            Err(ManifestError::NotFound(_)) => ProjectManifest::default(),
+            Err(err) => {
+                return Err(PlayError::backend(format!(
+                    "failed to load project manifest for play mode: {err}"
+                )));
+            }
+        };
+
+        let mut installed_2d = false;
+        for group in manifest.plugins.resolved() {
+            match group.as_str() {
+                "2D" if !installed_2d => {
+                    if let Some(angle) = manifest.rendering_2d.isometric_angle {
+                        app.add_resource(acacia_sprite::IsometricProjection::from_angle_degrees(
+                            angle,
+                        ));
+                    }
+                    app.add_plugin(acacia_sprite::SpritePlugin);
+                    app.add_plugin(acacia_physics2d::Physics2DPlugin);
+                    app.add_plugin(acacia_tilemap::TilemapPlugin);
+                    installed_2d = true;
+                }
+                "2D" | "3D" => {}
+                _ => {
+                    return Err(PlayError::backend(format!(
+                        "project manifest declares unsupported plugin group '{group}' for editor play mode"
+                    )));
+                }
+            }
+        }
+
+        Ok(())
     }
 
     /// Load and attach the project's built C# scripts into `app`, wiring console
@@ -364,6 +409,7 @@ impl PlayModeBackend for RuntimePlayBackend {
         } else {
             Self::build_app()
         };
+        Self::apply_project_plugin_groups(&mut app, project_root)?;
 
         // Apply the project's authored settings before the scene loads, exactly as
         // a real `acacia run` does in `boot_project`: `load_all_settings` runs each
@@ -1402,6 +1448,59 @@ mod tests {
                 .iter()
                 .any(|feature| feature.id == "acacia::ui_overlay"),
             "play render snapshots must install the UI overlay feature"
+        );
+    }
+
+    #[test]
+    fn scripting_play_app_registers_tween_runtime() {
+        let app = RuntimePlayBackend::build_scripting_app();
+
+        assert!(
+            app.world
+                .get_resource::<acacia_tween::TweenPool>()
+                .is_some(),
+            "scripted editor play must install the native tween pool used by C# TweenHandle APIs"
+        );
+        assert!(
+            app.world
+                .get_resource::<acacia_tween::TweenRegistry>()
+                .is_some(),
+            "scripted editor play must install the native tween registry used by C# Tween APIs"
+        );
+        assert!(
+            app.world
+                .get_resource::<acacia_tween::CompletionTable>()
+                .is_some(),
+            "scripted editor play must install tween completion storage"
+        );
+    }
+
+    #[test]
+    fn project_2d_plugin_group_registers_sprite_runtime() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(
+            dir.path().join("acacia.toml"),
+            "[plugins]\ngroups = [\"2D\"]\n",
+        )
+        .unwrap();
+
+        let mut app = RuntimePlayBackend::build_scripting_app();
+        RuntimePlayBackend::apply_project_plugin_groups(&mut app, dir.path()).unwrap();
+
+        let registry = app.world.get_resource::<NodeComponentRegistry>().unwrap();
+        assert!(
+            registry.get_by_name("SpriteRenderer2D").is_some(),
+            "2D editor play must preserve authored SpriteRenderer2D components"
+        );
+        assert!(
+            registry.get_by_name("Tilemap").is_some(),
+            "2D editor play must preserve authored Tilemap components"
+        );
+        assert!(
+            app.world
+                .get_resource::<acacia_sprite::SortLayers>()
+                .is_some(),
+            "2D editor play must install sprite runtime resources"
         );
     }
 
