@@ -12,14 +12,23 @@ pub enum RenderMode {
     WorldSpace,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CanvasScaleMode {
+    ConstantPixelSize,
+    ScaleWithScreenSize,
+}
+
 #[derive(Component)]
 pub struct UICanvas {
     pub document: Handle<UIDocument>,
     pub mode: RenderMode,
+    pub scale_mode: CanvasScaleMode,
     pub target_window: WindowId,
     pub sort_order: i32,
     /// Camera entity for `ScreenSpaceCamera` mode. `None` uses the main camera.
     pub target_camera: Option<Entity>,
+    pub reference_resolution: [f32; 2],
+    pub match_width_or_height: f32,
     pub pixels_per_unit: f32,
     pub world_size: [f32; 2],
     pub depth_test: bool,

@@ -3,6 +3,7 @@ use acacia_ui_style::Stylesheet;
 
 use crate::dom::DomTree;
 
+#[derive(Clone)]
 pub struct UIDocument {
     pub dom: DomTree,
     pub stylesheets: Vec<Stylesheet>,

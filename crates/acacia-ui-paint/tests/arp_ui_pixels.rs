@@ -6,8 +6,11 @@ use acacia_gpu::{
     BindGroupStore, BufferStore, GpuDevice, PipelineCache, SamplerCache, TextureDescriptor,
     TextureDimension, TextureHandle, TexturePool, TextureStore, TextureUsages,
 };
-use acacia_render::{Camera3D, CurrentRenderCamera, Projection, RenderFeature, RenderGraph};
-use acacia_sprite::{Camera2D, PixelsPerUnit, ScreenSize};
+use acacia_render::{
+    Camera3D, CurrentRenderCamera, CurrentRenderView, Projection, RenderFeature, RenderGraph,
+    RenderViewSpace,
+};
+use acacia_sprite::{build_view_projection, Camera2D, PixelsPerUnit, ScreenSize};
 use acacia_ui_paint::{
     BatchKind, UiBatch, UiCanvasDrawEntry, UiDrawList, UiGpuBuffers, UiOverlayDrawList,
     UiOverlayFeature, UiPipelineRes, UiRectInstance, UiScreenCameraAuthoringPreview,
@@ -262,6 +265,8 @@ fn gpu_ui_overlay_rect_paints_over_ldr_pixels() {
         target_window: acacia_window::PRIMARY_WINDOW_ID,
         sort_order: 0,
         target_camera: None,
+        view_index: 0,
+        layout_size: [width as f32, height as f32],
         pixels_per_unit: 100.0,
         world_size: [1.0, 1.0],
         depth_test: true,
@@ -361,6 +366,8 @@ fn gpu_ui_screen_camera_rect_paints_current_camera_pixels() {
         target_window: acacia_window::PRIMARY_WINDOW_ID,
         sort_order: 0,
         target_camera: None,
+        view_index: 0,
+        layout_size: [width as f32, height as f32],
         pixels_per_unit: 100.0,
         world_size: [1.0, 1.0],
         depth_test: true,
@@ -477,6 +484,8 @@ fn targeted_screen_camera_pixel(authoring_preview: bool) -> Option<[u8; 4]> {
         target_window: acacia_window::PRIMARY_WINDOW_ID,
         sort_order: 0,
         target_camera: Some(authored_camera),
+        view_index: 0,
+        layout_size: [width as f32, height as f32],
         pixels_per_unit: 100.0,
         world_size: [1.0, 1.0],
         depth_test: true,
@@ -606,6 +615,8 @@ fn gpu_ui_world_space_rect_uses_canvas_transform() {
         target_window: acacia_window::PRIMARY_WINDOW_ID,
         sort_order: 0,
         target_camera: None,
+        view_index: 1,
+        layout_size: [64.0, 64.0],
         pixels_per_unit: 32.0,
         world_size: [2.0, 2.0],
         depth_test: true,
@@ -614,27 +625,23 @@ fn gpu_ui_world_space_rect_uses_canvas_transform() {
         batch_count: 1,
     });
 
-    world.add_component(
-        camera_entity,
-        Camera3D {
-            projection: Projection::Perspective {
-                fov_y: std::f32::consts::FRAC_PI_2,
-                aspect: 1.0,
-                near: 0.1,
-                far: 100.0,
-            },
-            ..Default::default()
+    let camera = Camera3D {
+        projection: Projection::Perspective {
+            fov_y: std::f32::consts::FRAC_PI_2,
+            aspect: 1.0,
+            near: 0.1,
+            far: 100.0,
         },
-    );
+        ..Default::default()
+    };
+    world.add_component(camera_entity, camera.clone());
     // The camera looks along +Z; rotate 180 deg about up to reproduce the old
     // -Z-facing view so the world-space canvas (at -Z) projects to the same pixels.
-    world.add_component(
-        camera_entity,
-        GlobalTransform3D {
-            rotation: glam::Quat::from_rotation_y(std::f32::consts::PI),
-            ..GlobalTransform3D::identity()
-        },
-    );
+    let camera_transform = GlobalTransform3D {
+        rotation: glam::Quat::from_rotation_y(std::f32::consts::PI),
+        ..GlobalTransform3D::identity()
+    };
+    world.add_component(camera_entity, camera_transform);
     world.add_component(
         canvas_entity,
         GlobalTransform3D {
@@ -647,6 +654,12 @@ fn gpu_ui_world_space_rect_uses_canvas_transform() {
         is_main: true,
         target_texture: None,
     });
+    world.insert_resource(CurrentRenderView::from_camera3d(
+        camera_entity,
+        &camera,
+        &camera_transform,
+    ));
+    world.insert_resource(ScreenSize { width, height });
     world.insert_resource(pipeline_res);
     world.insert_resource(gpu_buffers);
     world.insert_resource(draw_list);
@@ -740,10 +753,21 @@ fn gpu_ui_world_space_rect_uses_canvas_transform_2d_without_3d_camera() {
     world.register_component::<GlobalTransform2D>("GlobalTransform2D");
 
     let camera_entity = world.spawn();
-    world.add_component(camera_entity, Camera2D::default());
-    world.add_component(camera_entity, GlobalTransform2D::identity());
-    world.insert_resource(ScreenSize { width, height });
-    world.insert_resource(PixelsPerUnit(32.0));
+    let camera = Camera2D::default();
+    let camera_transform = GlobalTransform2D::identity();
+    let screen = ScreenSize { width, height };
+    let ppu = PixelsPerUnit(32.0);
+    world.add_component(camera_entity, camera);
+    world.add_component(camera_entity, camera_transform);
+    world.insert_resource(screen);
+    world.insert_resource(ppu);
+    world.insert_resource(CurrentRenderView {
+        entity: Some(camera_entity),
+        space: RenderViewSpace::World2D,
+        view_projection: build_view_projection(&camera, camera_transform.position, &screen, &ppu),
+        camera_rotation: glam::Quat::IDENTITY,
+        target_texture: None,
+    });
 
     let canvas_entity = world.spawn();
     world.add_component(canvas_entity, GlobalTransform2D::identity());
@@ -754,6 +778,8 @@ fn gpu_ui_world_space_rect_uses_canvas_transform_2d_without_3d_camera() {
         target_window: acacia_window::PRIMARY_WINDOW_ID,
         sort_order: 0,
         target_camera: None,
+        view_index: 1,
+        layout_size: [64.0, 64.0],
         pixels_per_unit: 32.0,
         world_size: [2.0, 2.0],
         depth_test: true,

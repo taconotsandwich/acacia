@@ -126,10 +126,13 @@ pub struct UICanvasState {
     pub needs_full_rebuild: bool,
     pub last_layout_size: Option<[f32; 2]>,
     pub render_mode: crate::canvas::RenderMode,
+    pub scale_mode: crate::canvas::CanvasScaleMode,
     pub target_window: acacia_window::WindowId,
     pub sort_order: i32,
     /// Camera entity for `ScreenSpaceCamera` mode. `None` uses the main camera.
     pub target_camera: Option<acacia_core::Entity>,
+    pub reference_resolution: [f32; 2],
+    pub match_width_or_height: f32,
     pub pixels_per_unit: f32,
     pub world_size: [f32; 2],
     pub depth_test: bool,

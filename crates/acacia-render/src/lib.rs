@@ -39,7 +39,8 @@ pub use allocator::{PhysicalResource, ResourceAllocations};
 pub use builder::PassBuilder;
 pub use camera::{
     Camera3D, CameraClearMode, CameraOverlayStack, CameraRenderType, CameraViewport,
-    CameraViewportPixels, CurrentRenderCamera, Frustum, Projection,
+    CameraViewportPixels, CurrentRenderCamera, CurrentRenderView, Frustum, Projection,
+    RenderViewSpace,
 };
 pub use camera_serde::register_camera_descriptor;
 pub use compile::{CompiledGraph, ResourceLifetime};

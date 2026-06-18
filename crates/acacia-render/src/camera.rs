@@ -1,6 +1,6 @@
 use acacia_core::Entity;
 use acacia_ecs::{Component, GlobalTransform3D, Resource};
-use glam::{Mat4, Vec3, Vec4};
+use glam::{Mat4, Quat, Vec3, Vec4};
 use std::collections::HashMap;
 
 /// Projection mode for a camera.
@@ -160,6 +160,40 @@ pub struct CurrentRenderCamera {
 }
 
 impl Resource for CurrentRenderCamera {}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RenderViewSpace {
+    World3D,
+    World2D,
+}
+
+/// View-projection state for the view currently being rendered.
+///
+/// Render backends publish this resource from their camera adapters. Consumers
+/// such as world-space UI should read this neutral view contract instead of
+/// branching on authored camera component types.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct CurrentRenderView {
+    pub entity: Option<Entity>,
+    pub space: RenderViewSpace,
+    pub view_projection: Mat4,
+    pub camera_rotation: Quat,
+    pub target_texture: Option<u64>,
+}
+
+impl CurrentRenderView {
+    pub fn from_camera3d(entity: Entity, camera: &Camera3D, transform: &GlobalTransform3D) -> Self {
+        Self {
+            entity: Some(entity),
+            space: RenderViewSpace::World3D,
+            view_projection: camera.projection_matrix() * camera.view_matrix(transform),
+            camera_rotation: transform.rotation,
+            target_texture: (camera.target_texture != 0).then_some(camera.target_texture),
+        }
+    }
+}
+
+impl Resource for CurrentRenderView {}
 
 /// Effective output clear state for the camera currently being rendered.
 ///

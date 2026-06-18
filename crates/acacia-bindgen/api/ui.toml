@@ -7,15 +7,27 @@ public = true
 variants = ["ScreenSpaceOverlay", "ScreenSpaceCamera", "WorldSpace"]
 
 [[types]]
+name = "FfiCanvasScaleMode"
+kind = "enum"
+repr = "u8"
+generate_ffi = true
+public = true
+variants = ["ConstantPixelSize", "ScaleWithScreenSize"]
+
+[[types]]
 name = "FfiUiCanvas"
 kind = "struct"
 generate_ffi = true
 fields = [
     { name = "document_id", type = "[u8; 16]" },
     { name = "render_mode", type = "u8" },
+    { name = "scale_mode", type = "u8" },
     { name = "target_window", type = "u64" },
     { name = "sort_order", type = "i32" },
     { name = "target_camera", type = "u64" },
+    { name = "reference_resolution_x", type = "f32" },
+    { name = "reference_resolution_y", type = "f32" },
+    { name = "match_width_or_height", type = "f32" },
     { name = "pixels_per_unit", type = "f32" },
     { name = "world_size_x", type = "f32" },
     { name = "world_size_y", type = "f32" },

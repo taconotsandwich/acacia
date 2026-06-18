@@ -6,7 +6,7 @@ use acacia_loader::{AssetServer, Handle, HandleState};
 use acacia_node::{NodeComponentDescriptor, NodeComponentRegistry, NodeError};
 use acacia_window::WindowId;
 
-use crate::canvas::{RenderMode, UICanvas};
+use crate::canvas::{CanvasScaleMode, RenderMode, UICanvas};
 use crate::document::UIDocument;
 
 fn ui_canvas_deserialize_error(message: impl Into<String>) -> NodeError {
@@ -117,6 +117,14 @@ pub fn register_ui_canvas_descriptor(registry: &mut NodeComponentRegistry) {
             RenderMode::WorldSpace => "WorldSpace",
         };
         table.insert("RenderMode".into(), toml::Value::String(mode_str.into()));
+        let scale_mode_str = match canvas.scale_mode {
+            CanvasScaleMode::ConstantPixelSize => "ConstantPixelSize",
+            CanvasScaleMode::ScaleWithScreenSize => "ScaleWithScreenSize",
+        };
+        table.insert(
+            "ScaleMode".into(),
+            toml::Value::String(scale_mode_str.into()),
+        );
         table.insert(
             "TargetWindow".into(),
             toml::Value::Integer(canvas.target_window.0 as i64),
@@ -124,6 +132,17 @@ pub fn register_ui_canvas_descriptor(registry: &mut NodeComponentRegistry) {
         table.insert(
             "SortOrder".into(),
             toml::Value::Integer(canvas.sort_order as i64),
+        );
+        table.insert(
+            "ReferenceResolution".into(),
+            toml::Value::Array(vec![
+                toml::Value::Float(canvas.reference_resolution[0] as f64),
+                toml::Value::Float(canvas.reference_resolution[1] as f64),
+            ]),
+        );
+        table.insert(
+            "MatchWidthOrHeight".into(),
+            toml::Value::Float(canvas.match_width_or_height as f64),
         );
         table.insert(
             "PixelsPerUnit".into(),
@@ -169,6 +188,17 @@ pub fn register_ui_canvas_descriptor(registry: &mut NodeComponentRegistry) {
             }
         };
 
+        let scale_mode_str = required_str(table, "ScaleMode")?;
+        let scale_mode = match scale_mode_str {
+            "ConstantPixelSize" => CanvasScaleMode::ConstantPixelSize,
+            "ScaleWithScreenSize" => CanvasScaleMode::ScaleWithScreenSize,
+            _ => {
+                return Err(ui_canvas_deserialize_error(format!(
+                    "invalid ScaleMode '{scale_mode_str}'"
+                )));
+            }
+        };
+
         let target_window_value = required_i64(table, "TargetWindow")?;
         if target_window_value < 0 {
             return Err(ui_canvas_deserialize_error(
@@ -179,6 +209,22 @@ pub fn register_ui_canvas_descriptor(registry: &mut NodeComponentRegistry) {
         let sort_order = i32::try_from(required_i64(table, "SortOrder")?).map_err(|_| {
             ui_canvas_deserialize_error("SortOrder must fit in a signed 32-bit integer")
         })?;
+        let reference_resolution = required_vec2(table, "ReferenceResolution")?;
+        if !reference_resolution[0].is_finite()
+            || !reference_resolution[1].is_finite()
+            || reference_resolution[0] <= 0.0
+            || reference_resolution[1] <= 0.0
+        {
+            return Err(ui_canvas_deserialize_error(
+                "ReferenceResolution must contain finite values greater than zero",
+            ));
+        }
+        let match_width_or_height = required_f32(table, "MatchWidthOrHeight")?;
+        if !match_width_or_height.is_finite() || !(0.0..=1.0).contains(&match_width_or_height) {
+            return Err(ui_canvas_deserialize_error(
+                "MatchWidthOrHeight must be finite and between 0 and 1",
+            ));
+        }
         let pixels_per_unit = required_f32(table, "PixelsPerUnit")?;
         if !pixels_per_unit.is_finite() || pixels_per_unit <= 0.0 {
             return Err(ui_canvas_deserialize_error(
@@ -201,9 +247,12 @@ pub fn register_ui_canvas_descriptor(registry: &mut NodeComponentRegistry) {
         let canvas = UICanvas {
             document,
             mode,
+            scale_mode,
             target_window,
             sort_order,
             target_camera: None,
+            reference_resolution,
+            match_width_or_height,
             pixels_per_unit,
             world_size,
             depth_test,
@@ -223,8 +272,17 @@ pub fn register_ui_canvas_descriptor(registry: &mut NodeComponentRegistry) {
             "RenderMode".into(),
             toml::Value::String("ScreenSpaceOverlay".into()),
         );
+        table.insert(
+            "ScaleMode".into(),
+            toml::Value::String("ConstantPixelSize".into()),
+        );
         table.insert("TargetWindow".into(), toml::Value::Integer(0));
         table.insert("SortOrder".into(), toml::Value::Integer(0));
+        table.insert(
+            "ReferenceResolution".into(),
+            toml::Value::Array(vec![toml::Value::Float(960.0), toml::Value::Float(540.0)]),
+        );
+        table.insert("MatchWidthOrHeight".into(), toml::Value::Float(0.5));
         table.insert("PixelsPerUnit".into(), toml::Value::Float(100.0));
         table.insert(
             "WorldSize".into(),
@@ -263,8 +321,28 @@ pub fn register_ui_canvas_descriptor(registry: &mut NodeComponentRegistry) {
                 ],
             },
         ),
+        desc::FieldDescriptor::new(
+            "ScaleMode",
+            "Scale Mode",
+            desc::FieldType::Enum {
+                variants: vec![
+                    "ConstantPixelSize".to_string(),
+                    "ScaleWithScreenSize".to_string(),
+                ],
+            },
+        ),
         desc::FieldDescriptor::new("TargetWindow", "Target Window", desc::FieldType::U64),
         desc::FieldDescriptor::new("SortOrder", "Sort Order", desc::FieldType::I32),
+        desc::FieldDescriptor::new(
+            "ReferenceResolution",
+            "Reference Resolution",
+            desc::FieldType::Vec2,
+        ),
+        desc::FieldDescriptor::new(
+            "MatchWidthOrHeight",
+            "Match Width Or Height",
+            desc::FieldType::F32,
+        ),
         desc::FieldDescriptor::new("PixelsPerUnit", "Pixels Per Unit", desc::FieldType::F32),
         desc::FieldDescriptor::new("WorldSize", "World Size", desc::FieldType::Vec2),
         desc::FieldDescriptor::new("DepthTest", "Depth Test", desc::FieldType::Bool),

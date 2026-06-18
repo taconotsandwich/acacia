@@ -10,7 +10,7 @@ use acacia_ui_text::{FontSystem, GlyphAtlas};
 use acacia_window::{WindowState, PRIMARY_WINDOW_ID};
 use uuid::Uuid;
 
-use crate::canvas::{RenderMode, UICanvas};
+use crate::canvas::{CanvasScaleMode, RenderMode, UICanvas};
 use crate::canvas_state::{UiDocumentStore, UiFontAssets};
 use crate::document::UIDocument;
 use crate::document_loader::UIDocumentLoader;
@@ -193,9 +193,12 @@ fn ui_layout_recomputes_when_screen_space_viewport_changes() {
         build_canvas_state_from_doc(
             &document,
             RenderMode::ScreenSpaceOverlay,
+            CanvasScaleMode::ConstantPixelSize,
             PRIMARY_WINDOW_ID,
             0,
             None,
+            [960.0, 540.0],
+            0.5,
             100.0,
             [1.0, 1.0],
             false,
@@ -246,6 +249,50 @@ fn ui_layout_recomputes_when_screen_space_viewport_changes() {
 }
 
 #[test]
+fn scale_with_screen_size_uses_reference_resolution_for_same_aspect_viewport() {
+    let document = crate::parse_ui_document(
+        r#"<style>#root { width: 100%; height: 100%; }</style><div id="root"></div>"#,
+    );
+    let mut world = acacia_ecs::World::new();
+    let entity = world.spawn();
+    let mut store = UiDocumentStore::new();
+    store.insert(
+        entity,
+        build_canvas_state_from_doc(
+            &document,
+            RenderMode::ScreenSpaceOverlay,
+            CanvasScaleMode::ScaleWithScreenSize,
+            PRIMARY_WINDOW_ID,
+            0,
+            None,
+            [960.0, 448.0],
+            0.5,
+            100.0,
+            [1.0, 1.0],
+            false,
+            false,
+        ),
+    );
+    world.insert_resource(store);
+    world.insert_resource(WindowState {
+        width: 600,
+        height: 280,
+        scale_factor: 1.0,
+        ..WindowState::default()
+    });
+
+    ui_layout_system(&mut world);
+
+    let state = world
+        .resource::<UiDocumentStore>()
+        .get(entity)
+        .expect("canvas should exist");
+    let [width, height] = state.last_layout_size.expect("layout should run");
+    assert!((width - 960.0).abs() < 0.001);
+    assert!((height - 448.0).abs() < 0.001);
+}
+
+#[test]
 fn plugin_node_components_save_and_load_with_stable_fields() {
     let mut app = App::new();
     app.add_plugin(NodePlugin);
@@ -262,9 +309,12 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
         UICanvas {
             document: Handle::<UIDocument>::new(document),
             mode: RenderMode::WorldSpace,
+            scale_mode: CanvasScaleMode::ScaleWithScreenSize,
             target_window: acacia_window::PRIMARY_WINDOW_ID,
             sort_order: 12,
             target_camera: None,
+            reference_resolution: [960.0, 448.0],
+            match_width_or_height: 0.0,
             pixels_per_unit: 64.0,
             world_size: [3.0, 2.0],
             depth_test: false,
@@ -313,9 +363,12 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
         "serialized UICanvas document handle should use the AssetServer handle"
     );
     assert_eq!(canvas.mode, RenderMode::WorldSpace);
+    assert_eq!(canvas.scale_mode, CanvasScaleMode::ScaleWithScreenSize);
     assert_eq!(canvas.target_window, acacia_window::PRIMARY_WINDOW_ID);
     assert_eq!(canvas.sort_order, 12);
     assert_eq!(canvas.target_camera, None);
+    assert_eq!(canvas.reference_resolution, [960.0, 448.0]);
+    assert_eq!(canvas.match_width_or_height, 0.0);
     assert_eq!(canvas.pixels_per_unit, 64.0);
     assert_eq!(canvas.world_size, [3.0, 2.0]);
     assert!(!canvas.depth_test);

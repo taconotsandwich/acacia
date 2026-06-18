@@ -741,11 +741,28 @@ impl acacia_ecs::Resource for ManagedNativeRuntimeResource {}
 
 #[cfg(not(target_arch = "wasm32"))]
 struct ManagedCoreClrRuntimeResource {
-    _host: acacia_scripting::hosting::bridge::CoreClrHost,
+    host: acacia_scripting::hosting::bridge::CoreClrHost,
+    engine_dll: std::path::PathBuf,
 }
 
 #[cfg(not(target_arch = "wasm32"))]
 impl acacia_ecs::Resource for ManagedCoreClrRuntimeResource {}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ManagedPlayScriptReloadMode {
+    Patch,
+    Full,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ManagedPlayScriptReloadReport {
+    pub mode: ManagedPlayScriptReloadMode,
+    pub patch_requested_without_deltas: bool,
+    pub detached_scripts: usize,
+    pub reattached_scripts: usize,
+}
 
 #[cfg(not(target_arch = "wasm32"))]
 fn discover_data_dir() -> Option<std::path::PathBuf> {
@@ -1639,6 +1656,7 @@ fn load_coreclr_scripts(app: &mut App, scripts_dir: &std::path::Path) {
         return;
     };
     let assembly = scripts_dir.join(format!("{assembly_stem}.dll"));
+    let engine_dll = scripts_dir.join("Acacia.Engine.dll");
 
     let result = (|| -> Result<(), acacia_scripting::hosting::runtime::ScriptingError> {
         let host = acacia_scripting::hosting::bridge::CoreClrHost::init(&runtime_config)?;
@@ -1656,7 +1674,7 @@ fn load_coreclr_scripts(app: &mut App, scripts_dir: &std::path::Path) {
         app.world.insert_resource(data_dispatcher);
         app.world.insert_resource(play_dispatcher);
         app.world
-            .insert_resource(ManagedCoreClrRuntimeResource { _host: host });
+            .insert_resource(ManagedCoreClrRuntimeResource { host, engine_dll });
         Ok(())
     })();
 
@@ -1694,6 +1712,7 @@ pub fn setup_managed_play(
         );
     };
     let assembly = scripts_dir.join(format!("{assembly_stem}.dll"));
+    let engine_dll = scripts_dir.join("Acacia.Engine.dll");
     // Verify the managed assembly exists BEFORE initializing CoreCLR. CoreCLR is
     // process-global and cannot be re-initialized; a caller that treats `Err` as
     // "CoreCLR was touched" must not have the guard burned by an incomplete or
@@ -1701,6 +1720,13 @@ pub fn setup_managed_play(
     // non-scripted session and retry after a rebuild.
     if !assembly.is_file() {
         return Ok(false);
+    }
+    if !engine_dll.is_file() {
+        return Err(
+            acacia_scripting::hosting::runtime::ScriptingError::AssemblyNotFound(
+                engine_dll.display().to_string(),
+            ),
+        );
     }
 
     let host = acacia_scripting::hosting::bridge::CoreClrHost::init(&runtime_config)?;
@@ -1710,18 +1736,180 @@ pub fn setup_managed_play(
         ) else {
             return Err(acacia_scripting::hosting::runtime::ScriptingError::LoadFailed(-1));
         };
-        host.initialize_project_assembly(&assembly)?;
+        host.initialize_gameplay_assembly(&engine_dll, &assembly)?;
     }
-    let (dispatcher, data_dispatcher, play_dispatcher) =
-        host.resolve_project_dispatchers(&assembly, &assembly_stem)?;
+    let (dispatcher, data_dispatcher) = host.resolve_dispatchers(&engine_dll)?;
+    let play_dispatcher = host.resolve_play_dispatcher(&engine_dll)?;
     app.world.insert_resource(dispatcher);
     app.world.insert_resource(data_dispatcher);
     app.world.insert_resource(play_dispatcher);
     app.world
-        .insert_resource(ManagedCoreClrRuntimeResource { _host: host });
+        .insert_resource(ManagedCoreClrRuntimeResource { host, engine_dll });
 
     attach_pending_managed_scripts(&mut app.world);
     Ok(true)
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub fn reload_managed_play(
+    world: &mut acacia_ecs::World,
+) -> Result<ManagedPlayScriptReloadReport, String> {
+    use acacia_scripting::hosting::reload::{ReloadCallbacks, ReloadMode};
+
+    let (callbacks, mode, patch_requested_without_deltas, engine_dll) = {
+        let runtime = world
+            .get_resource::<ManagedCoreClrRuntimeResource>()
+            .ok_or_else(|| "no CoreCLR managed play runtime is loaded".to_string())?;
+        let callbacks = ReloadCallbacks::resolve(runtime.host.runtime(), &runtime.engine_dll)
+            .map_err(|err| format!("failed to resolve script reload callbacks: {err}"))?;
+        let raw_mode = unsafe { (callbacks.get_reload_mode)() };
+        let reload_mode = match raw_mode {
+            0 => ReloadMode::Patch,
+            1 => ReloadMode::Full,
+            other => {
+                return Err(format!(
+                    "managed reload mode returned invalid value {other}"
+                ))
+            }
+        };
+        let mode = match reload_mode {
+            ReloadMode::Patch => ManagedPlayScriptReloadMode::Full,
+            ReloadMode::Full => ManagedPlayScriptReloadMode::Full,
+        };
+        (
+            callbacks,
+            mode,
+            reload_mode == ReloadMode::Patch,
+            runtime.engine_dll.clone(),
+        )
+    };
+
+    let mut serialized_ptr: *mut u8 = std::ptr::null_mut();
+    let mut serialized_len: i32 = 0;
+    let prepare = unsafe { (callbacks.prepare_for_reload)() };
+    if prepare != 0 {
+        return Err(format!("reload prepare failed with code {prepare}"));
+    }
+    let serialize = unsafe { (callbacks.serialize_all)(&mut serialized_ptr, &mut serialized_len) };
+    if serialize != 0 {
+        return Err(format!("reload serialize failed with code {serialize}"));
+    }
+
+    let detached_scripts = match detach_all_managed_scripts(world) {
+        Ok(count) => count,
+        Err(err) => {
+            clear_serialized_reload_snapshot(&callbacks);
+            return Err(err);
+        }
+    };
+
+    let complete = unsafe { (callbacks.complete_reload)() };
+    if complete != 0 {
+        clear_serialized_reload_snapshot(&callbacks);
+        return Err(format!("reload complete failed with code {complete}"));
+    }
+
+    {
+        let runtime = world
+            .get_resource::<ManagedCoreClrRuntimeResource>()
+            .ok_or_else(|| "CoreCLR runtime was removed during script reload".to_string())?;
+        let (dispatcher, data_dispatcher) = runtime
+            .host
+            .resolve_dispatchers(&engine_dll)
+            .map_err(|err| format!("failed to re-resolve script dispatchers: {err}"))?;
+        let play_dispatcher = runtime
+            .host
+            .resolve_play_dispatcher(&engine_dll)
+            .map_err(|err| format!("failed to re-resolve play dispatcher: {err}"))?;
+        world.insert_resource(dispatcher);
+        world.insert_resource(data_dispatcher);
+        world.insert_resource(play_dispatcher);
+    }
+
+    let attach = attach_pending_managed_scripts_report(world);
+    if attach.failed > 0 {
+        clear_serialized_reload_snapshot(&callbacks);
+        return Err(format!(
+            "script reload reattached {}/{} scripts; {} failed",
+            attach.attached, attach.attempted, attach.failed
+        ));
+    }
+
+    let deserialize = unsafe { (callbacks.deserialize_all)(serialized_ptr, serialized_len) };
+    if deserialize != 0 {
+        return Err(format!("reload deserialize failed with code {deserialize}"));
+    }
+
+    Ok(ManagedPlayScriptReloadReport {
+        mode,
+        patch_requested_without_deltas,
+        detached_scripts,
+        reattached_scripts: attach.attached,
+    })
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn clear_serialized_reload_snapshot(
+    callbacks: &acacia_scripting::hosting::reload::ReloadCallbacks,
+) {
+    unsafe {
+        (callbacks.deserialize_all)(std::ptr::null(), 0);
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn detach_all_managed_scripts(world: &mut acacia_ecs::World) -> Result<usize, String> {
+    let slots = {
+        let Some(script_types) = world.get_resource::<acacia_ecs::ScriptTypeMap>() else {
+            return Ok(0);
+        };
+        let pairs: Vec<_> = script_types.iter_script_components().copied().collect();
+        let mut slots = Vec::new();
+        for (component_id, script_type_id) in pairs {
+            for (entity, _) in world.iter_component_by_id(component_id) {
+                let entity_bits = (entity.generation() as u64) << 32 | entity.index() as u64;
+                slots.push((entity_bits, script_type_id.0));
+            }
+        }
+        slots
+    };
+
+    if slots.is_empty() {
+        if let Some(exit) = world
+            .get_resource::<acacia_scripting::dispatch::ManagedPlayDispatcher>()
+            .and_then(|play| play.exit)
+        {
+            unsafe { exit() };
+        }
+        return Ok(0);
+    }
+
+    let Some(_world_guard) =
+        acacia_scripting::ffi::world_ptr::enter_world_ptr(world as *mut acacia_ecs::World)
+    else {
+        return Err("failed to enter world pointer while detaching managed scripts".to_string());
+    };
+
+    for (entity_bits, script_type_id) in &slots {
+        let status = acacia_scripting::ffi::script::acacia_script_detach(
+            acacia_scripting::types::FfiEntity(*entity_bits),
+            acacia_scripting::types::FfiScriptTypeId(*script_type_id),
+        );
+        if status != acacia_scripting::StatusCode::Ok {
+            return Err(format!(
+                "failed to detach managed script entity={entity_bits:#x} type={script_type_id:#x}: {status:?}"
+            ));
+        }
+    }
+
+    if let Some(exit) = world
+        .get_resource::<acacia_scripting::dispatch::ManagedPlayDispatcher>()
+        .and_then(|play| play.exit)
+    {
+        unsafe { exit() };
+    }
+
+    Ok(slots.len())
 }
 
 /// Soname under which the Android bundler stages the managed NativeAOT
@@ -1892,6 +2080,13 @@ struct PendingManagedScriptEntry {
     field_toml: Vec<u8>,
 }
 
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+struct ManagedScriptAttachReport {
+    attempted: usize,
+    attached: usize,
+    failed: usize,
+}
+
 /// Instantiate and attach managed scripts authored in node data, consuming the
 /// `PendingScriptFields` the node loader stamped on spawned entities. Called
 /// once at boot after `load_startup_node`, and again every frame at
@@ -1900,18 +2095,29 @@ struct PendingManagedScriptEntry {
 /// script dispatch. Failures are log-and-move-on: the pending fields are
 /// consumed up front so a bad entry is reported once, not retried every frame.
 fn attach_pending_managed_scripts(world: &mut acacia_ecs::World) {
+    let _ = attach_pending_managed_scripts_report(world);
+}
+
+fn attach_pending_managed_scripts_report(
+    world: &mut acacia_ecs::World,
+) -> ManagedScriptAttachReport {
     let Some(play) = world
         .get_resource::<acacia_scripting::dispatch::ManagedPlayDispatcher>()
         .copied()
     else {
-        return;
+        return ManagedScriptAttachReport::default();
     };
 
     let entries = collect_pending_managed_script_entries(world);
     if entries.is_empty() {
-        return;
+        return ManagedScriptAttachReport::default();
     }
     consume_pending_script_fields(world);
+    let mut report = ManagedScriptAttachReport {
+        attempted: entries.len(),
+        attached: 0,
+        failed: 0,
+    };
 
     let buffer = encode_pending_managed_script_entries(&entries);
     if buffer.len() > i32::MAX as usize {
@@ -1919,7 +2125,8 @@ fn attach_pending_managed_scripts(world: &mut acacia_ecs::World) {
             "managed script attach buffer is too large: {} bytes",
             buffer.len()
         );
-        return;
+        report.failed = report.attempted;
+        return report;
     }
 
     let mut out_ptr: *mut u8 = std::ptr::null_mut();
@@ -1932,7 +2139,8 @@ fn attach_pending_managed_scripts(world: &mut acacia_ecs::World) {
         else {
             tracing::error!("failed to enter world pointer while attaching managed scripts");
             unsafe { (play.free)(out_ptr) };
-            return;
+            report.failed = report.attempted;
+            return report;
         };
 
         let created = unsafe {
@@ -1948,7 +2156,8 @@ fn attach_pending_managed_scripts(world: &mut acacia_ecs::World) {
             if !out_ptr.is_null() {
                 unsafe { (play.free)(out_ptr) };
             }
-            return;
+            report.failed = report.attempted;
+            return report;
         }
         if out_ptr.is_null() || out_len <= 0 {
             tracing::warn!(
@@ -1958,11 +2167,14 @@ fn attach_pending_managed_scripts(world: &mut acacia_ecs::World) {
             if !out_ptr.is_null() {
                 unsafe { (play.free)(out_ptr) };
             }
-            return;
+            report.failed = report.attempted;
+            return report;
         }
 
         let response =
             unsafe { std::slice::from_raw_parts(out_ptr as *const u8, out_len as usize) };
+        let created_count = response.chunks_exact(32).len();
+        report.failed += report.attempted.saturating_sub(created_count);
         for chunk in response.chunks_exact(32) {
             let entity_bits = u64::from_le_bytes(chunk[0..8].try_into().unwrap());
             let type_id = u64::from_le_bytes(chunk[8..16].try_into().unwrap());
@@ -1988,6 +2200,8 @@ fn attach_pending_managed_scripts(world: &mut acacia_ecs::World) {
     }
     unsafe { (play.free)(out_ptr) };
 
+    report.attached = attached;
+    report.failed += failed;
     if failed == 0 {
         tracing::info!(
             "attached {attached}/{} managed scripts from node data",
@@ -1999,6 +2213,7 @@ fn attach_pending_managed_scripts(world: &mut acacia_ecs::World) {
             entries.len()
         );
     }
+    report
 }
 
 /// Remove `PendingScriptFields` from every entity that carries it. The attach

@@ -684,13 +684,26 @@ impl FfiFfiRenderMode {
 }
 
 #[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FfiFfiCanvasScaleMode(pub u8);
+
+impl FfiFfiCanvasScaleMode {
+    pub const CONSTANT_PIXEL_SIZE: Self = Self(0);
+    pub const SCALE_WITH_SCREEN_SIZE: Self = Self(1);
+}
+
+#[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiFfiUiCanvas {
     pub document_id: [u8; 16],
     pub render_mode: u8,
+    pub scale_mode: u8,
     pub target_window: u64,
     pub sort_order: i32,
     pub target_camera: u64,
+    pub reference_resolution_x: f32,
+    pub reference_resolution_y: f32,
+    pub match_width_or_height: f32,
     pub pixels_per_unit: f32,
     pub world_size_x: f32,
     pub world_size_y: f32,

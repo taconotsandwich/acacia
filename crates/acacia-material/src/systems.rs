@@ -9,7 +9,7 @@ use acacia_gpu::{
 use acacia_loader::AssetServer;
 use acacia_render::camera::{
     Camera3D, CameraClearMode, CameraOverlayStack, CameraRenderType, CameraViewport,
-    CameraViewportPixels, CurrentRenderCameraOutput,
+    CameraViewportPixels, CurrentRenderCameraOutput, RenderViewSpace,
 };
 use acacia_render::components::{
     BillboardQuadGpuMesh, BillboardRenderer, MeshFilter, MeshRenderer, SkinnedMeshGpuStore,
@@ -1521,6 +1521,7 @@ fn render_one_camera_output(
     target_settings: &acacia_render::RenderTargetSettings,
     camera_settings: ActiveCameraSettings,
     current_camera: acacia_render::CurrentRenderCamera,
+    current_view: Option<acacia_render::CurrentRenderView>,
 ) {
     use acacia_gpu::{PipelineCache, SamplerCache, TexturePool};
     use acacia_render::pipeline::RenderPipeline;
@@ -1538,6 +1539,17 @@ fn render_one_camera_output(
         output_height = target.height;
     }
     world.insert_resource(current_camera);
+    match current_view {
+        Some(view) => world.insert_resource(view),
+        None => {
+            if world
+                .get_resource::<acacia_render::CurrentRenderView>()
+                .is_some_and(|view| view.space == RenderViewSpace::World3D)
+            {
+                world.remove_resource::<acacia_render::CurrentRenderView>();
+            }
+        }
+    }
 
     graph.clear();
     let output = camera_settings.output_for_target(output_width, output_height);
@@ -1723,10 +1735,16 @@ pub fn render_pipeline_system(world: &mut acacia_ecs::World) {
                 is_main: true,
                 target_texture: camera_settings.target_texture,
             },
+            None,
         );
     } else {
         for job in jobs {
             prepare_camera_render_job(world, &job);
+            let current_view = acacia_render::CurrentRenderView::from_camera3d(
+                job.entity,
+                &job.camera,
+                &job.transform,
+            );
             render_one_camera_output(
                 world,
                 &mut graph,
@@ -1738,6 +1756,7 @@ pub fn render_pipeline_system(world: &mut acacia_ecs::World) {
                     is_main: job.is_main,
                     target_texture: job.settings.target_texture,
                 },
+                Some(current_view),
             );
         }
     }

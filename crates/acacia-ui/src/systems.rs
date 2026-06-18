@@ -20,7 +20,7 @@ use acacia_window::{WindowId, WindowState, Windows, PRIMARY_WINDOW_ID};
 
 use crate::transition;
 
-use crate::canvas::UICanvas;
+use crate::canvas::{CanvasScaleMode, UICanvas};
 use crate::canvas_state::{
     UICanvasState, UiDocumentAssets, UiDocumentStore, UiEvent, UiEventQueue, UiEventType,
     UiFontAssets,
@@ -62,19 +62,28 @@ pub fn ui_canvas_sync_system(world: &mut World) {
         let store = unsafe { &mut *store_ptr };
         if let Some(state) = store.get_mut(entity) {
             let old_mode = state.render_mode;
+            let old_scale_mode = state.scale_mode;
             let old_target_window = state.target_window;
+            let old_reference_resolution = state.reference_resolution;
+            let old_match_width_or_height = state.match_width_or_height;
             let old_pixels_per_unit = state.pixels_per_unit;
             let old_world_size = state.world_size;
             state.render_mode = canvas.mode;
+            state.scale_mode = canvas.scale_mode;
             state.target_window = canvas.target_window;
             state.sort_order = canvas.sort_order;
             state.target_camera = canvas.target_camera;
+            state.reference_resolution = canvas.reference_resolution;
+            state.match_width_or_height = canvas.match_width_or_height;
             state.pixels_per_unit = canvas.pixels_per_unit;
             state.world_size = canvas.world_size;
             state.depth_test = canvas.depth_test;
             state.face_camera = canvas.face_camera;
             if old_mode != state.render_mode
+                || old_scale_mode != state.scale_mode
                 || old_target_window != state.target_window
+                || old_reference_resolution != state.reference_resolution
+                || old_match_width_or_height != state.match_width_or_height
                 || old_pixels_per_unit != state.pixels_per_unit
                 || old_world_size != state.world_size
             {
@@ -113,9 +122,12 @@ pub fn ui_canvas_sync_system(world: &mut World) {
             let state = build_canvas_state_from_doc(
                 doc,
                 canvas.mode,
+                canvas.scale_mode,
                 canvas.target_window,
                 canvas.sort_order,
                 canvas.target_camera,
+                canvas.reference_resolution,
+                canvas.match_width_or_height,
                 canvas.pixels_per_unit,
                 canvas.world_size,
                 canvas.depth_test,
@@ -168,9 +180,12 @@ fn mark_canvas_layout_dirty(state: &mut UICanvasState) {
 pub fn build_canvas_state_from_doc(
     doc: &crate::document::UIDocument,
     mode: crate::canvas::RenderMode,
+    scale_mode: crate::canvas::CanvasScaleMode,
     target_window: WindowId,
     sort_order: i32,
     target_camera: Option<acacia_core::Entity>,
+    reference_resolution: [f32; 2],
+    match_width_or_height: f32,
     pixels_per_unit: f32,
     world_size: [f32; 2],
     depth_test: bool,
@@ -214,9 +229,12 @@ pub fn build_canvas_state_from_doc(
         needs_full_rebuild: true,
         last_layout_size: None,
         render_mode: mode,
+        scale_mode,
         target_window,
         sort_order,
         target_camera,
+        reference_resolution,
+        match_width_or_height,
         pixels_per_unit,
         world_size,
         depth_test,
@@ -227,6 +245,23 @@ pub fn build_canvas_state_from_doc(
         pressed_node: None,
         compositor_opacity: HashMap::new(),
     }
+}
+
+pub fn replace_canvas_state_document(state: &mut UICanvasState, doc: &crate::document::UIDocument) {
+    *state = build_canvas_state_from_doc(
+        doc,
+        state.render_mode,
+        state.scale_mode,
+        state.target_window,
+        state.sort_order,
+        state.target_camera,
+        state.reference_resolution,
+        state.match_width_or_height,
+        state.pixels_per_unit,
+        state.world_size,
+        state.depth_test,
+        state.face_camera,
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -514,8 +549,34 @@ fn canvas_layout_size(
             (state.world_size[1] * state.pixels_per_unit).max(1.0),
         ),
         crate::canvas::RenderMode::ScreenSpaceOverlay
-        | crate::canvas::RenderMode::ScreenSpaceCamera => (viewport_width, viewport_height),
+        | crate::canvas::RenderMode::ScreenSpaceCamera => match state.scale_mode {
+            CanvasScaleMode::ConstantPixelSize => (viewport_width, viewport_height),
+            CanvasScaleMode::ScaleWithScreenSize => {
+                scale_with_screen_size_canvas_size(state, viewport_width, viewport_height)
+            }
+        },
     }
+}
+
+fn scale_with_screen_size_canvas_size(
+    state: &UICanvasState,
+    viewport_width: f32,
+    viewport_height: f32,
+) -> (f32, f32) {
+    let reference_width = state.reference_resolution[0].max(1.0);
+    let reference_height = state.reference_resolution[1].max(1.0);
+    let width_scale = (viewport_width / reference_width).max(0.0001);
+    let height_scale = (viewport_height / reference_height).max(0.0001);
+    let match_height = state.match_width_or_height.clamp(0.0, 1.0);
+    let log_width = width_scale.ln();
+    let log_height = height_scale.ln();
+    let scale = ((1.0 - match_height) * log_width + match_height * log_height)
+        .exp()
+        .max(0.0001);
+    (
+        (viewport_width / scale).max(1.0),
+        (viewport_height / scale).max(1.0),
+    )
 }
 
 // ---------------------------------------------------------------------------
@@ -713,6 +774,7 @@ pub fn ui_paint_system(world: &mut World) {
     let mut overlay_entries = Vec::new();
     let mut camera_entries = Vec::new();
     let mut world_entries = Vec::new();
+    let mut next_view_index = 1u32;
 
     for (entity, state) in store.iter_mut() {
         overlay_builder.flush();
@@ -733,12 +795,33 @@ pub fn ui_paint_system(world: &mut World) {
         );
         overlay_builder.flush();
         let batch_count = overlay_builder.batch_len() - batch_start;
+        let layout_size = state
+            .last_layout_size
+            .unwrap_or_else(|| match state.render_mode {
+                crate::canvas::RenderMode::WorldSpace => [
+                    (state.world_size[0] * state.pixels_per_unit).max(1.0),
+                    (state.world_size[1] * state.pixels_per_unit).max(1.0),
+                ],
+                crate::canvas::RenderMode::ScreenSpaceOverlay
+                | crate::canvas::RenderMode::ScreenSpaceCamera => state.reference_resolution,
+            });
+        let needs_dedicated_view = state.render_mode == crate::canvas::RenderMode::WorldSpace
+            || state.scale_mode == CanvasScaleMode::ScaleWithScreenSize;
+        let view_index = if needs_dedicated_view {
+            let index = next_view_index;
+            next_view_index = next_view_index.saturating_add(1);
+            index
+        } else {
+            0
+        };
 
         let entry = UiCanvasDrawEntry {
             entity: *entity,
             target_window: state.target_window,
             sort_order: state.sort_order,
             target_camera: state.target_camera,
+            view_index,
+            layout_size,
             pixels_per_unit: state.pixels_per_unit,
             world_size: state.world_size,
             depth_test: state.depth_test,
@@ -1350,9 +1433,8 @@ pub fn ui_gpu_upload_system(world: &mut World) {
         .get(&PRIMARY_WINDOW_ID)
         .copied()
         .unwrap_or((1920.0, 1080.0));
-    let view_matrix_count = world
-        .get_resource::<UiWorldSpaceDrawList>()
-        .map_or(1, |list| list.entries.len() + 1);
+    let screen_view_matrices = ui_screen_view_matrices(world);
+    let view_matrix_count = ui_view_matrix_count(world);
 
     let Some(gpu_buffers) = world.get_resource_mut::<UiGpuBuffers>() else {
         return;
@@ -1399,6 +1481,9 @@ pub fn ui_gpu_upload_system(world: &mut World) {
             &resolved_image_instances
         };
         gpu_buffers.upload_view_matrix(queue, vp_w, vp_h);
+        for (view_index, [width, height]) in &screen_view_matrices {
+            gpu_buffers.upload_orthographic_view_matrix_at(queue, *view_index, *width, *height);
+        }
         gpu_buffers.upload_shadow_instances(queue, &draw_list.shadow_instances);
         gpu_buffers.upload_rect_instances(queue, &draw_list.rect_instances);
         gpu_buffers.upload_text_instances(queue, &draw_list.text_instances);
@@ -1463,9 +1548,8 @@ pub fn ui_gpu_upload_with_device(world: &mut World, gpu: &acacia_gpu::GpuDevice)
         .get(&PRIMARY_WINDOW_ID)
         .copied()
         .unwrap_or((1920.0, 1080.0));
-    let view_matrix_count = world
-        .get_resource::<UiWorldSpaceDrawList>()
-        .map_or(1, |list| list.entries.len() + 1);
+    let screen_view_matrices = ui_screen_view_matrices(world);
+    let view_matrix_count = ui_view_matrix_count(world);
 
     let Some(gpu_buffers) = world.get_resource_mut::<UiGpuBuffers>() else {
         return;
@@ -1510,6 +1594,9 @@ pub fn ui_gpu_upload_with_device(world: &mut World, gpu: &acacia_gpu::GpuDevice)
             &resolved_image_instances
         };
         gpu_buffers.upload_view_matrix(queue, vp_w, vp_h);
+        for (view_index, [width, height]) in &screen_view_matrices {
+            gpu_buffers.upload_orthographic_view_matrix_at(queue, *view_index, *width, *height);
+        }
         gpu_buffers.upload_shadow_instances(queue, &draw_list.shadow_instances);
         gpu_buffers.upload_rect_instances(queue, &draw_list.rect_instances);
         gpu_buffers.upload_text_instances(queue, &draw_list.text_instances);
@@ -1537,6 +1624,48 @@ fn ui_image_keys(draw_list: &UiDrawList) -> Vec<String> {
         }
     }
     keys
+}
+
+fn ui_view_matrix_count(world: &World) -> usize {
+    let mut max_index = 0u32;
+    if let Some(list) = world.get_resource::<UiOverlayDrawList>() {
+        max_index = max_index.max(max_view_index(&list.entries));
+    }
+    if let Some(list) = world.get_resource::<UiScreenCameraDrawList>() {
+        max_index = max_index.max(max_view_index(&list.entries));
+    }
+    if let Some(list) = world.get_resource::<UiWorldSpaceDrawList>() {
+        max_index = max_index.max(max_view_index(&list.entries));
+    }
+    max_index as usize + 1
+}
+
+fn max_view_index(entries: &[UiCanvasDrawEntry]) -> u32 {
+    entries
+        .iter()
+        .map(|entry| entry.view_index)
+        .max()
+        .unwrap_or(0)
+}
+
+fn ui_screen_view_matrices(world: &World) -> Vec<(usize, [f32; 2])> {
+    let mut matrices = Vec::new();
+    if let Some(list) = world.get_resource::<UiOverlayDrawList>() {
+        push_screen_view_matrices(&mut matrices, &list.entries);
+    }
+    if let Some(list) = world.get_resource::<UiScreenCameraDrawList>() {
+        push_screen_view_matrices(&mut matrices, &list.entries);
+    }
+    matrices
+}
+
+fn push_screen_view_matrices(matrices: &mut Vec<(usize, [f32; 2])>, entries: &[UiCanvasDrawEntry]) {
+    for entry in entries {
+        if entry.view_index == 0 {
+            continue;
+        }
+        matrices.push((entry.view_index as usize, entry.layout_size));
+    }
 }
 
 fn resolve_referenced_ui_images(

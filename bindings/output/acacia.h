@@ -347,6 +347,46 @@ typedef enum acacia_texture_mode {
     ACACIA_TEXTURE_MODE_DISTRIBUTE_PER_SEGMENT = 2,
 } acacia_texture_mode;
 
+typedef struct acacia_audio_play_options {
+    uint32_t flags;
+    uint32_t bus_id;
+    float volume;
+    float pitch;
+    float pan;
+    float start_time;
+    uint8_t loop_enabled;
+    uint8_t priority;
+    uint8_t attenuation_mode;
+    float fade_in_seconds;
+    float attenuation_min_distance;
+    float attenuation_max_distance;
+} acacia_audio_play_options;
+
+typedef struct acacia_light2_d {
+    int32_t light_type;
+    float color_r;
+    float color_g;
+    float color_b;
+    float intensity;
+    float radius;
+    float falloff;
+    float direction_x;
+    float direction_y;
+    uint8_t enabled;
+} acacia_light2_d;
+
+typedef struct acacia_particle_death_event {
+    acacia_vec3 position;
+    acacia_vec3 velocity;
+    float lifetime;
+} acacia_particle_death_event;
+
+typedef struct acacia_particle_collision_event {
+    acacia_vec3 position;
+    acacia_vec3 normal;
+    acacia_entity collided_entity;
+} acacia_particle_collision_event;
+
 typedef struct acacia_mesh_filter {
     acacia_asset_ref_t mesh;
 } acacia_mesh_filter;
@@ -621,12 +661,20 @@ typedef uint8_t acacia_ffi_render_mode;
 #define ACACIA_FFI_RENDER_MODE_SCREEN_SPACE_CAMERA 1
 #define ACACIA_FFI_RENDER_MODE_WORLD_SPACE 2
 
+typedef uint8_t acacia_ffi_canvas_scale_mode;
+#define ACACIA_FFI_CANVAS_SCALE_MODE_CONSTANT_PIXEL_SIZE 0
+#define ACACIA_FFI_CANVAS_SCALE_MODE_SCALE_WITH_SCREEN_SIZE 1
+
 typedef struct acacia_ffi_ui_canvas {
     acacia_[u8; 16] document_id;
     uint8_t render_mode;
+    uint8_t scale_mode;
     uint64_t target_window;
     int32_t sort_order;
     uint64_t target_camera;
+    float reference_resolution_x;
+    float reference_resolution_y;
+    float match_width_or_height;
     float pixels_per_unit;
     float world_size_x;
     float world_size_y;
@@ -1030,6 +1078,43 @@ acacia_status_code acacia_line_renderer3d_set_end_cap_vertices(acacia_entity ent
 acacia_status_code acacia_line_renderer3d_set_use_world_space(acacia_entity entity, uint8_t value);
 acacia_status_code acacia_line_renderer3d_set_alignment(acacia_entity entity, int32_t value);
 acacia_status_code acacia_line_renderer3d_set_texture_mode(acacia_entity entity, int32_t value);
+acacia_status_code acacia_audio_play(uint64_t asset_handle, const acacia_audio_play_options* options, uint32_t* out_voice_id);
+acacia_status_code acacia_audio_play_at(uint64_t asset_handle, acacia_vec3 position, const acacia_audio_play_options* options, uint32_t* out_voice_id);
+acacia_status_code acacia_audio_play_at_2d(uint64_t asset_handle, acacia_vec2 position, const acacia_audio_play_options* options, uint32_t* out_voice_id);
+acacia_status_code acacia_audio_source3d_add(acacia_entity entity);
+acacia_status_code acacia_audio_source3d_play(acacia_entity entity, uint64_t asset_handle, const acacia_audio_play_options* options, uint32_t* out_voice_id);
+acacia_status_code acacia_audio_source3d_set_sound(acacia_entity entity, uint64_t asset_handle);
+acacia_status_code acacia_audio_source3d_clear_sound(acacia_entity entity);
+uint8_t acacia_audio_source3d_has_sound(acacia_entity entity);
+acacia_status_code acacia_audio_source3d_pause_all(acacia_entity entity);
+acacia_status_code acacia_audio_source3d_resume_all(acacia_entity entity);
+acacia_status_code acacia_audio_source2d_add(acacia_entity entity);
+acacia_status_code acacia_audio_source2d_play(acacia_entity entity, uint64_t asset_handle, const acacia_audio_play_options* options, uint32_t* out_voice_id);
+acacia_status_code acacia_audio_source2d_set_sound(acacia_entity entity, uint64_t asset_handle);
+acacia_status_code acacia_audio_source2d_clear_sound(acacia_entity entity);
+uint8_t acacia_audio_source2d_has_sound(acacia_entity entity);
+acacia_status_code acacia_audio_source2d_pause_all(acacia_entity entity);
+acacia_status_code acacia_audio_source2d_resume_all(acacia_entity entity);
+acacia_status_code acacia_audio_voice_set_pan(uint32_t voice_id, float pan);
+float acacia_audio_voice_get_pan(uint32_t voice_id);
+uint8_t acacia_audio_voice_get_state(uint32_t voice_id);
+acacia_status_code acacia_audio_mixer_set_bus_paused(uint32_t bus_id, uint8_t paused);
+uint8_t acacia_audio_mixer_get_bus_paused(uint32_t bus_id);
+acacia_status_code acacia_sprite_renderer2d_set_flip_x(acacia_entity entity, uint8_t flip);
+uint8_t acacia_sprite_renderer2d_get_flip_x(acacia_entity entity);
+acacia_status_code acacia_sprite_renderer2d_set_flip_y(acacia_entity entity, uint8_t flip);
+uint8_t acacia_sprite_renderer2d_get_flip_y(acacia_entity entity);
+acacia_status_code acacia_sprite_renderer2d_set_visible(acacia_entity entity, uint8_t visible);
+uint8_t acacia_sprite_renderer2d_get_visible(acacia_entity entity);
+acacia_status_code acacia_sprite_renderer2d_set_sorting_order(acacia_entity entity, int32_t order);
+int32_t acacia_sprite_renderer2d_get_sorting_order(acacia_entity entity);
+acacia_status_code acacia_light2d_get(acacia_entity entity, acacia_light2_d* out_data);
+acacia_status_code acacia_light2d_set(acacia_entity entity, const acacia_light2_d* data);
+size_t acacia_shadow_caster2d_get(acacia_entity entity, acacia_vec2* buf, size_t cap);
+acacia_status_code acacia_shadow_caster2d_set(acacia_entity entity, const acacia_vec2* verts, size_t len);
+acacia_status_code acacia_shadow_caster2d_clear(acacia_entity entity);
+int32_t acacia_particle_death_events_read(acacia_particle_death_event* out_events, int32_t out_capacity);
+int32_t acacia_particle_collision_events_read(acacia_particle_collision_event* out_events, int32_t out_capacity);
 acacia_status_code acacia_material_create_unlit(uint64_t id_lo, uint64_t id_hi, float r, float g, float b, float a);
 acacia_status_code acacia_material_create_lit(uint64_t id_lo, uint64_t id_hi, float r, float g, float b, float a, float shininess);
 acacia_status_code acacia_material_create_stylized(uint64_t id_lo, uint64_t id_hi, float r, float g, float b, float a);
@@ -1309,6 +1394,27 @@ acacia_status_code acacia_script_set_disallow_multiple(acacia_script_type_id typ
 acacia_status_code acacia_field_map_load(const uint8_t* path_ptr, int32_t path_len);
 acacia_status_code acacia_sprite_renderer2d_set_sprite(acacia_entity entity, const uint8_t* asset_id_ptr);
 acacia_status_code acacia_sprite_renderer2d_get_sprite(acacia_entity entity, uint8_t* out_asset_id_ptr);
+acacia_status_code acacia_terrain_try_sample_height(acacia_entity entity, float world_x, float world_z, float* out_height);
+int32_t acacia_terrain_is_hole(acacia_entity entity, float world_x, float world_z);
+acacia_status_code acacia_terrain_sample_normal(acacia_entity entity, float world_x, float world_z, float* out_nx, float* out_ny, float* out_nz);
+int32_t acacia_terrain_sample_splat(acacia_entity entity, float world_x, float world_z, float* out_weights, int32_t max_weights);
+int32_t acacia_terrain_raycast(acacia_entity entity, float origin_x, float origin_y, float origin_z, float direction_x, float direction_y, float direction_z, float max_distance, float step_size, float* out_hit_x, float* out_hit_y, float* out_hit_z, float* out_normal_x, float* out_normal_y, float* out_normal_z, float* out_distance);
+acacia_status_code acacia_terrain_get_height_range(acacia_entity entity, float* out_min, float* out_max);
+acacia_status_code acacia_terrain_get_grid_size(acacia_entity entity, uint32_t* out_width, uint32_t* out_height);
+int32_t acacia_terrain_get_layer_count(acacia_entity entity);
+float acacia_terrain_get_tile_world_size(acacia_entity entity);
+acacia_status_code acacia_terrain_editor_set_height(acacia_entity entity, float world_x, float world_z, float brush_radius, float target_height, float falloff);
+acacia_status_code acacia_terrain_editor_add_height(acacia_entity entity, float world_x, float world_z, float brush_radius, float delta_height, float falloff);
+acacia_status_code acacia_terrain_editor_smooth(acacia_entity entity, float world_x, float world_z, float brush_radius, float strength, float falloff);
+acacia_status_code acacia_terrain_editor_flatten(acacia_entity entity, float world_x, float world_z, float brush_radius, float target_height, float falloff);
+acacia_status_code acacia_terrain_editor_paint(acacia_entity entity, float world_x, float world_z, float brush_radius, int32_t layer_index, float strength, float falloff);
+acacia_status_code acacia_terrain_editor_set_hole(acacia_entity entity, float world_x, float world_z, float brush_radius, uint8_t punch);
+acacia_status_code acacia_terrain_create_tile(acacia_entity entity, uint32_t x, uint32_t y, const float* heights_ptr, uint32_t heights_len, const uint8_t* splats_ptr, uint32_t splats_len, const uint8_t* holes_ptr, uint32_t holes_len);
+acacia_status_code acacia_terrain_update_tile(acacia_entity entity, uint32_t x, uint32_t y, const float* heights_ptr, uint32_t heights_len, const uint8_t* splats_ptr, uint32_t splats_len, const uint8_t* holes_ptr, uint32_t holes_len);
+acacia_status_code acacia_terrain_write_heights(acacia_entity entity, uint32_t x, uint32_t y, uint32_t region_x, uint32_t region_y, uint32_t region_w, uint32_t region_h, const float* heights_ptr, uint32_t heights_len);
+acacia_status_code acacia_terrain_read_heights(acacia_entity entity, uint32_t x, uint32_t y, uint32_t region_x, uint32_t region_y, uint32_t region_w, uint32_t region_h, float* out_heights_ptr, uint32_t out_heights_len);
+acacia_status_code acacia_terrain_release_tile(acacia_entity entity, uint32_t x, uint32_t y);
+acacia_status_code acacia_terrain_get_tile_state(acacia_entity entity, uint32_t x, uint32_t y, uint32_t* out_state);
 acacia_status_code acacia_texture2d_create(uint32_t width, uint32_t height, uint8_t format, uint64_t* out_handle);
 acacia_status_code acacia_texture2d_destroy(uint64_t handle);
 acacia_status_code acacia_texture2d_set_pixel(uint64_t handle, int32_t x, int32_t y, float r, float g, float b, float a);

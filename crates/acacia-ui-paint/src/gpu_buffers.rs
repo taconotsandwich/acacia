@@ -554,6 +554,17 @@ impl UiGpuBuffers {
         self.upload_view_matrix_at(queue, 0, &mat);
     }
 
+    pub fn upload_orthographic_view_matrix_at(
+        &self,
+        queue: &wgpu::Queue,
+        index: usize,
+        width: f32,
+        height: f32,
+    ) {
+        let mat = orthographic_2d(width.max(1.0), height.max(1.0));
+        self.upload_view_matrix_at(queue, index, &mat);
+    }
+
     pub fn upload_rect_instances(&self, queue: &wgpu::Queue, instances: &[UiRectInstance]) {
         let Some(buf) = &self.rect_buffer else {
             return;

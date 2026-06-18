@@ -11,7 +11,7 @@ pub mod systems;
 pub mod transition;
 
 pub use acacia_ui_style::PseudoState;
-pub use canvas::{RenderMode, UICanvas};
+pub use canvas::{CanvasScaleMode, RenderMode, UICanvas};
 pub use canvas_serde::register_ui_canvas_descriptor;
 pub use canvas_state::{
     UICanvasState, UiDocumentAssets, UiDocumentStore, UiEvent, UiEventQueue, UiEventType,

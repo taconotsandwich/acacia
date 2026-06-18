@@ -7,17 +7,22 @@ use acacia_ui_layout::DirtyFlags;
 
 /// FFI-safe UICanvas data. The `document_id` is a 16-byte UUID (RFC 4122
 /// big-endian). `render_mode` encodes: 0 = ScreenSpaceOverlay, 1 =
-/// ScreenSpaceCamera, 2 = WorldSpace. `target_window` is an acacia window id.
-/// `target_camera` is an entity handle for ScreenSpaceCamera mode; zero means
-/// "use the main camera".
+/// ScreenSpaceCamera, 2 = WorldSpace. `scale_mode` encodes: 0 =
+/// ConstantPixelSize, 1 = ScaleWithScreenSize. `target_window` is an acacia
+/// window id. `target_camera` is an entity handle for ScreenSpaceCamera mode;
+/// zero means "use the main camera".
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct FfiUiCanvas {
     pub document_id: [u8; 16],
     pub render_mode: u8,
+    pub scale_mode: u8,
     pub target_window: u64,
     pub sort_order: i32,
     pub target_camera: u64,
+    pub reference_resolution_x: f32,
+    pub reference_resolution_y: f32,
+    pub match_width_or_height: f32,
     pub pixels_per_unit: f32,
     pub world_size_x: f32,
     pub world_size_y: f32,
@@ -51,6 +56,21 @@ fn u8_to_render_mode(v: u8) -> Option<acacia_ui::RenderMode> {
         0 => Some(acacia_ui::RenderMode::ScreenSpaceOverlay),
         1 => Some(acacia_ui::RenderMode::ScreenSpaceCamera),
         2 => Some(acacia_ui::RenderMode::WorldSpace),
+        _ => None,
+    }
+}
+
+fn scale_mode_to_u8(mode: acacia_ui::CanvasScaleMode) -> u8 {
+    match mode {
+        acacia_ui::CanvasScaleMode::ConstantPixelSize => 0,
+        acacia_ui::CanvasScaleMode::ScaleWithScreenSize => 1,
+    }
+}
+
+fn u8_to_scale_mode(v: u8) -> Option<acacia_ui::CanvasScaleMode> {
+    match v {
+        0 => Some(acacia_ui::CanvasScaleMode::ConstantPixelSize),
+        1 => Some(acacia_ui::CanvasScaleMode::ScaleWithScreenSize),
         _ => None,
     }
 }
@@ -128,6 +148,18 @@ fn validate_target_window(
 }
 
 fn validate_canvas_world_settings(ffi: &FfiUiCanvas) -> Result<(), StatusCode> {
+    if !ffi.reference_resolution_x.is_finite()
+        || !ffi.reference_resolution_y.is_finite()
+        || ffi.reference_resolution_x <= 0.0
+        || ffi.reference_resolution_y <= 0.0
+    {
+        set_last_error("reference_resolution must be finite and greater than zero");
+        return Err(StatusCode::InvalidArgument);
+    }
+    if !ffi.match_width_or_height.is_finite() || !(0.0..=1.0).contains(&ffi.match_width_or_height) {
+        set_last_error("match_width_or_height must be finite and between 0 and 1");
+        return Err(StatusCode::InvalidArgument);
+    }
     if !ffi.pixels_per_unit.is_finite() || ffi.pixels_per_unit <= 0.0 {
         set_last_error("pixels_per_unit must be finite and greater than zero");
         return Err(StatusCode::InvalidArgument);
@@ -279,9 +311,13 @@ pub unsafe extern "C" fn acacia_ui_canvas_get(
                     *out_data = FfiUiCanvas {
                         document_id: doc_id,
                         render_mode: render_mode_to_u8(canvas.mode),
+                        scale_mode: scale_mode_to_u8(canvas.scale_mode),
                         target_window: canvas.target_window.0,
                         sort_order: canvas.sort_order,
                         target_camera: optional_entity_to_bits(canvas.target_camera),
+                        reference_resolution_x: canvas.reference_resolution[0],
+                        reference_resolution_y: canvas.reference_resolution[1],
+                        match_width_or_height: canvas.match_width_or_height,
                         pixels_per_unit: canvas.pixels_per_unit,
                         world_size_x: canvas.world_size[0],
                         world_size_y: canvas.world_size[1],
@@ -332,6 +368,13 @@ pub unsafe extern "C" fn acacia_ui_canvas_set(
                 return StatusCode::InvalidArgument;
             }
         };
+        let scale_mode = match u8_to_scale_mode(ffi.scale_mode) {
+            Some(m) => m,
+            None => {
+                set_last_error("invalid scale mode");
+                return StatusCode::InvalidArgument;
+            }
+        };
         let target_camera = match validate_target_camera(world, ffi.target_camera) {
             Ok(target_camera) => target_camera,
             Err(status) => return status,
@@ -348,9 +391,13 @@ pub unsafe extern "C" fn acacia_ui_canvas_set(
             Some(canvas) => {
                 canvas.document = document;
                 canvas.mode = mode;
+                canvas.scale_mode = scale_mode;
                 canvas.target_window = target_window;
                 canvas.sort_order = ffi.sort_order;
                 canvas.target_camera = target_camera;
+                canvas.reference_resolution =
+                    [ffi.reference_resolution_x, ffi.reference_resolution_y];
+                canvas.match_width_or_height = ffi.match_width_or_height;
                 canvas.pixels_per_unit = ffi.pixels_per_unit;
                 canvas.world_size = [ffi.world_size_x, ffi.world_size_y];
                 canvas.depth_test = ffi.depth_test != 0;
@@ -402,6 +449,13 @@ pub unsafe extern "C" fn acacia_ui_canvas_add(
                 return StatusCode::InvalidArgument;
             }
         };
+        let scale_mode = match u8_to_scale_mode(ffi.scale_mode) {
+            Some(m) => m,
+            None => {
+                set_last_error("invalid scale mode");
+                return StatusCode::InvalidArgument;
+            }
+        };
         let target_camera = match validate_target_camera(world, ffi.target_camera) {
             Ok(target_camera) => target_camera,
             Err(status) => return status,
@@ -417,9 +471,12 @@ pub unsafe extern "C" fn acacia_ui_canvas_add(
         let canvas = acacia_ui::UICanvas {
             document,
             mode,
+            scale_mode,
             target_window,
             sort_order: ffi.sort_order,
             target_camera,
+            reference_resolution: [ffi.reference_resolution_x, ffi.reference_resolution_y],
+            match_width_or_height: ffi.match_width_or_height,
             pixels_per_unit: ffi.pixels_per_unit,
             world_size: [ffi.world_size_x, ffi.world_size_y],
             depth_test: ffi.depth_test != 0,
@@ -484,9 +541,12 @@ pub unsafe extern "C" fn acacia_ui_canvas_set_markup(
         };
 
         let mode = canvas.mode;
+        let scale_mode = canvas.scale_mode;
         let target_window = canvas.target_window;
         let sort_order = canvas.sort_order;
         let target_camera = canvas.target_camera;
+        let reference_resolution = canvas.reference_resolution;
+        let match_width_or_height = canvas.match_width_or_height;
         let pixels_per_unit = canvas.pixels_per_unit;
         let world_size = canvas.world_size;
         let depth_test = canvas.depth_test;
@@ -496,9 +556,12 @@ pub unsafe extern "C" fn acacia_ui_canvas_set_markup(
         let new_state = acacia_ui::systems::build_canvas_state_from_doc(
             &doc,
             mode,
+            scale_mode,
             target_window,
             sort_order,
             target_camera,
+            reference_resolution,
+            match_width_or_height,
             pixels_per_unit,
             world_size,
             depth_test,
@@ -1383,9 +1446,12 @@ mod tests {
                 uuid::Uuid::from_bytes([0u8; 16]),
             )),
             mode: acacia_ui::RenderMode::ScreenSpaceOverlay,
+            scale_mode: acacia_ui::CanvasScaleMode::ConstantPixelSize,
             target_window: acacia_window::PRIMARY_WINDOW_ID,
             sort_order: 0,
             target_camera: None,
+            reference_resolution: [960.0, 540.0],
+            match_width_or_height: 0.5,
             pixels_per_unit: 100.0,
             world_size: [1.0, 1.0],
             depth_test: true,
@@ -1400,10 +1466,14 @@ mod tests {
             shaped_text: std::collections::HashMap::new(),
             stylesheets: Vec::new(),
             needs_full_rebuild: false,
+            last_layout_size: None,
             render_mode: acacia_ui::RenderMode::ScreenSpaceOverlay,
+            scale_mode: acacia_ui::CanvasScaleMode::ConstantPixelSize,
             target_window: acacia_window::PRIMARY_WINDOW_ID,
             sort_order: 0,
             target_camera: None,
+            reference_resolution: [960.0, 540.0],
+            match_width_or_height: 0.5,
             pixels_per_unit: 100.0,
             world_size: [1.0, 1.0],
             depth_test: true,
@@ -1435,9 +1505,13 @@ mod tests {
         FfiUiCanvas {
             document_id: [0; 16],
             render_mode: 0,
+            scale_mode: 0,
             target_window: 0,
             sort_order: 0,
             target_camera: 0,
+            reference_resolution_x: 960.0,
+            reference_resolution_y: 540.0,
+            match_width_or_height: 0.5,
             pixels_per_unit: 100.0,
             world_size_x: 1.0,
             world_size_y: 1.0,
