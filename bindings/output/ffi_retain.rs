@@ -817,6 +817,7 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_window_is_minimized_by_id();
         fn acacia_window_is_resizable_by_id();
         fn acacia_window_is_resized_this_frame_by_id();
+        fn acacia_window_is_text_input_enabled_by_id();
         fn acacia_window_is_vsync_enabled_by_id();
         fn acacia_window_primary_id();
         fn acacia_window_request_close_by_id();
@@ -825,6 +826,7 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_window_set_mode_by_id();
         fn acacia_window_set_resizable_by_id();
         fn acacia_window_set_size_by_id();
+        fn acacia_window_set_text_input_enabled_by_id();
         fn acacia_window_set_title_by_id();
         fn acacia_window_set_vsync_by_id();
         fn acacia_windows_count();
@@ -1640,6 +1642,7 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_window_is_minimized_by_id as *const () as usize);
     black_box(acacia_window_is_resizable_by_id as *const () as usize);
     black_box(acacia_window_is_resized_this_frame_by_id as *const () as usize);
+    black_box(acacia_window_is_text_input_enabled_by_id as *const () as usize);
     black_box(acacia_window_is_vsync_enabled_by_id as *const () as usize);
     black_box(acacia_window_primary_id as *const () as usize);
     black_box(acacia_window_request_close_by_id as *const () as usize);
@@ -1648,6 +1651,7 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_window_set_mode_by_id as *const () as usize);
     black_box(acacia_window_set_resizable_by_id as *const () as usize);
     black_box(acacia_window_set_size_by_id as *const () as usize);
+    black_box(acacia_window_set_text_input_enabled_by_id as *const () as usize);
     black_box(acacia_window_set_title_by_id as *const () as usize);
     black_box(acacia_window_set_vsync_by_id as *const () as usize);
     black_box(acacia_windows_count as *const () as usize);

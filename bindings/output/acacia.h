@@ -1532,6 +1532,8 @@ uint8_t acacia_window_is_cursor_visible_by_id(uint64_t window_id);
 acacia_status_code acacia_window_set_cursor_visible_by_id(uint64_t window_id, uint8_t visible);
 uint8_t acacia_window_get_cursor_lock_mode_by_id(uint64_t window_id);
 acacia_status_code acacia_window_set_cursor_lock_mode_by_id(uint64_t window_id, uint8_t mode);
+uint8_t acacia_window_is_text_input_enabled_by_id(uint64_t window_id);
+acacia_status_code acacia_window_set_text_input_enabled_by_id(uint64_t window_id, uint8_t enabled);
 acacia_status_code acacia_window_request_close_by_id(uint64_t window_id);
 
 #ifdef __cplusplus

@@ -31,7 +31,7 @@ use winit::dpi::PhysicalSize;
 // lets the OS size the window to the device screen (see `resumed`).
 #[cfg(not(any(target_os = "ios", target_os = "android")))]
 use winit::dpi::LogicalSize;
-use winit::event::{ElementState, MouseButton as WinitMouseButton, WindowEvent};
+use winit::event::{ElementState, Ime, MouseButton as WinitMouseButton, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, EventLoop, EventLoopProxy};
 use winit::keyboard::{KeyCode, PhysicalKey};
 #[cfg(target_os = "android")]
@@ -767,6 +767,28 @@ impl AcaciaApp {
             .push(event);
     }
 
+    fn push_committed_text_input(&self, id: AcaciaWindowId, text: &str) {
+        if id != PRIMARY_WINDOW_ID || !self.window_text_input_enabled(id) || !is_text_input(text) {
+            return;
+        }
+        self.push_input(format!("TextInput/{text}"), ActionValue::None);
+    }
+
+    fn window_text_input_enabled(&self, id: AcaciaWindowId) -> bool {
+        self.app
+            .world
+            .get_resource::<Windows>()
+            .and_then(|windows| windows.get(id))
+            .map(|state| state.text_input_enabled)
+            .or_else(|| {
+                (id == PRIMARY_WINDOW_ID)
+                    .then(|| self.app.world.get_resource::<WindowState>())
+                    .flatten()
+                    .map(|state| state.text_input_enabled)
+            })
+            .unwrap_or(false)
+    }
+
     fn ensure_window_resources(&mut self) {
         if self.app.world.get_resource::<WindowState>().is_none() {
             self.app.world.insert_resource(WindowState::default());
@@ -951,6 +973,7 @@ impl AcaciaApp {
             state.vsync = descriptor.vsync;
             state.cursor_visible = descriptor.cursor_visible;
             state.cursor_grab = descriptor.cursor_grab;
+            state.text_input_enabled = false;
         });
         true
     }
@@ -1256,6 +1279,12 @@ impl AcaciaApp {
                     }
                     self.update_window_state(id, |state| state.cursor_grab = mode);
                 }
+                WindowCommand::SetTextInputEnabled { id, enabled } => {
+                    if let Some(window) = self.windows.get(&id) {
+                        window.set_ime_allowed(enabled);
+                    }
+                    self.update_window_state(id, |state| state.text_input_enabled = enabled);
+                }
                 WindowCommand::RequestClose { id } => {
                     self.update_window_state(id, |state| state.close_requested = true);
                     if id == PRIMARY_WINDOW_ID {
@@ -1554,10 +1583,7 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
             WindowEvent::KeyboardInput { event, .. } => {
                 if event.state == ElementState::Pressed {
                     if let Some(text) = event.text.as_ref() {
-                        let text = text.as_str();
-                        if is_text_input(text) {
-                            self.push_input(format!("TextInput/{text}"), ActionValue::None);
-                        }
+                        self.push_committed_text_input(id, text.as_str());
                     }
                 }
                 if let PhysicalKey::Code(key_code) = event.physical_key {
@@ -1579,6 +1605,10 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
                         self.request_web_redraw();
                     }
                 }
+            }
+
+            WindowEvent::Ime(Ime::Commit(text)) => {
+                self.push_committed_text_input(id, &text);
             }
 
             WindowEvent::MouseInput { button, state, .. } => {

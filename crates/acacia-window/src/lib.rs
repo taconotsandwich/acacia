@@ -158,6 +158,7 @@ pub struct WindowState {
     pub vsync: bool,
     pub cursor_visible: bool,
     pub cursor_grab: CursorLockMode,
+    pub text_input_enabled: bool,
 }
 
 impl Resource for WindowState {}
@@ -179,6 +180,7 @@ impl Default for WindowState {
             vsync: true,
             cursor_visible: true,
             cursor_grab: CursorLockMode::None,
+            text_input_enabled: false,
         }
     }
 }
@@ -204,6 +206,7 @@ impl WindowState {
             vsync: descriptor.vsync,
             cursor_visible: descriptor.cursor_visible,
             cursor_grab: descriptor.cursor_grab,
+            text_input_enabled: false,
         }
     }
 }
@@ -342,6 +345,10 @@ pub enum WindowCommand {
         id: WindowId,
         mode: CursorLockMode,
     },
+    SetTextInputEnabled {
+        id: WindowId,
+        enabled: bool,
+    },
     RequestClose {
         id: WindowId,
     },
@@ -422,6 +429,15 @@ impl WindowCommands {
         self.queue.push(WindowCommand::SetCursorGrab { id, mode });
     }
 
+    pub fn set_text_input_enabled(&mut self, enabled: bool) {
+        self.set_text_input_enabled_for(PRIMARY_WINDOW_ID, enabled);
+    }
+
+    pub fn set_text_input_enabled_for(&mut self, id: WindowId, enabled: bool) {
+        self.queue
+            .push(WindowCommand::SetTextInputEnabled { id, enabled });
+    }
+
     pub fn close(&mut self) {
         self.request_close_for(PRIMARY_WINDOW_ID);
     }
@@ -462,6 +478,7 @@ mod tests {
         assert!(state.vsync);
         assert!(state.cursor_visible);
         assert_eq!(state.cursor_grab, CursorLockMode::None);
+        assert!(!state.text_input_enabled);
     }
 
     #[test]

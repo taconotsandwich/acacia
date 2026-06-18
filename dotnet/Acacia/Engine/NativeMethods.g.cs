@@ -3148,6 +3148,14 @@ internal static partial class NativeMethods
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_window_set_cursor_lock_mode_by_id(ulong window_id, byte mode);
 
+    /// <summary>Return 1 when committed text input is enabled for a runtime window.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern byte acacia_window_is_text_input_enabled_by_id(ulong window_id);
+
+    /// <summary>Set whether committed text input is enabled for a runtime window.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_window_set_text_input_enabled_by_id(ulong window_id, byte enabled);
+
     /// <summary>Request that a runtime window closes.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_window_request_close_by_id(ulong window_id);

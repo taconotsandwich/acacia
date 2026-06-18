@@ -549,6 +549,31 @@ pub extern "C" fn acacia_window_set_cursor_lock_mode_by_id(window_id: u64, mode:
 }
 
 #[no_mangle]
+pub extern "C" fn acacia_window_is_text_input_enabled_by_id(window_id: u64) -> u8 {
+    with_window_state_by_id(window_id, |state| u8::from(state.text_input_enabled))
+        .unwrap_or(FFI_ERROR_BOOL)
+}
+
+#[no_mangle]
+pub extern "C" fn acacia_window_set_text_input_enabled_by_id(
+    window_id: u64,
+    enabled: u8,
+) -> StatusCode {
+    let enabled = match bool_from_u8(enabled, "text input enabled") {
+        Ok(value) => value,
+        Err(status) => return status,
+    };
+    update_state_and_queue_by_id(
+        window_id,
+        |state| state.text_input_enabled = enabled,
+        WindowCommand::SetTextInputEnabled {
+            id: WindowId(window_id),
+            enabled,
+        },
+    )
+}
+
+#[no_mangle]
 pub extern "C" fn acacia_window_request_close_by_id(window_id: u64) -> StatusCode {
     update_state_and_queue_by_id(
         window_id,
@@ -582,6 +607,7 @@ mod tests {
             vsync: true,
             cursor_visible: true,
             cursor_grab: CursorLockMode::None,
+            text_input_enabled: false,
         });
         world.insert_resource(WindowCommands::default());
         world
@@ -672,6 +698,10 @@ mod tests {
             StatusCode::Ok
         );
         assert_eq!(
+            acacia_window_set_text_input_enabled_by_id(PRIMARY_WINDOW_ID.0, 1),
+            StatusCode::Ok
+        );
+        assert_eq!(
             acacia_window_request_close_by_id(PRIMARY_WINDOW_ID.0),
             StatusCode::Ok
         );
@@ -685,12 +715,17 @@ mod tests {
         assert!(!state.vsync);
         assert!(!state.cursor_visible);
         assert_eq!(state.cursor_grab, CursorLockMode::Locked);
+        assert!(state.text_input_enabled);
+        assert_eq!(
+            acacia_window_is_text_input_enabled_by_id(PRIMARY_WINDOW_ID.0),
+            1
+        );
         assert!(state.close_requested);
         let primary = world.resource::<Windows>().primary().unwrap();
         assert_eq!(primary.title, "Game");
         assert_eq!(primary.width, 800);
         assert!(primary.close_requested);
-        assert_eq!(world.resource::<WindowCommands>().queue.len(), 8);
+        assert_eq!(world.resource::<WindowCommands>().queue.len(), 9);
 
         clear_world_ptr();
     }
