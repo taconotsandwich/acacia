@@ -625,13 +625,13 @@ mod tests {
         DockNode::split(Orientation::Vertical, children)
     }
 
-    /// The default-style tree: [World Hierarchy | (Viewport / Assets+Console) | Inspector].
+    /// The default-style tree: [World Hierarchy | (Viewport / Assets+Log) | Inspector].
     fn sample() -> DockTree {
         DockTree::new(h(vec![
             DockNode::leaf("world-hierarchy"),
             v(vec![
                 DockNode::leaf("viewport"),
-                DockNode::leaf_tabs(vec!["assets".into(), "console".into()]),
+                DockNode::leaf_tabs(vec!["assets".into(), "log".into()]),
             ]),
             DockNode::leaf("inspector"),
         ]))
@@ -641,13 +641,7 @@ mod tests {
     fn mounted_panels_lists_every_tab_in_order() {
         assert_eq!(
             sample().mounted_panels(),
-            vec![
-                "world-hierarchy",
-                "viewport",
-                "assets",
-                "console",
-                "inspector"
-            ]
+            vec!["world-hierarchy", "viewport", "assets", "log", "inspector"]
         );
     }
 
@@ -656,7 +650,7 @@ mod tests {
         let tree = sample();
         assert_eq!(tree.find_panel("world-hierarchy"), Some((vec![0], 0)));
         assert_eq!(tree.find_panel("viewport"), Some((vec![1, 0], 0)));
-        assert_eq!(tree.find_panel("console"), Some((vec![1, 1], 1)));
+        assert_eq!(tree.find_panel("log"), Some((vec![1, 1], 1)));
         assert_eq!(tree.find_panel("inspector"), Some((vec![2], 0)));
         assert_eq!(tree.find_panel("missing"), None);
     }
@@ -665,13 +659,13 @@ mod tests {
     fn is_selected_reflects_leaf_selected_tab() {
         let mut tree = sample();
         assert!(tree.is_selected("assets"));
-        assert!(!tree.is_selected("console"));
+        assert!(!tree.is_selected("log"));
 
-        let (path, _) = tree.find_panel("console").unwrap();
+        let (path, _) = tree.find_panel("log").unwrap();
         tree.select_tab(&path, 1);
 
         assert!(!tree.is_selected("assets"));
-        assert!(tree.is_selected("console"));
+        assert!(tree.is_selected("log"));
         assert!(!tree.is_selected("missing"));
     }
 
@@ -680,9 +674,9 @@ mod tests {
         let mut tree = sample();
         assert!(tree.is_selected("assets"));
 
-        assert!(tree.select_panel("console"));
+        assert!(tree.select_panel("log"));
         assert!(!tree.is_selected("assets"));
-        assert!(tree.is_selected("console"));
+        assert!(tree.is_selected("log"));
         assert!(!tree.select_panel("missing"));
     }
 
@@ -691,11 +685,11 @@ mod tests {
         let mut tree = sample();
         tree.close_panel("viewport");
         // The viewport leaf empties; its parent V-split now has one child
-        // (assets/console) and collapses up into the root H-split, flattening to
-        // [world hierarchy | assets+console | inspector].
+        // (assets/log) and collapses up into the root H-split, flattening to
+        // [world hierarchy | assets+log | inspector].
         assert_eq!(
             tree.mounted_panels(),
-            vec!["world-hierarchy", "assets", "console", "inspector"]
+            vec!["world-hierarchy", "assets", "log", "inspector"]
         );
         assert_eq!(tree.find_panel("assets"), Some((vec![1], 0)));
         match &tree.root {
@@ -707,7 +701,7 @@ mod tests {
     #[test]
     fn move_panel_center_appends_a_tab_and_detaches_old_home() {
         let mut tree = sample();
-        // Move Inspector into the assets/console leaf as a tab.
+        // Move Inspector into the assets/log leaf as a tab.
         tree.move_panel("inspector", &[1, 1], DropPosition::Center);
         // Inspector's old leaf (root child 2) empties and collapses; root now has
         // two children: hierarchy and the V-split.
@@ -914,13 +908,13 @@ mod tests {
     #[test]
     fn retain_panels_drops_unknown_tabs_and_collapses() {
         let mut tree = sample();
-        // Keep everything except "console"; the assets/console leaf keeps assets.
-        tree.retain_panels(|id| id != "console");
+        // Keep everything except "log"; the assets/log leaf keeps assets.
+        tree.retain_panels(|id| id != "log");
         assert_eq!(
             tree.mounted_panels(),
             vec!["world-hierarchy", "viewport", "assets", "inspector"]
         );
-        assert!(!tree.is_mounted("console"));
+        assert!(!tree.is_mounted("log"));
     }
 
     #[test]

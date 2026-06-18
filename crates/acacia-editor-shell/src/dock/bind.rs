@@ -80,6 +80,7 @@ impl DockState {
             self.tree = restored.tree;
             self.floating = restored.floating;
             self.ensure_registered_panels();
+            self.normalize_restored_bottom_tab_order();
         }
         self.tree.select_panel(registry::VIEWPORT);
         self.layout_root = Some(project_root);
@@ -98,9 +99,9 @@ impl DockState {
         if let Some(root) = &self.layout_root {
             if let Err(err) = persist::save(root, &self.tree, &self.floating) {
                 eprintln!("acacia-editor-shell: failed to save dock layout: {err}");
-                // Surface the persistence failure in the editor console too. This
+                // Surface the persistence failure in the editor log too. This
                 // call site has no window/host handle, so route through `tracing`,
-                // which the ConsoleTracingLayer drains into the console panel.
+                // which the ConsoleTracingLayer drains into the Log panel.
                 tracing::error!("failed to save dock layout: {err}");
             }
         }
@@ -119,6 +120,16 @@ impl DockState {
                 self.open_panel(descriptor.id);
             }
         }
+    }
+
+    fn normalize_restored_bottom_tab_order(&mut self) {
+        let order = registry::descriptors()
+            .iter()
+            .enumerate()
+            .filter(|(_, descriptor)| descriptor.default_region == Region::Bottom)
+            .map(|(index, descriptor)| (descriptor.id, index))
+            .collect::<Vec<_>>();
+        sort_bottom_tabs_in_node(&mut self.tree.root, &order);
     }
 
     /// Record a new dock-area size (re-solved on the next push).
@@ -473,11 +484,34 @@ fn splitter_slot(sp: &SplitterLayout) -> SplitterSlot {
     }
 }
 
+fn sort_bottom_tabs_in_node(node: &mut DockNode, order: &[(&str, usize)]) {
+    match node {
+        DockNode::Leaf { tabs, selected } => {
+            let selected_panel = tabs.get(*selected).cloned();
+            tabs.sort_by_key(|tab| {
+                order
+                    .iter()
+                    .find(|(id, _)| *id == tab.as_str())
+                    .map(|(_, index)| *index)
+                    .unwrap_or(usize::MAX)
+            });
+            *selected = selected_panel
+                .and_then(|panel| tabs.iter().position(|tab| tab == &panel))
+                .unwrap_or(0);
+        }
+        DockNode::Split { children, .. } => {
+            for child in children {
+                sort_bottom_tabs_in_node(&mut child.node, order);
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::dock::registry::{
-        ASSETS, CONSOLE, GAME_VIEW, INSPECTOR, PROFILER, TASKS, VIEWPORT, WORLD_HIERARCHY,
+        ASSETS, DEBUGGER, GAME_VIEW, INSPECTOR, LOG, PROFILER, TASKS, VIEWPORT, WORLD_HIERARCHY,
     };
     use std::fs;
     use std::path::{Path, PathBuf};
@@ -528,6 +562,43 @@ mod tests {
     }
 
     #[test]
+    fn restored_bottom_tabs_normalize_to_registry_order() {
+        let mut state = DockState::new();
+        state.tree = DockTree::new(DockNode::split(
+            crate::dock::model::Orientation::Vertical,
+            vec![
+                DockNode::leaf_tabs(vec![VIEWPORT.to_string(), GAME_VIEW.to_string()]),
+                DockNode::leaf_tabs(vec![
+                    ASSETS.to_string(),
+                    PROFILER.to_string(),
+                    TASKS.to_string(),
+                    LOG.to_string(),
+                    DEBUGGER.to_string(),
+                ]),
+            ],
+        ));
+        let (path, _) = state.tree.find_panel(TASKS).expect("tasks mounted");
+        state.tree.select_tab(&path, 2);
+
+        state.normalize_restored_bottom_tab_order();
+
+        let (path, selected) = state.tree.find_panel(TASKS).expect("tasks still mounted");
+        match state.tree.node_at(&path) {
+            Some(DockNode::Leaf { tabs, .. }) => {
+                assert_eq!(
+                    tabs,
+                    &[ASSETS, LOG, DEBUGGER, PROFILER, TASKS]
+                        .iter()
+                        .map(|id| id.to_string())
+                        .collect::<Vec<_>>()
+                );
+                assert_eq!(selected, 4, "selected panel should stay on Tasks");
+            }
+            other => panic!("unexpected node: {other:?}"),
+        }
+    }
+
+    #[test]
     fn set_area_ignores_zero_size_startup_callbacks() {
         let mut state = solved(Size {
             w: 1000.0,
@@ -551,7 +622,7 @@ mod tests {
             .layout
             .leaves
             .iter()
-            .position(|l| l.tabs == [ASSETS, CONSOLE, PROFILER, TASKS])
+            .position(|l| l.tabs == [ASSETS, LOG, DEBUGGER, PROFILER, TASKS])
             .expect("bottom leaf present");
         state.select_tab(leaf_index, 1);
         let path = state.layout.leaves[leaf_index].path.clone();
@@ -604,14 +675,14 @@ mod tests {
             .layout
             .leaves
             .iter()
-            .position(|l| l.tabs == [ASSETS, CONSOLE, PROFILER, TASKS])
+            .position(|l| l.tabs == [ASSETS, LOG, DEBUGGER, PROFILER, TASKS])
             .unwrap();
         // Drop World Hierarchy into the center of the bottom leaf.
         state.drop_panel(target, WORLD_HIERARCHY, 0.5, 0.5);
         let (path, _) = state.tree.find_panel(WORLD_HIERARCHY).unwrap();
         match state.tree.node_at(&path) {
             Some(crate::dock::model::DockNode::Leaf { tabs, .. }) => {
-                assert!(tabs.iter().any(|t| t == CONSOLE), "joined the bottom leaf");
+                assert!(tabs.iter().any(|t| t == LOG), "joined the bottom leaf");
                 assert!(tabs.iter().any(|t| t == WORLD_HIERARCHY));
             }
             other => panic!("unexpected node: {other:?}"),
@@ -785,7 +856,7 @@ mod tests {
             .layout
             .leaves
             .iter()
-            .position(|l| l.tabs == [ASSETS, CONSOLE, PROFILER, TASKS])
+            .position(|l| l.tabs == [ASSETS, LOG, DEBUGGER, PROFILER, TASKS])
             .unwrap();
         state.drop_panel_zone(
             target,
@@ -795,7 +866,7 @@ mod tests {
         let (path, _) = state.tree.find_panel(WORLD_HIERARCHY).unwrap();
         match state.tree.node_at(&path) {
             Some(crate::dock::model::DockNode::Leaf { tabs, .. }) => {
-                assert!(tabs.iter().any(|t| t == CONSOLE), "joined the bottom leaf");
+                assert!(tabs.iter().any(|t| t == LOG), "joined the bottom leaf");
                 assert!(tabs.iter().any(|t| t == WORLD_HIERARCHY));
             }
             other => panic!("unexpected node: {other:?}"),
@@ -957,7 +1028,7 @@ mod tests {
         match state.tree.node_at(&assets_path) {
             Some(crate::dock::model::DockNode::Leaf { tabs, .. }) => {
                 assert!(
-                    tabs.iter().any(|tab| tab == CONSOLE),
+                    tabs.iter().any(|tab| tab == LOG),
                     "assets should return to the bottom-region tab stack"
                 );
             }
@@ -1049,10 +1120,7 @@ mod tests {
         let (assets_path, _) = state.tree.find_panel(ASSETS).expect("assets remounted");
         match state.tree.node_at(&assets_path) {
             Some(crate::dock::model::DockNode::Leaf { tabs, .. }) => {
-                assert!(
-                    tabs.iter().any(|t| t == CONSOLE),
-                    "should rejoin the console leaf"
-                );
+                assert!(tabs.iter().any(|t| t == LOG), "should rejoin the log leaf");
             }
             other => panic!("unexpected node: {other:?}"),
         }

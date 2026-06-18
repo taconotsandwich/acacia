@@ -253,7 +253,7 @@ mod tests {
                     Orientation::Vertical,
                     vec![
                         DockNode::leaf("viewport"),
-                        DockNode::leaf_tabs(vec!["assets".into(), "console".into()]),
+                        DockNode::leaf_tabs(vec!["assets".into(), "log".into()]),
                     ],
                 ),
                 DockNode::leaf("inspector"),

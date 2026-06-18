@@ -106,8 +106,11 @@ order = 0
 [node.components.UICanvas]
 Document = "11111111-1111-4111-8111-111111111111"
 RenderMode = "ScreenSpaceOverlay"
+ScaleMode = "ConstantPixelSize"
 TargetWindow = 0
 SortOrder = 0
+ReferenceResolution = [960.0, 540.0]
+MatchWidthOrHeight = 0.5
 PixelsPerUnit = 100.0
 WorldSize = [1.0, 1.0]
 DepthTest = true

@@ -11,7 +11,8 @@ pub const VIEWPORT: &str = "viewport";
 pub const GAME_VIEW: &str = "game-view";
 pub const INSPECTOR: &str = "inspector";
 pub const ASSETS: &str = "assets";
-pub const CONSOLE: &str = "console";
+pub const LOG: &str = "log";
+pub const DEBUGGER: &str = "debugger";
 pub const PROFILER: &str = "profiler";
 pub const TASKS: &str = "tasks";
 
@@ -79,8 +80,14 @@ const DESCRIPTORS: &[PanelDescriptor] = &[
         default_region: Region::Bottom,
     },
     PanelDescriptor {
-        id: CONSOLE,
+        id: LOG,
         title: "Log",
+        closable: true,
+        default_region: Region::Bottom,
+    },
+    PanelDescriptor {
+        id: DEBUGGER,
+        title: "Debugger",
         closable: true,
         default_region: Region::Bottom,
     },
@@ -123,7 +130,7 @@ fn child(weight: f32, node: DockNode) -> DockChild {
 }
 
 /// The factory layout: the three authoring hierarchies on the left, Viewport/Game
-/// View over Assets/Log/Profiler/Tasks in the center, Inspector on the right.
+/// View over Assets/Log/Debugger/Profiler/Tasks in the center, Inspector on the right.
 pub fn default_tree() -> DockTree {
     DockTree::new(DockNode::Split {
         orientation: Orientation::Horizontal,
@@ -149,7 +156,8 @@ pub fn default_tree() -> DockTree {
                             0.30,
                             DockNode::leaf_tabs(vec![
                                 ASSETS.to_string(),
-                                CONSOLE.to_string(),
+                                LOG.to_string(),
+                                DEBUGGER.to_string(),
                                 PROFILER.to_string(),
                                 TASKS.to_string(),
                             ]),

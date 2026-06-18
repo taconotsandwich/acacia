@@ -55,10 +55,21 @@ export struct FolderRow {
     selected: bool,
 }
 
-export struct ConsoleRow {
+export struct LogRow {
+    index: int,
     level: string,
-    message: string,
+    summary: string,
+    detail: string,
     source: string,
+    selected: bool,
+}
+
+export struct DebuggerRow {
+    section: string,
+    label: string,
+    value: string,
+    detail: string,
+    severity: string,
 }
 
 // One background editor job (import / build / save) shown in the Tasks panel.
@@ -256,8 +267,8 @@ export global Theme {
     out property <length> control-radius: 2px;
 
     out property <length> menu-height: 30px;
-    // Shared height for the panel header strips (Assets / Game View / Console /
-    // Tasks / Hierarchy / Profiler), so they line up across the dock.
+    // Shared height for the panel header strips (Assets / Game View / Log /
+    // Debugger / Tasks / Hierarchy / Profiler), so they line up across the dock.
     out property <length> toolbar-height: 32px;
     // The main window's top toolbar strip. Smaller than `toolbar-height` because
     // it now carries only the collapsed 24px transport cluster, not a full row of
@@ -301,7 +312,7 @@ export global Theme {
     out property <length> panel-pad-h: 6px;
     out property <length> panel-pad-v: 2px;
 
-    // List-row horizontal inset (folder/console/hierarchy rows).
+    // List-row horizontal inset (folder/log/hierarchy rows).
     out property <length> row-pad-h: 6px;
     // One depth step of indentation in a tree row.
     out property <length> indent-step: 12px;
