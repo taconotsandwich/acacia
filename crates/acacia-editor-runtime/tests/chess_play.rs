@@ -26,20 +26,6 @@ use acacia_node::NodeFile;
 
 const START_FEN: &str = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 
-const SCENE: &str = r#"[node_file]
-id = "00000000-0000-0000-0000-0000000000aa"
-name = "AudioCore"
-format_version = 1
-
-[[node]]
-id = "00000000-0000-0000-0000-0000000000c5"
-name = "ChessGame"
-order = 0
-
-[node.scripts.ChessGame]
-Command = ""
-"#;
-
 fn copy_dir_all(src: &Path, dst: &Path) {
     std::fs::create_dir_all(dst).unwrap();
     for entry in std::fs::read_dir(src).unwrap() {
@@ -68,8 +54,8 @@ fn engine_dir() -> Option<PathBuf> {
 }
 
 /// Read a public string field of the ChessGame script back from a snapshot.
-fn field(scene: &NodeFile, name: &str) -> String {
-    scene.nodes[0]
+fn field(node_file: &NodeFile, name: &str) -> String {
+    node_file.nodes[0]
         .scripts
         .get("ChessGame")
         .and_then(|value| value.get(name))
@@ -83,8 +69,8 @@ fn field(scene: &NodeFile, name: &str) -> String {
 fn play(backend: &mut RuntimePlayBackend, cmd: &str) -> (String, String) {
     backend.send_command("ChessGame", "Command", cmd).unwrap();
     backend.step(1).unwrap();
-    let scene = backend.snapshot().unwrap();
-    (field(&scene, "Board"), field(&scene, "Status"))
+    let node_file = backend.snapshot().unwrap();
+    (field(&node_file, "Board"), field(&node_file, "Status"))
 }
 
 /// The piece-placement field of a FEN, split into ranks 8..1.
@@ -107,20 +93,13 @@ fn chess_full_rules_via_command_channel() {
     };
     std::env::set_var("ACACIA_ENGINE_DIR", &engine);
 
-    // Stage a buildable project from the audio-core sample, then drop in the
-    // chess engine script and a single-node scene that carries it.
-    let project = std::env::temp_dir().join(format!("acacia-chess-{}", std::process::id()));
+    // Stage the committed dogfood game so the heavy playthrough validates the
+    // same project the editor opens in the non-GPU dogfood checks.
+    let project = std::env::temp_dir().join(format!("acacia-dogfood-chess-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&project);
-    let sample = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../samples/audio-core");
+    let sample = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../samples/dogfood-chess");
     copy_dir_all(&sample, &project);
-    let _ = std::fs::remove_dir_all(project.join("obj"));
-    std::fs::create_dir_all(project.join("assets/scripts")).unwrap();
-    std::fs::write(
-        project.join("assets/scripts/ChessGame.cs"),
-        include_str!("fixtures/ChessGame.cs"),
-    )
-    .unwrap();
-    std::fs::write(project.join("Scenes/AudioCore.scene.toml"), SCENE).unwrap();
+    let _ = std::fs::remove_dir_all(project.join(".acacia-cache"));
 
     // Open + build the project's C# via the editor host.
     let mut host = EditorHost::new();
@@ -138,10 +117,10 @@ fn chess_full_rules_via_command_channel() {
         return;
     }
 
-    // Enter play on the live authoring scene.
-    let scene = host.service().to_node_file().unwrap();
+    // Enter play on the live authoring node file.
+    let node_file = host.service().to_node_file().unwrap();
     let mut backend = RuntimePlayBackend::new();
-    let enter = backend.enter(&scene, &project).unwrap();
+    let enter = backend.enter(&node_file, &project).unwrap();
     assert!(
         enter
             .logs

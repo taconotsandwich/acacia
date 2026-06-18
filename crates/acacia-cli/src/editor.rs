@@ -1,11 +1,16 @@
 use std::{
     collections::BTreeMap,
+    fs,
     io::{BufRead, Write},
-    path::Path,
+    path::{Path, PathBuf},
 };
 
 use acacia_editor::host::{EditorHost, EditorHostRequest, EditorHostResponse, EditorHostValue};
-use acacia_editor::protocol::{dispatch_session_line, json_to_host_value, response_to_json};
+use acacia_editor::protocol::{
+    dispatch_session_line, json_to_host_value, record_session_line, replay_session_log,
+    response_to_json, SessionReplayLog, SessionReplayOptions, DEFAULT_REPLAY_MAX_PAYLOAD_BYTES,
+    DEFAULT_REPLAY_MAX_STEPS,
+};
 use clap::Subcommand;
 use serde_json::Value;
 
@@ -42,7 +47,29 @@ pub enum EditorAction {
     /// Run a stateful session: read line-delimited JSON requests on stdin and
     /// write one compact JSON response per request on stdout, against a single
     /// long-lived editor host so mutations persist across requests.
-    Session,
+    Session {
+        /// Write a replayable NDJSON request/response log when the session ends.
+        #[arg(long)]
+        log: Option<PathBuf>,
+    },
+
+    /// Replay a session log against a fresh headless editor host.
+    Replay {
+        /// NDJSON replay log written by `editor session --log`.
+        log: PathBuf,
+
+        /// Re-drive requests without comparing responses exactly.
+        #[arg(long)]
+        no_strict: bool,
+
+        /// Maximum replay steps accepted from the log.
+        #[arg(long)]
+        max_steps: Option<usize>,
+
+        /// Maximum request+response bytes accepted per replay step.
+        #[arg(long)]
+        max_payload_bytes: Option<usize>,
+    },
 }
 
 /// Build an [`EditorHost`] with the built-in component manifest injected.
@@ -101,8 +128,54 @@ pub fn cmd_editor(project: Option<&Path>, action: EditorAction) -> Result<(), Cl
             };
             host.dispatch(request)
         }
-        EditorAction::Session => {
-            run_session(&mut host, std::io::stdin().lock(), std::io::stdout().lock())?;
+        EditorAction::Session { log } => {
+            let mut replay_log = log.as_ref().map(|_| SessionReplayLog::new());
+            run_session_with_log(
+                &mut host,
+                std::io::stdin().lock(),
+                std::io::stdout().lock(),
+                replay_log.as_mut(),
+            )?;
+            if let (Some(path), Some(log)) = (log, replay_log) {
+                let encoded = log.to_json_lines().map_err(CliError::Other)?;
+                fs::write(&path, encoded).map_err(|err| {
+                    CliError::Other(format!(
+                        "failed to write replay log {}: {err}",
+                        path.display()
+                    ))
+                })?;
+            }
+            return Ok(());
+        }
+        EditorAction::Replay {
+            log,
+            no_strict,
+            max_steps,
+            max_payload_bytes,
+        } => {
+            let input = fs::read_to_string(&log).map_err(|err| {
+                CliError::Other(format!(
+                    "failed to read replay log {}: {err}",
+                    log.display()
+                ))
+            })?;
+            let replay_log = SessionReplayLog::from_json_lines(&input)
+                .map_err(|err| CliError::Other(format!("invalid replay log: {err}")))?;
+            let strict_responses = !no_strict;
+            let options = SessionReplayOptions {
+                max_steps: max_steps.unwrap_or(DEFAULT_REPLAY_MAX_STEPS),
+                max_payload_bytes: max_payload_bytes.unwrap_or(DEFAULT_REPLAY_MAX_PAYLOAD_BYTES),
+                strict_responses,
+            };
+            let report = replay_session_log(&mut host, &replay_log, &options)
+                .map_err(|err| CliError::Other(format!("editor replay failed: {err}")))?;
+            let failed = strict_responses && !report.mismatches.is_empty();
+            print_json(replay_report_to_json(report))?;
+            if failed {
+                return Err(CliError::Other(
+                    "editor replay response mismatch".to_string(),
+                ));
+            }
             return Ok(());
         }
     };
@@ -116,29 +189,28 @@ pub fn cmd_editor(project: Option<&Path>, action: EditorAction) -> Result<(), Cl
     Ok(())
 }
 
-/// Drive a long-lived host as a line-delimited JSON-RPC session.
-///
-/// Each non-blank input line is one request object using the same ordinary-JSON
-/// shape as the `dispatch` subcommand: `{"api": "<route>", "arguments": { .. },
-/// "command": <bool>}` (`arguments` and `command` optional). Each request is
-/// answered with one compact JSON response line in the same shape as `snapshot`
-/// / `dispatch` output (plain JSON values, not serde-tagged). A bad line yields
-/// an error response and does not end the session; the session ends on EOF.
-fn run_session(
+fn run_session_with_log(
     host: &mut EditorHost,
     input: impl BufRead,
     mut output: impl Write,
+    mut log: Option<&mut SessionReplayLog>,
 ) -> Result<(), CliError> {
+    let mut step = 0_u64;
     for line in input.lines() {
         let line = line?;
         let request = line.trim();
         if request.is_empty() {
             continue;
         }
-        let outcome = dispatch_session_line(host, request);
+        let outcome = if let Some(log) = log.as_mut() {
+            record_session_line(host, request, step, log)
+        } else {
+            dispatch_session_line(host, request)
+        };
         output.write_all(outcome.json.as_bytes())?;
         output.write_all(b"\n")?;
         output.flush()?;
+        step += 1;
     }
     Ok(())
 }
@@ -175,11 +247,34 @@ fn print_json(value: Value) -> Result<(), CliError> {
     Ok(())
 }
 
+fn replay_report_to_json(report: acacia_editor::protocol::SessionReplayReport) -> Value {
+    serde_json::json!({
+        "replayedSteps": report.replayed_steps,
+        "mismatchCount": report.mismatches.len(),
+        "mismatches": report.mismatches.into_iter().map(|mismatch| {
+            serde_json::json!({
+                "step": mismatch.step,
+                "request": mismatch.request,
+                "expected": mismatch.expected,
+                "actual": mismatch.actual,
+            })
+        }).collect::<Vec<_>>(),
+    })
+}
+
+#[cfg(test)]
+fn run_session(
+    host: &mut EditorHost,
+    input: impl BufRead,
+    output: impl Write,
+) -> Result<(), CliError> {
+    run_session_with_log(host, input, output, None)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::fs;
-    use std::path::PathBuf;
 
     fn copy_dir_all(src: &Path, dst: &Path) {
         fs::create_dir_all(dst).unwrap();
@@ -276,6 +371,45 @@ mod tests {
         assert_eq!(responses[1]["error"]["kind"], "InvalidArguments");
         // A valid request after bad lines is still served.
         assert!(responses[2]["error"].is_null());
+    }
+
+    #[test]
+    fn session_log_records_replayable_requests_and_responses() {
+        let mut host = EditorHost::new();
+        let mut log = SessionReplayLog::new();
+        let mut output = Vec::new();
+        run_session_with_log(
+            &mut host,
+            r#"{"api":"Acacia.Editor.Headless.Snapshot"}"#.as_bytes(),
+            &mut output,
+            Some(&mut log),
+        )
+        .unwrap();
+
+        assert_eq!(log.entries.len(), 1);
+        assert_eq!(log.entries[0].step, 0);
+        assert_eq!(
+            log.entries[0].request,
+            r#"{"api":"Acacia.Editor.Headless.Snapshot"}"#
+        );
+        assert_eq!(
+            String::from_utf8(output).unwrap().trim(),
+            log.entries[0].response
+        );
+
+        let encoded = log.to_json_lines().unwrap();
+        let decoded = SessionReplayLog::from_json_lines(&encoded).unwrap();
+        let report = replay_session_log(
+            &mut EditorHost::new(),
+            &decoded,
+            &SessionReplayOptions::default(),
+        )
+        .unwrap();
+        assert!(report.mismatches.is_empty());
+
+        let json = replay_report_to_json(report);
+        assert_eq!(json["replayedSteps"], 1);
+        assert_eq!(json["mismatchCount"], 0);
     }
 
     /// End-to-end proof that the CLI host injection (Workstream D) surfaces the

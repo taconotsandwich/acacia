@@ -1,0 +1,16 @@
+[package]
+name = "acacia-dev"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+serde_json.workspace = true
+wait-timeout = "0.2"
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[[bin]]
+name = "acacia-dev"
+path = "src/main.rs"

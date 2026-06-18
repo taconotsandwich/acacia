@@ -29,6 +29,9 @@ use crate::{
     },
 };
 
+pub const EDITOR_PROTOCOL_VERSION: &str = "2026-06-18";
+pub const EDITOR_ROUTE_SCHEMA_VERSION: u64 = 1;
+
 const SUPPORTED_ROUTES: &[&str] = &[
     "Acacia.Editor.Headless.Snapshot",
     "Acacia.Editor.Headless.DescribeRoute",
@@ -1262,6 +1265,14 @@ impl EditorHost {
         SUPPORTED_ROUTES
     }
 
+    pub fn protocol_version() -> &'static str {
+        EDITOR_PROTOCOL_VERSION
+    }
+
+    pub fn route_schema_version() -> u64 {
+        EDITOR_ROUTE_SCHEMA_VERSION
+    }
+
     pub fn dispatch(&mut self, request: EditorHostRequest) -> EditorHostResponse {
         match request.api.as_str() {
             "Acacia.Editor.Headless.Snapshot" => {
@@ -1269,12 +1280,15 @@ impl EditorHost {
             }
             "Acacia.Editor.Headless.DescribeRoute" => self.describe_route_route(&request),
             "Acacia.Editor.Headless.DescribeRoutes" => {
-                EditorHostResponse::success(Some(EditorHostValue::List(
-                    SUPPORTED_ROUTES
-                        .iter()
-                        .filter_map(|route| route_descriptor_value(route))
-                        .collect(),
-                )))
+                let descriptors = SUPPORTED_ROUTES
+                    .iter()
+                    .filter_map(|route| route_descriptor_value(route))
+                    .collect::<Vec<_>>();
+                debug_assert!(
+                    validate_route_descriptor_contract(&descriptors).is_ok(),
+                    "built-in route descriptors violate the route contract"
+                );
+                EditorHostResponse::success(Some(EditorHostValue::List(descriptors)))
             }
             "Acacia.Editor.EditorApplication.Session" => EditorHostResponse::success(Some(
                 session_value(&self.service.snapshot(), &self.play_mode_state),
@@ -7352,8 +7366,20 @@ fn route_descriptor(
     let expects_result = kind != "command";
     object([
         ("api", route.to_string().into()),
+        ("routeId", route.to_string().into()),
+        ("protocolVersion", EDITOR_PROTOCOL_VERSION.into()),
+        ("schemaVersion", EDITOR_ROUTE_SCHEMA_VERSION.into()),
         ("kind", kind.into()),
         ("description", description.into()),
+        (
+            "lifecycle",
+            object([
+                ("stability", "stable".into()),
+                ("since", "0.1.0".into()),
+                ("deprecated", false.into()),
+                ("replacedBy", EditorHostValue::Null),
+            ]),
+        ),
         (
             "request",
             object([
@@ -7384,6 +7410,117 @@ fn route_descriptor(
             ),
         ),
     ])
+}
+
+fn validate_route_descriptor_contract(descriptors: &[EditorHostValue]) -> Result<(), Vec<String>> {
+    let mut errors = Vec::new();
+    let mut route_ids = BTreeMap::<String, usize>::new();
+
+    for (index, descriptor) in descriptors.iter().enumerate() {
+        let Some(fields) = host_object_fields(descriptor) else {
+            errors.push(format!("descriptor {index} is not an object"));
+            continue;
+        };
+
+        let api = match host_string_field(fields, "api") {
+            Some(api) if !api.is_empty() => api,
+            _ => {
+                errors.push(format!("descriptor {index} is missing api"));
+                ""
+            }
+        };
+        let route_id = match host_string_field(fields, "routeId") {
+            Some(route_id) if !route_id.is_empty() => {
+                *route_ids.entry(route_id.to_string()).or_insert(0) += 1;
+                route_id
+            }
+            _ => {
+                errors.push(format!("descriptor {index} is missing routeId"));
+                ""
+            }
+        };
+        if !api.is_empty() && !route_id.is_empty() && route_id != api {
+            errors.push(format!(
+                "descriptor {index} routeId {route_id:?} does not match api {api:?}"
+            ));
+        }
+
+        match host_string_field(fields, "protocolVersion") {
+            Some(EDITOR_PROTOCOL_VERSION) => {}
+            Some(version) => errors.push(format!(
+                "descriptor {index} protocolVersion {version:?} is unsupported"
+            )),
+            None => errors.push(format!("descriptor {index} is missing protocolVersion")),
+        }
+        match host_u64_field(fields, "schemaVersion") {
+            Some(EDITOR_ROUTE_SCHEMA_VERSION) => {}
+            Some(version) => errors.push(format!(
+                "descriptor {index} schemaVersion {version} is unsupported"
+            )),
+            None => errors.push(format!("descriptor {index} is missing schemaVersion")),
+        }
+
+        let Some(lifecycle) = fields.get("lifecycle").and_then(host_object_fields) else {
+            errors.push(format!("descriptor {index} is missing lifecycle"));
+            continue;
+        };
+        match host_string_field(lifecycle, "stability") {
+            Some("stable" | "experimental" | "deprecated") => {}
+            Some(stability) => errors.push(format!(
+                "descriptor {index} lifecycle stability {stability:?} is unsupported"
+            )),
+            None => errors.push(format!("descriptor {index} lifecycle is missing stability")),
+        }
+        if host_string_field(lifecycle, "since").is_none() {
+            errors.push(format!("descriptor {index} lifecycle is missing since"));
+        }
+        if host_bool_field(lifecycle, "deprecated").is_none() {
+            errors.push(format!(
+                "descriptor {index} lifecycle is missing deprecated"
+            ));
+        }
+        if !lifecycle.contains_key("replacedBy") {
+            errors.push(format!(
+                "descriptor {index} lifecycle is missing replacedBy"
+            ));
+        }
+    }
+
+    for (route_id, count) in route_ids {
+        if count > 1 {
+            errors.push(format!(
+                "duplicate routeId {route_id:?} appears {count} times"
+            ));
+        }
+    }
+
+    if errors.is_empty() {
+        Ok(())
+    } else {
+        Err(errors)
+    }
+}
+
+fn host_object_fields(value: &EditorHostValue) -> Option<&BTreeMap<String, EditorHostValue>> {
+    match value {
+        EditorHostValue::Object(fields) => Some(fields),
+        _ => None,
+    }
+}
+
+fn host_string_field<'a>(
+    fields: &'a BTreeMap<String, EditorHostValue>,
+    name: &str,
+) -> Option<&'a str> {
+    fields.get(name).and_then(EditorHostValue::as_str)
+}
+
+fn host_u64_field(fields: &BTreeMap<String, EditorHostValue>, name: &str) -> Option<u64> {
+    fields.get(name).and_then(EditorHostValue::as_u64)
+}
+
+fn host_bool_field(fields: &BTreeMap<String, EditorHostValue>, name: &str) -> Option<bool> {
+    fields.get(name).and_then(EditorHostValue::as_bool)
 }
 
 fn route_arg(
@@ -7728,7 +7865,23 @@ mod tests {
             string_field(&value, "api"),
             "Acacia.Editor.Assets.EditorAssets.Import"
         );
+        assert_eq!(
+            string_field(&value, "routeId"),
+            "Acacia.Editor.Assets.EditorAssets.Import"
+        );
+        assert_eq!(
+            string_field(&value, "protocolVersion"),
+            EDITOR_PROTOCOL_VERSION
+        );
+        assert_eq!(
+            u64_field(&value, "schemaVersion"),
+            EDITOR_ROUTE_SCHEMA_VERSION
+        );
         assert_eq!(string_field(&value, "kind"), "command+value");
+        let lifecycle = object_field_value(&value, "lifecycle");
+        assert_eq!(string_field(lifecycle, "stability"), "stable");
+        assert_eq!(string_field(lifecycle, "since"), "0.1.0");
+        assert!(!bool_field(lifecycle, "deprecated"));
         let request = object_field_value(&value, "request");
         assert!(bool_field(request, "expectsResult"));
         let args = list_field(request, "arguments");
@@ -7810,6 +7963,124 @@ mod tests {
                 .iter()
                 .any(|arg| object_has_field(arg, "aliases"))
         }));
+        assert!(descriptors.iter().all(|descriptor| {
+            string_field(descriptor, "routeId") == string_field(descriptor, "api")
+                && string_field(descriptor, "protocolVersion") == EDITOR_PROTOCOL_VERSION
+                && u64_field(descriptor, "schemaVersion") == EDITOR_ROUTE_SCHEMA_VERSION
+        }));
+        assert!(descriptors.iter().all(|descriptor| {
+            let lifecycle = object_field_value(descriptor, "lifecycle");
+            string_field(lifecycle, "stability") == "stable"
+                && string_field(lifecycle, "since") == "0.1.0"
+                && !bool_field(lifecycle, "deprecated")
+                && object_has_field(lifecycle, "replacedBy")
+        }));
+        validate_route_descriptor_contract(&descriptors)
+            .unwrap_or_else(|errors| panic!("route descriptors violate contract: {errors:?}"));
+    }
+
+    #[test]
+    fn route_descriptor_contract_rejects_missing_required_fields() {
+        let mut descriptor = route_descriptor(
+            "Acacia.Editor.Test.Missing",
+            "query",
+            "Test route.",
+            Vec::new(),
+            "unit",
+            Vec::new(),
+        );
+        let EditorHostValue::Object(fields) = &mut descriptor else {
+            panic!("descriptor should be an object");
+        };
+        fields.remove("routeId");
+        fields.remove("protocolVersion");
+
+        let errors = validate_route_descriptor_contract(&[descriptor]).unwrap_err();
+        assert!(errors.iter().any(|error| error.contains("missing routeId")));
+        assert!(errors
+            .iter()
+            .any(|error| error.contains("missing protocolVersion")));
+    }
+
+    #[test]
+    fn route_descriptor_contract_rejects_stale_versions_and_route_ids() {
+        let mut descriptor = route_descriptor(
+            "Acacia.Editor.Test.Stale",
+            "query",
+            "Test route.",
+            Vec::new(),
+            "unit",
+            Vec::new(),
+        );
+        let EditorHostValue::Object(fields) = &mut descriptor else {
+            panic!("descriptor should be an object");
+        };
+        fields.insert("routeId".to_string(), "Acacia.Editor.Test.Old".into());
+        fields.insert("protocolVersion".to_string(), "1900-01-01".into());
+        fields.insert("schemaVersion".to_string(), 999_u64.into());
+
+        let errors = validate_route_descriptor_contract(&[descriptor]).unwrap_err();
+        assert!(errors.iter().any(|error| error.contains("does not match")));
+        assert!(errors.iter().any(|error| error.contains("protocolVersion")));
+        assert!(errors.iter().any(|error| error.contains("schemaVersion")));
+    }
+
+    #[test]
+    fn route_descriptor_contract_rejects_duplicate_route_ids() {
+        let first = route_descriptor(
+            "Acacia.Editor.Test.Dupe",
+            "query",
+            "Test route.",
+            Vec::new(),
+            "unit",
+            Vec::new(),
+        );
+        let second = route_descriptor(
+            "Acacia.Editor.Test.Dupe",
+            "query",
+            "Test route.",
+            Vec::new(),
+            "unit",
+            Vec::new(),
+        );
+
+        let errors = validate_route_descriptor_contract(&[first, second]).unwrap_err();
+        assert!(errors
+            .iter()
+            .any(|error| error.contains("duplicate routeId")));
+    }
+
+    #[test]
+    fn route_descriptor_contract_accepts_additive_fields() {
+        let mut descriptor = route_descriptor(
+            "Acacia.Editor.Test.Additive",
+            "query",
+            "Test route.",
+            Vec::new(),
+            "unit",
+            Vec::new(),
+        );
+        let EditorHostValue::Object(fields) = &mut descriptor else {
+            panic!("descriptor should be an object");
+        };
+        fields.insert("futureField".to_string(), "safe to ignore".into());
+
+        validate_route_descriptor_contract(&[descriptor]).unwrap();
+    }
+
+    #[test]
+    fn host_route_contract_reports_missing_route_descriptions() {
+        let mut host = EditorHost::new();
+
+        let response = host.dispatch(
+            EditorHostRequest::value("Acacia.Editor.Headless.DescribeRoute")
+                .with_argument("route", "Acacia.Editor.Does.Not.Exist".into()),
+        );
+
+        assert!(!response.is_success());
+        let error = response.error.expect("missing route returns an error");
+        assert_eq!(error.kind, EditorHostErrorKind::MissingRoute);
+        assert!(error.message.contains("Acacia.Editor.Does.Not.Exist"));
     }
 
     #[test]

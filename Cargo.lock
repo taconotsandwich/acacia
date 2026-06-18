@@ -259,6 +259,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-dev"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "tempfile",
+ "wait-timeout",
+]
+
+[[package]]
 name = "acacia-dylib"
 version = "0.1.0"
 dependencies = [
@@ -310,6 +319,7 @@ dependencies = [
  "bincode 1.3.3",
  "dirs",
  "image 0.25.10",
+ "insta",
  "libc",
  "quick-xml",
  "serde",

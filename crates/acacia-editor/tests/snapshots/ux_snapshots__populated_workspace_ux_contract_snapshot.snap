@@ -1,0 +1,765 @@
+---
+source: crates/acacia-editor/tests/ux_snapshots.rs
+expression: "normalize_snapshot(snapshot, Some(&project_dir))"
+---
+{
+  "assetsRoot": {
+    "error": null,
+    "message": "",
+    "refreshHints": [],
+    "value": []
+  },
+  "consoleCommands": {
+    "error": null,
+    "message": "",
+    "refreshHints": [],
+    "value": [
+      {
+        "description": "List available editor console commands.",
+        "displayName": "Help",
+        "id": "help",
+        "usage": "help"
+      },
+      {
+        "description": "Clear editor console entries.",
+        "displayName": "Clear",
+        "id": "clear",
+        "usage": "clear"
+      }
+    ]
+  },
+  "createdUiDocument": "assets/ui/hud.html",
+  "inspectSelected": {
+    "error": null,
+    "message": "",
+    "refreshHints": [],
+    "value": {
+      "components": [
+        {
+          "properties": [
+            {
+              "hasMultipleValues": false,
+              "isOverridden": false,
+              "schema": {
+                "displayName": "Enabled",
+                "group": null,
+                "isNullable": false,
+                "isReadOnly": false,
+                "kind": "Bool",
+                "max": null,
+                "min": null,
+                "options": [],
+                "path": "enabled",
+                "source": "Generated",
+                "tooltip": null,
+                "typeName": "bool"
+              },
+              "value": {
+                "boolValue": true,
+                "kind": "Bool"
+              }
+            },
+            {
+              "hasMultipleValues": false,
+              "isOverridden": false,
+              "schema": {
+                "displayName": "Mode",
+                "group": null,
+                "isNullable": false,
+                "isReadOnly": false,
+                "kind": "Enum",
+                "max": null,
+                "min": null,
+                "options": [
+                  {
+                    "displayName": "Idle",
+                    "value": "Idle"
+                  },
+                  {
+                    "displayName": "Patrol",
+                    "value": "Patrol"
+                  },
+                  {
+                    "displayName": "Attack",
+                    "value": "Attack"
+                  }
+                ],
+                "path": "mode",
+                "source": "Generated",
+                "tooltip": null,
+                "typeName": "enum"
+              },
+              "value": {
+                "kind": "Enum",
+                "textValue": "Patrol"
+              }
+            },
+            {
+              "hasMultipleValues": false,
+              "isOverridden": false,
+              "schema": {
+                "displayName": "Gain",
+                "group": null,
+                "isNullable": false,
+                "isReadOnly": false,
+                "kind": "Float",
+                "max": null,
+                "min": null,
+                "options": [],
+                "path": "gain",
+                "source": "Generated",
+                "tooltip": null,
+                "typeName": "f32"
+              },
+              "value": {
+                "doubleValue": 0.42,
+                "kind": "Double"
+              }
+            },
+            {
+              "hasMultipleValues": false,
+              "isOverridden": false,
+              "schema": {
+                "displayName": "Anchor",
+                "group": null,
+                "isNullable": false,
+                "isReadOnly": false,
+                "kind": "Vector3",
+                "max": null,
+                "min": null,
+                "options": [],
+                "path": "anchor",
+                "source": "Generated",
+                "tooltip": null,
+                "typeName": "Vector3"
+              },
+              "value": {
+                "kind": "Vector3",
+                "vector3Value": [
+                  0.0,
+                  1.0,
+                  0.0
+                ]
+              }
+            },
+            {
+              "hasMultipleValues": false,
+              "isOverridden": false,
+              "schema": {
+                "displayName": "Target",
+                "group": null,
+                "isNullable": false,
+                "isReadOnly": false,
+                "kind": "Node",
+                "max": null,
+                "min": null,
+                "options": [],
+                "path": "target",
+                "source": "Generated",
+                "tooltip": null,
+                "typeName": "NodeRef"
+              },
+              "value": {
+                "kind": "Node",
+                "nodeValue": ""
+              }
+            },
+            {
+              "hasMultipleValues": false,
+              "isOverridden": false,
+              "schema": {
+                "displayName": "Icon",
+                "group": null,
+                "isNullable": false,
+                "isReadOnly": false,
+                "kind": "Asset",
+                "max": null,
+                "min": null,
+                "options": [],
+                "path": "icon",
+                "source": "Generated",
+                "tooltip": null,
+                "typeName": "acacia.asset.Texture"
+              },
+              "value": {
+                "assetValue": "",
+                "kind": "Asset",
+                "typeName": "acacia.asset.Texture"
+              }
+            }
+          ],
+          "schema": {
+            "allowMultiple": false,
+            "componentType": {
+              "displayName": "UX Actor",
+              "stableId": "acacia.test.UxActor"
+            },
+            "displayName": "UX Actor",
+            "properties": [
+              {
+                "displayName": "Enabled",
+                "group": null,
+                "isNullable": false,
+                "isReadOnly": false,
+                "kind": "Bool",
+                "max": null,
+                "min": null,
+                "options": [],
+                "path": "enabled",
+                "source": "Generated",
+                "tooltip": null,
+                "typeName": "bool"
+              },
+              {
+                "displayName": "Mode",
+                "group": null,
+                "isNullable": false,
+                "isReadOnly": false,
+                "kind": "Enum",
+                "max": null,
+                "min": null,
+                "options": [
+                  {
+                    "displayName": "Idle",
+                    "value": "Idle"
+                  },
+                  {
+                    "displayName": "Patrol",
+                    "value": "Patrol"
+                  },
+                  {
+                    "displayName": "Attack",
+                    "value": "Attack"
+                  }
+                ],
+                "path": "mode",
+                "source": "Generated",
+                "tooltip": null,
+                "typeName": "enum"
+              },
+              {
+                "displayName": "Gain",
+                "group": null,
+                "isNullable": false,
+                "isReadOnly": false,
+                "kind": "Float",
+                "max": null,
+                "min": null,
+                "options": [],
+                "path": "gain",
+                "source": "Generated",
+                "tooltip": null,
+                "typeName": "f32"
+              },
+              {
+                "displayName": "Anchor",
+                "group": null,
+                "isNullable": false,
+                "isReadOnly": false,
+                "kind": "Vector3",
+                "max": null,
+                "min": null,
+                "options": [],
+                "path": "anchor",
+                "source": "Generated",
+                "tooltip": null,
+                "typeName": "Vector3"
+              },
+              {
+                "displayName": "Target",
+                "group": null,
+                "isNullable": false,
+                "isReadOnly": false,
+                "kind": "Node",
+                "max": null,
+                "min": null,
+                "options": [],
+                "path": "target",
+                "source": "Generated",
+                "tooltip": null,
+                "typeName": "NodeRef"
+              },
+              {
+                "displayName": "Icon",
+                "group": null,
+                "isNullable": false,
+                "isReadOnly": false,
+                "kind": "Asset",
+                "max": null,
+                "min": null,
+                "options": [],
+                "path": "icon",
+                "source": "Generated",
+                "tooltip": null,
+                "typeName": "acacia.asset.Texture"
+              }
+            ],
+            "source": "Generated"
+          }
+        }
+      ],
+      "customEditors": [],
+      "nodes": [
+        "$UUID1"
+      ],
+      "scripts": []
+    }
+  },
+  "snapshot": {
+    "error": null,
+    "message": "",
+    "refreshHints": [],
+    "value": {
+      "activeTool": "select",
+      "areScriptsDirty": false,
+      "assets": [
+        {
+          "id": "$UUID2",
+          "labels": [],
+          "lifecycleState": "Registered",
+          "name": "default_renderer.acaciadata",
+          "path": "assets/rendering/default_renderer.acaciadata",
+          "typeName": "AcaciaRendererAsset"
+        },
+        {
+          "id": "$UUID3",
+          "labels": [],
+          "lifecycleState": "Registered",
+          "name": "forward_plus_renderer.acaciadata",
+          "path": "assets/rendering/samples/forward_plus_renderer.acaciadata",
+          "typeName": "AcaciaRendererAsset"
+        },
+        {
+          "id": "$UUID4",
+          "labels": [],
+          "lifecycleState": "Registered",
+          "name": "deferred_renderer.acaciadata",
+          "path": "assets/rendering/samples/deferred_renderer.acaciadata",
+          "typeName": "AcaciaRendererAsset"
+        },
+        {
+          "id": "$UUID5",
+          "labels": [],
+          "lifecycleState": "Registered",
+          "name": "shadow_csm.acaciadata",
+          "path": "assets/rendering/features/shadow_csm.acaciadata",
+          "typeName": "AcaciaShadowFeature"
+        },
+        {
+          "id": "$UUID6",
+          "labels": [],
+          "lifecycleState": "Registered",
+          "name": "opaque.acaciadata",
+          "path": "assets/rendering/features/opaque.acaciadata",
+          "typeName": "AcaciaOpaqueFeature"
+        },
+        {
+          "id": "$UUID7",
+          "labels": [],
+          "lifecycleState": "Registered",
+          "name": "forward_plus_lighting.acaciadata",
+          "path": "assets/rendering/features/forward_plus_lighting.acaciadata",
+          "typeName": "AcaciaForwardPlusLightingFeature"
+        },
+        {
+          "id": "$UUID8",
+          "labels": [],
+          "lifecycleState": "Registered",
+          "name": "skybox.acaciadata",
+          "path": "assets/rendering/features/skybox.acaciadata",
+          "typeName": "AcaciaSkyboxFeature"
+        },
+        {
+          "id": "$UUID9",
+          "labels": [],
+          "lifecycleState": "Registered",
+          "name": "tonemap.acaciadata",
+          "path": "assets/rendering/features/tonemap.acaciadata",
+          "typeName": "AcaciaTonemapFeature"
+        },
+        {
+          "id": "$UUID10",
+          "labels": [],
+          "lifecycleState": "Registered",
+          "name": "ui_overlay.acaciadata",
+          "path": "assets/rendering/features/ui_overlay.acaciadata",
+          "typeName": "AcaciaUiOverlayFeature"
+        },
+        {
+          "id": "$UUID11",
+          "labels": [],
+          "lifecycleState": "Registered",
+          "name": "composite.acaciadata",
+          "path": "assets/rendering/features/composite.acaciadata",
+          "typeName": "AcaciaCompositeFeature"
+        },
+        {
+          "id": "$UUID12",
+          "labels": [],
+          "lifecycleState": "Registered",
+          "name": "deferred_gbuffer.acaciadata",
+          "path": "assets/rendering/features/deferred_gbuffer.acaciadata",
+          "typeName": "AcaciaGBufferFeature"
+        },
+        {
+          "id": "$UUID13",
+          "labels": [],
+          "lifecycleState": "Registered",
+          "name": "deferred_depth_copy.acaciadata",
+          "path": "assets/rendering/features/deferred_depth_copy.acaciadata",
+          "typeName": "AcaciaDepthCopyFeature"
+        },
+        {
+          "id": "$UUID14",
+          "labels": [],
+          "lifecycleState": "Registered",
+          "name": "deferred_decals.acaciadata",
+          "path": "assets/rendering/features/deferred_decals.acaciadata",
+          "typeName": "AcaciaDecalFeature"
+        },
+        {
+          "id": "$UUID15",
+          "labels": [],
+          "lifecycleState": "Registered",
+          "name": "deferred_ssao.acaciadata",
+          "path": "assets/rendering/features/deferred_ssao.acaciadata",
+          "typeName": "AcaciaSsaoFeature"
+        },
+        {
+          "id": "$UUID16",
+          "labels": [],
+          "lifecycleState": "Registered",
+          "name": "deferred_lighting.acaciadata",
+          "path": "assets/rendering/features/deferred_lighting.acaciadata",
+          "typeName": "AcaciaDeferredLightingFeature"
+        },
+        {
+          "id": "$UUID17",
+          "labels": [],
+          "lifecycleState": "Registered",
+          "name": "deferred_skybox.acaciadata",
+          "path": "assets/rendering/features/deferred_skybox.acaciadata",
+          "typeName": "AcaciaSkyboxFeature"
+        },
+        {
+          "id": "$UUID18",
+          "labels": [],
+          "lifecycleState": "Registered",
+          "name": "deferred_bloom.acaciadata",
+          "path": "assets/rendering/features/deferred_bloom.acaciadata",
+          "typeName": "AcaciaBloomFeature"
+        },
+        {
+          "id": "$UUID19",
+          "labels": [],
+          "lifecycleState": "Registered",
+          "name": "deferred_color_grading.acaciadata",
+          "path": "assets/rendering/features/deferred_color_grading.acaciadata",
+          "typeName": "AcaciaColorGradingFeature"
+        },
+        {
+          "id": "$UUID20",
+          "labels": [],
+          "lifecycleState": "Registered",
+          "name": "deferred_tonemap.acaciadata",
+          "path": "assets/rendering/features/deferred_tonemap.acaciadata",
+          "typeName": "AcaciaTonemapFeature"
+        },
+        {
+          "id": "$UUID21",
+          "labels": [],
+          "lifecycleState": "Registered",
+          "name": "deferred_anti_aliasing.acaciadata",
+          "path": "assets/rendering/features/deferred_anti_aliasing.acaciadata",
+          "typeName": "AcaciaAntiAliasingFeature"
+        },
+        {
+          "id": "$UUID22",
+          "labels": [],
+          "lifecycleState": "Registered",
+          "name": "deferred_composite.acaciadata",
+          "path": "assets/rendering/features/deferred_composite.acaciadata",
+          "typeName": "AcaciaCompositeFeature"
+        },
+        {
+          "id": "$UUID23",
+          "labels": [],
+          "lifecycleState": "Registered",
+          "name": "SampleBehaviour.cs",
+          "path": "assets/scripts/SampleBehaviour.cs",
+          "typeName": "Script"
+        },
+        {
+          "id": "$UUID24",
+          "labels": [],
+          "lifecycleState": "Registered",
+          "name": "default.acaciadata",
+          "path": "assets/materials/default.acaciadata",
+          "typeName": "Data"
+        },
+        {
+          "id": "$UUID25",
+          "labels": [
+            "dogfood",
+            "ui"
+          ],
+          "lifecycleState": "Imported",
+          "name": "dogfood_actor.acaciadata",
+          "path": "assets/materials/dogfood_actor.acaciadata",
+          "typeName": "acacia.material.unlit"
+        },
+        {
+          "id": "$UUID26",
+          "labels": [],
+          "lifecycleState": "Registered",
+          "name": "hud.html",
+          "path": "assets/ui/hud.html",
+          "typeName": "UIDocument"
+        }
+      ],
+      "canRedo": false,
+      "canSaveWorld": true,
+      "canUndo": false,
+      "consoleEntries": [
+        {
+          "level": "Info",
+          "message": "Project state refreshed.",
+          "source": "editor"
+        },
+        {
+          "level": "Warn",
+          "message": "compiled script manifest was not found: $PROJECT/build/editor/debug/scripts-native/behavior_manifest.json; run Build Scripts to generate compiled script discovery",
+          "source": "scripting"
+        },
+        {
+          "level": "Info",
+          "message": "Create node Editor Dogfood Actor",
+          "source": "command"
+        },
+        {
+          "level": "Info",
+          "message": "Attach UX Actor to Editor Dogfood Actor",
+          "source": "command"
+        },
+        {
+          "level": "Info",
+          "message": "Edit Editor Dogfood Actor UxActor.gain",
+          "source": "command"
+        },
+        {
+          "level": "Info",
+          "message": "Imported asset assets/materials/dogfood_actor.acaciadata with importer copy.",
+          "source": "assets"
+        },
+        {
+          "level": "Info",
+          "message": "Created material dogfood_actor.",
+          "source": "assets"
+        },
+        {
+          "level": "Info",
+          "message": "Set labels for asset $UUID25",
+          "source": "command"
+        },
+        {
+          "level": "Info",
+          "message": "Updated labels for asset $UUID25",
+          "source": "assets"
+        },
+        {
+          "level": "Info",
+          "message": "Created UI document hud.",
+          "source": "assets"
+        }
+      ],
+      "inspectorDebug": false,
+      "inspectorFields": [
+        {
+          "arrayIndex": -1,
+          "component": "",
+          "editable": false,
+          "editorKind": "none",
+          "enumVariants": [],
+          "fieldKey": "",
+          "group": "Node",
+          "isScript": false,
+          "name": "Id",
+          "value": "$UUID1"
+        },
+        {
+          "arrayIndex": -1,
+          "component": "",
+          "editable": false,
+          "editorKind": "none",
+          "enumVariants": [],
+          "fieldKey": "",
+          "group": "Node",
+          "isScript": false,
+          "name": "Parent",
+          "value": "$UUID27"
+        },
+        {
+          "arrayIndex": -1,
+          "component": "",
+          "editable": false,
+          "editorKind": "none",
+          "enumVariants": [],
+          "fieldKey": "",
+          "group": "Node",
+          "isScript": false,
+          "name": "Order",
+          "value": "0"
+        },
+        {
+          "arrayIndex": -1,
+          "component": "",
+          "editable": true,
+          "editorKind": "text",
+          "enumVariants": [],
+          "fieldKey": "position",
+          "group": "Transform3D",
+          "isScript": false,
+          "name": "Position",
+          "value": "1.000, 2.000, 3.000"
+        },
+        {
+          "arrayIndex": -1,
+          "component": "",
+          "editable": true,
+          "editorKind": "text",
+          "enumVariants": [],
+          "fieldKey": "rotation",
+          "group": "Transform3D",
+          "isScript": false,
+          "name": "Rotation",
+          "value": "0.000, 0.000, 0.000, 1.000"
+        },
+        {
+          "arrayIndex": -1,
+          "component": "",
+          "editable": true,
+          "editorKind": "text",
+          "enumVariants": [],
+          "fieldKey": "scale",
+          "group": "Transform3D",
+          "isScript": false,
+          "name": "Scale",
+          "value": "1.000, 1.000, 1.000"
+        },
+        {
+          "arrayIndex": -1,
+          "component": "UxActor",
+          "editable": true,
+          "editorKind": "bool",
+          "enumVariants": [],
+          "fieldKey": "enabled",
+          "group": "UX Actor",
+          "isScript": false,
+          "name": "Enabled",
+          "value": "true"
+        },
+        {
+          "arrayIndex": -1,
+          "component": "UxActor",
+          "editable": true,
+          "editorKind": "enum",
+          "enumVariants": [
+            "Idle",
+            "Patrol",
+            "Attack"
+          ],
+          "fieldKey": "mode",
+          "group": "UX Actor",
+          "isScript": false,
+          "name": "Mode",
+          "value": "Patrol"
+        },
+        {
+          "arrayIndex": -1,
+          "component": "UxActor",
+          "editable": true,
+          "editorKind": "text",
+          "enumVariants": [],
+          "fieldKey": "gain",
+          "group": "UX Actor",
+          "isScript": false,
+          "name": "Gain",
+          "value": "0.42"
+        },
+        {
+          "arrayIndex": -1,
+          "component": "UxActor",
+          "editable": true,
+          "editorKind": "vec3",
+          "enumVariants": [],
+          "fieldKey": "anchor",
+          "group": "UX Actor",
+          "isScript": false,
+          "name": "Anchor",
+          "value": "0, 1, 0"
+        },
+        {
+          "arrayIndex": -1,
+          "component": "UxActor",
+          "editable": true,
+          "editorKind": "node",
+          "enumVariants": [],
+          "fieldKey": "target",
+          "group": "UX Actor",
+          "isScript": false,
+          "name": "Target",
+          "value": ""
+        },
+        {
+          "arrayIndex": -1,
+          "component": "UxActor",
+          "editable": true,
+          "editorKind": "asset",
+          "enumVariants": [],
+          "fieldKey": "icon",
+          "group": "UX Actor",
+          "isScript": false,
+          "name": "Icon",
+          "value": ""
+        }
+      ],
+      "inspectorLocked": false,
+      "inspectorSelectionCount": 1,
+      "inspectorTargetId": "$UUID1",
+      "inspectorTargetType": "node",
+      "isAssetRegistryDirty": false,
+      "isProjectDirty": true,
+      "isProjectSettingsDirty": false,
+      "isWorldDirty": true,
+      "nodes": [
+        {
+          "children": [],
+          "isActive": true,
+          "name": "Root",
+          "node": "$UUID27",
+          "parent": null,
+          "siblingIndex": 0
+        },
+        {
+          "children": [],
+          "isActive": true,
+          "name": "Editor Dogfood Actor",
+          "node": "$UUID1",
+          "parent": "$UUID27",
+          "siblingIndex": 0
+        }
+      ],
+      "projectName": "ux-product-game",
+      "projectPath": "$PROJECT",
+      "redoLabel": "",
+      "selectedAssetId": "",
+      "selectedNodeId": "$UUID1",
+      "selectedNodeName": "Editor Dogfood Actor",
+      "selectedNodePosition": "1, 2, 3",
+      "selectedNodeRotation": "0, 0, 0, 1",
+      "selectedNodeScale": "1, 1, 1",
+      "undoLabel": "",
+      "viewportStatus": "Edited Editor Dogfood Actor UxActor."
+    }
+  }
+}

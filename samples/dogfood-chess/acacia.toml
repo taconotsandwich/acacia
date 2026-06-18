@@ -1,0 +1,15 @@
+[project]
+name = "dogfood-chess"
+version = "0.1.0"
+
+[engine]
+version = "0.1.0"
+
+[build]
+startup_scene = "nodes/chess.node.toml"
+
+[scripting]
+runtime = "coreclr"
+entry_assembly = "DogfoodChess"
+
+[editor]
