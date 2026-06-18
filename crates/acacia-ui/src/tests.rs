@@ -5,7 +5,9 @@ use acacia_node::{
     load_node, save_node, to_toml_string, NodeComponentRegistry, NodeDimension, NodePlugin,
 };
 use acacia_ui_layout::DirtyFlags;
-use acacia_ui_paint::{UiDrawList, UiGpuBuffers};
+use acacia_ui_paint::{
+    UiDrawList, UiGpuBuffers, UiOverlayDrawList, UiScreenCameraDrawList, UiWorldSpaceDrawList,
+};
 use acacia_ui_text::{FontSystem, GlyphAtlas};
 use acacia_window::{WindowState, PRIMARY_WINDOW_ID};
 use uuid::Uuid;
@@ -17,7 +19,9 @@ use crate::document_loader::UIDocumentLoader;
 use crate::geometry_cache::NodeGeometry;
 use crate::html_parser::parse_html;
 use crate::plugin::UiPlugin;
-use crate::systems::{build_canvas_state_from_doc, ui_layout_system};
+use crate::systems::{
+    build_canvas_state_from_doc, ui_layout_system, ui_paint_system, ui_style_resolution_system,
+};
 
 #[test]
 fn parse_simple_html() {
@@ -356,6 +360,53 @@ fn scale_with_screen_size_shrink_keeps_layout_area_within_reference() {
 
     assert!((width - 960.0).abs() < 0.001);
     assert!((height - 336.0).abs() < 0.001);
+}
+
+#[test]
+fn screen_space_camera_scaled_canvas_records_reference_screen_rect() {
+    let document = crate::parse_ui_document(
+        r#"<style>#root { width: 100%; height: 100%; background-color: #00ff00; }</style><div id="root"></div>"#,
+    );
+    let mut world = acacia_ecs::World::new();
+    let entity = world.spawn();
+    let mut store = UiDocumentStore::new();
+    store.insert(
+        entity,
+        build_canvas_state_from_doc(
+            &document,
+            RenderMode::ScreenSpaceCamera,
+            CanvasScaleMode::ScaleWithScreenSize,
+            PRIMARY_WINDOW_ID,
+            0,
+            None,
+            [960.0, 448.0],
+            CanvasScreenMatchMode::MatchWidthOrHeight,
+            0.5,
+            100.0,
+            [1.0, 1.0],
+            false,
+            false,
+        ),
+    );
+    world.insert_resource(store);
+    world.insert_resource(WindowState {
+        width: 1280,
+        height: 720,
+        scale_factor: 1.0,
+        ..WindowState::default()
+    });
+    world.insert_resource(UiDrawList::new());
+    world.insert_resource(UiOverlayDrawList::new());
+    world.insert_resource(UiScreenCameraDrawList::new());
+    world.insert_resource(UiWorldSpaceDrawList::new());
+
+    ui_style_resolution_system(&mut world);
+    ui_layout_system(&mut world);
+    ui_paint_system(&mut world);
+
+    let camera_entries = &world.resource::<UiScreenCameraDrawList>().entries;
+    assert_eq!(camera_entries.len(), 1);
+    assert_eq!(camera_entries[0].screen_rect, Some([160, 136, 960, 448]));
 }
 
 #[test]

@@ -267,6 +267,7 @@ fn gpu_ui_overlay_rect_paints_over_ldr_pixels() {
         target_camera: None,
         view_index: 0,
         layout_size: [width as f32, height as f32],
+        screen_rect: None,
         pixels_per_unit: 100.0,
         world_size: [1.0, 1.0],
         depth_test: true,
@@ -310,12 +311,17 @@ fn gpu_ui_overlay_rect_paints_over_ldr_pixels() {
     );
 }
 
-#[test]
-fn gpu_ui_screen_camera_rect_paints_current_camera_pixels() {
+fn screen_camera_rect_pixels_at(
+    depth_test: bool,
+    width: u32,
+    height: u32,
+    layout_size: [f32; 2],
+    screen_rect: Option<[u32; 4]>,
+    outside_xy: (u32, u32),
+    inside_xy: (u32, u32),
+) -> Option<([u8; 4], [u8; 4])> {
     let _guard = gpu_test_lock();
-    let Some(gpu) = try_init_gpu() else { return };
-    let width = 64u32;
-    let height = 64u32;
+    let gpu = try_init_gpu()?;
     let mut textures = TextureStore::new();
     let mut buffers = BufferStore::new();
     let mut pool = TexturePool::new();
@@ -340,8 +346,18 @@ fn gpu_ui_screen_camera_rect_paints_current_camera_pixels() {
         wgpu::TextureFormat::Depth32Float,
     );
     let mut gpu_buffers = UiGpuBuffers::new();
-    gpu_buffers.ensure_buffers(gpu.device(), 1, 1, 0, 0, 0, &pipeline_res);
+    let view_index = if screen_rect.is_some() { 1 } else { 0 };
+    let view_count = view_index + 1;
+    gpu_buffers.ensure_buffers(gpu.device(), view_count, 1, 0, 0, 0, &pipeline_res);
     gpu_buffers.upload_view_matrix(gpu.queue(), width as f32, height as f32);
+    if view_index != 0 {
+        gpu_buffers.upload_orthographic_view_matrix_at(
+            gpu.queue(),
+            view_index,
+            layout_size[0],
+            layout_size[1],
+        );
+    }
 
     let mut draw_list = UiDrawList::new();
     draw_list.rect_instances.push(UiRectInstance {
@@ -366,11 +382,12 @@ fn gpu_ui_screen_camera_rect_paints_current_camera_pixels() {
         target_window: acacia_window::PRIMARY_WINDOW_ID,
         sort_order: 0,
         target_camera: None,
-        view_index: 0,
-        layout_size: [width as f32, height as f32],
+        view_index: view_index as u32,
+        layout_size,
+        screen_rect,
         pixels_per_unit: 100.0,
         world_size: [1.0, 1.0],
-        depth_test: true,
+        depth_test,
         face_camera: false,
         batch_start: 0,
         batch_count: 1,
@@ -410,13 +427,60 @@ fn gpu_ui_screen_camera_rect_paints_current_camera_pixels() {
         .expect("screen-camera UI graph should execute");
 
     let pixels = read_rgba8_texture(gpu, &textures, ldr, width, height);
-    let outside = pixel_at(&pixels, width, 8, 8);
-    let inside = pixel_at(&pixels, width, 28, 28);
+    let outside = pixel_at(&pixels, width, outside_xy.0, outside_xy.1);
+    let inside = pixel_at(&pixels, width, inside_xy.0, inside_xy.1);
+
+    Some((outside, inside))
+}
+
+fn screen_camera_rect_pixels(depth_test: bool) -> Option<([u8; 4], [u8; 4])> {
+    screen_camera_rect_pixels_at(depth_test, 64, 64, [64.0, 64.0], None, (8, 8), (28, 28))
+}
+
+#[test]
+fn gpu_ui_screen_camera_rect_paints_current_camera_pixels() {
+    let Some((outside, inside)) = screen_camera_rect_pixels(true) else {
+        return;
+    };
 
     assert_eq!(outside, [0, 0, 0, 255]);
     assert!(
         inside[1] > 200 && inside[0] < 40 && inside[2] < 40 && inside[3] == 255,
         "expected green screen-camera UI pixel, got {inside:?}"
+    );
+}
+
+#[test]
+fn gpu_ui_screen_camera_rect_without_depth_test_uses_depth_compatible_pipeline() {
+    let Some((outside, inside)) = screen_camera_rect_pixels(false) else {
+        return;
+    };
+
+    assert_eq!(outside, [0, 0, 0, 255]);
+    assert!(
+        inside[1] > 200 && inside[0] < 40 && inside[2] < 40 && inside[3] == 255,
+        "expected green screen-camera UI pixel, got {inside:?}"
+    );
+}
+
+#[test]
+fn gpu_ui_screen_camera_rect_respects_entry_screen_rect() {
+    let Some((outside, inside)) = screen_camera_rect_pixels_at(
+        true,
+        128,
+        64,
+        [64.0, 64.0],
+        Some([32, 0, 64, 64]),
+        (28, 28),
+        (60, 28),
+    ) else {
+        return;
+    };
+
+    assert_eq!(outside, [0, 0, 0, 255]);
+    assert!(
+        inside[1] > 200 && inside[0] < 40 && inside[2] < 40 && inside[3] == 255,
+        "expected green constrained screen-camera UI pixel, got {inside:?}"
     );
 }
 
@@ -486,6 +550,7 @@ fn targeted_screen_camera_pixel(authoring_preview: bool) -> Option<[u8; 4]> {
         target_camera: Some(authored_camera),
         view_index: 0,
         layout_size: [width as f32, height as f32],
+        screen_rect: None,
         pixels_per_unit: 100.0,
         world_size: [1.0, 1.0],
         depth_test: true,
@@ -617,6 +682,7 @@ fn gpu_ui_world_space_rect_uses_canvas_transform() {
         target_camera: None,
         view_index: 1,
         layout_size: [64.0, 64.0],
+        screen_rect: None,
         pixels_per_unit: 32.0,
         world_size: [2.0, 2.0],
         depth_test: true,
@@ -780,6 +846,7 @@ fn gpu_ui_world_space_rect_uses_canvas_transform_2d_without_3d_camera() {
         target_camera: None,
         view_index: 1,
         layout_size: [64.0, 64.0],
+        screen_rect: None,
         pixels_per_unit: 32.0,
         world_size: [2.0, 2.0],
         depth_test: true,

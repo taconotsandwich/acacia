@@ -36,25 +36,28 @@ fn render_ui_batches(
     gpu_buffers: &UiGpuBuffers,
     view_offset: u32,
     depth_test: bool,
-    target_size: Option<(u32, u32)>,
+    depth_attachment: bool,
+    target_rect: Option<[u32; 4]>,
     layout_size: [f32; 2],
 ) {
     for batch in batches {
         if batch.instance_count == 0 {
             continue;
         }
-        if let Some((target_width, target_height)) = target_size {
+        if let Some([target_x, target_y, target_width, target_height]) = target_rect {
             match batch.scissor {
                 Some(scissor) => {
-                    let Some([x, y, w, h]) =
-                        scale_scissor_to_target(scissor, target_width, target_height, layout_size)
-                    else {
+                    let Some([x, y, w, h]) = scale_scissor_to_target_rect(
+                        scissor,
+                        [target_x, target_y, target_width, target_height],
+                        layout_size,
+                    ) else {
                         continue;
                     };
                     pass.set_scissor_rect(x, y, w, h);
                 }
                 None => {
-                    pass.set_scissor_rect(0, 0, target_width, target_height);
+                    pass.set_scissor_rect(target_x, target_y, target_width, target_height);
                 }
             }
         } else if let Some([x, y, w, h]) = batch.scissor {
@@ -71,6 +74,8 @@ fn render_ui_batches(
                 };
                 let pipeline = if depth_test {
                     &pipeline_res.shadow_depth_pipeline
+                } else if depth_attachment {
+                    &pipeline_res.shadow_depth_always_pipeline
                 } else {
                     &pipeline_res.shadow_pipeline
                 };
@@ -84,6 +89,8 @@ fn render_ui_batches(
                 };
                 let pipeline = if depth_test {
                     &pipeline_res.rect_depth_pipeline
+                } else if depth_attachment {
+                    &pipeline_res.rect_depth_always_pipeline
                 } else {
                     &pipeline_res.rect_pipeline
                 };
@@ -100,6 +107,8 @@ fn render_ui_batches(
                 };
                 let pipeline = if depth_test {
                     &pipeline_res.text_depth_pipeline
+                } else if depth_attachment {
+                    &pipeline_res.text_depth_always_pipeline
                 } else {
                     &pipeline_res.text_pipeline
                 };
@@ -120,6 +129,8 @@ fn render_ui_batches(
                 };
                 let pipeline = if depth_test {
                     &pipeline_res.image_depth_pipeline
+                } else if depth_attachment {
+                    &pipeline_res.image_depth_always_pipeline
                 } else {
                     &pipeline_res.image_pipeline
                 };
@@ -132,10 +143,9 @@ fn render_ui_batches(
     }
 }
 
-fn scale_scissor_to_target(
+fn scale_scissor_to_target_rect(
     [x, y, w, h]: [u32; 4],
-    target_width: u32,
-    target_height: u32,
+    [target_x, target_y, target_width, target_height]: [u32; 4],
     layout_size: [f32; 2],
 ) -> Option<[u32; 4]> {
     if target_width == 0 || target_height == 0 {
@@ -145,24 +155,45 @@ fn scale_scissor_to_target(
     let layout_height = layout_size[1].max(1.0);
     let scale_x = target_width as f32 / layout_width;
     let scale_y = target_height as f32 / layout_height;
-    let sx = (x as f32 * scale_x).floor().max(0.0) as u32;
-    let sy = (y as f32 * scale_y).floor().max(0.0) as u32;
+    let sx = target_x.saturating_add((x as f32 * scale_x).floor().max(0.0) as u32);
+    let sy = target_y.saturating_add((y as f32 * scale_y).floor().max(0.0) as u32);
     let sw = (w as f32 * scale_x).ceil().max(0.0) as u32;
     let sh = (h as f32 * scale_y).ceil().max(0.0) as u32;
-    clamp_scissor_to_target([sx, sy, sw, sh], target_width, target_height)
+    clamp_scissor_to_target_rect(
+        [sx, sy, sw, sh],
+        [target_x, target_y, target_width, target_height],
+    )
 }
 
-fn clamp_scissor_to_target(
+fn clamp_scissor_to_target_rect(
     [x, y, w, h]: [u32; 4],
-    target_width: u32,
-    target_height: u32,
+    [target_x, target_y, target_width, target_height]: [u32; 4],
 ) -> Option<[u32; 4]> {
-    if target_width == 0 || target_height == 0 || x >= target_width || y >= target_height {
+    if target_width == 0 || target_height == 0 {
         return None;
     }
-    let w = w.min(target_width - x);
-    let h = h.min(target_height - y);
+    let target_right = target_x.saturating_add(target_width);
+    let target_bottom = target_y.saturating_add(target_height);
+    if x >= target_right || y >= target_bottom {
+        return None;
+    }
+    let w = w.min(target_right - x);
+    let h = h.min(target_bottom - y);
     (w > 0 && h > 0).then_some([x, y, w, h])
+}
+
+fn target_rect_for_entry(
+    target_size: Option<(u32, u32)>,
+    entry: &UiCanvasDrawEntry,
+) -> Option<[u32; 4]> {
+    match (target_size, entry.screen_rect) {
+        (Some((target_width, target_height)), Some(rect)) => {
+            clamp_scissor_to_target_rect(rect, [0, 0, target_width, target_height])
+        }
+        (Some((target_width, target_height)), None) => Some([0, 0, target_width, target_height]),
+        (None, Some(rect)) => Some(rect),
+        (None, None) => None,
+    }
 }
 
 fn render_ui_entries(
@@ -173,6 +204,7 @@ fn render_ui_entries(
     gpu_buffers: &UiGpuBuffers,
     target_size: Option<(u32, u32)>,
     include_entry: impl Fn(&UiCanvasDrawEntry) -> bool,
+    depth_attachment: bool,
     depth_test: impl Fn(&UiCanvasDrawEntry) -> bool,
 ) {
     for entry in entries {
@@ -184,6 +216,13 @@ fn render_ui_entries(
         let end = start
             .saturating_add(entry.batch_count)
             .min(draw_list.batches.len());
+        let target_rect = target_rect_for_entry(target_size, entry);
+        if entry.screen_rect.is_some() && target_rect.is_none() {
+            continue;
+        }
+        if let Some([x, y, w, h]) = entry.screen_rect.and_then(|_| target_rect) {
+            pass.set_viewport(x as f32, y as f32, w as f32, h as f32, 0.0, 1.0);
+        }
         render_ui_batches(
             pass,
             &draw_list.batches[start..end],
@@ -191,9 +230,23 @@ fn render_ui_entries(
             gpu_buffers,
             view_offset,
             depth_test(entry),
-            target_size,
+            depth_attachment,
+            target_rect,
             entry.layout_size,
         );
+        if entry.screen_rect.is_some() {
+            if let Some((target_width, target_height)) = target_size {
+                pass.set_viewport(
+                    0.0,
+                    0.0,
+                    target_width as f32,
+                    target_height as f32,
+                    0.0,
+                    1.0,
+                );
+                pass.set_scissor_rect(0, 0, target_width, target_height);
+            }
+        }
     }
 }
 
@@ -408,6 +461,7 @@ fn build_ui_overlay_pass(target: &'static str, graph: &mut RenderGraph, world: &
                 gpu_buffers,
                 target_size,
                 |entry| entry_targets_render_window(entry, render_window),
+                false,
                 |_| false,
             );
         });
@@ -496,6 +550,7 @@ impl RenderFeature for UiScreenCameraFeature {
                                 authoring_preview,
                             )
                     },
+                    true,
                     |entry| entry.depth_test,
                 );
             });
@@ -592,7 +647,8 @@ impl RenderFeature for UiWorldSpaceFeature {
                         gpu_buffers,
                         gpu_buffers.view_dynamic_offset(view_index),
                         entry.depth_test,
-                        Some((screen.width.max(1), screen.height.max(1))),
+                        true,
+                        Some([0, 0, screen.width.max(1), screen.height.max(1)]),
                         entry.layout_size,
                     );
                 }
@@ -613,6 +669,7 @@ mod tests {
             target_camera: None,
             view_index: 0,
             layout_size: [320.0, 180.0],
+            screen_rect: None,
             pixels_per_unit: 100.0,
             world_size: [1.0, 1.0],
             depth_test: false,
@@ -644,18 +701,32 @@ mod tests {
     #[test]
     fn scissor_rects_are_clamped_to_the_render_target() {
         assert_eq!(
-            clamp_scissor_to_target([0, 2, 392, 30], 320, 180),
+            clamp_scissor_to_target_rect([0, 2, 392, 30], [0, 0, 320, 180]),
             Some([0, 2, 320, 30])
         );
-        assert_eq!(clamp_scissor_to_target([400, 0, 10, 10], 320, 180), None);
-        assert_eq!(clamp_scissor_to_target([0, 200, 10, 10], 320, 180), None);
+        assert_eq!(
+            clamp_scissor_to_target_rect([400, 0, 10, 10], [0, 0, 320, 180]),
+            None
+        );
+        assert_eq!(
+            clamp_scissor_to_target_rect([0, 200, 10, 10], [0, 0, 320, 180]),
+            None
+        );
     }
 
     #[test]
     fn scaled_scissor_rects_map_canvas_space_to_target_space() {
         assert_eq!(
-            scale_scissor_to_target([480, 224, 96, 48], 600, 280, [960.0, 448.0]),
+            scale_scissor_to_target_rect([480, 224, 96, 48], [0, 0, 600, 280], [960.0, 448.0]),
             Some([300, 140, 60, 30])
+        );
+    }
+
+    #[test]
+    fn scaled_scissor_rects_map_canvas_space_to_offset_target_rect() {
+        assert_eq!(
+            scale_scissor_to_target_rect([16, 16, 32, 32], [32, 0, 64, 64], [64.0, 64.0]),
+            Some([48, 16, 32, 32])
         );
     }
 }

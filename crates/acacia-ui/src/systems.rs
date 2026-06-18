@@ -524,6 +524,21 @@ fn window_logical_sizes(world: &World) -> HashMap<WindowId, (f32, f32)> {
     sizes
 }
 
+fn window_scale_factors(world: &World) -> HashMap<WindowId, f32> {
+    let mut scales = HashMap::new();
+    if let Some(windows) = world.get_resource::<Windows>() {
+        for id in windows.ids() {
+            if let Some(state) = windows.get(id) {
+                scales.insert(id, (state.scale_factor as f32).max(0.0001));
+            }
+        }
+    }
+    if let Some(ws) = world.get_resource::<WindowState>() {
+        scales.insert(PRIMARY_WINDOW_ID, (ws.scale_factor as f32).max(0.0001));
+    }
+    scales
+}
+
 fn window_scale(world: &World, id: WindowId) -> f32 {
     if let Some(windows) = world.get_resource::<Windows>() {
         if let Some(state) = windows.get(id) {
@@ -590,6 +605,34 @@ fn scale_with_screen_size_canvas_size(
         (viewport_width / scale).max(1.0),
         (viewport_height / scale).max(1.0),
     )
+}
+
+fn screen_space_camera_rect(
+    state: &UICanvasState,
+    viewport_width: f32,
+    viewport_height: f32,
+    scale_factor: f32,
+) -> Option<[u32; 4]> {
+    if state.render_mode != crate::canvas::RenderMode::ScreenSpaceCamera
+        || state.scale_mode != CanvasScaleMode::ScaleWithScreenSize
+    {
+        return None;
+    }
+
+    let width = state.reference_resolution[0]
+        .max(1.0)
+        .min(viewport_width.max(1.0));
+    let height = state.reference_resolution[1]
+        .max(1.0)
+        .min(viewport_height.max(1.0));
+    let x = ((viewport_width - width) * 0.5).max(0.0);
+    let y = ((viewport_height - height) * 0.5).max(0.0);
+    Some([
+        (x * scale_factor).round().max(0.0) as u32,
+        (y * scale_factor).round().max(0.0) as u32,
+        (width * scale_factor).round().max(1.0) as u32,
+        (height * scale_factor).round().max(1.0) as u32,
+    ])
 }
 
 // ---------------------------------------------------------------------------
@@ -779,6 +822,8 @@ fn populate_glyph_uvs(
 // ---------------------------------------------------------------------------
 
 pub fn ui_paint_system(world: &mut World) {
+    let window_sizes = window_logical_sizes(world);
+    let window_scales = window_scale_factors(world);
     let Some(store) = world.get_resource_mut::<UiDocumentStore>() else {
         return;
     };
@@ -835,6 +880,13 @@ pub fn ui_paint_system(world: &mut World) {
             target_camera: state.target_camera,
             view_index,
             layout_size,
+            screen_rect: canvas_viewport_size(state, &window_sizes).and_then(|(vp_w, vp_h)| {
+                let scale_factor = window_scales
+                    .get(&state.target_window)
+                    .copied()
+                    .unwrap_or(1.0);
+                screen_space_camera_rect(state, vp_w, vp_h, scale_factor)
+            }),
             pixels_per_unit: state.pixels_per_unit,
             world_size: state.world_size,
             depth_test: state.depth_test,

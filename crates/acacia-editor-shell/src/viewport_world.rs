@@ -65,6 +65,7 @@ fn route_2d_features_through_editor_composite(app: &mut App) {
     pipeline.add_feature(Box::new(acacia_sprite::SpriteRenderFeature::with_target(
         "ldr",
     )));
+    pipeline.add_feature(Box::new(acacia_ui_paint::UiScreenCameraFeature));
     pipeline.add_feature(Box::new(acacia_material::CompositeFeature));
 }
 
@@ -501,6 +502,7 @@ mod tests {
         let tonemap = pos("acacia::tonemap");
         let tilemap = pos("acacia::tilemap");
         let sprite = pos("acacia::sprite");
+        let camera_ui = pos("acacia::ui_screen_camera");
         let ui = pos("acacia::ui_overlay");
         let composite = pos("acacia::composite");
 
@@ -513,8 +515,12 @@ mod tests {
             "sprite must draw into LDR after tonemap, got {ids:?}"
         );
         assert!(
-            tilemap < ui && sprite < ui,
-            "UI overlay must draw after 2D world content, got {ids:?}"
+            tilemap < camera_ui && sprite < camera_ui,
+            "camera-space UI must draw after 2D world content, got {ids:?}"
+        );
+        assert!(
+            camera_ui < ui,
+            "overlay UI must draw after camera-space UI, got {ids:?}"
         );
         assert!(
             ui < composite,
@@ -630,6 +636,81 @@ mod tests {
         assert!(
             !draw_list.rect_instances.is_empty(),
             "styled overlay UI must generate visible rect geometry"
+        );
+    }
+
+    #[test]
+    fn styled_screen_camera_ui_canvas_produces_camera_draw_entries() {
+        let document_id = AssetId::new();
+        let mut app = build_editor_viewport_app();
+
+        let entity = app.world.spawn();
+        app.world.add_component(
+            entity,
+            acacia_ui::UICanvas {
+                document: Handle::new(document_id),
+                mode: acacia_ui::RenderMode::ScreenSpaceCamera,
+                scale_mode: acacia_ui::CanvasScaleMode::ScaleWithScreenSize,
+                target_window: acacia_window::PRIMARY_WINDOW_ID,
+                sort_order: 0,
+                target_camera: None,
+                reference_resolution: [960.0, 540.0],
+                screen_match_mode: acacia_ui::CanvasScreenMatchMode::MatchWidthOrHeight,
+                match_width_or_height: 0.5,
+                pixels_per_unit: 100.0,
+                world_size: [1.0, 1.0],
+                depth_test: false,
+                face_camera: false,
+            },
+        );
+
+        let markup = br#"
+            <html>
+              <head>
+                <style>
+                  #camera-panel {
+                    width: 96px;
+                    height: 48px;
+                    background-color: #00ff00;
+                  }
+                </style>
+              </head>
+              <body>
+                <panel id="camera-panel"></panel>
+              </body>
+            </html>
+        "#
+        .to_vec();
+        assert_eq!(
+            hydrate_ui_document_assets(&mut app.world, |id| {
+                (id == document_id).then(|| markup.clone())
+            }),
+            1
+        );
+
+        app.update();
+
+        let camera_ui = app
+            .world
+            .get_resource::<acacia_ui_paint::UiScreenCameraDrawList>()
+            .unwrap();
+        assert_eq!(camera_ui.entries.len(), 1);
+        assert!(
+            camera_ui.entries[0].batch_count > 0,
+            "screen-camera canvas must reference at least one UI batch"
+        );
+        assert!(
+            !camera_ui.entries[0].depth_test,
+            "camera-space UI must preserve DepthTest=false for 2D HUDs"
+        );
+
+        let draw_list = app
+            .world
+            .get_resource::<acacia_ui_paint::UiDrawList>()
+            .unwrap();
+        assert!(
+            !draw_list.rect_instances.is_empty(),
+            "styled screen-camera UI must generate visible rect geometry"
         );
     }
 
