@@ -1,4 +1,7 @@
-use std::{collections::HashSet, ops::Range};
+use std::{
+    collections::{HashMap, HashSet},
+    ops::Range,
+};
 
 use quick_xml::events::{BytesStart, Event};
 use quick_xml::Reader;
@@ -39,6 +42,39 @@ pub struct UiStylesheetDeclaration {
     pub property: String,
     pub value: String,
     pub important: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UiStyleSourceKind {
+    Inline,
+    EmbeddedStyle,
+    LinkedStylesheet,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UiStylesheetSource<'a> {
+    pub kind: UiStyleSourceKind,
+    pub key: &'a str,
+    pub css: &'a str,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UiResolvedStyleProperty {
+    pub property: String,
+    pub value: String,
+    pub source_kind: UiStyleSourceKind,
+    pub source_key: String,
+    pub selector: String,
+    pub rule_index: Option<usize>,
+    pub declaration_index: Option<usize>,
+    pub important: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UiEmbeddedStyleBlock {
+    pub index: usize,
+    pub css: String,
+    pub content_range: Range<usize>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -83,8 +119,12 @@ pub enum UiDocumentError {
     UnsupportedStylesheetField(String),
     #[error("stylesheet selector cannot be empty")]
     EmptyStylesheetSelector,
+    #[error("stylesheet property cannot be empty")]
+    EmptyStylesheetProperty,
     #[error("stylesheet declaration value cannot be empty")]
     EmptyStylesheetDeclarationValue,
+    #[error("UI element '{element}' cannot be targeted by CSS because it has no id attribute")]
+    MissingCssTargetId { element: String },
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -252,6 +292,207 @@ pub fn linked_stylesheet_hrefs(markup: &str) -> Result<Vec<String>, UiDocumentEr
     }
 
     Ok(hrefs)
+}
+
+pub fn embedded_style_blocks(markup: &str) -> Vec<UiEmbeddedStyleBlock> {
+    let lower = markup.to_ascii_lowercase();
+    let mut blocks = Vec::new();
+    let mut search_from = 0;
+    while let Some(relative_start) = lower[search_from..].find("<style") {
+        let tag_start = search_from + relative_start;
+        let Some(relative_tag_end) = lower[tag_start..].find('>') else {
+            break;
+        };
+        let content_start = tag_start + relative_tag_end + 1;
+        let Some(relative_close) = lower[content_start..].find("</style") else {
+            break;
+        };
+        let content_end = content_start + relative_close;
+        blocks.push(UiEmbeddedStyleBlock {
+            index: blocks.len(),
+            css: markup[content_start..content_end].to_string(),
+            content_range: content_start..content_end,
+        });
+        search_from = content_end;
+    }
+    blocks
+}
+
+pub fn resolve_element_style_properties(
+    root: &UiDocumentElement,
+    element_id: &str,
+    stylesheets: &[UiStylesheetSource<'_>],
+) -> Result<Vec<UiResolvedStyleProperty>, UiDocumentError> {
+    let path = element_path(root, element_id)
+        .ok_or_else(|| UiDocumentError::MissingElement(element_id.to_string()))?;
+    let mut order = 0usize;
+    let mut candidates: HashMap<String, StyleCandidate> = HashMap::new();
+
+    for source in stylesheets {
+        for rule in stylesheet_rules(source.css) {
+            let mut matched_selector = None;
+            let mut matched_specificity = 0usize;
+            for selector in split_selector_list(&rule.selector) {
+                let selector = selector.trim();
+                if selector.is_empty() {
+                    continue;
+                }
+                if selector_matches_path(selector, &path) {
+                    matched_specificity = matched_specificity.max(selector_specificity(selector));
+                    matched_selector = Some(selector.to_string());
+                }
+            }
+            let Some(selector) = matched_selector else {
+                order = order.saturating_add(1);
+                continue;
+            };
+
+            for declaration in rule.declarations {
+                let value = declaration.value.trim().to_string();
+                let candidate = StyleCandidate {
+                    value: strip_important(&value).trim().to_string(),
+                    source_kind: source.kind,
+                    source_key: source.key.to_string(),
+                    selector: selector.clone(),
+                    rule_index: Some(rule.index),
+                    declaration_index: Some(declaration.index),
+                    important: declaration.important,
+                    specificity: matched_specificity,
+                    order,
+                };
+                set_style_candidate(&mut candidates, declaration.property, candidate);
+            }
+            order = order.saturating_add(1);
+        }
+    }
+
+    if let Some(inline_style) = path
+        .last()
+        .and_then(|element| element.inline_style.as_deref())
+    {
+        for (index, declaration) in inline_style_declarations(inline_style)
+            .into_iter()
+            .enumerate()
+        {
+            let candidate = StyleCandidate {
+                value: strip_important(&declaration.value).trim().to_string(),
+                source_kind: UiStyleSourceKind::Inline,
+                source_key: String::new(),
+                selector: "style attribute".to_string(),
+                rule_index: None,
+                declaration_index: Some(index),
+                important: css_value_is_important(&declaration.value),
+                specificity: 10_000,
+                order: usize::MAX,
+            };
+            set_style_candidate(&mut candidates, declaration.property, candidate);
+        }
+    }
+
+    let mut properties = candidates
+        .into_iter()
+        .map(|(property, candidate)| UiResolvedStyleProperty {
+            property,
+            value: candidate.value,
+            source_kind: candidate.source_kind,
+            source_key: candidate.source_key,
+            selector: candidate.selector,
+            rule_index: candidate.rule_index,
+            declaration_index: candidate.declaration_index,
+            important: candidate.important,
+        })
+        .collect::<Vec<_>>();
+    properties.sort_by(|a, b| a.property.cmp(&b.property));
+    Ok(properties)
+}
+
+pub fn css_selector_for_element(
+    root: &UiDocumentElement,
+    element_id: &str,
+) -> Result<String, UiDocumentError> {
+    let element = find_element(root, element_id)
+        .ok_or_else(|| UiDocumentError::MissingElement(element_id.to_string()))?;
+    let id = attr_value(element, "id")
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
+        .ok_or_else(|| UiDocumentError::MissingCssTargetId {
+            element: element_id.to_string(),
+        })?;
+    Ok(format!("#{}", escape_css_identifier(&id)))
+}
+
+pub fn set_stylesheet_property(
+    css: &str,
+    selector: &str,
+    property: &str,
+    value: &str,
+) -> Result<String, UiDocumentError> {
+    let selector = selector.trim();
+    if selector.is_empty() {
+        return Err(UiDocumentError::EmptyStylesheetSelector);
+    }
+    let property = validate_stylesheet_property(property)?;
+    let value = value.trim();
+    if value.is_empty() {
+        return Err(UiDocumentError::EmptyStylesheetDeclarationValue);
+    }
+
+    let spans = css_rule_spans(css);
+    for span in &spans {
+        let existing_selector = css[span.selector_range.clone()].trim();
+        if existing_selector != selector {
+            continue;
+        }
+        for declaration in &span.declarations {
+            if css[declaration.property_range.clone()]
+                .trim()
+                .eq_ignore_ascii_case(property)
+            {
+                return Ok(replace_range(css, declaration.value_range.clone(), value));
+            }
+        }
+        let insert_at = find_matching_css_close_brace(css, span.selector_range.end)
+            .unwrap_or(span.selector_range.end);
+        let indent = declaration_indent(css, insert_at);
+        let insertion = format!("{indent}{property}: {value};\n");
+        let mut next = String::with_capacity(css.len() + insertion.len());
+        next.push_str(&css[..insert_at]);
+        next.push_str(&insertion);
+        next.push_str(&css[insert_at..]);
+        return Ok(next);
+    }
+
+    let separator = if css.trim().is_empty() {
+        ""
+    } else if css.ends_with('\n') {
+        "\n"
+    } else {
+        "\n\n"
+    };
+    Ok(format!(
+        "{css}{separator}{selector} {{\n  {property}: {value};\n}}\n"
+    ))
+}
+
+pub fn set_inline_style_property(
+    markup: &str,
+    element_id: &str,
+    property: &str,
+    value: &str,
+) -> Result<String, UiDocumentError> {
+    let property = validate_stylesheet_property(property)?;
+    let value = value.trim();
+    if value.is_empty() {
+        return Err(UiDocumentError::EmptyStylesheetDeclarationValue);
+    }
+    let mut root = parse_ui_document(markup)?;
+    let element = find_element_mut(&mut root, element_id)
+        .ok_or_else(|| UiDocumentError::MissingElement(element_id.to_string()))?;
+    let current = attr_value(element, "style").unwrap_or_default();
+    let next = set_inline_style_value(&current, property, value);
+    set_attr(element, "style", &next);
+    validate_ids(&root)?;
+    Ok(serialize_ui_document(&root))
 }
 
 pub fn stylesheet_rules(css: &str) -> Vec<UiStylesheetRule> {
@@ -592,6 +833,21 @@ fn attr_value(element: &UiDocumentElement, name: &str) -> Option<String> {
         .map(|(_, value)| value.clone())
 }
 
+fn find_element<'a>(
+    element: &'a UiDocumentElement,
+    element_id: &str,
+) -> Option<&'a UiDocumentElement> {
+    if element.id == element_id {
+        return Some(element);
+    }
+    for child in &element.children {
+        if let Some(found) = find_element(child, element_id) {
+            return Some(found);
+        }
+    }
+    None
+}
+
 fn set_attr(element: &mut UiDocumentElement, name: &str, value: &str) {
     if let Some((_, existing)) = element.attrs.iter_mut().find(|(key, _)| key == name) {
         if value.is_empty() {
@@ -881,6 +1137,442 @@ fn escape_attr(value: &str) -> String {
     escape_xml(value)
 }
 
+#[derive(Clone, Debug)]
+struct StyleCandidate {
+    value: String,
+    source_kind: UiStyleSourceKind,
+    source_key: String,
+    selector: String,
+    rule_index: Option<usize>,
+    declaration_index: Option<usize>,
+    important: bool,
+    specificity: usize,
+    order: usize,
+}
+
+#[derive(Clone, Debug)]
+struct StyleMatchElement {
+    tag: String,
+    html_id: Option<String>,
+    classes: Vec<String>,
+    inline_style: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct InlineDeclaration {
+    property: String,
+    value: String,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum SelectorCombinator {
+    Descendant,
+    Child,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct SelectorPart {
+    simple: String,
+    combinator_to_left: SelectorCombinator,
+}
+
+fn set_style_candidate(
+    candidates: &mut HashMap<String, StyleCandidate>,
+    property: String,
+    candidate: StyleCandidate,
+) {
+    if !candidates
+        .get(&property)
+        .is_some_and(|existing| style_candidate_wins(existing, &candidate))
+    {
+        candidates.insert(property, candidate);
+    }
+}
+
+fn style_candidate_wins(existing: &StyleCandidate, candidate: &StyleCandidate) -> bool {
+    if existing.important != candidate.important {
+        return existing.important;
+    }
+    if existing.specificity != candidate.specificity {
+        return existing.specificity > candidate.specificity;
+    }
+    existing.order > candidate.order
+}
+
+fn element_path(root: &UiDocumentElement, element_id: &str) -> Option<Vec<StyleMatchElement>> {
+    let mut path = Vec::new();
+    if push_element_path(root, element_id, &mut path) {
+        Some(path)
+    } else {
+        None
+    }
+}
+
+fn push_element_path(
+    element: &UiDocumentElement,
+    element_id: &str,
+    path: &mut Vec<StyleMatchElement>,
+) -> bool {
+    path.push(StyleMatchElement {
+        tag: element.tag.clone(),
+        html_id: attr_value(element, "id"),
+        classes: attr_value(element, "class")
+            .unwrap_or_default()
+            .split_whitespace()
+            .map(ToString::to_string)
+            .collect(),
+        inline_style: attr_value(element, "style"),
+    });
+    if element.id == element_id {
+        return true;
+    }
+    for child in &element.children {
+        if push_element_path(child, element_id, path) {
+            return true;
+        }
+    }
+    path.pop();
+    false
+}
+
+fn split_selector_list(selector: &str) -> Vec<String> {
+    split_css_top_level(selector, ',')
+}
+
+fn selector_matches_path(selector: &str, path: &[StyleMatchElement]) -> bool {
+    let parts = parse_selector_parts(selector);
+    if parts.is_empty() || path.is_empty() {
+        return false;
+    }
+    match_selector_part(&parts, parts.len() - 1, path, path.len() - 1)
+}
+
+fn parse_selector_parts(selector: &str) -> Vec<SelectorPart> {
+    let bytes = selector.as_bytes();
+    let mut position = 0usize;
+    let mut parts = Vec::new();
+    let mut combinator = SelectorCombinator::Descendant;
+    while position < bytes.len() {
+        while position < bytes.len() && bytes[position].is_ascii_whitespace() {
+            position += 1;
+            combinator = SelectorCombinator::Descendant;
+        }
+        if position >= bytes.len() {
+            break;
+        }
+        if bytes[position] == b'>' {
+            combinator = SelectorCombinator::Child;
+            position += 1;
+            continue;
+        }
+        let start = position;
+        let mut quote = None;
+        let mut bracket_depth = 0usize;
+        while position < bytes.len() {
+            let byte = bytes[position];
+            if let Some(quote_byte) = quote {
+                if byte == b'\\' {
+                    position = position.saturating_add(2);
+                    continue;
+                }
+                if byte == quote_byte {
+                    quote = None;
+                }
+                position += 1;
+                continue;
+            }
+            match byte {
+                b'\'' | b'"' => quote = Some(byte),
+                b'[' => bracket_depth += 1,
+                b']' => bracket_depth = bracket_depth.saturating_sub(1),
+                b'>' if bracket_depth == 0 => break,
+                byte if byte.is_ascii_whitespace() && bracket_depth == 0 => break,
+                _ => {}
+            }
+            position += 1;
+        }
+        let simple = selector[start..position].trim();
+        if !simple.is_empty() {
+            parts.push(SelectorPart {
+                simple: simple.to_string(),
+                combinator_to_left: combinator,
+            });
+            combinator = SelectorCombinator::Descendant;
+        }
+    }
+    parts
+}
+
+fn match_selector_part(
+    parts: &[SelectorPart],
+    part_index: usize,
+    path: &[StyleMatchElement],
+    element_index: usize,
+) -> bool {
+    if !simple_selector_matches(&parts[part_index].simple, &path[element_index]) {
+        return false;
+    }
+    if part_index == 0 {
+        return true;
+    }
+    match parts[part_index].combinator_to_left {
+        SelectorCombinator::Child => {
+            element_index > 0 && match_selector_part(parts, part_index - 1, path, element_index - 1)
+        }
+        SelectorCombinator::Descendant => {
+            if element_index == 0 {
+                return false;
+            }
+            for ancestor in (0..element_index).rev() {
+                if match_selector_part(parts, part_index - 1, path, ancestor) {
+                    return true;
+                }
+            }
+            false
+        }
+    }
+}
+
+fn simple_selector_matches(selector: &str, element: &StyleMatchElement) -> bool {
+    if selector.is_empty() {
+        return false;
+    }
+    if selector == "*" {
+        return true;
+    }
+    if selector.contains('[')
+        || selector.contains('+')
+        || selector.contains('~')
+        || selector.contains("::")
+    {
+        return false;
+    }
+
+    let bytes = selector.as_bytes();
+    let mut position = 0usize;
+    let mut tag = String::new();
+    while position < bytes.len() && !matches!(bytes[position], b'#' | b'.' | b':') {
+        tag.push(bytes[position] as char);
+        position += 1;
+    }
+    if !tag.is_empty()
+        && tag != "*"
+        && !element
+            .tag
+            .eq_ignore_ascii_case(css_unescape_identifier(&tag).as_str())
+    {
+        return false;
+    }
+
+    while position < bytes.len() {
+        let marker = bytes[position];
+        position += 1;
+        let start = position;
+        while position < bytes.len() && !matches!(bytes[position], b'#' | b'.' | b':') {
+            if bytes[position] == b'\\' && position + 1 < bytes.len() {
+                position += 2;
+            } else {
+                position += 1;
+            }
+        }
+        let value = css_unescape_identifier(&selector[start..position]);
+        if value.is_empty() {
+            return false;
+        }
+        match marker {
+            b'#' => {
+                if element.html_id.as_deref() != Some(value.as_str()) {
+                    return false;
+                }
+            }
+            b'.' => {
+                if !element.classes.iter().any(|class| class == &value) {
+                    return false;
+                }
+            }
+            b':' => {
+                if value != "root" {
+                    return false;
+                }
+            }
+            _ => return false,
+        }
+    }
+    true
+}
+
+fn selector_specificity(selector: &str) -> usize {
+    let mut score = 0usize;
+    for part in parse_selector_parts(selector) {
+        let simple = part.simple;
+        let bytes = simple.as_bytes();
+        let mut position = 0usize;
+        let mut has_type = false;
+        while position < bytes.len() && !matches!(bytes[position], b'#' | b'.' | b':') {
+            if !bytes[position].is_ascii_whitespace() && bytes[position] != b'*' {
+                has_type = true;
+            }
+            position += 1;
+        }
+        if has_type {
+            score += 1;
+        }
+        while position < bytes.len() {
+            match bytes[position] {
+                b'#' => score += 100,
+                b'.' | b':' => score += 10,
+                _ => {}
+            }
+            position += 1;
+        }
+    }
+    score
+}
+
+fn inline_style_declarations(style: &str) -> Vec<InlineDeclaration> {
+    split_css_top_level(style, ';')
+        .into_iter()
+        .filter_map(|declaration| {
+            let colon = declaration.find(':')?;
+            let property = declaration[..colon].trim();
+            let value = declaration[colon + 1..].trim();
+            if property.is_empty() || value.is_empty() {
+                return None;
+            }
+            Some(InlineDeclaration {
+                property: property.to_string(),
+                value: value.to_string(),
+            })
+        })
+        .collect()
+}
+
+fn set_inline_style_value(style: &str, property: &str, value: &str) -> String {
+    let mut declarations = inline_style_declarations(style);
+    if let Some(existing) = declarations
+        .iter_mut()
+        .find(|declaration| declaration.property.eq_ignore_ascii_case(property))
+    {
+        existing.value = value.to_string();
+    } else {
+        declarations.push(InlineDeclaration {
+            property: property.to_string(),
+            value: value.to_string(),
+        });
+    }
+    declarations
+        .into_iter()
+        .map(|declaration| format!("{}: {};", declaration.property, declaration.value))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+fn split_css_top_level(source: &str, delimiter: char) -> Vec<String> {
+    let mut parts = Vec::new();
+    let mut start = 0usize;
+    let mut quote = None;
+    let mut paren_depth = 0usize;
+    let mut bracket_depth = 0usize;
+    let bytes = source.as_bytes();
+    let delimiter = delimiter as u8;
+    let mut position = 0usize;
+    while position < bytes.len() {
+        let byte = bytes[position];
+        if let Some(quote_byte) = quote {
+            if byte == b'\\' {
+                position = position.saturating_add(2);
+                continue;
+            }
+            if byte == quote_byte {
+                quote = None;
+            }
+            position += 1;
+            continue;
+        }
+        match byte {
+            b'\'' | b'"' => quote = Some(byte),
+            b'(' => paren_depth += 1,
+            b')' => paren_depth = paren_depth.saturating_sub(1),
+            b'[' => bracket_depth += 1,
+            b']' => bracket_depth = bracket_depth.saturating_sub(1),
+            byte if byte == delimiter && paren_depth == 0 && bracket_depth == 0 => {
+                parts.push(source[start..position].to_string());
+                start = position + 1;
+            }
+            _ => {}
+        }
+        position += 1;
+    }
+    parts.push(source[start..].to_string());
+    parts
+}
+
+fn strip_important(value: &str) -> &str {
+    let trimmed = value.trim();
+    trimmed
+        .strip_suffix("!important")
+        .map(str::trim_end)
+        .unwrap_or(trimmed)
+}
+
+fn validate_stylesheet_property(property: &str) -> Result<&str, UiDocumentError> {
+    let property = property.trim();
+    if property.is_empty() {
+        return Err(UiDocumentError::EmptyStylesheetProperty);
+    }
+    if !property
+        .bytes()
+        .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-')
+        || property.starts_with('-')
+        || property.ends_with('-')
+    {
+        return Err(UiDocumentError::UnsupportedStylesheetField(
+            property.to_string(),
+        ));
+    }
+    Ok(property)
+}
+
+fn declaration_indent(css: &str, close_brace: usize) -> String {
+    let line_start = css[..close_brace]
+        .rfind('\n')
+        .map(|index| index + 1)
+        .unwrap_or(0);
+    let current_indent = css[line_start..close_brace]
+        .chars()
+        .take_while(|ch| ch.is_whitespace())
+        .collect::<String>();
+    format!("{current_indent}  ")
+}
+
+fn escape_css_identifier(value: &str) -> String {
+    let mut output = String::new();
+    for ch in value.chars() {
+        if ch.is_ascii_alphanumeric() || ch == '_' || ch == '-' {
+            output.push(ch);
+        } else {
+            output.push('\\');
+            output.push(ch);
+        }
+    }
+    output
+}
+
+fn css_unescape_identifier(value: &str) -> String {
+    let mut output = String::new();
+    let mut chars = value.chars();
+    while let Some(ch) = chars.next() {
+        if ch == '\\' {
+            if let Some(next) = chars.next() {
+                output.push(next);
+            }
+        } else {
+            output.push(ch);
+        }
+    }
+    output
+}
+
 fn css_rule_spans(css: &str) -> Vec<CssRuleSpan> {
     let mut spans = Vec::new();
     let mut search_from = 0;
@@ -1148,9 +1840,11 @@ fn replace_range(source: &str, range: Range<usize>, value: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::{
-        add_missing_authoring_ids, edit_stylesheet_field, edit_ui_element_field,
-        insert_ui_element_template, linked_stylesheet_hrefs, outline_rows, parse_ui_document,
-        serialize_ui_document, stylesheet_rules,
+        add_missing_authoring_ids, css_selector_for_element, edit_stylesheet_field,
+        edit_ui_element_field, embedded_style_blocks, insert_ui_element_template,
+        linked_stylesheet_hrefs, outline_rows, parse_ui_document, resolve_element_style_properties,
+        serialize_ui_document, set_stylesheet_property, stylesheet_rules, UiStyleSourceKind,
+        UiStylesheetSource,
     };
 
     const MARKUP: &str = r#"<html>
@@ -1357,6 +2051,70 @@ mod tests {
             edited,
             ".hud-panel {\n  color: white;\n  width: 240px;\n}\n"
         );
+    }
+
+    #[test]
+    fn extracts_embedded_style_blocks_with_source_ranges() {
+        let markup =
+            "<html><head><style>\n#hud { width: 320px; }\n</style></head><body></body></html>";
+        let blocks = embedded_style_blocks(markup);
+
+        assert_eq!(blocks.len(), 1);
+        assert_eq!(blocks[0].index, 0);
+        assert_eq!(blocks[0].css, "\n#hud { width: 320px; }\n");
+        assert_eq!(&markup[blocks[0].content_range.clone()], blocks[0].css);
+    }
+
+    #[test]
+    fn resolves_selected_element_style_properties_by_specificity_and_order() {
+        let root = parse_ui_document(
+            r#"<html><body>
+              <div id="hud" class="panel" data-acacia-id="hud">
+                <button id="start" class="button primary" data-acacia-id="start">Play</button>
+              </div>
+            </body></html>"#,
+        )
+        .unwrap();
+        let css = r#"
+          button { width: 80px; color: white; }
+          .panel .button { width: 96px; }
+          #start { width: 128px; }
+        "#;
+        let source = UiStylesheetSource {
+            kind: UiStyleSourceKind::EmbeddedStyle,
+            key: "style:0",
+            css,
+        };
+
+        let resolved = resolve_element_style_properties(&root, "start", &[source]).unwrap();
+        let width = resolved
+            .iter()
+            .find(|property| property.property == "width")
+            .expect("resolved width");
+        let color = resolved
+            .iter()
+            .find(|property| property.property == "color")
+            .expect("resolved color");
+
+        assert_eq!(width.value, "128px");
+        assert_eq!(width.selector, "#start");
+        assert_eq!(width.rule_index, Some(2));
+        assert_eq!(width.declaration_index, Some(0));
+        assert_eq!(color.value, "white");
+        assert_eq!(css_selector_for_element(&root, "start").unwrap(), "#start");
+    }
+
+    #[test]
+    fn sets_stylesheet_property_by_selector() {
+        let css = "#hud {\n  width: 320px;\n}\n";
+        let edited = set_stylesheet_property(css, "#hud", "width", "480px").unwrap();
+        assert_eq!(edited, "#hud {\n  width: 480px;\n}\n");
+
+        let edited = set_stylesheet_property(&edited, "#hud", "height", "240px").unwrap();
+        assert_eq!(edited, "#hud {\n  width: 480px;\n  height: 240px;\n}\n");
+
+        let edited = set_stylesheet_property(&edited, "#panel", "display", "flex").unwrap();
+        assert!(edited.contains("#panel {\n  display: flex;\n}\n"));
     }
 
     #[test]

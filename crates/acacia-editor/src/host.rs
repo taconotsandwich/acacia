@@ -103,6 +103,7 @@ const SUPPORTED_ROUTES: &[&str] = &[
     "Acacia.Editor.Assets.NodeAssets.SetNodeField",
     "Acacia.Editor.UI.UIDocuments.SetElementField",
     "Acacia.Editor.UI.UIDocuments.SetStylesheetField",
+    "Acacia.Editor.UI.UIDocuments.SetStyleProperty",
     "Acacia.Editor.UI.UIDocuments.InsertElementTemplate",
     "Acacia.Editor.UI.UIDocuments.PrepareAuthoringIds",
     "Acacia.Editor.Assets.EditorAssets.StartAssetEditing",
@@ -1485,6 +1486,9 @@ impl EditorHost {
             "Acacia.Editor.UI.UIDocuments.SetStylesheetField" => {
                 self.set_ui_document_stylesheet_field_route(&request)
             }
+            "Acacia.Editor.UI.UIDocuments.SetStyleProperty" => {
+                self.set_ui_document_style_property_route(&request)
+            }
             "Acacia.Editor.UI.UIDocuments.InsertElementTemplate" => {
                 self.insert_ui_document_element_template_route(&request)
             }
@@ -2260,6 +2264,33 @@ impl EditorHost {
         command_response(
             self.service
                 .set_ui_document_stylesheet_field(&asset, &href, &field, &value),
+            None,
+        )
+    }
+
+    fn set_ui_document_style_property_route(
+        &mut self,
+        request: &EditorHostRequest,
+    ) -> EditorHostResponse {
+        let asset = match string_arg(request, "asset") {
+            Ok(asset) => asset,
+            Err(response) => return response,
+        };
+        let element = match string_arg(request, "element") {
+            Ok(element) => element,
+            Err(response) => return response,
+        };
+        let property = match string_arg(request, "property") {
+            Ok(property) => property,
+            Err(response) => return response,
+        };
+        let value = match string_arg(request, "value") {
+            Ok(value) => value,
+            Err(response) => return response,
+        };
+        command_response(
+            self.service
+                .set_ui_document_style_property(&asset, &element, &property, &value),
             None,
         )
     }
@@ -6380,6 +6411,29 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
             "command result",
             vec!["Errors when the asset is not a UIDocument source, the href is not a project-local .css file, the stylesheet is missing, the field is unsupported, or the CSS source cannot be edited. Journaled for undo/redo and reimports the owning UIDocument asset."],
         ),
+        "Acacia.Editor.UI.UIDocuments.SetStyleProperty" => route_descriptor(
+            route,
+            "command",
+            "Set one CSS property for a UIDocument element identified by its required data-acacia-id.",
+            vec![
+                route_arg("asset", "string AssetId", true, "UIDocument asset id."),
+                route_arg(
+                    "element",
+                    "string",
+                    true,
+                    "Stable element id from the data-acacia-id attribute.",
+                ),
+                route_arg(
+                    "property",
+                    "string",
+                    true,
+                    "CSS property name, for example width or background-color.",
+                ),
+                route_arg("value", "string", true, "Serialized CSS value."),
+            ],
+            "command result",
+            vec!["Resolves the element's active declaration and edits that source: inline style, embedded <style>, or linked project-local .css. If the property is missing, creates an explicit #id rule in the last editable stylesheet source. Errors when the element is missing, the property/value is invalid, or the element lacks an id needed for a new explicit rule. Journaled for undo/redo and reimports the owning UIDocument asset."],
+        ),
         "Acacia.Editor.Assets.NodeAssets.SetNodeField" => route_descriptor(
             route,
             "command",
@@ -7937,6 +7991,44 @@ mod tests {
             std::fs::read_to_string(&stylesheet_file).unwrap(),
             ".root {\n  color: #fff;\n}\n"
         );
+    }
+
+    #[test]
+    fn host_routes_ui_document_style_property_edit() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let (service, _) =
+            EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+                .unwrap();
+        let mut host = EditorHost::with_service(service);
+
+        let created = host.dispatch(
+            EditorHostRequest::value("Acacia.Editor.Assets.EditorAssets.CreateUIDocument")
+                .with_argument("name", "hud".into()),
+        );
+        assert!(created.is_success());
+        let document_path = created.value.unwrap().as_str().unwrap().to_string();
+        let asset_id = host
+            .service()
+            .snapshot()
+            .assets
+            .iter()
+            .find(|asset| asset.path == document_path)
+            .unwrap()
+            .id
+            .clone();
+
+        let edited = host.dispatch(
+            EditorHostRequest::command("Acacia.Editor.UI.UIDocuments.SetStyleProperty")
+                .with_argument("asset", asset_id.into())
+                .with_argument("element", "panel-root".into())
+                .with_argument("property", "padding".into())
+                .with_argument("value", "20px".into()),
+        );
+
+        assert!(edited.is_success());
+        let markup = std::fs::read_to_string(project_dir.join(&document_path)).unwrap();
+        assert!(markup.contains("#panel-root { padding: 20px; }"));
     }
 
     #[test]
