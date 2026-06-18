@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use acacia_ecs::World;
 use acacia_ecs::{GlobalTransform2D, GlobalTransform3D, Resource};
 use acacia_render::feature::{PipelineSlot, RenderFeature};
@@ -23,8 +25,33 @@ use crate::pipeline::UiPipelineRes;
 /// camera entity different from the editor camera. Runtime render paths do not
 /// insert this resource, so Game View and player builds keep exact
 /// target-camera filtering.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct UiScreenCameraAuthoringPreview;
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct UiScreenCameraAuthoringPreview {
+    pub main_rect: Option<[u32; 4]>,
+    pub camera_rects: HashMap<acacia_core::Entity, [u32; 4]>,
+}
+
+impl UiScreenCameraAuthoringPreview {
+    pub fn is_active(&self) -> bool {
+        self.main_rect.is_some() || !self.camera_rects.is_empty()
+    }
+
+    pub fn clear_rects(&mut self) {
+        self.main_rect = None;
+        self.camera_rects.clear();
+    }
+
+    pub fn set_main_rect(&mut self, entity: acacia_core::Entity, rect: [u32; 4]) {
+        self.main_rect = Some(rect);
+        self.camera_rects.insert(entity, rect);
+    }
+
+    pub fn rect_for(&self, target_camera: Option<acacia_core::Entity>) -> Option<[u32; 4]> {
+        target_camera
+            .and_then(|entity| self.camera_rects.get(&entity).copied())
+            .or(self.main_rect)
+    }
+}
 
 impl Resource for UiScreenCameraAuthoringPreview {}
 
@@ -534,7 +561,7 @@ impl RenderFeature for UiScreenCameraFeature {
                 let target_size = screen_target_size(world);
                 let authoring_preview = world
                     .get_resource::<UiScreenCameraAuthoringPreview>()
-                    .is_some();
+                    .is_some_and(UiScreenCameraAuthoringPreview::is_active);
                 render_ui_entries(
                     ctx.wgpu_pass(),
                     &camera_list.entries,

@@ -565,7 +565,7 @@ fn targeted_screen_camera_pixel(authoring_preview: bool) -> Option<[u8; 4]> {
         target_texture: None,
     });
     if authoring_preview {
-        world.insert_resource(UiScreenCameraAuthoringPreview);
+        world.insert_resource(UiScreenCameraAuthoringPreview::default());
     }
     world.insert_resource(pipeline_res);
     world.insert_resource(gpu_buffers);
