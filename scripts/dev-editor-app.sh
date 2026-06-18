@@ -7,6 +7,7 @@ APP_DIR="$ROOT_DIR/target/dev-app/acacia.app"
 APP_NAME="acacia"
 BUNDLE_ID="dev.acacia.editor"
 PROFILE="debug"
+DOTNET_CONFIG="Debug"
 BUILD=1
 LAUNCH=1
 LAUNCH_MODE="exec"
@@ -48,6 +49,7 @@ while [[ $# -gt 0 ]]; do
       ;;
     --release)
       PROFILE="release"
+      DOTNET_CONFIG="Release"
       ;;
     -h|--help)
       usage
@@ -65,6 +67,9 @@ done
 cd "$ROOT_DIR"
 
 if [[ "$BUILD" == 1 ]]; then
+  dotnet build "$ROOT_DIR/dotnet/Acacia/SourceGenerator/Acacia.SourceGenerator.csproj" -c "$DOTNET_CONFIG" --nologo -v quiet
+  dotnet build "$ROOT_DIR/dotnet/Acacia/Engine/Acacia.Engine.csproj" -c "$DOTNET_CONFIG" --nologo -v quiet -p:AcaciaEditor=true
+  dotnet build "$ROOT_DIR/dotnet/Acacia/FieldScanner/FieldScanner.csproj" -c "$DOTNET_CONFIG" --nologo -v quiet
   if [[ "$PROFILE" == "release" ]]; then
     cargo build -p acacia-editor-shell --release
   else
@@ -81,9 +86,19 @@ fi
 
 MACOS_DIR="$APP_DIR/Contents/MacOS"
 RESOURCES_DIR="$APP_DIR/Contents/Resources"
-mkdir -p "$MACOS_DIR" "$RESOURCES_DIR"
+DOTNET_BUNDLE_DIR="$APP_DIR/Contents/lib/dotnet"
+mkdir -p "$MACOS_DIR" "$RESOURCES_DIR" "$DOTNET_BUNDLE_DIR"
 cp "$BIN" "$MACOS_DIR/acacia-editor-shell"
 PROJECT_ENV="$(printf '%q' "$PROJECT_PATH")"
+
+DOTNET_ENGINE_DIR="$ROOT_DIR/dotnet/Acacia/Engine/bin/$DOTNET_CONFIG/net10.0"
+DOTNET_SOURCE_GENERATOR_DIR="$ROOT_DIR/dotnet/Acacia/SourceGenerator/bin/$DOTNET_CONFIG/netstandard2.0"
+DOTNET_FIELD_SCANNER_DIR="$ROOT_DIR/dotnet/Acacia/FieldScanner/bin/$DOTNET_CONFIG/net10.0"
+rm -rf "$DOTNET_BUNDLE_DIR"
+mkdir -p "$DOTNET_BUNDLE_DIR"
+cp "$DOTNET_ENGINE_DIR/Acacia.Engine.dll" "$DOTNET_BUNDLE_DIR/"
+cp "$DOTNET_SOURCE_GENERATOR_DIR/Acacia.SourceGenerator.dll" "$DOTNET_BUNDLE_DIR/"
+cp "$DOTNET_FIELD_SCANNER_DIR"/* "$DOTNET_BUNDLE_DIR/"
 
 cat > "$APP_DIR/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
