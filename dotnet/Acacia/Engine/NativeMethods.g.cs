@@ -1208,6 +1208,10 @@ internal static partial class NativeMethods
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern byte acacia_input_keyboard_is_up(IntPtr key_ptr, int key_len);
 
+    /// <summary>Copy ordered text input received by the keyboard this frame. Returns required UTF-8 byte count.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern int acacia_input_keyboard_text(IntPtr out_ptr, int out_capacity);
+
     /// <summary>Check whether a mouse button was pressed this frame.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern byte acacia_input_mouse_is_down(IntPtr button_ptr, int button_len);

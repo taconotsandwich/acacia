@@ -6,6 +6,7 @@ pub struct KeyboardState {
     pub down_this_frame: HashSet<ControlId>,
     pub held: HashSet<ControlId>,
     pub up_this_frame: HashSet<ControlId>,
+    text_this_frame: String,
 }
 
 impl KeyboardState {
@@ -14,12 +15,14 @@ impl KeyboardState {
             down_this_frame: HashSet::new(),
             held: HashSet::new(),
             up_this_frame: HashSet::new(),
+            text_this_frame: String::new(),
         }
     }
 
     pub fn begin_frame(&mut self) {
         self.down_this_frame.clear();
         self.up_this_frame.clear();
+        self.text_this_frame.clear();
     }
 
     pub fn press(&mut self, id: ControlId) {
@@ -42,6 +45,14 @@ impl KeyboardState {
 
     pub fn is_up(&self, id: ControlId) -> bool {
         self.up_this_frame.contains(&id)
+    }
+
+    pub fn push_text(&mut self, value: &str) {
+        self.text_this_frame.push_str(value);
+    }
+
+    pub fn text_this_frame(&self) -> &str {
+        &self.text_this_frame
     }
 }
 

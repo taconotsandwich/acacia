@@ -634,6 +634,11 @@ pub fn process_raw_event(
         return;
     }
     let (device_type, control_name) = (parts[0], parts[1]);
+    if device_type == "TextInput" {
+        raw_state.keyboard.push_text(control_name);
+        return;
+    }
+
     let control_id = crate::control_path::ControlId(interner.intern(&event.control_path));
 
     match device_type {

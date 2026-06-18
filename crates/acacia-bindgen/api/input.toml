@@ -307,6 +307,15 @@ params = [
 ]
 doc = "Check whether a keyboard key was released this frame."
 
+[[functions]]
+name = "acacia_input_keyboard_text"
+returns = "i32"
+params = [
+    { name = "out_ptr", type = "*mut u8" },
+    { name = "out_capacity", type = "i32" },
+]
+doc = "Copy ordered text input received by the keyboard this frame. Returns required UTF-8 byte count."
+
 # --- Raw mouse ---
 
 [[functions]]

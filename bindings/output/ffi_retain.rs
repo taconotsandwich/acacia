@@ -345,6 +345,7 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_input_keyboard_is_down();
         fn acacia_input_keyboard_is_held();
         fn acacia_input_keyboard_is_up();
+        fn acacia_input_keyboard_text();
         fn acacia_input_mouse_delta();
         fn acacia_input_mouse_is_down();
         fn acacia_input_mouse_is_held();
@@ -1167,6 +1168,7 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_input_keyboard_is_down as *const () as usize);
     black_box(acacia_input_keyboard_is_held as *const () as usize);
     black_box(acacia_input_keyboard_is_up as *const () as usize);
+    black_box(acacia_input_keyboard_text as *const () as usize);
     black_box(acacia_input_mouse_delta as *const () as usize);
     black_box(acacia_input_mouse_is_down as *const () as usize);
     black_box(acacia_input_mouse_is_held as *const () as usize);

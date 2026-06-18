@@ -1552,6 +1552,14 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
             }
 
             WindowEvent::KeyboardInput { event, .. } => {
+                if event.state == ElementState::Pressed {
+                    if let Some(text) = event.text.as_ref() {
+                        let text = text.as_str();
+                        if is_text_input(text) {
+                            self.push_input(format!("TextInput/{text}"), ActionValue::None);
+                        }
+                    }
+                }
                 if let PhysicalKey::Code(key_code) = event.physical_key {
                     let name = keycode_to_control_name(key_code);
                     if name != "Unknown" {
@@ -1856,6 +1864,10 @@ fn sync_canvas_backing_size(canvas: &web_sys::HtmlCanvasElement) -> PhysicalSize
 #[cfg(target_arch = "wasm32")]
 fn physical_canvas_extent(css_extent: f64, scale: f64) -> u32 {
     (css_extent * scale).round().clamp(1.0, u32::MAX as f64) as u32
+}
+
+fn is_text_input(text: &str) -> bool {
+    !text.is_empty() && text.chars().all(|ch| !ch.is_control())
 }
 
 fn keycode_to_control_name(key: KeyCode) -> &'static str {

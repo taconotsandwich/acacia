@@ -835,6 +835,26 @@ pub unsafe extern "C" fn acacia_input_keyboard_is_up(key_ptr: *const u8, key_len
     .unwrap_or(FfiBool::FALSE)
 }
 
+/// # Safety
+/// `out_ptr` must point to a writable byte buffer of `out_capacity`, or be null.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_input_keyboard_text(
+    out_ptr: *mut u8,
+    out_capacity: i32,
+) -> i32 {
+    with_world(|world| {
+        let input = world.resource::<InputResource>();
+        unsafe {
+            write_str_to_buffer(
+                input.raw_state.keyboard.text_this_frame(),
+                out_ptr,
+                out_capacity,
+            )
+        }
+    })
+    .unwrap_or(0)
+}
+
 // ---------------------------------------------------------------------------
 // Raw mouse queries
 // ---------------------------------------------------------------------------

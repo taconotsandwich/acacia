@@ -665,6 +665,11 @@ typedef uint8_t acacia_ffi_canvas_scale_mode;
 #define ACACIA_FFI_CANVAS_SCALE_MODE_CONSTANT_PIXEL_SIZE 0
 #define ACACIA_FFI_CANVAS_SCALE_MODE_SCALE_WITH_SCREEN_SIZE 1
 
+typedef uint8_t acacia_ffi_canvas_screen_match_mode;
+#define ACACIA_FFI_CANVAS_SCREEN_MATCH_MODE_MATCH_WIDTH_OR_HEIGHT 0
+#define ACACIA_FFI_CANVAS_SCREEN_MATCH_MODE_EXPAND 1
+#define ACACIA_FFI_CANVAS_SCREEN_MATCH_MODE_SHRINK 2
+
 typedef struct acacia_ffi_ui_canvas {
     acacia_[u8; 16] document_id;
     uint8_t render_mode;
@@ -674,6 +679,7 @@ typedef struct acacia_ffi_ui_canvas {
     uint64_t target_camera;
     float reference_resolution_x;
     float reference_resolution_y;
+    uint8_t screen_match_mode;
     float match_width_or_height;
     float pixels_per_unit;
     float world_size_x;
@@ -1004,6 +1010,7 @@ acacia_status_code acacia_input_consume(uint64_t action_id, uint8_t consumer_bit
 uint8_t acacia_input_keyboard_is_down(const uint8_t* key_ptr, int32_t key_len);
 uint8_t acacia_input_keyboard_is_held(const uint8_t* key_ptr, int32_t key_len);
 uint8_t acacia_input_keyboard_is_up(const uint8_t* key_ptr, int32_t key_len);
+int32_t acacia_input_keyboard_text(uint8_t* out_ptr, int32_t out_capacity);
 uint8_t acacia_input_mouse_is_down(const uint8_t* button_ptr, int32_t button_len);
 uint8_t acacia_input_mouse_is_held(const uint8_t* button_ptr, int32_t button_len);
 uint8_t acacia_input_mouse_is_up(const uint8_t* button_ptr, int32_t button_len);
