@@ -9,6 +9,8 @@ use std::{
 };
 
 use acacia_app::{App, CursorLockMode, FullscreenMode, PlayerConfig, Time};
+#[cfg(target_arch = "wasm32")]
+use acacia_app::{WebCanvasResizePolicy, WebRenderScaleMode};
 use acacia_ecs::FixedTimestep;
 use acacia_gpu::device::GpuDevice;
 use acacia_gpu::surface::Surface;
@@ -27,8 +29,8 @@ use acacia_window::{
 };
 use winit::application::ApplicationHandler;
 use winit::dpi::PhysicalSize;
-// `LogicalSize` only feeds the desktop/web initial-window-size request; mobile
-// lets the OS size the window to the device screen (see `resumed`).
+// `LogicalSize` feeds desktop windows and the explicit fixed-size web policy.
+// Mobile lets the OS size the window to the device screen.
 #[cfg(not(any(target_os = "ios", target_os = "android")))]
 use winit::dpi::LogicalSize;
 use winit::event::{ElementState, Ime, MouseButton as WinitMouseButton, WindowEvent};
@@ -883,22 +885,36 @@ impl AcaciaApp {
             FullscreenMode::Borderless => Some(Fullscreen::Borderless(None)),
             _ => None,
         };
+        #[cfg(target_arch = "wasm32")]
+        let config = self.player_config();
+
         // On mobile (iOS/Android) the platform sizes the window to the device
         // screen. Requesting an explicit inner size makes winit report the
         // requested logical size scaled by the device factor (e.g. 1920x1080
         // -> 5760x3240 at 3x) instead of the real drawable, which would
         // configure the render surface and camera aspect ratio for the wrong
         // resolution and diverge from the device-space coordinates that touch
-        // events arrive in. Desktop (and web, where it sizes the canvas) honor
-        // the configured window size.
+        // events arrive in. Web only requests the configured size for the
+        // explicit Project policy; Browser and Manual let the page or embed own
+        // canvas CSS size.
         #[cfg_attr(any(target_os = "ios", target_os = "android"), allow(unused_mut))]
         let mut attrs = Window::default_attributes()
             .with_title(descriptor.title.clone())
             .with_resizable(descriptor.resizable)
             .with_fullscreen(fullscreen);
 
-        #[cfg(not(any(target_os = "ios", target_os = "android")))]
+        #[cfg(all(
+            not(any(target_os = "ios", target_os = "android")),
+            not(target_arch = "wasm32")
+        ))]
         {
+            attrs = attrs.with_inner_size(LogicalSize::new(descriptor.width, descriptor.height));
+        }
+        #[cfg(target_arch = "wasm32")]
+        if matches!(
+            config.web_canvas_resize_policy,
+            WebCanvasResizePolicy::Project
+        ) {
             attrs = attrs.with_inner_size(LogicalSize::new(descriptor.width, descriptor.height));
         }
 
@@ -918,7 +934,7 @@ impl AcaciaApp {
             .canvas
             .clone()
             .or_else(|| window.canvas())
-            .map(|canvas| sync_canvas_backing_size(&canvas));
+            .map(|canvas| sync_canvas_backing_size(&canvas, &config));
 
         window.set_cursor_visible(descriptor.cursor_visible);
         let grab = match descriptor.cursor_grab {
@@ -1031,12 +1047,14 @@ impl AcaciaApp {
         #[cfg(not(target_arch = "wasm32"))]
         let size = window.inner_size();
         #[cfg(target_arch = "wasm32")]
-        let size = self
-            .canvas
-            .clone()
-            .or_else(|| window.canvas())
-            .map(|canvas| sync_canvas_backing_size(&canvas))
-            .unwrap_or_else(|| window.inner_size());
+        let size = {
+            let config = self.player_config();
+            self.canvas
+                .clone()
+                .or_else(|| window.canvas())
+                .map(|canvas| sync_canvas_backing_size(&canvas, &config))
+                .unwrap_or_else(|| window.inner_size())
+        };
         if let Some(gpu) = self.app.world.get_resource::<GpuDevice>() {
             let extra_usage = self.surface_extra_usage(id);
             match Surface::new_with_usage(
@@ -1493,12 +1511,14 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
         match event {
             WindowEvent::Resized(size) if size.width > 0 && size.height > 0 => {
                 #[cfg(target_arch = "wasm32")]
-                let size = self
-                    .canvas
-                    .clone()
-                    .or_else(|| self.windows.get(&id).and_then(|window| window.canvas()))
-                    .map(|canvas| sync_canvas_backing_size(&canvas))
-                    .unwrap_or(size);
+                let size = {
+                    let config = self.player_config();
+                    self.canvas
+                        .clone()
+                        .or_else(|| self.windows.get(&id).and_then(|window| window.canvas()))
+                        .map(|canvas| sync_canvas_backing_size(&canvas, &config))
+                        .unwrap_or(size)
+                };
 
                 self.update_window_state(id, |ws| {
                     ws.width = size.width;
@@ -1537,13 +1557,15 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
                     .map(|window| window.inner_size())
                     .unwrap_or_else(|| PhysicalSize::new(1, 1));
                 #[cfg(target_arch = "wasm32")]
-                let size = self
-                    .canvas
-                    .clone()
-                    .or_else(|| self.windows.get(&id).and_then(|window| window.canvas()))
-                    .map(|canvas| sync_canvas_backing_size(&canvas))
-                    .or_else(|| self.windows.get(&id).map(|window| window.inner_size()))
-                    .unwrap_or_else(|| PhysicalSize::new(1, 1));
+                let size = {
+                    let config = self.player_config();
+                    self.canvas
+                        .clone()
+                        .or_else(|| self.windows.get(&id).and_then(|window| window.canvas()))
+                        .map(|canvas| sync_canvas_backing_size(&canvas, &config))
+                        .or_else(|| self.windows.get(&id).map(|window| window.inner_size()))
+                        .unwrap_or_else(|| PhysicalSize::new(1, 1))
+                };
 
                 self.update_window_state(id, |ws| {
                     ws.width = size.width.max(1);
@@ -1857,27 +1879,44 @@ fn run_with_event_loop_and_canvas(
 }
 
 #[cfg(target_arch = "wasm32")]
-fn sync_canvas_backing_size(canvas: &web_sys::HtmlCanvasElement) -> PhysicalSize<u32> {
+fn sync_canvas_backing_size(
+    canvas: &web_sys::HtmlCanvasElement,
+    config: &PlayerConfig,
+) -> PhysicalSize<u32> {
     let fallback_width = canvas.width().max(1);
     let fallback_height = canvas.height().max(1);
+
+    if matches!(
+        config.web_canvas_resize_policy,
+        WebCanvasResizePolicy::Manual
+    ) {
+        return PhysicalSize::new(fallback_width, fallback_height);
+    }
 
     let Some(window) = web_sys::window() else {
         return PhysicalSize::new(fallback_width, fallback_height);
     };
 
-    let css_width = window
-        .inner_width()
-        .ok()
-        .and_then(|value| value.as_f64())
-        .filter(|value| *value > 0.0)
+    let rect = canvas.get_bounding_client_rect();
+    let css_width = positive_f64(rect.width())
+        .or_else(|| {
+            window
+                .inner_width()
+                .ok()
+                .and_then(|value| value.as_f64())
+                .filter(|value| *value > 0.0)
+        })
         .unwrap_or(fallback_width as f64);
-    let css_height = window
-        .inner_height()
-        .ok()
-        .and_then(|value| value.as_f64())
-        .filter(|value| *value > 0.0)
+    let css_height = positive_f64(rect.height())
+        .or_else(|| {
+            window
+                .inner_height()
+                .ok()
+                .and_then(|value| value.as_f64())
+                .filter(|value| *value > 0.0)
+        })
         .unwrap_or(fallback_height as f64);
-    let scale = window.device_pixel_ratio().max(1.0);
+    let scale = web_render_scale(&window, config);
     let width = physical_canvas_extent(css_width, scale);
     let height = physical_canvas_extent(css_height, scale);
 
@@ -1889,6 +1928,29 @@ fn sync_canvas_backing_size(canvas: &web_sys::HtmlCanvasElement) -> PhysicalSize
     }
 
     PhysicalSize::new(width, height)
+}
+
+#[cfg(target_arch = "wasm32")]
+fn positive_f64(value: f64) -> Option<f64> {
+    value
+        .is_finite()
+        .then_some(value)
+        .filter(|value| *value > 0.0)
+}
+
+#[cfg(target_arch = "wasm32")]
+fn web_render_scale(window: &web_sys::Window, config: &PlayerConfig) -> f64 {
+    let dpr = window.device_pixel_ratio().max(1.0);
+    let scale = match config.web_render_scale_mode {
+        WebRenderScaleMode::DevicePixelRatio => dpr,
+        WebRenderScaleMode::Fixed => config.web_fixed_render_scale,
+        WebRenderScaleMode::Capped => dpr.min(config.web_max_render_scale),
+    };
+    assert!(
+        scale.is_finite() && scale > 0.0,
+        "PlayerConfig web render scale must be a positive finite number"
+    );
+    scale
 }
 
 #[cfg(target_arch = "wasm32")]

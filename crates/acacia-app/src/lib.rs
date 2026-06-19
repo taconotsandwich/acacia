@@ -16,7 +16,10 @@ pub use app::TickPanic;
 #[cfg(feature = "console")]
 pub use console_plugin::ConsolePlugin;
 pub use layer_settings::LayerSettings;
-pub use player_config::{ColorSpace, CursorLockMode, FullscreenMode, PlayerConfig};
+pub use player_config::{
+    ColorSpace, CursorLockMode, FullscreenMode, PlayerConfig, WebCanvasResizePolicy,
+    WebRenderScaleMode,
+};
 pub use plugin::{Plugin, PluginGroup};
 #[cfg(feature = "profiler-gpu")]
 pub use profiler_plugin::PendingGpuPassTimings;
