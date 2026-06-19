@@ -101,6 +101,14 @@ pub struct RuntimePlayBackend {
     viewport_resized_pending: bool,
 }
 
+#[derive(Clone, Debug, PartialEq)]
+pub struct RuntimeInputDebugState {
+    pub keyboard_held: Vec<String>,
+    pub mouse_held: Vec<String>,
+    pub mouse_position: [f32; 2],
+    pub mouse_delta: [f32; 2],
+}
+
 /// One active play session: the live world plus the identity needed to read it
 /// back into a [`NodeFile`].
 struct PlaySession {
@@ -143,6 +151,41 @@ impl Default for RuntimePlayBackend {
 impl RuntimePlayBackend {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    pub fn input_debug_state(&self) -> Result<RuntimeInputDebugState, PlayError> {
+        let session = self.session.as_ref().ok_or(PlayError::NotActive)?;
+        let input = session
+            .app
+            .world
+            .get_resource::<InputResource>()
+            .ok_or_else(|| {
+                PlayError::backend(
+                    "this play session has no input state (only scripted sessions expose input)",
+                )
+            })?;
+        let mut keyboard_held = input
+            .raw_state
+            .keyboard
+            .held
+            .iter()
+            .filter_map(|id| input.interner.resolve(id.0).map(str::to_string))
+            .collect::<Vec<_>>();
+        let mut mouse_held = input
+            .raw_state
+            .mouse
+            .held
+            .iter()
+            .filter_map(|id| input.interner.resolve(id.0).map(str::to_string))
+            .collect::<Vec<_>>();
+        keyboard_held.sort();
+        mouse_held.sort();
+        Ok(RuntimeInputDebugState {
+            keyboard_held,
+            mouse_held,
+            mouse_position: input.raw_state.mouse.position,
+            mouse_delta: input.raw_state.mouse.delta,
+        })
     }
 
     fn viewport_size(&self) -> (u32, u32) {
