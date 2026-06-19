@@ -30,10 +30,7 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
     args.remove(0);
 
     match command.as_str() {
-        "actions" => {
-            print_actions();
-            Ok(())
-        }
+        "actions" => actions(args),
         "verify" => verify(args),
         "help" | "-h" | "--help" => {
             print_help();
@@ -46,7 +43,11 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
 fn verify(args: Vec<String>) -> Result<(), String> {
     let options = VerifyOptions::parse(args)?;
     if options.actions {
-        print_actions();
+        if options.json {
+            println!("{}", actions_json());
+        } else {
+            print_actions(false);
+        }
         return Ok(());
     }
     if options.help {
@@ -125,8 +126,50 @@ fn verify(args: Vec<String>) -> Result<(), String> {
 fn print_help() {
     println!("acacia-dev");
     println!();
-    println!("  acacia-dev actions");
+    println!("  acacia-dev actions [--coverage|--json]");
     println!("  acacia-dev verify [fast|editor|replay|ui-doc|input|viewport|tilemap|coreclr|gpu|gpu-runtime|gpu-readback|gpu-shell|ui-linux|ui-mac|dogfood|dogfood-runtime|release|all] [--list|--dry-run|--keep-going|--json|--only <text>|--skip <text>|--timeout <seconds>|--log-dir <path>|--actions]");
+}
+
+fn actions(args: Vec<String>) -> Result<(), String> {
+    let options = ActionOptions::parse(args)?;
+    if options.help {
+        print_actions_help();
+    } else if options.json {
+        println!("{}", actions_json());
+    } else {
+        print_actions(options.coverage);
+    }
+    Ok(())
+}
+
+fn print_actions_help() {
+    println!("acacia-dev actions");
+    println!();
+    println!("  --coverage  include runnable/deferred/not-implemented coverage metadata");
+    println!("  --json      emit machine-readable action inventory with coverage metadata");
+    println!("  --help      show this help");
+}
+
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+struct ActionOptions {
+    coverage: bool,
+    json: bool,
+    help: bool,
+}
+
+impl ActionOptions {
+    fn parse(args: Vec<String>) -> Result<Self, String> {
+        let mut options = Self::default();
+        for arg in args {
+            match arg.as_str() {
+                "--coverage" => options.coverage = true,
+                "--json" => options.json = true,
+                "help" | "-h" | "--help" => options.help = true,
+                other => return Err(format!("unknown actions option '{other}'")),
+            }
+        }
+        Ok(options)
+    }
 }
 
 fn print_verify_help() {
@@ -1389,6 +1432,24 @@ fn dogfood_runtime_steps() -> Vec<Step> {
 fn release_steps() -> Vec<Step> {
     vec![
         Step::command(
+            "build target and profile contract tests",
+            "cargo",
+            vec!["test", "-p", "acacia-cli", "platform::"],
+        )
+        .with_timeout(Duration::from_secs(180)),
+        Step::command(
+            "desktop bundle contract tests",
+            "cargo",
+            vec!["test", "-p", "acacia-cli", "bundle::test_bundle_"],
+        )
+        .with_timeout(Duration::from_secs(180)),
+        Step::command(
+            "editor build route streaming tests",
+            "cargo",
+            vec!["test", "-p", "acacia-editor", "run_streaming_command"],
+        )
+        .with_timeout(Duration::from_secs(180)),
+        Step::command(
             "release CLI build",
             "cargo",
             vec!["build", "-p", "acacia-cli", "--release"],
@@ -1430,6 +1491,44 @@ struct ActionSpec {
     action: &'static str,
     cases: &'static [CaseKind],
 }
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum CoverageStatus {
+    Covered,
+    Deferred,
+    NotImplemented,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+struct ActionCoverage {
+    status: CoverageStatus,
+    tiers: &'static [&'static str],
+    detail: &'static str,
+}
+
+const TIERS_NONE: &[&str] = &[];
+const TIERS_EDITOR: &[&str] = &["editor"];
+const TIERS_EDITOR_REPLAY: &[&str] = &["editor", "replay"];
+const TIERS_EDITOR_CORECLR_DOGFOOD_RUNTIME: &[&str] = &["editor", "coreclr", "dogfood-runtime"];
+const TIERS_EDITOR_DOGFOOD: &[&str] = &["editor", "dogfood"];
+const TIERS_UI_DOC_EDITOR: &[&str] = &["ui-doc", "editor"];
+const TIERS_INPUT_CORECLR: &[&str] = &["input", "coreclr"];
+const TIERS_INPUT_CORECLR_DOGFOOD_RUNTIME: &[&str] = &["input", "coreclr", "dogfood-runtime"];
+const TIERS_VIEWPORT: &[&str] = &["viewport"];
+const TIERS_VIEWPORT_GPU_SHELL: &[&str] = &["viewport", "gpu-shell"];
+const TIERS_TILEMAP: &[&str] = &["tilemap"];
+const TIERS_REPLAY: &[&str] = &["replay"];
+const TIERS_CORECLR_DOGFOOD_RUNTIME: &[&str] = &["coreclr", "dogfood-runtime"];
+const TIERS_GPU_RUNTIME: &[&str] = &["gpu-runtime"];
+const TIERS_RELEASE: &[&str] = &["release"];
+const TIERS_UI_LINUX: &[&str] = &["ui-linux"];
+const TIERS_UI_MAC: &[&str] = &["ui-mac"];
+const TIERS_NATIVE_UI: &[&str] = &["ui-linux", "ui-mac"];
+const TIERS_DOGFOOD: &[&str] = &["dogfood"];
+const TIERS_DOGFOOD_RUNTIME: &[&str] = &["dogfood-runtime"];
+const TIERS_DOGFOOD_AND_RUNTIME: &[&str] = &["dogfood", "dogfood-runtime"];
+const UNMAPPED_COVERAGE_DETAIL: &str =
+    "No local verifier mapping has been recorded for this action.";
 
 const ACTIONS: &[ActionSpec] = &[
     action(
@@ -2097,7 +2196,254 @@ const fn action(
     }
 }
 
-fn print_actions() {
+fn covered(tiers: &'static [&'static str], detail: &'static str) -> ActionCoverage {
+    ActionCoverage {
+        status: CoverageStatus::Covered,
+        tiers,
+        detail,
+    }
+}
+
+fn deferred(tiers: &'static [&'static str], detail: &'static str) -> ActionCoverage {
+    ActionCoverage {
+        status: CoverageStatus::Deferred,
+        tiers,
+        detail,
+    }
+}
+
+fn not_implemented(detail: &'static str) -> ActionCoverage {
+    ActionCoverage {
+        status: CoverageStatus::NotImplemented,
+        tiers: TIERS_NONE,
+        detail,
+    }
+}
+
+fn action_coverage(spec: &ActionSpec) -> ActionCoverage {
+    match spec.category {
+        "project" => covered(
+            TIERS_EDITOR_REPLAY,
+            "Headless editor workflow and CLI session tests cover project lifecycle, validation errors, state changes, and replayable request artifacts.",
+        ),
+        "world" => covered(
+            TIERS_EDITOR,
+            "Headless editor workflow tests cover world creation, open/save/close behavior, reload, and path validation.",
+        ),
+        "hierarchy" => covered(
+            TIERS_EDITOR,
+            "Headless editor workflow tests cover hierarchy mutation, selection, validation failures, and undo/redo behavior.",
+        ),
+        "transform" => covered(
+            TIERS_EDITOR,
+            "Headless editor workflow tests cover transform reads/writes, dimension rules, malformed payloads, and undo/redo behavior.",
+        ),
+        "inspector" => covered(
+            TIERS_EDITOR,
+            "Headless editor workflow tests cover component attach/remove, field editing, reference handling, validation, and undo/redo behavior.",
+        ),
+        "scripts" => covered(
+            TIERS_EDITOR_CORECLR_DOGFOOD_RUNTIME,
+            "Editor workflow tests cover script authoring routes; CoreCLR and dogfood-runtime tiers cover build/play execution paths.",
+        ),
+        "assets" => covered(
+            TIERS_EDITOR_DOGFOOD,
+            "Editor and dogfood tests cover asset registry state, folder and file mutations, traversal rejection, metadata, and missing committed asset checks.",
+        ),
+        "ui-document" => covered(
+            TIERS_UI_DOC_EDITOR,
+            "The ui-doc tier and editor workflow tests cover authoring IDs, markup/style mutations, linked CSS validation, and undo/redo behavior.",
+        ),
+        "console-jobs" => covered(
+            TIERS_EDITOR,
+            "Headless editor workflow tests cover console state, command dispatch, job queue transitions, and failure artifacts.",
+        ),
+        "play" => play_action_coverage(spec.action),
+        "viewport" => viewport_action_coverage(spec.action),
+        "tilemap" => covered(
+            TIERS_TILEMAP,
+            "The tilemap tier covers visible ranges, isometric picking, viewport draw prep, collision geometry, and shader contract parsing.",
+        ),
+        "build" => build_action_coverage(spec.action),
+        "session-replay" => covered(
+            TIERS_REPLAY,
+            "The replay tier covers route inventory, malformed requests, persisted session lines, recorded replay, and payload/root bounds.",
+        ),
+        "linux-ui" => linux_ui_action_coverage(spec.action),
+        "mac-ui" => mac_ui_action_coverage(spec.action),
+        "dogfood" => dogfood_action_coverage(spec.action),
+        "dogfood-runtime" => dogfood_runtime_action_coverage(spec.action),
+        _ => not_implemented(UNMAPPED_COVERAGE_DETAIL),
+    }
+}
+
+fn play_action_coverage(action: &str) -> ActionCoverage {
+    match action {
+        "enter pause step and exit play" | "read play state snapshot" => covered(
+            TIERS_INPUT_CORECLR_DOGFOOD_RUNTIME,
+            "Input, CoreCLR, and dogfood-runtime tiers cover headless play state changes and snapshot reads.",
+        ),
+        "send command keyboard and pointer input"
+        | "reject keyboard input without a runtime backend"
+        | "reject malformed keyboard key lists"
+        | "reject pointer input without coordinates or with malformed buttons"
+        | "deliver pointer coordinates and buttons to a runtime backend" => covered(
+            TIERS_INPUT_CORECLR,
+            "The input tier validates keyboard and pointer routes; CoreCLR input injection proves keyboard state reaches scripts.",
+        ),
+        "render frame" | "preserve authored render components in play overlay" => covered(
+            TIERS_GPU_RUNTIME,
+            "The gpu-runtime tier renders frames offscreen, reads back image artifacts, and preserves UI overlay rendering without a native window.",
+        ),
+        _ => not_implemented(UNMAPPED_COVERAGE_DETAIL),
+    }
+}
+
+fn viewport_action_coverage(action: &str) -> ActionCoverage {
+    match action {
+        "map scaled overlay pointer coordinates into canvas layout space" => covered(
+            TIERS_VIEWPORT,
+            "The viewport tier covers scaled overlay pointer mapping through the UI canvas layout tests.",
+        ),
+        "reload preview world without accumulating stale entities"
+        | "run preview console commands against the viewport world" => covered(
+            TIERS_VIEWPORT_GPU_SHELL,
+            "The viewport and gpu-shell tiers cover headless viewport world reloads and command execution against the preview world.",
+        ),
+        "verify GPU readback and resize in a real desktop session" => deferred(
+            TIERS_NATIVE_UI,
+            "Headless GPU readback and shell viewport tests are wired, but proving a live GPU-backed editor window is deferred to real KDE/macOS GUI sessions.",
+        ),
+        _ => not_implemented(UNMAPPED_COVERAGE_DETAIL),
+    }
+}
+
+fn build_action_coverage(action: &str) -> ActionCoverage {
+    match action {
+        "build scripts" => covered(
+            TIERS_CORECLR_DOGFOOD_RUNTIME,
+            "CoreCLR and dogfood-runtime tiers compile scripts and run isolated script-backed play tests.",
+        ),
+        "reject invalid target or profile" => covered(
+            TIERS_RELEASE,
+            "The release tier runs target/profile contract tests before release builds.",
+        ),
+        "build Linux player" | "build macOS player" => not_implemented(
+            "Full player artifact builds are not wired into the local verifier yet; release currently covers target/profile contracts, bundlers, and CLI/shell release builds.",
+        ),
+        _ => not_implemented(UNMAPPED_COVERAGE_DETAIL),
+    }
+}
+
+fn linux_ui_action_coverage(action: &str) -> ActionCoverage {
+    match action {
+        "detect KDE graphical session"
+        | "reject SSH-only session without DISPLAY or WAYLAND_DISPLAY"
+        | "reject missing XDG_RUNTIME_DIR session bus"
+        | "reject non-KDE desktop for strict KDE coverage"
+        | "reject inconsistent KDE Wayland session variables" => deferred(
+            TIERS_UI_LINUX,
+            "The ui-linux tier has explicit KDE preflight probes, but successful native evidence is deferred until a real KDE GUI session is available.",
+        ),
+        "verify GPU adapter and viewport render readback"
+        | "verify viewport resize readback" => deferred(
+            TIERS_UI_LINUX,
+            "The ui-linux tier is wired to gated viewport readback checks; live KDE swapchain/window evidence is still deferred to a real KDE desktop.",
+        ),
+        "drive KDE window focus keyboard pointer canvas hit testing and text input"
+        | "inspect UI document style controls and linked CSS edits in KDE"
+        | "select tilemap cells and verify viewport overlays in KDE"
+        | "launch editor shell and detect window"
+        | "dump accessibility tree"
+        | "assert core panels and controls visible"
+        | "drive project dialog node selection rename inspector panel switching and play controls" => deferred(
+            TIERS_UI_LINUX,
+            "No committed native KDE automation driver exists yet; this must be completed from a real KDE desktop session.",
+        ),
+        _ => not_implemented(UNMAPPED_COVERAGE_DETAIL),
+    }
+}
+
+fn mac_ui_action_coverage(action: &str) -> ActionCoverage {
+    match action {
+        "detect logged-in macOS GUI session"
+        | "reject SSH-only session without logged-in GUI access"
+        | "reject missing AppKit environment" => covered(
+            TIERS_UI_MAC,
+            "The ui-mac tier has explicit GUI preflight probes for logged-in AppKit-capable macOS sessions and SSH-only/missing-environment rejection.",
+        ),
+        "verify Metal adapter and viewport render readback"
+        | "verify viewport resize readback" => covered(
+            TIERS_UI_MAC,
+            "The ui-mac tier runs gated macOS viewport readback and resize checks on a logged-in macOS GUI host.",
+        ),
+        "drive native focus keyboard pointer canvas hit testing and text input"
+        | "inspect UI document style controls and linked CSS edits on macOS"
+        | "select tilemap cells and verify viewport overlays on macOS"
+        | "launch editor shell and detect native window"
+        | "assert menu event loop focus keyboard and pointer delivery" => deferred(
+            TIERS_UI_MAC,
+            "No committed native macOS automation driver exists yet; this must be completed on a macOS GUI host.",
+        ),
+        _ => not_implemented(UNMAPPED_COVERAGE_DETAIL),
+    }
+}
+
+fn dogfood_action_coverage(action: &str) -> ActionCoverage {
+    match action {
+        "open dogfood project" => covered(
+            TIERS_DOGFOOD,
+            "The dogfood tier opens the committed chess project and verifies the headless authoring surface, nodes, assets, inspector, and UI document IDs.",
+        ),
+        "build scripts and enter play"
+        | "send legal and illegal input"
+        | "reject missing startup node file missing asset and broken script variants" => covered(
+            TIERS_DOGFOOD_AND_RUNTIME,
+            "The dogfood tier validates committed project failures; dogfood-runtime drives the chess script through legal and illegal command-channel moves.",
+        ),
+        "step read save load and build Linux and macOS artifacts" => not_implemented(
+            "Dogfood editor/runtime tiers cover open, read, script play, and failure variants; save/load plus Linux/macOS artifact builds are not wired as one local gate yet.",
+        ),
+        _ => not_implemented(UNMAPPED_COVERAGE_DETAIL),
+    }
+}
+
+fn dogfood_runtime_action_coverage(action: &str) -> ActionCoverage {
+    match action {
+        "compile dogfood chess runtime tests in a separate process"
+        | "drive legal chess moves through the command channel"
+        | "reject illegal chess moves through the command channel" => covered(
+            TIERS_DOGFOOD_RUNTIME,
+            "The dogfood-runtime tier compiles the chess runtime test and runs the ignored CoreCLR command-channel playthrough in isolation.",
+        ),
+        "exercise runtime asset server window keyboard and mouse APIs from scripts" => not_implemented(
+            "The local verifier has CoreCLR keyboard and chess command-channel coverage, but no committed script-driven asset-server/window/mouse API gate yet.",
+        ),
+        _ => not_implemented(UNMAPPED_COVERAGE_DETAIL),
+    }
+}
+
+fn actions_json() -> Value {
+    json!({
+        "actions": ACTIONS.iter().map(action_json).collect::<Vec<_>>(),
+    })
+}
+
+fn action_json(spec: &ActionSpec) -> Value {
+    let coverage = action_coverage(spec);
+    json!({
+        "category": spec.category,
+        "action": spec.action,
+        "cases": spec.cases.iter().map(|case| case.label()).collect::<Vec<_>>(),
+        "coverage": {
+            "status": coverage.status.label(),
+            "tiers": coverage.tiers.iter().copied().collect::<Vec<_>>(),
+            "detail": coverage.detail,
+        },
+    })
+}
+
+fn print_actions(show_coverage: bool) {
     let mut current = "";
     for spec in ACTIONS {
         if spec.category != current {
@@ -2111,6 +2457,15 @@ fn print_actions() {
             .collect::<Vec<_>>()
             .join(", ");
         println!("  - {} [{}]", spec.action, cases);
+        if show_coverage {
+            let coverage = action_coverage(spec);
+            println!(
+                "    coverage: {} via {}",
+                coverage.status.label(),
+                tier_list(coverage.tiers)
+            );
+            println!("    detail: {}", coverage.detail);
+        }
     }
 }
 
@@ -2130,6 +2485,24 @@ impl CaseKind {
     #[cfg(test)]
     fn is_non_happy_path(self) -> bool {
         !matches!(self, Self::Success)
+    }
+}
+
+impl CoverageStatus {
+    fn label(self) -> &'static str {
+        match self {
+            Self::Covered => "covered",
+            Self::Deferred => "deferred",
+            Self::NotImplemented => "not-implemented",
+        }
+    }
+}
+
+fn tier_list(tiers: &[&str]) -> String {
+    if tiers.is_empty() {
+        "none".to_string()
+    } else {
+        tiers.join(", ")
     }
 }
 
@@ -2213,6 +2586,18 @@ mod tests {
         assert!(VerifyOptions::parse(vec!["--timeout".into()]).is_err());
         assert!(VerifyOptions::parse(vec!["--only".into()]).is_err());
         assert!(VerifyOptions::parse(vec!["--log-dir".into()]).is_err());
+    }
+
+    #[test]
+    fn parses_actions_options() {
+        let options = ActionOptions::parse(vec!["--coverage".into(), "--json".into()]).unwrap();
+        assert!(options.coverage);
+        assert!(options.json);
+
+        let help = ActionOptions::parse(vec!["help".into()]).unwrap();
+        assert!(help.help);
+
+        assert!(ActionOptions::parse(vec!["--bad".into()]).is_err());
     }
 
     #[test]
@@ -2512,10 +2897,160 @@ mod tests {
     }
 
     #[test]
+    fn release_tier_covers_build_contracts_before_release_builds() {
+        let steps = release_steps();
+        assert_eq!(steps.len(), 5);
+        assert!(steps.iter().any(|step| step.args.contains(&"platform::")));
+        assert!(steps
+            .iter()
+            .any(|step| step.args.contains(&"bundle::test_bundle_")));
+        assert!(steps
+            .iter()
+            .any(|step| step.args.contains(&"run_streaming_command")));
+        assert!(steps
+            .iter()
+            .any(|step| step.args == vec!["build", "-p", "acacia-cli", "--release"]));
+        assert!(steps
+            .iter()
+            .any(|step| step.args == vec!["build", "-p", "acacia-editor-shell", "--release"]));
+    }
+
+    #[test]
     fn action_case_labels_are_stable() {
         assert_eq!(CaseKind::Failure.label(), "failure");
         assert_eq!(CaseKind::UndoRedo.label(), "undo-redo");
         assert_eq!(CaseKind::Unavailable.label(), "unavailable");
+    }
+
+    #[test]
+    fn action_coverage_marks_native_gui_work_deferred() {
+        let linux = action_coverage(find_action(
+            "linux-ui",
+            "drive KDE window focus keyboard pointer canvas hit testing and text input",
+        ));
+        assert_eq!(linux.status, CoverageStatus::Deferred);
+        assert!(linux.tiers.contains(&"ui-linux"));
+        assert!(linux.detail.contains("real KDE"));
+
+        let mac = action_coverage(find_action(
+            "mac-ui",
+            "assert menu event loop focus keyboard and pointer delivery",
+        ));
+        assert_eq!(mac.status, CoverageStatus::Deferred);
+        assert!(mac.tiers.contains(&"ui-mac"));
+        assert!(mac.detail.contains("macOS GUI"));
+    }
+
+    #[test]
+    fn action_coverage_marks_macos_preflight_and_readback_as_runnable() {
+        let preflight =
+            action_coverage(find_action("mac-ui", "detect logged-in macOS GUI session"));
+        assert_eq!(preflight.status, CoverageStatus::Covered);
+        assert_eq!(preflight.tiers, TIERS_UI_MAC);
+
+        let readback = action_coverage(find_action(
+            "mac-ui",
+            "verify Metal adapter and viewport render readback",
+        ));
+        assert_eq!(readback.status, CoverageStatus::Covered);
+        assert_eq!(readback.tiers, TIERS_UI_MAC);
+
+        let resize = action_coverage(find_action("mac-ui", "verify viewport resize readback"));
+        assert_eq!(resize.status, CoverageStatus::Covered);
+        assert_eq!(resize.tiers, TIERS_UI_MAC);
+    }
+
+    #[test]
+    fn action_coverage_marks_unwired_artifact_and_runtime_gates_not_implemented() {
+        let linux_player = action_coverage(find_action("build", "build Linux player"));
+        assert_eq!(linux_player.status, CoverageStatus::NotImplemented);
+        assert!(linux_player.tiers.is_empty());
+        assert!(linux_player.detail.contains("Full player artifact builds"));
+
+        let runtime_window_mouse = action_coverage(find_action(
+            "dogfood-runtime",
+            "exercise runtime asset server window keyboard and mouse APIs from scripts",
+        ));
+        assert_eq!(runtime_window_mouse.status, CoverageStatus::NotImplemented);
+        assert!(runtime_window_mouse
+            .detail
+            .contains("window/mouse API gate"));
+    }
+
+    #[test]
+    fn action_coverage_maps_headless_work_to_runnable_tiers() {
+        let project = action_coverage(find_action("project", "create project"));
+        assert_eq!(project.status, CoverageStatus::Covered);
+        assert!(project.tiers.contains(&"editor"));
+
+        let render = action_coverage(find_action("play", "render frame"));
+        assert_eq!(render.status, CoverageStatus::Covered);
+        assert_eq!(render.tiers, TIERS_GPU_RUNTIME);
+
+        let tilemap = action_coverage(find_action(
+            "tilemap",
+            "parse tilemap shaders and reject shader contract drift",
+        ));
+        assert_eq!(tilemap.status, CoverageStatus::Covered);
+        assert_eq!(tilemap.tiers, TIERS_TILEMAP);
+
+        let target_validation =
+            action_coverage(find_action("build", "reject invalid target or profile"));
+        assert_eq!(target_validation.status, CoverageStatus::Covered);
+        assert_eq!(target_validation.tiers, TIERS_RELEASE);
+    }
+
+    #[test]
+    fn every_action_has_explicit_coverage_and_known_tiers() {
+        for spec in ACTIONS {
+            let coverage = action_coverage(spec);
+            assert_ne!(
+                coverage.detail, UNMAPPED_COVERAGE_DETAIL,
+                "{} / {} has no explicit coverage mapping",
+                spec.category, spec.action
+            );
+            assert!(
+                !coverage.detail.is_empty(),
+                "{} / {} has no coverage detail",
+                spec.category,
+                spec.action
+            );
+            for tier in coverage.tiers {
+                VerifyTier::parse(tier).unwrap_or_else(|err| {
+                    panic!(
+                        "{} / {} references unknown verifier tier {tier}: {err}",
+                        spec.category, spec.action
+                    )
+                });
+            }
+        }
+    }
+
+    #[test]
+    fn actions_json_includes_coverage_status_and_tiers() {
+        let value = actions_json();
+        let actions = value["actions"].as_array().unwrap();
+        assert_eq!(actions.len(), ACTIONS.len());
+
+        let render = actions
+            .iter()
+            .find(|item| item["category"] == "play" && item["action"] == "render frame")
+            .unwrap();
+        assert_eq!(render["coverage"]["status"], "covered");
+        assert!(render["coverage"]["tiers"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|tier| tier.as_str() == Some("gpu-runtime")));
+
+        let linux_ui = actions
+            .iter()
+            .find(|item| {
+                item["category"] == "linux-ui"
+                    && item["action"] == "launch editor shell and detect window"
+            })
+            .unwrap();
+        assert_eq!(linux_ui["coverage"]["status"], "deferred");
     }
 
     #[test]
@@ -2653,6 +3188,13 @@ mod tests {
             ),
             vec!["missing"]
         );
+    }
+
+    fn find_action(category: &str, action: &str) -> &'static ActionSpec {
+        ACTIONS
+            .iter()
+            .find(|spec| spec.category == category && spec.action == action)
+            .unwrap_or_else(|| panic!("missing action {category} / {action}"))
     }
 
     #[test]
