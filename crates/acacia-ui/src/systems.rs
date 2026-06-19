@@ -26,6 +26,7 @@ use crate::canvas_state::{
     UICanvasState, UiDocumentAssets, UiDocumentStore, UiEvent, UiEventQueue, UiEventType,
     UiFontAssets,
 };
+use crate::css_loader::ExternalStylesheet;
 use crate::dom::DomTree;
 use crate::geometry_cache::{GeometryCache, NodeGeometry};
 
@@ -51,6 +52,11 @@ pub fn ui_canvas_sync_system(world: &mut World) {
 
     let assets_ptr: *const UiDocumentAssets = match world.get_resource::<UiDocumentAssets>() {
         Some(a) => a as *const UiDocumentAssets,
+        None => std::ptr::null(),
+    };
+
+    let server_ptr: *const AssetServer = match world.get_resource::<AssetServer>() {
+        Some(s) => s as *const AssetServer,
         None => std::ptr::null(),
     };
 
@@ -123,8 +129,17 @@ pub fn ui_canvas_sync_system(world: &mut World) {
             .as_deref()
             .or_else(|| cached_document.as_deref());
         if let Some(doc) = document {
+            // The document's own catalog key anchors relative `<link>` hrefs.
+            // SAFETY: AssetServer is a separate resource from the queried
+            // component storage.
+            let document_key = if server_ptr.is_null() {
+                None
+            } else {
+                unsafe { &*server_ptr }.id_to_path(canvas.document.id())
+            };
             let state = build_canvas_state_from_doc(
                 doc,
+                document_key.as_deref(),
                 canvas.mode,
                 canvas.scale_mode,
                 canvas.target_window,
@@ -184,6 +199,7 @@ fn mark_canvas_layout_dirty(state: &mut UICanvasState) {
 
 pub fn build_canvas_state_from_doc(
     doc: &crate::document::UIDocument,
+    document_key: Option<&str>,
     mode: crate::canvas::RenderMode,
     scale_mode: crate::canvas::CanvasScaleMode,
     target_window: WindowId,
@@ -226,12 +242,42 @@ pub fn build_canvas_state_from_doc(
         node.dirty = DirtyFlags::all();
     }
 
+    // Resolve external `<link>` hrefs into catalog keys relative to the
+    // document's own key. Drop them (with a warning) when the document key
+    // cannot be resolved, and dedup so each href is requested only once.
+    let pending_css_keys = if doc.css_hrefs.is_empty() {
+        Vec::new()
+    } else {
+        match document_key {
+            Some(base) => {
+                let mut seen = HashSet::new();
+                let mut keys = Vec::new();
+                for href in &doc.css_hrefs {
+                    let key = resolve_css_href(base, href);
+                    if seen.insert(key.clone()) {
+                        keys.push(key);
+                    }
+                }
+                keys
+            }
+            None => {
+                tracing::warn!(
+                    "UI document key could not be resolved; dropping {} external stylesheet href(s)",
+                    doc.css_hrefs.len()
+                );
+                Vec::new()
+            }
+        }
+    };
+
     UICanvasState {
         dom,
         layout_tree,
         paint_list: PaintList::new(),
         shaped_text: HashMap::new(),
         stylesheets: doc.stylesheets.clone(),
+        pending_css_keys,
+        css_handles: Vec::new(),
         needs_full_rebuild: true,
         last_layout_size: None,
         render_mode: mode,
@@ -257,6 +303,7 @@ pub fn build_canvas_state_from_doc(
 pub fn replace_canvas_state_document(state: &mut UICanvasState, doc: &crate::document::UIDocument) {
     *state = build_canvas_state_from_doc(
         doc,
+        None,
         state.render_mode,
         state.scale_mode,
         state.target_window,
@@ -270,6 +317,107 @@ pub fn replace_canvas_state_document(state: &mut UICanvasState, doc: &crate::doc
         state.depth_test,
         state.face_camera,
     );
+}
+
+/// Resolve an external stylesheet `href` against the document's own catalog
+/// key. Hrefs that are already absolute (`assets://`, `project://`, or a
+/// leading `/`) are used as-is; otherwise the href is joined onto the
+/// directory portion of the document key.
+fn resolve_css_href(document_key: &str, href: &str) -> String {
+    if href.starts_with("assets://") || href.starts_with("project://") || href.starts_with('/') {
+        return href.trim_start_matches('/').to_string();
+    }
+    // Drop any `#fragment` and keep only the directory of the document key.
+    let base_path = document_key.split('#').next().unwrap_or(document_key);
+    match base_path.rsplit_once('/') {
+        Some((dir, _)) => format!("{dir}/{href}"),
+        None => href.to_string(),
+    }
+}
+
+// ---------------------------------------------------------------------------
+// External stylesheet loading: request `.css` assets referenced by `<link>`
+// tags, then restyle the canvas once they arrive.
+//
+// Rendering is intentionally progressive: the document renders with its inline
+// stylesheets first, then restyles when external sheets finish loading (no
+// FOUC-blocking wait). External sheets are appended after all inline sheets so
+// they take precedence in the cascade.
+// ---------------------------------------------------------------------------
+
+/// Request `ExternalStylesheet` loads for any pending css keys on each canvas.
+pub fn ui_css_load_system(world: &mut World) {
+    let server_ptr: *const AssetServer = match world.get_resource::<AssetServer>() {
+        Some(s) => s as *const AssetServer,
+        None => return,
+    };
+
+    let Some(store) = world.get_resource_mut::<UiDocumentStore>() else {
+        return;
+    };
+
+    for (_entity, state) in store.iter_mut() {
+        if state.pending_css_keys.is_empty() {
+            continue;
+        }
+        let pending = std::mem::take(&mut state.pending_css_keys);
+        // SAFETY: AssetServer is a separate resource from UiDocumentStore.
+        let server = unsafe { &*server_ptr };
+        for key in pending {
+            match server.load_key::<ExternalStylesheet>(&key) {
+                Ok(handle) => state.css_handles.push(handle),
+                Err(err) => {
+                    tracing::warn!("failed to load external stylesheet '{key}': {err}");
+                }
+            }
+        }
+    }
+}
+
+/// Poll requested external stylesheet handles; append loaded sheets to the
+/// canvas (after inline sheets) and mark the tree STYLE_DIRTY so styles
+/// re-resolve. Drop handles that failed or went missing.
+pub fn ui_css_restyle_system(world: &mut World) {
+    let Some(store) = world.get_resource_mut::<UiDocumentStore>() else {
+        return;
+    };
+
+    for (_entity, state) in store.iter_mut() {
+        if state.css_handles.is_empty() {
+            continue;
+        }
+
+        let mut restyled = false;
+        let mut i = 0;
+        while i < state.css_handles.len() {
+            match state.css_handles[i].state() {
+                acacia_loader::HandleState::Loaded => {
+                    if let Some(sheet) = state.css_handles[i].get() {
+                        // Append after all inline sheets to give external
+                        // sheets precedence in the cascade.
+                        state.stylesheets.push(sheet.stylesheet.clone());
+                    }
+                    state.css_handles.swap_remove(i);
+                    restyled = true;
+                }
+                acacia_loader::HandleState::Failed | acacia_loader::HandleState::Missing => {
+                    let error = state.css_handles[i]
+                        .error()
+                        .map(|e| e.to_string())
+                        .unwrap_or_else(|| "unknown error".to_string());
+                    tracing::warn!("external stylesheet failed to load: {error}");
+                    state.css_handles.swap_remove(i);
+                }
+                _ => i += 1,
+            }
+        }
+
+        if restyled {
+            state
+                .dom
+                .mark_dirty(state.dom.root, DirtyFlags::STYLE_DIRTY);
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -2357,5 +2505,156 @@ mod tests {
         assert_eq!(instances[1].uv_max, [0.5, 0.75]);
         assert_eq!(instances[2].uv_min, [0.0, 0.0]);
         assert_eq!(instances[2].uv_max, [1.0, 1.0]);
+    }
+
+    // -----------------------------------------------------------------------
+    // External stylesheet loading
+    // -----------------------------------------------------------------------
+
+    fn empty_doc(css_hrefs: Vec<String>) -> crate::document::UIDocument {
+        crate::document::UIDocument {
+            dom: DomTree::new(),
+            stylesheets: Vec::new(),
+            css_hrefs,
+        }
+    }
+
+    fn build_test_state(doc: &crate::document::UIDocument, key: Option<&str>) -> UICanvasState {
+        build_canvas_state_from_doc(
+            doc,
+            key,
+            crate::canvas::RenderMode::ScreenSpaceOverlay,
+            PRIMARY_WINDOW_ID,
+            0,
+            None,
+            100.0,
+            [1.0, 1.0],
+            true,
+            false,
+        )
+    }
+
+    #[test]
+    fn resolve_css_href_joins_relative_to_document_dir() {
+        assert_eq!(
+            resolve_css_href("ui/menu.html", "theme.css"),
+            "ui/theme.css"
+        );
+        assert_eq!(
+            resolve_css_href("ui/menu.html", "styles/theme.css"),
+            "ui/styles/theme.css"
+        );
+        assert_eq!(resolve_css_href("menu.html", "theme.css"), "theme.css");
+    }
+
+    #[test]
+    fn resolve_css_href_passes_absolute_hrefs_through() {
+        assert_eq!(
+            resolve_css_href("ui/menu.html", "assets://theme.css"),
+            "assets://theme.css"
+        );
+        assert_eq!(resolve_css_href("ui/menu.html", "/theme.css"), "theme.css");
+    }
+
+    #[test]
+    fn build_canvas_state_dedups_css_hrefs() {
+        let doc = empty_doc(vec![
+            "theme.css".to_string(),
+            "theme.css".to_string(),
+            "other.css".to_string(),
+        ]);
+        let state = build_test_state(&doc, Some("ui/menu.html"));
+        assert_eq!(
+            state.pending_css_keys,
+            vec!["ui/theme.css".to_string(), "ui/other.css".to_string()],
+            "duplicate hrefs should resolve to a single pending key"
+        );
+    }
+
+    #[test]
+    fn build_canvas_state_drops_css_hrefs_without_document_key() {
+        let doc = empty_doc(vec!["theme.css".to_string()]);
+        let state = build_test_state(&doc, None);
+        assert!(
+            state.pending_css_keys.is_empty(),
+            "unresolvable document key should drop external stylesheet hrefs"
+        );
+    }
+
+    #[test]
+    fn css_load_system_drops_unresolvable_pending_key() {
+        let mut world = World::new();
+        world.insert_resource(UiDocumentStore::new());
+        world.insert_resource(AssetServer::new());
+
+        let entity = world.spawn();
+        let doc = empty_doc(Vec::new());
+        let mut state = build_test_state(&doc, None);
+        state.pending_css_keys = vec!["missing/theme.css".to_string()];
+        world
+            .get_resource_mut::<UiDocumentStore>()
+            .unwrap()
+            .insert(entity, state);
+
+        ui_css_load_system(&mut world);
+
+        let store = world.get_resource::<UiDocumentStore>().unwrap();
+        let state = store.get(entity).unwrap();
+        assert!(
+            state.pending_css_keys.is_empty(),
+            "pending key should be drained even when it cannot be resolved"
+        );
+        assert!(
+            state.css_handles.is_empty(),
+            "no handle should be created for an unresolvable key"
+        );
+    }
+
+    #[test]
+    fn css_restyle_system_appends_loaded_sheet_and_marks_dirty() {
+        let mut server = AssetServer::new();
+        server.register_loader(crate::css_loader::CssLoader);
+        let css_id = acacia_core::AssetId::new();
+        let handle = server.load_from_bytes::<ExternalStylesheet>(css_id, b".x { color: red; }");
+        assert_eq!(handle.state(), acacia_loader::HandleState::Loaded);
+
+        let mut world = World::new();
+        world.insert_resource(UiDocumentStore::new());
+
+        let entity = world.spawn();
+        let doc = empty_doc(Vec::new());
+        let mut state = build_test_state(&doc, None);
+        // Start with no dirty flags so the restyle dirtying is observable.
+        for node in &mut state.dom.nodes {
+            node.dirty = DirtyFlags::empty();
+        }
+        let inline_count = state.stylesheets.len();
+        state.css_handles.push(handle);
+        world
+            .get_resource_mut::<UiDocumentStore>()
+            .unwrap()
+            .insert(entity, state);
+
+        ui_css_restyle_system(&mut world);
+
+        let store = world.get_resource::<UiDocumentStore>().unwrap();
+        let state = store.get(entity).unwrap();
+        assert_eq!(
+            state.stylesheets.len(),
+            inline_count + 1,
+            "loaded external sheet should be appended after inline sheets"
+        );
+        assert!(
+            state.css_handles.is_empty(),
+            "loaded handle should be removed once consumed"
+        );
+        assert!(
+            state
+                .dom
+                .node(state.dom.root)
+                .dirty
+                .contains(DirtyFlags::STYLE_DIRTY),
+            "root should be marked STYLE_DIRTY so styles re-resolve"
+        );
     }
 }

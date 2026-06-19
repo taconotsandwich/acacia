@@ -1,6 +1,7 @@
 pub mod canvas;
 pub mod canvas_serde;
 pub mod canvas_state;
+pub mod css_loader;
 pub mod document;
 pub mod document_loader;
 pub mod dom;
@@ -16,6 +17,7 @@ pub use canvas_serde::register_ui_canvas_descriptor;
 pub use canvas_state::{
     UICanvasState, UiDocumentAssets, UiDocumentStore, UiEvent, UiEventQueue, UiEventType,
 };
+pub use css_loader::{CssLoader, ExternalStylesheet};
 pub use document::UIDocument;
 pub use document_loader::{parse_ui_document, UIDocumentLoader};
 pub use dom::{DomNode, DomTree};

@@ -613,6 +613,8 @@ pub unsafe extern "C" fn acacia_ui_canvas_set_markup(
         let doc = acacia_ui::parse_ui_document(&markup);
         let new_state = acacia_ui::systems::build_canvas_state_from_doc(
             &doc,
+            // Inline markup has no catalog key to anchor relative `<link>` hrefs.
+            None,
             mode,
             scale_mode,
             target_window,
@@ -1525,6 +1527,8 @@ mod tests {
             paint_list: acacia_ui_paint::PaintList::new(),
             shaped_text: std::collections::HashMap::new(),
             stylesheets: Vec::new(),
+            pending_css_keys: Vec::new(),
+            css_handles: Vec::new(),
             needs_full_rebuild: false,
             last_layout_size: None,
             render_mode: acacia_ui::RenderMode::ScreenSpaceOverlay,

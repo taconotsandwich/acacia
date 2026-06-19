@@ -9,11 +9,12 @@ use acacia_ui_paint::{
 use acacia_ui_text::{FontSystem, GlyphAtlas};
 
 use crate::canvas_state::{UiDocumentAssets, UiDocumentStore, UiEventQueue, UiFontAssets};
+use crate::css_loader::CssLoader;
 use crate::document_loader::UIDocumentLoader;
 use crate::systems::{
-    ui_canvas_sync_system, ui_font_asset_sync_system, ui_gpu_upload_system, ui_input_system,
-    ui_layout_system, ui_paint_system, ui_style_resolution_system, ui_text_shaping_system,
-    ui_transition_system,
+    ui_canvas_sync_system, ui_css_load_system, ui_css_restyle_system, ui_font_asset_sync_system,
+    ui_gpu_upload_system, ui_input_system, ui_layout_system, ui_paint_system,
+    ui_style_resolution_system, ui_text_shaping_system, ui_transition_system,
 };
 
 pub struct UiPlugin;
@@ -68,12 +69,15 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
         server.register_loader(acacia_sprite::SpriteLoader);
         server.register_loader(acacia_sprite::TextureAtlasLoader);
         server.register_loader(UIDocumentLoader);
+        server.register_loader(CssLoader);
     }
 
     app.world.register_component::<crate::UICanvas>("UICanvas");
 
     app.add_exclusive_system(Phase::LateUpdate, ui_canvas_sync_system);
     app.add_exclusive_system(Phase::LateUpdate, ui_input_system);
+    app.add_exclusive_system(Phase::LateUpdate, ui_css_load_system);
+    app.add_exclusive_system(Phase::LateUpdate, ui_css_restyle_system);
     app.add_exclusive_system(Phase::LateUpdate, ui_style_resolution_system);
     app.add_exclusive_system(Phase::LateUpdate, ui_transition_system);
     app.add_exclusive_system(Phase::LateUpdate, ui_font_asset_sync_system);

@@ -10,6 +10,7 @@ use acacia_ui_text::ShapedText;
 
 use acacia_ui_style::Stylesheet;
 
+use crate::css_loader::ExternalStylesheet;
 use crate::document::UIDocument;
 use crate::dom::DomTree;
 use crate::geometry_cache::GeometryCache;
@@ -123,6 +124,12 @@ pub struct UICanvasState {
     pub paint_list: PaintList,
     pub shaped_text: HashMap<u32, ShapedText>,
     pub stylesheets: Vec<Stylesheet>,
+    /// External stylesheet catalog keys resolved from `<link>` hrefs that have
+    /// not yet been requested from the asset server.
+    pub pending_css_keys: Vec<String>,
+    /// Requested `ExternalStylesheet` handles awaiting load. Polled each frame;
+    /// once loaded their stylesheets are appended to `stylesheets`.
+    pub css_handles: Vec<Handle<ExternalStylesheet>>,
     pub needs_full_rebuild: bool,
     pub last_layout_size: Option<[f32; 2]>,
     pub render_mode: crate::canvas::RenderMode,
