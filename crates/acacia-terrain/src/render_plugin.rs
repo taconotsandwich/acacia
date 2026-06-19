@@ -30,7 +30,7 @@ use acacia_ecs::Phase;
 use acacia_render::RenderPipeline;
 
 use crate::debug::{TerrainDebugSettings, TerrainRenderSettings};
-use crate::gpu_storage::allocate_terrain_gpu_storage_system;
+use crate::gpu_storage::{allocate_terrain_gpu_storage_system, TerrainGpuStorage};
 use crate::layer_upload::upload_terrain_layer_textures_system;
 use crate::render::{TerrainDebugLodFeature, TerrainGBufferFeature, TerrainShadowFeature};
 use crate::render_resources::register_lazy_init_system;
@@ -65,6 +65,11 @@ impl Plugin for TerrainRenderPlugin {
         if app.world.get_resource::<TerrainRenderSettings>().is_none() {
             app.add_resource(TerrainRenderSettings::default());
         }
+        // `allocate_terrain_gpu_storage_system` attaches this to every
+        // terrain entity; registration must happen here because the
+        // data-only `TerrainPlugin` never references the GPU half.
+        app.world
+            .register_component::<TerrainGpuStorage>("TerrainGpuStorage");
         // Lazy GPU pipeline init (EarlyUpdate). Safe no-ops without
         // `GpuDevice` / `RenderTargetSettings`.
         register_lazy_init_system(app);
@@ -112,6 +117,18 @@ mod tests {
         // panic, and `TerrainDebugSettings` must still be installed
         // so authoring tools can probe it.
         assert!(app.world.get_resource::<TerrainDebugSettings>().is_some());
+    }
+
+    #[test]
+    fn plugin_registers_terrain_gpu_storage_component() {
+        let mut app = App::new();
+        app.add_plugin(TerrainRenderPlugin);
+        // `allocate_terrain_gpu_storage_system` calls
+        // `World::add_component::<TerrainGpuStorage>`, which panics for
+        // unregistered component types; only this plugin can register it
+        // because the data-only `TerrainPlugin` omits the GPU half.
+        let tid = acacia_core::ComponentTypeId::of::<TerrainGpuStorage>();
+        assert!(app.world.component_registry().get(tid).is_some());
     }
 
     #[test]

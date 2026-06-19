@@ -5,8 +5,8 @@ use acacia_gpu::{
 use acacia_material::{
     CompositeFeature, DecalFeature, DefaultMaterialBindGroups, DeferredLightingFeature,
     ForwardPlusConfig, ForwardPlusLightingFeature, GBufferFeature, MaterialBindGroupStore,
-    OpaqueUnlitFeature, ShadowDepthPipelineRes, ShadowFeature, SkyboxFeature, TonemapConfig,
-    TonemapFeature, TransparentFeature,
+    OpaqueUnlitFeature, ShadowDepthPipelineRes, ShadowFeature, SkyboxCubemapConfig, SkyboxFeature,
+    TonemapConfig, TonemapFeature, TransparentFeature,
 };
 use acacia_post::{
     AntiAliasingConfig, AntiAliasingFeature, AntiAliasingMode, BloomConfig, BloomFeature,
@@ -255,6 +255,20 @@ fn setting_bool(settings: &toml::Table, key: &str, default: bool) -> Result<bool
         .ok_or_else(|| format!("setting \"{key}\" must be a boolean"))
 }
 
+fn setting_string(settings: &toml::Table, key: &str) -> Result<Option<String>, String> {
+    let Some(value) = settings.get(key) else {
+        return Ok(None);
+    };
+
+    let Some(value) = value.as_str() else {
+        return Err(format!("setting \"{key}\" must be a string"));
+    };
+    if value.is_empty() {
+        return Ok(None);
+    }
+    Ok(Some(value.to_string()))
+}
+
 fn color_grading_mode_from_settings(settings: &toml::Table) -> Result<ColorGradingMode, String> {
     match setting_u32(settings, "mode", 1)? {
         0 => Ok(ColorGradingMode::Off),
@@ -345,7 +359,41 @@ struct BuiltPipeline {
     pipeline: RenderPipeline,
     shadow_config: Option<ShadowConfig>,
     indirect_draw_config: Option<IndirectDrawConfig>,
+    skybox_config: Option<SkyboxCubemapConfig>,
     target_settings: RenderTargetSettings,
+}
+
+/// Face keys for the skybox cubemap settings, in `Skybox` layer order.
+const SKYBOX_FACE_KEYS: [&str; 6] = [
+    "face_px", "face_nx", "face_py", "face_ny", "face_pz", "face_nz",
+];
+
+/// Parse the optional cubemap settings of the `acacia::skybox` feature.
+/// Returns `Ok(None)` when no faces are set (the skybox stays disabled
+/// until something else populates the `Skybox` resource); setting only
+/// some of the six faces is an error.
+fn skybox_config_from_settings(
+    settings: &toml::Table,
+) -> Result<Option<SkyboxCubemapConfig>, String> {
+    let mut faces = Vec::with_capacity(6);
+    for key in SKYBOX_FACE_KEYS {
+        faces.push(setting_string(settings, key)?);
+    }
+    if faces.iter().all(Option::is_none) {
+        return Ok(None);
+    }
+    if let Some(index) = faces.iter().position(Option::is_none) {
+        return Err(format!(
+            "skybox cubemap needs all six faces; setting \"{}\" is missing",
+            SKYBOX_FACE_KEYS[index]
+        ));
+    }
+
+    let faces: Vec<String> = faces.into_iter().map(Option::unwrap).collect();
+    Ok(Some(SkyboxCubemapConfig {
+        faces: faces.try_into().expect("six face keys"),
+        intensity: setting_non_negative_f32(settings, "intensity", 1.0)?,
+    }))
 }
 
 fn indirect_draw_config_from_settings(
@@ -436,6 +484,7 @@ fn build_pipeline_from_config(config: &PipelineConfig) -> Result<BuiltPipeline, 
     let mut pipeline = RenderPipeline::new();
     let mut shadow_config = None;
     let mut indirect_draw_config = None;
+    let mut skybox_config = None;
     let target_settings = render_target_settings_from_config(&config.render_target)?;
     validate_initial_arp_order(config)?;
     for feature_config in &config.features {
@@ -466,6 +515,9 @@ fn build_pipeline_from_config(config: &PipelineConfig) -> Result<BuiltPipeline, 
                 &feature_config.settings,
             )?);
         }
+        if feature_config.id == "acacia::skybox" && feature_config.enabled {
+            skybox_config = skybox_config_from_settings(&feature_config.settings)?;
+        }
 
         let feature = builtin_feature(&feature_config.id, &feature_config.settings)?;
         pipeline.add_feature_enabled(feature, feature_config.enabled);
@@ -483,6 +535,7 @@ fn build_pipeline_from_config(config: &PipelineConfig) -> Result<BuiltPipeline, 
         pipeline,
         shadow_config,
         indirect_draw_config,
+        skybox_config,
         target_settings,
     })
 }
@@ -894,9 +947,28 @@ pub unsafe extern "C" fn acacia_render_pipeline_apply_config(
         } else {
             world.remove_resource::<IndirectDrawBuffer>();
         }
+        // The cubemap itself is built by the load_skybox_cubemap PreRender
+        // system, which also tears the skybox down when the config goes away.
+        if let Some(skybox_config) = built.skybox_config {
+            world.insert_resource(skybox_config);
+        } else {
+            world.remove_resource::<SkyboxCubemapConfig>();
+        }
         rebuild_material_pipeline_resources(world, &built.target_settings);
         world.insert_resource(built.target_settings);
-        world.insert_resource(built.pipeline);
+        // The config vocabulary only covers the built-in features; anything
+        // a plugin registered directly (terrain, tilemap, ...) would be
+        // silently dropped by the wholesale replace, so carry those entries
+        // over in their original relative order.
+        let mut pipeline = built.pipeline;
+        if let Some(previous) = world.remove_resource::<RenderPipeline>() {
+            for (feature, enabled) in previous.into_features() {
+                if !is_initial_native_feature(feature.id()) {
+                    pipeline.add_feature_enabled(feature, enabled);
+                }
+            }
+        }
+        world.insert_resource(pipeline);
         StatusCode::Ok
     }) {
         Some(status) => status,
@@ -1451,15 +1523,83 @@ enabled = true
             unsafe { acacia_render_pipeline_apply_config(config.as_ptr(), config.len() as i32) };
 
         assert_eq!(status, StatusCode::Ok);
-        assert_eq!(acacia_render_pipeline_get_feature_count(), 4);
+        // The seeded "acacia::tonemap" TestFeature is config-expressible, so
+        // the config's instance replaces it; "acacia::opaque" is outside the
+        // config vocabulary and is carried over after the configured set.
+        assert_eq!(acacia_render_pipeline_get_feature_count(), 5);
         assert_eq!(feature_id(0), "acacia::opaque_unlit");
         assert_eq!(feature_id(1), "acacia::tonemap");
         assert_eq!(feature_id(2), "acacia::ui_overlay");
         assert_eq!(feature_id(3), "acacia::composite");
+        assert_eq!(feature_id(4), "acacia::opaque");
         assert_eq!(acacia_render_pipeline_get_feature_enabled(0), 1);
         assert_eq!(acacia_render_pipeline_get_feature_enabled(1), 1);
         assert_eq!(acacia_render_pipeline_get_feature_enabled(2), 0);
         assert_eq!(acacia_render_pipeline_get_feature_enabled(3), 1);
+        assert_eq!(acacia_render_pipeline_get_feature_enabled(4), 1);
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn apply_config_preserves_plugin_features_with_enabled_state() {
+        clear_world_ptr();
+        let mut world = World::new();
+        let mut pipeline = RenderPipeline::new();
+        // Plugin-registered features the config vocabulary cannot express
+        // (registered the way TerrainRenderPlugin does), interleaved with a
+        // config-expressible feature that the apply must replace, not double.
+        pipeline.add_feature(Box::new(TestFeature {
+            id: "acacia::terrain_gbuffer",
+            display_name: "Terrain GBuffer",
+        }));
+        pipeline.add_feature(Box::new(TestFeature {
+            id: "acacia::skybox",
+            display_name: "Old Skybox",
+        }));
+        pipeline.add_feature_enabled(
+            Box::new(TestFeature {
+                id: "acacia::terrain_debug_lod",
+                display_name: "Terrain Debug LOD",
+            }),
+            false,
+        );
+        world.insert_resource(pipeline);
+        set_world_ptr(&mut world as *mut World);
+
+        let config = br#"type = "AcaciaRendererAsset"
+
+[[features]]
+id = "acacia::opaque_unlit"
+enabled = true
+
+[[features]]
+id = "acacia::skybox"
+enabled = true
+
+[[features]]
+id = "acacia::tonemap"
+enabled = true
+
+[[features]]
+id = "acacia::composite"
+enabled = true
+"#;
+
+        let status =
+            unsafe { acacia_render_pipeline_apply_config(config.as_ptr(), config.len() as i32) };
+
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(acacia_render_pipeline_get_feature_count(), 6);
+        assert_eq!(feature_id(0), "acacia::opaque_unlit");
+        assert_eq!(feature_id(1), "acacia::skybox");
+        assert_eq!(feature_id(2), "acacia::tonemap");
+        assert_eq!(feature_id(3), "acacia::composite");
+        // Carried-over plugin features keep relative order and enabled state.
+        assert_eq!(feature_id(4), "acacia::terrain_gbuffer");
+        assert_eq!(feature_id(5), "acacia::terrain_debug_lod");
+        assert_eq!(acacia_render_pipeline_get_feature_enabled(4), 1);
+        assert_eq!(acacia_render_pipeline_get_feature_enabled(5), 0);
 
         clear_world_ptr();
     }
@@ -1965,6 +2105,104 @@ settings = { atlas_size = 4096, cascade_count = 3 }
         assert_eq!(feature_id(0), "acacia::shadow_csm");
         assert_eq!(acacia_render_pipeline_get_feature_enabled(0), 0);
         assert!(world.get_resource::<ShadowConfig>().is_none());
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn apply_config_skybox_faces_insert_cubemap_config() {
+        let mut world = setup_empty();
+        set_world_ptr(&mut world as *mut World);
+
+        let config = br#"type = "AcaciaRendererAsset"
+
+[[features]]
+id = "acacia::opaque_unlit"
+enabled = true
+
+[[features]]
+id = "acacia::skybox"
+enabled = true
+settings = { intensity = 1.5, face_px = "project://assets/sky/px.png", face_nx = "project://assets/sky/nx.png", face_py = "project://assets/sky/py.png", face_ny = "project://assets/sky/ny.png", face_pz = "project://assets/sky/pz.png", face_nz = "project://assets/sky/nz.png" }
+
+[[features]]
+id = "acacia::tonemap"
+enabled = true
+"#;
+
+        let status =
+            unsafe { acacia_render_pipeline_apply_config(config.as_ptr(), config.len() as i32) };
+
+        assert_eq!(status, StatusCode::Ok);
+        let skybox_config = world.resource::<SkyboxCubemapConfig>();
+        assert_eq!(skybox_config.faces[0], "project://assets/sky/px.png");
+        assert_eq!(skybox_config.faces[5], "project://assets/sky/nz.png");
+        assert_eq!(skybox_config.intensity, 1.5);
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn apply_config_skybox_without_faces_removes_cubemap_config() {
+        let mut world = setup_empty();
+        world.insert_resource(SkyboxCubemapConfig {
+            faces: std::array::from_fn(|i| format!("face{i}")),
+            intensity: 1.0,
+        });
+        set_world_ptr(&mut world as *mut World);
+
+        let config = br#"type = "AcaciaRendererAsset"
+
+[[features]]
+id = "acacia::opaque_unlit"
+enabled = true
+
+[[features]]
+id = "acacia::skybox"
+enabled = true
+settings = { intensity = 2.0 }
+
+[[features]]
+id = "acacia::tonemap"
+enabled = true
+"#;
+
+        let status =
+            unsafe { acacia_render_pipeline_apply_config(config.as_ptr(), config.len() as i32) };
+
+        assert_eq!(status, StatusCode::Ok);
+        assert!(world.get_resource::<SkyboxCubemapConfig>().is_none());
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn apply_config_partial_skybox_faces_returns_invalid_argument() {
+        let mut world = setup_populated();
+        set_world_ptr(&mut world as *mut World);
+
+        let config = br#"type = "AcaciaRendererAsset"
+
+[[features]]
+id = "acacia::opaque_unlit"
+enabled = true
+
+[[features]]
+id = "acacia::skybox"
+enabled = true
+settings = { face_px = "project://assets/sky/px.png" }
+
+[[features]]
+id = "acacia::tonemap"
+enabled = true
+"#;
+
+        let status =
+            unsafe { acacia_render_pipeline_apply_config(config.as_ptr(), config.len() as i32) };
+
+        assert_eq!(status, StatusCode::InvalidArgument);
+        assert_eq!(acacia_render_pipeline_get_feature_count(), 2);
+        assert_eq!(feature_id(0), "acacia::opaque");
 
         clear_world_ptr();
     }

@@ -392,6 +392,10 @@ fn apply_runtime_config(app: &mut App, config: &RuntimeConfig) {
                         angle,
                     ));
                 }
+                if let Some(scale) = config.y_sort_scale {
+                    tracing::info!("installing YSortScale({scale}) from acacia.toml");
+                    app.add_resource(acacia_sprite::YSortScale(scale));
+                }
                 app.add_plugin(acacia_sprite::SpritePlugin);
                 app.add_plugin(acacia_physics2d::Physics2DPlugin);
                 app.add_plugin(acacia_tilemap::TilemapPlugin);
@@ -541,6 +545,12 @@ struct RuntimeConfig {
     /// `SpritePlugin` runs when the `"2D"` group is enabled.
     #[serde(default)]
     isometric_angle: Option<f32>,
+    /// Project-configured YSort/IsometricSort depth scale, sourced from
+    /// `acacia.toml`'s `[rendering_2d].y_sort_scale`. The runtime installs
+    /// `YSortScale(scale)` before `SpritePlugin` runs when the `"2D"` group
+    /// is enabled.
+    #[serde(default)]
+    y_sort_scale: Option<f32>,
     #[serde(default = "default_max_save_slots")]
     max_save_slots: u32,
     #[serde(default = "default_persistence_encryption")]
@@ -577,6 +587,7 @@ impl Default for RuntimeConfig {
             plugins: Vec::new(),
             project_settings: Vec::new(),
             isometric_angle: None,
+            y_sort_scale: None,
             max_save_slots: default_max_save_slots(),
             persistence_encryption: default_persistence_encryption(),
             persistence_integrity: default_persistence_integrity(),
@@ -2601,6 +2612,47 @@ mod tests {
             "axis.y mismatch: {} vs {expected_sin}",
             proj.axis.y
         );
+    }
+
+    #[test]
+    fn y_sort_scale_from_config_is_installed_before_sprite_plugin() {
+        let config = RuntimeConfig {
+            plugins: vec!["2D".to_string()],
+            y_sort_scale: Some(100.0),
+            ..RuntimeConfig::default()
+        };
+
+        let mut app = App::new();
+        app.add_plugins(MinimalPlugins);
+        app.add_plugin(acacia_node::NodePlugin);
+        app.add_plugin(acacia_loader::AssetLoaderPlugin);
+        apply_runtime_config(&mut app, &config);
+
+        let scale = app
+            .world
+            .get_resource::<acacia_sprite::YSortScale>()
+            .expect("YSortScale resource should be present");
+        assert_eq!(scale.0, 100.0);
+    }
+
+    #[test]
+    fn y_sort_scale_defaults_to_one_when_unconfigured() {
+        let config = RuntimeConfig {
+            plugins: vec!["2D".to_string()],
+            ..RuntimeConfig::default()
+        };
+
+        let mut app = App::new();
+        app.add_plugins(MinimalPlugins);
+        app.add_plugin(acacia_node::NodePlugin);
+        app.add_plugin(acacia_loader::AssetLoaderPlugin);
+        apply_runtime_config(&mut app, &config);
+
+        let scale = app
+            .world
+            .get_resource::<acacia_sprite::YSortScale>()
+            .expect("SpritePlugin should default the YSortScale resource");
+        assert_eq!(scale.0, 1.0);
     }
 
     #[test]

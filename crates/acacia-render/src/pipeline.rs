@@ -75,6 +75,16 @@ impl RenderPipeline {
         self.features.push(FeatureEntry { feature, enabled });
     }
 
+    /// Consume the pipeline, yielding every feature with its enabled
+    /// state in registration order. Lets config application carry
+    /// plugin-registered features over into a freshly built pipeline.
+    pub fn into_features(self) -> Vec<(Box<dyn RenderFeature>, bool)> {
+        self.features
+            .into_iter()
+            .map(|entry| (entry.feature, entry.enabled))
+            .collect()
+    }
+
     /// Insert a feature at a specific position.
     pub fn insert_feature(&mut self, index: usize, feature: Box<dyn RenderFeature>) {
         self.features.insert(

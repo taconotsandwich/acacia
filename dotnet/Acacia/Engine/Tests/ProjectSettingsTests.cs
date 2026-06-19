@@ -339,6 +339,69 @@ public class ProjectSettingsTests
     }
 
     [Fact]
+    public void AcaciaRendererAsset_ToPipelineConfigTomlSerializesSkyboxCubemapSettings()
+    {
+        DataBridge.ClearCache();
+        var skyboxId = AssetId.New();
+        LoadDataAsset(
+            skyboxId.ToString(),
+            "type = \"AcaciaSkyboxFeature\"\nintensity = 1.5\nface_px = \"project://assets/sky/px.png\"\nface_nx = \"project://assets/sky/nx.png\"\nface_py = \"project://assets/sky/py.png\"\nface_ny = \"project://assets/sky/ny.png\"\nface_pz = \"project://assets/sky/pz.png\"\nface_nz = \"project://assets/sky/nz.png\"");
+        var s = new AcaciaRendererAsset
+        {
+            feature_assets = new[] { skyboxId.ToString() },
+        };
+
+        var toml = s.ToPipelineConfigToml();
+
+        Assert.Contains("id = \"acacia::skybox\"", toml, StringComparison.Ordinal);
+        Assert.Contains(
+            "settings = { intensity = 1.5, face_px = \"project://assets/sky/px.png\", face_nx = \"project://assets/sky/nx.png\", face_py = \"project://assets/sky/py.png\", face_ny = \"project://assets/sky/ny.png\", face_pz = \"project://assets/sky/pz.png\", face_nz = \"project://assets/sky/nz.png\" }",
+            toml,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AcaciaRendererAsset_ToPipelineConfigTomlOmitsUnsetSkyboxFaces()
+    {
+        DataBridge.ClearCache();
+        var skyboxId = AssetId.New();
+        LoadDataAsset(
+            skyboxId.ToString(),
+            "type = \"AcaciaSkyboxFeature\"");
+        var s = new AcaciaRendererAsset
+        {
+            feature_assets = new[] { skyboxId.ToString() },
+        };
+
+        var toml = s.ToPipelineConfigToml();
+
+        Assert.Contains("id = \"acacia::skybox\"", toml, StringComparison.Ordinal);
+        Assert.Contains("settings = { intensity = 1 }", toml, StringComparison.Ordinal);
+        Assert.DoesNotContain("face_px", toml, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AcaciaSkyboxFeature_ValidateRejectsPartialFacesAndBadIntensity()
+    {
+        DataBridge.ClearCache();
+        var skyboxId = AssetId.New();
+        LoadDataAsset(
+            skyboxId.ToString(),
+            "type = \"AcaciaSkyboxFeature\"\nintensity = -1.0\nface_px = \"project://assets/sky/px.png\"");
+        var s = new AcaciaRendererAsset
+        {
+            feature_assets = new[] { skyboxId.ToString() },
+        };
+
+        var diagnostics = s.Validate();
+
+        Assert.Contains(diagnostics, d => d.Code == "ACRP120" && d.Message.Contains("intensity", StringComparison.Ordinal));
+        Assert.Contains(diagnostics, d => d.Code == "ACRP120" && d.Message.Contains("face_nx", StringComparison.Ordinal));
+        Assert.Contains(diagnostics, d => d.Code == "ACRP120" && d.Message.Contains("face_nz", StringComparison.Ordinal));
+        Assert.DoesNotContain(diagnostics, d => d.Code == "ACRP120" && d.Message.Contains("'face_px'", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void AcaciaRendererAsset_ToPipelineConfigTomlSerializesIndirectDrawFeature()
     {
         DataBridge.ClearCache();

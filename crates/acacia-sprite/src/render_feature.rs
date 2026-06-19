@@ -42,13 +42,9 @@ use crate::instance::{
 use crate::parallax::ParallaxOffset;
 use crate::rect2::Rect2;
 use crate::renderer::SpriteRenderer2D;
-use crate::sort::{IsometricProjection, IsometricSort, YSort};
+use crate::sort::{IsometricProjection, IsometricSort, YSort, YSortScale};
 use crate::sort_key::{encode, MAX_ATLAS_INDEX};
 use crate::sprite_asset::{AlphaMode, Sprite, TextureAtlas};
-
-/// Pinned default y-sort scale. Mirrors `acacia.toml`'s `[2d].y_sort_scale`
-/// when the project config is absent.
-pub const DEFAULT_Y_SORT_SCALE: f32 = 1.0;
 
 /// One sprite ready to be drawn this frame. Carries enough atlas metadata
 /// (GPU texture handle + alpha mode) for the render feature to bind the
@@ -114,6 +110,11 @@ pub fn collect_sprites(world: &World) -> CollectedFrame {
         .get_resource::<PixelsPerUnit>()
         .copied()
         .unwrap_or_default();
+    let y_sort_scale = world
+        .get_resource::<YSortScale>()
+        .copied()
+        .unwrap_or_default()
+        .0;
     let atlas_textures = world.get_resource::<SpriteAtlasTextures>();
     let asset_server = world.get_resource::<acacia_loader::AssetServer>();
 
@@ -292,16 +293,16 @@ pub fn collect_sprites(world: &World) -> CollectedFrame {
                 tracing::error!(
                     "SpriteRenderFeature: entity has both YSort and IsometricSort; preferring YSort"
                 );
-                Some(clamp_to_i16(-transform.position.y * DEFAULT_Y_SORT_SCALE))
+                Some(clamp_to_i16(-transform.position.y * y_sort_scale))
             } else if has_ysort {
-                Some(clamp_to_i16(-transform.position.y * DEFAULT_Y_SORT_SCALE))
+                Some(clamp_to_i16(-transform.position.y * y_sort_scale))
             } else if has_iso {
                 let iso = world
                     .get_resource::<IsometricProjection>()
                     .copied()
                     .unwrap_or_default();
                 Some(clamp_to_i16(
-                    -iso.project(transform.position) * DEFAULT_Y_SORT_SCALE,
+                    -iso.project(transform.position) * y_sort_scale,
                 ))
             } else {
                 None
@@ -1020,6 +1021,38 @@ mod tests {
     }
 
     #[test]
+    fn ysort_scale_resource_resolves_sub_unit_depth() {
+        // Two YSort entities 0.5 world units apart: at the default scale of
+        // 1.0 their orders quantize to the same i16, so the resolved order
+        // must differ only once a project-configured YSortScale spreads the
+        // depth across the i16 range.
+        let order_gap = |world: &World| {
+            let frame = collect_sprites(world);
+            assert_eq!(frame.sprites.len(), 2);
+            let a = crate::sort_key::decode_order(frame.sprites[0].sort_key);
+            let b = crate::sort_key::decode_order(frame.sprites[1].sort_key);
+            (a, b)
+        };
+
+        let mut world = world_with_camera((800, 600));
+        let atlas = loaded_atlas();
+        let sprite = loaded_sprite(atlas);
+        for y in [0.2, 0.7] {
+            let e = world.spawn();
+            world.add_component(e, SpriteRenderer2D::new(sprite.clone()));
+            world.add_component(e, make_global(Vec2::new(0.0, y)));
+            world.add_component(e, YSort);
+        }
+
+        let (a, b) = order_gap(&world);
+        assert_eq!(a, b, "depths 0.5 apart should collapse at scale 1.0");
+
+        world.insert_resource(crate::sort::YSortScale(100.0));
+        let (a, b) = order_gap(&world);
+        assert_ne!(a, b, "YSortScale(100) should resolve 0.5-unit depth");
+    }
+
+    #[test]
     fn collect_clones_animator_resolved_sprite() {
         // The animator's `current_sprite` overrides the renderer's authored
         // sprite at collect time without mutating the component.
@@ -1368,8 +1401,8 @@ mod tests {
         // Verify the sort-key polarity: higher depth → more negative order
         // override → sorts earlier in the ascending sort key list → drawn on
         // top because the encode packs order in the key's sign.
-        let order_a = clamp_to_i16(-depth_a * DEFAULT_Y_SORT_SCALE);
-        let order_b = clamp_to_i16(-depth_b * DEFAULT_Y_SORT_SCALE);
+        let order_a = clamp_to_i16(-depth_a * crate::sort::YSortScale::default().0);
+        let order_b = clamp_to_i16(-depth_b * crate::sort::YSortScale::default().0);
         assert!(
             order_a < order_b,
             "entity A (deeper) should have a more-negative order ({order_a}) than B ({order_b})"

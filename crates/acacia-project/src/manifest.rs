@@ -127,6 +127,12 @@ pub struct Rendering2DConfig {
     /// renderer falls back to the default `x + y` formula
     /// (`axis = (1, 1)`).
     pub isometric_angle: Option<f32>,
+    /// When set, scales the world-space depth of `YSort`/`IsometricSort`
+    /// entities before the renderer quantizes it to an `i16` draw order.
+    /// Raise it when meaningful depth differences are smaller than one
+    /// world unit (e.g. `100.0` for 100-pixels-per-unit maps). When unset,
+    /// the renderer uses `1.0`.
+    pub y_sort_scale: Option<f32>,
 }
 
 impl Rendering2DConfig {
@@ -849,6 +855,21 @@ version = "0.1.0"
         let manifest = ProjectManifest::from_toml(toml).unwrap();
         assert!(manifest.rendering_2d.isometric_angle.is_none());
         assert!(manifest.rendering_2d.isometric_axis().is_none());
+        assert!(manifest.rendering_2d.y_sort_scale.is_none());
+    }
+
+    #[test]
+    fn rendering_2d_y_sort_scale_parses() {
+        let toml = r#"
+[project]
+name = "test"
+version = "0.1.0"
+
+[rendering_2d]
+y_sort_scale = 100.0
+"#;
+        let manifest = ProjectManifest::from_toml(toml).unwrap();
+        assert_eq!(manifest.rendering_2d.y_sort_scale, Some(100.0));
     }
 
     #[test]
@@ -889,6 +910,7 @@ isometric_angle = 30.0
         // user is switching to a "real" iso projection with unit magnitude.
         let cfg = Rendering2DConfig {
             isometric_angle: Some(45.0),
+            y_sort_scale: None,
         };
         let axis = cfg.isometric_axis().unwrap();
         let expected = std::f32::consts::FRAC_1_SQRT_2; // 1 / sqrt(2) ≈ 0.7071

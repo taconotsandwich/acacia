@@ -8,8 +8,8 @@
 //!   runtime handles (see [`loader::SpriteLoader`])
 //! - Components: [`SpriteRenderer2D`], [`Animator2D`], [`ParallaxOffset`]
 //! - Marker components: [`YSort`], [`IsometricSort`], [`ParallaxLayer`]
-//! - Resources: [`SortLayers`], [`IsometricProjection`], [`PixelsPerUnit`], [`ScreenSize`],
-//!   [`VisibilityBitset2D`]
+//! - Resources: [`SortLayers`], [`IsometricProjection`], [`YSortScale`], [`PixelsPerUnit`],
+//!   [`ScreenSize`], [`VisibilityBitset2D`]
 //! - [`SpritePlugin`] — data-only registration (no GPU dependency)
 //! - [`SpriteRenderPlugin`] — registers the sprite render feature; opt-in
 
@@ -78,6 +78,7 @@ pub use renderer::{
 };
 pub use sort::{
     IsometricProjection, IsometricSort, ParallaxLayer, SortLayers, UnknownSortLayer, YSort,
+    YSortScale,
 };
 pub use sort_key::{
     bias_order, decode_atlas, decode_layer, decode_order, decode_tag, decode_translucent, encode,

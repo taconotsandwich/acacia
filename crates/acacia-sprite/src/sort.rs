@@ -173,6 +173,29 @@ impl IsometricProjection {
     }
 }
 
+/// Project-configured scale applied to the world-space depth of `YSort` /
+/// `IsometricSort` entities before the renderer quantizes it to an `i16`
+/// order override (`clamp_to_i16(-depth * scale)`).
+///
+/// The scale sets the sorting granularity: at the default `1.0`, entities
+/// whose depths differ by less than one world unit collapse to the same
+/// order. Projects whose meaningful depth differences are sub-unit (e.g.
+/// 100-pixels-per-unit isometric maps) should raise it accordingly —
+/// `100.0` resolves differences of a hundredth of a unit.
+///
+/// Configured via `acacia.toml`'s `[rendering_2d].y_sort_scale`; the runtime
+/// installs the resource before `SpritePlugin` runs.
+#[derive(Debug, Clone, Copy)]
+pub struct YSortScale(pub f32);
+
+impl Default for YSortScale {
+    fn default() -> Self {
+        Self(1.0)
+    }
+}
+
+impl Resource for YSortScale {}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -21,6 +21,7 @@ pub mod pbr_plugin;
 pub mod plugin;
 pub mod shadow_feature;
 pub mod skybox_feature;
+pub mod skybox_load;
 pub mod sort_key;
 pub mod stylized;
 pub mod systems;
@@ -71,6 +72,7 @@ pub use shadow_feature::{
     ShadowFeature,
 };
 pub use skybox_feature::{SkyboxFeature, SkyboxParams, SkyboxPipelineRes};
+pub use skybox_load::{load_skybox_cubemap, SkyboxCubemapConfig, SkyboxLoadState};
 pub use sort_key::SortKey;
 pub use stylized::{StylizedMaterial, StylizedMaterialUniforms, StylizedPipelineRes};
 pub use systems::{collect_draw_lists, prepare_camera_uniforms, render_pipeline_system};
