@@ -127,7 +127,7 @@ fn print_help() {
     println!("acacia-dev");
     println!();
     println!("  acacia-dev actions [--coverage|--json]");
-    println!("  acacia-dev verify [fast|editor|replay|ui-doc|input|viewport|tilemap|coreclr|gpu|gpu-runtime|gpu-readback|gpu-shell|ui-linux|ui-mac|dogfood|dogfood-runtime|release|all] [--list|--dry-run|--keep-going|--json|--only <text>|--skip <text>|--timeout <seconds>|--log-dir <path>|--actions]");
+    println!("  acacia-dev verify [fast|editor|replay|ui-doc|input|viewport|tilemap|coreclr|gpu|gpu-runtime|gpu-readback|gpu-shell|ui-linux|ui-mac|dogfood|dogfood-runtime|release|build-matrix|all] [--list|--dry-run|--keep-going|--json|--only <text>|--skip <text>|--timeout <seconds>|--log-dir <path>|--actions]");
 }
 
 fn actions(args: Vec<String>) -> Result<(), String> {
@@ -228,6 +228,7 @@ enum VerifyTier {
     Dogfood,
     DogfoodRuntime,
     Release,
+    BuildMatrix,
     All,
 }
 
@@ -250,6 +251,7 @@ impl VerifyTier {
         Self::Dogfood,
         Self::DogfoodRuntime,
         Self::Release,
+        Self::BuildMatrix,
         Self::All,
     ];
 
@@ -272,9 +274,10 @@ impl VerifyTier {
             "dogfood" => Ok(Self::Dogfood),
             "dogfood-runtime" | "runtime-dogfood" | "chess-runtime" => Ok(Self::DogfoodRuntime),
             "release" => Ok(Self::Release),
+            "build-matrix" | "platform-builds" | "player-builds" => Ok(Self::BuildMatrix),
             "all" => Ok(Self::All),
             other => Err(format!(
-                "unknown verify tier '{other}' (expected fast, editor, replay, ui-doc, input, viewport, tilemap, coreclr, gpu, gpu-runtime, gpu-readback, gpu-shell, ui-linux, ui-mac, dogfood, dogfood-runtime, release, or all)"
+                "unknown verify tier '{other}' (expected fast, editor, replay, ui-doc, input, viewport, tilemap, coreclr, gpu, gpu-runtime, gpu-readback, gpu-shell, ui-linux, ui-mac, dogfood, dogfood-runtime, release, build-matrix, or all)"
             )),
         }
     }
@@ -298,6 +301,7 @@ impl VerifyTier {
             Self::Dogfood => "dogfood",
             Self::DogfoodRuntime => "dogfood-runtime",
             Self::Release => "release",
+            Self::BuildMatrix => "build-matrix",
             Self::All => "all",
         }
     }
@@ -321,6 +325,7 @@ impl VerifyTier {
             Self::Dogfood => dogfood_steps(),
             Self::DogfoodRuntime => dogfood_runtime_steps(),
             Self::Release => release_steps(),
+            Self::BuildMatrix => build_matrix_steps(),
             Self::All => {
                 let mut steps = fast_steps();
                 steps.extend(editor_steps());
@@ -336,6 +341,7 @@ impl VerifyTier {
                 steps.extend(dogfood_steps());
                 steps.extend(dogfood_runtime_steps());
                 steps.extend(release_steps());
+                steps.extend(build_matrix_steps());
                 dedup_steps(steps)
             }
         }
@@ -1421,10 +1427,16 @@ fn dogfood_steps() -> Vec<Step> {
 fn dogfood_runtime_steps() -> Vec<Step> {
     vec![
         coreclr_no_run_step("CoreCLR chess rules compile", "chess_play"),
+        coreclr_no_run_step("CoreCLR runtime API probe compile", "runtime_api_probe"),
         isolated_coreclr_step(
             "CoreCLR chess rules",
             "chess_play",
             "chess_full_rules_via_command_channel",
+        ),
+        isolated_coreclr_step(
+            "CoreCLR runtime API probe",
+            "runtime_api_probe",
+            "runtime_window_input_and_asset_server_apis",
         ),
     ]
 }
@@ -1461,7 +1473,41 @@ fn release_steps() -> Vec<Step> {
             vec!["build", "-p", "acacia-editor-shell", "--release"],
         )
         .with_timeout(Duration::from_secs(600)),
+        player_build_step("dogfood macOS player build", "macos"),
     ]
+}
+
+fn build_matrix_steps() -> Vec<Step> {
+    vec![
+        player_build_step("dogfood macOS player build", "macos"),
+        player_build_step("dogfood Linux player build", "linux"),
+        player_build_step("dogfood Windows player build", "windows"),
+        player_build_step("dogfood Android player build", "android"),
+        player_build_step("dogfood iOS player build", "ios"),
+        player_build_step("dogfood iOS simulator player build", "ios-sim"),
+        player_build_step("dogfood Web player build", "web"),
+    ]
+}
+
+fn player_build_step(name: &'static str, target: &'static str) -> Step {
+    Step::command(
+        name,
+        "cargo",
+        vec![
+            "run",
+            "-p",
+            "acacia-cli",
+            "--",
+            "build",
+            "--project",
+            "samples/dogfood-chess",
+            "--profile",
+            "dev",
+            "--target",
+            target,
+        ],
+    )
+    .with_timeout(Duration::from_secs(900))
 }
 
 fn dedup_steps(steps: Vec<Step>) -> Vec<Step> {
@@ -1521,12 +1567,14 @@ const TIERS_REPLAY: &[&str] = &["replay"];
 const TIERS_CORECLR_DOGFOOD_RUNTIME: &[&str] = &["coreclr", "dogfood-runtime"];
 const TIERS_GPU_RUNTIME: &[&str] = &["gpu-runtime"];
 const TIERS_RELEASE: &[&str] = &["release"];
+const TIERS_BUILD_MATRIX: &[&str] = &["build-matrix"];
 const TIERS_UI_LINUX: &[&str] = &["ui-linux"];
 const TIERS_UI_MAC: &[&str] = &["ui-mac"];
 const TIERS_NATIVE_UI: &[&str] = &["ui-linux", "ui-mac"];
 const TIERS_DOGFOOD: &[&str] = &["dogfood"];
 const TIERS_DOGFOOD_RUNTIME: &[&str] = &["dogfood-runtime"];
 const TIERS_DOGFOOD_AND_RUNTIME: &[&str] = &["dogfood", "dogfood-runtime"];
+const TIERS_DOGFOOD_BUILD_MATRIX: &[&str] = &["dogfood", "build-matrix"];
 const UNMAPPED_COVERAGE_DETAIL: &str =
     "No local verifier mapping has been recorded for this action.";
 
@@ -2328,8 +2376,9 @@ fn build_action_coverage(action: &str) -> ActionCoverage {
             TIERS_RELEASE,
             "The release tier runs target/profile contract tests before release builds.",
         ),
-        "build Linux player" | "build macOS player" => not_implemented(
-            "Full player artifact builds are not wired into the local verifier yet; release currently covers target/profile contracts, bundlers, and CLI/shell release builds.",
+        "build Linux player" | "build macOS player" => covered(
+            TIERS_BUILD_MATRIX,
+            "The build-matrix tier runs real dogfood player artifact builds for every declared target platform.",
         ),
         _ => not_implemented(UNMAPPED_COVERAGE_DETAIL),
     }
@@ -2401,8 +2450,9 @@ fn dogfood_action_coverage(action: &str) -> ActionCoverage {
             TIERS_DOGFOOD_AND_RUNTIME,
             "The dogfood tier validates committed project failures; dogfood-runtime drives the chess script through legal and illegal command-channel moves.",
         ),
-        "step read save load and build Linux and macOS artifacts" => not_implemented(
-            "Dogfood editor/runtime tiers cover open, read, script play, and failure variants; save/load plus Linux/macOS artifact builds are not wired as one local gate yet.",
+        "step read save load and build Linux and macOS artifacts" => covered(
+            TIERS_DOGFOOD_BUILD_MATRIX,
+            "The dogfood tier verifies save/reopen persistence; the build-matrix tier runs Linux and macOS dogfood player artifact builds.",
         ),
         _ => not_implemented(UNMAPPED_COVERAGE_DETAIL),
     }
@@ -2416,8 +2466,9 @@ fn dogfood_runtime_action_coverage(action: &str) -> ActionCoverage {
             TIERS_DOGFOOD_RUNTIME,
             "The dogfood-runtime tier compiles the chess runtime test and runs the ignored CoreCLR command-channel playthrough in isolation.",
         ),
-        "exercise runtime asset server window keyboard and mouse APIs from scripts" => not_implemented(
-            "The local verifier has CoreCLR keyboard and chess command-channel coverage, but no committed script-driven asset-server/window/mouse API gate yet.",
+        "exercise runtime asset server window keyboard and mouse APIs from scripts" => covered(
+            TIERS_DOGFOOD_RUNTIME,
+            "The dogfood-runtime tier compiles and runs an isolated CoreCLR probe for script-visible asset-server diagnostics, window metadata, keyboard state, and pointer state.",
         ),
         _ => not_implemented(UNMAPPED_COVERAGE_DETAIL),
     }
@@ -2552,6 +2603,14 @@ mod tests {
         assert_eq!(
             VerifyTier::parse("chess-runtime").unwrap(),
             VerifyTier::DogfoodRuntime
+        );
+        assert_eq!(
+            VerifyTier::parse("build-matrix").unwrap(),
+            VerifyTier::BuildMatrix
+        );
+        assert_eq!(
+            VerifyTier::parse("player-builds").unwrap(),
+            VerifyTier::BuildMatrix
         );
         assert!(VerifyTier::parse("macos").is_err());
     }
@@ -2827,6 +2886,8 @@ mod tests {
             .chain(ui_mac_steps())
             .chain(dogfood_steps())
             .chain(dogfood_runtime_steps())
+            .chain(release_steps())
+            .chain(build_matrix_steps())
         {
             assert_eq!(step.program, "cargo");
             assert!(step.timeout >= Duration::from_secs(60), "{}", step.name);
@@ -2888,18 +2949,24 @@ mod tests {
     #[test]
     fn dogfood_runtime_tier_is_process_isolated() {
         let steps = dogfood_runtime_steps();
-        assert_eq!(steps.len(), 2);
+        assert_eq!(steps.len(), 4);
         assert!(steps[0].args.contains(&"--no-run"));
-        assert!(steps[1].args.contains(&"--ignored"));
-        assert!(steps[1].args.contains(&"--exact"));
-        assert!(steps[1].args.contains(&"--test-threads=1"));
-        assert!(steps[1].env.contains(&("RUST_TEST_THREADS", "1")));
+        assert!(steps[1].args.contains(&"--no-run"));
+        for step in &steps[2..] {
+            assert!(step.args.contains(&"--ignored"));
+            assert!(step.args.contains(&"--exact"));
+            assert!(step.args.contains(&"--test-threads=1"));
+            assert!(step.env.contains(&("RUST_TEST_THREADS", "1")));
+        }
+        assert!(steps
+            .iter()
+            .any(|step| step.args.contains(&"runtime_api_probe")));
     }
 
     #[test]
     fn release_tier_covers_build_contracts_before_release_builds() {
         let steps = release_steps();
-        assert_eq!(steps.len(), 5);
+        assert_eq!(steps.len(), 6);
         assert!(steps.iter().any(|step| step.args.contains(&"platform::")));
         assert!(steps
             .iter()
@@ -2913,6 +2980,26 @@ mod tests {
         assert!(steps
             .iter()
             .any(|step| step.args == vec!["build", "-p", "acacia-editor-shell", "--release"]));
+        assert!(steps
+            .iter()
+            .any(|step| step.name == "dogfood macOS player build"));
+    }
+
+    #[test]
+    fn build_matrix_tier_runs_every_declared_player_target() {
+        let steps = build_matrix_steps();
+        assert_eq!(steps.len(), 7);
+        for target in [
+            "macos", "linux", "windows", "android", "ios", "ios-sim", "web",
+        ] {
+            assert!(
+                steps.iter().any(|step| step.args.ends_with(&[target])),
+                "missing build-matrix target {target}"
+            );
+        }
+        assert!(steps
+            .iter()
+            .all(|step| step.args.contains(&"samples/dogfood-chess")));
     }
 
     #[test]
@@ -2961,20 +3048,24 @@ mod tests {
     }
 
     #[test]
-    fn action_coverage_marks_unwired_artifact_and_runtime_gates_not_implemented() {
+    fn action_coverage_marks_artifact_and_runtime_gates_as_wired() {
         let linux_player = action_coverage(find_action("build", "build Linux player"));
-        assert_eq!(linux_player.status, CoverageStatus::NotImplemented);
-        assert!(linux_player.tiers.is_empty());
-        assert!(linux_player.detail.contains("Full player artifact builds"));
+        assert_eq!(linux_player.status, CoverageStatus::Covered);
+        assert_eq!(linux_player.tiers, TIERS_BUILD_MATRIX);
 
         let runtime_window_mouse = action_coverage(find_action(
             "dogfood-runtime",
             "exercise runtime asset server window keyboard and mouse APIs from scripts",
         ));
-        assert_eq!(runtime_window_mouse.status, CoverageStatus::NotImplemented);
-        assert!(runtime_window_mouse
-            .detail
-            .contains("window/mouse API gate"));
+        assert_eq!(runtime_window_mouse.status, CoverageStatus::Covered);
+        assert_eq!(runtime_window_mouse.tiers, TIERS_DOGFOOD_RUNTIME);
+
+        let dogfood_artifacts = action_coverage(find_action(
+            "dogfood",
+            "step read save load and build Linux and macOS artifacts",
+        ));
+        assert_eq!(dogfood_artifacts.status, CoverageStatus::Covered);
+        assert_eq!(dogfood_artifacts.tiers, TIERS_DOGFOOD_BUILD_MATRIX);
     }
 
     #[test]

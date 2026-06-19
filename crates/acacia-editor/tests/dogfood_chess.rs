@@ -174,6 +174,56 @@ fn dogfood_chess_registry_check_catches_missing_script_asset() {
     );
 }
 
+#[test]
+fn dogfood_chess_save_and_reopen_round_trip_persists_authoring_changes() {
+    let (temp, project) = dogfood_project_copy();
+    let mut host = dogfood_host(temp.path());
+
+    let opened = open_project(&mut host, &project);
+    assert!(opened.is_success(), "open dogfood copy: {opened:?}");
+
+    let snapshot = host.dispatch(EditorHostRequest::value("Acacia.Editor.Headless.Snapshot"));
+    let value = snapshot.value.expect("snapshot value");
+    let chess_node = object_list_field(&value, "nodes")
+        .iter()
+        .find(|node| string_field(node, "name") == "ChessGame")
+        .expect("ChessGame node");
+    let chess_id = string_field(chess_node, "node").to_string();
+
+    let renamed = host.dispatch(
+        EditorHostRequest::command("Acacia.Editor.World.WorldNodes.Rename")
+            .with_argument("node", chess_id.into())
+            .with_argument("name", "ChessGame Saved".into()),
+    );
+    assert!(renamed.is_success(), "rename dogfood node: {renamed:?}");
+
+    let world_id = host
+        .service()
+        .world_document_id()
+        .expect("active dogfood world document")
+        .to_string();
+    let saved = host.dispatch(
+        EditorHostRequest::command("Acacia.Editor.World.WorldDocument.Save")
+            .with_argument("id", world_id.into()),
+    );
+    assert!(saved.is_success(), "save dogfood world: {saved:?}");
+
+    let mut reopened = dogfood_host(temp.path());
+    let opened = open_project(&mut reopened, &project);
+    assert!(opened.is_success(), "reopen saved dogfood copy: {opened:?}");
+
+    let snapshot = reopened.dispatch(EditorHostRequest::value("Acacia.Editor.Headless.Snapshot"));
+    let value = snapshot.value.expect("reopened snapshot value");
+    let node_names = object_list_field(&value, "nodes")
+        .iter()
+        .map(|node| string_field(node, "name").to_string())
+        .collect::<Vec<_>>();
+    assert!(
+        node_names.iter().any(|name| name == "ChessGame Saved"),
+        "saved dogfood node rename did not persist: {node_names:?}"
+    );
+}
+
 fn dogfood_host(root: &Path) -> EditorHost {
     EditorHost::with_parts(
         EditorService::new(),

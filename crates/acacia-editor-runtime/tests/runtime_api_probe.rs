@@ -1,0 +1,168 @@
+//! End-to-end runtime API probe for agent-facing script surfaces that are easy
+//! to regress without a full player window: asset-server diagnostics, window
+//! metadata, keyboard state, and pointer state. This is intentionally ignored
+//! because it starts CoreCLR, which is process-global:
+//!
+//! ```text
+//! ACACIA_ENGINE_DIR=$PWD/dotnet/Acacia/Engine/bin/Debug/net10.0 \
+//!   cargo test -p acacia-editor-runtime --test runtime_api_probe -- --ignored --test-threads=1
+//! ```
+
+use std::path::{Path, PathBuf};
+
+use acacia_editor::host::{EditorHost, EditorHostRequest};
+use acacia_editor::play::PlayModeBackend;
+use acacia_editor_runtime::RuntimePlayBackend;
+use acacia_node::NodeFile;
+
+const SCENE: &str = r#"[node_file]
+id = "00000000-0000-0000-0000-0000000000aa"
+name = "RuntimeApiProbe"
+format_version = 1
+
+[[node]]
+id = "00000000-0000-0000-0000-0000000000c8"
+name = "Probe"
+order = 0
+
+[node.scripts.RuntimeApiProbe]
+Status = ""
+"#;
+
+fn copy_dir_all(src: &Path, dst: &Path) {
+    std::fs::create_dir_all(dst).unwrap();
+    for entry in std::fs::read_dir(src).unwrap() {
+        let entry = entry.unwrap();
+        let from = entry.path();
+        let to = dst.join(entry.file_name());
+        if entry.file_type().unwrap().is_dir() {
+            copy_dir_all(&from, &to);
+        } else {
+            std::fs::copy(&from, &to).unwrap();
+        }
+    }
+}
+
+fn engine_dir() -> Option<PathBuf> {
+    if let Ok(dir) = std::env::var("ACACIA_ENGINE_DIR") {
+        let dir = PathBuf::from(dir);
+        if dir.join("Acacia.Engine.dll").exists() {
+            return Some(dir);
+        }
+    }
+    let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).parent()?.parent()?;
+    let dir = workspace.join("dotnet/Acacia/Engine/bin/Debug/net10.0");
+    dir.join("Acacia.Engine.dll").exists().then_some(dir)
+}
+
+fn sfield<'a>(scene: &'a NodeFile, name: &str) -> Option<&'a toml::Value> {
+    scene.nodes[0]
+        .scripts
+        .get("RuntimeApiProbe")
+        .and_then(|value| value.get(name))
+}
+
+fn string_field(scene: &NodeFile, name: &str) -> String {
+    sfield(scene, name)
+        .and_then(toml::Value::as_str)
+        .unwrap_or_default()
+        .to_string()
+}
+
+fn bool_field(scene: &NodeFile, name: &str) -> bool {
+    sfield(scene, name)
+        .and_then(toml::Value::as_bool)
+        .unwrap_or(false)
+}
+
+fn int_field(scene: &NodeFile, name: &str) -> i64 {
+    sfield(scene, name)
+        .and_then(toml::Value::as_integer)
+        .unwrap_or(0)
+}
+
+fn float_field(scene: &NodeFile, name: &str) -> f64 {
+    sfield(scene, name)
+        .and_then(|value| {
+            value
+                .as_float()
+                .or_else(|| value.as_integer().map(|integer| integer as f64))
+        })
+        .unwrap_or(0.0)
+}
+
+#[test]
+#[ignore = "requires dotnet + built Acacia.Engine; CoreCLR is process-global (run with --ignored --test-threads=1)"]
+fn runtime_window_input_and_asset_server_apis() {
+    let Some(engine) = engine_dir() else {
+        eprintln!("skip: Acacia.Engine not built and ACACIA_ENGINE_DIR unset");
+        return;
+    };
+    std::env::set_var("ACACIA_ENGINE_DIR", &engine);
+
+    let project = std::env::temp_dir().join(format!("acacia-runtime-api-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&project);
+    let sample = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../samples/audio-core");
+    copy_dir_all(&sample, &project);
+    let _ = std::fs::remove_dir_all(project.join("obj"));
+    std::fs::create_dir_all(project.join("assets/scripts")).unwrap();
+    std::fs::write(
+        project.join("assets/scripts/RuntimeApiProbe.cs"),
+        include_str!("fixtures/RuntimeApiProbe.cs"),
+    )
+    .unwrap();
+    std::fs::write(project.join("Scenes/AudioCore.scene.toml"), SCENE).unwrap();
+
+    let mut host = EditorHost::new();
+    let opened = host.dispatch(
+        EditorHostRequest::command("Acacia.Editor.Launcher.Launcher.OpenProject")
+            .with_argument("path", project.display().to_string().into()),
+    );
+    assert!(opened.is_success(), "open project: {opened:?}");
+    let built = host.dispatch(EditorHostRequest::command(
+        "Acacia.Editor.Build.BuildScripts",
+    ));
+    if !built.is_success() {
+        eprintln!("skip: dotnet build unavailable: {built:?}");
+        let _ = std::fs::remove_dir_all(&project);
+        return;
+    }
+
+    let scene = host.service().to_node_file().unwrap();
+    let mut backend = RuntimePlayBackend::new();
+    backend.set_viewport_size(640, 360).unwrap();
+    let enter = backend.enter(&scene, &project).unwrap();
+    assert!(
+        enter
+            .logs
+            .iter()
+            .any(|log| log.message.contains("Loaded C# scripts")),
+        "scripts should load: {:?}",
+        enter.logs
+    );
+
+    backend.send_input(&["Space".to_string()]).unwrap();
+    backend
+        .send_pointer(12.5, 42.0, &["leftButton".to_string()])
+        .unwrap();
+    backend.step(1).unwrap();
+    let snapshot = backend.snapshot().unwrap();
+
+    assert_eq!(string_field(&snapshot, "Status"), "ok");
+    assert_eq!(int_field(&snapshot, "WindowWidth"), 640);
+    assert_eq!(int_field(&snapshot, "WindowHeight"), 360);
+    assert!(int_field(&snapshot, "WindowCount") >= 1);
+    assert!(bool_field(&snapshot, "WindowFocused"));
+    assert!(bool_field(&snapshot, "KeyboardAvailable"));
+    assert!(bool_field(&snapshot, "MouseAvailable"));
+    assert!(bool_field(&snapshot, "SpaceHeld"));
+    assert!((float_field(&snapshot, "MouseX") - 12.5).abs() < 1e-3);
+    assert!((float_field(&snapshot, "MouseY") - 42.0).abs() < 1e-3);
+    assert!(
+        bool_field(&snapshot, "LeftHeld"),
+        "script MouseButton.Left did not observe the injected pointer button"
+    );
+    assert!(int_field(&snapshot, "MeshResidentCount") >= 0);
+
+    let _ = std::fs::remove_dir_all(&project);
+}
