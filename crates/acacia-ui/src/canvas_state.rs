@@ -146,6 +146,8 @@ pub struct UICanvasState {
     /// Camera entity for `ScreenSpaceCamera` mode. Required for screen-space
     /// camera canvases; overlay and world-space canvases ignore it.
     pub target_camera: Option<acacia_core::Entity>,
+    /// Placement entity for `WorldSpace` mode.
+    pub world_placement: Option<acacia_core::Entity>,
     pub reference_resolution: [f32; 2],
     pub screen_match_mode: crate::canvas::CanvasScreenMatchMode,
     pub match_width_or_height: f32,

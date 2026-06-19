@@ -35,6 +35,9 @@ pub struct UICanvas {
     /// Camera entity for `ScreenSpaceCamera` mode. Required for screen-space
     /// camera canvases; overlay and world-space canvases ignore it.
     pub target_camera: Option<Entity>,
+    /// Placement entity for `WorldSpace` mode. Required for world-space
+    /// canvases; the entity must carry either a 2D or 3D authored transform.
+    pub world_placement: Option<Entity>,
     pub reference_resolution: [f32; 2],
     pub screen_match_mode: CanvasScreenMatchMode,
     pub match_width_or_height: f32,

@@ -12,10 +12,10 @@
 
 use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, ResMut};
-use acacia_ecs::{Active, GlobalTransform3D};
+use acacia_ecs::{Active, GlobalTransform2D, GlobalTransform3D};
 use glam::{Vec2, Vec3};
 
-use crate::components::NavMeshObstacle;
+use crate::components::{NavMeshObstacle, NavMeshObstacle2D, ObstacleShape2D};
 use crate::obstacle::{obstacle_footprint, ObstacleShape, ObstacleVolume};
 use crate::resources::NavigationWorld;
 use crate::rvo::RvoSimulation;
@@ -26,6 +26,7 @@ use crate::rvo::RvoSimulation;
 /// against the current obstacle set.
 pub fn nav_mesh_obstacle_system(
     obstacles: Query<(Entity, &NavMeshObstacle, &GlobalTransform3D), Active>,
+    obstacles_2d: Query<(Entity, &NavMeshObstacle2D, &GlobalTransform2D), Active>,
     mut nav_world: ResMut<NavigationWorld>,
     mut rvo: ResMut<RvoSimulation>,
 ) {
@@ -38,6 +39,7 @@ pub fn nav_mesh_obstacle_system(
     let mut any_moved = false;
     // Collected per-entity obstacle records (carving-relevant only).
     let mut present_carving: Vec<(NavMeshObstacle, Vec3, glam::Quat)> = Vec::new();
+    let mut present_carving_2d: Vec<(NavMeshObstacle2D, Vec2)> = Vec::new();
 
     for (entity, obstacle, transform) in obstacles.iter() {
         seen.push(entity);
@@ -82,6 +84,43 @@ pub fn nav_mesh_obstacle_system(
         } else if obstacle.carve {
             // First time we see this obstacle: a freshly-spawned obstacle
             // must dirty the mesh so it actually carves out walkable space.
+            any_moved = true;
+        }
+    }
+
+    for (entity, obstacle, transform) in obstacles_2d.iter() {
+        seen.push(entity);
+
+        for segment in footprint_segments_2d(transform.position, &obstacle.shape) {
+            rvo.add_static_obstacle(segment.0, segment.1);
+        }
+
+        if obstacle.carve {
+            present_carving_2d.push((obstacle.clone(), transform.position));
+        }
+
+        let pos = Vec3::new(transform.position.x, 0.0, transform.position.y);
+        let previous = nav_world.obstacle_last_positions.insert(entity, pos);
+        if let Some(prev_pos) = previous {
+            let moved = pos.distance(prev_pos);
+            if moved > obstacle.carve_move_threshold {
+                any_moved = true;
+                if !obstacle.carve {
+                    tracing::debug!(
+                        "2D obstacle {:?} moved {:.3} m but carve is disabled; skipping navmesh dirty flag",
+                        entity,
+                        moved
+                    );
+                } else {
+                    tracing::debug!(
+                        "2D obstacle {:?} moved {:.3} m (> {:.3}); marking navmesh dirty",
+                        entity,
+                        moved,
+                        obstacle.carve_move_threshold
+                    );
+                }
+            }
+        } else if obstacle.carve {
             any_moved = true;
         }
     }
@@ -131,9 +170,19 @@ pub fn nav_mesh_obstacle_system(
         // produce one rounded rectangle; cylinders produce a 16-gon. Each
         // shape becomes one or more convex volumes -- box/cylinder both
         // return exactly one.
-        let mut volumes: Vec<ObstacleVolume> = Vec::with_capacity(present_carving.len());
+        let mut volumes: Vec<ObstacleVolume> =
+            Vec::with_capacity(present_carving.len() + present_carving_2d.len());
         for (obstacle, pos, rot) in &present_carving {
             for vol in obstacle_footprint(&obstacle.shape, *pos, *rot, agent_radius) {
+                if vol.footprint_xz.len() >= 3 {
+                    volumes.push(vol);
+                }
+            }
+        }
+        for (obstacle, pos) in &present_carving_2d {
+            let shape = obstacle_shape_2d_to_3d(&obstacle.shape);
+            let pos3 = Vec3::new(pos.x, 0.0, pos.y);
+            for vol in obstacle_footprint(&shape, pos3, glam::Quat::IDENTITY, agent_radius) {
                 if vol.footprint_xz.len() >= 3 {
                     volumes.push(vol);
                 }
@@ -167,6 +216,33 @@ fn footprint_segments(center: Vec3, shape: &ObstacleShape) -> Vec<(Vec2, Vec2)> 
         (Vec2::new(max.x, max.y), Vec2::new(min.x, max.y)),
         (Vec2::new(min.x, max.y), Vec2::new(min.x, min.y)),
     ]
+}
+
+fn footprint_segments_2d(center: Vec2, shape: &ObstacleShape2D) -> Vec<(Vec2, Vec2)> {
+    let (hx, hy) = match *shape {
+        ObstacleShape2D::Box { half_extents } => (half_extents.x, half_extents.y),
+        ObstacleShape2D::Circle { radius } => (radius, radius),
+    };
+    let min = Vec2::new(center.x - hx, center.y - hy);
+    let max = Vec2::new(center.x + hx, center.y + hy);
+    vec![
+        (Vec2::new(min.x, min.y), Vec2::new(max.x, min.y)),
+        (Vec2::new(max.x, min.y), Vec2::new(max.x, max.y)),
+        (Vec2::new(max.x, max.y), Vec2::new(min.x, max.y)),
+        (Vec2::new(min.x, max.y), Vec2::new(min.x, min.y)),
+    ]
+}
+
+fn obstacle_shape_2d_to_3d(shape: &ObstacleShape2D) -> ObstacleShape {
+    match *shape {
+        ObstacleShape2D::Box { half_extents } => ObstacleShape::Box {
+            half_extents: Vec3::new(half_extents.x, 0.5, half_extents.y),
+        },
+        ObstacleShape2D::Circle { radius } => ObstacleShape::Cylinder {
+            radius,
+            height: 1.0,
+        },
+    }
 }
 
 #[cfg(test)]

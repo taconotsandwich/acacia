@@ -12,7 +12,8 @@ use acacia_ui_layout::DirtyFlags;
 /// 0 = MatchWidthOrHeight, 1 = Expand, 2 = Shrink. `target_window` is an
 /// acacia window id. `target_camera` is an entity handle for
 /// ScreenSpaceCamera mode and is required when `render_mode` is
-/// ScreenSpaceCamera.
+/// ScreenSpaceCamera. `world_placement` is an entity handle for WorldSpace mode
+/// and is required when `render_mode` is WorldSpace.
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct FfiUiCanvas {
@@ -22,6 +23,7 @@ pub struct FfiUiCanvas {
     pub target_window: u64,
     pub sort_order: i32,
     pub target_camera: u64,
+    pub world_placement: u64,
     pub reference_resolution_x: f32,
     pub reference_resolution_y: f32,
     pub screen_match_mode: u8,
@@ -151,12 +153,49 @@ fn validate_target_camera(
     Ok(Some(target_camera))
 }
 
+fn validate_world_placement(
+    world: &acacia_ecs::World,
+    world_placement_bits: u64,
+) -> Result<Option<acacia_core::Entity>, StatusCode> {
+    let Some(world_placement) = bits_to_optional_entity(world_placement_bits) else {
+        return Ok(None);
+    };
+
+    if !world.is_alive(world_placement) {
+        set_last_error("world placement entity is not alive");
+        return Err(StatusCode::InvalidArgument);
+    }
+    if world
+        .get_component::<acacia_ecs::transform2d::LocalTransform2D>(world_placement)
+        .is_none()
+        && world
+            .get_component::<acacia_ecs::LocalTransform3D>(world_placement)
+            .is_none()
+    {
+        set_last_error("world placement entity has no 2D or 3D transform component");
+        return Err(StatusCode::InvalidArgument);
+    }
+
+    Ok(Some(world_placement))
+}
+
 fn validate_screen_space_camera_target(
     mode: acacia_ui::RenderMode,
     target_camera: Option<acacia_core::Entity>,
 ) -> Result<(), StatusCode> {
     if mode == acacia_ui::RenderMode::ScreenSpaceCamera && target_camera.is_none() {
         set_last_error("screen-space camera UICanvas requires target_camera");
+        return Err(StatusCode::InvalidArgument);
+    }
+    Ok(())
+}
+
+fn validate_world_space_placement(
+    mode: acacia_ui::RenderMode,
+    world_placement: Option<acacia_core::Entity>,
+) -> Result<(), StatusCode> {
+    if mode == acacia_ui::RenderMode::WorldSpace && world_placement.is_none() {
+        set_last_error("world-space UICanvas requires world_placement");
         return Err(StatusCode::InvalidArgument);
     }
     Ok(())
@@ -349,6 +388,7 @@ pub unsafe extern "C" fn acacia_ui_canvas_get(
                         target_window: canvas.target_window.0,
                         sort_order: canvas.sort_order,
                         target_camera: optional_entity_to_bits(canvas.target_camera),
+                        world_placement: optional_entity_to_bits(canvas.world_placement),
                         reference_resolution_x: canvas.reference_resolution[0],
                         reference_resolution_y: canvas.reference_resolution[1],
                         screen_match_mode: screen_match_mode_to_u8(canvas.screen_match_mode),
@@ -421,7 +461,14 @@ pub unsafe extern "C" fn acacia_ui_canvas_set(
             Ok(target_camera) => target_camera,
             Err(status) => return status,
         };
+        let world_placement = match validate_world_placement(world, ffi.world_placement) {
+            Ok(world_placement) => world_placement,
+            Err(status) => return status,
+        };
         if let Err(status) = validate_screen_space_camera_target(mode, target_camera) {
+            return status;
+        }
+        if let Err(status) = validate_world_space_placement(mode, world_placement) {
             return status;
         }
         let target_window = match validate_target_window(world, ffi.target_window) {
@@ -440,6 +487,7 @@ pub unsafe extern "C" fn acacia_ui_canvas_set(
                 canvas.target_window = target_window;
                 canvas.sort_order = ffi.sort_order;
                 canvas.target_camera = target_camera;
+                canvas.world_placement = world_placement;
                 canvas.reference_resolution =
                     [ffi.reference_resolution_x, ffi.reference_resolution_y];
                 canvas.screen_match_mode = screen_match_mode;
@@ -513,7 +561,14 @@ pub unsafe extern "C" fn acacia_ui_canvas_add(
             Ok(target_camera) => target_camera,
             Err(status) => return status,
         };
+        let world_placement = match validate_world_placement(world, ffi.world_placement) {
+            Ok(world_placement) => world_placement,
+            Err(status) => return status,
+        };
         if let Err(status) = validate_screen_space_camera_target(mode, target_camera) {
+            return status;
+        }
+        if let Err(status) = validate_world_space_placement(mode, world_placement) {
             return status;
         }
         let target_window = match validate_target_window(world, ffi.target_window) {
@@ -531,6 +586,7 @@ pub unsafe extern "C" fn acacia_ui_canvas_add(
             target_window,
             sort_order: ffi.sort_order,
             target_camera,
+            world_placement,
             reference_resolution: [ffi.reference_resolution_x, ffi.reference_resolution_y],
             screen_match_mode,
             match_width_or_height: ffi.match_width_or_height,
@@ -602,6 +658,7 @@ pub unsafe extern "C" fn acacia_ui_canvas_set_markup(
         let target_window = canvas.target_window;
         let sort_order = canvas.sort_order;
         let target_camera = canvas.target_camera;
+        let world_placement = canvas.world_placement;
         let reference_resolution = canvas.reference_resolution;
         let screen_match_mode = canvas.screen_match_mode;
         let match_width_or_height = canvas.match_width_or_height;
@@ -620,6 +677,7 @@ pub unsafe extern "C" fn acacia_ui_canvas_set_markup(
             target_window,
             sort_order,
             target_camera,
+            world_placement,
             reference_resolution,
             screen_match_mode,
             match_width_or_height,
@@ -749,6 +807,112 @@ pub unsafe extern "C" fn acacia_ui_query_on(
     out_handle: *mut u64,
 ) -> StatusCode {
     unsafe { acacia_ui_query(canvas_entity, selector_ptr, selector_len, out_handle) }
+}
+
+/// # Safety
+///
+/// `out_handle` must point to a valid, writable `u64`.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_ui_hit_test(
+    canvas_entity: FfiEntity,
+    x: f32,
+    y: f32,
+    out_handle: *mut u64,
+) -> StatusCode {
+    if out_handle.is_null() {
+        set_last_error("null output pointer");
+        return StatusCode::InvalidArgument;
+    }
+    if !x.is_finite() || !y.is_finite() {
+        set_last_error("hit-test position must be finite");
+        return StatusCode::InvalidArgument;
+    }
+
+    match with_world(|world| {
+        let e = acacia_core::Entity::from(canvas_entity);
+        if !world.is_alive(e) {
+            set_last_error("entity is not alive");
+            return StatusCode::EntityDead;
+        }
+        let store = match world.get_resource::<acacia_ui::UiDocumentStore>() {
+            Some(s) => s,
+            None => {
+                set_last_error("UiDocumentStore resource not found");
+                return StatusCode::InternalError;
+            }
+        };
+        let state = match store.get(e) {
+            Some(s) => s,
+            None => {
+                set_last_error("entity has no UI document state");
+                return StatusCode::ComponentNotFound;
+            }
+        };
+        let handle = acacia_ui::hit_test_canvas_at(state, [x, y])
+            .map(|dom_index| encode_element_handle(canvas_entity.0, dom_index))
+            .unwrap_or(0);
+        unsafe { *out_handle = handle };
+        StatusCode::Ok
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+/// # Safety
+///
+/// `out_handle` must point to a valid, writable `u64`.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_ui_hit_test_window(
+    canvas_entity: FfiEntity,
+    x: f32,
+    y: f32,
+    out_handle: *mut u64,
+) -> StatusCode {
+    if out_handle.is_null() {
+        set_last_error("null output pointer");
+        return StatusCode::InvalidArgument;
+    }
+    if !x.is_finite() || !y.is_finite() {
+        set_last_error("hit-test position must be finite");
+        return StatusCode::InvalidArgument;
+    }
+
+    match with_world(|world| {
+        let e = acacia_core::Entity::from(canvas_entity);
+        if !world.is_alive(e) {
+            set_last_error("entity is not alive");
+            return StatusCode::EntityDead;
+        }
+        let store = match world.get_resource::<acacia_ui::UiDocumentStore>() {
+            Some(s) => s,
+            None => {
+                set_last_error("UiDocumentStore resource not found");
+                return StatusCode::InternalError;
+            }
+        };
+        let state = match store.get(e) {
+            Some(s) => s,
+            None => {
+                set_last_error("entity has no UI document state");
+                return StatusCode::ComponentNotFound;
+            }
+        };
+        let handle = acacia_ui::hit_test_canvas_from_window(world, state, [x, y])
+            .map(|dom_index| encode_element_handle(canvas_entity.0, dom_index))
+            .unwrap_or(0);
+        unsafe { *out_handle = handle };
+        StatusCode::Ok
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -1511,6 +1675,7 @@ mod tests {
             target_window: acacia_window::PRIMARY_WINDOW_ID,
             sort_order: 0,
             target_camera: None,
+            world_placement: None,
             reference_resolution: [960.0, 540.0],
             screen_match_mode: acacia_ui::CanvasScreenMatchMode::MatchWidthOrHeight,
             match_width_or_height: 0.5,
@@ -1537,6 +1702,7 @@ mod tests {
             target_window: acacia_window::PRIMARY_WINDOW_ID,
             sort_order: 0,
             target_camera: None,
+            world_placement: None,
             reference_resolution: [960.0, 540.0],
             screen_match_mode: acacia_ui::CanvasScreenMatchMode::MatchWidthOrHeight,
             match_width_or_height: 0.5,
@@ -1575,6 +1741,7 @@ mod tests {
             target_window: 0,
             sort_order: 0,
             target_camera: 0,
+            world_placement: 0,
             reference_resolution_x: 960.0,
             reference_resolution_y: 540.0,
             screen_match_mode: 0,
@@ -1785,6 +1952,22 @@ mod tests {
         let mut data = default_ffi_canvas();
         data.document_id = [4; 16];
         data.render_mode = render_mode_to_u8(acacia_ui::RenderMode::ScreenSpaceCamera);
+
+        let status = unsafe { acacia_ui_canvas_add(FfiEntity::from(canvas_entity), &data) };
+        assert_eq!(status, StatusCode::InvalidArgument);
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn canvas_add_rejects_world_space_without_world_placement() {
+        let mut world = setup();
+        set_world_ptr(&mut world as *mut World);
+
+        let canvas_entity = world.spawn();
+        let mut data = default_ffi_canvas();
+        data.document_id = [5; 16];
+        data.render_mode = render_mode_to_u8(acacia_ui::RenderMode::WorldSpace);
 
         let status = unsafe { acacia_ui_canvas_add(FfiEntity::from(canvas_entity), &data) };
         assert_eq!(status, StatusCode::InvalidArgument);

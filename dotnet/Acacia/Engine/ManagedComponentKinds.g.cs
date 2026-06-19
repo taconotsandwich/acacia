@@ -68,6 +68,9 @@ internal enum ManagedComponentKind : uint
     ParticleEmitter2D = 59,
     ParticleSystemRenderer3D = 60,
     Tilemap = 61,
+    NavMeshAgent2D = 62,
+    NavMeshSurface2D = 63,
+    NavMeshObstacle2D = 64,
 }
 
 internal enum NativeComponentCategory : uint
@@ -156,6 +159,9 @@ internal static partial class ComponentRegistry
         RegisterNativeKind<ParticleSystem2D>(ManagedComponentKind.ParticleEmitter2D);
         RegisterNativeKind<ParticleSystemRenderer3D>(ManagedComponentKind.ParticleSystemRenderer3D);
         RegisterNativeKind<Tilemap>(ManagedComponentKind.Tilemap);
+        RegisterNativeKind<NavMeshAgent2D>(ManagedComponentKind.NavMeshAgent2D);
+        RegisterNativeKind<NavMeshSurface2D>(ManagedComponentKind.NavMeshSurface2D);
+        RegisterNativeKind<NavMeshObstacle2D>(ManagedComponentKind.NavMeshObstacle2D);
         RegisterNativeCategory<Component>(NativeComponentCategory.Component);
         RegisterNativeCategory<Collider2D>(NativeComponentCategory.Collider2D);
         RegisterNativeCategory<Collider3D>(NativeComponentCategory.Collider3D);
@@ -257,6 +263,9 @@ internal static partial class ComponentRegistry
             ManagedComponentKind.ParticleEmitter2D => new ParticleSystem2D(entityRef),
             ManagedComponentKind.ParticleSystemRenderer3D => new ParticleSystemRenderer3D(entityRef),
             ManagedComponentKind.Tilemap => new Tilemap(entityRef),
+            ManagedComponentKind.NavMeshAgent2D => new NavMeshAgent2D(entityRef),
+            ManagedComponentKind.NavMeshSurface2D => new NavMeshSurface2D(entityRef),
+            ManagedComponentKind.NavMeshObstacle2D => new NavMeshObstacle2D(entityRef),
             _ => null,
         };
     }

@@ -94,6 +94,8 @@ public class RuntimeReferenceApiValidationTests
             () => World.CreateNode(NodeDimension.General, new SpawnOptions { WorldPose = identityPose }));
         Assert.Throws<ArgumentException>(
             () => World.CreateNode("General", NodeDimension.General, new SpawnOptions { WorldPose = identityPose }));
+        Assert.Throws<ArgumentException>(
+            () => World.CreateNode(NodeDimension.D2, new SpawnOptions { WorldPose = identityPose }));
         Assert.Throws<ArgumentException>(() => World.GetNode(default));
         Assert.Throws<ArgumentException>(() => World.GetNode(NodePath.Self));
         Assert.False(World.TryGetNode(NodeId.Empty, out _));

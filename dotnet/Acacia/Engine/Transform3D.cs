@@ -137,6 +137,14 @@ public sealed class Transform3D : Component3D
         WorldScale = pose.Scale;
     }
 
+    /// <summary>Set this node's full world-space 3D transform.</summary>
+    public void SetWorldPose(NodePose3D pose)
+    {
+        WorldPosition = pose.Position;
+        WorldRotation = pose.Rotation;
+        WorldScale = pose.Scale;
+    }
+
     public NodePose LocalPose
     {
         get

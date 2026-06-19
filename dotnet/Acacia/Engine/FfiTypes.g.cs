@@ -664,8 +664,15 @@ internal struct FfiCamera2D
     public float BackgroundColorG;
     public float BackgroundColorB;
     public float BackgroundColorA;
+    public float ViewportX;
+    public float ViewportY;
+    public float ViewportWidth;
+    public float ViewportHeight;
+    public ulong TargetTexture;
+    public uint CullingMask;
     public int Priority;
     public byte Enabled;
+    public byte ClearMode;
 }
 
 [StructLayout(LayoutKind.Sequential)]
@@ -739,6 +746,7 @@ internal unsafe struct FfiUiCanvas
     public ulong TargetWindow;
     public int SortOrder;
     public ulong TargetCamera;
+    public ulong WorldPlacement;
     public float ReferenceResolutionX;
     public float ReferenceResolutionY;
     public byte ScreenMatchMode;

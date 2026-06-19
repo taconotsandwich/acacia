@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Numerics;
 using System.Text;
 using Acacia.Engine;
 
@@ -71,8 +72,8 @@ public sealed class UiPanel
         ArgumentException.ThrowIfNullOrWhiteSpace(selector);
         if (canvasEntity is not null)
         {
-            var element = Query<T>(selector);
-            return element is null ? Array.Empty<T>() : new[] { element };
+            throw new NotSupportedException(
+                "Native canvas QueryAll requires a native query-all route; use Query for a single match.");
         }
 
         return Root.QueryAll<T>(selector);
@@ -104,6 +105,28 @@ public sealed class UiPanel
 
     public VisualElement? GetPointerCapture(int pointerId) =>
         pointerCaptures.TryGetValue(pointerId, out var element) ? element : null;
+
+    public VisualElement? HitTest(Vector2 canvasPosition)
+    {
+        if (canvasEntity is null)
+        {
+            throw new NotSupportedException("Detached UI panels do not have computed layout for hit testing.");
+        }
+
+        return Acacia.Engine.UI.HitTest(canvasEntity.Value, canvasPosition);
+    }
+
+    public VisualElement? HitTestWindow(Vector2 windowPosition)
+    {
+        if (canvasEntity is null)
+        {
+            throw new NotSupportedException("Detached UI panels do not have window mapping for hit testing.");
+        }
+
+        return Acacia.Engine.UI.HitTestWindow(canvasEntity.Value, windowPosition);
+    }
+
+    public bool IsPointerOver(Vector2 windowPosition) => HitTestWindow(windowPosition) is not null;
 
     public void ApplyStyles()
     {

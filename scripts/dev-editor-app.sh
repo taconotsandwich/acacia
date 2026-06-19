@@ -121,6 +121,14 @@ cat > "$APP_DIR/Contents/Info.plist" <<EOF
 	<string>1</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>13.0</string>
+	<key>NSDesktopFolderUsageDescription</key>
+	<string>Acacia opens local project folders selected for editor testing.</string>
+	<key>NSDocumentsFolderUsageDescription</key>
+	<string>Acacia opens local project folders selected for editor testing.</string>
+	<key>NSDownloadsFolderUsageDescription</key>
+	<string>Acacia opens local project folders selected for editor testing.</string>
+	<key>NSRemovableVolumesUsageDescription</key>
+	<string>Acacia opens local project folders selected for editor testing.</string>
 </dict>
 </plist>
 EOF

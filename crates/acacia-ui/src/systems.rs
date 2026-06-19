@@ -17,6 +17,7 @@ use acacia_ui_style::{
 };
 use acacia_ui_text::{FontSystem, GlyphAtlas, GlyphKey, ShapedText, TextShaper};
 use acacia_window::{WindowId, WindowState, Windows, PRIMARY_WINDOW_ID};
+use glam::{Mat4, Quat, Vec3, Vec4};
 
 use crate::transition;
 
@@ -75,11 +76,13 @@ pub fn ui_canvas_sync_system(world: &mut World) {
             let old_match_width_or_height = state.match_width_or_height;
             let old_pixels_per_unit = state.pixels_per_unit;
             let old_world_size = state.world_size;
+            let old_world_placement = state.world_placement;
             state.render_mode = canvas.mode;
             state.scale_mode = canvas.scale_mode;
             state.target_window = canvas.target_window;
             state.sort_order = canvas.sort_order;
             state.target_camera = canvas.target_camera;
+            state.world_placement = canvas.world_placement;
             state.reference_resolution = canvas.reference_resolution;
             state.screen_match_mode = canvas.screen_match_mode;
             state.match_width_or_height = canvas.match_width_or_height;
@@ -95,6 +98,7 @@ pub fn ui_canvas_sync_system(world: &mut World) {
                 || old_match_width_or_height != state.match_width_or_height
                 || old_pixels_per_unit != state.pixels_per_unit
                 || old_world_size != state.world_size
+                || old_world_placement != state.world_placement
             {
                 mark_canvas_layout_dirty(state);
             }
@@ -144,6 +148,7 @@ pub fn ui_canvas_sync_system(world: &mut World) {
                 canvas.target_window,
                 canvas.sort_order,
                 canvas.target_camera,
+                canvas.world_placement,
                 canvas.reference_resolution,
                 canvas.screen_match_mode,
                 canvas.match_width_or_height,
@@ -205,6 +210,7 @@ pub fn build_canvas_state_from_doc(
     target_window: WindowId,
     sort_order: i32,
     target_camera: Option<acacia_core::Entity>,
+    world_placement: Option<acacia_core::Entity>,
     reference_resolution: [f32; 2],
     screen_match_mode: crate::canvas::CanvasScreenMatchMode,
     match_width_or_height: f32,
@@ -286,6 +292,7 @@ pub fn build_canvas_state_from_doc(
         target_window,
         sort_order,
         target_camera,
+        world_placement,
         reference_resolution,
         screen_match_mode,
         match_width_or_height,
@@ -310,6 +317,7 @@ pub fn replace_canvas_state_document(state: &mut UICanvasState, doc: &crate::doc
         state.target_window,
         state.sort_order,
         state.target_camera,
+        state.world_placement,
         state.reference_resolution,
         state.screen_match_mode,
         state.match_width_or_height,
@@ -584,6 +592,7 @@ pub fn ui_layout_system(world: &mut World) {
     let authoring_preview = world
         .get_resource::<UiScreenCameraAuthoringPreview>()
         .cloned();
+    let camera_viewports = screen_camera_viewports(world);
 
     // Text leaves shape themselves during layout via taffy's measure hook, so
     // the layout system borrows the FontSystem. It may be absent (e.g. before
@@ -599,7 +608,12 @@ pub fn ui_layout_system(world: &mut World) {
     };
     for (_entity, state) in store.iter_mut() {
         let Some((vp_w, vp_h)) =
-            canvas_viewport_size(state, &window_sizes, authoring_preview.as_ref())
+            canvas_viewport_size(
+                state,
+                &window_sizes,
+                authoring_preview.as_ref(),
+                &camera_viewports,
+            )
         else {
             continue;
         };
@@ -879,15 +893,69 @@ fn authoring_screen_camera_target(
     preview.and_then(|preview| preview.target_for(state.target_camera))
 }
 
+fn sanitized_normalized_viewport(viewport: [f32; 4]) -> [f32; 4] {
+    let [x, y, width, height] = viewport;
+    if !x.is_finite() || !y.is_finite() || !width.is_finite() || !height.is_finite() {
+        return [0.0, 0.0, 1.0, 1.0];
+    }
+    let x = x.clamp(0.0, 1.0);
+    let y = y.clamp(0.0, 1.0);
+    let width = if width > 0.0 { width } else { 1.0 }.min(1.0 - x);
+    let height = if height > 0.0 { height } else { 1.0 }.min(1.0 - y);
+    if width <= 0.0 || height <= 0.0 {
+        [0.0, 0.0, 1.0, 1.0]
+    } else {
+        [x, y, width, height]
+    }
+}
+
+fn screen_camera_viewports(world: &World) -> HashMap<acacia_core::Entity, [f32; 4]> {
+    let mut viewports = HashMap::new();
+    world.query_each::<(acacia_core::Entity, &acacia_render::Camera3D), ()>(|(entity, camera)| {
+        viewports.insert(
+            entity,
+            sanitized_normalized_viewport([
+                camera.viewport.x,
+                camera.viewport.y,
+                camera.viewport.width,
+                camera.viewport.height,
+            ]),
+        );
+    });
+    world.query_each::<(acacia_core::Entity, &acacia_sprite::Camera2D), ()>(|(entity, camera)| {
+        viewports.insert(entity, sanitized_normalized_viewport(camera.viewport));
+    });
+    viewports
+}
+
+fn screen_camera_viewport_for_state(
+    state: &UICanvasState,
+    viewports: &HashMap<acacia_core::Entity, [f32; 4]>,
+) -> Option<[f32; 4]> {
+    if state.render_mode != crate::canvas::RenderMode::ScreenSpaceCamera {
+        return None;
+    }
+    state
+        .target_camera
+        .and_then(|target| viewports.get(&target).copied())
+}
+
 fn canvas_viewport_size(
     state: &UICanvasState,
     sizes: &HashMap<WindowId, (f32, f32)>,
     preview: Option<&UiScreenCameraAuthoringPreview>,
+    camera_viewports: &HashMap<acacia_core::Entity, [f32; 4]>,
 ) -> Option<(f32, f32)> {
     if let Some(target) = authoring_screen_camera_target(state, preview) {
         return Some(target.logical_target_size());
     }
-    sizes.get(&state.target_window).copied()
+    let (width, height) = sizes.get(&state.target_window).copied()?;
+    if let Some([_, _, vp_width, vp_height]) =
+        screen_camera_viewport_for_state(state, camera_viewports)
+    {
+        return Some(((width * vp_width).max(1.0), (height * vp_height).max(1.0)));
+    }
+    Some((width, height))
 }
 
 fn canvas_layout_size(
@@ -939,10 +1007,11 @@ fn scale_with_screen_size_canvas_size(
 
 fn screen_space_camera_rect(
     state: &UICanvasState,
-    _viewport_width: f32,
-    _viewport_height: f32,
-    _scale_factor: f32,
+    viewport_width: f32,
+    viewport_height: f32,
+    scale_factor: f32,
     authoring_rect: Option<[u32; 4]>,
+    runtime_viewport: Option<[f32; 4]>,
 ) -> Option<[u32; 4]> {
     if state.render_mode != crate::canvas::RenderMode::ScreenSpaceCamera {
         return None;
@@ -950,7 +1019,14 @@ fn screen_space_camera_rect(
     if let Some([x, y, width, height]) = authoring_rect {
         return (width > 0 && height > 0).then_some([x, y, width, height]);
     }
-    None
+    runtime_viewport.map(|[x, y, width, height]| {
+        [
+            (x * viewport_width * scale_factor).round().max(0.0) as u32,
+            (y * viewport_height * scale_factor).round().max(0.0) as u32,
+            (width * viewport_width * scale_factor).round().max(1.0) as u32,
+            (height * viewport_height * scale_factor).round().max(1.0) as u32,
+        ]
+    })
 }
 
 // ---------------------------------------------------------------------------
@@ -1130,6 +1206,7 @@ pub fn ui_paint_system(world: &mut World) {
     let authoring_preview = world
         .get_resource::<UiScreenCameraAuthoringPreview>()
         .cloned();
+    let camera_viewports = screen_camera_viewports(world);
     let Some(store) = world.get_resource_mut::<UiDocumentStore>() else {
         return;
     };
@@ -1184,9 +1261,12 @@ pub fn ui_paint_system(world: &mut World) {
             target_window: state.target_window,
             sort_order: state.sort_order,
             target_camera: state.target_camera,
+            world_placement: state.world_placement,
             view_index,
             layout_size,
-            screen_rect: canvas_viewport_size(state, &window_sizes, authoring_preview.as_ref())
+            screen_rect: window_sizes
+                .get(&state.target_window)
+                .copied()
                 .and_then(|(vp_w, vp_h)| {
                     let scale_factor = window_scales
                         .get(&state.target_window)
@@ -1195,7 +1275,15 @@ pub fn ui_paint_system(world: &mut World) {
                     let authoring_rect =
                         authoring_screen_camera_target(state, authoring_preview.as_ref())
                             .map(|target| target.rect);
-                    screen_space_camera_rect(state, vp_w, vp_h, scale_factor, authoring_rect)
+                    let runtime_viewport = screen_camera_viewport_for_state(state, &camera_viewports);
+                    screen_space_camera_rect(
+                        state,
+                        vp_w,
+                        vp_h,
+                        scale_factor,
+                        authoring_rect,
+                        runtime_viewport,
+                    )
                 }),
             pixels_per_unit: state.pixels_per_unit,
             world_size: state.world_size,
@@ -2217,14 +2305,173 @@ fn hit_test_node(
     }
 }
 
+pub fn hit_test_canvas_at(state: &UICanvasState, canvas_position: [f32; 2]) -> Option<u32> {
+    let mut hovered_node = None;
+    hit_test_node(
+        &state.dom,
+        &state.layout_tree,
+        state.dom.root,
+        0.0,
+        0.0,
+        canvas_position[0],
+        canvas_position[1],
+        &mut hovered_node,
+    );
+    hovered_node
+}
+
+pub fn canvas_position_from_window(
+    world: &World,
+    state: &UICanvasState,
+    window_position: [f32; 2],
+) -> Option<[f32; 2]> {
+    let sizes = window_logical_sizes(world);
+    if state.render_mode == crate::canvas::RenderMode::WorldSpace {
+        return world_space_canvas_position(world, state, window_position, &sizes);
+    }
+    let authoring_preview = world
+        .get_resource::<UiScreenCameraAuthoringPreview>()
+        .cloned();
+    let camera_viewports = screen_camera_viewports(world);
+    let runtime_viewport = screen_camera_viewport_for_state(state, &camera_viewports);
+    canvas_pointer_position(
+        state,
+        window_position,
+        &sizes,
+        authoring_preview.as_ref(),
+        runtime_viewport,
+    )
+}
+
+fn local_from_canvas_pixels_state(state: &UICanvasState) -> Mat4 {
+    let pixels_per_unit = state.pixels_per_unit.max(0.0001);
+    let world_width = state.world_size[0].max(0.0001);
+    let world_height = state.world_size[1].max(0.0001);
+    Mat4::from_cols_array(&[
+        1.0 / pixels_per_unit,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        -1.0 / pixels_per_unit,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        -world_width * 0.5,
+        world_height * 0.5,
+        0.0,
+        1.0,
+    ])
+}
+
+fn world_canvas_transform_for_hit(
+    world: &World,
+    state: &UICanvasState,
+    view: &acacia_render::CurrentRenderView,
+) -> Option<Mat4> {
+    let placement = state.world_placement?;
+    match view.space {
+        acacia_render::RenderViewSpace::World3D => {
+            let transform = world.get_component::<acacia_ecs::GlobalTransform3D>(placement)?;
+            let rotation = if state.face_camera {
+                view.camera_rotation
+            } else {
+                transform.rotation
+            };
+            Some(Mat4::from_scale_rotation_translation(
+                transform.scale,
+                rotation,
+                transform.position,
+            ))
+        }
+        acacia_render::RenderViewSpace::World2D => {
+            let transform = world.get_component::<acacia_ecs::transform2d::GlobalTransform2D>(
+                placement,
+            )?;
+            let rotation = if state.face_camera {
+                Quat::IDENTITY
+            } else {
+                Quat::from_rotation_z(transform.rotation)
+            };
+            Some(Mat4::from_scale_rotation_translation(
+                Vec3::new(transform.scale.x, transform.scale.y, 1.0),
+                rotation,
+                Vec3::new(transform.position.x, transform.position.y, 0.0),
+            ))
+        }
+    }
+}
+
+fn world_space_canvas_position(
+    world: &World,
+    state: &UICanvasState,
+    window_position: [f32; 2],
+    sizes: &HashMap<WindowId, (f32, f32)>,
+) -> Option<[f32; 2]> {
+    let view = world.get_resource::<acacia_render::CurrentRenderView>()?;
+    let (viewport_width, viewport_height) = sizes.get(&state.target_window).copied()?;
+    if viewport_width <= 0.0 || viewport_height <= 0.0 {
+        return None;
+    }
+
+    let ndc_x = window_position[0] / viewport_width * 2.0 - 1.0;
+    let ndc_y = 1.0 - window_position[1] / viewport_height * 2.0;
+    let canvas_world = world_canvas_transform_for_hit(world, state, view)?;
+    let canvas_to_world = canvas_world * local_from_canvas_pixels_state(state);
+    let world_to_canvas = canvas_to_world.inverse();
+
+    let world_point = match view.space {
+        acacia_render::RenderViewSpace::World2D => {
+            let inv = view.view_projection.inverse();
+            let p = inv * Vec4::new(ndc_x, ndc_y, 0.0, 1.0);
+            Vec3::new(p.x / p.w, p.y / p.w, 0.0)
+        }
+        acacia_render::RenderViewSpace::World3D => {
+            let inv = view.view_projection.inverse();
+            let near = inv * Vec4::new(ndc_x, ndc_y, -1.0, 1.0);
+            let far = inv * Vec4::new(ndc_x, ndc_y, 1.0, 1.0);
+            let near = Vec3::new(near.x / near.w, near.y / near.w, near.z / near.w);
+            let far = Vec3::new(far.x / far.w, far.y / far.w, far.z / far.w);
+            let direction = far - near;
+            let plane_origin = canvas_world.transform_point3(Vec3::ZERO);
+            let plane_normal = canvas_world.transform_vector3(Vec3::Z).normalize_or_zero();
+            let denom = plane_normal.dot(direction);
+            if denom.abs() <= 1.0e-5 {
+                return None;
+            }
+            let t = (plane_origin - near).dot(plane_normal) / denom;
+            if t < 0.0 {
+                return None;
+            }
+            near + direction * t
+        }
+    };
+
+    let canvas_point = world_to_canvas.transform_point3(world_point);
+    Some([canvas_point.x, canvas_point.y])
+}
+
+pub fn hit_test_canvas_from_window(
+    world: &World,
+    state: &UICanvasState,
+    window_position: [f32; 2],
+) -> Option<u32> {
+    canvas_position_from_window(world, state, window_position)
+        .and_then(|canvas_position| hit_test_canvas_at(state, canvas_position))
+}
+
 fn canvas_pointer_position(
     state: &UICanvasState,
     window_position: [f32; 2],
     sizes: &HashMap<WindowId, (f32, f32)>,
     preview: Option<&UiScreenCameraAuthoringPreview>,
+    runtime_viewport: Option<[f32; 4]>,
 ) -> Option<[f32; 2]> {
     if state.render_mode == crate::canvas::RenderMode::WorldSpace {
-        return Some(window_position);
+        return None;
     }
 
     let target = authoring_screen_camera_target(state, preview);
@@ -2253,6 +2500,27 @@ fn canvas_pointer_position(
             target_height,
             (window_x - rect_x) * target_width / rect_width,
             (window_y - rect_y) * target_height / rect_height,
+        )
+    } else if state.render_mode == crate::canvas::RenderMode::ScreenSpaceCamera {
+        let [x, y, width, height] = runtime_viewport?;
+        let (window_width, window_height) = sizes.get(&state.target_window).copied()?;
+        let rect_x = x * window_width;
+        let rect_y = y * window_height;
+        let rect_width = width * window_width;
+        let rect_height = height * window_height;
+        let [window_x, window_y] = window_position;
+        if window_x < rect_x
+            || window_x > rect_x + rect_width
+            || window_y < rect_y
+            || window_y > rect_y + rect_height
+        {
+            return None;
+        }
+        (
+            rect_width,
+            rect_height,
+            window_x - rect_x,
+            window_y - rect_y,
         )
     } else {
         let (viewport_width, viewport_height) = sizes.get(&state.target_window).copied()?;
@@ -2308,6 +2576,26 @@ pub fn ui_input_system(world: &mut World) {
     let authoring_preview = world
         .get_resource::<UiScreenCameraAuthoringPreview>()
         .cloned();
+    let camera_viewports = screen_camera_viewports(world);
+    let world_space_pointer_positions = {
+        let mut positions = HashMap::new();
+        if let Some(store) = world.get_resource::<UiDocumentStore>() {
+            for (&entity, state) in store.iter() {
+                if state.render_mode == crate::canvas::RenderMode::WorldSpace {
+                    positions.insert(
+                        entity,
+                        world_space_canvas_position(
+                            world,
+                            state,
+                            [window_mx, window_my],
+                            &window_sizes,
+                        ),
+                    );
+                }
+            }
+        }
+        positions
+    };
 
     let event_queue_ptr = world
         .get_resource_mut::<UiEventQueue>()
@@ -2322,28 +2610,24 @@ pub fn ui_input_system(world: &mut World) {
         if state.target_window != PRIMARY_WINDOW_ID {
             continue;
         }
-        let canvas_position = canvas_pointer_position(
-            state,
-            [window_mx, window_my],
-            &window_sizes,
-            authoring_preview.as_ref(),
-        );
+        let canvas_position = if state.render_mode == crate::canvas::RenderMode::WorldSpace {
+            world_space_pointer_positions
+                .get(&entity)
+                .copied()
+                .flatten()
+        } else {
+            canvas_pointer_position(
+                state,
+                [window_mx, window_my],
+                &window_sizes,
+                authoring_preview.as_ref(),
+                screen_camera_viewport_for_state(state, &camera_viewports),
+            )
+        };
         let event_position = canvas_position.unwrap_or([window_mx, window_my]);
 
         // Hit-test: depth-first order means later (deeper) nodes overwrite earlier ones
-        let mut hovered_node: Option<u32> = None;
-        if let Some([mx, my]) = canvas_position {
-            hit_test_node(
-                &state.dom,
-                &state.layout_tree,
-                state.dom.root,
-                0.0,
-                0.0,
-                mx,
-                my,
-                &mut hovered_node,
-            );
-        }
+        let hovered_node = canvas_position.and_then(|position| hit_test_canvas_at(state, position));
 
         if state.hovered_node != hovered_node {
             if let Some(previous) = state.hovered_node {
@@ -2563,6 +2847,7 @@ mod tests {
             target_window: PRIMARY_WINDOW_ID,
             sort_order: 0,
             target_camera: None,
+            world_placement: None,
             reference_resolution: [960.0, 540.0],
             screen_match_mode: CanvasScreenMatchMode::MatchWidthOrHeight,
             match_width_or_height: 0.5,
@@ -2758,6 +3043,7 @@ mod tests {
             PRIMARY_WINDOW_ID,
             0,
             None,
+            None,
             reference_resolution,
             CanvasScreenMatchMode::MatchWidthOrHeight,
             0.5,
@@ -2774,7 +3060,7 @@ mod tests {
         let mut sizes = HashMap::new();
         sizes.insert(PRIMARY_WINDOW_ID, (1024.0, 768.0));
 
-        let mapped = canvas_pointer_position(&state, [512.0, 384.0], &sizes, None)
+        let mapped = canvas_pointer_position(&state, [512.0, 384.0], &sizes, None, None)
             .expect("pointer should map into screen-space canvas");
         let (layout_width, layout_height) = canvas_layout_size(&state, 1024.0, 768.0);
 
@@ -2800,6 +3086,7 @@ mod tests {
             PRIMARY_WINDOW_ID,
             0,
             Some(camera),
+            None,
             [960.0, 448.0],
             CanvasScreenMatchMode::MatchWidthOrHeight,
             0.5,
@@ -2812,14 +3099,64 @@ mod tests {
         preview.set_main_target(camera, [120, 80, 600, 280], [1920, 896], 2.0);
         let sizes = HashMap::new();
 
-        let mapped = canvas_pointer_position(&state, [420.0, 220.0], &sizes, Some(&preview))
+        let mapped = canvas_pointer_position(&state, [420.0, 220.0], &sizes, Some(&preview), None)
             .expect("pointer inside authoring rect should map");
         assert!((mapped[0] - 480.0).abs() < 0.001);
         assert!((mapped[1] - 224.0).abs() < 0.001);
 
         assert!(
-            canvas_pointer_position(&state, [100.0, 220.0], &sizes, Some(&preview)).is_none(),
+            canvas_pointer_position(&state, [100.0, 220.0], &sizes, Some(&preview), None).is_none(),
             "pointer outside authoring rect should not hit the canvas"
+        );
+    }
+
+    #[test]
+    fn screen_camera_runtime_pointer_maps_camera_viewport_to_canvas_layout() {
+        let document = crate::parse_ui_document(
+            r#"<style>#root { width: 100%; height: 100%; }</style><div id="root"></div>"#,
+        );
+        let camera = acacia_core::Entity::new(42, 0);
+        let state = build_canvas_state_from_doc(
+            &document,
+            None,
+            crate::canvas::RenderMode::ScreenSpaceCamera,
+            CanvasScaleMode::ScaleWithScreenSize,
+            PRIMARY_WINDOW_ID,
+            0,
+            Some(camera),
+            None,
+            [500.0, 500.0],
+            CanvasScreenMatchMode::MatchWidthOrHeight,
+            0.5,
+            100.0,
+            [1.0, 1.0],
+            false,
+            false,
+        );
+        let mut sizes = HashMap::new();
+        sizes.insert(PRIMARY_WINDOW_ID, (1000.0, 500.0));
+
+        let mapped = canvas_pointer_position(
+            &state,
+            [500.0, 250.0],
+            &sizes,
+            None,
+            Some([0.25, 0.0, 0.5, 1.0]),
+        )
+        .expect("pointer inside runtime camera viewport maps");
+        assert!((mapped[0] - 250.0).abs() < 0.001);
+        assert!((mapped[1] - 250.0).abs() < 0.001);
+
+        assert!(
+            canvas_pointer_position(
+                &state,
+                [100.0, 250.0],
+                &sizes,
+                None,
+                Some([0.25, 0.0, 0.5, 1.0]),
+            )
+            .is_none(),
+            "pointer outside runtime camera viewport should not hit the canvas"
         );
     }
 
@@ -2911,6 +3248,7 @@ mod tests {
             CanvasScaleMode::ConstantPixelSize,
             PRIMARY_WINDOW_ID,
             0,
+            None,
             None,
             [960.0, 540.0],
             CanvasScreenMatchMode::MatchWidthOrHeight,

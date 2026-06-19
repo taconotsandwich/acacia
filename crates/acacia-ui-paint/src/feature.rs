@@ -375,9 +375,10 @@ fn world_canvas_matrix(
     world: &World,
     view: &CurrentRenderView,
 ) -> Option<[f32; 16]> {
+    let placement = entry.world_placement?;
     let canvas_world = match view.space {
         RenderViewSpace::World3D => {
-            let canvas_transform = world.get_component::<GlobalTransform3D>(entry.entity)?;
+            let canvas_transform = world.get_component::<GlobalTransform3D>(placement)?;
             let rotation = if entry.face_camera {
                 view.camera_rotation
             } else {
@@ -390,7 +391,7 @@ fn world_canvas_matrix(
             )
         }
         RenderViewSpace::World2D => {
-            let canvas_transform = world.get_component::<GlobalTransform2D>(entry.entity)?;
+            let canvas_transform = world.get_component::<GlobalTransform2D>(placement)?;
             let rotation = if entry.face_camera {
                 Quat::IDENTITY
             } else {
@@ -542,7 +543,7 @@ impl RenderFeature for UiScreenCameraFeature {
     }
 
     fn name(&self) -> &str {
-        "UI Screen-Space Camera3D"
+        "UI Screen Camera"
     }
 
     fn description(&self) -> &str {
@@ -731,6 +732,7 @@ mod tests {
             target_window,
             sort_order: 0,
             target_camera: None,
+            world_placement: None,
             view_index: 0,
             layout_size: [320.0, 180.0],
             screen_rect: None,

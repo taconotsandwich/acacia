@@ -21,7 +21,7 @@ public abstract class Component
         get
         {
             EntityGuards.EnsureAlive(Entity.Inner);
-            return new Node(Entity.Inner);
+            return global::Acacia.Engine.Node.FromEntity(Entity.Inner);
         }
     }
 

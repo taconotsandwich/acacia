@@ -546,6 +546,13 @@ internal static class NativeEditorHostWire
                     ["rotation"] = ToWireQuaternion(typed.Rotation),
                     ["scale"] = ToWireVector3(typed.Scale),
                 }),
+            EditorTransform2D typed => EditorHostWireValue.Object(
+                new Dictionary<string, EditorHostWireValue>(StringComparer.Ordinal)
+                {
+                    ["position"] = ToWireVector2(typed.Position),
+                    ["rotation"] = EditorHostWireValue.F64(typed.Rotation),
+                    ["scale"] = ToWireVector2(typed.Scale),
+                }),
             NodeCreateOptions typed => EditorHostWireValue.Object(
                 new Dictionary<string, EditorHostWireValue>(StringComparer.Ordinal)
                 {
@@ -556,9 +563,7 @@ internal static class NativeEditorHostWire
                     ["transform"] = typed.Transform is { } transform
                         ? FromClrValue(transform, entities)
                         : EditorHostWireValue.Null(),
-                    ["dimension"] = typed.Dimension is { } dimension
-                        ? EditorHostWireValue.String(NodeDimensionWireKey(dimension))
-                        : EditorHostWireValue.Null(),
+                    ["dimension"] = EditorHostWireValue.String(NodeDimensionWireKey(typed.Dimension)),
                 }),
             NodeDeleteOptions typed => EditorHostWireValue.Object(
                 new Dictionary<string, EditorHostWireValue>(StringComparer.Ordinal)
@@ -841,6 +846,11 @@ internal static class NativeEditorHostWire
             return EditorTransformValue(value);
         }
 
+        if (nonNullableExpectedType == typeof(EditorTransform2D))
+        {
+            return EditorTransform2DValue(value);
+        }
+
         if (nonNullableExpectedType == typeof(ComponentTypeRef))
         {
             return ComponentTypeRefValue(value);
@@ -1081,6 +1091,15 @@ internal static class NativeEditorHostWire
             Vector3Value(fields["position"]),
             QuaternionValue(fields["rotation"]),
             Vector3Value(fields["scale"]));
+    }
+
+    private static EditorTransform2D EditorTransform2DValue(EditorHostWireValue value)
+    {
+        var fields = value.AsObject();
+        return new EditorTransform2D(
+            Vector2Value(fields["position"]),
+            (float)fields["rotation"].AsF64(),
+            Vector2Value(fields["scale"]));
     }
 
     private static ComponentTypeRef ComponentTypeRefValue(EditorHostWireValue value)

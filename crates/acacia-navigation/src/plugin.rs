@@ -10,13 +10,18 @@ use acacia_app::{App, Plugin};
 use acacia_ecs::Phase;
 use acacia_node::NodeComponentRegistry;
 
-use crate::components::{NavMeshAgent, NavMeshAreaModifier, NavMeshObstacle, NavMeshSurface};
+use crate::components::{
+    NavMeshAgent, NavMeshAgent2D, NavMeshAreaModifier, NavMeshObstacle, NavMeshObstacle2D,
+    NavMeshSurface, NavMeshSurface2D,
+};
 use crate::config::NavigationConfig;
 use crate::debug::{NavDebugConfig, NavDebugDrawBuffer};
 use crate::events::OffMeshLinkTraversal;
 use crate::node_descriptors::{
-    register_nav_mesh_agent_descriptor, register_nav_mesh_area_modifier_descriptor,
-    register_nav_mesh_obstacle_descriptor, register_nav_mesh_surface_descriptor,
+    register_nav_mesh_agent_2d_descriptor, register_nav_mesh_agent_descriptor,
+    register_nav_mesh_area_modifier_descriptor, register_nav_mesh_obstacle_2d_descriptor,
+    register_nav_mesh_obstacle_descriptor, register_nav_mesh_surface_2d_descriptor,
+    register_nav_mesh_surface_descriptor,
     register_off_mesh_link_descriptor,
 };
 use crate::off_mesh_link::OffMeshLink;
@@ -74,8 +79,11 @@ impl NavigationPlugin {
             .get_resource_mut::<NodeComponentRegistry>()
             .ok_or(NavigationPluginError::MissingNodeComponentRegistry)?;
         register_nav_mesh_surface_descriptor(registry);
+        register_nav_mesh_surface_2d_descriptor(registry);
         register_nav_mesh_agent_descriptor(registry);
+        register_nav_mesh_agent_2d_descriptor(registry);
         register_nav_mesh_obstacle_descriptor(registry);
+        register_nav_mesh_obstacle_2d_descriptor(registry);
         register_nav_mesh_area_modifier_descriptor(registry);
         register_off_mesh_link_descriptor(registry);
         Ok(())
@@ -97,9 +105,15 @@ impl Plugin for NavigationPlugin {
         // ECS components.
         app.world
             .register_component::<NavMeshSurface>("NavMeshSurface");
+        app.world
+            .register_component::<NavMeshSurface2D>("NavMeshSurface2D");
         app.world.register_component::<NavMeshAgent>("NavMeshAgent");
         app.world
+            .register_component::<NavMeshAgent2D>("NavMeshAgent2D");
+        app.world
             .register_component::<NavMeshObstacle>("NavMeshObstacle");
+        app.world
+            .register_component::<NavMeshObstacle2D>("NavMeshObstacle2D");
         app.world
             .register_component::<NavMeshAreaModifier>("NavMeshAreaModifier");
         app.world.register_component::<OffMeshLink>("OffMeshLink");

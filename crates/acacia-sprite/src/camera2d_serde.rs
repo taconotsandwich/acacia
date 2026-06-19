@@ -15,6 +15,26 @@ use crate::serde_helpers::{bool_field, float_field, int_field};
 const SCHEMA_NAME: &str = "Camera2D";
 const DESCRIPTOR_KEY: &str = "acacia.sprite.Camera2D";
 
+fn clear_mode_to_str(mode: u8) -> &'static str {
+    match mode {
+        0 => "Skybox",
+        1 => "SolidColor",
+        2 => "DepthOnly",
+        3 => "DontClear",
+        _ => "SolidColor",
+    }
+}
+
+fn clear_mode_from_str(value: &str) -> Option<u8> {
+    match value {
+        "Skybox" => Some(0),
+        "SolidColor" => Some(1),
+        "DepthOnly" => Some(2),
+        "DontClear" => Some(3),
+        _ => None,
+    }
+}
+
 pub fn register_camera2d_descriptor(registry: &mut NodeComponentRegistry) {
     if registry.get_by_name(SCHEMA_NAME).is_some() {
         return;
@@ -42,8 +62,36 @@ pub fn register_camera2d_descriptor(registry: &mut NodeComponentRegistry) {
             "BackgroundA".into(),
             toml::Value::Float(c.background_color[3] as f64),
         );
+        t.insert(
+            "ViewportX".into(),
+            toml::Value::Float(c.viewport[0] as f64),
+        );
+        t.insert(
+            "ViewportY".into(),
+            toml::Value::Float(c.viewport[1] as f64),
+        );
+        t.insert(
+            "ViewportWidth".into(),
+            toml::Value::Float(c.viewport[2] as f64),
+        );
+        t.insert(
+            "ViewportHeight".into(),
+            toml::Value::Float(c.viewport[3] as f64),
+        );
+        t.insert(
+            "TargetTexture".into(),
+            toml::Value::Integer(c.target_texture as i64),
+        );
+        t.insert(
+            "CullingMask".into(),
+            toml::Value::Integer(c.culling_mask as i64),
+        );
         t.insert("Priority".into(), toml::Value::Integer(c.priority as i64));
         t.insert("Enabled".into(), toml::Value::Boolean(c.enabled));
+        t.insert(
+            "ClearMode".into(),
+            toml::Value::String(clear_mode_to_str(c.clear_mode).into()),
+        );
         Some(toml::Value::Table(t))
     });
 
@@ -61,6 +109,16 @@ pub fn register_camera2d_descriptor(registry: &mut NodeComponentRegistry) {
             float_field(SCHEMA_NAME, t, "BackgroundB", 0.0)?,
             float_field(SCHEMA_NAME, t, "BackgroundA", 1.0)?,
         ];
+        let viewport = [
+            float_field(SCHEMA_NAME, t, "ViewportX", 0.0)?,
+            float_field(SCHEMA_NAME, t, "ViewportY", 0.0)?,
+            float_field(SCHEMA_NAME, t, "ViewportWidth", 1.0)?,
+            float_field(SCHEMA_NAME, t, "ViewportHeight", 1.0)?,
+        ];
+        let target_texture = int_field(SCHEMA_NAME, t, "TargetTexture", 0, 0, i64::MAX)? as u64;
+        let culling_mask =
+            int_field(SCHEMA_NAME, t, "CullingMask", u32::MAX as i64, 0, u32::MAX as i64)?
+                as u32;
         let priority = int_field(
             SCHEMA_NAME,
             t,
@@ -70,13 +128,22 @@ pub fn register_camera2d_descriptor(registry: &mut NodeComponentRegistry) {
             i32::MAX as i64,
         )? as i32;
         let enabled = bool_field(SCHEMA_NAME, t, "Enabled", true)?;
+        let clear_mode = t
+            .get("ClearMode")
+            .and_then(|value| value.as_str())
+            .and_then(clear_mode_from_str)
+            .unwrap_or(1);
         world.add_component(
             entity,
             Camera2D {
                 zoom,
                 background_color,
+                viewport,
+                target_texture,
+                culling_mask,
                 priority,
                 enabled,
+                clear_mode,
             },
         );
         Ok(())
@@ -89,8 +156,15 @@ pub fn register_camera2d_descriptor(registry: &mut NodeComponentRegistry) {
         t.insert("BackgroundG".into(), toml::Value::Float(0.0));
         t.insert("BackgroundB".into(), toml::Value::Float(0.0));
         t.insert("BackgroundA".into(), toml::Value::Float(1.0));
+        t.insert("ViewportX".into(), toml::Value::Float(0.0));
+        t.insert("ViewportY".into(), toml::Value::Float(0.0));
+        t.insert("ViewportWidth".into(), toml::Value::Float(1.0));
+        t.insert("ViewportHeight".into(), toml::Value::Float(1.0));
+        t.insert("TargetTexture".into(), toml::Value::Integer(0));
+        t.insert("CullingMask".into(), toml::Value::Integer(u32::MAX as i64));
         t.insert("Priority".into(), toml::Value::Integer(0));
         t.insert("Enabled".into(), toml::Value::Boolean(true));
+        t.insert("ClearMode".into(), toml::Value::String("SolidColor".into()));
         toml::Value::Table(t)
     }));
 
@@ -128,6 +202,36 @@ pub fn register_camera2d_descriptor(registry: &mut NodeComponentRegistry) {
         desc::FieldType::F32,
     ));
     cd.fields.push(desc::FieldDescriptor::new(
+        "ViewportX",
+        "Viewport X",
+        desc::FieldType::F32,
+    ));
+    cd.fields.push(desc::FieldDescriptor::new(
+        "ViewportY",
+        "Viewport Y",
+        desc::FieldType::F32,
+    ));
+    cd.fields.push(desc::FieldDescriptor::new(
+        "ViewportWidth",
+        "Viewport Width",
+        desc::FieldType::F32,
+    ));
+    cd.fields.push(desc::FieldDescriptor::new(
+        "ViewportHeight",
+        "Viewport Height",
+        desc::FieldType::F32,
+    ));
+    cd.fields.push(desc::FieldDescriptor::new(
+        "TargetTexture",
+        "Target Texture",
+        desc::FieldType::U64,
+    ));
+    cd.fields.push(desc::FieldDescriptor::new(
+        "CullingMask",
+        "Culling Mask",
+        desc::FieldType::U32,
+    ));
+    cd.fields.push(desc::FieldDescriptor::new(
         "Priority",
         "Priority",
         desc::FieldType::I32,
@@ -136,6 +240,18 @@ pub fn register_camera2d_descriptor(registry: &mut NodeComponentRegistry) {
         "Enabled",
         "Enabled",
         desc::FieldType::Bool,
+    ));
+    cd.fields.push(desc::FieldDescriptor::new(
+        "ClearMode",
+        "Clear Mode",
+        desc::FieldType::Enum {
+            variants: vec![
+                "Skybox".to_string(),
+                "SolidColor".to_string(),
+                "DepthOnly".to_string(),
+                "DontClear".to_string(),
+            ],
+        },
     ));
 
     registry.register_custom(NodeComponentDescriptor::with_component_descriptor(
@@ -167,8 +283,12 @@ mod tests {
             Camera2D {
                 zoom: 2.0,
                 background_color: [0.1, 0.2, 0.3, 1.0],
+                viewport: [0.25, 0.0, 0.5, 1.0],
+                target_texture: 9,
+                culling_mask: 0xff,
                 priority: 7,
                 enabled: false,
+                clear_mode: 3,
             },
         );
 
@@ -180,7 +300,11 @@ mod tests {
         let c2 = world.get_component::<Camera2D>(loaded).unwrap();
         assert_eq!(c2.zoom, 2.0);
         assert_eq!(c2.background_color, [0.1, 0.2, 0.3, 1.0]);
+        assert_eq!(c2.viewport, [0.25, 0.0, 0.5, 1.0]);
+        assert_eq!(c2.target_texture, 9);
+        assert_eq!(c2.culling_mask, 0xff);
         assert_eq!(c2.priority, 7);
         assert!(!c2.enabled);
+        assert_eq!(c2.clear_mode, 3);
     }
 }

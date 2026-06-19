@@ -15,6 +15,10 @@ public class UiApiValidationTests
         Assert.Throws<ArgumentNullException>(() => UI.Query(default, null!));
         Assert.Throws<ArgumentException>(() => UI.Query(default, " "));
         Assert.Throws<InvalidEntityException>(() => UI.Query(default, "#root"));
+        Assert.Throws<ArgumentOutOfRangeException>(() => UI.HitTest(default, new Vector2(float.NaN, 0.0f)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => UI.HitTestWindow(default, new Vector2(0.0f, float.PositiveInfinity)));
+        Assert.Throws<InvalidEntityException>(() => UI.HitTest(default, Vector2.Zero));
+        Assert.Throws<InvalidEntityException>(() => UI.HitTestWindow(default, Vector2.Zero));
     }
 
     [Fact]
@@ -83,6 +87,15 @@ public class UiApiValidationTests
                 ReferenceResolution,
                 CanvasScreenMatchMode.MatchWidthOrHeight,
                 0.5f));
+        Assert.Throws<InvalidOperationException>(
+            () => UICanvas.Add(
+                default,
+                Guid.NewGuid(),
+                RenderMode.WorldSpace,
+                CanvasScaleMode.ConstantPixelSize,
+                ReferenceResolution,
+                CanvasScreenMatchMode.MatchWidthOrHeight,
+                0.5f));
         Assert.Throws<InvalidEntityException>(
             () => UICanvas.Add(
                 default,
@@ -101,7 +114,8 @@ public class UiApiValidationTests
         Assert.Throws<ArgumentOutOfRangeException>(() => canvas.ScreenMatchMode = (CanvasScreenMatchMode)99);
         Assert.Throws<ArgumentOutOfRangeException>(() => canvas.ReferenceResolution = Vector2.Zero);
         Assert.Throws<ArgumentOutOfRangeException>(() => canvas.MatchWidthOrHeight = -1f);
-        Assert.Throws<InvalidEntityException>(() => canvas.TargetCamera = default(EntityRef));
+        Assert.Throws<InvalidEntityException>(() => canvas.TargetCamera = default(CameraRef));
+        Assert.Throws<InvalidEntityException>(() => canvas.WorldPlacement = default(UIWorldPlacement));
         Assert.Throws<ArgumentOutOfRangeException>(() => canvas.PixelsPerUnit = 0f);
         Assert.Throws<ArgumentOutOfRangeException>(() => canvas.WorldSize = default);
     }

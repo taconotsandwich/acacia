@@ -24,8 +24,12 @@ use crate::types::{FfiCamera2D, FfiEntity, FfiVec2};
 struct Camera2DLayout {
     zoom: f32,
     background_color: [f32; 4],
+    viewport: [f32; 4],
+    target_texture: u64,
+    culling_mask: u32,
     priority: i32,
     enabled: u8,
+    clear_mode: u8,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -61,8 +65,15 @@ fn ffi_from_layout(l: Camera2DLayout) -> FfiCamera2D {
         background_color_g: l.background_color[1],
         background_color_b: l.background_color[2],
         background_color_a: l.background_color[3],
+        viewport_x: l.viewport[0],
+        viewport_y: l.viewport[1],
+        viewport_width: l.viewport[2],
+        viewport_height: l.viewport[3],
+        target_texture: l.target_texture,
+        culling_mask: l.culling_mask,
         priority: l.priority,
         enabled: l.enabled,
+        clear_mode: l.clear_mode,
     }
 }
 
@@ -90,8 +101,32 @@ fn validate_camera_2d(data: &FfiCamera2D) -> Result<(), StatusCode> {
     require_unit(data.background_color_g, "Camera2D background green")?;
     require_unit(data.background_color_b, "Camera2D background blue")?;
     require_unit(data.background_color_a, "Camera2D background alpha")?;
+    if !data.viewport_x.is_finite()
+        || !data.viewport_y.is_finite()
+        || !data.viewport_width.is_finite()
+        || !data.viewport_height.is_finite()
+    {
+        return Err(invalid_camera_2d("Camera2D viewport must be finite"));
+    }
+    if !(0.0..=1.0).contains(&data.viewport_x) || !(0.0..=1.0).contains(&data.viewport_y) {
+        return Err(invalid_camera_2d("Camera2D viewport origin must be in [0, 1]"));
+    }
+    if data.viewport_width <= 0.0 || data.viewport_height <= 0.0 {
+        return Err(invalid_camera_2d(
+            "Camera2D viewport width and height must be greater than zero",
+        ));
+    }
+    if data.viewport_x + data.viewport_width > 1.0 || data.viewport_y + data.viewport_height > 1.0
+    {
+        return Err(invalid_camera_2d(
+            "Camera2D viewport must fit within the normalized render target",
+        ));
+    }
     if data.enabled > 1 {
         return Err(invalid_camera_2d("Camera2D enabled must be 0 or 1"));
+    }
+    if data.clear_mode > 3 {
+        return Err(invalid_camera_2d("Camera2D clear_mode must be 0, 1, 2, or 3"));
     }
     Ok(())
 }
@@ -105,8 +140,17 @@ fn layout_from_ffi(f: FfiCamera2D) -> Camera2DLayout {
             f.background_color_b,
             f.background_color_a,
         ],
+        viewport: [
+            f.viewport_x,
+            f.viewport_y,
+            f.viewport_width,
+            f.viewport_height,
+        ],
+        target_texture: f.target_texture,
+        culling_mask: f.culling_mask,
         priority: f.priority,
         enabled: f.enabled,
+        clear_mode: f.clear_mode,
     }
 }
 
@@ -122,8 +166,15 @@ fn pending_from_ffi(f: FfiCamera2D) -> PendingCamera2D {
         background_color_g: f.background_color_g,
         background_color_b: f.background_color_b,
         background_color_a: f.background_color_a,
+        viewport_x: f.viewport_x,
+        viewport_y: f.viewport_y,
+        viewport_width: f.viewport_width,
+        viewport_height: f.viewport_height,
+        target_texture: f.target_texture,
+        culling_mask: f.culling_mask,
         priority: f.priority,
         enabled: f.enabled,
+        clear_mode: f.clear_mode,
     }
 }
 
@@ -135,8 +186,15 @@ fn ffi_from_pending(p: PendingCamera2D) -> FfiCamera2D {
         background_color_g: p.background_color_g,
         background_color_b: p.background_color_b,
         background_color_a: p.background_color_a,
+        viewport_x: p.viewport_x,
+        viewport_y: p.viewport_y,
+        viewport_width: p.viewport_width,
+        viewport_height: p.viewport_height,
+        target_texture: p.target_texture,
+        culling_mask: p.culling_mask,
         priority: p.priority,
         enabled: p.enabled,
+        clear_mode: p.clear_mode,
     }
 }
 
@@ -437,8 +495,12 @@ mod tests {
     struct TestCamera2D {
         zoom: f32,
         background_color: [f32; 4],
+        viewport: [f32; 4],
+        target_texture: u64,
+        culling_mask: u32,
         priority: i32,
         enabled: u8,
+        clear_mode: u8,
     }
 
     /// Reset all thread-local dispatch state and build a world with a single
@@ -457,8 +519,12 @@ mod tests {
             TestCamera2D {
                 zoom: 1.0,
                 background_color: [0.1, 0.2, 0.3, 1.0],
+                viewport: [0.0, 0.0, 1.0, 1.0],
+                target_texture: 0,
+                culling_mask: u32::MAX,
                 priority: 2,
                 enabled: 1,
+                clear_mode: 1,
             },
         );
         (world, FfiEntity::from(entity))
@@ -471,8 +537,15 @@ mod tests {
             background_color_g: 0.5,
             background_color_b: 0.6,
             background_color_a: 1.0,
+            viewport_x: 0.0,
+            viewport_y: 0.0,
+            viewport_width: 1.0,
+            viewport_height: 1.0,
+            target_texture: 0,
+            culling_mask: u32::MAX,
             priority,
             enabled: 1,
+            clear_mode: 1,
         }
     }
 
@@ -483,8 +556,15 @@ mod tests {
             background_color_g: f32::NAN,
             background_color_b: f32::NAN,
             background_color_a: f32::NAN,
+            viewport_x: f32::NAN,
+            viewport_y: f32::NAN,
+            viewport_width: f32::NAN,
+            viewport_height: f32::NAN,
+            target_texture: 0,
+            culling_mask: 0,
             priority: -1,
             enabled: 0,
+            clear_mode: 0,
         };
         let status = unsafe { acacia_camera2d_get(entity, &mut out) };
         assert_eq!(status, StatusCode::Ok);
@@ -515,7 +595,15 @@ mod tests {
         assert_eq!(set_cam(entity, cam), StatusCode::InvalidArgument);
 
         cam = camera(1.0, 0);
+        cam.viewport_width = 0.0;
+        assert_eq!(set_cam(entity, cam), StatusCode::InvalidArgument);
+
+        cam = camera(1.0, 0);
         cam.enabled = 2;
+        assert_eq!(set_cam(entity, cam), StatusCode::InvalidArgument);
+
+        cam = camera(1.0, 0);
+        cam.clear_mode = 4;
         assert_eq!(set_cam(entity, cam), StatusCode::InvalidArgument);
 
         clear_world_ptr();
@@ -536,6 +624,8 @@ mod tests {
         assert_eq!(read.zoom, 3.5, "must read its own write");
         assert_eq!(read.priority, 7, "must read its own write");
         assert_eq!(read.background_color_r, 0.4);
+        assert_eq!(read.viewport_width, 1.0);
+        assert_eq!(read.clear_mode, 1);
 
         // Live component is untouched (write was only deferred + overlaid).
         let live = live_camera(&world, entity);

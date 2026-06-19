@@ -5,6 +5,7 @@ use acacia_api_desc::{
 };
 use acacia_asset::ImportManifest;
 use acacia_core::AssetId;
+use acacia_node::Transform2DData;
 use acacia_project::manifest::ProjectManifest;
 use serde::{Deserialize, Serialize};
 
@@ -128,8 +129,10 @@ const SUPPORTED_ROUTES: &[&str] = &[
     "Acacia.Editor.World.WorldNodes.Reparent",
     "Acacia.Editor.World.WorldNodes.Reorder",
     "Acacia.Editor.World.WorldNodes.SetEnabled",
-    "Acacia.Editor.World.WorldNodes.GetTransform",
-    "Acacia.Editor.World.WorldNodes.SetTransform",
+    "Acacia.Editor.World.WorldNodes.GetTransform2D",
+    "Acacia.Editor.World.WorldNodes.SetTransform2D",
+    "Acacia.Editor.World.WorldNodes.GetTransform3D",
+    "Acacia.Editor.World.WorldNodes.SetTransform3D",
     "Acacia.Editor.World.WorldNodes.FindByName",
     "Acacia.Editor.Inspection.Inspector.Inspect",
     "Acacia.Editor.Inspection.Inspector.GetComponentSchemas",
@@ -1561,9 +1564,17 @@ impl EditorHost {
             "Acacia.Editor.World.WorldNodes.Reparent" => self.reparent_node_route(&request),
             "Acacia.Editor.World.WorldNodes.Reorder" => self.reorder_node_route(&request),
             "Acacia.Editor.World.WorldNodes.SetEnabled" => self.set_node_active_route(&request),
-            "Acacia.Editor.World.WorldNodes.GetTransform" => self.node_transform_route(&request),
-            "Acacia.Editor.World.WorldNodes.SetTransform" => {
-                self.set_node_transform_route(&request)
+            "Acacia.Editor.World.WorldNodes.GetTransform2D" => {
+                self.node_transform_2d_route(&request)
+            }
+            "Acacia.Editor.World.WorldNodes.SetTransform2D" => {
+                self.set_node_transform_2d_route(&request)
+            }
+            "Acacia.Editor.World.WorldNodes.GetTransform3D" => {
+                self.node_transform_3d_route(&request)
+            }
+            "Acacia.Editor.World.WorldNodes.SetTransform3D" => {
+                self.set_node_transform_3d_route(&request)
             }
             "Acacia.Editor.World.WorldNodes.FindByName" => {
                 let name = match string_arg(&request, "name") {
@@ -2505,11 +2516,19 @@ impl EditorHost {
     }
 
     fn create_world_node_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
-        let options = request.arguments.get("options").and_then(object_field);
-        let name = options.and_then(|fields| object_string_field(fields, "name"));
-        let parent = options.and_then(|fields| object_string_field(fields, "parent"));
+        let Some(options) = request.arguments.get("options").and_then(object_field) else {
+            return EditorHostResponse::error(
+                EditorHostErrorKind::InvalidArguments,
+                format!(
+                    "Route '{}' requires options.dimension: expected 'general', '2d', or '3d'.",
+                    request.api
+                ),
+            );
+        };
+        let name = object_string_field(options, "name");
+        let parent = object_string_field(options, "parent");
         let transform_fields = options
-            .and_then(|fields| fields.get("transform"))
+            .get("transform")
             .and_then(object_field);
         let transform = if transform_fields.is_some() {
             let position = match vec3_arg(request, transform_fields, "position") {
@@ -2528,12 +2547,12 @@ impl EditorHost {
         } else {
             None
         };
-        // An optional `dimension` pins the new node's kind using the same wire
-        // vocabulary as the file format ("general" | "2d" | "3d"). Absent keeps the
-        // inherit behavior; an unrecognized value is a clean argument error.
-        let dimension = match options.and_then(|fields| object_string_field(fields, "dimension")) {
+        // `dimension` is required and pins the new node's kind using the same
+        // wire vocabulary as the file format ("general" | "2d" | "3d"). An
+        // omitted or unrecognized value is a clean argument error.
+        let dimension = match object_string_field(options, "dimension") {
             Some(key) => match NodeDimension::from_serialized_key(&key) {
-                Some(dimension) => Some(dimension),
+                Some(dimension) => dimension,
                 None => {
                     return EditorHostResponse::error(
                         EditorHostErrorKind::InvalidArguments,
@@ -2545,7 +2564,15 @@ impl EditorHost {
                     );
                 }
             },
-            None => None,
+            None => {
+                return EditorHostResponse::error(
+                    EditorHostErrorKind::InvalidArguments,
+                    format!(
+                        "Route '{}' requires options.dimension: expected 'general', '2d', or '3d'.",
+                        request.api
+                    ),
+                );
+            }
         };
         // The protocol is deterministic: an omitted (or null) `parent` always
         // creates at the top level of the open node file, never under the current
@@ -2651,7 +2678,7 @@ impl EditorHost {
         EditorHostResponse::success(Some(world_node_value_with_children(&snapshot, node)))
     }
 
-    fn node_transform_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
+    fn node_transform_2d_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
         let node_id = match string_arg(request, "node") {
             Ok(node_id) => node_id,
             Err(response) => return response,
@@ -2668,20 +2695,94 @@ impl EditorHost {
                 format!("Node '{node_id}' was not found."),
             );
         };
-        // Dimension-aware: a 3D node reports its 3D fields verbatim; a 2D node
-        // reports the truthful 3D view of its `transform_2d` (its real values,
-        // mapped to the wire shape); a general node has no transform of any kind,
-        // so this is a clean State error rather than a lie made of dead fields.
+        if node.dimension != NodeDimension::D2 {
+            return EditorHostResponse::error(
+                EditorHostErrorKind::State,
+                match node.dimension {
+                    NodeDimension::General => {
+                        "a general node has no transform of any kind".to_string()
+                    }
+                    NodeDimension::D3 => "3D nodes must be read through GetTransform3D".to_string(),
+                    NodeDimension::D2 => unreachable!(),
+                },
+            );
+        }
+        let transform = node.transform_2d.clone().unwrap_or_default();
+        EditorHostResponse::success(Some(transform_2d_value(&transform)))
+    }
+
+    fn node_transform_3d_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
+        let node_id = match string_arg(request, "node") {
+            Ok(node_id) => node_id,
+            Err(response) => return response,
+        };
+        let Some(node) = self
+            .service
+            .snapshot()
+            .nodes
+            .into_iter()
+            .find(|node| node.id == node_id)
+        else {
+            return EditorHostResponse::error(
+                EditorHostErrorKind::State,
+                format!("Node '{node_id}' was not found."),
+            );
+        };
+        if node.dimension != NodeDimension::D3 {
+            return EditorHostResponse::error(
+                EditorHostErrorKind::State,
+                match node.dimension {
+                    NodeDimension::General => {
+                        "a general node has no transform of any kind".to_string()
+                    }
+                    NodeDimension::D2 => "2D nodes must be read through GetTransform2D".to_string(),
+                    NodeDimension::D3 => unreachable!(),
+                },
+            );
+        }
         let Some((position, rotation, scale)) = node.transform_3d_shape() else {
             return EditorHostResponse::error(
                 EditorHostErrorKind::State,
-                "a general node has no transform of any kind".to_string(),
+                "3D node did not expose a 3D transform".to_string(),
             );
         };
         EditorHostResponse::success(Some(transform_value(position, rotation, scale)))
     }
 
-    fn set_node_transform_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
+    fn set_node_transform_2d_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
+        let node_id = match string_arg(request, "node") {
+            Ok(node_id) => node_id,
+            Err(response) => return response,
+        };
+        let Some(transform) = request.arguments.get("transform").and_then(object_field) else {
+            return EditorHostResponse::error(
+                EditorHostErrorKind::InvalidArguments,
+                format!(
+                    "Route '{}' requires object argument 'transform'.",
+                    request.api
+                ),
+            );
+        };
+        let position = match vec2_arg(request, Some(transform), "position") {
+            Ok(value) => value,
+            Err(response) => return response,
+        };
+        let rotation = match f32_arg(request, Some(transform), "rotation") {
+            Ok(value) => value,
+            Err(response) => return response,
+        };
+        let scale = match vec2_arg(request, Some(transform), "scale") {
+            Ok(value) => value,
+            Err(response) => return response,
+        };
+        command_response(
+            self.service
+                .set_node_transform_2d(&node_id, position, rotation, scale),
+            None,
+        )
+    }
+
+    fn set_node_transform_3d_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
         let node_id = match string_arg(request, "node") {
             Ok(node_id) => node_id,
             Err(response) => return response,
@@ -2709,7 +2810,7 @@ impl EditorHost {
         };
         command_response(
             self.service
-                .set_node_transform(&node_id, position, rotation, scale),
+                .set_node_transform_3d(&node_id, position, rotation, scale),
             None,
         )
     }
@@ -4722,6 +4823,25 @@ fn object_field(value: &EditorHostValue) -> Option<&BTreeMap<String, EditorHostV
     }
 }
 
+fn vec2_arg(
+    request: &EditorHostRequest,
+    object: Option<&BTreeMap<String, EditorHostValue>>,
+    name: &str,
+) -> Result<[f32; 2], EditorHostResponse> {
+    fixed_f32_arg(request, object, name).and_then(|values| {
+        values.try_into().map_err(|values: Vec<f32>| {
+            EditorHostResponse::error(
+                EditorHostErrorKind::InvalidArguments,
+                format!(
+                    "Route '{}' requires argument '{name}' to have 2 numbers, got {}.",
+                    request.api,
+                    values.len()
+                ),
+            )
+        })
+    })
+}
+
 fn vec3_arg(
     request: &EditorHostRequest,
     object: Option<&BTreeMap<String, EditorHostValue>>,
@@ -4758,6 +4878,43 @@ fn quat_arg(
             )
         })
     })
+}
+
+fn f32_arg(
+    request: &EditorHostRequest,
+    object: Option<&BTreeMap<String, EditorHostValue>>,
+    name: &str,
+) -> Result<f32, EditorHostResponse> {
+    let value = match object {
+        Some(fields) => fields.get(name),
+        None => request.arguments.get(name),
+    }
+    .ok_or_else(|| {
+        EditorHostResponse::error(
+            EditorHostErrorKind::InvalidArguments,
+            format!("Route '{}' requires argument '{name}'.", request.api),
+        )
+    })?;
+    match value {
+        EditorHostValue::String(value) => value.parse::<f32>().map_err(|err| {
+            EditorHostResponse::error(
+                EditorHostErrorKind::InvalidArguments,
+                format!(
+                    "Route '{}' has invalid numeric value in argument '{name}': {err}.",
+                    request.api
+                ),
+            )
+        }),
+        _ => value.as_f64().map(|value| value as f32).ok_or_else(|| {
+            EditorHostResponse::error(
+                EditorHostErrorKind::InvalidArguments,
+                format!(
+                    "Route '{}' requires argument '{name}' to be a number.",
+                    request.api
+                ),
+            )
+        }),
+    }
 }
 
 fn fixed_f32_arg(
@@ -5171,6 +5328,14 @@ fn transform_value(position: [f32; 3], rotation: [f32; 4], scale: [f32; 3]) -> E
         ("position", f32_list(position)),
         ("rotation", f32_list(rotation)),
         ("scale", f32_list(scale)),
+    ])
+}
+
+fn transform_2d_value(transform: &Transform2DData) -> EditorHostValue {
+    object([
+        ("position", f32_list(transform.position)),
+        ("rotation", EditorHostValue::F64(f64::from(transform.rotation))),
+        ("scale", f32_list(transform.scale)),
     ])
 }
 
@@ -6621,12 +6786,12 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
             vec![route_arg(
                 "options",
                 "object { name?: string, parent?: string NodeId, transform?: EditorTransform, \
-                 dimension?: \"general\" | \"2d\" | \"3d\" }",
-                false,
+                 dimension: \"general\" | \"2d\" | \"3d\" }",
+                true,
                 "Structured create options. Omit 'parent' (or pass null) to create at the top \
                  level of the open node file; pass a node id to create under it (placement is \
-                 deterministic and never depends on the current selection). 'dimension' pins the \
-                 new node's kind; omit it to inherit the parent's kind (top-level defaults to 3D). \
+                 deterministic and never depends on the current selection). 'dimension' is \
+                 required and pins the new node's kind. \
                  A general node has no transform, so combining dimension='general' with a \
                  transform is an error.",
             )],
@@ -6682,23 +6847,51 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
             "command result",
             Vec::new(),
         ),
-        "Acacia.Editor.World.WorldNodes.GetTransform" => route_descriptor(
+        "Acacia.Editor.World.WorldNodes.GetTransform2D" => route_descriptor(
             route,
             "query",
-            "Get a world node transform.",
+            "Get a 2D world node transform.",
             vec![route_arg("node", "string NodeId", true, "Node id.")],
-            "object EditorTransform { position, rotation, scale }",
+            "object EditorTransform2D { position: vec2, rotation: f32, scale: vec2 }",
             vec![
-                "Dimension-aware. A 3D node returns its 3D fields. A 2D node returns the truthful 3D \
-                 view of its 2D transform: position [x, y, 0], rotation the Z-axis quaternion of \
-                 the planar angle, scale [sx, sy, 1]. A general node has no transform of any kind \
-                 and is a State error.",
+                "Strictly 2D. A 3D node must use GetTransform3D. A general node has no transform \
+                 of any kind and is a State error.",
             ],
         ),
-        "Acacia.Editor.World.WorldNodes.SetTransform" => route_descriptor(
+        "Acacia.Editor.World.WorldNodes.SetTransform2D" => route_descriptor(
             route,
             "command",
-            "Set a world node transform.",
+            "Set a 2D world node transform.",
+            vec![
+                route_arg("node", "string NodeId", true, "Node id."),
+                route_arg(
+                    "transform",
+                    "object { position: vec2, rotation: f32, scale: vec2 }",
+                    true,
+                    "Structured transform. All fields are required.",
+                ),
+            ],
+            "command result",
+            vec![
+                "Strictly 2D. A 3D node must use SetTransform3D. A general node has no transform \
+                 of any kind and is a State error that writes nothing.",
+            ],
+        ),
+        "Acacia.Editor.World.WorldNodes.GetTransform3D" => route_descriptor(
+            route,
+            "query",
+            "Get a 3D world node transform.",
+            vec![route_arg("node", "string NodeId", true, "Node id.")],
+            "object EditorTransform { position: vec3, rotation: quat, scale: vec3 }",
+            vec![
+                "Strictly 3D. A 2D node must use GetTransform2D. A general node has no transform \
+                 of any kind and is a State error.",
+            ],
+        ),
+        "Acacia.Editor.World.WorldNodes.SetTransform3D" => route_descriptor(
+            route,
+            "command",
+            "Set a 3D world node transform.",
             vec![
                 route_arg("node", "string NodeId", true, "Node id."),
                 route_arg(
@@ -6710,10 +6903,7 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
             ],
             "command result",
             vec![
-                "Use transform.{position,rotation,scale}; all three vector fields are required.",
-                "Dimension-aware. A 3D node sets its 3D fields. A 2D node maps the input onto its \
-                 2D transform (x/y position, the Z-axis angle of the rotation, x/y scale; z \
-                 position, the x/y tilt, and z scale are dropped). A general node has no transform \
+                "Strictly 3D. A 2D node must use SetTransform2D. A general node has no transform \
                  of any kind and is a State error that writes nothing.",
             ],
         ),
@@ -7651,7 +7841,7 @@ mod tests {
         let transform = host.dispatch(
             EditorHostRequest::value("Acacia.Editor.Headless.DescribeRoute").with_argument(
                 "route",
-                "Acacia.Editor.World.WorldNodes.SetTransform".into(),
+                "Acacia.Editor.World.WorldNodes.SetTransform2D".into(),
             ),
         );
         let transform_args = list_field(
@@ -7705,28 +7895,21 @@ mod tests {
                 .with_argument("name", "TopLevelAliasShouldNotApply".into())
                 .with_argument("parent", root_id.clone().into()),
         );
-        assert!(created.is_success());
-        let node_id = created.value.unwrap().as_str().unwrap().to_string();
-        let node = host
-            .service()
-            .snapshot()
-            .nodes
-            .into_iter()
-            .find(|node| node.id == node_id)
-            .unwrap();
-        assert_ne!(node.name, "TopLevelAliasShouldNotApply");
-        assert_ne!(node.parent_id.as_deref(), Some(root_id.as_str()));
+        assert_eq!(
+            created.error.unwrap().kind,
+            EditorHostErrorKind::InvalidArguments
+        );
 
         let top_level_transform = host.dispatch(
             EditorHostRequest::command("Acacia.Editor.World.WorldNodes.SetTransform")
-                .with_argument("node", node_id.into())
+                .with_argument("node", root_id.into())
                 .with_argument("position", f64_list([1.0, 2.0, 3.0]))
                 .with_argument("rotation", f64_list([0.0, 0.0, 0.0, 1.0]))
                 .with_argument("scale", f64_list([1.0, 1.0, 1.0])),
         );
         assert_eq!(
             top_level_transform.error.unwrap().kind,
-            EditorHostErrorKind::InvalidArguments
+            EditorHostErrorKind::MissingRoute
         );
     }
 
@@ -8420,8 +8603,21 @@ mod tests {
         response.value.unwrap().as_str().unwrap().to_string()
     }
 
-    /// A nested `transform` object argument for the SetTransform route.
-    fn transform_argument(
+    /// A nested `transform` object argument for the SetTransform2D route.
+    fn transform_2d_argument(
+        position: [f64; 2],
+        rotation: f64,
+        scale: [f64; 2],
+    ) -> EditorHostValue {
+        object([
+            ("position", f64_list(position)),
+            ("rotation", EditorHostValue::F64(rotation)),
+            ("scale", f64_list(scale)),
+        ])
+    }
+
+    /// A nested `transform` object argument for the SetTransform3D route.
+    fn transform_3d_argument(
         position: [f64; 3],
         rotation: [f64; 4],
         scale: [f64; 3],
@@ -8440,11 +8636,10 @@ mod tests {
             .collect()
     }
 
-    /// GetTransform on a 2D node returns the truthful 3D view of its real
-    /// `transform_2d` values (position [x, y, 0], Z-axis quaternion, scale
-    /// [sx, sy, 1]) -- not the dead identity 3D fields.
+    /// GetTransform2D on a 2D node returns the native planar shape: vec2
+    /// position, scalar rotation, and vec2 scale.
     #[test]
-    fn host_get_transform_2d_node_returns_mapped_values() {
+    fn host_get_transform_2d_node_returns_planar_values() {
         let temp = tempfile::tempdir().unwrap();
         let project_dir = temp.path().join("sample-project");
         let (service, _) =
@@ -8453,32 +8648,30 @@ mod tests {
         let mut host = EditorHost::with_service(service);
         let node_id = create_top_level_node(&mut host, "2d");
 
-        // Author real 2D values through the dimension-aware set route.
         let set = host.dispatch(
-            EditorHostRequest::command("Acacia.Editor.World.WorldNodes.SetTransform")
+            EditorHostRequest::command("Acacia.Editor.World.WorldNodes.SetTransform2D")
                 .with_argument("node", node_id.clone().into())
                 .with_argument(
                     "transform",
-                    transform_argument([3.0, 4.0, 0.0], [0.0, 0.0, 0.0, 1.0], [2.0, 5.0, 1.0]),
+                    transform_2d_argument([3.0, 4.0], 1.25, [2.0, 5.0]),
                 ),
         );
         assert!(set.is_success(), "set 2D transform: {set:?}");
 
         let got = host.dispatch(
-            EditorHostRequest::value("Acacia.Editor.World.WorldNodes.GetTransform")
+            EditorHostRequest::value("Acacia.Editor.World.WorldNodes.GetTransform2D")
                 .with_argument("node", node_id.into()),
         );
         let value = got.value.expect("2D node has a transform");
-        assert_eq!(f64_vec(&value, "position"), vec![3.0, 4.0, 0.0]);
-        assert_eq!(f64_vec(&value, "scale"), vec![2.0, 5.0, 1.0]);
-        // Zero planar angle round-trips to the identity quaternion.
-        assert_eq!(f64_vec(&value, "rotation"), vec![0.0, 0.0, 0.0, 1.0]);
+        assert_eq!(f64_vec(&value, "position"), vec![3.0, 4.0]);
+        assert_eq!(f64_vec(&value, "scale"), vec![2.0, 5.0]);
+        assert_eq!(f64_field(&value, "rotation"), 1.25);
     }
 
-    /// GetTransform on a general node is a clean State error with the campaign's
+    /// GetTransform2D on a general node is a clean State error with the campaign's
     /// no-transform phrasing -- a general node has no transform of any kind.
     #[test]
-    fn host_get_transform_general_node_errors() {
+    fn host_get_transform_2d_general_node_errors() {
         let temp = tempfile::tempdir().unwrap();
         let project_dir = temp.path().join("sample-project");
         let (service, _) =
@@ -8488,7 +8681,7 @@ mod tests {
         let node_id = create_top_level_node(&mut host, "general");
 
         let got = host.dispatch(
-            EditorHostRequest::value("Acacia.Editor.World.WorldNodes.GetTransform")
+            EditorHostRequest::value("Acacia.Editor.World.WorldNodes.GetTransform2D")
                 .with_argument("node", node_id.into()),
         );
         let error = got.error.expect("general node has no transform");
@@ -8502,11 +8695,10 @@ mod tests {
         );
     }
 
-    /// SetTransform on a 2D node writes `transform_2d` (mapping the 3D-shaped
-    /// input through the create-path projection), serializes without a 3D table,
-    /// and is undoable through the shared Scene command path.
+    /// SetTransform2D on a 2D node writes `transform_2d` directly, serializes
+    /// without a 3D table, and is undoable through the shared Scene command path.
     #[test]
-    fn host_set_transform_2d_node_writes_transform_2d_and_is_undoable() {
+    fn host_set_transform_2d_node_writes_transform_2d_directly_and_is_undoable() {
         let temp = tempfile::tempdir().unwrap();
         let project_dir = temp.path().join("sample-project");
         let (service, _) =
@@ -8515,20 +8707,12 @@ mod tests {
         let mut host = EditorHost::with_service(service);
         let node_id = create_top_level_node(&mut host, "2d");
 
-        // A non-planar 3D input is projected, not rejected (matching create): the
-        // z position, x/y tilt, and z scale are dropped; the Z-axis angle of the
-        // quaternion (here a 90deg Z rotation) lands as the planar rotation.
-        let half = std::f64::consts::FRAC_PI_4;
         let set = host.dispatch(
-            EditorHostRequest::command("Acacia.Editor.World.WorldNodes.SetTransform")
+            EditorHostRequest::command("Acacia.Editor.World.WorldNodes.SetTransform2D")
                 .with_argument("node", node_id.clone().into())
                 .with_argument(
                     "transform",
-                    transform_argument(
-                        [7.0, 8.0, 99.0],
-                        [0.0, 0.0, half.sin(), half.cos()],
-                        [3.0, 6.0, 99.0],
-                    ),
+                    transform_2d_argument([7.0, 8.0], 0.75, [3.0, 6.0]),
                 ),
         );
         assert!(set.is_success(), "set 2D transform: {set:?}");
@@ -8543,10 +8727,8 @@ mod tests {
         let transform_2d = node.transform_2d.clone().expect("2D node has transform_2d");
         assert_eq!(transform_2d.position, [7.0, 8.0]);
         assert_eq!(transform_2d.scale, [3.0, 6.0]);
-        assert!((transform_2d.rotation - std::f32::consts::FRAC_PI_2).abs() < 1.0e-5);
+        assert!((transform_2d.rotation - 0.75).abs() < 1.0e-5);
 
-        // The saved node emits only a 2D table; the non-representable z inputs and
-        // the unused 3D fields never reach disk.
         let saved = node.to_node_data().expect("2D node serializes");
         assert!(saved.transform_2d.is_some());
         assert!(saved.transform_3d.is_none());
@@ -8567,10 +8749,10 @@ mod tests {
         assert_eq!(reverted_2d.position, [0.0, 0.0]);
     }
 
-    /// SetTransform on a general node is a clean State error and writes nothing --
+    /// SetTransform2D on a general node is a clean State error and writes nothing --
     /// no transform table is materialized on a marked-general node.
     #[test]
-    fn host_set_transform_general_node_errors_and_writes_nothing() {
+    fn host_set_transform_2d_general_node_errors_and_writes_nothing() {
         let temp = tempfile::tempdir().unwrap();
         let project_dir = temp.path().join("sample-project");
         let (service, _) =
@@ -8580,11 +8762,11 @@ mod tests {
         let node_id = create_top_level_node(&mut host, "general");
 
         let set = host.dispatch(
-            EditorHostRequest::command("Acacia.Editor.World.WorldNodes.SetTransform")
+            EditorHostRequest::command("Acacia.Editor.World.WorldNodes.SetTransform2D")
                 .with_argument("node", node_id.clone().into())
                 .with_argument(
                     "transform",
-                    transform_argument([1.0, 2.0, 3.0], [0.0, 0.0, 0.0, 1.0], [1.0, 1.0, 1.0]),
+                    transform_2d_argument([1.0, 2.0], 0.0, [1.0, 1.0]),
                 ),
         );
         let error = set.error.expect("general node rejects a transform");
@@ -8611,35 +8793,34 @@ mod tests {
         assert!(saved.transform_3d.is_none());
     }
 
-    /// SetTransform then GetTransform on a 2D node returns the representable
-    /// (already-planar) input that was set -- the two mappings round-trip.
+    /// SetTransform3D then GetTransform3D on a 3D node returns the input that was
+    /// set without touching 2D storage.
     #[test]
-    fn host_set_then_get_transform_2d_round_trips() {
+    fn host_set_then_get_transform_3d_round_trips() {
         let temp = tempfile::tempdir().unwrap();
         let project_dir = temp.path().join("sample-project");
         let (service, _) =
             EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
                 .unwrap();
         let mut host = EditorHost::with_service(service);
-        let node_id = create_top_level_node(&mut host, "2d");
+        let node_id = create_top_level_node(&mut host, "3d");
 
-        // Representable (planar) input: z position 0, pure-Z rotation, z scale 1.
         let half = std::f64::consts::FRAC_PI_6;
-        let position = [1.5, -2.5, 0.0];
+        let position = [1.5, -2.5, 9.0];
         let rotation = [0.0, 0.0, half.sin(), half.cos()];
-        let scale = [4.0, 0.5, 1.0];
+        let scale = [4.0, 0.5, 2.0];
         let set = host.dispatch(
-            EditorHostRequest::command("Acacia.Editor.World.WorldNodes.SetTransform")
+            EditorHostRequest::command("Acacia.Editor.World.WorldNodes.SetTransform3D")
                 .with_argument("node", node_id.clone().into())
-                .with_argument("transform", transform_argument(position, rotation, scale)),
+                .with_argument("transform", transform_3d_argument(position, rotation, scale)),
         );
-        assert!(set.is_success(), "set 2D transform: {set:?}");
+        assert!(set.is_success(), "set 3D transform: {set:?}");
 
         let got = host.dispatch(
-            EditorHostRequest::value("Acacia.Editor.World.WorldNodes.GetTransform")
+            EditorHostRequest::value("Acacia.Editor.World.WorldNodes.GetTransform3D")
                 .with_argument("node", node_id.into()),
         );
-        let value = got.value.expect("2D node has a transform");
+        let value = got.value.expect("3D node has a transform");
         for (got_component, expected) in f64_vec(&value, "position").into_iter().zip(position) {
             assert!((got_component - expected).abs() < 1.0e-5);
         }
@@ -8649,6 +8830,51 @@ mod tests {
         for (got_component, expected) in f64_vec(&value, "scale").into_iter().zip(scale) {
             assert!((got_component - expected).abs() < 1.0e-5);
         }
+    }
+
+    /// Dimension-specific transform routes reject the other transform-bearing
+    /// dimension instead of adapting the data.
+    #[test]
+    fn host_transform_routes_reject_wrong_dimension() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let (service, _) =
+            EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+                .unwrap();
+        let mut host = EditorHost::with_service(service);
+        let node_2d = create_top_level_node(&mut host, "2d");
+        let node_3d = create_top_level_node(&mut host, "3d");
+
+        let get_3d_on_2d = host.dispatch(
+            EditorHostRequest::value("Acacia.Editor.World.WorldNodes.GetTransform3D")
+                .with_argument("node", node_2d.clone().into()),
+        );
+        assert_eq!(
+            get_3d_on_2d.error.expect("2D is not 3D").kind,
+            EditorHostErrorKind::State
+        );
+
+        let set_2d_on_3d = host.dispatch(
+            EditorHostRequest::command("Acacia.Editor.World.WorldNodes.SetTransform2D")
+                .with_argument("node", node_3d.into())
+                .with_argument(
+                    "transform",
+                    transform_2d_argument([1.0, 2.0], 0.0, [1.0, 1.0]),
+                ),
+        );
+        assert_eq!(
+            set_2d_on_3d.error.expect("3D is not 2D").kind,
+            EditorHostErrorKind::State
+        );
+
+        let old_route = host.dispatch(
+            EditorHostRequest::value("Acacia.Editor.World.WorldNodes.GetTransform")
+                .with_argument("node", node_2d.into()),
+        );
+        assert_eq!(
+            old_route.error.expect("old route is removed").kind,
+            EditorHostErrorKind::MissingRoute
+        );
     }
 
     /// An explicit `dimension = "3d"` under a general parent violates the edge rule
@@ -8717,10 +8943,10 @@ mod tests {
         assert!(error.message.contains("3d"));
     }
 
-    /// Omitting `dimension` preserves the historical inherit behavior: a no-parent
-    /// create at top level stays 3D.
+    /// Omitting `dimension` is a hard argument error. The route must not infer
+    /// from the parent or fall back to top-level 3D.
     #[test]
-    fn host_create_node_absent_dimension_inherits() {
+    fn host_create_node_absent_dimension_is_invalid_argument() {
         let temp = tempfile::tempdir().unwrap();
         let project_dir = temp.path().join("sample-project");
         let (mut service, _) =
@@ -8734,16 +8960,9 @@ mod tests {
                 .with_argument("options", object([("name", "Solo".to_string().into())])),
         );
 
-        assert!(response.is_success());
-        let node_id = response.value.unwrap().as_str().unwrap().to_string();
-        let node = host
-            .service()
-            .snapshot()
-            .nodes
-            .into_iter()
-            .find(|node| node.id == node_id)
-            .expect("created node is in the snapshot");
-        assert_eq!(node.dimension(), NodeDimension::D3);
+        let error = response.error.expect("missing dimension fails");
+        assert_eq!(error.kind, EditorHostErrorKind::InvalidArguments);
+        assert!(error.message.contains("dimension"));
     }
 
     /// Regression (live-found): the protocol is deterministic. A CreateNode with
@@ -8765,7 +8984,13 @@ mod tests {
 
         let response = host.dispatch(
             EditorHostRequest::value("Acacia.Editor.World.WorldNodes.CreateNode")
-                .with_argument("options", object([("name", "Detached".to_string().into())])),
+                .with_argument(
+                    "options",
+                    object([
+                        ("name", "Detached".to_string().into()),
+                        ("dimension", "3d".to_string().into()),
+                    ]),
+                ),
         );
 
         assert!(response.is_success(), "absent-parent create: {response:?}");
@@ -8803,6 +9028,7 @@ mod tests {
                 object([
                     ("name", "Detached".to_string().into()),
                     ("parent", EditorHostValue::Null),
+                    ("dimension", "3d".to_string().into()),
                 ]),
             ),
         );
@@ -8841,6 +9067,7 @@ mod tests {
                 object([
                     ("name", "Child".to_string().into()),
                     ("parent", parent_id.clone().into()),
+                    ("dimension", "3d".to_string().into()),
                 ]),
             ),
         );
@@ -8939,7 +9166,7 @@ mod tests {
             Some("Reusable"),
             crate::state::NewNodeParent::TopLevel,
             None,
-            None,
+            NodeDimension::D3,
         );
         let child_id = child_id.expect("child node created");
         let mut host = EditorHost::with_service(service);

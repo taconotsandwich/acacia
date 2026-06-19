@@ -73,7 +73,7 @@ public sealed record GizmoDrag(
     Vector3 ScaleDelta);
 
 public sealed record WorldGuiContext(
-    WorldViewport Viewport,
+    Viewport Viewport,
     NodeRef? Target,
     Vector2 MousePosition,
     bool IsHotControl);
@@ -87,11 +87,11 @@ public sealed record EditorOverlayDescriptor(
 /// <summary>Base class for editor viewport overlays.</summary>
 public abstract class EditorOverlay
 {
-    public virtual void OnEnable(WorldViewport viewport)
+    public virtual void OnEnable(Viewport viewport)
     {
     }
 
-    public virtual void OnDisable(WorldViewport viewport)
+    public virtual void OnDisable(Viewport viewport)
     {
     }
 
@@ -107,7 +107,7 @@ public abstract class EditorGizmo
     {
     }
 
-    public virtual void OnDrawGizmos(WorldViewport viewport)
+    public virtual void OnDrawGizmos(Viewport viewport)
     {
     }
 }
@@ -154,9 +154,9 @@ public static class EditorGizmos
 }
 
 /// <summary>World or play viewport facade.</summary>
-public sealed class WorldViewport
+public sealed class Viewport
 {
-    public WorldViewport(ViewportId id)
+    public Viewport(ViewportId id)
     {
         Id = id;
     }
@@ -233,16 +233,16 @@ public sealed class WorldViewport
 }
 
 /// <summary>Viewport registry facade used by editor chrome.</summary>
-public static class WorldViewports
+public static class Viewports
 {
-    public static WorldViewport Get(ViewportId id) =>
-        EditorApi.NotReady<WorldViewport>(EditorApi.Arg("id", id));
+    public static Viewport Get(ViewportId id) =>
+        EditorApi.NotReady<Viewport>(EditorApi.Arg("id", id));
 
-    public static IReadOnlyList<WorldViewport> GetOpenViewports() =>
-        EditorApi.NotReady<IReadOnlyList<WorldViewport>>();
+    public static IReadOnlyList<Viewport> GetOpenViewports() =>
+        EditorApi.NotReady<IReadOnlyList<Viewport>>();
 
-    public static WorldViewport Open(ViewportId id, ViewportMode mode) =>
-        EditorApi.NotReady<WorldViewport>(
+    public static Viewport Open(ViewportId id, ViewportMode mode) =>
+        EditorApi.NotReady<Viewport>(
             EditorApi.Arg("id", id),
             EditorApi.Arg("mode", mode));
 

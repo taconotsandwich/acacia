@@ -14,7 +14,8 @@ public enum EditorOperationKind
     ReparentNode,
     ReorderNode,
     SetNodeEnabled,
-    SetTransform,
+    SetTransform2D,
+    SetTransform3D,
     AttachComponent,
     RemoveComponent,
     SetProperty,
@@ -92,13 +93,22 @@ public sealed record SetNodeEnabledOperation(
     public override EditorOperationKind Kind => EditorOperationKind.SetNodeEnabled;
 }
 
-public sealed record SetTransformOperation(
+public sealed record SetTransform2DOperation(
+    string Label,
+    NodeRef Node,
+    EditorTransform2D PreviousValue,
+    EditorTransform2D NewValue) : EditorOperation(Label)
+{
+    public override EditorOperationKind Kind => EditorOperationKind.SetTransform2D;
+}
+
+public sealed record SetTransform3DOperation(
     string Label,
     NodeRef Node,
     EditorTransform PreviousValue,
     EditorTransform NewValue) : EditorOperation(Label)
 {
-    public override EditorOperationKind Kind => EditorOperationKind.SetTransform;
+    public override EditorOperationKind Kind => EditorOperationKind.SetTransform3D;
 }
 
 public sealed record AttachComponentOperation(

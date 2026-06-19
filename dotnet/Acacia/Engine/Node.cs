@@ -11,7 +11,7 @@ public enum ReparentMode
 }
 
 /// <summary>A live node in the current world.</summary>
-public sealed class Node : IEquatable<Node>
+public class Node : IEquatable<Node>
 {
     internal readonly Entity Inner;
 
@@ -20,12 +20,24 @@ public sealed class Node : IEquatable<Node>
         Inner = entity;
     }
 
+    internal static Node FromEntity(Entity entity)
+    {
+        var dimension = ReadDimension(entity);
+        return dimension switch
+        {
+            NodeDimension.General => new Node(entity),
+            NodeDimension.D2 => new Node2D(entity),
+            NodeDimension.D3 => new Node3D(entity),
+            _ => throw new InvalidOperationException($"Unknown node dimension code {(byte)dimension}."),
+        };
+    }
+
     internal static Node? TryFromEntity(Entity entity)
     {
         if (entity.Bits == 0 || NativeMethods.acacia_node_is_node(entity) == 0)
             return null;
 
-        return new Node(entity);
+        return FromEntity(entity);
     }
 
     /// <summary>Stable live node identity. Use this instead of display-name lookup.</summary>
@@ -149,12 +161,6 @@ public sealed class Node : IEquatable<Node>
         }
     }
 
-    /// <summary>The 3D transform attached to this node.</summary>
-    public Transform3D Transform3D => Require<Transform3D>();
-
-    /// <summary>The 2D transform attached to this node.</summary>
-    public Transform2D Transform2D => Require<Transform2D>();
-
     /// <summary>The parent node, or null if this is a world root.</summary>
     public Node? Parent
     {
@@ -225,9 +231,9 @@ public sealed class Node : IEquatable<Node>
         if (keepWorldPose)
         {
             if (Dimension == NodeDimension.D2)
-                saved2D = Transform2D.GetWorldTransform();
+                saved2D = Require<Transform2D>().GetWorldTransform();
             else
-                saved3D = Transform3D.WorldPose;
+                saved3D = Require<Transform3D>().WorldPose;
         }
 
         var status = parent == null
@@ -237,9 +243,9 @@ public sealed class Node : IEquatable<Node>
             throw new InvalidOperationException(NativeErrors.Describe("Node reparent failed", status));
 
         if (saved3D is { } pose3D)
-            Transform3D.SetWorldPose(pose3D);
+            Require<Transform3D>().SetWorldPose(pose3D);
         else if (saved2D is { } pose2D)
-            Transform2D.SetWorldTransform(pose2D.Position, pose2D.Rotation, pose2D.Scale);
+            Require<Transform2D>().SetWorldTransform(pose2D.Position, pose2D.Rotation, pose2D.Scale);
     }
 
     /// <summary>Spawn a node asset as a child of this node.</summary>
@@ -264,11 +270,11 @@ public sealed class Node : IEquatable<Node>
     /// <summary>Deep-clone this live subtree, including runtime state.</summary>
     /// <remarks>
     /// Pose plumbing dispatches on this node's dimension. A general root has no
-    /// transform, so <see cref="SpawnOptions.WorldPose"/> for one is a caller error
-    /// and <see cref="SpawnOptions.KeepWorldPose"/> is a no-op. A 2D root keeps its
-    /// world pose with 2D math; a 3D root takes the 3D pose-override path. The native
-    /// clone rejects attaching the clone under a dimension-mismatched parent with
-    /// <see cref="StatusCode.DimensionMismatch"/>.
+    /// transform, so root placement for one is a caller error and
+    /// <see cref="SpawnOptions.KeepWorldPose"/> is a no-op. A 2D root applies
+    /// explicit 2D placement with 2D math; a 3D root takes the 3D pose-override
+    /// path. The native clone rejects attaching the clone under a
+    /// dimension-mismatched parent with <see cref="StatusCode.DimensionMismatch"/>.
     /// </remarks>
     public Node Clone(SpawnOptions options = default)
     {
@@ -276,37 +282,53 @@ public sealed class Node : IEquatable<Node>
         options.Parent?.EnsureAlive();
 
         var dimension = Dimension;
-        if (options.WorldPose is { } worldPose)
+        options.ValidatePlacementForRoot(dimension, nameof(options));
+
+        bool hasRequested3DPose = false;
+        Vector3 requested3DPosition = Vector3.Zero;
+        Quaternion requested3DRotation = Quaternion.Identity;
+        Vector3 requested3DScale = Vector3.One;
+        if (options.Pose3D is { } pose3D)
         {
-            if (dimension != NodeDimension.D3)
-                throw new ArgumentException(
-                    $"A {dimension} node has no 3D world pose, so it cannot be cloned with a WorldPose override.",
-                    nameof(options));
-            RuntimeReferenceGuards.RequireNodePose(worldPose, nameof(options.WorldPose));
+            hasRequested3DPose = true;
+            requested3DPosition = pose3D.Position;
+            requested3DRotation = pose3D.Rotation;
+            requested3DScale = pose3D.Scale;
+        }
+        else if (options.WorldPose is { } worldPose)
+        {
+            hasRequested3DPose = true;
+            requested3DPosition = worldPose.Position;
+            requested3DRotation = worldPose.Rotation;
+            requested3DScale = worldPose.Scale;
         }
 
-        // The 3D pose-override path is the only one that threads a transform through
-        // the native clone. General nodes carry no transform; 2D nodes keep their
-        // pose with 2D math after the clone attaches (a 2D placement override is
-        // future work, mirroring the instantiate surface).
-        NodePose? requestedPose = dimension == NodeDimension.D3 ? options.WorldPose : null;
         bool keepWorldPose2D =
-            dimension == NodeDimension.D2 && options.Parent != null && options.KeepWorldPose;
-        if (requestedPose == null
+            dimension == NodeDimension.D2
+            && options.Parent != null
+            && options.KeepWorldPose
+            && !options.Pose2D.HasValue;
+        if (!hasRequested3DPose
             && dimension == NodeDimension.D3
             && options.Parent != null
             && options.KeepWorldPose)
         {
-            requestedPose = Transform3D.WorldPose;
+            var sourcePose = Require<Transform3D>().WorldPose;
+            hasRequested3DPose = true;
+            requested3DPosition = sourcePose.Position;
+            requested3DRotation = sourcePose.Rotation;
+            requested3DScale = sourcePose.Scale;
         }
 
-        bool attachInNative = options.Parent != null && requestedPose == null;
+        bool attachInNative = options.Parent != null
+            && !hasRequested3DPose
+            && !options.Pose2D.HasValue;
         Node? nativeParent = attachInNative ? options.Parent : null;
 
         // For a 2D keep-world-pose clone, capture the source's world transform before
         // the clone attaches so it can be restored with 2D math afterwards.
         (System.Numerics.Vector2 Position, float Rotation, System.Numerics.Vector2 Scale)? saved2D =
-            keepWorldPose2D ? Transform2D.GetWorldTransform() : null;
+            keepWorldPose2D ? Require<Transform2D>().GetWorldTransform() : null;
 
         unsafe
         {
@@ -315,25 +337,30 @@ public sealed class Node : IEquatable<Node>
                 Inner.Bits,
                 nativeParent?.Inner.Bits ?? 0,
                 (byte)(nativeParent == null ? 0 : 1),
-                requestedPose?.Position.X ?? 0f,
-                requestedPose?.Position.Y ?? 0f,
-                requestedPose?.Position.Z ?? 0f,
-                requestedPose?.Rotation.X ?? 0f,
-                requestedPose?.Rotation.Y ?? 0f,
-                requestedPose?.Rotation.Z ?? 0f,
-                requestedPose?.Rotation.W ?? 1f,
-                (byte)(requestedPose.HasValue ? 1 : 0),
+                requested3DPosition.X,
+                requested3DPosition.Y,
+                requested3DPosition.Z,
+                requested3DRotation.X,
+                requested3DRotation.Y,
+                requested3DRotation.Z,
+                requested3DRotation.W,
+                (byte)(hasRequested3DPose ? 1 : 0),
                 (IntPtr)(&clonedBits));
             if (status != StatusCode.Ok)
                 throw new InvalidOperationException(NativeErrors.Describe("Node clone failed", status));
 
-            var clone = new Node(new Entity { Bits = clonedBits });
-            if (requestedPose is { } pose)
-                clone.Transform3D.WorldScale = pose.Scale;
+            var clone = FromEntity(new Entity { Bits = clonedBits });
+            if (hasRequested3DPose)
+                clone.Require<Transform3D>().WorldScale = requested3DScale;
+            if (options.Pose2D is { } pose2D)
+                clone.Require<Transform2D>().SetWorldTransform(pose2D.Position, pose2D.Rotation, pose2D.Scale);
             if (!attachInNative && options.Parent != null)
                 clone.Reparent(options.Parent);
-            if (saved2D is { } pose2D)
-                clone.Transform2D.SetWorldTransform(pose2D.Position, pose2D.Rotation, pose2D.Scale);
+            if (saved2D is { } savedPose2D)
+                clone.Require<Transform2D>().SetWorldTransform(
+                    savedPose2D.Position,
+                    savedPose2D.Rotation,
+                    savedPose2D.Scale);
             return clone;
         }
     }
@@ -361,7 +388,7 @@ public sealed class Node : IEquatable<Node>
         var continuation = new DeferredActionContinuation(() =>
         {
             if (EntityGuards.IsAlive(entity))
-                new Node(entity).Destroy();
+                FromEntity(entity).Destroy();
         });
         ContinuationScheduler.Add(continuation.CreatePending(ct));
         return new AcaciaAwaitable(continuation);
@@ -472,6 +499,21 @@ public sealed class Node : IEquatable<Node>
         EntityGuards.EnsureAlive(Inner);
     }
 
+    private static NodeDimension ReadDimension(Entity entity)
+    {
+        EntityGuards.EnsureAlive(entity);
+        unsafe
+        {
+            byte code;
+            var status = NativeMethods.acacia_node_get_dimension(entity, (IntPtr)(&code));
+            if (status != StatusCode.Ok)
+                throw new InvalidOperationException(NativeErrors.Describe("Node dimension lookup failed", status));
+            var dimension = (NodeDimension)code;
+            EnumGuards.ThrowIfUndefined(dimension, nameof(NodeDimension));
+            return dimension;
+        }
+    }
+
     /// <summary>
     /// Read this node's dimension for diagnostics, falling back to a placeholder
     /// rather than throwing. Used only on the <see cref="Require{T}"/> failure path.
@@ -519,4 +561,28 @@ public sealed class Node : IEquatable<Node>
             return action((IntPtr)ptr, bytes.Length);
         }
     }
+}
+
+/// <summary>A live 2D node. Only 2D nodes expose a 2D transform.</summary>
+public sealed class Node2D : Node
+{
+    internal Node2D(Entity entity)
+        : base(entity)
+    {
+    }
+
+    /// <summary>The 2D transform attached to this node.</summary>
+    public Transform2D Transform2D => Require<Transform2D>();
+}
+
+/// <summary>A live 3D node. Only 3D nodes expose a 3D transform.</summary>
+public sealed class Node3D : Node
+{
+    internal Node3D(Entity entity)
+        : base(entity)
+    {
+    }
+
+    /// <summary>The 3D transform attached to this node.</summary>
+    public Transform3D Transform3D => Require<Transform3D>();
 }

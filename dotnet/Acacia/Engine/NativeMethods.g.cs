@@ -1916,6 +1916,54 @@ internal static partial class NativeMethods
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern int acacia_nav_agent_get_path(Entity entity, IntPtr out_waypoints, uint out_capacity, IntPtr out_count, IntPtr out_is_complete, IntPtr out_total_length);
 
+    /// <summary>Set a new destination on the entity's NavMeshAgent2D. Returns 1 if the destination changed, 0 if unchanged, 255 for invalid runtime state.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern byte acacia_nav_agent2d_set_destination(Entity entity, Vec2 target);
+
+    /// <summary>Cancel the active path on the entity's NavMeshAgent2D.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_nav_agent2d_reset_path(Entity entity);
+
+    /// <summary>Teleport the entity's NavMeshAgent2D and invalidate its cached path.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_nav_agent2d_warp(Entity entity, Vec2 position);
+
+    /// <summary>Move the entity's NavMeshAgent2D by a relative offset.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_nav_agent2d_move(Entity entity, Vec2 offset);
+
+    /// <summary>Read the current velocity of the entity's NavMeshAgent2D. Returns 1 on success, 255 on invalid runtime state.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern byte acacia_nav_agent2d_get_velocity(Entity entity, IntPtr @out);
+
+    /// <summary>Read the pre-RVO preferred velocity of the entity's NavMeshAgent2D. Returns 1 on success, 255 on invalid runtime state.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern byte acacia_nav_agent2d_get_desired_velocity(Entity entity, IntPtr @out);
+
+    /// <summary>Whether the entity's NavMeshAgent2D currently has a computed path. Returns 1 for true, 0 for false, 255 for invalid runtime state.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern byte acacia_nav_agent2d_has_path(Entity entity);
+
+    /// <summary>Whether the entity's NavMeshAgent2D has an active destination but no computed path yet. Returns 1 for true, 0 for false, 255 for invalid runtime state.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern byte acacia_nav_agent2d_path_pending(Entity entity);
+
+    /// <summary>Whether the entity's NavMeshAgent2D has reached its destination. Returns 1 for true, 0 for false, 255 for invalid runtime state.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern byte acacia_nav_agent2d_has_reached(Entity entity);
+
+    /// <summary>Read the current destination of the entity's NavMeshAgent2D. Returns 1 if a destination is set, 0 if no destination is set, 255 for invalid runtime state.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern byte acacia_nav_agent2d_get_destination(Entity entity, IntPtr @out);
+
+    /// <summary>Distance from the next waypoint through the remaining path on the entity's NavMeshAgent2D.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern float acacia_nav_agent2d_remaining_distance(Entity entity);
+
+    /// <summary>Copy the current path of the entity's NavMeshAgent2D into the caller buffer.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern int acacia_nav_agent2d_get_path(Entity entity, IntPtr out_waypoints, uint out_capacity, IntPtr out_count, IntPtr out_is_complete, IntPtr out_total_length);
+
     /// <summary>Allocate a new tiled navmesh and return an opaque handle (0 on error).</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern ulong acacia_tiled_nav_create(float tile_size, uint agent_type_id);
@@ -2175,6 +2223,10 @@ internal static partial class NativeMethods
     /// <summary>Unload a node asset handle.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_node_asset_unload(ulong handle);
+
+    /// <summary>Get the single reusable-node-asset root dimension. Writes the NodeDimension wire code to out_dimension.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_node_asset_root_dimension(ulong handle, IntPtr out_dimension);
 
     /// <summary>Instantiate a node asset. When has_transform is non-zero the 3D root transform places the root (a 3D-rooted-asset affordance); when zero no root placement is requested and the asset spawns at its authored transforms.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
@@ -3063,6 +3115,14 @@ internal static partial class NativeMethods
     /// <summary>Query a specific canvas entity's UI document by CSS selector.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_ui_query_on(Entity canvas_entity, IntPtr selector_ptr, int selector_len, IntPtr out_handle);
+
+    /// <summary>Hit-test a specific canvas in canvas layout coordinates. Returns zero handle when no element is hit.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_ui_hit_test(Entity canvas_entity, float x, float y, IntPtr out_handle);
+
+    /// <summary>Hit-test a specific canvas in window coordinates using the same mapping as runtime UI input. Returns zero handle when no element is hit.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_ui_hit_test_window(Entity canvas_entity, float x, float y, IntPtr out_handle);
 
     /// <summary>Get an element's text content as UTF-8.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]

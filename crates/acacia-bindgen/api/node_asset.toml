@@ -15,6 +15,15 @@ params = [
 doc = "Unload a node asset handle."
 
 [[functions]]
+name = "acacia_node_asset_root_dimension"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "out_dimension", type = "*mut u8" },
+]
+doc = "Get the single reusable-node-asset root dimension. Writes the NodeDimension wire code to out_dimension."
+
+[[functions]]
 name = "acacia_node_asset_instantiate"
 returns = "Entity"
 params = [

@@ -274,6 +274,113 @@ params = [
 ]
 doc = "Copy the current path of the entity's NavMeshAgent into the caller buffer."
 
+[[functions]]
+name = "acacia_nav_agent2d_set_destination"
+returns = "u8"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "target", type = "Vec2" },
+]
+doc = "Set a new destination on the entity's NavMeshAgent2D. Returns 1 if the destination changed, 0 if unchanged, 255 for invalid runtime state."
+
+[[functions]]
+name = "acacia_nav_agent2d_reset_path"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+]
+doc = "Cancel the active path on the entity's NavMeshAgent2D."
+
+[[functions]]
+name = "acacia_nav_agent2d_warp"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "position", type = "Vec2" },
+]
+doc = "Teleport the entity's NavMeshAgent2D and invalidate its cached path."
+
+[[functions]]
+name = "acacia_nav_agent2d_move"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "offset", type = "Vec2" },
+]
+doc = "Move the entity's NavMeshAgent2D by a relative offset."
+
+[[functions]]
+name = "acacia_nav_agent2d_get_velocity"
+returns = "u8"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut Vec2" },
+]
+doc = "Read the current velocity of the entity's NavMeshAgent2D. Returns 1 on success, 255 on invalid runtime state."
+
+[[functions]]
+name = "acacia_nav_agent2d_get_desired_velocity"
+returns = "u8"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut Vec2" },
+]
+doc = "Read the pre-RVO preferred velocity of the entity's NavMeshAgent2D. Returns 1 on success, 255 on invalid runtime state."
+
+[[functions]]
+name = "acacia_nav_agent2d_has_path"
+returns = "u8"
+params = [
+    { name = "entity", type = "Entity" },
+]
+doc = "Whether the entity's NavMeshAgent2D currently has a computed path. Returns 1 for true, 0 for false, 255 for invalid runtime state."
+
+[[functions]]
+name = "acacia_nav_agent2d_path_pending"
+returns = "u8"
+params = [
+    { name = "entity", type = "Entity" },
+]
+doc = "Whether the entity's NavMeshAgent2D has an active destination but no computed path yet. Returns 1 for true, 0 for false, 255 for invalid runtime state."
+
+[[functions]]
+name = "acacia_nav_agent2d_has_reached"
+returns = "u8"
+params = [
+    { name = "entity", type = "Entity" },
+]
+doc = "Whether the entity's NavMeshAgent2D has reached its destination. Returns 1 for true, 0 for false, 255 for invalid runtime state."
+
+[[functions]]
+name = "acacia_nav_agent2d_get_destination"
+returns = "u8"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut Vec2" },
+]
+doc = "Read the current destination of the entity's NavMeshAgent2D. Returns 1 if a destination is set, 0 if no destination is set, 255 for invalid runtime state."
+
+[[functions]]
+name = "acacia_nav_agent2d_remaining_distance"
+returns = "f32"
+params = [
+    { name = "entity", type = "Entity" },
+]
+doc = "Distance from the next waypoint through the remaining path on the entity's NavMeshAgent2D."
+
+[[functions]]
+name = "acacia_nav_agent2d_get_path"
+returns = "i32"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_waypoints", type = "*mut Vec2" },
+    { name = "out_capacity", type = "u32" },
+    { name = "out_count", type = "*mut u32" },
+    { name = "out_is_complete", type = "*mut u8" },
+    { name = "out_total_length", type = "*mut f32" },
+]
+doc = "Copy the current path of the entity's NavMeshAgent2D into the caller buffer."
+
 # ---------------------------------------------------------------------------
 # Tiled navmesh streaming (v1: handle-based, minimal surface).
 # ---------------------------------------------------------------------------

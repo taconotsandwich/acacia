@@ -220,8 +220,15 @@ pub struct PendingCamera2D {
     pub background_color_g: f32,
     pub background_color_b: f32,
     pub background_color_a: f32,
+    pub viewport_x: f32,
+    pub viewport_y: f32,
+    pub viewport_width: f32,
+    pub viewport_height: f32,
+    pub target_texture: u64,
+    pub culling_mask: u32,
     pub priority: i32,
     pub enabled: u8,
+    pub clear_mode: u8,
 }
 
 /// Per-entity pending `SpriteRenderer2D` writes for the currently-dispatching script.
@@ -1835,7 +1842,11 @@ mod tests {
     fn sample_camera_2d(zoom: f32) -> PendingCamera2D {
         PendingCamera2D {
             zoom,
+            viewport_width: 1.0,
+            viewport_height: 1.0,
+            culling_mask: u32::MAX,
             enabled: 1,
+            clear_mode: 1,
             ..Default::default()
         }
     }

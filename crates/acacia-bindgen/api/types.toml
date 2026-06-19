@@ -103,8 +103,15 @@ fields = [
     { name = "background_color_g", type = "f32" },
     { name = "background_color_b", type = "f32" },
     { name = "background_color_a", type = "f32" },
+    { name = "viewport_x", type = "f32" },
+    { name = "viewport_y", type = "f32" },
+    { name = "viewport_width", type = "f32" },
+    { name = "viewport_height", type = "f32" },
+    { name = "target_texture", type = "u64" },
+    { name = "culling_mask", type = "u32" },
     { name = "priority", type = "i32" },
     { name = "enabled", type = "u8" },
+    { name = "clear_mode", type = "u8" },
 ]
 
 [[types]]

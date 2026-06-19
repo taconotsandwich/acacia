@@ -194,7 +194,7 @@ public sealed class UiDocument
             "listview" or "list-view" => new ListView(),
             "treeview" or "tree-view" => new TreeView(),
             "visualelement" or "visual-element" => new VisualElement(),
-            _ => new VisualElement(),
+            _ => throw new InvalidDataException($"Unsupported UI element tag '{tagName}'."),
         };
 
     private static bool IsDocumentRoot(XElement element)

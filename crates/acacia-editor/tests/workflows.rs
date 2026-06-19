@@ -281,6 +281,7 @@ fn headless_host_scene_asset_and_console_routes_workflow() {
             object_value([
                 ("name", "Headless Child".into()),
                 ("parent", root_id.clone().into()),
+                ("dimension", "3d".into()),
                 (
                     "transform",
                     object_value([
@@ -311,7 +312,7 @@ fn headless_host_scene_asset_and_console_routes_workflow() {
     assert_eq!(string_object_field(&children[0], "name"), "Headless Child");
 
     let transform = host.dispatch(
-        EditorHostRequest::value("Acacia.Editor.World.WorldNodes.GetTransform")
+        EditorHostRequest::value("Acacia.Editor.World.WorldNodes.GetTransform3D")
             .with_argument("node", child_id.clone().into()),
     );
     assert_eq!(
@@ -320,7 +321,7 @@ fn headless_host_scene_asset_and_console_routes_workflow() {
     );
 
     let edited = host.dispatch(
-        EditorHostRequest::command("Acacia.Editor.World.WorldNodes.SetTransform")
+        EditorHostRequest::command("Acacia.Editor.World.WorldNodes.SetTransform3D")
             .with_argument("node", child_id.clone().into())
             .with_argument(
                 "transform",

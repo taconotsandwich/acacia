@@ -203,6 +203,7 @@ fn ui_layout_recomputes_when_screen_space_viewport_changes() {
             PRIMARY_WINDOW_ID,
             0,
             None,
+            None,
             [960.0, 540.0],
             CanvasScreenMatchMode::MatchWidthOrHeight,
             0.5,
@@ -273,6 +274,7 @@ fn scale_with_screen_size_uses_reference_resolution_for_same_aspect_viewport() {
             PRIMARY_WINDOW_ID,
             0,
             None,
+            None,
             [960.0, 448.0],
             CanvasScreenMatchMode::MatchWidthOrHeight,
             0.5,
@@ -320,6 +322,7 @@ fn layout_size_for_screen_match_mode(
             CanvasScaleMode::ScaleWithScreenSize,
             PRIMARY_WINDOW_ID,
             0,
+            None,
             None,
             [960.0, 448.0],
             screen_match_mode,
@@ -385,6 +388,7 @@ fn screen_space_camera_scaled_canvas_uses_full_target_without_authoring_rect() {
             PRIMARY_WINDOW_ID,
             0,
             Some(camera),
+            None,
             [960.0, 448.0],
             CanvasScreenMatchMode::MatchWidthOrHeight,
             0.5,
@@ -435,6 +439,7 @@ fn screen_space_camera_scaled_canvas_uses_authoring_preview_rect() {
             PRIMARY_WINDOW_ID,
             0,
             Some(camera),
+            None,
             [960.0, 448.0],
             CanvasScreenMatchMode::MatchWidthOrHeight,
             0.5,
@@ -488,6 +493,7 @@ fn screen_space_camera_authoring_preview_layout_uses_target_size() {
             PRIMARY_WINDOW_ID,
             0,
             Some(camera),
+            None,
             [960.0, 448.0],
             CanvasScreenMatchMode::MatchWidthOrHeight,
             0.5,
@@ -593,6 +599,67 @@ fn ui_canvas_descriptor_accepts_screen_space_camera_with_camera2d_target() {
 }
 
 #[test]
+fn ui_canvas_descriptor_rejects_world_space_without_world_placement() {
+    let mut app = App::new();
+    app.add_plugin(NodePlugin);
+    app.add_plugin(UiPlugin);
+
+    let registry = app
+        .world
+        .remove_resource::<NodeComponentRegistry>()
+        .unwrap();
+    let descriptor = registry.get_by_name("UICanvas").unwrap();
+    let entity = app.world.spawn();
+    let mut value = descriptor.default_fn.as_ref().unwrap()();
+    let table = value.as_table_mut().unwrap();
+    table.insert(
+        "RenderMode".to_string(),
+        toml::Value::String("WorldSpace".to_string()),
+    );
+
+    let err = (descriptor.deserialize_fn)(&mut app.world, entity, &value).unwrap_err();
+    assert!(
+        err.to_string()
+            .contains("WorldPlacement is required when RenderMode is WorldSpace"),
+        "unexpected error: {err}"
+    );
+}
+
+#[test]
+fn ui_canvas_descriptor_accepts_world_space_with_node2d_placement() {
+    let mut app = App::new();
+    app.add_plugin(NodePlugin);
+    app.add_plugin(UiPlugin);
+
+    let placement = app.world.spawn();
+    let placement_id = app.world.assign_id(placement);
+    app.world
+        .add_component(placement, acacia_ecs::transform2d::LocalTransform2D::default());
+
+    let registry = app
+        .world
+        .remove_resource::<NodeComponentRegistry>()
+        .unwrap();
+    let descriptor = registry.get_by_name("UICanvas").unwrap();
+    let entity = app.world.spawn();
+    let mut value = descriptor.default_fn.as_ref().unwrap()();
+    let table = value.as_table_mut().unwrap();
+    table.insert(
+        "RenderMode".to_string(),
+        toml::Value::String("WorldSpace".to_string()),
+    );
+    table.insert(
+        "WorldPlacement".to_string(),
+        toml::Value::String(placement_id.to_string()),
+    );
+
+    (descriptor.deserialize_fn)(&mut app.world, entity, &value).unwrap();
+    let canvas = app.world.get_component::<UICanvas>(entity).unwrap();
+    assert_eq!(canvas.mode, RenderMode::WorldSpace);
+    assert_eq!(canvas.world_placement, Some(placement));
+}
+
+#[test]
 fn plugin_node_components_save_and_load_with_stable_fields() {
     let mut app = App::new();
     app.add_plugin(NodePlugin);
@@ -601,9 +668,15 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
     let document = AssetId::new();
     let entity = app.world.spawn();
     app.world.assign_id(entity);
+    let placement = app.world.spawn();
+    app.world.assign_id(placement);
     // UICanvas is `ComponentDimension::Any` and attaches to a general node, which
-    // carries no transform component of any kind.
+    // carries no transform component of any kind. World-space placement is an
+    // explicit reference to a separate dimensional node.
     app.world.add_component(entity, NodeDimension::General);
+    app.world.add_component(placement, NodeDimension::D2);
+    app.world
+        .add_component(placement, acacia_ecs::transform2d::LocalTransform2D::default());
     app.world.add_component(
         entity,
         UICanvas {
@@ -613,6 +686,7 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
             target_window: acacia_window::PRIMARY_WINDOW_ID,
             sort_order: 12,
             target_camera: None,
+            world_placement: Some(placement),
             reference_resolution: [960.0, 448.0],
             screen_match_mode: CanvasScreenMatchMode::MatchWidthOrHeight,
             match_width_or_height: 0.0,
@@ -627,7 +701,13 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
         .world
         .remove_resource::<NodeComponentRegistry>()
         .unwrap();
-    let node_file = save_node(&app.world, &registry, Uuid::new_v4(), "UiNode", &[entity])
+    let node_file = save_node(
+        &app.world,
+        &registry,
+        Uuid::new_v4(),
+        "UiNode",
+        &[entity, placement],
+    )
         .expect("ui components should save");
     let toml = to_toml_string(&node_file).expect("node file should serialize");
 
@@ -652,11 +732,15 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
         .unwrap();
     let load = load_node(&mut loaded_app.world, &loaded_registry, &toml)
         .expect("ui components should load");
-    let loaded = load.root_entities[0];
-
-    let canvas = loaded_app
-        .world
-        .get_component::<UICanvas>(loaded)
+    let (loaded, canvas) = load
+        .root_entities
+        .iter()
+        .find_map(|&entity| {
+            loaded_app
+                .world
+                .get_component::<UICanvas>(entity)
+                .map(|canvas| (entity, canvas))
+        })
         .expect("ui canvas should load");
     assert_eq!(canvas.document.id(), document);
     assert!(
@@ -668,6 +752,14 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
     assert_eq!(canvas.target_window, acacia_window::PRIMARY_WINDOW_ID);
     assert_eq!(canvas.sort_order, 12);
     assert_eq!(canvas.target_camera, None);
+    let placement = canvas
+        .world_placement
+        .expect("world-space canvas should preserve explicit placement");
+    assert_ne!(placement, loaded);
+    assert!(loaded_app
+        .world
+        .get_component::<acacia_ecs::transform2d::LocalTransform2D>(placement)
+        .is_some());
     assert_eq!(canvas.reference_resolution, [960.0, 448.0]);
     assert_eq!(
         canvas.screen_match_mode,

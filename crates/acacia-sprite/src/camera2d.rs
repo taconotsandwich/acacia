@@ -44,8 +44,12 @@ pub const DEFAULT_PIXELS_PER_UNIT: f32 = 100.0;
 pub struct Camera2D {
     pub zoom: f32,
     pub background_color: [f32; 4],
+    pub viewport: [f32; 4],
+    pub target_texture: u64,
+    pub culling_mask: u32,
     pub priority: i32,
     pub enabled: bool,
+    pub clear_mode: u8,
 }
 
 // Layout contract for `acacia-scripting-core`'s `Camera2DLayout` mirror. Both
@@ -54,11 +58,15 @@ pub struct Camera2D {
 // (we hit that bug already — the win-state recolor read garbage values).
 // Keep this in sync with the mirror struct on the scripting side.
 const _: () = {
-    assert!(std::mem::size_of::<Camera2D>() == 28);
+    assert!(std::mem::size_of::<Camera2D>() == 64);
     assert!(std::mem::offset_of!(Camera2D, zoom) == 0);
     assert!(std::mem::offset_of!(Camera2D, background_color) == 4);
-    assert!(std::mem::offset_of!(Camera2D, priority) == 20);
-    assert!(std::mem::offset_of!(Camera2D, enabled) == 24);
+    assert!(std::mem::offset_of!(Camera2D, viewport) == 20);
+    assert!(std::mem::offset_of!(Camera2D, target_texture) == 40);
+    assert!(std::mem::offset_of!(Camera2D, culling_mask) == 48);
+    assert!(std::mem::offset_of!(Camera2D, priority) == 52);
+    assert!(std::mem::offset_of!(Camera2D, enabled) == 56);
+    assert!(std::mem::offset_of!(Camera2D, clear_mode) == 57);
 };
 
 impl Default for Camera2D {
@@ -66,8 +74,33 @@ impl Default for Camera2D {
         Self {
             zoom: DEFAULT_ZOOM,
             background_color: [0.0, 0.0, 0.0, 1.0],
+            viewport: [0.0, 0.0, 1.0, 1.0],
+            target_texture: 0,
+            culling_mask: u32::MAX,
             priority: 0,
             enabled: true,
+            clear_mode: CameraClearMode::SolidColor as u8,
+        }
+    }
+}
+
+impl Camera2D {
+    pub fn viewport(&self) -> acacia_render::CameraViewport {
+        acacia_render::CameraViewport {
+            x: self.viewport[0],
+            y: self.viewport[1],
+            width: self.viewport[2],
+            height: self.viewport[3],
+        }
+    }
+
+    pub fn clear_mode(&self) -> CameraClearMode {
+        match self.clear_mode {
+            0 => CameraClearMode::Skybox,
+            1 => CameraClearMode::SolidColor,
+            2 => CameraClearMode::DepthOnly,
+            3 => CameraClearMode::DontClear,
+            _ => CameraClearMode::SolidColor,
         }
     }
 }
@@ -164,10 +197,10 @@ pub fn sync_camera2d_projection_system(world: &mut acacia_ecs::world::World) {
         camera.priority = cam2d.priority;
         camera.enabled = cam2d.enabled;
         camera.clear_color = cam2d.background_color;
-        // Camera2D background_color is meant to paint the whole frame; force
-        // SolidColor mode so the 3D pipeline's default Skybox clear doesn't
-        // override the 2D background.
-        camera.clear_mode = CameraClearMode::SolidColor;
+        camera.viewport = cam2d.viewport().sanitized();
+        camera.target_texture = cam2d.target_texture;
+        camera.culling_mask = cam2d.culling_mask;
+        camera.clear_mode = cam2d.clear_mode();
 
         world.add_component(entity, camera);
     }

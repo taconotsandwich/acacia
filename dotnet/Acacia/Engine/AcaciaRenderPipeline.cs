@@ -1951,7 +1951,7 @@ public sealed class AcaciaUiOverlayFeature : AcaciaRendererFeatureAsset
 public sealed class AcaciaUiScreenCameraFeature : AcaciaRendererFeatureAsset
 {
     public override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.UiScreenCamera;
-    public override string DisplayName => "UI Screen Camera3D";
+    public override string DisplayName => "UI Screen Camera";
 }
 
 public sealed class AcaciaUiWorldSpaceFeature : AcaciaRendererFeatureAsset

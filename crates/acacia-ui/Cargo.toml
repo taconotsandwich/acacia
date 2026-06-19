@@ -26,6 +26,7 @@ acacia-ui-paint = { path = "../acacia-ui-paint" }
 acacia-input = { path = "../acacia-input" }
 acacia-node = { path = "../acacia-node" }
 acacia-window = { path = "../acacia-window" }
+glam = { workspace = true }
 html5ever = { workspace = true }
 markup5ever = { workspace = true }
 taffy = { workspace = true }

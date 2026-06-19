@@ -92,6 +92,70 @@ public static class UI
         return UiPanel.ForCanvas(canvas).Query<T>(selector);
     }
 
+    /// <summary>Hit-test a canvas using canvas layout coordinates.</summary>
+    public static VisualElement? HitTest(EntityRef canvas, Vector2 canvasPosition)
+    {
+        RuntimeReferenceGuards.RequireFinite(canvasPosition, nameof(canvasPosition));
+        EntityGuards.EnsureAlive(canvas.Inner);
+        ulong handle;
+        StatusCode status;
+        unsafe
+        {
+            status = NativeMethods.acacia_ui_hit_test(
+                canvas.Inner,
+                canvasPosition.X,
+                canvasPosition.Y,
+                (nint)(&handle));
+        }
+
+        if (status == StatusCode.ComponentNotFound)
+        {
+            return null;
+        }
+
+        ThrowIfFailed(status, "Failed to hit-test UI element");
+        return handle == 0 ? null : VisualElement.FromNativeHandle(handle);
+    }
+
+    /// <summary>Hit-test a canvas using window coordinates and the runtime UI input mapping.</summary>
+    public static VisualElement? HitTestWindow(EntityRef canvas, Vector2 windowPosition)
+    {
+        RuntimeReferenceGuards.RequireFinite(windowPosition, nameof(windowPosition));
+        EntityGuards.EnsureAlive(canvas.Inner);
+        ulong handle;
+        StatusCode status;
+        unsafe
+        {
+            status = NativeMethods.acacia_ui_hit_test_window(
+                canvas.Inner,
+                windowPosition.X,
+                windowPosition.Y,
+                (nint)(&handle));
+        }
+
+        if (status == StatusCode.ComponentNotFound)
+        {
+            return null;
+        }
+
+        ThrowIfFailed(status, "Failed to window-hit-test UI element");
+        return handle == 0 ? null : VisualElement.FromNativeHandle(handle);
+    }
+
+    public static bool IsPointerOver(EntityRef canvas, Vector2 windowPosition) =>
+        HitTestWindow(canvas, windowPosition) is not null;
+
+    public static bool IsPointerOver(EntityRef canvas) =>
+        IsPointerOver(canvas, Mouse.Current.Position);
+
+    public static bool WasPointerConsumedThisFrame()
+    {
+        lock (EventGate)
+        {
+            return CurrentEvents.Any(IsPointerInputEvent);
+        }
+    }
+
     public static int ReadEvents(Span<UiEvent> buffer)
     {
         if (buffer.Length == 0)
@@ -206,6 +270,12 @@ public static class UI
     {
         Events.Send((TEvent)uiEvent);
     }
+
+    private static bool IsPointerInputEvent(UiEvent uiEvent) =>
+        uiEvent.Type is UiEventType.PointerDown
+            or UiEventType.PointerUp
+            or UiEventType.Click
+            or UiEventType.Scroll;
 
     private static UiEvent FromNativeEvent(FfiUiEvent ev)
     {

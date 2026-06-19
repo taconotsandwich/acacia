@@ -43,7 +43,8 @@ pub use bake::{
 };
 pub use bvh::{NavBvh, NavBvhNode};
 pub use components::{
-    AreaModifierShape, NavMeshAgent, NavMeshAreaModifier, NavMeshObstacle, NavMeshSurface,
+    AreaModifierShape, NavMeshAgent, NavMeshAgent2D, NavMeshAreaModifier, NavMeshObstacle,
+    NavMeshObstacle2D, NavMeshSurface, NavMeshSurface2D, ObstacleShape2D,
 };
 pub use config::{NavigationAvoidanceDefaults, NavigationBakeDefaults, NavigationConfig};
 pub use debug::{
@@ -53,8 +54,10 @@ pub use debug::{
 pub use events::OffMeshLinkTraversal;
 pub use navmesh::{ClusterId, ClusterPortal, NavMesh, NavMeshPolygon};
 pub use node_descriptors::{
-    register_nav_mesh_agent_descriptor, register_nav_mesh_area_modifier_descriptor,
-    register_nav_mesh_obstacle_descriptor, register_nav_mesh_surface_descriptor,
+    register_nav_mesh_agent_2d_descriptor, register_nav_mesh_agent_descriptor,
+    register_nav_mesh_area_modifier_descriptor, register_nav_mesh_obstacle_2d_descriptor,
+    register_nav_mesh_obstacle_descriptor, register_nav_mesh_surface_2d_descriptor,
+    register_nav_mesh_surface_descriptor,
     register_off_mesh_link_descriptor,
 };
 pub use obstacle::{ObstacleShape, ObstacleVolume};

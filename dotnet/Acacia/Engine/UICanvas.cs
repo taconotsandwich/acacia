@@ -56,7 +56,8 @@ public sealed class UICanvas : Component
         float matchWidthOrHeight,
         WindowId? targetWindow = null,
         int sortOrder = 0,
-        EntityRef? targetCamera = null)
+        CameraRef? targetCamera = null,
+        UIWorldPlacement? worldPlacement = null)
     {
         RequireDocumentId(documentId);
         EnumGuards.ThrowIfUndefined(mode, nameof(mode));
@@ -65,8 +66,11 @@ public sealed class UICanvas : Component
         RequirePositiveFinite(referenceResolution, nameof(referenceResolution));
         RequireMatchWidthOrHeight(matchWidthOrHeight, nameof(matchWidthOrHeight));
         RequireScreenSpaceCameraTarget(mode, targetCamera);
+        RequireWorldSpacePlacement(mode, worldPlacement);
         if (targetCamera.HasValue)
-            EntityGuards.EnsureAlive(targetCamera.Value.Inner);
+            EntityGuards.EnsureAlive(targetCamera.Value.Inner.Inner);
+        if (worldPlacement.HasValue)
+            EntityGuards.EnsureAlive(worldPlacement.Value.Inner.Inner);
         EntityGuards.EnsureAlive(entity.Inner);
         unsafe
         {
@@ -76,7 +80,8 @@ public sealed class UICanvas : Component
             data.ScaleMode = (byte)scaleMode;
             data.TargetWindow = (targetWindow ?? WindowId.Primary).Value;
             data.SortOrder = sortOrder;
-            data.TargetCamera = targetCamera.HasValue ? targetCamera.Value.Inner.Bits : 0;
+            data.TargetCamera = targetCamera.HasValue ? targetCamera.Value.Inner.Inner.Bits : 0;
+            data.WorldPlacement = worldPlacement.HasValue ? worldPlacement.Value.Inner.Inner.Bits : 0;
             data.ReferenceResolutionX = referenceResolution.X;
             data.ReferenceResolutionY = referenceResolution.Y;
             data.ScreenMatchMode = (byte)screenMatchMode;
@@ -194,9 +199,9 @@ public sealed class UICanvas : Component
     }
 
     /// <summary>
-    /// Camera entity used by <see cref="RenderMode.ScreenSpaceCamera"/>. Required for camera-space canvases.
+    /// Camera used by <see cref="RenderMode.ScreenSpaceCamera"/>. Required for camera-space canvases.
     /// </summary>
-    public EntityRef? TargetCamera
+    public CameraRef? TargetCamera
     {
         get
         {
@@ -205,23 +210,45 @@ public sealed class UICanvas : Component
                 return null;
             var entity = new Entity { Bits = data.TargetCamera };
             EntityGuards.EnsureAlive(entity);
-            return new EntityRef(entity);
+            return CameraRef.FromEntityUnchecked(new EntityRef(entity));
         }
         set
         {
             if (value.HasValue)
-                EntityGuards.EnsureAlive(value.Value.Inner);
+                EntityGuards.EnsureAlive(value.Value.Inner.Inner);
             var data = ReadData();
-            data.TargetCamera = value.HasValue ? value.Value.Inner.Bits : 0;
+            data.TargetCamera = value.HasValue ? value.Value.Inner.Inner.Bits : 0;
             WriteData(data);
         }
     }
 
     public void SetTargetCamera(Camera3D? camera) =>
-        TargetCamera = camera?.Entity;
+        TargetCamera = camera is null ? null : CameraRef.From(camera);
 
     public void SetTargetCamera(Camera2D? camera) =>
-        TargetCamera = camera?.Entity;
+        TargetCamera = camera is null ? null : CameraRef.From(camera);
+
+    /// <summary>Node placement used by <see cref="RenderMode.WorldSpace"/>.</summary>
+    public UIWorldPlacement? WorldPlacement
+    {
+        get
+        {
+            var data = ReadData();
+            if (data.WorldPlacement == 0)
+                return null;
+            var entity = new Entity { Bits = data.WorldPlacement };
+            EntityGuards.EnsureAlive(entity);
+            return UIWorldPlacement.FromEntityUnchecked(new EntityRef(entity));
+        }
+        set
+        {
+            if (value.HasValue)
+                EntityGuards.EnsureAlive(value.Value.Inner.Inner);
+            var data = ReadData();
+            data.WorldPlacement = value.HasValue ? value.Value.Inner.Inner.Bits : 0;
+            WriteData(data);
+        }
+    }
 
     public Vector2 ReferenceResolution
     {
@@ -356,6 +383,7 @@ public sealed class UICanvas : Component
         var screenMatchMode = (CanvasScreenMatchMode)data.ScreenMatchMode;
         EnumGuards.ThrowIfUndefined(screenMatchMode, nameof(FfiUiCanvas.ScreenMatchMode));
         RequireScreenSpaceCameraTarget(mode, data.TargetCamera);
+        RequireWorldSpacePlacement(mode, data.WorldPlacement);
         unsafe
         {
             if (UuidConvert.FromBigEndian(data.DocumentId) == Guid.Empty)
@@ -414,7 +442,7 @@ public sealed class UICanvas : Component
             throw new ArgumentOutOfRangeException(paramName, "MatchWidthOrHeight must be finite and between zero and one.");
     }
 
-    private static void RequireScreenSpaceCameraTarget(RenderMode mode, EntityRef? targetCamera)
+    private static void RequireScreenSpaceCameraTarget(RenderMode mode, CameraRef? targetCamera)
     {
         if (mode == RenderMode.ScreenSpaceCamera && !targetCamera.HasValue)
             throw new InvalidOperationException("ScreenSpaceCamera UICanvas requires a target camera.");
@@ -424,5 +452,17 @@ public sealed class UICanvas : Component
     {
         if (mode == RenderMode.ScreenSpaceCamera && targetCamera == 0)
             throw new InvalidOperationException("ScreenSpaceCamera UICanvas requires a target camera.");
+    }
+
+    private static void RequireWorldSpacePlacement(RenderMode mode, UIWorldPlacement? worldPlacement)
+    {
+        if (mode == RenderMode.WorldSpace && !worldPlacement.HasValue)
+            throw new InvalidOperationException("WorldSpace UICanvas requires world placement.");
+    }
+
+    private static void RequireWorldSpacePlacement(RenderMode mode, ulong worldPlacement)
+    {
+        if (mode == RenderMode.WorldSpace && worldPlacement == 0)
+            throw new InvalidOperationException("WorldSpace UICanvas requires world placement.");
     }
 }

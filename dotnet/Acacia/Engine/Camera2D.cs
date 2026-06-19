@@ -85,6 +85,98 @@ public sealed partial class Camera2D : Component2D
         }
     }
 
+    /// <summary>How this camera clears its target before rendering.</summary>
+    public CameraClearMode ClearMode
+    {
+        get
+        {
+            unsafe
+            {
+                var mode = (CameraClearMode)ReadNativeCamera().ClearMode;
+                EnumGuards.ThrowIfUndefined(mode, nameof(ClearMode));
+                return mode;
+            }
+        }
+        set
+        {
+            EnumGuards.ThrowIfUndefined(value, nameof(value));
+            unsafe
+            {
+                FfiCamera2D data = ReadNativeCamera();
+                data.ClearMode = (byte)value;
+                WriteNativeCamera(data);
+            }
+        }
+    }
+
+    /// <summary>Normalized viewport rectangle (x, y, width, height).</summary>
+    public CameraViewport Viewport
+    {
+        get
+        {
+            unsafe
+            {
+                return CameraViewport.FromNative(ReadNativeCamera());
+            }
+        }
+        set
+        {
+            value.Validate(nameof(value));
+            unsafe
+            {
+                FfiCamera2D data = ReadNativeCamera();
+                value.WriteTo(ref data);
+                WriteNativeCamera(data);
+            }
+        }
+    }
+
+    /// <summary>Bitmask controlling which layers this camera renders.</summary>
+    public uint CullingMask
+    {
+        get
+        {
+            unsafe
+            {
+                return ReadNativeCamera().CullingMask;
+            }
+        }
+        set
+        {
+            unsafe
+            {
+                FfiCamera2D data = ReadNativeCamera();
+                data.CullingMask = value;
+                WriteNativeCamera(data);
+            }
+        }
+    }
+
+    /// <summary>RenderTexture target for this camera. Null renders to the frame target.</summary>
+    public RenderTexture? TargetTexture
+    {
+        get
+        {
+            unsafe
+            {
+                ulong handle = ReadNativeCamera().TargetTexture;
+                return handle == 0 ? null : RenderTexture.WrapBorrowed(handle);
+            }
+        }
+        set
+        {
+            unsafe
+            {
+                if (value is { CanUseAsCameraTarget: false })
+                    throw new InvalidOperationException("R32Float RenderTexture cannot be used as a camera color target.");
+
+                FfiCamera2D data = ReadNativeCamera();
+                data.TargetTexture = value?.Handle ?? 0;
+                WriteNativeCamera(data);
+            }
+        }
+    }
+
     /// <summary>
     /// Orthographic zoom factor. Larger values shrink the visible world
     /// region (i.e. zoom in); smaller values expand it.

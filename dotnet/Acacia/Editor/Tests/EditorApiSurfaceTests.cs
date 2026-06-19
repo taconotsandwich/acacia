@@ -124,7 +124,7 @@ public sealed class EditorApiSurfaceTests
         {
             WorldNodes.Rename(default, "Player");
             new WorldDocument(worldDocumentId).SaveAs("assets/worlds/alt.acacia");
-            new WorldViewport(viewportId).Mode = ViewportMode.Play;
+            new Viewport(viewportId).Mode = ViewportMode.Play;
             EditorAssets.Import("assets/hero.png", importOptions);
             BuildPipeline.RegisterProcessor<SampleBuildProcessor>(() => new SampleBuildProcessor());
         }
@@ -137,7 +137,7 @@ public sealed class EditorApiSurfaceTests
         Assert.Equal(worldDocumentId, saveAs.Arguments["id"]);
         Assert.Equal("assets/worlds/alt.acacia", saveAs.Arguments["path"]);
 
-        var setViewportMode = Assert.Single(bridge.Calls, call => call.Api == "Acacia.Editor.Viewports.WorldViewport.Mode");
+        var setViewportMode = Assert.Single(bridge.Calls, call => call.Api == "Acacia.Editor.Viewports.Viewport.Mode");
         Assert.Equal(viewportId, setViewportMode.Arguments["id"]);
         Assert.Equal(ViewportMode.Play, setViewportMode.Arguments["value"]);
 
@@ -303,7 +303,7 @@ public sealed class EditorApiSurfaceTests
 
         using (EditorApi.InstallNativeHost(transport))
         {
-            var node = WorldNodes.CreateNode(new NodeCreateOptions("Manager", Dimension: dimension));
+            var node = WorldNodes.CreateNode(new NodeCreateOptions("Manager", dimension));
             Assert.Equal("node-1", node.Value);
         }
 
@@ -314,20 +314,18 @@ public sealed class EditorApiSurfaceTests
     }
 
     [Fact]
-    public void NativeEditorHost_OmitsNodeCreateDimensionWhenUnset()
+    public void NativeEditorHost_SerializesExplicitGeneralNodeCreateDimension()
     {
         var transport = new RecordingTransport { ResponseJson = HostSuccessString("node-1") };
 
         using (EditorApi.InstallNativeHost(transport))
         {
-            WorldNodes.CreateNode(new NodeCreateOptions("Solo"));
+            WorldNodes.CreateNode(new NodeCreateOptions("Solo", NodeDimension.General));
         }
 
         using var document = JsonDocument.Parse(transport.RequestJson!);
         var options = document.RootElement.GetProperty("arguments").GetProperty("options").GetProperty("Object");
-        // An unset dimension serializes as the null wire value (the bare "Null"
-        // string) so the host keeps its inherit behavior.
-        Assert.Equal("Null", options.GetProperty("dimension").GetString());
+        Assert.Equal("general", options.GetProperty("dimension").GetProperty("String").GetString());
     }
 
     [Fact]
@@ -369,7 +367,7 @@ public sealed class EditorApiSurfaceTests
     {
         var transport = new RecordingTransport();
         var asset = AssetId.New();
-        transport.ResponsesByApi["Acacia.Editor.World.WorldNodes.GetTransform"] = """
+        transport.ResponsesByApi["Acacia.Editor.World.WorldNodes.GetTransform3D"] = """
             {
               "value": {
                 "Object": {
@@ -443,7 +441,7 @@ public sealed class EditorApiSurfaceTests
 
         using (EditorApi.InstallNativeHost(transport))
         {
-            var transform = WorldNodes.GetTransform(default);
+            var transform = WorldNodes.GetTransform3D(default);
             Assert.Equal(new Vector3(1.0f, 2.0f, 3.0f), transform.Position);
             Assert.Equal(new Vector3(4.0f, 5.0f, 6.0f), transform.Scale);
 

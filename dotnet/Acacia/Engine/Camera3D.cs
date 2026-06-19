@@ -15,7 +15,20 @@ public readonly record struct CameraViewport(float X, float Y, float Width, floa
         return new CameraViewport(data.ViewportX, data.ViewportY, data.ViewportWidth, data.ViewportHeight);
     }
 
+    internal static CameraViewport FromNative(FfiCamera2D data)
+    {
+        return new CameraViewport(data.ViewportX, data.ViewportY, data.ViewportWidth, data.ViewportHeight);
+    }
+
     internal void WriteTo(ref FfiCamera3D data)
+    {
+        data.ViewportX = X;
+        data.ViewportY = Y;
+        data.ViewportWidth = Width;
+        data.ViewportHeight = Height;
+    }
+
+    internal void WriteTo(ref FfiCamera2D data)
     {
         data.ViewportX = X;
         data.ViewportY = Y;

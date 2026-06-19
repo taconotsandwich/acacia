@@ -92,6 +92,24 @@ fn validate_target_camera_component(
     ))
 }
 
+fn validate_world_placement_component(
+    world: &acacia_ecs::World,
+    placement: acacia_core::Entity,
+) -> Result<(), NodeError> {
+    if world
+        .get_component::<acacia_ecs::transform2d::LocalTransform2D>(placement)
+        .is_some()
+        || world
+            .get_component::<acacia_ecs::LocalTransform3D>(placement)
+            .is_some()
+    {
+        return Ok(());
+    }
+    Err(ui_canvas_deserialize_error(
+        "WorldPlacement must reference a 2D or 3D node",
+    ))
+}
+
 fn required_vec2(table: &toml::Table, field: &str) -> Result<[f32; 2], NodeError> {
     let values = table
         .get(field)
@@ -178,6 +196,16 @@ pub fn register_ui_canvas_descriptor(registry: &mut NodeComponentRegistry) {
             toml::Value::String(
                 canvas
                     .target_camera
+                    .and_then(|entity| world.get_entity_id(entity))
+                    .map(|id| id.to_string())
+                    .unwrap_or_default(),
+            ),
+        );
+        table.insert(
+            "WorldPlacement".into(),
+            toml::Value::String(
+                canvas
+                    .world_placement
                     .and_then(|entity| world.get_entity_id(entity))
                     .map(|id| id.to_string())
                     .unwrap_or_default(),
@@ -277,6 +305,15 @@ pub fn register_ui_canvas_descriptor(registry: &mut NodeComponentRegistry) {
             };
             validate_target_camera_component(world, target_camera)?;
         }
+        let world_placement = optional_entity_ref(world, table, "WorldPlacement")?;
+        if mode == RenderMode::WorldSpace {
+            let Some(world_placement) = world_placement else {
+                return Err(ui_canvas_deserialize_error(
+                    "WorldPlacement is required when RenderMode is WorldSpace",
+                ));
+            };
+            validate_world_placement_component(world, world_placement)?;
+        }
         let reference_resolution = required_vec2(table, "ReferenceResolution")?;
         if !reference_resolution[0].is_finite()
             || !reference_resolution[1].is_finite()
@@ -330,6 +367,7 @@ pub fn register_ui_canvas_descriptor(registry: &mut NodeComponentRegistry) {
             target_window,
             sort_order,
             target_camera,
+            world_placement,
             reference_resolution,
             screen_match_mode,
             match_width_or_height,
@@ -359,6 +397,10 @@ pub fn register_ui_canvas_descriptor(registry: &mut NodeComponentRegistry) {
         table.insert("TargetWindow".into(), toml::Value::Integer(0));
         table.insert("SortOrder".into(), toml::Value::Integer(0));
         table.insert("TargetCamera".into(), toml::Value::String(String::new()));
+        table.insert(
+            "WorldPlacement".into(),
+            toml::Value::String(String::new()),
+        );
         table.insert(
             "ReferenceResolution".into(),
             toml::Value::Array(vec![toml::Value::Float(960.0), toml::Value::Float(540.0)]),
@@ -419,6 +461,11 @@ pub fn register_ui_canvas_descriptor(registry: &mut NodeComponentRegistry) {
         desc::FieldDescriptor::new("TargetWindow", "Target Window", desc::FieldType::U64),
         desc::FieldDescriptor::new("SortOrder", "Sort Order", desc::FieldType::I32),
         desc::FieldDescriptor::new("TargetCamera", "Target Camera", desc::FieldType::EntityRef),
+        desc::FieldDescriptor::new(
+            "WorldPlacement",
+            "World Placement",
+            desc::FieldType::EntityRef,
+        ),
         desc::FieldDescriptor::new(
             "ReferenceResolution",
             "Reference Resolution",

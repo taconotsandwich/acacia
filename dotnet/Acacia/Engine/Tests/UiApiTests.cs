@@ -77,6 +77,7 @@ public sealed class UiApiTests
                 "Acacia.UI.Style",
                 "Acacia.UI.StyleRule",
                 "Acacia.UI.StyleSheet",
+                "Acacia.UI.UIPickingMode",
                 "Acacia.UI.UiDocument",
                 "Acacia.UI.UiEvent",
                 "Acacia.UI.UiEventType",
@@ -102,6 +103,7 @@ public sealed class UiApiTests
                 "Name",
                 "Panel",
                 "Parent",
+                "PickingMode",
                 "Style",
                 "Text",
                 "Visible",
@@ -127,7 +129,7 @@ public sealed class UiApiTests
 
         AssertMembers<UiPanel>(
             properties: new[] { "Document", "FocusedElement", "Root", "StyleSheets" },
-            methods: new[] { "AddStyleSheet", "ApplyStyles", "ClearStyleSheets", "GetPointerCapture", "Q", "Query", "QueryAll", "SetStyleSheet" },
+            methods: new[] { "AddStyleSheet", "ApplyStyles", "ClearStyleSheets", "GetPointerCapture", "HitTest", "HitTestWindow", "IsPointerOver", "Q", "Query", "QueryAll", "SetStyleSheet" },
             events: Array.Empty<string>());
 
         AssertMembers<UiDocument>(
@@ -156,6 +158,7 @@ public sealed class UiApiTests
                 "Name",
                 "Panel",
                 "Parent",
+                "PickingMode",
                 "Style",
                 "Text",
                 "Visible",
@@ -204,6 +207,37 @@ public sealed class UiApiTests
         Assert.Equal(
             new[] { typeof(Entity), typeof(IntPtr), typeof(int) },
             method.GetParameters().Select(parameter => parameter.ParameterType).ToArray());
+
+        var hitTest = typeof(NativeMethods).GetMethod(
+            "acacia_ui_hit_test",
+            BindingFlags.NonPublic | BindingFlags.Static);
+        Assert.NotNull(hitTest);
+        Assert.Equal(typeof(StatusCode), hitTest.ReturnType);
+        Assert.Equal(
+            new[] { typeof(Entity), typeof(float), typeof(float), typeof(IntPtr) },
+            hitTest.GetParameters().Select(parameter => parameter.ParameterType).ToArray());
+
+        var hitTestWindow = typeof(NativeMethods).GetMethod(
+            "acacia_ui_hit_test_window",
+            BindingFlags.NonPublic | BindingFlags.Static);
+        Assert.NotNull(hitTestWindow);
+        Assert.Equal(typeof(StatusCode), hitTestWindow.ReturnType);
+        Assert.Equal(
+            new[] { typeof(Entity), typeof(float), typeof(float), typeof(IntPtr) },
+            hitTestWindow.GetParameters().Select(parameter => parameter.ParameterType).ToArray());
+    }
+
+    [Fact]
+    public void PickingMode_MapsToPointerEventsStyle()
+    {
+        var element = new VisualElement();
+
+        Assert.Equal(UIPickingMode.Position, element.PickingMode);
+        element.PickingMode = UIPickingMode.Ignore;
+        Assert.Equal("none", element.Style.PointerEvents);
+        Assert.Equal(UIPickingMode.Ignore, element.PickingMode);
+        element.PickingMode = UIPickingMode.Position;
+        Assert.Null(element.Style.PointerEvents);
     }
 
     [Fact]
@@ -565,6 +599,15 @@ public sealed class UiApiTests
         Assert.Contains("Invalid UI document markup", exception.Message);
         Assert.Contains("line", exception.Message);
         Assert.Contains("position", exception.Message);
+    }
+
+    [Fact]
+    public void UiDocumentParse_RejectsUnsupportedElementTags()
+    {
+        var exception = Assert.Throws<InvalidDataException>(
+            () => UiDocument.Parse("<Panel><unknown-widget /></Panel>"));
+
+        Assert.Contains("Unsupported UI element tag 'unknown-widget'", exception.Message);
     }
 
     [Fact]

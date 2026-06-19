@@ -2,7 +2,7 @@
 //! `NavMeshAgent` (path follower), `NavMeshObstacle` (dynamic carver).
 
 use acacia_ecs::Component;
-use glam::Vec3;
+use glam::{Vec2, Vec3};
 use serde::{Deserialize, Serialize};
 use smallvec::SmallVec;
 
@@ -22,6 +22,28 @@ pub struct NavMeshSurface {
 }
 
 impl Default for NavMeshSurface {
+    fn default() -> Self {
+        Self {
+            agent_type_ids: SmallVec::new(),
+            area_override: None,
+            collect_children: true,
+        }
+    }
+}
+
+/// Marks 2D node geometry as input for navmesh baking. The runtime maps 2D XY
+/// coordinates into the navigation query plane as XZ.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Component)]
+pub struct NavMeshSurface2D {
+    /// Which agent types this surface contributes to. Empty = all.
+    pub agent_type_ids: SmallVec<[u32; 2]>,
+    /// Area override. `None` = use default (Walkable).
+    pub area_override: Option<u8>,
+    /// Whether to include child nodes' geometry.
+    pub collect_children: bool,
+}
+
+impl Default for NavMeshSurface2D {
     fn default() -> Self {
         Self {
             agent_type_ids: SmallVec::new(),
@@ -253,6 +275,146 @@ impl NavMeshAgent {
     }
 }
 
+/// 2D path-following agent. Public APIs use XY coordinates; internally the
+/// query maps them to the navigation XZ plane.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Component)]
+pub struct NavMeshAgent2D {
+    /// Agent type this agent uses for pathfinding.
+    pub agent_type_id: u32,
+    /// Movement speed in world units per second.
+    pub speed: f32,
+    /// Angular speed in radians per second.
+    pub angular_speed: f32,
+    /// Acceleration in world units per second squared.
+    pub acceleration: f32,
+    /// Stopping distance from the destination.
+    pub stopping_distance: f32,
+    /// Runtime agent radius for RVO avoidance and debug-draw overlays.
+    pub radius: f32,
+    /// Whether the agent participates in RVO avoidance.
+    pub avoidance_enabled: bool,
+    /// Avoidance priority (0 = highest, 99 = lowest).
+    pub avoidance_priority: u8,
+    /// Auto-braking: decelerate as the agent approaches the destination.
+    pub auto_braking: bool,
+    #[serde(skip)]
+    pub(crate) destination: Option<Vec2>,
+    #[serde(skip)]
+    pub(crate) path: NavPath,
+    #[serde(skip)]
+    pub(crate) waypoint_index: usize,
+    #[serde(skip)]
+    pub(crate) velocity: Vec2,
+    #[serde(skip)]
+    pub(crate) preferred_velocity: Vec2,
+    #[serde(skip)]
+    pub(crate) has_reached: bool,
+    #[serde(skip)]
+    pub(crate) path_generation: u32,
+    #[serde(skip)]
+    pub(crate) last_tiled_generation: u64,
+}
+
+impl Default for NavMeshAgent2D {
+    fn default() -> Self {
+        Self {
+            agent_type_id: 0,
+            speed: 3.5,
+            angular_speed: 120.0,
+            acceleration: 8.0,
+            stopping_distance: 0.1,
+            radius: 0.5,
+            avoidance_enabled: true,
+            avoidance_priority: 50,
+            auto_braking: true,
+            destination: None,
+            path: NavPath::empty(),
+            waypoint_index: 0,
+            velocity: Vec2::ZERO,
+            preferred_velocity: Vec2::ZERO,
+            has_reached: false,
+            path_generation: 0,
+            last_tiled_generation: 0,
+        }
+    }
+}
+
+impl NavMeshAgent2D {
+    pub fn set_destination(&mut self, target: Vec2) -> bool {
+        let changed = match self.destination {
+            Some(existing) => existing != target,
+            None => true,
+        };
+        if changed {
+            self.destination = Some(target);
+            self.path = NavPath::empty();
+            self.waypoint_index = 0;
+            self.has_reached = false;
+        }
+        changed
+    }
+
+    pub fn reset_path(&mut self) {
+        self.destination = None;
+        self.path = NavPath::empty();
+        self.waypoint_index = 0;
+        self.has_reached = false;
+        self.velocity = Vec2::ZERO;
+        self.preferred_velocity = Vec2::ZERO;
+    }
+
+    pub fn warp(&mut self, _position: Vec2) {
+        self.path = NavPath::empty();
+        self.waypoint_index = 0;
+        self.destination = None;
+        self.velocity = Vec2::ZERO;
+        self.preferred_velocity = Vec2::ZERO;
+        self.has_reached = false;
+    }
+
+    pub fn destination(&self) -> Option<Vec2> {
+        self.destination
+    }
+
+    pub fn path(&self) -> &NavPath {
+        &self.path
+    }
+
+    pub fn velocity(&self) -> Vec2 {
+        self.velocity
+    }
+
+    pub fn desired_velocity(&self) -> Vec2 {
+        self.preferred_velocity
+    }
+
+    pub fn has_reached_destination(&self) -> bool {
+        self.has_reached
+    }
+
+    pub fn path_generation(&self) -> u32 {
+        self.path_generation
+    }
+
+    pub fn last_tiled_generation(&self) -> u64 {
+        self.last_tiled_generation
+    }
+
+    pub fn remaining_distance(&self) -> f32 {
+        let waypoints = self.path.waypoints();
+        if waypoints.is_empty() {
+            return 0.0;
+        }
+        let start = self.waypoint_index.min(waypoints.len().saturating_sub(1));
+        let mut acc = 0.0_f32;
+        for window in waypoints[start..].windows(2) {
+            acc += Vec2::new(window[0].x, window[0].z)
+                .distance(Vec2::new(window[1].x, window[1].z));
+        }
+        acc
+    }
+}
+
 /// Dynamic obstacle that carves into the runtime navmesh. Carving is
 /// debounced by `carve_move_threshold` to avoid per-frame re-triangulation.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Component)]
@@ -270,6 +432,46 @@ impl Default for NavMeshObstacle {
     fn default() -> Self {
         Self {
             shape: ObstacleShape::default(),
+            carve: true,
+            carve_move_threshold: 0.1,
+        }
+    }
+}
+
+/// 2D obstacle shape for navigation carving and RVO avoidance.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "shape", rename_all = "snake_case")]
+pub enum ObstacleShape2D {
+    /// Axis-aligned box obstacle defined by half-extents in XY.
+    Box { half_extents: Vec2 },
+    /// Circle obstacle.
+    Circle { radius: f32 },
+}
+
+impl Default for ObstacleShape2D {
+    fn default() -> Self {
+        Self::Box {
+            half_extents: Vec2::splat(0.5),
+        }
+    }
+}
+
+/// Dynamic 2D obstacle that maps XY into the navigation XZ plane.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Component)]
+pub struct NavMeshObstacle2D {
+    /// Obstacle shape for carving.
+    pub shape: ObstacleShape2D,
+    /// Whether carving is enabled. When `false`, the obstacle only
+    /// participates in RVO.
+    pub carve: bool,
+    /// Threshold: obstacle must move more than this distance before re-carving.
+    pub carve_move_threshold: f32,
+}
+
+impl Default for NavMeshObstacle2D {
+    fn default() -> Self {
+        Self {
+            shape: ObstacleShape2D::default(),
             carve: true,
             carve_move_threshold: 0.1,
         }

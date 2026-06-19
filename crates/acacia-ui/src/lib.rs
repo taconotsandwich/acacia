@@ -23,6 +23,9 @@ pub use document_loader::{parse_ui_document, UIDocumentLoader};
 pub use dom::{DomNode, DomTree};
 pub use html_parser::parse_html;
 pub use plugin::UiPlugin;
+pub use systems::{
+    canvas_position_from_window, hit_test_canvas_at, hit_test_canvas_from_window,
+};
 
 #[cfg(test)]
 mod tests;

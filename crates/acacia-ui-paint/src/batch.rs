@@ -34,6 +34,7 @@ pub struct UiCanvasDrawEntry {
     pub target_window: acacia_window::WindowId,
     pub sort_order: i32,
     pub target_camera: Option<acacia_core::Entity>,
+    pub world_placement: Option<acacia_core::Entity>,
     pub view_index: u32,
     pub layout_size: [f32; 2],
     pub screen_rect: Option<[u32; 4]>,

@@ -268,6 +268,15 @@ public readonly record struct EditorTransform(
     public static EditorTransform Identity => new(Vector3.Zero, Quaternion.Identity, Vector3.One);
 }
 
+/// <summary>Serializable planar transform snapshot used by 2D hierarchy, inspector, viewport, and undo operations.</summary>
+public readonly record struct EditorTransform2D(
+    Vector2 Position,
+    float Rotation,
+    Vector2 Scale)
+{
+    public static EditorTransform2D Identity => new(Vector2.Zero, 0.0f, Vector2.One);
+}
+
 /// <summary>
 /// Stable editor-side component identifier. The editor may discover schemas through CoreCLR reflection,
 /// generated metadata, or explicit plugin registration, but persistent operations use this stable identifier.

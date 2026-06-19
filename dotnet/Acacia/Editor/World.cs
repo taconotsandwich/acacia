@@ -22,16 +22,16 @@ public enum ReparentMode
 /// <see langword="null"/> default, serialized as wire null) to create at the top
 /// level of the open node file; set it to nest the new node under that parent.
 /// Placement is deterministic and never depends on the current editor selection.
-/// <paramref name="Dimension"/> pins the new node's kind; leave it
-/// <see langword="null"/> to inherit the parent's kind (a top-level node defaults
-/// to 3D). A <see cref="NodeDimension.General"/> node has no transform of any
-/// kind, so combining it with <paramref name="Transform"/> is an error.
+/// <paramref name="Dimension"/> is required and pins the new node's kind. A
+/// general node has no transform of any kind, so combining
+/// <see cref="NodeDimension.General"/> with <paramref name="Transform"/> is an
+/// error.
 /// </summary>
 public sealed record NodeCreateOptions(
     string Name,
+    NodeDimension Dimension,
     NodeRef? Parent = null,
-    EditorTransform? Transform = null,
-    NodeDimension? Dimension = null);
+    EditorTransform? Transform = null);
 
 public readonly record struct NodeDeleteOptions(bool KeepChildren);
 
@@ -158,24 +158,22 @@ public static class WorldNodes
             EditorApi.Arg("node", node),
             EditorApi.Arg("enabled", enabled));
 
-    /// <summary>Get a node's transform in 3D shape.</summary>
-    /// <remarks>
-    /// Dimension-aware. A 3D node returns its 3D transform. A 2D node returns the
-    /// truthful 3D view of its 2D transform: position <c>[x, y, 0]</c>, rotation the
-    /// Z-axis quaternion of the planar angle, scale <c>[sx, sy, 1]</c>. A general
-    /// node has no transform of any kind and the call fails.
-    /// </remarks>
-    public static EditorTransform GetTransform(NodeRef node) =>
+    /// <summary>Get a 2D node's planar transform.</summary>
+    public static EditorTransform2D GetTransform2D(NodeRef node) =>
+        EditorApi.NotReady<EditorTransform2D>(EditorApi.Arg("node", node));
+
+    /// <summary>Set a 2D node's planar transform.</summary>
+    public static void SetTransform2D(NodeRef node, EditorTransform2D transform) =>
+        EditorApi.NotReady(
+            EditorApi.Arg("node", node),
+            EditorApi.Arg("transform", transform));
+
+    /// <summary>Get a 3D node's transform.</summary>
+    public static EditorTransform GetTransform3D(NodeRef node) =>
         EditorApi.NotReady<EditorTransform>(EditorApi.Arg("node", node));
 
-    /// <summary>Set a node's transform from 3D shape.</summary>
-    /// <remarks>
-    /// Dimension-aware. A 3D node sets its 3D transform. A 2D node maps the input
-    /// onto its 2D transform — x/y position, the Z-axis angle of the rotation, and
-    /// x/y scale; the z position, x/y tilt, and z scale are dropped. A general node
-    /// has no transform of any kind and the call fails, writing nothing.
-    /// </remarks>
-    public static void SetTransform(NodeRef node, EditorTransform transform) =>
+    /// <summary>Set a 3D node's transform.</summary>
+    public static void SetTransform3D(NodeRef node, EditorTransform transform) =>
         EditorApi.NotReady(
             EditorApi.Arg("node", node),
             EditorApi.Arg("transform", transform));

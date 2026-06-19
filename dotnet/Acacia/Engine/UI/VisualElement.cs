@@ -5,6 +5,12 @@ using Acacia.Engine;
 
 namespace Acacia.UI;
 
+public enum UIPickingMode
+{
+    Position,
+    Ignore,
+}
+
 /// <summary>Retained UI tree element used by runtime canvases and editor panels.</summary>
 public class VisualElement
 {
@@ -112,6 +118,22 @@ public class VisualElement
     public bool IsActive => HasPseudoState(0x02);
 
     public bool IsFocused => HasPseudoState(0x04);
+
+    public UIPickingMode PickingMode
+    {
+        get => string.Equals(Style.PointerEvents, "none", StringComparison.OrdinalIgnoreCase)
+            ? UIPickingMode.Ignore
+            : UIPickingMode.Position;
+        set
+        {
+            Style.PointerEvents = value switch
+            {
+                UIPickingMode.Position => null,
+                UIPickingMode.Ignore => "none",
+                _ => throw new ArgumentOutOfRangeException(nameof(value), value, null),
+            };
+        }
+    }
 
     public VisualElement? Parent { get; private set; }
 

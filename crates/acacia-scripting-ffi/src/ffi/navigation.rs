@@ -10,13 +10,15 @@ use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
 
 use acacia_core::Entity;
-use acacia_ecs::LocalTransform3D;
+use acacia_ecs::{LocalTransform2D, LocalTransform3D};
 use acacia_navigation::bake::{BakeSurface, NavMeshBakeSettings, NavMeshBuilder, TiledBakeOutput};
-use acacia_navigation::{AgentType, NavMeshAgent, NavigationWorld, PathHandle, TileCoord};
+use acacia_navigation::{
+    AgentType, NavMeshAgent, NavMeshAgent2D, NavigationWorld, PathHandle, TileCoord,
+};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
-use acacia_scripting_core::{FfiEntity, FfiVec3, StatusCode};
-use glam::Vec3;
+use acacia_scripting_core::{FfiEntity, FfiVec2, FfiVec3, StatusCode};
+use glam::{Vec2, Vec3};
 
 /// FFI-safe navmesh hit result. Mirrors `acacia_navigation::NavMeshHit` but
 /// uses primitive-only fields so the C# side can `Marshal.PtrToStructure` it.
@@ -116,6 +118,10 @@ fn vec3_from_ffi(v: FfiVec3) -> Vec3 {
     Vec3::new(v.x, v.y, v.z)
 }
 
+fn vec2_from_ffi(v: FfiVec2) -> Vec2 {
+    Vec2::new(v.x, v.y)
+}
+
 fn write_vec3(out: *mut FfiVec3, v: Vec3) {
     unsafe {
         *out = FfiVec3 {
@@ -123,6 +129,12 @@ fn write_vec3(out: *mut FfiVec3, v: Vec3) {
             y: v.y,
             z: v.z,
         };
+    }
+}
+
+fn write_vec2(out: *mut FfiVec2, v: Vec2) {
+    unsafe {
+        *out = FfiVec2 { x: v.x, y: v.y };
     }
 }
 
@@ -940,6 +952,39 @@ pub unsafe extern "C" fn acacia_nav_agent_get_current_off_mesh_link_tag(
     total as i32
 }
 
+unsafe fn write_path2d_into_buffer(
+    path: &acacia_navigation::NavPath,
+    out_waypoints: *mut FfiVec2,
+    capacity: u32,
+    out_count: *mut u32,
+    out_is_complete: *mut u8,
+    out_total_length: *mut f32,
+) -> i32 {
+    let waypoints = path.waypoints();
+    let total = waypoints.len() as u32;
+    let writeable = total.min(capacity);
+    if !out_waypoints.is_null() && writeable > 0 {
+        for (i, w) in waypoints.iter().take(writeable as usize).enumerate() {
+            unsafe {
+                *out_waypoints.add(i) = FfiVec2 { x: w.x, y: w.z };
+            }
+        }
+    }
+    if !out_count.is_null() {
+        unsafe { *out_count = total };
+    }
+    if !out_is_complete.is_null() {
+        unsafe { *out_is_complete = path.is_complete() as u8 };
+    }
+    if !out_total_length.is_null() {
+        unsafe { *out_total_length = path.total_length() };
+    }
+    if total > capacity {
+        return TRUNCATED;
+    }
+    total as i32
+}
+
 /// Whether the entity's NavMeshAgent has reached its destination.
 #[no_mangle]
 pub extern "C" fn acacia_nav_agent_has_reached(entity: FfiEntity) -> u8 {
@@ -1050,6 +1095,335 @@ pub unsafe extern "C" fn acacia_nav_agent_get_path(
     match path_owned {
         Some(Some(path)) => unsafe {
             write_path_into_buffer(
+                &path,
+                out_waypoints,
+                out_capacity,
+                out_count,
+                out_is_complete,
+                out_total_length,
+            )
+        },
+        Some(None) => ERROR_INVALID_ARG,
+        None => ERROR_NO_WORLD,
+    }
+}
+
+/// Set the destination for an entity's NavMeshAgent2D. Returns true if the
+/// destination changed.
+#[no_mangle]
+pub extern "C" fn acacia_nav_agent2d_set_destination(entity: FfiEntity, target: FfiVec2) -> u8 {
+    let e = entity_or_default(entity);
+    with_world_mut(|world| {
+        if !world.is_alive(e) {
+            set_last_error("entity is not alive");
+            return FFI_ERROR;
+        }
+        match world.get_component_mut::<NavMeshAgent2D>(e) {
+            Some(agent) => ffi_bool(agent.set_destination(vec2_from_ffi(target))),
+            None => {
+                set_last_error("entity has no NavMeshAgent2D");
+                FFI_ERROR
+            }
+        }
+    })
+    .unwrap_or_else(|| {
+        set_last_error("no world pointer set");
+        FFI_ERROR
+    })
+}
+
+/// Cancel the active path on the entity's NavMeshAgent2D.
+#[no_mangle]
+pub extern "C" fn acacia_nav_agent2d_reset_path(entity: FfiEntity) -> StatusCode {
+    let e = entity_or_default(entity);
+    match with_world_mut(|world| {
+        if !world.is_alive(e) {
+            set_last_error("entity is not alive");
+            return StatusCode::EntityDead;
+        }
+        match world.get_component_mut::<NavMeshAgent2D>(e) {
+            Some(agent) => {
+                agent.reset_path();
+                StatusCode::Ok
+            }
+            None => {
+                set_last_error("entity has no NavMeshAgent2D");
+                StatusCode::ComponentNotFound
+            }
+        }
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+/// Move the entity by a relative 2D offset without touching destination state.
+#[no_mangle]
+pub extern "C" fn acacia_nav_agent2d_move(entity: FfiEntity, offset: FfiVec2) -> StatusCode {
+    let e = entity_or_default(entity);
+    let off = vec2_from_ffi(offset);
+    match with_world_mut(|world| {
+        if !world.is_alive(e) {
+            set_last_error("entity is not alive");
+            return StatusCode::EntityDead;
+        }
+        if world.get_component::<NavMeshAgent2D>(e).is_none() {
+            set_last_error("entity has no NavMeshAgent2D");
+            return StatusCode::ComponentNotFound;
+        }
+        match world.get_component_mut::<LocalTransform2D>(e) {
+            Some(local) => {
+                local.position += off;
+                StatusCode::Ok
+            }
+            None => {
+                set_last_error("entity has no LocalTransform2D");
+                StatusCode::ComponentNotFound
+            }
+        }
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+/// Teleport the entity's NavMeshAgent2D and invalidate its cached path.
+#[no_mangle]
+pub extern "C" fn acacia_nav_agent2d_warp(entity: FfiEntity, position: FfiVec2) -> StatusCode {
+    let e = entity_or_default(entity);
+    match with_world_mut(|world| {
+        if !world.is_alive(e) {
+            set_last_error("entity is not alive");
+            return StatusCode::EntityDead;
+        }
+        match world.get_component_mut::<NavMeshAgent2D>(e) {
+            Some(agent) => {
+                agent.warp(vec2_from_ffi(position));
+                StatusCode::Ok
+            }
+            None => {
+                set_last_error("entity has no NavMeshAgent2D");
+                StatusCode::ComponentNotFound
+            }
+        }
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+/// Read the current velocity of the entity's NavMeshAgent2D.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_nav_agent2d_get_velocity(
+    entity: FfiEntity,
+    out: *mut FfiVec2,
+) -> u8 {
+    if out.is_null() {
+        set_last_error("out must not be null");
+        return FFI_ERROR;
+    }
+    let e = entity_or_default(entity);
+    match with_world(|world| {
+        world
+            .get_component::<NavMeshAgent2D>(e)
+            .map(|agent| agent.velocity())
+    }) {
+        Some(Some(v)) => {
+            write_vec2(out, v);
+            FFI_TRUE
+        }
+        Some(None) => {
+            set_last_error("entity has no NavMeshAgent2D");
+            FFI_ERROR
+        }
+        None => {
+            set_last_error("no world pointer set");
+            FFI_ERROR
+        }
+    }
+}
+
+/// Read the pre-RVO preferred velocity of the entity's NavMeshAgent2D.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_nav_agent2d_get_desired_velocity(
+    entity: FfiEntity,
+    out: *mut FfiVec2,
+) -> u8 {
+    if out.is_null() {
+        set_last_error("out must not be null");
+        return FFI_ERROR;
+    }
+    let e = entity_or_default(entity);
+    match with_world(|world| {
+        world
+            .get_component::<NavMeshAgent2D>(e)
+            .map(|agent| agent.desired_velocity())
+    }) {
+        Some(Some(v)) => {
+            write_vec2(out, v);
+            FFI_TRUE
+        }
+        Some(None) => {
+            set_last_error("entity has no NavMeshAgent2D");
+            FFI_ERROR
+        }
+        None => {
+            set_last_error("no world pointer set");
+            FFI_ERROR
+        }
+    }
+}
+
+/// Whether the entity's NavMeshAgent2D currently has a computed path.
+#[no_mangle]
+pub extern "C" fn acacia_nav_agent2d_has_path(entity: FfiEntity) -> u8 {
+    let e = entity_or_default(entity);
+    match with_world(|world| {
+        world
+            .get_component::<NavMeshAgent2D>(e)
+            .map(|agent| !agent.path().is_empty())
+    }) {
+        Some(Some(has)) => ffi_bool(has),
+        Some(None) => {
+            set_last_error("entity has no NavMeshAgent2D");
+            FFI_ERROR
+        }
+        None => {
+            set_last_error("no world pointer set");
+            FFI_ERROR
+        }
+    }
+}
+
+/// Whether NavMeshAgent2D has a destination but no computed path yet.
+#[no_mangle]
+pub extern "C" fn acacia_nav_agent2d_path_pending(entity: FfiEntity) -> u8 {
+    let e = entity_or_default(entity);
+    match with_world(|world| {
+        world.get_component::<NavMeshAgent2D>(e).map(|agent| {
+            agent.destination().is_some() && agent.path().is_empty() && !agent.has_reached_destination()
+        })
+    }) {
+        Some(Some(pending)) => ffi_bool(pending),
+        Some(None) => {
+            set_last_error("entity has no NavMeshAgent2D");
+            FFI_ERROR
+        }
+        None => {
+            set_last_error("no world pointer set");
+            FFI_ERROR
+        }
+    }
+}
+
+/// Whether the entity's NavMeshAgent2D has reached its destination.
+#[no_mangle]
+pub extern "C" fn acacia_nav_agent2d_has_reached(entity: FfiEntity) -> u8 {
+    let e = entity_or_default(entity);
+    match with_world(|world| {
+        world
+            .get_component::<NavMeshAgent2D>(e)
+            .map(|agent| agent.has_reached_destination())
+    }) {
+        Some(Some(reached)) => ffi_bool(reached),
+        Some(None) => {
+            set_last_error("entity has no NavMeshAgent2D");
+            FFI_ERROR
+        }
+        None => {
+            set_last_error("no world pointer set");
+            FFI_ERROR
+        }
+    }
+}
+
+/// Read the destination of the entity's NavMeshAgent2D.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_nav_agent2d_get_destination(
+    entity: FfiEntity,
+    out: *mut FfiVec2,
+) -> u8 {
+    if out.is_null() {
+        set_last_error("out must not be null");
+        return FFI_ERROR;
+    }
+    let e = entity_or_default(entity);
+    let destination = with_world(|world| {
+        world
+            .get_component::<NavMeshAgent2D>(e)
+            .and_then(|agent| agent.destination())
+    });
+    match destination {
+        Some(Some(d)) => {
+            write_vec2(out, d);
+            FFI_TRUE
+        }
+        Some(None) => {
+            if with_world(|world| world.get_component::<NavMeshAgent2D>(e).is_some())
+                .unwrap_or(false)
+            {
+                FFI_FALSE
+            } else {
+                set_last_error("entity has no NavMeshAgent2D");
+                FFI_ERROR
+            }
+        }
+        None => {
+            set_last_error("no world pointer set");
+            FFI_ERROR
+        }
+    }
+}
+
+/// Distance from the next waypoint through the remaining path.
+#[no_mangle]
+pub extern "C" fn acacia_nav_agent2d_remaining_distance(entity: FfiEntity) -> f32 {
+    let e = entity_or_default(entity);
+    match with_world(|world| {
+        world
+            .get_component::<NavMeshAgent2D>(e)
+            .map(|agent| agent.remaining_distance())
+    }) {
+        Some(Some(distance)) => distance,
+        Some(None) => {
+            set_last_error("entity has no NavMeshAgent2D");
+            f32::NAN
+        }
+        None => {
+            set_last_error("no world pointer set");
+            f32::NAN
+        }
+    }
+}
+
+/// Copy the entity's NavMeshAgent2D path into the caller buffer.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_nav_agent2d_get_path(
+    entity: FfiEntity,
+    out_waypoints: *mut FfiVec2,
+    out_capacity: u32,
+    out_count: *mut u32,
+    out_is_complete: *mut u8,
+    out_total_length: *mut f32,
+) -> i32 {
+    let e = entity_or_default(entity);
+    let path_owned = with_world(|world| {
+        world
+            .get_component::<NavMeshAgent2D>(e)
+            .map(|agent| agent.path().clone())
+    });
+    match path_owned {
+        Some(Some(path)) => unsafe {
+            write_path2d_into_buffer(
                 &path,
                 out_waypoints,
                 out_capacity,
@@ -1451,6 +1825,10 @@ mod tests {
         FfiVec3 { x, y, z }
     }
 
+    fn ffi_vec2(x: f32, y: f32) -> FfiVec2 {
+        FfiVec2 { x, y }
+    }
+
     #[test]
     fn handle_registry_allocates_nonzero() {
         let mut reg = HandleRegistry::new();
@@ -1743,6 +2121,40 @@ mod tests {
         let reset = acacia_nav_agent_reset_path(ffi_entity);
         assert_eq!(reset, StatusCode::Ok);
         assert_eq!(acacia_nav_agent_path_pending(ffi_entity), FFI_FALSE);
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn ffi_agent2d_destination_and_move_update_2d_state() {
+        let mut world = World::new();
+        world.register_component::<NavMeshAgent2D>("NavMeshAgent2D");
+        world.register_component::<LocalTransform2D>("LocalTransform2D");
+        let entity = world.spawn();
+        world.add_component(entity, NavMeshAgent2D::default());
+        world.add_component(entity, LocalTransform2D::default());
+        set_world_ptr(&mut world as *mut World);
+
+        let ffi_entity = FfiEntity((entity.generation() as u64) << 32 | entity.index() as u64);
+        let changed = acacia_nav_agent2d_set_destination(ffi_entity, ffi_vec2(3.0, 4.0));
+        assert_eq!(changed, FFI_TRUE);
+        assert_eq!(acacia_nav_agent2d_path_pending(ffi_entity), FFI_TRUE);
+
+        let mut dest = FfiVec2 { x: 0.0, y: 0.0 };
+        let has_dest =
+            unsafe { acacia_nav_agent2d_get_destination(ffi_entity, &mut dest as *mut FfiVec2) };
+        assert_eq!(has_dest, FFI_TRUE);
+        assert!((dest.x - 3.0).abs() < 1e-5);
+        assert!((dest.y - 4.0).abs() < 1e-5);
+
+        let moved = acacia_nav_agent2d_move(ffi_entity, ffi_vec2(1.0, -2.0));
+        assert_eq!(moved, StatusCode::Ok);
+        let local = world.get_component::<LocalTransform2D>(entity).unwrap();
+        assert_eq!(local.position, Vec2::new(1.0, -2.0));
+
+        let reset = acacia_nav_agent2d_reset_path(ffi_entity);
+        assert_eq!(reset, StatusCode::Ok);
+        assert_eq!(acacia_nav_agent2d_path_pending(ffi_entity), FFI_FALSE);
 
         clear_world_ptr();
     }

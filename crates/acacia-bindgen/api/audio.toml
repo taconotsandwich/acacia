@@ -137,6 +137,7 @@ doc = "Check if a bus is muted."
 
 [[functions]]
 name = "acacia_audio_source3d_stop_all"
+package = "audio-3d"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -146,6 +147,7 @@ doc = "Stop all voices on an entity's AudioSource3D."
 
 [[functions]]
 name = "acacia_audio_source2d_stop_all"
+package = "audio-2d"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -157,12 +159,14 @@ doc = "Stop all voices on an entity's AudioSource2D."
 
 [[functions]]
 name = "acacia_audio_listener3d_get_volume"
+package = "audio-3d"
 returns = "f32"
 params = [{ name = "entity", type = "Entity" }]
 doc = "Get the AudioListener3D volume for an entity."
 
 [[functions]]
 name = "acacia_audio_listener3d_set_volume"
+package = "audio-3d"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -172,12 +176,14 @@ doc = "Set the AudioListener3D volume for an entity."
 
 [[functions]]
 name = "acacia_audio_listener2d_get_volume"
+package = "audio-2d"
 returns = "f32"
 params = [{ name = "entity", type = "Entity" }]
 doc = "Get the AudioListener2D volume for an entity."
 
 [[functions]]
 name = "acacia_audio_listener2d_set_volume"
+package = "audio-2d"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -206,6 +212,7 @@ fields = [
 
 [[functions]]
 name = "acacia_audio_source3d_get"
+package = "audio-3d"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -215,6 +222,7 @@ doc = "Read the AudioSource3D properties from an entity."
 
 [[functions]]
 name = "acacia_audio_source3d_set"
+package = "audio-3d"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -224,6 +232,7 @@ doc = "Write the AudioSource3D properties to an entity."
 
 [[functions]]
 name = "acacia_audio_source2d_get"
+package = "audio-2d"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -233,6 +242,7 @@ doc = "Read the AudioSource2D properties from an entity."
 
 [[functions]]
 name = "acacia_audio_source2d_set"
+package = "audio-2d"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
