@@ -109,15 +109,16 @@ fn validate_camera_2d(data: &FfiCamera2D) -> Result<(), StatusCode> {
         return Err(invalid_camera_2d("Camera2D viewport must be finite"));
     }
     if !(0.0..=1.0).contains(&data.viewport_x) || !(0.0..=1.0).contains(&data.viewport_y) {
-        return Err(invalid_camera_2d("Camera2D viewport origin must be in [0, 1]"));
+        return Err(invalid_camera_2d(
+            "Camera2D viewport origin must be in [0, 1]",
+        ));
     }
     if data.viewport_width <= 0.0 || data.viewport_height <= 0.0 {
         return Err(invalid_camera_2d(
             "Camera2D viewport width and height must be greater than zero",
         ));
     }
-    if data.viewport_x + data.viewport_width > 1.0 || data.viewport_y + data.viewport_height > 1.0
-    {
+    if data.viewport_x + data.viewport_width > 1.0 || data.viewport_y + data.viewport_height > 1.0 {
         return Err(invalid_camera_2d(
             "Camera2D viewport must fit within the normalized render target",
         ));
@@ -126,7 +127,9 @@ fn validate_camera_2d(data: &FfiCamera2D) -> Result<(), StatusCode> {
         return Err(invalid_camera_2d("Camera2D enabled must be 0 or 1"));
     }
     if data.clear_mode > 3 {
-        return Err(invalid_camera_2d("Camera2D clear_mode must be 0, 1, 2, or 3"));
+        return Err(invalid_camera_2d(
+            "Camera2D clear_mode must be 0, 1, 2, or 3",
+        ));
     }
     Ok(())
 }

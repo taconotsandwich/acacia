@@ -211,8 +211,7 @@ pub fn register_nav_mesh_obstacle_2d_descriptor(registry: &mut NodeComponentRegi
                     "Shape",
                     desc::FieldType::Custom {
                         descriptor: desc::DescriptorRef::new(
-                            desc::DescriptorKey::new("acacia.navigation.ObstacleShape2D")
-                                .unwrap(),
+                            desc::DescriptorKey::new("acacia.navigation.ObstacleShape2D").unwrap(),
                         ),
                     },
                 ),

@@ -62,14 +62,8 @@ pub fn register_camera2d_descriptor(registry: &mut NodeComponentRegistry) {
             "BackgroundA".into(),
             toml::Value::Float(c.background_color[3] as f64),
         );
-        t.insert(
-            "ViewportX".into(),
-            toml::Value::Float(c.viewport[0] as f64),
-        );
-        t.insert(
-            "ViewportY".into(),
-            toml::Value::Float(c.viewport[1] as f64),
-        );
+        t.insert("ViewportX".into(), toml::Value::Float(c.viewport[0] as f64));
+        t.insert("ViewportY".into(), toml::Value::Float(c.viewport[1] as f64));
         t.insert(
             "ViewportWidth".into(),
             toml::Value::Float(c.viewport[2] as f64),
@@ -116,9 +110,14 @@ pub fn register_camera2d_descriptor(registry: &mut NodeComponentRegistry) {
             float_field(SCHEMA_NAME, t, "ViewportHeight", 1.0)?,
         ];
         let target_texture = int_field(SCHEMA_NAME, t, "TargetTexture", 0, 0, i64::MAX)? as u64;
-        let culling_mask =
-            int_field(SCHEMA_NAME, t, "CullingMask", u32::MAX as i64, 0, u32::MAX as i64)?
-                as u32;
+        let culling_mask = int_field(
+            SCHEMA_NAME,
+            t,
+            "CullingMask",
+            u32::MAX as i64,
+            0,
+            u32::MAX as i64,
+        )? as u32;
         let priority = int_field(
             SCHEMA_NAME,
             t,

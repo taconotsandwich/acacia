@@ -31,6 +31,7 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
 
     match command.as_str() {
         "actions" => actions(args),
+        "check-bindgen" => check_bindgen(),
         "verify" => verify(args),
         "help" | "-h" | "--help" => {
             print_help();
@@ -97,7 +98,7 @@ fn verify(args: Vec<String>) -> Result<(), String> {
         if !options.json {
             print_step_report(&report);
         }
-        let stop = report.outcome.is_failure() && !options.keep_going;
+        let stop = report.outcome.blocks_success(options.tier) && !options.keep_going;
         reports.push(report);
         if stop {
             break;
@@ -127,7 +128,102 @@ fn print_help() {
     println!("acacia-dev");
     println!();
     println!("  acacia-dev actions [--coverage|--json]");
-    println!("  acacia-dev verify [fast|editor|replay|ui-doc|input|viewport|tilemap|coreclr|gpu|gpu-runtime|gpu-readback|gpu-shell|ui-linux|ui-mac|dogfood|dogfood-runtime|release|build-matrix|device-smoke|all] [--list|--dry-run|--keep-going|--json|--only <text>|--skip <text>|--timeout <seconds>|--log-dir <path>|--actions]");
+    println!("  acacia-dev check-bindgen");
+    println!("  acacia-dev verify [fast|editor|replay|ui-doc|input|viewport|tilemap|coreclr|gpu|gpu-runtime|gpu-readback|gpu-shell|ui-linux|ui-mac|dogfood|dogfood-runtime|release|build-matrix|device-smoke|mac|linux|android|all-available|all-strict|all] [--list|--dry-run|--keep-going|--json|--only <text>|--skip <text>|--timeout <seconds>|--log-dir <path>|--actions]");
+}
+
+fn check_bindgen() -> Result<(), String> {
+    let root = workspace_root()?;
+    let generated_root = root
+        .join("target")
+        .join("acacia-dev")
+        .join(format!("bindgen-check-{}", std::process::id()));
+    let rust_out = generated_root.join("bindings/output");
+    let csharp_out = generated_root.join("dotnet/Acacia/Engine");
+    let header_out = rust_out.join("acacia.h");
+    let _ = std::fs::remove_dir_all(&generated_root);
+    std::fs::create_dir_all(&rust_out)
+        .map_err(|err| format!("create {}: {err}", rust_out.display()))?;
+    std::fs::create_dir_all(&csharp_out)
+        .map_err(|err| format!("create {}: {err}", csharp_out.display()))?;
+
+    let status = Command::new("cargo")
+        .current_dir(&root)
+        .arg("run")
+        .arg("-p")
+        .arg("acacia-bindgen")
+        .arg("--")
+        .arg("--api-dir")
+        .arg("crates/acacia-bindgen/api")
+        .arg("--rust-out")
+        .arg(&rust_out)
+        .arg("--csharp-out")
+        .arg(&csharp_out)
+        .arg("--header-out")
+        .arg(&header_out)
+        .status()
+        .map_err(|err| format!("run acacia-bindgen: {err}"))?;
+    if !status.success() {
+        let _ = std::fs::remove_dir_all(&generated_root);
+        return Err(format!("acacia-bindgen failed with {status}"));
+    }
+
+    let mut drift = Vec::new();
+    for name in [
+        "layout_assertions.rs",
+        "ffi_types.rs",
+        "layout_hashes.rs",
+        "managed_component_kinds.rs",
+        "ffi_retain.rs",
+        "acacia.h",
+    ] {
+        compare_generated_file(
+            &root.join("bindings/output").join(name),
+            &rust_out.join(name),
+            &mut drift,
+        )?;
+    }
+    for name in [
+        "FfiTypes.g.cs",
+        "NativeMethods.g.cs",
+        "ManagedComponentKinds.g.cs",
+    ] {
+        compare_generated_file(
+            &root.join("dotnet/Acacia/Engine").join(name),
+            &csharp_out.join(name),
+            &mut drift,
+        )?;
+    }
+    let _ = std::fs::remove_dir_all(&generated_root);
+
+    if drift.is_empty() {
+        println!("generated bindings are current");
+        Ok(())
+    } else {
+        Err(format!(
+            "generated binding drift detected: {}",
+            drift
+                .iter()
+                .map(|path: &PathBuf| path.display().to_string())
+                .collect::<Vec<_>>()
+                .join(", ")
+        ))
+    }
+}
+
+fn compare_generated_file(
+    committed: &Path,
+    generated: &Path,
+    drift: &mut Vec<PathBuf>,
+) -> Result<(), String> {
+    let committed_text = std::fs::read_to_string(committed)
+        .map_err(|err| format!("read {}: {err}", committed.display()))?;
+    let generated_text = std::fs::read_to_string(generated)
+        .map_err(|err| format!("read {}: {err}", generated.display()))?;
+    if committed_text != generated_text {
+        drift.push(committed.to_path_buf());
+    }
+    Ok(())
 }
 
 fn actions(args: Vec<String>) -> Result<(), String> {
@@ -230,7 +326,11 @@ enum VerifyTier {
     Release,
     BuildMatrix,
     DeviceSmoke,
-    All,
+    Mac,
+    Linux,
+    Android,
+    AllAvailable,
+    AllStrict,
 }
 
 impl VerifyTier {
@@ -254,7 +354,11 @@ impl VerifyTier {
         Self::Release,
         Self::BuildMatrix,
         Self::DeviceSmoke,
-        Self::All,
+        Self::Mac,
+        Self::Linux,
+        Self::Android,
+        Self::AllAvailable,
+        Self::AllStrict,
     ];
 
     fn parse(value: &str) -> Result<Self, String> {
@@ -278,9 +382,13 @@ impl VerifyTier {
             "release" => Ok(Self::Release),
             "build-matrix" | "platform-builds" | "player-builds" => Ok(Self::BuildMatrix),
             "device-smoke" | "sim-smoke" | "simulator-smoke" => Ok(Self::DeviceSmoke),
-            "all" => Ok(Self::All),
+            "mac" | "macos" => Ok(Self::Mac),
+            "linux" => Ok(Self::Linux),
+            "android" => Ok(Self::Android),
+            "all" | "all-available" => Ok(Self::AllAvailable),
+            "all-strict" => Ok(Self::AllStrict),
             other => Err(format!(
-                "unknown verify tier '{other}' (expected fast, editor, replay, ui-doc, input, viewport, tilemap, coreclr, gpu, gpu-runtime, gpu-readback, gpu-shell, ui-linux, ui-mac, dogfood, dogfood-runtime, release, build-matrix, device-smoke, or all)"
+                "unknown verify tier '{other}' (expected fast, editor, replay, ui-doc, input, viewport, tilemap, coreclr, gpu, gpu-runtime, gpu-readback, gpu-shell, ui-linux, ui-mac, dogfood, dogfood-runtime, release, build-matrix, device-smoke, mac, linux, android, all-available, all-strict, or all)"
             )),
         }
     }
@@ -306,7 +414,11 @@ impl VerifyTier {
             Self::Release => "release",
             Self::BuildMatrix => "build-matrix",
             Self::DeviceSmoke => "device-smoke",
-            Self::All => "all",
+            Self::Mac => "mac",
+            Self::Linux => "linux",
+            Self::Android => "android",
+            Self::AllAvailable => "all-available",
+            Self::AllStrict => "all-strict",
         }
     }
 
@@ -331,26 +443,15 @@ impl VerifyTier {
             Self::Release => release_steps(),
             Self::BuildMatrix => build_matrix_steps(),
             Self::DeviceSmoke => device_smoke_steps(),
-            Self::All => {
-                let mut steps = fast_steps();
-                steps.extend(editor_steps());
-                steps.extend(replay_steps());
-                steps.extend(ui_doc_steps());
-                steps.extend(input_steps());
-                steps.extend(viewport_steps());
-                steps.extend(tilemap_steps());
-                steps.extend(coreclr_steps());
-                steps.extend(gpu_steps());
-                steps.extend(ui_linux_steps());
-                steps.extend(ui_mac_steps());
-                steps.extend(dogfood_steps());
-                steps.extend(dogfood_runtime_steps());
-                steps.extend(release_steps());
-                steps.extend(build_matrix_steps());
-                steps.extend(device_smoke_steps());
-                dedup_steps(steps)
-            }
+            Self::Mac => mac_steps(),
+            Self::Linux => linux_steps(),
+            Self::Android => android_steps(),
+            Self::AllAvailable | Self::AllStrict => all_steps(),
         }
+    }
+
+    fn allows_unavailable(self) -> bool {
+        matches!(self, Self::AllAvailable)
     }
 }
 
@@ -527,14 +628,14 @@ impl VerifySummary {
     fn passed(&self) -> bool {
         self.reports
             .iter()
-            .all(|report| !report.outcome.is_failure())
+            .all(|report| !report.outcome.blocks_success(self.tier))
     }
 
     fn failure_message(&self) -> String {
         let failures = self
             .reports
             .iter()
-            .filter(|report| report.outcome.is_failure())
+            .filter(|report| report.outcome.blocks_success(self.tier))
             .map(|report| format!("{} {}", report.name, report.outcome.label()))
             .collect::<Vec<_>>();
         format!(
@@ -752,10 +853,9 @@ impl Step {
             }
         }
 
-        let log_paths = match config.log_dir {
-            Some(log_dir) => Some(step_log_paths(log_dir, config.index, self.name)),
-            None => None,
-        };
+        let log_paths = config
+            .log_dir
+            .map(|log_dir| step_log_paths(log_dir, config.index, self.name));
         let mut command = Command::new(self.program);
         command.current_dir(root);
         command.args(self.args.iter().map(OsStr::new));
@@ -867,8 +967,12 @@ impl StepOutcome {
         }
     }
 
-    fn is_failure(&self) -> bool {
-        !matches!(self, Self::Passed)
+    fn blocks_success(&self, tier: VerifyTier) -> bool {
+        match self {
+            Self::Passed => false,
+            Self::Unavailable(_) if tier.allows_unavailable() => false,
+            Self::Unavailable(_) | Self::Failed(_) | Self::TimedOut(_) => true,
+        }
     }
 }
 
@@ -1136,14 +1240,120 @@ fn program_exists_in_path(program: &str, path: &OsStr) -> bool {
     env::split_paths(path).any(|dir| dir.join(program).is_file())
 }
 
+fn headless_validation_steps() -> Vec<Step> {
+    let mut steps = fast_steps();
+    steps.extend(editor_steps());
+    steps.extend(replay_steps());
+    steps.extend(ui_doc_steps());
+    steps.extend(input_steps());
+    steps.extend(viewport_steps());
+    steps.extend(tilemap_steps());
+    steps.extend(coreclr_steps());
+    steps.extend(gpu_steps());
+    steps.extend(dogfood_steps());
+    steps.extend(dogfood_runtime_steps());
+    dedup_steps(steps)
+}
+
+fn all_steps() -> Vec<Step> {
+    let mut steps = headless_validation_steps();
+    steps.extend(ui_linux_steps());
+    steps.extend(ui_mac_steps());
+    steps.extend(release_steps());
+    steps.extend(build_matrix_steps());
+    steps.extend(device_smoke_steps());
+    dedup_steps(steps)
+}
+
+fn mac_steps() -> Vec<Step> {
+    let mut steps = headless_validation_steps();
+    steps.extend(ui_mac_steps());
+    steps.push(player_build_step("dogfood macOS player build", "macos"));
+    steps.push(player_build_step("dogfood iOS player build", "ios"));
+    steps.push(player_build_step(
+        "dogfood iOS simulator player build",
+        "ios-sim",
+    ));
+    steps.push(device_smoke_step(
+        "dogfood iOS simulator smoke run",
+        DevicePlatform::IosSimulator,
+        "ios-sim",
+    ));
+    dedup_steps(steps)
+}
+
+fn linux_steps() -> Vec<Step> {
+    let mut steps = headless_validation_steps();
+    steps.extend(ui_linux_steps());
+    steps.push(player_build_step("dogfood Linux player build", "linux"));
+    dedup_steps(steps)
+}
+
+fn android_steps() -> Vec<Step> {
+    let mut steps = headless_validation_steps();
+    steps.push(player_build_step("dogfood Android player build", "android"));
+    steps.push(device_smoke_step(
+        "dogfood Android device smoke run",
+        DevicePlatform::Android,
+        "android",
+    ));
+    dedup_steps(steps)
+}
+
 fn fast_steps() -> Vec<Step> {
     vec![
+        Step::command("rustfmt check", "cargo", vec!["fmt", "--check"])
+            .with_timeout(Duration::from_secs(120)),
+        Step::command(
+            "editor baseline clippy",
+            "cargo",
+            vec![
+                "clippy",
+                "--no-deps",
+                "-p",
+                "acacia-dev",
+                "-p",
+                "acacia-cli",
+                "-p",
+                "acacia-editor",
+                "-p",
+                "acacia-editor-runtime",
+                "-p",
+                "acacia-editor-mcp",
+                "--all-targets",
+            ],
+        )
+        .with_timeout(Duration::from_secs(600)),
         Step::command(
             "dev runner unit tests",
             "cargo",
             vec!["test", "-p", "acacia-dev"],
         )
         .with_timeout(Duration::from_secs(90)),
+        Step::command(
+            "editor crate unit and integration tests",
+            "cargo",
+            vec!["test", "-p", "acacia-editor"],
+        )
+        .with_timeout(Duration::from_secs(240)),
+        Step::command(
+            "editor runtime ordinary tests",
+            "cargo",
+            vec!["test", "-p", "acacia-editor-runtime"],
+        )
+        .with_timeout(Duration::from_secs(240)),
+        Step::command(
+            "editor shell unit tests",
+            "cargo",
+            vec![
+                "test",
+                "-p",
+                "acacia-editor-shell",
+                "--bin",
+                "acacia-editor-shell",
+            ],
+        )
+        .with_timeout(Duration::from_secs(300)),
         Step::command(
             "editor CLI session tests",
             "cargo",
@@ -1156,6 +1366,42 @@ fn fast_steps() -> Vec<Step> {
             vec!["test", "-p", "acacia-editor-mcp"],
         )
         .with_timeout(Duration::from_secs(180)),
+        Step::command(
+            "C# Engine tests",
+            "dotnet",
+            vec![
+                "test",
+                "dotnet/Acacia/Engine/Tests/Acacia.Engine.Tests.csproj",
+                "--nologo",
+            ],
+        )
+        .with_timeout(Duration::from_secs(300)),
+        Step::command(
+            "C# Editor tests",
+            "dotnet",
+            vec![
+                "test",
+                "dotnet/Acacia/Editor/Tests/Acacia.Editor.Tests.csproj",
+                "--nologo",
+            ],
+        )
+        .with_timeout(Duration::from_secs(300)),
+        Step::command(
+            "C# FieldScanner tests",
+            "dotnet",
+            vec![
+                "test",
+                "dotnet/Acacia/FieldScanner/Tests/ScannerTests.csproj",
+                "--nologo",
+            ],
+        )
+        .with_timeout(Duration::from_secs(300)),
+        Step::command(
+            "generated FFI binding consistency",
+            "cargo",
+            vec!["run", "-p", "acacia-dev", "--", "check-bindgen"],
+        )
+        .with_timeout(Duration::from_secs(300)),
     ]
 }
 
@@ -1420,6 +1666,7 @@ fn isolated_coreclr_step(
         ],
     )
     .with_env("RUST_TEST_THREADS", "1")
+    .with_env("ACACIA_VERIFY_STRICT_CORECLR", "1")
     .with_timeout(Duration::from_secs(300))
 }
 
@@ -2718,7 +2965,7 @@ fn action_json(spec: &ActionSpec) -> Value {
         "cases": spec.cases.iter().map(|case| case.label()).collect::<Vec<_>>(),
         "coverage": {
             "status": coverage.status.label(),
-            "tiers": coverage.tiers.iter().copied().collect::<Vec<_>>(),
+            "tiers": coverage.tiers.to_vec(),
             "detail": coverage.detail,
         },
     })
@@ -2850,7 +3097,18 @@ mod tests {
             VerifyTier::parse("sim-smoke").unwrap(),
             VerifyTier::DeviceSmoke
         );
-        assert!(VerifyTier::parse("macos").is_err());
+        assert_eq!(VerifyTier::parse("macos").unwrap(), VerifyTier::Mac);
+        assert_eq!(VerifyTier::parse("linux").unwrap(), VerifyTier::Linux);
+        assert_eq!(VerifyTier::parse("android").unwrap(), VerifyTier::Android);
+        assert_eq!(VerifyTier::parse("all").unwrap(), VerifyTier::AllAvailable);
+        assert_eq!(
+            VerifyTier::parse("all-available").unwrap(),
+            VerifyTier::AllAvailable
+        );
+        assert_eq!(
+            VerifyTier::parse("all-strict").unwrap(),
+            VerifyTier::AllStrict
+        );
     }
 
     #[test]
@@ -2883,6 +3141,32 @@ mod tests {
         assert!(VerifyOptions::parse(vec!["--timeout".into()]).is_err());
         assert!(VerifyOptions::parse(vec!["--only".into()]).is_err());
         assert!(VerifyOptions::parse(vec!["--log-dir".into()]).is_err());
+    }
+
+    #[test]
+    fn fast_tier_is_a_baseline_repository_gate() {
+        let steps = fast_steps();
+        assert!(steps.iter().any(|step| step.name == "rustfmt check"));
+        assert!(steps
+            .iter()
+            .any(|step| step.name == "editor baseline clippy"));
+        assert!(steps
+            .iter()
+            .any(|step| step.name == "editor crate unit and integration tests"));
+        assert!(steps
+            .iter()
+            .any(|step| step.name == "editor runtime ordinary tests"));
+        assert!(steps
+            .iter()
+            .any(|step| step.name == "editor shell unit tests"));
+        assert!(steps.iter().any(|step| step.name == "C# Engine tests"));
+        assert!(steps.iter().any(|step| step.name == "C# Editor tests"));
+        assert!(steps
+            .iter()
+            .any(|step| step.name == "C# FieldScanner tests"));
+        assert!(steps
+            .iter()
+            .any(|step| step.name == "generated FFI binding consistency"));
     }
 
     #[test]
@@ -3027,6 +3311,7 @@ mod tests {
             assert!(step.args.contains(&"--exact"), "{}", step.name);
             assert!(step.args.contains(&"--test-threads=1"), "{}", step.name);
             assert!(step.env.contains(&("RUST_TEST_THREADS", "1")));
+            assert!(step.env.contains(&("ACACIA_VERIFY_STRICT_CORECLR", "1")));
             assert!(step.timeout >= Duration::from_secs(300));
         }
     }
@@ -3135,12 +3420,72 @@ mod tests {
 
     #[test]
     fn all_tier_deduplicates_shared_steps() {
-        let steps = VerifyTier::All.steps();
+        let steps = VerifyTier::AllAvailable.steps();
         let session_tests = steps
             .iter()
             .filter(|step| step.name == "editor CLI session tests")
             .count();
         assert_eq!(session_tests, 1);
+    }
+
+    #[test]
+    fn platform_aggregate_tiers_keep_native_requirements_scoped() {
+        let mac = VerifyTier::Mac.steps();
+        assert!(mac
+            .iter()
+            .any(|step| step.kind == StepKind::UiSessionRequired(UiPlatform::MacOs)));
+        assert!(mac.iter().any(|step| step.args.contains(&"ios-sim")));
+        assert!(!mac
+            .iter()
+            .any(|step| step.kind == StepKind::UiSessionRequired(UiPlatform::LinuxKde)));
+
+        let linux = VerifyTier::Linux.steps();
+        assert!(linux
+            .iter()
+            .any(|step| step.kind == StepKind::UiSessionRequired(UiPlatform::LinuxKde)));
+        assert!(linux.iter().any(|step| step.args.contains(&"linux")));
+        assert!(!linux
+            .iter()
+            .any(|step| step.kind == StepKind::UiSessionRequired(UiPlatform::MacOs)));
+
+        let android = VerifyTier::Android.steps();
+        assert!(android
+            .iter()
+            .any(|step| step.kind == StepKind::DeviceSessionRequired(DevicePlatform::Android)));
+        assert!(android.iter().any(|step| step.args.contains(&"android")));
+        assert!(
+            !android
+                .iter()
+                .any(|step| step.kind
+                    == StepKind::DeviceSessionRequired(DevicePlatform::IosSimulator))
+        );
+    }
+
+    #[test]
+    fn all_available_reports_unavailable_without_failing() {
+        let report = StepReport {
+            name: "missing platform".to_string(),
+            command: vec!["probe".to_string()],
+            duration: Duration::from_millis(1),
+            outcome: StepOutcome::Unavailable("not on this host".to_string()),
+            stdout_log: None,
+            stderr_log: None,
+        };
+        let available = VerifySummary {
+            tier: VerifyTier::AllAvailable,
+            duration: Duration::from_millis(1),
+            log_dir: PathBuf::from("target/test"),
+            reports: vec![report.clone()],
+        };
+        let strict = VerifySummary {
+            tier: VerifyTier::AllStrict,
+            duration: Duration::from_millis(1),
+            log_dir: PathBuf::from("target/test"),
+            reports: vec![report],
+        };
+
+        assert!(available.passed());
+        assert!(!strict.passed());
     }
 
     #[test]
@@ -3196,6 +3541,7 @@ mod tests {
             assert!(step.args.contains(&"--exact"));
             assert!(step.args.contains(&"--test-threads=1"));
             assert!(step.env.contains(&("RUST_TEST_THREADS", "1")));
+            assert!(step.env.contains(&("ACACIA_VERIFY_STRICT_CORECLR", "1")));
         }
         assert!(steps
             .iter()

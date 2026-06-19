@@ -607,14 +607,12 @@ pub fn ui_layout_system(world: &mut World) {
         return;
     };
     for (_entity, state) in store.iter_mut() {
-        let Some((vp_w, vp_h)) =
-            canvas_viewport_size(
-                state,
-                &window_sizes,
-                authoring_preview.as_ref(),
-                &camera_viewports,
-            )
-        else {
+        let Some((vp_w, vp_h)) = canvas_viewport_size(
+            state,
+            &window_sizes,
+            authoring_preview.as_ref(),
+            &camera_viewports,
+        ) else {
             continue;
         };
         let (canvas_w, canvas_h) = canvas_layout_size(state, vp_w, vp_h);
@@ -1264,10 +1262,8 @@ pub fn ui_paint_system(world: &mut World) {
             world_placement: state.world_placement,
             view_index,
             layout_size,
-            screen_rect: window_sizes
-                .get(&state.target_window)
-                .copied()
-                .and_then(|(vp_w, vp_h)| {
+            screen_rect: window_sizes.get(&state.target_window).copied().and_then(
+                |(vp_w, vp_h)| {
                     let scale_factor = window_scales
                         .get(&state.target_window)
                         .copied()
@@ -1275,7 +1271,8 @@ pub fn ui_paint_system(world: &mut World) {
                     let authoring_rect =
                         authoring_screen_camera_target(state, authoring_preview.as_ref())
                             .map(|target| target.rect);
-                    let runtime_viewport = screen_camera_viewport_for_state(state, &camera_viewports);
+                    let runtime_viewport =
+                        screen_camera_viewport_for_state(state, &camera_viewports);
                     screen_space_camera_rect(
                         state,
                         vp_w,
@@ -1284,7 +1281,8 @@ pub fn ui_paint_system(world: &mut World) {
                         authoring_rect,
                         runtime_viewport,
                     )
-                }),
+                },
+            ),
             pixels_per_unit: state.pixels_per_unit,
             world_size: state.world_size,
             depth_test: state.depth_test,
@@ -2388,9 +2386,8 @@ fn world_canvas_transform_for_hit(
             ))
         }
         acacia_render::RenderViewSpace::World2D => {
-            let transform = world.get_component::<acacia_ecs::transform2d::GlobalTransform2D>(
-                placement,
-            )?;
+            let transform =
+                world.get_component::<acacia_ecs::transform2d::GlobalTransform2D>(placement)?;
             let rotation = if state.face_camera {
                 Quat::IDENTITY
             } else {
@@ -2536,8 +2533,7 @@ fn canvas_pointer_position(
         return None;
     }
 
-    let (layout_width, layout_height) =
-        canvas_layout_size(state, viewport_width, viewport_height);
+    let (layout_width, layout_height) = canvas_layout_size(state, viewport_width, viewport_height);
     Some([
         viewport_x * layout_width / viewport_width,
         viewport_y * layout_height / viewport_height,

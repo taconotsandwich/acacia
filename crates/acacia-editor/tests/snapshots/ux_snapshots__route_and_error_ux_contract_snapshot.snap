@@ -124,10 +124,10 @@ expression: "normalize_snapshot(snapshot, Some(&project_dir))"
           "api": "Acacia.Editor.World.WorldNodes.CreateNode",
           "arguments": [
             {
-              "description": "Structured create options. Omit 'parent' (or pass null) to create at the top level of the open node file; pass a node id to create under it (placement is deterministic and never depends on the current selection). 'dimension' pins the new node's kind; omit it to inherit the parent's kind (top-level defaults to 3D). A general node has no transform, so combining dimension='general' with a transform is an error.",
+              "description": "Structured create options. Omit 'parent' (or pass null) to create at the top level of the open node file; pass a node id to create under it (placement is deterministic and never depends on the current selection). 'dimension' is required and pins the new node's kind. A general node has no transform, so combining dimension='general' with a transform is an error.",
               "name": "options",
-              "required": false,
-              "type": "object { name?: string, parent?: string NodeId, transform?: EditorTransform, dimension?: \"general\" | \"2d\" | \"3d\" }"
+              "required": true,
+              "type": "object { name?: string, parent?: string NodeId, transform?: EditorTransform, dimension: \"general\" | \"2d\" | \"3d\" }"
             }
           ],
           "expectsResult": true
@@ -147,8 +147,8 @@ expression: "normalize_snapshot(snapshot, Some(&project_dir))"
       "message": "",
       "refreshHints": [],
       "value": {
-        "api": "Acacia.Editor.World.WorldNodes.SetTransform",
-        "description": "Set a world node transform.",
+        "api": "Acacia.Editor.World.WorldNodes.SetTransform3D",
+        "description": "Set a 3D world node transform.",
         "kind": "command",
         "lifecycle": {
           "deprecated": false,
@@ -157,12 +157,11 @@ expression: "normalize_snapshot(snapshot, Some(&project_dir))"
           "stability": "stable"
         },
         "notes": [
-          "Use transform.{position,rotation,scale}; all three vector fields are required.",
-          "Dimension-aware. A 3D node sets its 3D fields. A 2D node maps the input onto its 2D transform (x/y position, the Z-axis angle of the rotation, x/y scale; z position, the x/y tilt, and z scale are dropped). A general node has no transform of any kind and is a State error that writes nothing."
+          "Strictly 3D. A 2D node must use SetTransform2D. A general node has no transform of any kind and is a State error that writes nothing."
         ],
         "protocolVersion": "2026-06-18",
         "request": {
-          "api": "Acacia.Editor.World.WorldNodes.SetTransform",
+          "api": "Acacia.Editor.World.WorldNodes.SetTransform3D",
           "arguments": [
             {
               "description": "Node id.",
@@ -185,7 +184,7 @@ expression: "normalize_snapshot(snapshot, Some(&project_dir))"
           "refreshHints": "list<string>",
           "value": "command result"
         },
-        "routeId": "Acacia.Editor.World.WorldNodes.SetTransform",
+        "routeId": "Acacia.Editor.World.WorldNodes.SetTransform3D",
         "schemaVersion": 1
       }
     },

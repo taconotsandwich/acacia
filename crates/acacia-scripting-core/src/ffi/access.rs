@@ -107,7 +107,12 @@ pub fn insert_component<C: 'static>(entity: Entity, component: C) -> StatusCode 
     .unwrap_or(StatusCode::InternalError)
 }
 
-pub fn read_dynamic_component(
+/// Read bytes for a dynamically identified component into a caller buffer.
+///
+/// # Safety
+///
+/// `out_buf` must point to at least `buf_len` writable bytes.
+pub unsafe fn read_dynamic_component(
     entity: Entity,
     component_id: ComponentTypeId,
     out_buf: *mut u8,
@@ -131,6 +136,11 @@ pub fn read_dynamic_component(
     .unwrap_or(StatusCode::InternalError)
 }
 
+/// Insert dynamically identified component bytes onto an entity.
+///
+/// # Safety
+///
+/// `data` must point to `data_len` bytes matching the registered component layout.
 pub unsafe fn insert_dynamic_component(
     entity: Entity,
     component_id: ComponentTypeId,
@@ -166,6 +176,11 @@ pub fn remove_dynamic_component(entity: Entity, component_id: ComponentTypeId) -
     .unwrap_or(StatusCode::InternalError)
 }
 
+/// Add another dynamically identified component instance onto an entity.
+///
+/// # Safety
+///
+/// `data` must point to `data_len` bytes matching the registered component layout.
 pub unsafe fn add_dynamic_instance(
     entity: Entity,
     component_id: ComponentTypeId,
@@ -195,7 +210,12 @@ pub fn dynamic_instance_count(
         .unwrap_or(Err(StatusCode::InternalError))
 }
 
-pub fn read_dynamic_instance(
+/// Read bytes for a dynamically identified component instance into a caller buffer.
+///
+/// # Safety
+///
+/// `out_buf` must point to at least `buf_len` writable bytes.
+pub unsafe fn read_dynamic_instance(
     entity: Entity,
     component_id: ComponentTypeId,
     instance_index: usize,

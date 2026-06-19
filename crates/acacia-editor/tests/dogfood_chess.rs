@@ -10,7 +10,8 @@ const DOGFOOD_CHESS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../samples/
 
 #[test]
 fn dogfood_chess_project_opens_and_exposes_authoring_surface() {
-    let project = Path::new(DOGFOOD_CHESS);
+    let (_temp, project) = dogfood_project_copy();
+    let project = project.as_path();
     assert!(project.join("acacia.toml").is_file());
     assert!(project.join("nodes/chess.node.toml").is_file());
     assert!(project.join("assets/scripts/ChessGame.cs").is_file());
@@ -252,11 +253,21 @@ fn copy_dir_all(src: &Path, dst: &Path) {
         let from = entry.path();
         let to = dst.join(entry.file_name());
         if entry.file_type().unwrap().is_dir() {
+            if is_generated_project_dir(&entry.file_name()) {
+                continue;
+            }
             copy_dir_all(&from, &to);
         } else {
             std::fs::copy(&from, &to).unwrap();
         }
     }
+}
+
+fn is_generated_project_dir(name: &std::ffi::OsStr) -> bool {
+    matches!(
+        name.to_str(),
+        Some(".acacia-cache") | Some("bin") | Some("obj")
+    )
 }
 
 fn markdown_files(root: &Path) -> Vec<PathBuf> {

@@ -137,7 +137,7 @@ pub unsafe extern "C" fn acacia_entity_get_component(
 
     let e = acacia_core::Entity::from(entity);
     let cid = acacia_core::ComponentTypeId::from(type_id);
-    match access::read_dynamic_component(e, cid, out_buf, buf_len as usize) {
+    match unsafe { access::read_dynamic_component(e, cid, out_buf, buf_len as usize) } {
         StatusCode::Ok => StatusCode::Ok,
         StatusCode::EntityDead => {
             set_last_error("entity is not alive");
@@ -322,8 +322,9 @@ pub unsafe extern "C" fn acacia_entity_get_instance(
 
     let e = acacia_core::Entity::from(entity);
     let cid = acacia_core::ComponentTypeId::from(type_id);
-    match access::read_dynamic_instance(e, cid, instance_index as usize, out_buf, buf_len as usize)
-    {
+    match unsafe {
+        access::read_dynamic_instance(e, cid, instance_index as usize, out_buf, buf_len as usize)
+    } {
         StatusCode::Ok => StatusCode::Ok,
         StatusCode::EntityDead => {
             set_last_error("entity is not alive");

@@ -485,17 +485,17 @@ expression: "normalize_snapshot(snapshot, Some(&project_dir))"
           "id": "$UUID23",
           "labels": [],
           "lifecycleState": "Registered",
-          "name": "SampleBehaviour.cs",
-          "path": "assets/scripts/SampleBehaviour.cs",
-          "typeName": "Script"
+          "name": "default.acaciadata",
+          "path": "assets/materials/default.acaciadata",
+          "typeName": "Data"
         },
         {
           "id": "$UUID24",
           "labels": [],
           "lifecycleState": "Registered",
-          "name": "default.acaciadata",
-          "path": "assets/materials/default.acaciadata",
-          "typeName": "Data"
+          "name": "SampleBehaviour.cs",
+          "path": "assets/scripts/SampleBehaviour.cs",
+          "typeName": "Script"
         },
         {
           "id": "$UUID25",

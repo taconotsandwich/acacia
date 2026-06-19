@@ -1,10 +1,9 @@
 ---
 source: crates/acacia-editor/tests/ux_snapshots.rs
-assertion_line: 359
 expression: "normalize_snapshot(snapshot, None)"
 ---
 {
-  "describedRouteCount": 134,
+  "describedRouteCount": 136,
   "protocolVersion": "2026-06-18",
   "replay": {
     "entryCount": 7,
@@ -1502,8 +1501,8 @@ expression: "normalize_snapshot(snapshot, None)"
       "arguments": [
         {
           "name": "options",
-          "required": false,
-          "type": "object { name?: string, parent?: string NodeId, transform?: EditorTransform, dimension?: \"general\" | \"2d\" | \"3d\" }"
+          "required": true,
+          "type": "object { name?: string, parent?: string NodeId, transform?: EditorTransform, dimension: \"general\" | \"2d\" | \"3d\" }"
         }
       ],
       "kind": "command+value",
@@ -1607,8 +1606,41 @@ expression: "normalize_snapshot(snapshot, None)"
       ],
       "kind": "query",
       "protocolVersion": "2026-06-18",
-      "returns": "object EditorTransform { position, rotation, scale }",
-      "routeId": "Acacia.Editor.World.WorldNodes.GetTransform",
+      "returns": "object EditorTransform2D { position: vec2, rotation: f32, scale: vec2 }",
+      "routeId": "Acacia.Editor.World.WorldNodes.GetTransform2D",
+      "schemaVersion": 1
+    },
+    {
+      "arguments": [
+        {
+          "name": "node",
+          "required": true,
+          "type": "string NodeId"
+        },
+        {
+          "name": "transform",
+          "required": true,
+          "type": "object { position: vec2, rotation: f32, scale: vec2 }"
+        }
+      ],
+      "kind": "command",
+      "protocolVersion": "2026-06-18",
+      "returns": "command result",
+      "routeId": "Acacia.Editor.World.WorldNodes.SetTransform2D",
+      "schemaVersion": 1
+    },
+    {
+      "arguments": [
+        {
+          "name": "node",
+          "required": true,
+          "type": "string NodeId"
+        }
+      ],
+      "kind": "query",
+      "protocolVersion": "2026-06-18",
+      "returns": "object EditorTransform { position: vec3, rotation: quat, scale: vec3 }",
+      "routeId": "Acacia.Editor.World.WorldNodes.GetTransform3D",
       "schemaVersion": 1
     },
     {
@@ -1627,7 +1659,7 @@ expression: "normalize_snapshot(snapshot, None)"
       "kind": "command",
       "protocolVersion": "2026-06-18",
       "returns": "command result",
-      "routeId": "Acacia.Editor.World.WorldNodes.SetTransform",
+      "routeId": "Acacia.Editor.World.WorldNodes.SetTransform3D",
       "schemaVersion": 1
     },
     {
@@ -2213,5 +2245,5 @@ expression: "normalize_snapshot(snapshot, None)"
       "schemaVersion": 1
     }
   ],
-  "supportedRouteCount": 134
+  "supportedRouteCount": 136
 }

@@ -1310,7 +1310,9 @@ pub extern "C" fn acacia_nav_agent2d_path_pending(entity: FfiEntity) -> u8 {
     let e = entity_or_default(entity);
     match with_world(|world| {
         world.get_component::<NavMeshAgent2D>(e).map(|agent| {
-            agent.destination().is_some() && agent.path().is_empty() && !agent.has_reached_destination()
+            agent.destination().is_some()
+                && agent.path().is_empty()
+                && !agent.has_reached_destination()
         })
     }) {
         Some(Some(pending)) => ffi_bool(pending),

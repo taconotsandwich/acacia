@@ -6,7 +6,7 @@ pub fn managed_component_category_exists(category: u32) -> bool {
 
 pub fn managed_component_kind_in_category(kind: u32, category: u32) -> bool {
     match category {
-        0 => matches!(kind, 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23 | 24 | 25 | 26 | 27 | 28 | 29 | 30 | 31 | 32 | 33 | 34 | 35 | 36 | 37 | 38 | 39 | 40 | 41 | 42 | 43 | 44 | 45 | 46 | 47 | 48 | 49 | 50 | 51 | 52 | 53 | 54 | 55 | 56 | 57 | 58 | 59 | 60 | 61),
+        0 => matches!(kind, 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21 | 22 | 23 | 24 | 25 | 26 | 27 | 28 | 29 | 30 | 31 | 32 | 33 | 34 | 35 | 36 | 37 | 38 | 39 | 40 | 41 | 42 | 43 | 44 | 45 | 46 | 47 | 48 | 49 | 50 | 51 | 52 | 53 | 54 | 55 | 56 | 57 | 58 | 59 | 60 | 61 | 62 | 63 | 64),
         1 => matches!(kind, 43 | 44 | 45 | 46 | 47),
         2 => matches!(kind, 3 | 4 | 5 | 6 | 7 | 8 | 9),
         3 => matches!(kind, 48 | 49 | 50 | 51 | 52),
@@ -82,6 +82,9 @@ pub fn managed_component_exists(world: &acacia_ecs::world::World, entity: acacia
         59 => Some(world.get_component::<acacia_vfx::emitter::ParticleEmitter2D>(entity).is_some()),
         60 => Some(world.get_component::<acacia_vfx::emitter::ParticleEmitter>(entity).is_some()),
         61 => Some(world.get_component::<acacia_tilemap::Tilemap>(entity).is_some()),
+        62 => Some(world.get_component::<acacia_navigation::NavMeshAgent2D>(entity).is_some()),
+        63 => Some(world.get_component::<acacia_navigation::NavMeshSurface2D>(entity).is_some()),
+        64 => Some(world.get_component::<acacia_navigation::NavMeshObstacle2D>(entity).is_some()),
         _ => None,
     }
 }
@@ -152,6 +155,9 @@ pub fn managed_component_first(world: &acacia_ecs::world::World, entity: acacia_
     if managed_component_kind_in_category(59, category) && (world.get_component::<acacia_vfx::emitter::ParticleEmitter2D>(entity).is_some()) { return Some(59); }
     if managed_component_kind_in_category(60, category) && (world.get_component::<acacia_vfx::emitter::ParticleEmitter>(entity).is_some()) { return Some(60); }
     if managed_component_kind_in_category(61, category) && (world.get_component::<acacia_tilemap::Tilemap>(entity).is_some()) { return Some(61); }
+    if managed_component_kind_in_category(62, category) && (world.get_component::<acacia_navigation::NavMeshAgent2D>(entity).is_some()) { return Some(62); }
+    if managed_component_kind_in_category(63, category) && (world.get_component::<acacia_navigation::NavMeshSurface2D>(entity).is_some()) { return Some(63); }
+    if managed_component_kind_in_category(64, category) && (world.get_component::<acacia_navigation::NavMeshObstacle2D>(entity).is_some()) { return Some(64); }
     None
 }
 
@@ -222,6 +228,9 @@ pub fn managed_component_count(world: &acacia_ecs::world::World, entity: acacia_
     if managed_component_kind_in_category(59, category) && (world.get_component::<acacia_vfx::emitter::ParticleEmitter2D>(entity).is_some()) { count += 1; }
     if managed_component_kind_in_category(60, category) && (world.get_component::<acacia_vfx::emitter::ParticleEmitter>(entity).is_some()) { count += 1; }
     if managed_component_kind_in_category(61, category) && (world.get_component::<acacia_tilemap::Tilemap>(entity).is_some()) { count += 1; }
+    if managed_component_kind_in_category(62, category) && (world.get_component::<acacia_navigation::NavMeshAgent2D>(entity).is_some()) { count += 1; }
+    if managed_component_kind_in_category(63, category) && (world.get_component::<acacia_navigation::NavMeshSurface2D>(entity).is_some()) { count += 1; }
+    if managed_component_kind_in_category(64, category) && (world.get_component::<acacia_navigation::NavMeshObstacle2D>(entity).is_some()) { count += 1; }
     Some(count)
 }
 
@@ -292,6 +301,9 @@ pub fn managed_component_at(world: &acacia_ecs::world::World, entity: acacia_cor
     if managed_component_kind_in_category(59, category) && (world.get_component::<acacia_vfx::emitter::ParticleEmitter2D>(entity).is_some()) { if current == index { return Some(59); } current += 1; }
     if managed_component_kind_in_category(60, category) && (world.get_component::<acacia_vfx::emitter::ParticleEmitter>(entity).is_some()) { if current == index { return Some(60); } current += 1; }
     if managed_component_kind_in_category(61, category) && (world.get_component::<acacia_tilemap::Tilemap>(entity).is_some()) { if current == index { return Some(61); } current += 1; }
+    if managed_component_kind_in_category(62, category) && (world.get_component::<acacia_navigation::NavMeshAgent2D>(entity).is_some()) { if current == index { return Some(62); } current += 1; }
+    if managed_component_kind_in_category(63, category) && (world.get_component::<acacia_navigation::NavMeshSurface2D>(entity).is_some()) { if current == index { return Some(63); } current += 1; }
+    if managed_component_kind_in_category(64, category) && (world.get_component::<acacia_navigation::NavMeshObstacle2D>(entity).is_some()) { if current == index { return Some(64); } current += 1; }
     let _ = current;
     None
 }

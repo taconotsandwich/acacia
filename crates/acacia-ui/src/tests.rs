@@ -633,8 +633,10 @@ fn ui_canvas_descriptor_accepts_world_space_with_node2d_placement() {
 
     let placement = app.world.spawn();
     let placement_id = app.world.assign_id(placement);
-    app.world
-        .add_component(placement, acacia_ecs::transform2d::LocalTransform2D::default());
+    app.world.add_component(
+        placement,
+        acacia_ecs::transform2d::LocalTransform2D::default(),
+    );
 
     let registry = app
         .world
@@ -675,8 +677,10 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
     // explicit reference to a separate dimensional node.
     app.world.add_component(entity, NodeDimension::General);
     app.world.add_component(placement, NodeDimension::D2);
-    app.world
-        .add_component(placement, acacia_ecs::transform2d::LocalTransform2D::default());
+    app.world.add_component(
+        placement,
+        acacia_ecs::transform2d::LocalTransform2D::default(),
+    );
     app.world.add_component(
         entity,
         UICanvas {
@@ -708,7 +712,7 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
         "UiNode",
         &[entity, placement],
     )
-        .expect("ui components should save");
+    .expect("ui components should save");
     let toml = to_toml_string(&node_file).expect("node file should serialize");
 
     let mut loaded_app = App::new();

@@ -2541,9 +2541,7 @@ impl EditorHost {
         };
         let name = object_string_field(options, "name");
         let parent = object_string_field(options, "parent");
-        let transform_fields = options
-            .get("transform")
-            .and_then(object_field);
+        let transform_fields = options.get("transform").and_then(object_field);
         let transform = if transform_fields.is_some() {
             let position = match vec3_arg(request, transform_fields, "position") {
                 Ok(value) => value,
@@ -5348,7 +5346,10 @@ fn transform_value(position: [f32; 3], rotation: [f32; 4], scale: [f32; 3]) -> E
 fn transform_2d_value(transform: &Transform2DData) -> EditorHostValue {
     object([
         ("position", f32_list(transform.position)),
-        ("rotation", EditorHostValue::F64(f64::from(transform.rotation))),
+        (
+            "rotation",
+            EditorHostValue::F64(f64::from(transform.rotation)),
+        ),
         ("scale", f32_list(transform.scale)),
     ])
 }
@@ -9083,7 +9084,10 @@ mod tests {
         let set = host.dispatch(
             EditorHostRequest::command("Acacia.Editor.World.WorldNodes.SetTransform3D")
                 .with_argument("node", node_id.clone().into())
-                .with_argument("transform", transform_3d_argument(position, rotation, scale)),
+                .with_argument(
+                    "transform",
+                    transform_3d_argument(position, rotation, scale),
+                ),
         );
         assert!(set.is_success(), "set 3D transform: {set:?}");
 
@@ -9254,14 +9258,13 @@ mod tests {
         let mut host = EditorHost::with_service(service);
 
         let response = host.dispatch(
-            EditorHostRequest::value("Acacia.Editor.World.WorldNodes.CreateNode")
-                .with_argument(
-                    "options",
-                    object([
-                        ("name", "Detached".to_string().into()),
-                        ("dimension", "3d".to_string().into()),
-                    ]),
-                ),
+            EditorHostRequest::value("Acacia.Editor.World.WorldNodes.CreateNode").with_argument(
+                "options",
+                object([
+                    ("name", "Detached".to_string().into()),
+                    ("dimension", "3d".to_string().into()),
+                ]),
+            ),
         );
 
         assert!(response.is_success(), "absent-parent create: {response:?}");

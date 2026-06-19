@@ -75,6 +75,7 @@ fn populated_workspace_ux_contract_snapshot() {
             object_value([
                 ("name", "Editor Dogfood Actor".into()),
                 ("parent", root_id.into()),
+                ("dimension", "3d".into()),
                 (
                     "transform",
                     object_value([
@@ -187,7 +188,7 @@ fn route_and_error_ux_contract_snapshot() {
     let route_descriptors: Vec<Value> = [
         "Acacia.Editor.Headless.Snapshot",
         "Acacia.Editor.World.WorldNodes.CreateNode",
-        "Acacia.Editor.World.WorldNodes.SetTransform",
+        "Acacia.Editor.World.WorldNodes.SetTransform3D",
         "Acacia.Editor.Inspection.Inspector.Inspect",
         "Acacia.Editor.Inspection.Inspector.AttachComponent",
         "Acacia.Editor.Inspection.Inspector.SetValue",
@@ -257,7 +258,7 @@ fn route_and_error_ux_contract_snapshot() {
             "case": "missing node transform",
             "response": dispatch_json(
                 &mut host,
-                EditorHostRequest::value("Acacia.Editor.World.WorldNodes.GetTransform")
+                EditorHostRequest::value("Acacia.Editor.World.WorldNodes.GetTransform3D")
                     .with_argument("node", "99999999-9999-9999-9999-999999999999".into()),
             ),
         },

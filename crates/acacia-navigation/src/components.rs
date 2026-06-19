@@ -408,8 +408,8 @@ impl NavMeshAgent2D {
         let start = self.waypoint_index.min(waypoints.len().saturating_sub(1));
         let mut acc = 0.0_f32;
         for window in waypoints[start..].windows(2) {
-            acc += Vec2::new(window[0].x, window[0].z)
-                .distance(Vec2::new(window[1].x, window[1].z));
+            acc +=
+                Vec2::new(window[0].x, window[0].z).distance(Vec2::new(window[1].x, window[1].z));
         }
         acc
     }

@@ -21,8 +21,7 @@ use crate::node_descriptors::{
     register_nav_mesh_agent_2d_descriptor, register_nav_mesh_agent_descriptor,
     register_nav_mesh_area_modifier_descriptor, register_nav_mesh_obstacle_2d_descriptor,
     register_nav_mesh_obstacle_descriptor, register_nav_mesh_surface_2d_descriptor,
-    register_nav_mesh_surface_descriptor,
-    register_off_mesh_link_descriptor,
+    register_nav_mesh_surface_descriptor, register_off_mesh_link_descriptor,
 };
 use crate::off_mesh_link::OffMeshLink;
 use crate::resources::NavigationWorld;

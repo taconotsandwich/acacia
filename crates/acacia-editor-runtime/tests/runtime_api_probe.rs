@@ -55,6 +55,18 @@ fn engine_dir() -> Option<PathBuf> {
     dir.join("Acacia.Engine.dll").exists().then_some(dir)
 }
 
+fn strict_coreclr_verification() -> bool {
+    std::env::var_os("ACACIA_VERIFY_STRICT_CORECLR").is_some()
+}
+
+fn skip_or_fail(message: String) {
+    if strict_coreclr_verification() {
+        panic!("{message}");
+    } else {
+        eprintln!("skip: {message}");
+    }
+}
+
 fn sfield<'a>(scene: &'a NodeFile, name: &str) -> Option<&'a toml::Value> {
     scene.nodes[0]
         .scripts
@@ -95,7 +107,7 @@ fn float_field(scene: &NodeFile, name: &str) -> f64 {
 #[ignore = "requires dotnet + built Acacia.Engine; CoreCLR is process-global (run with --ignored --test-threads=1)"]
 fn runtime_window_input_and_asset_server_apis() {
     let Some(engine) = engine_dir() else {
-        eprintln!("skip: Acacia.Engine not built and ACACIA_ENGINE_DIR unset");
+        skip_or_fail("Acacia.Engine not built and ACACIA_ENGINE_DIR unset".to_string());
         return;
     };
     std::env::set_var("ACACIA_ENGINE_DIR", &engine);
@@ -123,8 +135,8 @@ fn runtime_window_input_and_asset_server_apis() {
         "Acacia.Editor.Build.BuildScripts",
     ));
     if !built.is_success() {
-        eprintln!("skip: dotnet build unavailable: {built:?}");
         let _ = std::fs::remove_dir_all(&project);
+        skip_or_fail(format!("dotnet build unavailable: {built:?}"));
         return;
     }
 

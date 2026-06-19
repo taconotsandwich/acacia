@@ -397,10 +397,7 @@ pub fn register_ui_canvas_descriptor(registry: &mut NodeComponentRegistry) {
         table.insert("TargetWindow".into(), toml::Value::Integer(0));
         table.insert("SortOrder".into(), toml::Value::Integer(0));
         table.insert("TargetCamera".into(), toml::Value::String(String::new()));
-        table.insert(
-            "WorldPlacement".into(),
-            toml::Value::String(String::new()),
-        );
+        table.insert("WorldPlacement".into(), toml::Value::String(String::new()));
         table.insert(
             "ReferenceResolution".into(),
             toml::Value::Array(vec![toml::Value::Float(960.0), toml::Value::Float(540.0)]),

@@ -838,10 +838,7 @@ pub unsafe extern "C" fn acacia_input_keyboard_is_up(key_ptr: *const u8, key_len
 /// # Safety
 /// `out_ptr` must point to a writable byte buffer of `out_capacity`, or be null.
 #[no_mangle]
-pub unsafe extern "C" fn acacia_input_keyboard_text(
-    out_ptr: *mut u8,
-    out_capacity: i32,
-) -> i32 {
+pub unsafe extern "C" fn acacia_input_keyboard_text(out_ptr: *mut u8, out_capacity: i32) -> i32 {
     with_world(|world| {
         let input = world.resource::<InputResource>();
         unsafe {

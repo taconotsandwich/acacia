@@ -711,6 +711,7 @@ pub struct FfiFfiUiCanvas {
     pub target_window: u64,
     pub sort_order: i32,
     pub target_camera: u64,
+    pub world_placement: u64,
     pub reference_resolution_x: f32,
     pub reference_resolution_y: f32,
     pub screen_match_mode: u8,

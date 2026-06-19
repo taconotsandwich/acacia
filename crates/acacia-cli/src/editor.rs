@@ -326,7 +326,7 @@ mod tests {
                     r#"{{"api":"Acacia.Editor.Launcher.Launcher.OpenProject","arguments":{{"path":"{}"}}}}"#,
                     project.display()
                 ),
-                r#"{"api":"Acacia.Editor.World.WorldNodes.CreateNode","arguments":{"options":{"name":"SessionTestNode"}}}"#,
+                r#"{"api":"Acacia.Editor.World.WorldNodes.CreateNode","arguments":{"options":{"name":"SessionTestNode","dimension":"3d"}}}"#,
                 r#"{"api":"Acacia.Editor.Headless.Snapshot"}"#,
                 r#"{"api":"Acacia.Editor.EditorApplication.SaveCurrentWorld","command":true}"#,
             ],
@@ -429,7 +429,7 @@ mod tests {
                     r#"{{"api":"Acacia.Editor.Launcher.Launcher.OpenProject","arguments":{{"path":"{}"}}}}"#,
                     project.display()
                 ),
-                r#"{"api":"Acacia.Editor.World.WorldNodes.CreateNode","arguments":{"name":"AttachProbe"}}"#,
+                r#"{"api":"Acacia.Editor.World.WorldNodes.CreateNode","arguments":{"options":{"name":"AttachProbe","dimension":"3d"}}}"#,
             ],
         );
         assert!(
