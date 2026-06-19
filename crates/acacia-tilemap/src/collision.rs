@@ -23,10 +23,11 @@
 //!
 //! ## Coordinate convention
 //!
-//! The tilemap entity's `GlobalTransform2D.position` is the **world position
-//! of cell `(0, 0)`'s min corner** (matches `frame_prep` and
-//! `visible_tile_range`). A child collider's `LocalTransform2D.position` is
-//! therefore the cell-min-relative offset to the child's chosen anchor:
+//! For **orthogonal** layers the tilemap entity's `GlobalTransform2D.position`
+//! is the **world position of cell `(0, 0)`'s min corner** (matches
+//! `frame_prep` and `visible_tile_range`). A child collider's
+//! `LocalTransform2D.position` is therefore the cell-min-relative offset to
+//! the child's chosen anchor:
 //!
 //! - `Collider2D::Box` is centred on the child entity, so the child sits at
 //!   the merged rect's *centre* in tilemap-local world units.
@@ -34,6 +35,17 @@
 //!   entity, so the child sits at the tile's *min corner* and the polygon
 //!   vertices are the original tile-local pixel coords divided by the
 //!   project's `PixelsPerUnit`.
+//!
+//! For **isometric** layers the origin is the world position of cell
+//! `(0, 0)`'s *centre* and cell `(gx, gy)` occupies the diamond centred at
+//! `((gx - gy) * tw / 2, -(gx + gy) * th / 2)` — rows grow toward the viewer
+//! (down-screen in a +Y-up world), the image of the centred unit grid square
+//! under the iso linear map (matches `frame_prep`'s quad placement). Merged
+//! `Full` rectangles therefore map to **parallelogram polygons** (the linear
+//! image of the merged grid rect; cell diamonds tile the plane, so the union
+//! is exact), and `Shape` children sit at the cell diamond's bounding-box min
+//! corner so the tile-local pixel-coordinate convention carries over
+//! unchanged.
 //!
 //! ## Idempotence
 //!
@@ -54,7 +66,7 @@ use acacia_physics2d::{Collider2D, Rigidbody2D};
 use acacia_sprite::camera2d::PixelsPerUnit;
 use glam::{UVec2, Vec2};
 
-use crate::tilemap::Tilemap;
+use crate::tilemap::{iso_grid_to_local, Projection, Tilemap};
 use crate::tileset::{TileCollision, Tileset};
 
 /// Per-tilemap-entity marker recording the hash of the inputs that produced
@@ -112,7 +124,7 @@ pub fn generate_tilemap_colliders_system(world: &mut World) {
 }
 
 fn regenerate_one(world: &mut World, tilemap_entity: Entity, ppu: f32) {
-    let (tiles, size, tile_world_size, tileset_arc) = {
+    let (tiles, size, projection, tile_world_size, tileset_arc) = {
         let Some(tilemap) = world.get_component::<Tilemap>(tilemap_entity) else {
             return;
         };
@@ -129,6 +141,7 @@ fn regenerate_one(world: &mut World, tilemap_entity: Entity, ppu: f32) {
         (
             tilemap.tiles.clone(),
             tilemap.size,
+            tilemap.projection,
             tile_world_size,
             tileset_arc,
         )
@@ -141,7 +154,7 @@ fn regenerate_one(world: &mut World, tilemap_entity: Entity, ppu: f32) {
         tilemap.tileset.id()
     };
 
-    let hash = compute_hash(&tiles, tileset_id, tileset_arc.tile_size, ppu);
+    let hash = compute_hash(&tiles, tileset_id, tileset_arc.tile_size, projection, ppu);
 
     if let Some(existing) = world.get_component::<TilemapColliderState>(tilemap_entity) {
         if existing.tiles_hash == hash {
@@ -155,20 +168,49 @@ fn regenerate_one(world: &mut World, tilemap_entity: Entity, ppu: f32) {
     let merged = greedy_merge_solids(&solid_mask, size);
 
     for rect in merged {
-        let center = Vec2::new(
-            (rect.x as f32 + rect.w as f32 * 0.5) * tile_world_size.x,
-            (rect.y as f32 + rect.h as f32 * 0.5) * tile_world_size.y,
-        );
-        let half_extents = Vec2::new(
-            rect.w as f32 * 0.5 * tile_world_size.x,
-            rect.h as f32 * 0.5 * tile_world_size.y,
-        );
+        let (position, collider) = match projection {
+            Projection::Orthogonal => {
+                let center = Vec2::new(
+                    (rect.x as f32 + rect.w as f32 * 0.5) * tile_world_size.x,
+                    (rect.y as f32 + rect.h as f32 * 0.5) * tile_world_size.y,
+                );
+                let half_extents = Vec2::new(
+                    rect.w as f32 * 0.5 * tile_world_size.x,
+                    rect.h as f32 * 0.5 * tile_world_size.y,
+                );
+                (center, Collider2D::Box { half_extents })
+            }
+            Projection::Isometric => {
+                // The merged rect covers cells gx ∈ [x, x+w), gy ∈ [y, y+h);
+                // each cell's diamond is the image of its centred unit grid
+                // square under the iso map, so the union is the image of the
+                // continuous grid rect [x-½, x+w-½] × [y-½, y+h-½] — a
+                // parallelogram. The iso map reverses orientation (negative
+                // determinant: world y is negated so rows grow toward the
+                // viewer), so the corners are emitted in grid-CW order, which
+                // the map flips back to the world-CCW order
+                // `Collider2D::Polygon` requires.
+                let min = Vec2::new(rect.x as f32 - 0.5, rect.y as f32 - 0.5);
+                let max = min + Vec2::new(rect.w as f32, rect.h as f32);
+                let centre = iso_grid_to_local((min + max) * 0.5, tile_world_size);
+                let vertices = [
+                    Vec2::new(min.x, min.y),
+                    Vec2::new(min.x, max.y),
+                    Vec2::new(max.x, max.y),
+                    Vec2::new(max.x, min.y),
+                ]
+                .into_iter()
+                .map(|g| iso_grid_to_local(g, tile_world_size) - centre)
+                .collect();
+                (centre, Collider2D::Polygon { vertices })
+            }
+        };
         let child = world.spawn();
-        world.add_component(child, Collider2D::Box { half_extents });
+        world.add_component(child, collider);
         world.add_component(
             child,
             LocalTransform2D {
-                position: center,
+                position,
                 ..Default::default()
             },
         );
@@ -195,7 +237,16 @@ fn regenerate_one(world: &mut World, tilemap_entity: Entity, ppu: f32) {
                 .iter()
                 .map(|p| Vec2::new(p.x / ppu, p.y / ppu))
                 .collect();
-            let tile_min_local = Vec2::new(tx as f32, ty as f32) * tile_world_size;
+            // Shape vertices are tile-local pixel coords against the cell's
+            // bounding box; anchor the child at that box's min corner in both
+            // projections (for iso, the diamond's bbox min).
+            let tile_min_local = match projection {
+                Projection::Orthogonal => Vec2::new(tx as f32, ty as f32) * tile_world_size,
+                Projection::Isometric => {
+                    iso_grid_to_local(Vec2::new(tx as f32, ty as f32), tile_world_size)
+                        - tile_world_size * 0.5
+                }
+            };
             let child = world.spawn();
             world.add_component(child, Collider2D::Polygon { vertices });
             world.add_component(
@@ -307,6 +358,7 @@ fn compute_hash(
     tiles: &[Option<u16>],
     tileset_id: acacia_core::AssetId,
     tile_size: UVec2,
+    projection: Projection,
     ppu: f32,
 ) -> u64 {
     let mut hasher = DefaultHasher::new();
@@ -314,6 +366,7 @@ fn compute_hash(
     tileset_id.uuid().hash(&mut hasher);
     tile_size.x.hash(&mut hasher);
     tile_size.y.hash(&mut hasher);
+    (projection as u32).hash(&mut hasher);
     ppu.to_bits().hash(&mut hasher);
     hasher.finish()
 }
@@ -371,6 +424,7 @@ mod tests {
     fn def_full() -> TileDef {
         TileDef {
             sprite_rect: Rect2::new(Vec2::ZERO, Vec2::splat(16.0)),
+            anchor: None,
             collision: Some(TileCollision::Full),
             properties: Default::default(),
         }
@@ -379,6 +433,7 @@ mod tests {
     fn def_shape(points: Vec<Vec2>) -> TileDef {
         TileDef {
             sprite_rect: Rect2::new(Vec2::ZERO, Vec2::splat(16.0)),
+            anchor: None,
             collision: Some(TileCollision::Shape(points)),
             properties: Default::default(),
         }
@@ -510,6 +565,149 @@ mod tests {
                 other => panic!("expected Polygon, got {other:?}"),
             }
         }
+    }
+
+    // ---- isometric layers: diamonds / parallelograms ------------------------
+
+    fn spawn_iso_tilemap(
+        world: &mut World,
+        tiles: Vec<Option<u16>>,
+        size: UVec2,
+        tileset: Handle<Tileset>,
+    ) -> Entity {
+        let tilemap = Tilemap::with_tiles(tileset, Handle::new(AssetId::new()), size, 0, 0, tiles)
+            .expect("tile-length matches size")
+            .with_projection(Projection::Isometric);
+        let e = world.spawn();
+        world.add_component(e, tilemap);
+        e
+    }
+
+    fn assert_vec2_eq(actual: Vec2, expected: Vec2, context: &str) {
+        assert!(
+            (actual - expected).abs().max_element() < 1e-5,
+            "{context}: got {actual:?}, expected {expected:?}"
+        );
+    }
+
+    #[test]
+    fn iso_full_cell_emits_diamond_polygon_at_cell_centre() {
+        let mut world = setup_world();
+        // tile_size (16, 8) at default ppu 100 → tile_world_size (0.16, 0.08).
+        let (tileset, _) = loaded_tileset(UVec2::new(16, 8), vec![def_full()]);
+        let e = spawn_iso_tilemap(&mut world, vec![Some(0)], UVec2::new(1, 1), tileset);
+        world.add_component(e, make_static_body());
+
+        generate_tilemap_colliders_system(&mut world);
+
+        let kids = collider_children(&world, e);
+        assert_eq!(kids.len(), 1, "one Full cell → one polygon child");
+        let pos = world
+            .get_component::<LocalTransform2D>(kids[0])
+            .unwrap()
+            .position;
+        assert_vec2_eq(pos, Vec2::ZERO, "cell (0,0) centre is the iso origin");
+        match world.get_component::<Collider2D>(kids[0]).unwrap() {
+            Collider2D::Polygon { vertices } => {
+                assert_eq!(vertices.len(), 4);
+                // The cell diamond, CCW: top, left, bottom, right.
+                assert_vec2_eq(vertices[0], Vec2::new(0.0, 0.04), "top corner");
+                assert_vec2_eq(vertices[1], Vec2::new(-0.08, 0.0), "left corner");
+                assert_vec2_eq(vertices[2], Vec2::new(0.0, -0.04), "bottom corner");
+                assert_vec2_eq(vertices[3], Vec2::new(0.08, 0.0), "right corner");
+            }
+            other => panic!("expected Polygon for iso Full cell, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn iso_merged_block_emits_single_parallelogram() {
+        let mut world = setup_world();
+        let (tileset, _) = loaded_tileset(UVec2::new(16, 8), vec![def_full()]);
+        let e = spawn_iso_tilemap(&mut world, vec![Some(0); 4], UVec2::new(2, 2), tileset);
+        world.add_component(e, make_static_body());
+
+        generate_tilemap_colliders_system(&mut world);
+
+        let kids = collider_children(&world, e);
+        assert_eq!(
+            kids.len(),
+            1,
+            "2x2 all-solid block must merge to one polygon"
+        );
+        let pos = world
+            .get_component::<LocalTransform2D>(kids[0])
+            .unwrap()
+            .position;
+        // Centroid = iso image of the grid-rect centre (0.5, 0.5).
+        assert_vec2_eq(pos, Vec2::new(0.0, -0.04), "merged block centroid");
+        match world.get_component::<Collider2D>(kids[0]).unwrap() {
+            Collider2D::Polygon { vertices } => {
+                assert_eq!(vertices.len(), 4);
+                // A 2x2 grid block maps to a double-size diamond.
+                assert_vec2_eq(vertices[0], Vec2::new(0.0, 0.08), "grid-min corner");
+                assert_vec2_eq(vertices[1], Vec2::new(-0.16, 0.0), "grid +y corner");
+                assert_vec2_eq(vertices[2], Vec2::new(0.0, -0.08), "grid-max corner");
+                assert_vec2_eq(vertices[3], Vec2::new(0.16, 0.0), "grid +x corner");
+            }
+            other => panic!("expected Polygon for merged iso block, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn iso_shape_child_sits_at_diamond_bbox_min() {
+        let mut world = setup_world();
+        let triangle = vec![
+            Vec2::new(0.0, 0.0),
+            Vec2::new(16.0, 0.0),
+            Vec2::new(8.0, 8.0),
+        ];
+        let (tileset, _) = loaded_tileset(UVec2::new(16, 8), vec![def_shape(triangle)]);
+        // 1x2 grid with the shape tile in cell (0, 1).
+        let e = spawn_iso_tilemap(&mut world, vec![None, Some(0)], UVec2::new(1, 2), tileset);
+        world.add_component(e, make_static_body());
+
+        generate_tilemap_colliders_system(&mut world);
+
+        let kids = collider_children(&world, e);
+        assert_eq!(kids.len(), 1);
+        let pos = world
+            .get_component::<LocalTransform2D>(kids[0])
+            .unwrap()
+            .position;
+        // Cell (0,1) centre = iso (-0.08, -0.04); bbox min = centre - tws/2.
+        assert_vec2_eq(pos, Vec2::new(-0.16, -0.08), "diamond bbox min corner");
+    }
+
+    #[test]
+    fn projection_change_regenerates_colliders() {
+        let mut world = setup_world();
+        let (tileset, _) = loaded_tileset(UVec2::new(16, 8), vec![def_full()]);
+        let e = spawn_tilemap(&mut world, vec![Some(0)], UVec2::new(1, 1), tileset);
+        world.add_component(e, make_static_body());
+
+        generate_tilemap_colliders_system(&mut world);
+        let kids = collider_children(&world, e);
+        assert!(matches!(
+            world.get_component::<Collider2D>(kids[0]).unwrap(),
+            Collider2D::Box { .. }
+        ));
+
+        // Flip the projection in place: the input hash must change so the
+        // box child is replaced by the iso diamond.
+        let tilemap = world.get_component::<Tilemap>(e).unwrap().clone();
+        world.add_component(e, tilemap.with_projection(Projection::Isometric));
+        generate_tilemap_colliders_system(&mut world);
+
+        let kids = collider_children(&world, e);
+        assert_eq!(kids.len(), 1);
+        assert!(
+            matches!(
+                world.get_component::<Collider2D>(kids[0]).unwrap(),
+                Collider2D::Polygon { .. }
+            ),
+            "projection flip must regenerate the collider set"
+        );
     }
 
     // ---- Box + polygon coexist in one run ----------------------------------

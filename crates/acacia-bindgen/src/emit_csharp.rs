@@ -321,7 +321,7 @@ pub(crate) fn collect_referenced_type(ty: &str) -> Option<&str> {
         return None;
     }
     match ty {
-        "f32" | "f64" | "u8" | "u32" | "u64" | "i32" | "usize" | "bool" | "void" => None,
+        "f32" | "f64" | "u8" | "u32" | "u64" | "i32" | "i64" | "usize" | "bool" | "void" => None,
         other => Some(other),
     }
 }
@@ -348,6 +348,7 @@ fn out_param_type(ty: &str, name: &str) -> Option<&'static str> {
         "f32" => Some("float"),
         "f64" => Some("double"),
         "i32" => Some("int"),
+        "i64" => Some("long"),
         "u16" => Some("ushort"),
         "u32" => Some("uint"),
         "u64" => Some("ulong"),
@@ -370,6 +371,7 @@ fn rust_type_to_csharp(ty: &str) -> &str {
         "u32" => "uint",
         "u64" => "ulong",
         "i32" => "int",
+        "i64" => "long",
         "usize" => "UIntPtr",
         "bool" => "byte",
         "void" => "void",
@@ -589,6 +591,31 @@ mod tests {
         let files = emit_csharp_native_methods(&test_model());
         let (_, content) = &files[0];
         assert!(content.contains("IntPtr buf"));
+    }
+
+    #[test]
+    fn i64_params_map_to_long() {
+        let model = ApiModel::load_str(
+            r#"
+            [[types]]
+            name = "i64"
+            kind = "primitive"
+
+            [[functions]]
+            name = "acacia_test_take_i64"
+            params = [
+                { name = "value", type = "i64" },
+                { name = "out_value", type = "*mut i64" },
+            ]
+        "#,
+        )
+        .unwrap();
+        let files = emit_csharp_native_methods(&model);
+        let (_, content) = &files[0];
+        assert!(content.contains("long value"));
+        // Root-namespace functions never use out-param promotion; pointers
+        // stay IntPtr like every other scalar out-param in Acacia.Engine.
+        assert!(content.contains("IntPtr out_value"));
     }
 
     #[test]

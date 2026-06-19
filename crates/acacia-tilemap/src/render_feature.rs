@@ -199,6 +199,17 @@ impl RenderFeature for TilemapRenderFeature {
                     });
                     queue.write_buffer(&cell_coords_buffer, 0, cast_slice(&collected.cell_coords));
 
+                    // Per-draw per-tile quad-geometry table, padded alongside
+                    // `tile_uvs` by `prepare_tilemap` (always non-empty).
+                    let geom_count = collected.tile_geom.len().max(1);
+                    let tile_geom_buffer = device.create_buffer(&wgpu::BufferDescriptor {
+                        label: Some("acacia.tilemap.tile_geom_storage"),
+                        size: (geom_count * std::mem::size_of::<[f32; 4]>()) as u64,
+                        usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
+                        mapped_at_creation: false,
+                    });
+                    queue.write_buffer(&tile_geom_buffer, 0, cast_slice(&collected.tile_geom));
+
                     let info_tiles_bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
                         label: Some("acacia.tilemap.info_tiles_bg"),
                         layout: &resources.info_tiles_bgl,
@@ -218,6 +229,10 @@ impl RenderFeature for TilemapRenderFeature {
                             wgpu::BindGroupEntry {
                                 binding: 3,
                                 resource: cell_coords_buffer.as_entire_binding(),
+                            },
+                            wgpu::BindGroupEntry {
+                                binding: 4,
+                                resource: tile_geom_buffer.as_entire_binding(),
                             },
                         ],
                     });

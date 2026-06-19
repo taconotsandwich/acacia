@@ -274,6 +274,7 @@ fn ffi_rust_type(ty: &str, all_types: &[crate::schema::TypeDef]) -> String {
         "u32" => "u32".to_owned(),
         "u64" => "u64".to_owned(),
         "i32" => "i32".to_owned(),
+        "i64" => "i64".to_owned(),
         "bool" => "u8".to_owned(),
         _ => {
             if let Some(t) = all_types.iter().find(|t| t.name == ty) {

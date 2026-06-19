@@ -301,6 +301,11 @@ thread_local! {
     /// Per-script sprite-renderer overlay; see [`PendingSpriteRenderer`].
     static SPRITE_RENDERER_OVERLAY: RefCell<HashMap<Entity, PendingSpriteRenderer>> =
         RefCell::new(HashMap::new());
+    /// Per-script tilemap tile overlay: pending `acacia_tilemap_set_tile`
+    /// writes keyed by cell, `None` meaning "clear the cell". Cleared
+    /// alongside [`OVERLAY`] at every script scope boundary.
+    static TILEMAP_TILE_OVERLAY: RefCell<HashMap<Entity, HashMap<(u32, u32), Option<u16>>>> =
+        RefCell::new(HashMap::new());
     /// Per-script 3D light overlay. The only deferred light value-write
     /// (`acacia_light_set`) replaces the whole component, so the overlay stores
     /// the whole pending [`FfiLight`]. Cleared alongside [`OVERLAY`] at every
@@ -344,6 +349,7 @@ pub fn begin_script_overlay() {
     RIGIDBODY_2D_OVERLAY.with(|o| o.borrow_mut().clear());
     CAMERA_2D_OVERLAY.with(|o| o.borrow_mut().clear());
     SPRITE_RENDERER_OVERLAY.with(|o| o.borrow_mut().clear());
+    TILEMAP_TILE_OVERLAY.with(|o| o.borrow_mut().clear());
     LIGHT_OVERLAY.with(|o| o.borrow_mut().clear());
     LIGHT_2D_OVERLAY.with(|o| o.borrow_mut().clear());
     SHADOW_CASTER_2D_OVERLAY.with(|o| o.borrow_mut().clear());
@@ -369,6 +375,7 @@ pub fn end_script_overlay() {
     RIGIDBODY_2D_OVERLAY.with(|o| o.borrow_mut().clear());
     CAMERA_2D_OVERLAY.with(|o| o.borrow_mut().clear());
     SPRITE_RENDERER_OVERLAY.with(|o| o.borrow_mut().clear());
+    TILEMAP_TILE_OVERLAY.with(|o| o.borrow_mut().clear());
     LIGHT_OVERLAY.with(|o| o.borrow_mut().clear());
     LIGHT_2D_OVERLAY.with(|o| o.borrow_mut().clear());
     SHADOW_CASTER_2D_OVERLAY.with(|o| o.borrow_mut().clear());
@@ -550,6 +557,28 @@ pub fn overlay_record_sprite_renderer_order(entity: Entity, order: i16) {
 
 pub fn overlay_get_sprite_renderer(entity: Entity) -> Option<PendingSpriteRenderer> {
     SPRITE_RENDERER_OVERLAY.with(|o| o.borrow().get(&entity).copied())
+}
+
+/// Record a pending tilemap tile write into the overlay (from
+/// `acacia_tilemap_set_tile`). `None` clears the cell.
+pub fn overlay_record_tilemap_tile(entity: Entity, x: u32, y: u32, tile: Option<u16>) {
+    TILEMAP_TILE_OVERLAY.with(|o| {
+        o.borrow_mut()
+            .entry(entity)
+            .or_default()
+            .insert((x, y), tile);
+    });
+}
+
+/// Return this script's pending tile write for `entity` at `(x, y)`, if any.
+/// `Some(None)` means the script cleared the cell this dispatch.
+pub fn overlay_get_tilemap_tile(entity: Entity, x: u32, y: u32) -> Option<Option<u16>> {
+    TILEMAP_TILE_OVERLAY.with(|o| {
+        o.borrow()
+            .get(&entity)
+            .and_then(|m| m.get(&(x, y)))
+            .copied()
+    })
 }
 
 /// Record a pending whole-light write into the overlay (from `acacia_light_set`).

@@ -2772,6 +2772,54 @@ internal static partial class NativeMethods
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_graphics_blit(ulong src, ulong dst);
 
+    /// <summary>Read the grid dimensions of an entity's Tilemap component.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_tilemap_get_size(Entity entity, IntPtr out_width, IntPtr out_height);
+
+    /// <summary>Read the Tilemap projection: 0 = Orthogonal, 1 = Isometric.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_tilemap_get_projection(Entity entity, IntPtr out_projection);
+
+    /// <summary>Read the tile id at a cell (-1 = empty). Out-of-bounds coordinates fail with InvalidArgument.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_tilemap_get_tile(Entity entity, int x, int y, IntPtr out_tile);
+
+    /// <summary>Write the tile id at a cell (-1 clears). The id is validated against the loaded tileset; out-of-bounds coordinates or unknown ids fail with InvalidArgument.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_tilemap_set_tile(Entity entity, int x, int y, int tile_id);
+
+    /// <summary>Whether the cell holds a tile whose tileset definition carries a collision shape. Requires the tileset asset to be loaded.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_tilemap_cell_has_collision(Entity entity, int x, int y, IntPtr out_has_collision);
+
+    /// <summary>Whether a tileset tile definition carries a collision shape. Requires the tileset asset to be loaded; out-of-range ids fail with InvalidArgument.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_tilemap_tile_has_collision(Entity entity, int tile_id, IntPtr out_has_collision);
+
+    /// <summary>Look up a boolean tile property. Missing key or non-boolean value sets out_found = 0 and still returns Ok.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_tilemap_tile_property_bool(Entity entity, int tile_id, IntPtr key_ptr, int key_len, IntPtr out_value, IntPtr out_found);
+
+    /// <summary>Look up an integer tile property. Missing key or non-integer value sets out_found = 0 and still returns Ok.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_tilemap_tile_property_i64(Entity entity, int tile_id, IntPtr key_ptr, int key_len, IntPtr out_value, IntPtr out_found);
+
+    /// <summary>Look up a float tile property. Missing key or non-float value sets out_found = 0 and still returns Ok.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_tilemap_tile_property_f64(Entity entity, int tile_id, IntPtr key_ptr, int key_len, IntPtr out_value, IntPtr out_found);
+
+    /// <summary>Look up a string tile property. out_len always receives the UTF-8 byte length; the bytes are copied into out_buf only when buf_len is large enough. Missing key or non-string value sets out_found = 0 and still returns Ok.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_tilemap_tile_property_string(Entity entity, int tile_id, IntPtr key_ptr, int key_len, IntPtr out_buf, int buf_len, IntPtr out_len, IntPtr out_found);
+
+    /// <summary>Convert a world position to the containing cell using the tilemap's global transform, projection, and tile size. Pure math: out-of-range cells are returned, not clamped.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_tilemap_world_to_tile(Entity entity, Vec2 world_position, IntPtr out_x, IntPtr out_y);
+
+    /// <summary>Convert a cell to its world-space centre using the tilemap's global transform, projection, and tile size. Pure math: out-of-range cells are accepted.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_tilemap_tile_to_world(Entity entity, int cell_x, int cell_y, IntPtr out_world_position);
+
     /// <summary>Get elapsed time in seconds since engine start.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern double acacia_time_get_elapsed();

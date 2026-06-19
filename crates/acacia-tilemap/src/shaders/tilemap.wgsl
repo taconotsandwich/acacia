@@ -14,8 +14,17 @@
 // Isometric layers (`projection_kind == 1`): `tile_data` only contains
 // non-empty cells, pre-sorted back-to-front on the CPU. `cell_coords[i]`
 // gives the `(gx, gy)` of cell `i`. The tile centre lives at
-// `origin + ((gx - gy) * tw / 2, (gx + gy) * th / 2)` and the quad spans
-// `centre + (corner - 0.5) * (tw, th)`.
+// `origin + ((gx - gy) * tw / 2, -(gx + gy) * th / 2)` — rows grow toward
+// the viewer (down-screen), matching the flare/Tiled iso convention.
+//
+// Quad sizing (both projections): each tile id's quad geometry comes from
+// the `tile_geom` table — `[anchor_off_x, anchor_off_y, world_w, world_h]`.
+// The quad is `world_w x world_h` in world units with its anchor pixel
+// pinned to the cell centre (anchor offsets are measured from the sprite
+// rect's top-left in image space, +Y down). For a centred anchor on a
+// cell-sized rect this reduces to `centre + (corner - 0.5) * (tw, th)`;
+// oversized rects (tall iso walls, trees) draw past their cell while the
+// CPU keeps painter's back-to-front order by base cell.
 //
 // Group 0 binding 0 = view-projection uniform (mat4x4, shared with sprite).
 // Group 1 binding 0 = TilemapInfo uniform.
@@ -28,6 +37,10 @@
 // Group 1 binding 3 = per-cell grid coords (`array<vec2<u32>>`, used only
 //                      by isometric layers; orthogonal layers bind a single
 //                      zero-pad entry which is never read).
+// Group 1 binding 4 = per-tile quad geometry (`array<vec4<f32>>`, length =
+//                      info.tile_uv_count, indexed by tile id, entries are
+//                      `[anchor_off_x, anchor_off_y, world_w, world_h]` in
+//                      world units).
 // Group 2 binding 0 = atlas texture.
 // Group 2 binding 1 = atlas sampler.
 
@@ -53,6 +66,7 @@ const PROJECTION_ISOMETRIC: u32 = 1u;
 @group(1) @binding(1) var<storage, read> tile_data: array<u32>;
 @group(1) @binding(2) var<storage, read> tile_uvs: array<vec4<f32>>;
 @group(1) @binding(3) var<storage, read> cell_coords: array<vec2<u32>>;
+@group(1) @binding(4) var<storage, read> tile_geom: array<vec4<f32>>;
 @group(2) @binding(0) var atlas_texture: texture_2d<f32>;
 @group(2) @binding(1) var atlas_sampler: sampler;
 
@@ -86,33 +100,6 @@ fn vs_main(@builtin(vertex_index) vid: u32) -> VertexOutput {
     );
     let corner = corner_lut[local_corner];
 
-    // Resolve grid coords + world position per projection mode.
-    var grid_x: i32;
-    var grid_y: i32;
-    var world_pos: vec2<f32>;
-    if (info.projection_kind == PROJECTION_ISOMETRIC) {
-        let gc = cell_coords[tile_index];
-        grid_x = i32(gc.x);
-        grid_y = i32(gc.y);
-        // Iso tile centre at origin + ((gx-gy)*tw/2, (gx+gy)*th/2). Quad
-        // spans centre + (corner - 0.5) * tile_world_size.
-        let half = info.tile_world_size * 0.5;
-        let centre = info.origin
-            + vec2<f32>(f32(grid_x - grid_y), f32(grid_x + grid_y)) * half;
-        world_pos = centre + (corner - vec2<f32>(0.5, 0.5)) * info.tile_world_size;
-    } else {
-        // Orthogonal: derive grid coords from tile_index over the visible
-        // range bbox. World quad spans `origin + (gx, gy) * tw + corner * tw`.
-        let range_w = info.range_size.x;
-        let visible_x = tile_index % max(range_w, 1u);
-        let visible_y = tile_index / max(range_w, 1u);
-        grid_x = i32(info.range_origin.x) + i32(visible_x);
-        grid_y = i32(info.range_origin.y) + i32(visible_y);
-        world_pos = info.origin
-            + vec2<f32>(f32(grid_x), f32(grid_y)) * info.tile_world_size
-            + corner * info.tile_world_size;
-    }
-
     var out: VertexOutput;
 
     let raw = tile_data[tile_index];
@@ -127,6 +114,44 @@ fn vs_main(@builtin(vertex_index) vid: u32) -> VertexOutput {
         out.uv_max = vec2<f32>(0.0, 0.0);
         return out;
     }
+
+    // Resolve the cell's centre point per projection mode.
+    var centre: vec2<f32>;
+    if (info.projection_kind == PROJECTION_ISOMETRIC) {
+        // Iso tile centre at origin + ((gx-gy)*tw/2, -(gx+gy)*th/2): rows
+        // grow toward the viewer (down-screen in a +Y-up world), so cell
+        // (0, 0) is the far/back corner and the CPU's ascending-(gx+gy)
+        // draw order really is back-to-front.
+        let gc = cell_coords[tile_index];
+        let grid_x = i32(gc.x);
+        let grid_y = i32(gc.y);
+        let half = info.tile_world_size * 0.5;
+        centre = info.origin
+            + vec2<f32>(f32(grid_x - grid_y), -f32(grid_x + grid_y)) * half;
+    } else {
+        // Orthogonal: derive grid coords from tile_index over the visible
+        // range bbox. Cell centre at `origin + (g + 0.5) * tw`.
+        let range_w = info.range_size.x;
+        let visible_x = tile_index % max(range_w, 1u);
+        let visible_y = tile_index / max(range_w, 1u);
+        let grid_x = i32(info.range_origin.x) + i32(visible_x);
+        let grid_y = i32(info.range_origin.y) + i32(visible_y);
+        centre = info.origin
+            + (vec2<f32>(f32(grid_x), f32(grid_y)) + vec2<f32>(0.5, 0.5))
+                * info.tile_world_size;
+    }
+
+    // Size the quad from the tile's geometry entry, pinning the anchor pixel
+    // to the cell centre. `geom = [anchor_off_x, anchor_off_y, world_w,
+    // world_h]`; anchor offsets are from the sprite rect's top-left in image
+    // space (+Y down), while world +Y is up, so corner.y == 1 (world top,
+    // image top) lands `anchor_off_y` above the centre.
+    let geom = tile_geom[raw];
+    let world_pos = centre
+        + vec2<f32>(
+            corner.x * geom.z - geom.x,
+            (corner.y - 1.0) * geom.w + geom.y,
+        );
 
     let clip = view.view_projection * vec4<f32>(world_pos, 0.0, 1.0);
 

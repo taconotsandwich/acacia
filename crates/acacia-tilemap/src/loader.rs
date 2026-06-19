@@ -34,6 +34,7 @@ impl AssetLoader for TilesetLoader {
             .into_iter()
             .map(|t| TileDef {
                 sprite_rect: t.sprite_rect,
+                anchor: t.anchor.map(|a| Vec2::new(a[0], a[1])),
                 collision: t.collision.map(stored_to_runtime_collision),
                 properties: t.properties,
             })
@@ -81,6 +82,7 @@ mod tests {
             tile_size: [16, 16],
             tiles: vec![StoredTileDef {
                 sprite_rect: Rect2::new(Vec2::ZERO, Vec2::splat(16.0)),
+                anchor: None,
                 collision: None,
                 properties: HashMap::new(),
             }],
@@ -104,11 +106,13 @@ mod tests {
             tiles: vec![
                 StoredTileDef {
                     sprite_rect: Rect2::new(Vec2::ZERO, Vec2::splat(8.0)),
+                    anchor: None,
                     collision: Some(StoredTileCollision::Full),
                     properties: HashMap::new(),
                 },
                 StoredTileDef {
                     sprite_rect: Rect2::new(Vec2::new(8.0, 0.0), Vec2::new(16.0, 8.0)),
+                    anchor: None,
                     collision: Some(StoredTileCollision::Shape {
                         points: vec![[0.0, 0.0], [8.0, 0.0], [4.0, 8.0]],
                     }),
@@ -137,6 +141,7 @@ mod tests {
             tile_size: [16, 16],
             tiles: vec![StoredTileDef {
                 sprite_rect: Rect2::new(Vec2::ZERO, Vec2::splat(16.0)),
+                anchor: None,
                 collision: None,
                 properties: {
                     let mut m = HashMap::new();

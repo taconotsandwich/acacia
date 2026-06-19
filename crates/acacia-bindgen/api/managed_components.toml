@@ -393,3 +393,9 @@ id = 58
 name = "NavMeshObstacle"
 csharp_type = "NavMeshObstacle3D"
 rust_probe = "world.get_component::<acacia_navigation::NavMeshObstacle>(entity).is_some()"
+
+[[managed_components]]
+id = 61
+name = "Tilemap"
+csharp_type = "Tilemap"
+rust_probe = "world.get_component::<acacia_tilemap::Tilemap>(entity).is_some()"

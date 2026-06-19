@@ -45,6 +45,7 @@ pub mod sprite;
 pub mod sprite_renderer;
 pub mod terrain;
 pub mod texture;
+pub mod tilemap;
 pub mod trail_renderer;
 pub mod tween;
 pub mod ui;

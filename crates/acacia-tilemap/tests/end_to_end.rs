@@ -204,6 +204,7 @@ fn prepared_frame_is_cleared_when_no_camera_is_active() {
             tile_buffer: Vec::new(),
             cell_coords: Vec::new(),
             tile_uvs: Vec::new(),
+            tile_geom: Vec::new(),
             atlas_asset: AssetId::new(),
             atlas_texture: None,
             atlas_index: 0,

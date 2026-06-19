@@ -100,6 +100,18 @@ pub struct CollectedTilemap {
     /// when the source tileset has no tile defs) — wgpu storage buffers
     /// cannot be zero-sized.
     pub tile_uvs: Vec<[f32; 4]>,
+    /// Per-tile quad-geometry table, indexed by tile id in lockstep with
+    /// [`tile_uvs`](Self::tile_uvs) (same length, same zero-entry padding
+    /// rule). Each entry is `[anchor_off_x, anchor_off_y, world_w, world_h]`
+    /// in world units: the quad's world size (sprite rect scaled by the
+    /// cell's world-per-pixel ratio) and the offset of the tile's anchor
+    /// pixel from the quad's top-left corner. The shader pins the anchor to
+    /// the cell centre:
+    /// `world_pos = centre + (corner.x * world_w - anchor_off_x,
+    ///                        (corner.y - 1) * world_h + anchor_off_y)`.
+    /// For a centred anchor on a cell-sized rect this reduces to the classic
+    /// `centre + (corner - 0.5) * tile_world_size` quad.
+    pub tile_geom: Vec<[f32; 4]>,
     /// Atlas this tilemap renders against. Bound to the per-draw atlas slot.
     pub atlas_asset: acacia_core::AssetId,
     /// GPU texture handle for the atlas. `None` means the atlas asset is
@@ -146,12 +158,19 @@ pub fn prepare_tilemap(
         tileset.tile_size.x as f32 / ppu,
         tileset.tile_size.y as f32 / ppu,
     );
+    // Oversized/anchored tiles draw beyond their cell's bounding box, so a
+    // cell can be off-screen while its quad is visible (a tall iso wall whose
+    // base row scrolled below the viewport). Inflate the cull viewport by the
+    // tileset's worst-case overhang so those cells survive the range cull.
+    let tile_geom = build_tile_geom_table(tileset, tile_world_size);
+    let overhang = max_tile_overhang(&tile_geom, tile_world_size);
+    let cull_viewport = Rect2::new(viewport.min - overhang, viewport.max + overhang);
     let range = match tilemap.projection {
         Projection::Orthogonal => {
-            visible_tile_range(world_origin, tile_world_size, tilemap.size, viewport)
+            visible_tile_range(world_origin, tile_world_size, tilemap.size, cull_viewport)
         }
         Projection::Isometric => {
-            visible_tile_range_iso(world_origin, tile_world_size, tilemap.size, viewport)
+            visible_tile_range_iso(world_origin, tile_world_size, tilemap.size, cull_viewport)
         }
     };
     if range.is_empty() {
@@ -184,6 +203,7 @@ pub fn prepare_tilemap(
         tile_buffer,
         cell_coords,
         tile_uvs,
+        tile_geom,
         atlas_asset: tileset.atlas.id(),
         atlas_texture: atlas.gpu_texture,
         atlas_index,
@@ -223,6 +243,55 @@ pub fn build_tile_uv_table(tileset: &Tileset, atlas: &TextureAtlas) -> Vec<[f32;
             ]
         })
         .collect()
+}
+
+/// Build the per-tile quad-geometry table (see
+/// [`CollectedTilemap::tile_geom`] for the entry layout and the placement
+/// formula). Indexed by tile id in lockstep with [`build_tile_uv_table`];
+/// pads to a single zero entry for tile-def-less tilesets for the same
+/// reason (storage buffers cannot be zero-sized; `tile_uv_count == 0`
+/// short-circuits the lookup anyway).
+///
+/// A tile whose `TileDef::anchor` is `None` anchors at the sprite rect's
+/// centre, which for a cell-sized rect reproduces uniform cell rendering.
+pub fn build_tile_geom_table(tileset: &Tileset, tile_world_size: Vec2) -> Vec<[f32; 4]> {
+    if tileset.tiles.is_empty() {
+        return vec![[0.0; 4]];
+    }
+    // World units per source-image pixel, derived from how the cell's pixel
+    // size maps onto its world size so oversized rects scale consistently
+    // with their grid.
+    let scale = tile_world_size
+        / Vec2::new(
+            tileset.tile_size.x.max(1) as f32,
+            tileset.tile_size.y.max(1) as f32,
+        );
+    tileset
+        .tiles
+        .iter()
+        .map(|t| {
+            let size_px = t.sprite_rect.max - t.sprite_rect.min;
+            let world_size = size_px * scale;
+            let anchor_off = t.anchor.unwrap_or(size_px * 0.5) * scale;
+            [anchor_off.x, anchor_off.y, world_size.x, world_size.y]
+        })
+        .collect()
+}
+
+/// Worst-case distance any tile's quad extends beyond its cell's bounding
+/// box, per world axis. Derived from the geometry table: relative to the
+/// cell centre a quad reaches `anchor_off.x` left, `world_w - anchor_off.x`
+/// right, `anchor_off.y` up, and `world_h - anchor_off.y` down, while the
+/// cell's own box reaches `tile_world_size / 2` in every direction. Used to
+/// inflate the cull viewport so overhanging quads aren't range-culled.
+fn max_tile_overhang(tile_geom: &[[f32; 4]], tile_world_size: Vec2) -> Vec2 {
+    let half = tile_world_size * 0.5;
+    let mut overhang = Vec2::ZERO;
+    for &[ax, ay, w, h] in tile_geom {
+        overhang.x = overhang.x.max(ax - half.x).max(w - ax - half.x);
+        overhang.y = overhang.y.max(ay - half.y).max(h - ay - half.y);
+    }
+    overhang.max(Vec2::ZERO)
 }
 
 /// Per-frame collected output: every visible tilemap layer ready to draw,
@@ -466,7 +535,8 @@ fn active_viewport(
     Some(viewport_rect(&cam, pos, &screen, &ppu))
 }
 
-fn canonical_tileset_handle(
+/// Resolve a tilemap's tileset handle to the one that actually carries data.
+pub fn canonical_tileset_handle(
     server: Option<&AssetServer>,
     handle: &Handle<Tileset>,
 ) -> Handle<Tileset> {
@@ -798,9 +868,10 @@ mod tests {
         assert_eq!(result.info.atlas_size_px, [512.0, 256.0]);
         // No tile defs in the tileset → UV table is a single zero-pad entry
         // (storage buffers can't be empty) and the count reports zero so the
-        // shader skips lookups.
+        // shader skips lookups. The geometry table pads identically.
         assert_eq!(result.info.tile_uv_count, 0);
         assert_eq!(result.tile_uvs, vec![[0.0; 4]]);
+        assert_eq!(result.tile_geom, vec![[0.0; 4]]);
     }
 
     #[test]
@@ -864,6 +935,139 @@ mod tests {
         assert_eq!(table[1], [0.5, 0.0, 1.0, 0.5]);
         assert_eq!(table[2], [0.0, 0.5, 0.5, 1.0]);
         assert_eq!(table[3], [0.5, 0.5, 1.0, 1.0]);
+    }
+
+    #[test]
+    fn build_tile_geom_table_centres_cell_sized_tiles_by_default() {
+        use crate::tileset::TileDef;
+
+        // A 16x16 rect on 16x16 cells with tile_world_size (1, 0.5): the
+        // quad is exactly one cell, anchored at its centre → offset is half
+        // the world size on each axis.
+        let tileset = Tileset {
+            atlas: Handle::<TextureAtlas>::new(AssetId::new()),
+            tile_size: UVec2::new(16, 16),
+            tiles: vec![TileDef::from_rect(Rect2::new(
+                Vec2::ZERO,
+                Vec2::splat(16.0),
+            ))],
+        };
+        let table = build_tile_geom_table(&tileset, Vec2::new(1.0, 0.5));
+        assert_eq!(table, vec![[0.5, 0.25, 1.0, 0.5]]);
+    }
+
+    #[test]
+    fn build_tile_geom_table_scales_oversized_anchored_tiles() {
+        use crate::tileset::TileDef;
+
+        // A 32x96 rect on 16x16 cells with tile_world_size (1, 1): pixel
+        // scale is 1/16 per axis → world size (2, 6). The authored anchor
+        // (16, 80) px lands at world offset (1, 5).
+        let mut tall = TileDef::from_rect(Rect2::new(Vec2::ZERO, Vec2::new(32.0, 96.0)));
+        tall.anchor = Some(Vec2::new(16.0, 80.0));
+        let tileset = Tileset {
+            atlas: Handle::<TextureAtlas>::new(AssetId::new()),
+            tile_size: UVec2::new(16, 16),
+            tiles: vec![tall],
+        };
+        let table = build_tile_geom_table(&tileset, Vec2::new(1.0, 1.0));
+        assert_eq!(table, vec![[1.0, 5.0, 2.0, 6.0]]);
+    }
+
+    #[test]
+    fn build_tile_geom_table_pads_empty_tileset() {
+        let tileset = make_tileset(UVec2::new(16, 16));
+        assert!(tileset.tiles.is_empty());
+        let table = build_tile_geom_table(&tileset, Vec2::new(1.0, 1.0));
+        assert_eq!(
+            table,
+            vec![[0.0; 4]],
+            "storage buffer must not be empty; pad to one entry"
+        );
+    }
+
+    #[test]
+    fn oversized_tile_survives_viewport_cull_above_its_cell() {
+        use crate::tileset::TileDef;
+
+        // One 16x48 tile on a 16x16-cell grid at ppu=16 → cell world size 1,
+        // quad world size (1, 3). Anchor (8, 40) px → world offset (0.5, 2.5),
+        // so the quad rises 2.0 world units above the cell's own box [0, 1].
+        let mut tall = TileDef::from_rect(Rect2::new(Vec2::ZERO, Vec2::new(16.0, 48.0)));
+        tall.anchor = Some(Vec2::new(8.0, 40.0));
+        let tileset = Tileset {
+            atlas: Handle::<TextureAtlas>::new(AssetId::new()),
+            tile_size: UVec2::new(16, 16),
+            tiles: vec![tall],
+        };
+        let tilemap = make_tilemap(UVec2::new(1, 1), vec![Some(0)], 0, 0);
+        let atlas = make_atlas(256, 256);
+        // The viewport overlaps only the quad's overhang above the cell.
+        let viewport = Rect2::new(Vec2::new(0.0, 2.0), Vec2::new(1.0, 3.0));
+        let result = prepare_tilemap(&tilemap, &tileset, &atlas, 0, Vec2::ZERO, 16.0, viewport)
+            .expect("overhanging quad must keep its cell in the draw list");
+        assert_eq!(result.tile_buffer, vec![0]);
+        assert_eq!(result.tile_geom, vec![[0.5, 2.5, 1.0, 3.0]]);
+
+        // Control: a cell-sized tile with the default anchor has no overhang,
+        // so the same viewport culls the tilemap entirely.
+        let tileset_flat = Tileset {
+            atlas: Handle::<TextureAtlas>::new(AssetId::new()),
+            tile_size: UVec2::new(16, 16),
+            tiles: vec![TileDef::from_rect(Rect2::new(
+                Vec2::ZERO,
+                Vec2::splat(16.0),
+            ))],
+        };
+        let result = prepare_tilemap(
+            &tilemap,
+            &tileset_flat,
+            &atlas,
+            0,
+            Vec2::ZERO,
+            16.0,
+            viewport,
+        );
+        assert!(
+            result.is_none(),
+            "no overhang → off-viewport cell must cull"
+        );
+    }
+
+    #[test]
+    fn anchored_world_pos_formula_mirrors_shader() {
+        // CPU mirror of the WGSL placement:
+        // world = centre + (corner.x * w - ax, (corner.y - 1) * h + ay).
+        let place = |centre: Vec2, geom: [f32; 4], corner: Vec2| -> Vec2 {
+            Vec2::new(
+                centre.x + corner.x * geom[2] - geom[0],
+                centre.y + (corner.y - 1.0) * geom[3] + geom[1],
+            )
+        };
+        let centre = Vec2::new(10.0, 5.0);
+        // A default-anchored cell-sized tile (tw=1, th=0.5) reduces to the
+        // classic centre ± half-extent quad.
+        let geom = [0.5, 0.25, 1.0, 0.5];
+        assert_eq!(
+            place(centre, geom, Vec2::new(0.0, 0.0)),
+            Vec2::new(9.5, 4.75)
+        );
+        assert_eq!(
+            place(centre, geom, Vec2::new(1.0, 1.0)),
+            Vec2::new(10.5, 5.25)
+        );
+        // A tall anchored tile: anchor 2.5 up a 3-unit quad pins the base
+        // near the cell — the top rises 2.5 above the centre, the base sits
+        // 0.5 below it.
+        let geom = [0.5, 2.5, 1.0, 3.0];
+        assert_eq!(
+            place(centre, geom, Vec2::new(0.0, 0.0)),
+            Vec2::new(9.5, 4.5)
+        );
+        assert_eq!(
+            place(centre, geom, Vec2::new(1.0, 1.0)),
+            Vec2::new(10.5, 7.5)
+        );
     }
 
     fn make_iso_tilemap(size: UVec2, tiles: Vec<Option<u16>>) -> Tilemap {
@@ -939,18 +1143,19 @@ mod tests {
     #[test]
     fn iso_world_pos_formula_for_a_few_tiles() {
         // Iso centre at origin (0, 0), tile_world_size = (1, 0.5).
-        // Tile (gx, gy) centre = ((gx-gy)*0.5, (gx+gy)*0.25).
+        // Tile (gx, gy) centre = ((gx-gy)*0.5, -(gx+gy)*0.25): rows grow
+        // toward the viewer (down-screen), so cell (0, 0) is the far corner.
         let cases = [
             ((0, 0), (0.0, 0.0)),
-            ((1, 0), (0.5, 0.25)),
-            ((0, 1), (-0.5, 0.25)),
-            ((2, 1), (0.5, 0.75)),
+            ((1, 0), (0.5, -0.25)),
+            ((0, 1), (-0.5, -0.25)),
+            ((2, 1), (0.5, -0.75)),
         ];
         let tw = 1.0_f32;
         let th = 0.5_f32;
         for ((gx, gy), (ex, ey)) in cases {
             let cx = (gx as f32 - gy as f32) * tw * 0.5;
-            let cy = (gx as f32 + gy as f32) * th * 0.5;
+            let cy = -(gx as f32 + gy as f32) * th * 0.5;
             assert!(
                 (cx - ex).abs() < 1e-6,
                 "iso x for ({gx},{gy}) = {cx}, expected {ex}"

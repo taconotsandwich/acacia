@@ -52,6 +52,7 @@ fn loaded_tile_data(tiles: Vec<Option<u16>>) -> Handle<TileData> {
 fn def_full() -> TileDef {
     TileDef {
         sprite_rect: Rect2::new(Vec2::ZERO, Vec2::splat(16.0)),
+        anchor: None,
         collision: Some(TileCollision::Full),
         properties: Default::default(),
     }

@@ -10,8 +10,9 @@
 //!
 //! Tilemap-only group 1 holds the per-draw `TilemapInfo` uniform (binding 0),
 //! the visible-tile storage buffer (binding 1), the per-tile UV lookup table
-//! storage buffer (binding 2), and the per-cell grid-coord storage buffer
-//! (binding 3, only consumed by isometric layers).
+//! storage buffer (binding 2), the per-cell grid-coord storage buffer
+//! (binding 3, only consumed by isometric layers), and the per-tile quad
+//! geometry table (binding 4).
 
 use wgpu::{
     BindGroupLayout, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, BlendComponent,
@@ -32,8 +33,9 @@ pub fn compile_tilemap_shader(device: &Device) -> ShaderModule {
 }
 
 /// Bind group layout for group 1 (per-draw tilemap info uniform, visible-
-/// tile storage buffer, per-tile UV lookup table, and per-cell grid-coord
-/// table). Vertex-only since the fragment shader only samples the atlas.
+/// tile storage buffer, per-tile UV lookup table, per-cell grid-coord
+/// table, and per-tile quad-geometry table). Vertex-only since the fragment
+/// shader only samples the atlas.
 pub fn info_tiles_bind_group_layout(device: &Device) -> BindGroupLayout {
     device.create_bind_group_layout(&BindGroupLayoutDescriptor {
         label: Some("acacia.tilemap.info_tiles_bgl"),
@@ -70,6 +72,16 @@ pub fn info_tiles_bind_group_layout(device: &Device) -> BindGroupLayout {
             },
             BindGroupLayoutEntry {
                 binding: 3,
+                visibility: ShaderStages::VERTEX,
+                ty: BindingType::Buffer {
+                    ty: BufferBindingType::Storage { read_only: true },
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
+                count: None,
+            },
+            BindGroupLayoutEntry {
+                binding: 4,
                 visibility: ShaderStages::VERTEX,
                 ty: BindingType::Buffer {
                     ty: BufferBindingType::Storage { read_only: true },

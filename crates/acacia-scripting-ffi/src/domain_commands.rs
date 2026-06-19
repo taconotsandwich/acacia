@@ -63,6 +63,12 @@ pub enum DomainCommand {
         entity: Entity,
         order: i16,
     },
+    SetTilemapTile {
+        entity: Entity,
+        x: u32,
+        y: u32,
+        tile: Option<u16>,
+    },
     PlayAnimator2D {
         entity: Entity,
         animation: AssetId,
@@ -353,6 +359,17 @@ pub fn apply_domain_commands(world: &mut acacia_ecs::World, commands: Vec<Domain
                         world.get_component_mut::<acacia_sprite::SpriteRenderer2D>(entity)
                     {
                         renderer.order_in_layer = order;
+                    }
+                }
+            }
+            DomainCommand::SetTilemapTile { entity, x, y, tile } => {
+                if world.is_alive(entity) {
+                    if let Some(tilemap) =
+                        world.get_component_mut::<acacia_tilemap::Tilemap>(entity)
+                    {
+                        // Coordinates were bounds-checked when the command was
+                        // recorded and the grid cannot be resized at runtime.
+                        let _ = tilemap.set_tile(x, y, tile);
                     }
                 }
             }

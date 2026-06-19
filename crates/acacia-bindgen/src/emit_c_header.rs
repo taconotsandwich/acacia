@@ -102,6 +102,7 @@ fn rust_type_to_c(ty: &str) -> String {
         "u32" => "uint32_t".to_owned(),
         "u64" => "uint64_t".to_owned(),
         "i32" => "int32_t".to_owned(),
+        "i64" => "int64_t".to_owned(),
         "usize" => "size_t".to_owned(),
         "bool" => "uint8_t".to_owned(),
         "void" => "void".to_owned(),

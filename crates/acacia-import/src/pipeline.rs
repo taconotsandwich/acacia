@@ -545,7 +545,10 @@ impl ImportPipeline {
     }
 }
 
-/// Recursively collect all files under a directory.
+/// Recursively collect all files under a directory, skipping hidden
+/// (dot-prefixed) files and directories. Tool caches living inside the asset
+/// tree — most notably the script build's `assets/scripts/.acacia-cache/`
+/// `obj/` artifacts — must never be indexed as project assets.
 fn collect_files(dir: &Path) -> Result<Vec<PathBuf>, AssetRegistryError> {
     let mut files = Vec::new();
     collect_files_inner(dir, &mut files)?;
@@ -577,6 +580,9 @@ fn collect_files_inner(dir: &Path, files: &mut Vec<PathBuf>) -> Result<(), Asset
     for entry in std::fs::read_dir(dir)? {
         let entry = entry?;
         let path = entry.path();
+        if is_hidden(&path) {
+            continue;
+        }
         if path.is_dir() {
             collect_files_inner(&path, files)?;
         } else {
@@ -654,6 +660,14 @@ fn write_file_atomically(path: &Path, contents: &[u8]) -> Result<(), AssetRegist
             Err(AssetRegistryError::Io(err))
         }
     }
+}
+
+/// True for dot-prefixed file or directory names (`.acacia-cache`,
+/// `.gitignore`, ...).
+fn is_hidden(path: &Path) -> bool {
+    path.file_name()
+        .and_then(|name| name.to_str())
+        .is_some_and(|name| name.starts_with('.'))
 }
 
 #[cfg(test)]
@@ -859,6 +873,34 @@ mod tests {
 
         let cached_content = fs::read(&expected_cache_file).expect("read cache");
         assert_eq!(cached_content, b"hello world");
+
+        fs::remove_dir_all(&asset_dir).ok();
+        fs::remove_dir_all(&cache_dir).ok();
+    }
+
+    #[test]
+    fn import_all_skips_hidden_files_and_directories() {
+        let asset_dir = make_temp_dir();
+        let cache_dir = make_temp_dir();
+
+        fs::write(asset_dir.join("kept.txt"), b"kept").expect("write visible file");
+        fs::write(asset_dir.join(".gitignore"), b"build/").expect("write hidden file");
+        // Tool cache nested inside the asset tree, like the script build's
+        // assets/scripts/.acacia-cache/ obj artifacts.
+        let nested_cache = asset_dir.join("scripts/.acacia-cache/obj");
+        fs::create_dir_all(&nested_cache).expect("create hidden dir");
+        fs::write(nested_cache.join("project.assets.json"), b"{}").expect("write cache artifact");
+
+        let mut pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
+        pipeline.register_importer(crate::CopyImporter);
+
+        let imported = pipeline.import_all().expect("import_all failed");
+        assert_eq!(imported.len(), 1, "only the visible file imports");
+        let entry = pipeline
+            .registry()
+            .lookup_by_path("kept.txt")
+            .expect("visible file registered");
+        assert_eq!(entry.id, imported[0]);
 
         fs::remove_dir_all(&asset_dir).ok();
         fs::remove_dir_all(&cache_dir).ok();

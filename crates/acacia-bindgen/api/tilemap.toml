@@ -1,0 +1,141 @@
+# Tilemap component FFI: cell reads/writes, collision queries, tile-property
+# lookups, and grid<->world coordinate conversion. All tile ids cross the
+# boundary as i32 with -1 meaning "empty cell".
+
+[[functions]]
+name = "acacia_tilemap_get_size"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_width", type = "*mut u32" },
+    { name = "out_height", type = "*mut u32" },
+]
+doc = "Read the grid dimensions of an entity's Tilemap component."
+
+[[functions]]
+name = "acacia_tilemap_get_projection"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_projection", type = "*mut u8" },
+]
+doc = "Read the Tilemap projection: 0 = Orthogonal, 1 = Isometric."
+
+[[functions]]
+name = "acacia_tilemap_get_tile"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "x", type = "i32" },
+    { name = "y", type = "i32" },
+    { name = "out_tile", type = "*mut i32" },
+]
+doc = "Read the tile id at a cell (-1 = empty). Out-of-bounds coordinates fail with InvalidArgument."
+
+[[functions]]
+name = "acacia_tilemap_set_tile"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "x", type = "i32" },
+    { name = "y", type = "i32" },
+    { name = "tile_id", type = "i32" },
+]
+doc = "Write the tile id at a cell (-1 clears). The id is validated against the loaded tileset; out-of-bounds coordinates or unknown ids fail with InvalidArgument."
+
+[[functions]]
+name = "acacia_tilemap_cell_has_collision"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "x", type = "i32" },
+    { name = "y", type = "i32" },
+    { name = "out_has_collision", type = "*mut u8" },
+]
+doc = "Whether the cell holds a tile whose tileset definition carries a collision shape. Requires the tileset asset to be loaded."
+
+[[functions]]
+name = "acacia_tilemap_tile_has_collision"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "tile_id", type = "i32" },
+    { name = "out_has_collision", type = "*mut u8" },
+]
+doc = "Whether a tileset tile definition carries a collision shape. Requires the tileset asset to be loaded; out-of-range ids fail with InvalidArgument."
+
+[[functions]]
+name = "acacia_tilemap_tile_property_bool"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "tile_id", type = "i32" },
+    { name = "key_ptr", type = "*const u8" },
+    { name = "key_len", type = "i32" },
+    { name = "out_value", type = "*mut u8" },
+    { name = "out_found", type = "*mut u8" },
+]
+doc = "Look up a boolean tile property. Missing key or non-boolean value sets out_found = 0 and still returns Ok."
+
+[[functions]]
+name = "acacia_tilemap_tile_property_i64"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "tile_id", type = "i32" },
+    { name = "key_ptr", type = "*const u8" },
+    { name = "key_len", type = "i32" },
+    { name = "out_value", type = "*mut i64" },
+    { name = "out_found", type = "*mut u8" },
+]
+doc = "Look up an integer tile property. Missing key or non-integer value sets out_found = 0 and still returns Ok."
+
+[[functions]]
+name = "acacia_tilemap_tile_property_f64"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "tile_id", type = "i32" },
+    { name = "key_ptr", type = "*const u8" },
+    { name = "key_len", type = "i32" },
+    { name = "out_value", type = "*mut f64" },
+    { name = "out_found", type = "*mut u8" },
+]
+doc = "Look up a float tile property. Missing key or non-float value sets out_found = 0 and still returns Ok."
+
+[[functions]]
+name = "acacia_tilemap_tile_property_string"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "tile_id", type = "i32" },
+    { name = "key_ptr", type = "*const u8" },
+    { name = "key_len", type = "i32" },
+    { name = "out_buf", type = "*mut u8" },
+    { name = "buf_len", type = "i32" },
+    { name = "out_len", type = "*mut i32" },
+    { name = "out_found", type = "*mut u8" },
+]
+doc = "Look up a string tile property. out_len always receives the UTF-8 byte length; the bytes are copied into out_buf only when buf_len is large enough. Missing key or non-string value sets out_found = 0 and still returns Ok."
+
+[[functions]]
+name = "acacia_tilemap_world_to_tile"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "world_position", type = "Vec2" },
+    { name = "out_x", type = "*mut i32" },
+    { name = "out_y", type = "*mut i32" },
+]
+doc = "Convert a world position to the containing cell using the tilemap's global transform, projection, and tile size. Pure math: out-of-range cells are returned, not clamped."
+
+[[functions]]
+name = "acacia_tilemap_tile_to_world"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "cell_x", type = "i32" },
+    { name = "cell_y", type = "i32" },
+    { name = "out_world_position", type = "*mut Vec2" },
+]
+doc = "Convert a cell to its world-space centre using the tilemap's global transform, projection, and tile size. Pure math: out-of-range cells are accepted."

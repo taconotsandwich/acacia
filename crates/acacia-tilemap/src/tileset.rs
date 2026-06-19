@@ -42,6 +42,13 @@ pub enum TileCollision {
 pub struct TileDef {
     /// UV rect within the atlas, in pixel coordinates.
     pub sprite_rect: Rect2,
+    /// Anchor point in pixels from the sprite rect's top-left corner
+    /// (image space: +X right, +Y down). The renderer places this pixel on
+    /// the cell's centre point, letting a tile's drawn quad be larger than
+    /// the grid cell (tall iso walls, trees). `None` anchors at the sprite
+    /// rect's centre, which reproduces uniform cell-sized rendering when
+    /// the rect matches `tile_size`.
+    pub anchor: Option<Vec2>,
     /// Optional collision shape. Tiles with `None` have no collision.
     pub collision: Option<TileCollision>,
     /// Free-form per-tile properties from the importer (e.g.
@@ -55,6 +62,7 @@ impl TileDef {
     pub fn from_rect(sprite_rect: Rect2) -> Self {
         Self {
             sprite_rect,
+            anchor: None,
             collision: None,
             properties: HashMap::new(),
         }
@@ -104,6 +112,10 @@ pub enum StoredTileCollision {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct StoredTileDef {
     pub sprite_rect: Rect2,
+    /// Anchor pixel from the sprite rect's top-left (+Y down); see
+    /// [`TileDef::anchor`]. Omitted = centred.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub anchor: Option<[f32; 2]>,
     #[serde(default)]
     pub collision: Option<StoredTileCollision>,
     #[serde(default)]
@@ -163,11 +175,13 @@ sprite_rect = { min = [0.0, 0.0], max = [16.0, 16.0] }
             tiles: vec![
                 StoredTileDef {
                     sprite_rect: Rect2::new(Vec2::ZERO, Vec2::splat(16.0)),
+                    anchor: None,
                     collision: Some(StoredTileCollision::Full),
                     properties: HashMap::new(),
                 },
                 StoredTileDef {
                     sprite_rect: Rect2::new(Vec2::new(16.0, 0.0), Vec2::new(32.0, 16.0)),
+                    anchor: Some([96.0, 235.0]),
                     collision: Some(StoredTileCollision::Shape {
                         points: vec![[0.0, 0.0], [16.0, 0.0], [8.0, 16.0]],
                     }),
@@ -180,6 +194,7 @@ sprite_rect = { min = [0.0, 0.0], max = [16.0, 16.0] }
                 },
                 StoredTileDef {
                     sprite_rect: Rect2::new(Vec2::new(32.0, 0.0), Vec2::new(48.0, 16.0)),
+                    anchor: None,
                     collision: None,
                     properties: HashMap::new(),
                 },
@@ -205,6 +220,14 @@ sprite_rect = { min = [0.0, 0.0], max = [16.0, 16.0] }
         assert_eq!(
             parsed.tiles[1].properties.get("damage"),
             Some(&toml::Value::Integer(5))
+        );
+        assert_eq!(parsed.tiles[0].anchor, None);
+        assert_eq!(parsed.tiles[1].anchor, Some([96.0, 235.0]));
+        assert!(
+            !toml::to_string(&parsed.tiles[0])
+                .unwrap()
+                .contains("anchor"),
+            "centred tiles must omit the anchor key"
         );
     }
 
