@@ -303,7 +303,12 @@ public sealed class MaterialAsset : Asset
 /// <summary>Base class for playable audio assets loaded through the AssetServer.</summary>
 public abstract class AudioAsset : Asset
 {
-    internal abstract ulong Handle { get; }
+    /// <summary>
+    /// Native handle for this audio asset. The handle is only valid while the
+    /// asset is loaded; holding a handle does not keep the asset alive, and a
+    /// handle obtained before an unload must not be passed back to the engine.
+    /// </summary>
+    public abstract ulong Handle { get; }
 
     public abstract double Duration { get; }
 
@@ -325,7 +330,8 @@ public sealed class AudioClipAsset : AudioAsset
         _state = new AssetServerAssetState(handle);
     }
 
-    internal override ulong Handle => _state.Handle;
+    /// <inheritdoc />
+    public override ulong Handle => _state.Handle;
 
     /// <summary>Clip duration in seconds.</summary>
     public override double Duration => AssetServerAssetInterop.RequireNonNegative(

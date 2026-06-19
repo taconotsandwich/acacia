@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::sync::Mutex;
 
-use acacia_app::{App, Plugin};
+use acacia_app::{App, Plugin, Time};
 use acacia_core::Entity;
 use acacia_ecs::{
     Active, Added, GlobalTransform2D, GlobalTransform3D, Phase, Query, Res, ResMut, With,
@@ -21,7 +21,9 @@ use crate::node_descriptors::{
 };
 use crate::output::AudioOutputStream;
 use crate::spatial::ListenerState;
-use crate::state::{AudioSourceDomain, AudioSourceKey, AudioState};
+use crate::state::{
+    velocity_from_delta, AudioSourceDomain, AudioSourceKey, AudioSourceVelocityCache, AudioState,
+};
 use crate::stream::vorbis::VorbisLoader;
 use crate::stream::wav::WavLoader;
 use crate::voice::pool::VoicePool;
@@ -121,6 +123,14 @@ fn build_audio_plugin(app: &mut App, output_mode: AudioOutputMode) {
 
     if app.world.get_resource::<ListenerState>().is_none() {
         app.add_resource(ListenerState::default());
+    }
+
+    if app
+        .world
+        .get_resource::<AudioSourceVelocityCache>()
+        .is_none()
+    {
+        app.add_resource(AudioSourceVelocityCache::default());
     }
 
     if app.schedule.insert_marker::<AudioSystemsRegistered>() {
@@ -278,48 +288,71 @@ fn audio_listener_sync(
     listeners_3d: Query<'_, (&'static AudioListener3D, &'static GlobalTransform3D), Active>,
     listeners_2d: Query<'_, (&'static AudioListener2D, &'static GlobalTransform2D), Active>,
     listener_state: Option<ResMut<'_, ListenerState>>,
+    velocity_cache: Option<ResMut<'_, AudioSourceVelocityCache>>,
+    time: Option<Res<'_, Time>>,
     state: Option<Res<'_, AudioState>>,
 ) {
     let Some(mut listener_state) = listener_state else {
         return;
     };
+    let Some(mut velocity_cache) = velocity_cache else {
+        return;
+    };
     let Some(state) = state else { return };
+    let dt = time.map_or(0.0, |t| t.delta_secs());
 
     if let Some((_listener, transform)) = listeners_3d.iter().next() {
         let forward = transform.rotation * glam::Vec3::Z;
         let up = transform.rotation * glam::Vec3::Y;
 
-        send_listener_state(&mut listener_state, &state, transform.position, forward, up);
+        send_listener_state(
+            &mut listener_state,
+            &mut velocity_cache,
+            &state,
+            transform.position,
+            forward,
+            up,
+            dt,
+        );
         return;
     }
 
     if let Some((_listener, transform)) = listeners_2d.iter().next() {
         send_listener_state(
             &mut listener_state,
+            &mut velocity_cache,
             &state,
             glam::Vec3::new(transform.position.x, transform.position.y, 0.0),
             glam::Vec3::NEG_Z,
             glam::Vec3::Y,
+            dt,
         );
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn send_listener_state(
     listener_state: &mut ListenerState,
+    velocity_cache: &mut AudioSourceVelocityCache,
     state: &AudioState,
     position: glam::Vec3,
     forward: glam::Vec3,
     up: glam::Vec3,
+    dt: f32,
 ) {
+    let velocity = velocity_from_delta(velocity_cache.listener_position, position, dt);
+    velocity_cache.listener_position = Some(position);
+
     listener_state.position = position;
     listener_state.forward = forward;
     listener_state.up = up;
+    listener_state.velocity = velocity;
 
     let _ = state.command_tx.send(AudioCommand::SetListenerState {
         position,
         forward,
         up,
-        velocity: listener_state.velocity,
+        velocity,
     });
 }
 
@@ -327,26 +360,53 @@ fn send_listener_state(
 /// `SetVoiceSpatial` commands to update their world-space position on the
 /// audio thread.
 fn audio_source_spatial_update(
-    sources_3d: Query<'_, (&'static AudioSource3D, &'static GlobalTransform3D), Active>,
-    sources_2d: Query<'_, (&'static AudioSource2D, &'static GlobalTransform2D), Active>,
+    sources_3d: Query<'_, (Entity, &'static AudioSource3D, &'static GlobalTransform3D), Active>,
+    sources_2d: Query<'_, (Entity, &'static AudioSource2D, &'static GlobalTransform2D), Active>,
+    velocity_cache: Option<ResMut<'_, AudioSourceVelocityCache>>,
+    time: Option<Res<'_, Time>>,
     state: Option<Res<'_, AudioState>>,
 ) {
     let Some(state) = state else { return };
+    let Some(mut velocity_cache) = velocity_cache else {
+        return;
+    };
+    let dt = time.map_or(0.0, |t| t.delta_secs());
 
-    for (source, transform) in sources_3d.iter() {
-        update_source_spatial(&state, source.settings(), transform.position);
-    }
-
-    for (source, transform) in sources_2d.iter() {
+    for (entity, source, transform) in sources_3d.iter() {
         update_source_spatial(
             &state,
+            &mut velocity_cache,
+            entity,
+            source.settings(),
+            transform.position,
+            dt,
+        );
+    }
+
+    for (entity, source, transform) in sources_2d.iter() {
+        update_source_spatial(
+            &state,
+            &mut velocity_cache,
+            entity,
             source.settings(),
             glam::Vec3::new(transform.position.x, transform.position.y, 0.0),
+            dt,
         );
     }
 }
 
-fn update_source_spatial(state: &AudioState, source: &AudioSourceSettings, position: glam::Vec3) {
+fn update_source_spatial(
+    state: &AudioState,
+    velocity_cache: &mut AudioSourceVelocityCache,
+    entity: Entity,
+    source: &AudioSourceSettings,
+    position: glam::Vec3,
+    dt: f32,
+) {
+    let prev = velocity_cache.positions.get(&entity).copied();
+    let velocity = velocity_from_delta(prev, position, dt);
+    velocity_cache.positions.insert(entity, position);
+
     for &voice_id in &source.instances {
         let _ = state.command_tx.send(AudioCommand::SetVoiceVolume {
             voice_id,
@@ -363,7 +423,7 @@ fn update_source_spatial(state: &AudioState, source: &AudioSourceSettings, posit
         });
         let _ = state.command_tx.send(AudioCommand::SetVoiceSpatial {
             voice_id,
-            spatial: source.spatial_params_at(position),
+            spatial: source.spatial_params_at_with_velocity(position, velocity),
         });
     }
 }
@@ -463,18 +523,22 @@ fn audio_source_cleanup(
     alive_sources_3d: Query<'_, Entity, (With<AudioSource3D>, Active)>,
     alive_sources_2d: Query<'_, Entity, (With<AudioSource2D>, Active)>,
     state: Option<ResMut<'_, AudioState>>,
+    velocity_cache: Option<ResMut<'_, AudioSourceVelocityCache>>,
 ) {
     let Some(mut state) = state else { return };
 
+    let mut alive_entities: HashSet<Entity> = HashSet::new();
     let alive: HashSet<AudioSourceKey> = {
         let mut set = HashSet::new();
         for entity in alive_sources_3d.iter() {
+            alive_entities.insert(entity);
             set.insert(AudioSourceKey {
                 entity,
                 domain: AudioSourceDomain::Source3D,
             });
         }
         for entity in alive_sources_2d.iter() {
+            alive_entities.insert(entity);
             set.insert(AudioSourceKey {
                 entity,
                 domain: AudioSourceDomain::Source2D,
@@ -500,6 +564,14 @@ fn audio_source_cleanup(
                 state.voice_pool.free(voice_id);
             }
         }
+    }
+
+    // Drop velocity history for emitters that no longer exist so the cache does
+    // not grow without bound as entities are spawned and despawned.
+    if let Some(mut velocity_cache) = velocity_cache {
+        velocity_cache
+            .positions
+            .retain(|entity, _| alive_entities.contains(entity));
     }
 }
 
@@ -535,6 +607,7 @@ mod tests {
             voice_pool: VoicePool::new(64),
             tracked_audio_sources: HashMap::new(),
         });
+        app.add_resource(AudioSourceVelocityCache::default());
         app.add_system(Phase::LateUpdate, audio_source_cleanup);
         (app, rx)
     }
@@ -950,5 +1023,147 @@ mod tests {
             .tracked_audio_sources
             .contains_key(&source3d_key(entity)));
         assert_eq!(state.voice_pool.virtual_voices.len(), 0);
+    }
+
+    fn drain_spatial_velocity(
+        rx: &crossbeam_channel::Receiver<AudioCommand>,
+    ) -> Option<glam::Vec3> {
+        let mut velocity = None;
+        while let Ok(cmd) = rx.try_recv() {
+            if let AudioCommand::SetVoiceSpatial { spatial, .. } = cmd {
+                velocity = Some(spatial.velocity);
+            }
+        }
+        velocity
+    }
+
+    #[test]
+    fn source_velocity_zero_on_first_frame_then_nonzero_when_moving() {
+        let (tx, rx) = crossbeam_channel::unbounded();
+        let state = AudioState {
+            command_tx: tx,
+            voice_pool: VoicePool::new(64),
+            tracked_audio_sources: HashMap::new(),
+        };
+        let mut cache = AudioSourceVelocityCache::default();
+        let entity = Entity::new(1, 0);
+        let settings = AudioSourceSettings {
+            instances: vec![VoiceId(1)],
+            ..Default::default()
+        };
+
+        // First observation -> velocity zero.
+        update_source_spatial(&state, &mut cache, entity, &settings, glam::Vec3::ZERO, 0.1);
+        assert_eq!(drain_spatial_velocity(&rx), Some(glam::Vec3::ZERO));
+
+        // Moved 1 unit on x over 0.1s -> velocity (10, 0, 0).
+        update_source_spatial(
+            &state,
+            &mut cache,
+            entity,
+            &settings,
+            glam::Vec3::new(1.0, 0.0, 0.0),
+            0.1,
+        );
+        assert_eq!(
+            drain_spatial_velocity(&rx),
+            Some(glam::Vec3::new(10.0, 0.0, 0.0))
+        );
+    }
+
+    #[test]
+    fn source_velocity_zero_on_teleport() {
+        let (tx, rx) = crossbeam_channel::unbounded();
+        let state = AudioState {
+            command_tx: tx,
+            voice_pool: VoicePool::new(64),
+            tracked_audio_sources: HashMap::new(),
+        };
+        let mut cache = AudioSourceVelocityCache::default();
+        let entity = Entity::new(2, 0);
+        let settings = AudioSourceSettings {
+            instances: vec![VoiceId(1)],
+            ..Default::default()
+        };
+
+        update_source_spatial(&state, &mut cache, entity, &settings, glam::Vec3::ZERO, 0.1);
+        let _ = drain_spatial_velocity(&rx);
+
+        // Jump 200 units in one frame -> treated as teleport -> velocity zero.
+        update_source_spatial(
+            &state,
+            &mut cache,
+            entity,
+            &settings,
+            glam::Vec3::new(200.0, 0.0, 0.0),
+            0.1,
+        );
+        assert_eq!(drain_spatial_velocity(&rx), Some(glam::Vec3::ZERO));
+    }
+
+    #[test]
+    fn listener_velocity_from_successive_syncs() {
+        let (tx, rx) = crossbeam_channel::unbounded();
+        let state = AudioState {
+            command_tx: tx,
+            voice_pool: VoicePool::new(64),
+            tracked_audio_sources: HashMap::new(),
+        };
+        let mut listener_state = ListenerState::default();
+        let mut cache = AudioSourceVelocityCache::default();
+
+        // First sync establishes the previous position -> velocity zero.
+        send_listener_state(
+            &mut listener_state,
+            &mut cache,
+            &state,
+            glam::Vec3::ZERO,
+            glam::Vec3::NEG_Z,
+            glam::Vec3::Y,
+            0.5,
+        );
+        assert_eq!(listener_state.velocity, glam::Vec3::ZERO);
+
+        // Second sync after moving 2 units over 0.5s -> velocity (4, 0, 0).
+        send_listener_state(
+            &mut listener_state,
+            &mut cache,
+            &state,
+            glam::Vec3::new(2.0, 0.0, 0.0),
+            glam::Vec3::NEG_Z,
+            glam::Vec3::Y,
+            0.5,
+        );
+        assert_eq!(listener_state.velocity, glam::Vec3::new(4.0, 0.0, 0.0));
+
+        let mut last_velocity = None;
+        while let Ok(cmd) = rx.try_recv() {
+            if let AudioCommand::SetListenerState { velocity, .. } = cmd {
+                last_velocity = Some(velocity);
+            }
+        }
+        assert_eq!(last_velocity, Some(glam::Vec3::new(4.0, 0.0, 0.0)));
+    }
+
+    #[test]
+    fn cleanup_prunes_velocity_cache_for_dead_entities() {
+        let (mut app, _rx) = setup_app();
+        let alive = app.world.spawn();
+        app.world.add_component(alive, AudioSource3D::default());
+        let dead = app.world.spawn();
+        app.world.add_component(dead, AudioSource3D::default());
+
+        {
+            let cache = app.world.resource_mut::<AudioSourceVelocityCache>();
+            cache.positions.insert(alive, glam::Vec3::ZERO);
+            cache.positions.insert(dead, glam::Vec3::ZERO);
+        }
+
+        app.world.despawn(dead);
+        app.update();
+
+        let cache = app.world.resource::<AudioSourceVelocityCache>();
+        assert!(cache.positions.contains_key(&alive));
+        assert!(!cache.positions.contains_key(&dead));
     }
 }

@@ -46,7 +46,7 @@ public sealed class UICanvas : Component
     /// identified by its UUID (as registered in the project's asset registry).
     /// Returns a <see cref="UICanvas"/> wrapper for the newly added component.
     /// </summary>
-    internal static UICanvas Add(
+    public static UICanvas Add(
         EntityRef entity,
         Guid documentId,
         RenderMode mode,

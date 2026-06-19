@@ -1366,6 +1366,8 @@ acacia_status_code acacia_rigidbody3d_add_force(acacia_entity entity, const acac
 acacia_status_code acacia_rigidbody3d_add_impulse(acacia_entity entity, const acacia_vec3* impulse);
 acacia_status_code acacia_rigidbody3d_add_torque(acacia_entity entity, const acacia_vec3* torque);
 acacia_status_code acacia_rigidbody3d_add_torque_impulse(acacia_entity entity, const acacia_vec3* impulse);
+acacia_status_code acacia_rigidbody3d_add_force_at_point(acacia_entity entity, const acacia_vec3* force, const acacia_vec3* point);
+acacia_status_code acacia_rigidbody3d_add_impulse_at_point(acacia_entity entity, const acacia_vec3* impulse, const acacia_vec3* point);
 acacia_status_code acacia_rigidbody3d_get_velocity(acacia_entity entity, acacia_vec3* out);
 acacia_status_code acacia_rigidbody3d_set_velocity(acacia_entity entity, const acacia_vec3* velocity);
 acacia_status_code acacia_rigidbody3d_get_angular_velocity(acacia_entity entity, acacia_vec3* out);
@@ -1383,6 +1385,8 @@ acacia_status_code acacia_rigidbody2d_apply_force(acacia_entity entity, const ac
 acacia_status_code acacia_rigidbody2d_apply_impulse(acacia_entity entity, const acacia_vec2* impulse);
 acacia_status_code acacia_rigidbody2d_apply_torque(acacia_entity entity, float torque);
 acacia_status_code acacia_rigidbody2d_apply_torque_impulse(acacia_entity entity, float impulse);
+acacia_status_code acacia_rigidbody2d_apply_force_at_point(acacia_entity entity, const acacia_vec2* force, const acacia_vec2* point);
+acacia_status_code acacia_rigidbody2d_apply_impulse_at_point(acacia_entity entity, const acacia_vec2* impulse, const acacia_vec2* point);
 acacia_status_code acacia_rigidbody2d_get_linear_velocity(acacia_entity entity, acacia_vec2* out);
 acacia_status_code acacia_rigidbody2d_set_linear_velocity(acacia_entity entity, const acacia_vec2* velocity);
 acacia_status_code acacia_rigidbody2d_get_angular_velocity(acacia_entity entity, float* out);

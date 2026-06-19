@@ -64,9 +64,13 @@ impl Default for AudioSourceSettings {
 
 impl AudioSourceSettings {
     pub fn spatial_params_at(&self, position: Vec3) -> SpatialParams {
+        self.spatial_params_at_with_velocity(position, Vec3::ZERO)
+    }
+
+    pub fn spatial_params_at_with_velocity(&self, position: Vec3, velocity: Vec3) -> SpatialParams {
         SpatialParams {
             position,
-            velocity: Vec3::ZERO,
+            velocity,
             min_distance: self.min_distance,
             max_distance: self.max_distance,
             attenuation_model: self.attenuation_model.clone(),
@@ -260,6 +264,15 @@ mod tests {
             spatial.attenuation_model,
             AttenuationModel::Logarithmic
         ));
+    }
+
+    #[test]
+    fn component_spatial_params_with_velocity_carries_velocity() {
+        let e = AudioSource3D::default();
+        let spatial =
+            e.spatial_params_at_with_velocity(Vec3::new(1.0, 0.0, 0.0), Vec3::new(0.0, 2.0, 0.0));
+        assert_eq!(spatial.position, Vec3::new(1.0, 0.0, 0.0));
+        assert_eq!(spatial.velocity, Vec3::new(0.0, 2.0, 0.0));
     }
 
     #[test]

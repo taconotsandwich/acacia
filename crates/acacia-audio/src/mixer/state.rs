@@ -8,6 +8,7 @@ use crate::clock::DspClock;
 use crate::command::{AudioCommand, SpatialParams};
 use crate::config::{db_to_linear, AudioConfig};
 use crate::mixer::bus::Bus;
+use crate::spatial::doppler::doppler_pitch;
 use crate::spatial::panning::{compute_pan_angle, constant_power_pan};
 use crate::spatial::ListenerState;
 use crate::voice::fade::FadeState;
@@ -47,6 +48,8 @@ pub struct AudioMixerState {
     pub sub_bus_ids: Vec<BusId>,
     pub listener: ListenerState,
     pub master_volume: f32,
+    /// Speed of sound in m/s used by the per-voice doppler pitch shift.
+    pub speed_of_sound: f32,
     pub clock: DspClock,
     pub active_voices: HashMap<VoiceId, ActiveVoice>,
     /// Voices waiting for a specific DSP sample before starting playback.
@@ -120,6 +123,7 @@ impl AudioMixerState {
             sub_bus_ids,
             listener: ListenerState::default(),
             master_volume: 1.0,
+            speed_of_sound: config.speed_of_sound,
             clock: DspClock::new(config.sample_rate),
             active_voices: HashMap::new(),
             scheduled_voices: Vec::new(),
@@ -173,6 +177,7 @@ impl AudioMixerState {
                 voice.clip_sample_rate,
                 voice.clip_channels,
                 voice.pitch,
+                voice.spatial.is_some(),
                 max_frames,
                 channels,
                 sample_rate,
@@ -298,6 +303,9 @@ impl AudioMixerState {
             AudioCommand::SetMasterVolume { volume } => {
                 self.master_volume = volume;
             }
+            AudioCommand::SetSpeedOfSound { speed } => {
+                self.speed_of_sound = speed;
+            }
             AudioCommand::SetDspClockPause { paused } => {
                 self.clock.set_paused(paused);
             }
@@ -368,6 +376,7 @@ impl AudioMixerState {
 
         // Clone listener state before the loop to avoid double-borrow with active_voices.get_mut()
         let listener = self.listener.clone();
+        let speed_of_sound = self.speed_of_sound;
         let master_id = self.master_id;
         let buses = &mut self.buses;
         let active_voices = &mut self.active_voices;
@@ -394,7 +403,14 @@ impl AudioMixerState {
                     None => continue,
                 };
 
-                match render_voice_to_scratch(voice, voice_id, shape, &listener, scratch) {
+                match render_voice_to_scratch(
+                    voice,
+                    voice_id,
+                    shape,
+                    &listener,
+                    speed_of_sound,
+                    scratch,
+                ) {
                     VoiceRenderResult::Rendered(bus_id) => bus_id,
                     VoiceRenderResult::Finished => {
                         scratch.finished_voices.push(voice_id);
@@ -638,6 +654,7 @@ fn render_voice_to_scratch(
     voice_id: VoiceId,
     shape: RenderCallbackShape,
     listener: &ListenerState,
+    speed_of_sound: f32,
     scratch: &mut RenderScratch,
 ) -> VoiceRenderResult {
     if voice.state == VoiceState::Paused || voice.state == VoiceState::Inactive {
@@ -654,7 +671,20 @@ fn render_voice_to_scratch(
 
     // Determine how many source frames we need to decode.
     // Account for pitch: higher pitch = consume more source frames.
-    let pitch = voice.pitch.max(0.01);
+    // Spatial voices fold the doppler pitch shift in here so it feeds both the
+    // source-frame count and the effective resample rate in lockstep. The shift
+    // is clamped to [0.5, 2.0] by `doppler_pitch`.
+    let doppler = match &voice.spatial {
+        Some(sp) => doppler_pitch(
+            sp.position,
+            sp.velocity,
+            listener.position,
+            listener.velocity,
+            speed_of_sound,
+        ),
+        None => 1.0,
+    };
+    let pitch = (voice.pitch * doppler).max(0.01);
     let source_frames_needed =
         if voice.clip_sample_rate == shape.sample_rate && (pitch - 1.0).abs() < 0.001 {
             shape.frames
@@ -805,17 +835,20 @@ fn command_buffer_requirements(
             clip_sample_rate,
             clip_channels,
             pitch,
+            spatial,
             ..
         }
         | AudioCommand::PlayScheduled {
             clip_sample_rate,
             clip_channels,
             pitch,
+            spatial,
             ..
         } => voice_buffer_requirements(
             *clip_sample_rate,
             *clip_channels,
             *pitch,
+            spatial.is_some(),
             frames,
             channels,
             sample_rate,
@@ -829,6 +862,7 @@ fn voice_buffer_requirements(
     clip_sample_rate: u32,
     clip_channels: u16,
     pitch: f32,
+    spatial: bool,
     frames: usize,
     channels: usize,
     sample_rate: u32,
@@ -839,6 +873,9 @@ fn voice_buffer_requirements(
         return VoiceBufferRequirements::default();
     }
 
+    // Spatial voices gain a runtime doppler pitch shift that `doppler_pitch`
+    // clamps to at most 2.0, so reserve exactly 2x pitch headroom for them.
+    let pitch = if spatial { pitch * 2.0 } else { pitch };
     let pitch = pitch.max(0.01);
     let source_frames_needed = if clip_sample_rate == sample_rate && (pitch - 1.0).abs() < 0.001 {
         frames
@@ -1016,6 +1053,7 @@ struct RenderScratchStats {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::spatial::attenuation::AttenuationModel;
     use crate::voice::source::VoiceSource;
     use glam::Vec3;
 
@@ -1281,6 +1319,72 @@ mod tests {
             assert!(frame[0].abs() < 1e-6);
             assert!(frame[1] > 0.0);
         }
+    }
+
+    fn spatial_with_velocity(velocity: Vec3) -> SpatialParams {
+        SpatialParams {
+            position: Vec3::new(100.0, 0.0, 0.0),
+            velocity,
+            min_distance: 0.1,
+            max_distance: 1000.0,
+            attenuation_model: AttenuationModel::Linear,
+        }
+    }
+
+    /// Render one callback against a spatial voice with the given source
+    /// velocity and return how many source frames it consumed.
+    fn source_frames_consumed_for_velocity(velocity: Vec3) -> usize {
+        let config = AudioConfig::default();
+        let mut mixer = AudioMixerState::new_from_config(&config);
+        let frames = 64usize;
+        // Clip long enough that consumption is bounded by `frames`, not length.
+        let clip: Arc<[f32]> = vec![0.5f32; frames * 8].into();
+        apply_test_voice(
+            &mut mixer,
+            1,
+            BusId(0),
+            clip,
+            Some(spatial_with_velocity(velocity)),
+        );
+
+        let mut output = vec![0.0f32; frames * 2];
+        mixer.render(&mut output, frames, 2, 48_000);
+
+        mixer.active_voices[&VoiceId(1)].playback_position
+    }
+
+    #[test]
+    fn doppler_approaching_source_consumes_more_source_frames() {
+        // Source at (100,0,0) moving toward the listener at the origin. The
+        // doppler shift raises the effective pitch, so more source frames are
+        // consumed in a single callback than at rest.
+        let at_rest = source_frames_consumed_for_velocity(Vec3::ZERO);
+        let approaching = source_frames_consumed_for_velocity(Vec3::new(-100.0, 0.0, 0.0));
+
+        assert!(
+            approaching > at_rest,
+            "approaching source should consume more source frames (approaching={approaching}, at_rest={at_rest})"
+        );
+    }
+
+    #[test]
+    fn doppler_receding_source_consumes_fewer_source_frames() {
+        let at_rest = source_frames_consumed_for_velocity(Vec3::ZERO);
+        let receding = source_frames_consumed_for_velocity(Vec3::new(100.0, 0.0, 0.0));
+
+        assert!(
+            receding < at_rest,
+            "receding source should consume fewer source frames (receding={receding}, at_rest={at_rest})"
+        );
+    }
+
+    #[test]
+    fn apply_speed_of_sound_updates_field() {
+        let config = AudioConfig::default();
+        let mut mixer = AudioMixerState::new_from_config(&config);
+        assert!((mixer.speed_of_sound - config.speed_of_sound).abs() < 1e-6);
+        mixer.apply_command(AudioCommand::SetSpeedOfSound { speed: 200.0 });
+        assert!((mixer.speed_of_sound - 200.0).abs() < 1e-6);
     }
 
     #[test]

@@ -613,7 +613,9 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_render_texture_get_height();
         fn acacia_render_texture_get_width();
         fn acacia_rigidbody2d_apply_force();
+        fn acacia_rigidbody2d_apply_force_at_point();
         fn acacia_rigidbody2d_apply_impulse();
+        fn acacia_rigidbody2d_apply_impulse_at_point();
         fn acacia_rigidbody2d_apply_torque();
         fn acacia_rigidbody2d_apply_torque_impulse();
         fn acacia_rigidbody2d_get();
@@ -624,7 +626,9 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_rigidbody2d_set_linear_velocity();
         fn acacia_rigidbody2d_wake_up();
         fn acacia_rigidbody3d_add_force();
+        fn acacia_rigidbody3d_add_force_at_point();
         fn acacia_rigidbody3d_add_impulse();
+        fn acacia_rigidbody3d_add_impulse_at_point();
         fn acacia_rigidbody3d_add_torque();
         fn acacia_rigidbody3d_add_torque_impulse();
         fn acacia_rigidbody3d_get();
@@ -1450,7 +1454,9 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_render_texture_get_height as *const () as usize);
     black_box(acacia_render_texture_get_width as *const () as usize);
     black_box(acacia_rigidbody2d_apply_force as *const () as usize);
+    black_box(acacia_rigidbody2d_apply_force_at_point as *const () as usize);
     black_box(acacia_rigidbody2d_apply_impulse as *const () as usize);
+    black_box(acacia_rigidbody2d_apply_impulse_at_point as *const () as usize);
     black_box(acacia_rigidbody2d_apply_torque as *const () as usize);
     black_box(acacia_rigidbody2d_apply_torque_impulse as *const () as usize);
     black_box(acacia_rigidbody2d_get as *const () as usize);
@@ -1461,7 +1467,9 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_rigidbody2d_set_linear_velocity as *const () as usize);
     black_box(acacia_rigidbody2d_wake_up as *const () as usize);
     black_box(acacia_rigidbody3d_add_force as *const () as usize);
+    black_box(acacia_rigidbody3d_add_force_at_point as *const () as usize);
     black_box(acacia_rigidbody3d_add_impulse as *const () as usize);
+    black_box(acacia_rigidbody3d_add_impulse_at_point as *const () as usize);
     black_box(acacia_rigidbody3d_add_torque as *const () as usize);
     black_box(acacia_rigidbody3d_add_torque_impulse as *const () as usize);
     black_box(acacia_rigidbody3d_get as *const () as usize);

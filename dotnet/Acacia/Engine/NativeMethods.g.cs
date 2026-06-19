@@ -2484,6 +2484,14 @@ internal static partial class NativeMethods
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_rigidbody3d_add_torque_impulse(Entity entity, IntPtr impulse);
 
+    /// <summary>Apply a continuous force at a world-space point on the rigidbody.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_rigidbody3d_add_force_at_point(Entity entity, IntPtr force, IntPtr point);
+
+    /// <summary>Apply an instant impulse at a world-space point on the rigidbody.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_rigidbody3d_add_impulse_at_point(Entity entity, IntPtr impulse, IntPtr point);
+
     /// <summary>Read the linear velocity of the rigidbody.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_rigidbody3d_get_velocity(Entity entity, IntPtr @out);
@@ -2551,6 +2559,14 @@ internal static partial class NativeMethods
     /// <summary>Apply an instant torque impulse to the rigidbody (scalar in 2D).</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_rigidbody2d_apply_torque_impulse(Entity entity, float impulse);
+
+    /// <summary>Apply a continuous force at a world-space point on the 2D rigidbody.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_rigidbody2d_apply_force_at_point(Entity entity, IntPtr force, IntPtr point);
+
+    /// <summary>Apply an instant impulse at a world-space point on the 2D rigidbody.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_rigidbody2d_apply_impulse_at_point(Entity entity, IntPtr impulse, IntPtr point);
 
     /// <summary>Read the linear velocity of the rigidbody from the live rapier body.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]

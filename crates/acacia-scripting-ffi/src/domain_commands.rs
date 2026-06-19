@@ -142,6 +142,16 @@ pub enum DomainCommand {
         entity: Entity,
         impulse: [f32; 3],
     },
+    AddForceAtPoint {
+        entity: Entity,
+        force: [f32; 3],
+        point: [f32; 3],
+    },
+    AddImpulseAtPoint {
+        entity: Entity,
+        impulse: [f32; 3],
+        point: [f32; 3],
+    },
     // --- 2D rigidbody (mirrors the 3D variants above; applied to the
     // entity's PhysicsWorlds2D world / ForceBuffer2D) ---
     SetRigidbody2D {
@@ -168,6 +178,20 @@ pub enum DomainCommand {
     ApplyTorqueImpulse2D {
         entity: Entity,
         impulse: f32,
+    },
+    // ApplyForceAtPoint2D and ApplyImpulseAtPoint2D are intentionally separate
+    // variants (not unified under ApplyForce2D{mode}) because ForceBuffer2D
+    // exposes add_force_at_point / add_impulse_at_point as distinct methods
+    // and the at-point variants cannot be mode-unified without losing the point.
+    ApplyForceAtPoint2D {
+        entity: Entity,
+        force: [f32; 2],
+        point: [f32; 2],
+    },
+    ApplyImpulseAtPoint2D {
+        entity: Entity,
+        impulse: [f32; 2],
+        point: [f32; 2],
     },
     WakeUp2D {
         entity: Entity,
@@ -507,6 +531,36 @@ pub fn apply_domain_commands(world: &mut acacia_ecs::World, commands: Vec<Domain
                     }
                 }
             }
+            DomainCommand::AddForceAtPoint {
+                entity,
+                force,
+                point,
+            } => {
+                if world.is_alive(entity) {
+                    if let Some(buf) = world.get_resource_mut::<acacia_physics::ForceBuffer>() {
+                        buf.add_force_at_point(
+                            entity,
+                            glam::Vec3::new(force[0], force[1], force[2]),
+                            glam::Vec3::new(point[0], point[1], point[2]),
+                        );
+                    }
+                }
+            }
+            DomainCommand::AddImpulseAtPoint {
+                entity,
+                impulse,
+                point,
+            } => {
+                if world.is_alive(entity) {
+                    if let Some(buf) = world.get_resource_mut::<acacia_physics::ForceBuffer>() {
+                        buf.add_impulse_at_point(
+                            entity,
+                            glam::Vec3::new(impulse[0], impulse[1], impulse[2]),
+                            glam::Vec3::new(point[0], point[1], point[2]),
+                        );
+                    }
+                }
+            }
             // --- 2D rigidbody ---
             DomainCommand::SetRigidbody2D { entity, data } => {
                 if world.is_alive(entity) {
@@ -598,6 +652,40 @@ pub fn apply_domain_commands(world: &mut acacia_ecs::World, commands: Vec<Domain
                         world.get_resource_mut::<acacia_physics2d::resources::ForceBuffer2D>()
                     {
                         buf.add_torque_impulse(entity, impulse);
+                    }
+                }
+            }
+            DomainCommand::ApplyForceAtPoint2D {
+                entity,
+                force,
+                point,
+            } => {
+                if world.is_alive(entity) {
+                    if let Some(buf) =
+                        world.get_resource_mut::<acacia_physics2d::resources::ForceBuffer2D>()
+                    {
+                        buf.add_force_at_point(
+                            entity,
+                            Vec2::new(force[0], force[1]),
+                            Vec2::new(point[0], point[1]),
+                        );
+                    }
+                }
+            }
+            DomainCommand::ApplyImpulseAtPoint2D {
+                entity,
+                impulse,
+                point,
+            } => {
+                if world.is_alive(entity) {
+                    if let Some(buf) =
+                        world.get_resource_mut::<acacia_physics2d::resources::ForceBuffer2D>()
+                    {
+                        buf.add_impulse_at_point(
+                            entity,
+                            Vec2::new(impulse[0], impulse[1]),
+                            Vec2::new(point[0], point[1]),
+                        );
                     }
                 }
             }

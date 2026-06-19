@@ -656,7 +656,18 @@ pub extern "C" fn acacia_audio_set_speed_of_sound(speed: f32) -> StatusCode {
         return StatusCode::InvalidArgument;
     }
     match with_world_mut(|world| {
+        // Persist on the config (read back by get_speed_of_sound and settings)
+        // and forward to the running mixer so the doppler shift uses the value.
         world.resource_mut::<AudioConfig>().speed_of_sound = speed;
+        if world
+            .resource::<AudioState>()
+            .command_tx
+            .send(AudioCommand::SetSpeedOfSound { speed })
+            .is_err()
+        {
+            set_last_error("audio command channel closed");
+            return StatusCode::InternalError;
+        }
         StatusCode::Ok
     }) {
         Some(status) => status,
@@ -952,11 +963,24 @@ mod tests {
 
     #[test]
     fn speed_of_sound_set_and_get() {
-        let (mut world, _rx) = setup_world();
+        let (mut world, rx) = setup_world();
         set_world_ptr(&mut world as *mut World);
         let status = acacia_audio_set_speed_of_sound(330.0);
         assert_eq!(status, StatusCode::Ok);
         assert!((acacia_audio_get_speed_of_sound() - 330.0).abs() < 1e-6);
+
+        // The value is also forwarded to the mixer so the doppler shift uses it.
+        let mut saw_command = false;
+        while let Ok(cmd) = rx.try_recv() {
+            if let AudioCommand::SetSpeedOfSound { speed } = cmd {
+                assert!((speed - 330.0).abs() < 1e-6);
+                saw_command = true;
+            }
+        }
+        assert!(
+            saw_command,
+            "set_speed_of_sound should send a mixer command"
+        );
         clear_world_ptr();
     }
 
