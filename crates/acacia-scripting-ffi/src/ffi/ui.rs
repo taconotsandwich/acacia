@@ -1526,6 +1526,7 @@ mod tests {
             layout_tree: acacia_ui_layout::LayoutTree::new(),
             paint_list: acacia_ui_paint::PaintList::new(),
             shaped_text: std::collections::HashMap::new(),
+            measure_cache: std::collections::HashMap::new(),
             stylesheets: Vec::new(),
             pending_css_keys: Vec::new(),
             css_handles: Vec::new(),

@@ -397,4 +397,62 @@ mod tests {
         assert!(tree.is_dirty(node, DirtyFlags::PAINT_DIRTY));
         assert!(!tree.is_dirty(node, DirtyFlags::STYLE_DIRTY));
     }
+
+    #[test]
+    fn measure_fn_sizes_leaf_at_constrained_width() {
+        // A measure-leaf inside a fixed-width container is probed at the
+        // container's content width; the closure can read the per-node context
+        // (`dom_index`) and return a height that grows as the width shrinks,
+        // modelling text wrapping.
+        let mut tree = LayoutTree::new();
+
+        let container_style = ComputedStyle {
+            display: Display::Flex,
+            flex_direction: FlexDirection::Column,
+            width: LengthPercentageAuto::Px(80.0),
+            height: LengthPercentageAuto::Auto,
+            ..Default::default()
+        };
+        let container = tree.add_node(computed_to_taffy(&container_style), 0);
+
+        // Leaf has no intrinsic size; it relies entirely on the measure fn.
+        let leaf_style = ComputedStyle {
+            width: LengthPercentageAuto::Auto,
+            height: LengthPercentageAuto::Auto,
+            ..Default::default()
+        };
+        let leaf = tree.add_node(computed_to_taffy(&leaf_style), 7);
+        tree.add_child(container, leaf);
+
+        // Pretend the leaf's "content" needs 200px on one line; given a width
+        // of W it wraps to ceil(200 / W) lines of 10px each.
+        tree.compute_with_measure(800.0, 600.0, |_known, available, _id, ctx, _style| {
+            let dom_index = ctx.map(|c| c.dom_index).unwrap_or(0);
+            if dom_index != 7 {
+                return taffy::Size::ZERO;
+            }
+            let w = match available.width {
+                taffy::AvailableSpace::Definite(w) => w,
+                _ => 200.0,
+            };
+            let lines = (200.0f32 / w.max(1.0)).ceil().max(1.0);
+            taffy::Size {
+                width: w.min(200.0),
+                height: lines * 10.0,
+            }
+        });
+
+        let layout = tree.layout(leaf);
+        // 80px container => 200/80 = 2.5 => 3 lines => 30px tall.
+        assert!(
+            (layout.height - 30.0).abs() < 0.01,
+            "leaf should wrap to 3 lines at 80px width, got height {}",
+            layout.height
+        );
+        assert!(
+            layout.width <= 80.0 + 0.01,
+            "leaf width should be constrained to the container, got {}",
+            layout.width
+        );
+    }
 }

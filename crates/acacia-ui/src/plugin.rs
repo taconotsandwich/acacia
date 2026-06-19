@@ -81,8 +81,10 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
     app.add_exclusive_system(Phase::LateUpdate, ui_style_resolution_system);
     app.add_exclusive_system(Phase::LateUpdate, ui_transition_system);
     app.add_exclusive_system(Phase::LateUpdate, ui_font_asset_sync_system);
-    app.add_exclusive_system(Phase::LateUpdate, ui_text_shaping_system);
+    // Layout shapes text at constrained widths via taffy's measure hook,
+    // then text shaping consumes those final shapes.
     app.add_exclusive_system(Phase::LateUpdate, ui_layout_system);
+    app.add_exclusive_system(Phase::LateUpdate, ui_text_shaping_system);
     app.add_exclusive_system(Phase::PreRender, ui_paint_system);
     app.add_exclusive_system(Phase::PreRender, ui_gpu_upload_system);
 

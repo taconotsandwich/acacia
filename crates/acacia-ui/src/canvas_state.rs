@@ -122,7 +122,14 @@ pub struct UICanvasState {
     pub dom: DomTree,
     pub layout_tree: LayoutTree,
     pub paint_list: PaintList,
+    /// Final shaped text per DOM node index, shaped at the node's final layout
+    /// width. Consumed by the paint path.
     pub shaped_text: HashMap<u32, ShapedText>,
+    /// Measure-time shaping cache keyed by (DOM node index, width bucket). A
+    /// width bucket is the candidate width rounded to the nearest pixel (see
+    /// `width_bucket` in `systems.rs`). Repeated measure probes at the same
+    /// bucket reuse the cached shape instead of re-shaping.
+    pub measure_cache: HashMap<(u32, u32), ShapedText>,
     pub stylesheets: Vec<Stylesheet>,
     /// External stylesheet catalog keys resolved from `<link>` hrefs that have
     /// not yet been requested from the asset server.
