@@ -127,7 +127,7 @@ fn print_help() {
     println!("acacia-dev");
     println!();
     println!("  acacia-dev actions [--coverage|--json]");
-    println!("  acacia-dev verify [fast|editor|replay|ui-doc|input|viewport|tilemap|coreclr|gpu|gpu-runtime|gpu-readback|gpu-shell|ui-linux|ui-mac|dogfood|dogfood-runtime|release|build-matrix|all] [--list|--dry-run|--keep-going|--json|--only <text>|--skip <text>|--timeout <seconds>|--log-dir <path>|--actions]");
+    println!("  acacia-dev verify [fast|editor|replay|ui-doc|input|viewport|tilemap|coreclr|gpu|gpu-runtime|gpu-readback|gpu-shell|ui-linux|ui-mac|dogfood|dogfood-runtime|release|build-matrix|device-smoke|all] [--list|--dry-run|--keep-going|--json|--only <text>|--skip <text>|--timeout <seconds>|--log-dir <path>|--actions]");
 }
 
 fn actions(args: Vec<String>) -> Result<(), String> {
@@ -229,6 +229,7 @@ enum VerifyTier {
     DogfoodRuntime,
     Release,
     BuildMatrix,
+    DeviceSmoke,
     All,
 }
 
@@ -252,6 +253,7 @@ impl VerifyTier {
         Self::DogfoodRuntime,
         Self::Release,
         Self::BuildMatrix,
+        Self::DeviceSmoke,
         Self::All,
     ];
 
@@ -275,9 +277,10 @@ impl VerifyTier {
             "dogfood-runtime" | "runtime-dogfood" | "chess-runtime" => Ok(Self::DogfoodRuntime),
             "release" => Ok(Self::Release),
             "build-matrix" | "platform-builds" | "player-builds" => Ok(Self::BuildMatrix),
+            "device-smoke" | "sim-smoke" | "simulator-smoke" => Ok(Self::DeviceSmoke),
             "all" => Ok(Self::All),
             other => Err(format!(
-                "unknown verify tier '{other}' (expected fast, editor, replay, ui-doc, input, viewport, tilemap, coreclr, gpu, gpu-runtime, gpu-readback, gpu-shell, ui-linux, ui-mac, dogfood, dogfood-runtime, release, build-matrix, or all)"
+                "unknown verify tier '{other}' (expected fast, editor, replay, ui-doc, input, viewport, tilemap, coreclr, gpu, gpu-runtime, gpu-readback, gpu-shell, ui-linux, ui-mac, dogfood, dogfood-runtime, release, build-matrix, device-smoke, or all)"
             )),
         }
     }
@@ -302,6 +305,7 @@ impl VerifyTier {
             Self::DogfoodRuntime => "dogfood-runtime",
             Self::Release => "release",
             Self::BuildMatrix => "build-matrix",
+            Self::DeviceSmoke => "device-smoke",
             Self::All => "all",
         }
     }
@@ -326,6 +330,7 @@ impl VerifyTier {
             Self::DogfoodRuntime => dogfood_runtime_steps(),
             Self::Release => release_steps(),
             Self::BuildMatrix => build_matrix_steps(),
+            Self::DeviceSmoke => device_smoke_steps(),
             Self::All => {
                 let mut steps = fast_steps();
                 steps.extend(editor_steps());
@@ -342,6 +347,7 @@ impl VerifyTier {
                 steps.extend(dogfood_runtime_steps());
                 steps.extend(release_steps());
                 steps.extend(build_matrix_steps());
+                steps.extend(device_smoke_steps());
                 dedup_steps(steps)
             }
         }
@@ -590,12 +596,19 @@ fn print_summary(summary: &VerifySummary) {
 enum StepKind {
     Command,
     UiSessionRequired(UiPlatform),
+    DeviceSessionRequired(DevicePlatform),
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum UiPlatform {
     LinuxKde,
     MacOs,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum DevicePlatform {
+    Android,
+    IosSimulator,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -636,6 +649,22 @@ impl Step {
         }
     }
 
+    fn device(
+        name: &'static str,
+        platform: DevicePlatform,
+        program: &'static str,
+        args: Vec<&'static str>,
+    ) -> Self {
+        Self {
+            name,
+            program,
+            args,
+            env: Vec::new(),
+            kind: StepKind::DeviceSessionRequired(platform),
+            timeout: Duration::from_secs(120),
+        }
+    }
+
     fn with_env(mut self, key: &'static str, value: &'static str) -> Self {
         self.env.push((key, value));
         self
@@ -660,6 +689,12 @@ impl Step {
             StepKind::Command => "",
             StepKind::UiSessionRequired(UiPlatform::LinuxKde) => "[requires-linux-kde-gui] ",
             StepKind::UiSessionRequired(UiPlatform::MacOs) => "[requires-macos-gui] ",
+            StepKind::DeviceSessionRequired(DevicePlatform::Android) => {
+                "[requires-android-device] "
+            }
+            StepKind::DeviceSessionRequired(DevicePlatform::IosSimulator) => {
+                "[requires-ios-simulator] "
+            }
         };
         format!(
             "{marker}timeout={}s {}{} {}",
@@ -685,6 +720,8 @@ impl Step {
             StepKind::Command => "headless",
             StepKind::UiSessionRequired(UiPlatform::LinuxKde) => "linux-kde-gui",
             StepKind::UiSessionRequired(UiPlatform::MacOs) => "macos-gui",
+            StepKind::DeviceSessionRequired(DevicePlatform::Android) => "android-device",
+            StepKind::DeviceSessionRequired(DevicePlatform::IosSimulator) => "ios-simulator",
         }
     }
 
@@ -692,6 +729,18 @@ impl Step {
         let started = Instant::now();
         if let StepKind::UiSessionRequired(platform) = self.kind {
             if let Some(message) = ui_session_unavailable(platform) {
+                return Ok(StepReport {
+                    name: self.name.to_string(),
+                    command: self.command_words(),
+                    duration: started.elapsed(),
+                    outcome: StepOutcome::Unavailable(message),
+                    stdout_log: None,
+                    stderr_log: None,
+                });
+            }
+        }
+        if let StepKind::DeviceSessionRequired(platform) = self.kind {
+            if let Some(message) = device_session_unavailable(platform) {
                 return Ok(StepReport {
                     name: self.name.to_string(),
                     command: self.command_words(),
@@ -960,12 +1009,131 @@ fn macos_gui_session_unavailable_from(
     None
 }
 
+fn device_session_unavailable(platform: DevicePlatform) -> Option<String> {
+    match platform {
+        DevicePlatform::Android => android_device_unavailable(),
+        DevicePlatform::IosSimulator => ios_simulator_unavailable(),
+    }
+}
+
+fn android_device_unavailable() -> Option<String> {
+    let Some(adb) = resolve_adb_for_probe() else {
+        return Some("could not find adb on PATH, ANDROID_HOME, or ANDROID_SDK_ROOT".to_string());
+    };
+    let output = match Command::new(&adb).arg("devices").output() {
+        Ok(output) => output,
+        Err(err) => {
+            return Some(format!("failed to run `{} devices`: {err}", adb.display()));
+        }
+    };
+    if !output.status.success() {
+        return Some(format!(
+            "`{} devices` failed: {}",
+            adb.display(),
+            String::from_utf8_lossy(&output.stderr).trim()
+        ));
+    }
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let ready = parse_ready_adb_devices(&stdout);
+    if ready.is_empty() {
+        Some("no ready Android device or emulator from `adb devices`".to_string())
+    } else {
+        None
+    }
+}
+
+fn resolve_adb_for_probe() -> Option<PathBuf> {
+    for key in ["ANDROID_HOME", "ANDROID_SDK_ROOT"] {
+        if let Some(root) = env::var_os(key) {
+            let candidate = PathBuf::from(root).join("platform-tools/adb");
+            if candidate.exists() {
+                return Some(candidate);
+            }
+        }
+    }
+    program_exists("adb").then(|| PathBuf::from("adb"))
+}
+
+fn parse_ready_adb_devices(output: &str) -> Vec<String> {
+    output
+        .lines()
+        .skip(1)
+        .filter_map(|line| {
+            let mut cols = line.split_whitespace();
+            let serial = cols.next()?;
+            (cols.next() == Some("device")).then(|| serial.to_string())
+        })
+        .collect()
+}
+
+fn ios_simulator_unavailable() -> Option<String> {
+    if !cfg!(target_os = "macos") {
+        return Some(format!(
+            "iOS Simulator validation requires macOS, not {}",
+            env::consts::OS
+        ));
+    }
+    for program in ["xcodebuild", "xcrun"] {
+        if !program_exists(program) {
+            return Some(format!("missing iOS Simulator helper on PATH: {program}"));
+        }
+    }
+    let output = match Command::new("xcrun")
+        .arg("simctl")
+        .arg("list")
+        .arg("devices")
+        .arg("available")
+        .output()
+    {
+        Ok(output) => output,
+        Err(err) => return Some(format!("failed to run `xcrun simctl list`: {err}")),
+    };
+    if !output.status.success() {
+        return Some(format!(
+            "`xcrun simctl list devices available` failed: {}",
+            String::from_utf8_lossy(&output.stderr).trim()
+        ));
+    }
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    if parse_simctl_devices(&stdout).is_empty() {
+        Some("no available iOS Simulator devices from `xcrun simctl list`".to_string())
+    } else {
+        None
+    }
+}
+
+fn parse_simctl_devices(output: &str) -> Vec<String> {
+    output
+        .lines()
+        .filter_map(|line| {
+            let line = line.trim();
+            let state_start = line.rfind(" (")?;
+            let prefix = line.get(..state_start)?;
+            let udid_start = prefix.rfind(" (")?;
+            let name = prefix.get(..udid_start)?.trim();
+            let udid = prefix.get(udid_start + 2..prefix.len().checked_sub(1)?)?;
+            (!name.is_empty() && !udid.is_empty()).then(|| udid.to_string())
+        })
+        .collect()
+}
+
 fn os_env(key: &str) -> Option<std::ffi::OsString> {
     env::var_os(key).filter(|value| !value.is_empty())
 }
 
 fn string_env(key: &str) -> Option<String> {
     env::var(key).ok().filter(|value| !value.is_empty())
+}
+
+fn program_exists(program: &str) -> bool {
+    let Some(path) = env::var_os("PATH") else {
+        return false;
+    };
+    program_exists_in_path(program, &path)
+}
+
+fn program_exists_in_path(program: &str, path: &OsStr) -> bool {
+    env::split_paths(path).any(|dir| dir.join(program).is_file())
 }
 
 fn fast_steps() -> Vec<Step> {
@@ -1510,6 +1678,45 @@ fn player_build_step(name: &'static str, target: &'static str) -> Step {
     .with_timeout(Duration::from_secs(900))
 }
 
+fn device_smoke_steps() -> Vec<Step> {
+    vec![
+        device_smoke_step(
+            "dogfood Android device smoke run",
+            DevicePlatform::Android,
+            "android",
+        ),
+        device_smoke_step(
+            "dogfood iOS simulator smoke run",
+            DevicePlatform::IosSimulator,
+            "ios-sim",
+        ),
+    ]
+}
+
+fn device_smoke_step(name: &'static str, platform: DevicePlatform, target: &'static str) -> Step {
+    Step::device(
+        name,
+        platform,
+        "cargo",
+        vec![
+            "run",
+            "-p",
+            "acacia-cli",
+            "--",
+            "run",
+            "--project",
+            "samples/dogfood-chess",
+            "--profile",
+            "dev",
+            "--target",
+            target,
+            "--smoke-seconds",
+            "10",
+        ],
+    )
+    .with_timeout(Duration::from_secs(1200))
+}
+
 fn dedup_steps(steps: Vec<Step>) -> Vec<Step> {
     let mut unique = Vec::new();
     for step in steps {
@@ -1568,6 +1775,7 @@ const TIERS_CORECLR_DOGFOOD_RUNTIME: &[&str] = &["coreclr", "dogfood-runtime"];
 const TIERS_GPU_RUNTIME: &[&str] = &["gpu-runtime"];
 const TIERS_RELEASE: &[&str] = &["release"];
 const TIERS_BUILD_MATRIX: &[&str] = &["build-matrix"];
+const TIERS_DEVICE_SMOKE: &[&str] = &["device-smoke"];
 const TIERS_UI_LINUX: &[&str] = &["ui-linux"];
 const TIERS_UI_MAC: &[&str] = &["ui-mac"];
 const TIERS_NATIVE_UI: &[&str] = &["ui-linux", "ui-mac"];
@@ -2036,6 +2244,16 @@ const ACTIONS: &[ActionSpec] = &[
         &[CaseKind::Failure, CaseKind::Artifact],
     ),
     action(
+        "device-smoke",
+        "launch Android build once on a device or emulator",
+        &[CaseKind::Success, CaseKind::Failure, CaseKind::Unavailable],
+    ),
+    action(
+        "device-smoke",
+        "launch iOS simulator build once",
+        &[CaseKind::Success, CaseKind::Failure, CaseKind::Unavailable],
+    ),
+    action(
         "session-replay",
         "list and describe routes",
         &[CaseKind::Success, CaseKind::Failure, CaseKind::State],
@@ -2319,6 +2537,7 @@ fn action_coverage(spec: &ActionSpec) -> ActionCoverage {
         ),
         "linux-ui" => linux_ui_action_coverage(spec.action),
         "mac-ui" => mac_ui_action_coverage(spec.action),
+        "device-smoke" => device_smoke_action_coverage(spec.action),
         "dogfood" => dogfood_action_coverage(spec.action),
         "dogfood-runtime" => dogfood_runtime_action_coverage(spec.action),
         _ => not_implemented(UNMAPPED_COVERAGE_DETAIL),
@@ -2379,6 +2598,17 @@ fn build_action_coverage(action: &str) -> ActionCoverage {
         "build Linux player" | "build macOS player" => covered(
             TIERS_BUILD_MATRIX,
             "The build-matrix tier runs real dogfood player artifact builds for every declared target platform.",
+        ),
+        _ => not_implemented(UNMAPPED_COVERAGE_DETAIL),
+    }
+}
+
+fn device_smoke_action_coverage(action: &str) -> ActionCoverage {
+    match action {
+        "launch Android build once on a device or emulator"
+        | "launch iOS simulator build once" => covered(
+            TIERS_DEVICE_SMOKE,
+            "The device-smoke tier builds the dogfood player, deploys it to an available Android device/emulator or iOS Simulator, launches once, waits for a survival window, captures logs, and cleans up.",
         ),
         _ => not_implemented(UNMAPPED_COVERAGE_DETAIL),
     }
@@ -2611,6 +2841,14 @@ mod tests {
         assert_eq!(
             VerifyTier::parse("player-builds").unwrap(),
             VerifyTier::BuildMatrix
+        );
+        assert_eq!(
+            VerifyTier::parse("device-smoke").unwrap(),
+            VerifyTier::DeviceSmoke
+        );
+        assert_eq!(
+            VerifyTier::parse("sim-smoke").unwrap(),
+            VerifyTier::DeviceSmoke
         );
         assert!(VerifyTier::parse("macos").is_err());
     }
@@ -2888,6 +3126,7 @@ mod tests {
             .chain(dogfood_runtime_steps())
             .chain(release_steps())
             .chain(build_matrix_steps())
+            .chain(device_smoke_steps())
         {
             assert_eq!(step.program, "cargo");
             assert!(step.timeout >= Duration::from_secs(60), "{}", step.name);
@@ -3003,6 +3242,61 @@ mod tests {
     }
 
     #[test]
+    fn device_smoke_tier_runs_android_and_ios_simulator_launches() {
+        let steps = device_smoke_steps();
+        assert_eq!(steps.len(), 2);
+        assert_eq!(
+            steps[0].kind,
+            StepKind::DeviceSessionRequired(DevicePlatform::Android)
+        );
+        assert_eq!(
+            steps[1].kind,
+            StepKind::DeviceSessionRequired(DevicePlatform::IosSimulator)
+        );
+        for step in &steps {
+            assert!(step.args.contains(&"run"));
+            assert!(step.args.contains(&"--smoke-seconds"));
+            assert!(step.args.contains(&"10"));
+            assert!(step.args.contains(&"samples/dogfood-chess"));
+        }
+        assert!(steps[0].args.contains(&"android"));
+        assert!(steps[1].args.contains(&"ios-sim"));
+    }
+
+    #[test]
+    fn device_smoke_dry_run_reports_device_requirements() {
+        let options = VerifyOptions::parse(vec![
+            "device-smoke".into(),
+            "--dry-run".into(),
+            "--json".into(),
+        ])
+        .unwrap();
+        let steps = options.tier.steps();
+        let plan = verify_plan_json(options.tier, &steps, &options);
+
+        assert_eq!(plan["tier"], "device-smoke");
+        assert_eq!(plan["steps"].as_array().unwrap().len(), 2);
+        assert_eq!(plan["steps"][0]["requires"], "android-device");
+        assert_eq!(plan["steps"][1]["requires"], "ios-simulator");
+    }
+
+    #[test]
+    fn device_probe_parsers_read_ready_devices() {
+        assert_eq!(
+            parse_ready_adb_devices(
+                "List of devices attached\nemulator-5554\tdevice\nabc\toffline\n"
+            ),
+            vec!["emulator-5554".to_string()]
+        );
+        assert_eq!(
+            parse_simctl_devices(
+                "    iPhone 16 Pro (11111111-2222-3333-4444-555555555555) (Booted)\n"
+            ),
+            vec!["11111111-2222-3333-4444-555555555555".to_string()]
+        );
+    }
+
+    #[test]
     fn action_case_labels_are_stable() {
         assert_eq!(CaseKind::Failure.label(), "failure");
         assert_eq!(CaseKind::UndoRedo.label(), "undo-redo");
@@ -3066,6 +3360,13 @@ mod tests {
         ));
         assert_eq!(dogfood_artifacts.status, CoverageStatus::Covered);
         assert_eq!(dogfood_artifacts.tiers, TIERS_DOGFOOD_BUILD_MATRIX);
+
+        let ios_sim_smoke = action_coverage(find_action(
+            "device-smoke",
+            "launch iOS simulator build once",
+        ));
+        assert_eq!(ios_sim_smoke.status, CoverageStatus::Covered);
+        assert_eq!(ios_sim_smoke.tiers, TIERS_DEVICE_SMOKE);
     }
 
     #[test]

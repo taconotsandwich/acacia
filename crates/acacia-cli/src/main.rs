@@ -60,8 +60,9 @@ enum Commands {
 
     /// Build an Acacia project and deploy it to a connected device.
     ///
-    /// Currently Android-only: assembles a debug APK, installs it over `adb`,
-    /// and launches the NativeActivity on the connected device/emulator.
+    /// Android assembles a debug APK, installs it over `adb`, and launches the
+    /// NativeActivity. iOS Simulator builds the generated Xcode project,
+    /// installs the `.app`, and launches it via `simctl`.
     Run {
         /// Path to the project directory.
         #[arg(long, default_value = ".")]
@@ -71,9 +72,14 @@ enum Commands {
         #[arg(long, default_value = "dev")]
         profile: String,
 
-        /// Target platform. Currently only `android` is supported.
+        /// Target platform. Currently supports `android` and `ios-sim`.
         #[arg(long, default_value = "android")]
         target: String,
+
+        /// After launch, wait this many seconds, assert the app is still alive,
+        /// then terminate it. Intended for verifier smoke runs.
+        #[arg(long)]
+        smoke_seconds: Option<u64>,
     },
 
     /// Create a new Acacia project.
@@ -293,6 +299,7 @@ fn main() {
             project,
             profile,
             target,
+            smoke_seconds,
         } => {
             let profile = match profile.parse() {
                 Ok(p) => p,
@@ -308,7 +315,7 @@ fn main() {
                     std::process::exit(1);
                 }
             };
-            cmd_run(&project, profile, target)
+            cmd_run(&project, profile, target, smoke_seconds)
         }
 
         Commands::New {
