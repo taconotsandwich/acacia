@@ -585,6 +585,7 @@ fn c_scalar_type_opt(ty: &str) -> Option<&'static str> {
         "u32" => Some("uint32_t"),
         "u64" => Some("uint64_t"),
         "i32" => Some("int32_t"),
+        "i64" => Some("int64_t"),
         "usize" => Some("size_t"),
         "void" => Some("void"),
         _ => None,
@@ -1169,3 +1170,35 @@ function findExport(root, name) {
   return matches[0];
 }
 "#;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::loader::ApiModel;
+
+    #[test]
+    fn c_bridge_maps_i64_to_stdint_type() {
+        let model = ApiModel::load_str(
+            r#"
+            [[types]]
+            name = "i64"
+            kind = "primitive"
+
+            [[functions]]
+            name = "acacia_test_i64"
+            params = [
+                { name = "value", type = "i64" },
+                { name = "out_value", type = "*mut i64" },
+            ]
+            returns = "i64"
+        "#,
+        )
+        .unwrap();
+
+        let content = emit_web_bridge_c(&model);
+        assert!(content.contains("int64_t value"));
+        assert!(content.contains("int64_t* out_value"));
+        assert!(content.contains("EM_JS(int64_t"));
+        assert!(!content.contains("acacia_i64_t"));
+    }
+}
