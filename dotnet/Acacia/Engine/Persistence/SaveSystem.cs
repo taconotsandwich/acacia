@@ -27,6 +27,126 @@ public static class SaveSystem
             PersistenceRegistry.GetSave<T>());
     }
 
+    public static void Write<T>(
+        int slotIndex,
+        T data,
+        SaveMetadata? metadata = null)
+        where T : class, new()
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        ValidateSlotIndex(slotIndex);
+
+        var gate = SlotLock(slotIndex);
+        gate.Wait();
+        try
+        {
+            var descriptor = DescriptorFor<T>();
+            byte[] encoded = descriptor.Codec.Encode(data);
+            WriteEncoded(slotIndex, descriptor.CurrentSchemaVersion, encoded, metadata);
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    public static SaveReadResult<T> Read<T>(int slotIndex)
+        where T : class, new()
+    {
+        ValidateSlotIndex(slotIndex);
+
+        var gate = SlotLock(slotIndex);
+        gate.Wait();
+        try
+        {
+            var descriptor = DescriptorFor<T>();
+            NativeSaveResult read = ReadNative(slotIndex);
+            if (!read.Exists)
+                return SaveReadResult<T>.Missing;
+
+            byte[] bytes = ApplyMigrations(
+                read.Bytes,
+                read.SchemaVersion,
+                descriptor,
+                out int effectiveVersion,
+                out bool migrated);
+            if (migrated)
+            {
+                SaveMetadata? metadata = MetadataForSlot(slotIndex);
+                WriteEncoded(slotIndex, effectiveVersion, bytes, metadata);
+            }
+
+            var data = descriptor.Codec.Decode(bytes);
+            return new SaveReadResult<T>(true, data, effectiveVersion);
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    public static T ReadOrDefault<T>(int slotIndex)
+        where T : class, new()
+    {
+        var result = Read<T>(slotIndex);
+        return result.Exists ? result.Data! : new T();
+    }
+
+    public static IReadOnlyList<SaveSlotInfo> ListSlots()
+    {
+        byte[] bytes = ListSlotsNative();
+        if (bytes.Length == 0)
+            return Array.Empty<SaveSlotInfo>();
+
+        var nativeSlots = DecodeNativeSlotInfos(bytes);
+        var slots = new SaveSlotInfo[nativeSlots.Length];
+        for (int i = 0; i < nativeSlots.Length; i++)
+            slots[i] = nativeSlots[i].ToPublic();
+
+        return slots;
+    }
+
+    public static bool Exists(int slotIndex)
+    {
+        ValidateSlotIndex(slotIndex);
+
+        var gate = SlotLock(slotIndex);
+        gate.Wait();
+        try
+        {
+            unsafe
+            {
+                byte exists = 0;
+                StatusCode status = global::Acacia.Engine.NativeMethods.acacia_save_exists(
+                    (uint)slotIndex,
+                    (nint)(&exists));
+                ThrowIfFailed(status, "Failed to check save slot existence");
+                return ReadNativeBoolByte(exists, "save slot existence");
+            }
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    public static void DeleteSlot(int slotIndex)
+    {
+        ValidateSlotIndex(slotIndex);
+
+        var gate = SlotLock(slotIndex);
+        gate.Wait();
+        try
+        {
+            StatusCode status = global::Acacia.Engine.NativeMethods.acacia_save_delete((uint)slotIndex);
+            ThrowIfFailed(status, "Failed to delete save slot");
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
     public static async ValueTask WriteAsync<T>(
         int slotIndex,
         T data,
@@ -269,6 +389,150 @@ public static class SaveSystem
         await StartWriteNativeOperation(slotIndex, schemaVersion, encoded, metadata)
             .WaitAsync(cancellationToken)
             .ConfigureAwait(false);
+    }
+
+    private static unsafe void WriteEncoded(
+        int slotIndex,
+        int schemaVersion,
+        byte[] encoded,
+        SaveMetadata? metadata)
+    {
+        using var nativeMetadata = new NativeMetadata(metadata?.ToNativeDictionary());
+
+        fixed (byte* dataPtr = encoded)
+        {
+            StatusCode status = global::Acacia.Engine.NativeMethods.acacia_save_write(
+                (uint)slotIndex,
+                (uint)schemaVersion,
+                encoded.Length == 0 ? IntPtr.Zero : (IntPtr)dataPtr,
+                (uint)encoded.Length,
+                nativeMetadata.Keys,
+                nativeMetadata.Values,
+                nativeMetadata.Count);
+            ThrowIfFailed(status, "Failed to write save slot");
+        }
+    }
+
+    private static SaveMetadata? MetadataForSlot(int slotIndex)
+    {
+        byte[] bytes = ListSlotsNative();
+        if (bytes.Length == 0)
+            return null;
+
+        uint nativeSlotIndex = checked((uint)slotIndex);
+        foreach (var slot in DecodeNativeSlotInfos(bytes))
+        {
+            if (slot.SlotIndex != nativeSlotIndex)
+                continue;
+
+            if (slot.Metadata is null || slot.Metadata.Count == 0)
+                return null;
+
+            var metadata = new SaveMetadata();
+            foreach (var pair in slot.Metadata)
+                metadata[pair.Key] = pair.Value;
+            return metadata;
+        }
+
+        return null;
+    }
+
+    private static unsafe NativeSaveResult ReadNative(int slotIndex)
+    {
+        uint required = 0;
+        uint schemaVersion = 0;
+        StatusCode status = global::Acacia.Engine.NativeMethods.acacia_save_read(
+            (uint)slotIndex,
+            IntPtr.Zero,
+            0,
+            (nint)(&required),
+            (nint)(&schemaVersion));
+
+        if (status == StatusCode.ComponentNotFound)
+        {
+            global::Acacia.Engine.NativeMethods.acacia_clear_error();
+            return NativeSaveResult.Missing;
+        }
+        ThrowIfFailed(status, "Failed to read save slot");
+
+        if (required == 0)
+        {
+            return new NativeSaveResult(
+                true,
+                Array.Empty<byte>(),
+                checked((int)schemaVersion),
+                false);
+        }
+
+        byte[] bytes;
+        while (true)
+        {
+            bytes = new byte[checked((int)required)];
+            uint capacity = checked((uint)bytes.Length);
+            fixed (byte* ptr = bytes)
+            {
+                status = global::Acacia.Engine.NativeMethods.acacia_save_read(
+                    (uint)slotIndex,
+                    (IntPtr)ptr,
+                    capacity,
+                    (nint)(&required),
+                    (nint)(&schemaVersion));
+            }
+
+            if (status == StatusCode.ComponentNotFound)
+            {
+                global::Acacia.Engine.NativeMethods.acacia_clear_error();
+                return NativeSaveResult.Missing;
+            }
+            ThrowIfFailed(status, "Failed to read save slot");
+
+            if (required <= capacity)
+                break;
+        }
+
+        if (required < bytes.Length)
+            Array.Resize(ref bytes, checked((int)required));
+
+        return new NativeSaveResult(
+            true,
+            bytes,
+            checked((int)schemaVersion),
+            false);
+    }
+
+    private static unsafe byte[] ListSlotsNative()
+    {
+        uint required = 0;
+        StatusCode status = global::Acacia.Engine.NativeMethods.acacia_save_list_slots(
+            IntPtr.Zero,
+            0,
+            (nint)(&required));
+        ThrowIfFailed(status, "Failed to list save slots");
+        if (required == 0)
+            return Array.Empty<byte>();
+
+        byte[] bytes;
+        while (true)
+        {
+            bytes = new byte[checked((int)required)];
+            uint capacity = checked((uint)bytes.Length);
+            fixed (byte* ptr = bytes)
+            {
+                status = global::Acacia.Engine.NativeMethods.acacia_save_list_slots(
+                    (IntPtr)ptr,
+                    capacity,
+                    (nint)(&required));
+            }
+            ThrowIfFailed(status, "Failed to list save slots");
+
+            if (required <= capacity)
+                break;
+        }
+
+        if (required < bytes.Length)
+            Array.Resize(ref bytes, checked((int)required));
+
+        return bytes;
     }
 
     private static async ValueTask<SaveMetadata?> MetadataForSlotAsync(
@@ -747,5 +1011,11 @@ public static class SaveSystem
         if (value > 1)
             throw new InvalidOperationException($"{name} returned invalid boolean byte {value}.");
         return value != 0;
+    }
+
+    private static void ThrowIfFailed(StatusCode status, string message)
+    {
+        if (status != StatusCode.Ok)
+            throw new InvalidOperationException(global::Acacia.Engine.NativeErrors.Describe(message, status));
     }
 }

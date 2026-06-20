@@ -728,7 +728,13 @@ value = "HandJoint"
 
                 public static class Boot
                 {
-                    public static void Register() => SaveSystem.Register<PlayerSave>(2);
+                    public static void Register()
+                    {
+                        SaveSystem.Register<PlayerSave>(2);
+                        SaveSystem.Write(0, new PlayerSave());
+                        _ = SaveSystem.Read<PlayerSave>(0);
+                        _ = SaveSystem.ReadOrDefault<PlayerSave>(0);
+                    }
                 }
             }
             """;
