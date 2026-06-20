@@ -759,7 +759,7 @@ public class VisualElement
                 ThrowIfFailed(status, "Failed to read UI element attribute");
             }
 
-            if (outLen == 0)
+            if (outPtr == 0 || outLen == 0)
             {
                 return null;
             }
