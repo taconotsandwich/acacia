@@ -666,6 +666,10 @@ fn acaciadata_type(body: &str) -> Option<&str> {
 /// lack one. The value is read back from each asset's own `type` header so the
 /// registry stays in sync with the files — callers must therefore write the
 /// `.acaciadata` files before calling this.
+///
+/// `path` is spelled relative to the assets directory (e.g. `rendering/...`),
+/// matching how the import pipeline keys assets; the on-disk read therefore
+/// resolves it under `<project_dir>/assets`.
 fn asset_registry_toml(
     project_dir: &Path,
     entries: &[(&str, uuid::Uuid)],
@@ -680,7 +684,7 @@ fn asset_registry_toml(
         content.push_str(path);
         content.push_str("\"\n");
         if path.ends_with(".acaciadata") {
-            let body = std::fs::read_to_string(project_dir.join(path))?;
+            let body = std::fs::read_to_string(project_dir.join("assets").join(path))?;
             if let Some(type_name) = acaciadata_type(&body) {
                 content.push_str("type_name = \"");
                 content.push_str(type_name);
@@ -759,85 +763,76 @@ pub fn create_project(
         manifest_template.replace("{name}", name),
     )?;
     let render_assets = [
-        ("assets/rendering/default_renderer.acaciadata", renderer_id),
+        ("rendering/default_renderer.acaciadata", renderer_id),
         (
-            "assets/rendering/samples/forward_plus_renderer.acaciadata",
+            "rendering/samples/forward_plus_renderer.acaciadata",
             forward_plus_renderer_id,
         ),
         (
-            "assets/rendering/samples/deferred_renderer.acaciadata",
+            "rendering/samples/deferred_renderer.acaciadata",
             deferred_renderer_id,
         ),
         (
-            "assets/rendering/features/shadow_csm.acaciadata",
+            "rendering/features/shadow_csm.acaciadata",
             shadow_feature_id,
         ),
+        ("rendering/features/opaque.acaciadata", opaque_feature_id),
         (
-            "assets/rendering/features/opaque.acaciadata",
-            opaque_feature_id,
-        ),
-        (
-            "assets/rendering/features/forward_plus_lighting.acaciadata",
+            "rendering/features/forward_plus_lighting.acaciadata",
             forward_plus_feature_id,
         ),
+        ("rendering/features/skybox.acaciadata", skybox_feature_id),
+        ("rendering/features/tonemap.acaciadata", tonemap_feature_id),
         (
-            "assets/rendering/features/skybox.acaciadata",
-            skybox_feature_id,
-        ),
-        (
-            "assets/rendering/features/tonemap.acaciadata",
-            tonemap_feature_id,
-        ),
-        (
-            "assets/rendering/features/ui_overlay.acaciadata",
+            "rendering/features/ui_overlay.acaciadata",
             ui_overlay_feature_id,
         ),
         (
-            "assets/rendering/features/composite.acaciadata",
+            "rendering/features/composite.acaciadata",
             composite_feature_id,
         ),
         (
-            "assets/rendering/features/deferred_gbuffer.acaciadata",
+            "rendering/features/deferred_gbuffer.acaciadata",
             gbuffer_feature_id,
         ),
         (
-            "assets/rendering/features/deferred_depth_copy.acaciadata",
+            "rendering/features/deferred_depth_copy.acaciadata",
             depth_copy_feature_id,
         ),
         (
-            "assets/rendering/features/deferred_decals.acaciadata",
+            "rendering/features/deferred_decals.acaciadata",
             decal_feature_id,
         ),
         (
-            "assets/rendering/features/deferred_ssao.acaciadata",
+            "rendering/features/deferred_ssao.acaciadata",
             ssao_feature_id,
         ),
         (
-            "assets/rendering/features/deferred_lighting.acaciadata",
+            "rendering/features/deferred_lighting.acaciadata",
             deferred_lighting_feature_id,
         ),
         (
-            "assets/rendering/features/deferred_skybox.acaciadata",
+            "rendering/features/deferred_skybox.acaciadata",
             deferred_skybox_feature_id,
         ),
         (
-            "assets/rendering/features/deferred_bloom.acaciadata",
+            "rendering/features/deferred_bloom.acaciadata",
             bloom_feature_id,
         ),
         (
-            "assets/rendering/features/deferred_color_grading.acaciadata",
+            "rendering/features/deferred_color_grading.acaciadata",
             color_grading_feature_id,
         ),
         (
-            "assets/rendering/features/deferred_tonemap.acaciadata",
+            "rendering/features/deferred_tonemap.acaciadata",
             deferred_tonemap_feature_id,
         ),
         (
-            "assets/rendering/features/deferred_anti_aliasing.acaciadata",
+            "rendering/features/deferred_anti_aliasing.acaciadata",
             anti_aliasing_feature_id,
         ),
         (
-            "assets/rendering/features/deferred_composite.acaciadata",
+            "rendering/features/deferred_composite.acaciadata",
             deferred_composite_feature_id,
         ),
     ];
@@ -1132,7 +1127,7 @@ mod tests {
             if !path.ends_with(".acaciadata") {
                 continue;
             }
-            let body = std::fs::read_to_string(project.join(path)).unwrap();
+            let body = std::fs::read_to_string(project.join("assets").join(path)).unwrap();
             let expected = acaciadata_type(&body).unwrap();
             assert!(
                 entry.contains(&format!("type_name = \"{expected}\"")),
@@ -1209,6 +1204,46 @@ mod tests {
         assert!(project_path
             .join("assets/scripts/ProjectAudioBuses.g.cs")
             .exists());
+    }
+
+    #[test]
+    fn registry_paths_are_assets_dir_relative() {
+        // The import pipeline registers assets by path relative to the
+        // assets directory. A scaffold entry under a different spelling
+        // ("assets/...") collides with the importer's entry by key, which
+        // skips the type_name update and later fails `acacia build` for
+        // every fresh project ("is .acaciadata but has no registry
+        // type_name").
+        let dir = tempfile::tempdir().unwrap();
+        let project_path = dir.path().join("registry-test");
+
+        create_project(&project_path, "registry-test", ScaffoldOptions::default()).unwrap();
+
+        let registry = std::fs::read_to_string(project_path.join("assets.registry")).unwrap();
+        let parsed: toml::Table = toml::from_str(&registry).unwrap();
+        let assets = parsed["assets"].as_array().unwrap();
+        assert!(!assets.is_empty());
+        for asset in assets {
+            let path = asset["path"].as_str().unwrap();
+            assert!(
+                !path.starts_with("assets/"),
+                "registry path '{path}' must be relative to the assets directory"
+            );
+        }
+
+        // The render pipeline settings reference the default renderer by the
+        // pre-registered id; the registry entry must pair that id with the
+        // assets-dir-relative path.
+        let pipeline = std::fs::read_to_string(
+            project_path.join("ProjectSettings/render_pipeline.acaciadata"),
+        )
+        .unwrap();
+        let pipeline: toml::Table = toml::from_str(&pipeline).unwrap();
+        let renderer_id = pipeline["default_renderer"].as_str().unwrap();
+        assert!(assets.iter().any(|asset| {
+            asset["path"].as_str() == Some("rendering/default_renderer.acaciadata")
+                && asset["id"].as_str() == Some(renderer_id)
+        }));
     }
 
     #[test]

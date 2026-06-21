@@ -2172,9 +2172,15 @@ fn attach_pending_managed_scripts_report(
             return report;
         }
         if out_ptr.is_null() || out_len <= 0 {
+            let names: Vec<&str> = entries
+                .iter()
+                .map(|entry| entry.script_name.as_str())
+                .collect();
             tracing::warn!(
-                "managed play enter created no scripts from {} authored entries",
-                entries.len()
+                "managed play enter created no scripts from {} authored entries: [{}] \
+                 (each name must match a registered script's fully qualified type name)",
+                entries.len(),
+                names.join(", ")
             );
             if !out_ptr.is_null() {
                 unsafe { (play.free)(out_ptr) };

@@ -395,6 +395,12 @@ csharp_type = "NavMeshObstacle3D"
 rust_probe = "world.get_component::<acacia_navigation::NavMeshObstacle>(entity).is_some()"
 
 [[managed_components]]
+id = 61
+name = "Tilemap"
+csharp_type = "Tilemap"
+rust_probe = "world.get_component::<acacia_tilemap::Tilemap>(entity).is_some()"
+
+[[managed_components]]
 id = 62
 name = "NavMeshAgent2D"
 csharp_type = "NavMeshAgent2D"
@@ -411,9 +417,3 @@ id = 64
 name = "NavMeshObstacle2D"
 csharp_type = "NavMeshObstacle2D"
 rust_probe = "world.get_component::<acacia_navigation::NavMeshObstacle2D>(entity).is_some()"
-
-[[managed_components]]
-id = 61
-name = "Tilemap"
-csharp_type = "Tilemap"
-rust_probe = "world.get_component::<acacia_tilemap::Tilemap>(entity).is_some()"

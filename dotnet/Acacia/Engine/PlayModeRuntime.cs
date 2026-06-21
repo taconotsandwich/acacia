@@ -90,6 +90,8 @@ public static class PlayModeRuntime
                         out byte mask,
                         out AcaciaScript? behaviour))
                     {
+                        Console.Error.WriteLine(
+                            $"[Acacia] PlayModeRuntime.Enter: no registered script factory named '{scriptName}', skipping");
                         continue;
                     }
                     if (behaviour == null) continue;
