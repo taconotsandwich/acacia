@@ -26,6 +26,7 @@ pub mod tiled_map_importer;
 pub mod tileset_importer;
 pub mod tileset_settings;
 pub mod ui_document_importer;
+pub mod video_importer;
 pub mod watcher;
 
 pub use aseprite_importer::AsepriteImporter;

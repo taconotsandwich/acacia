@@ -193,6 +193,7 @@ public sealed class UiDocument
             "slider" => new Slider(),
             "listview" or "list-view" => new ListView(),
             "treeview" or "tree-view" => new TreeView(),
+            "video" => new Video(),
             "visualelement" or "visual-element" => new VisualElement(),
             _ => throw new InvalidDataException($"Unsupported UI element tag '{tagName}'."),
         };
@@ -376,6 +377,7 @@ public sealed class UiDocument
             Slider => "Slider",
             ListView => "ListView",
             TreeView => "TreeView",
+            Video => "Video",
             _ => "VisualElement",
         };
 }

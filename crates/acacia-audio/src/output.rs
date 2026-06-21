@@ -41,7 +41,10 @@ impl AudioOutputStream {
     ///
     /// The `AudioMixerState` is moved into the audio thread closure and is
     /// exclusively owned by it -- no Arc/Mutex needed.
-    pub fn open(config: &AudioConfig, command_rx: Receiver<AudioCommand>) -> Result<Self, String> {
+    pub fn open(
+        config: &AudioConfig,
+        command_rx: Receiver<AudioCommand>,
+    ) -> Result<(Self, std::sync::Arc<crate::clock::DspClock>), String> {
         let host = cpal::default_host();
         let device = host
             .default_output_device()
@@ -76,6 +79,9 @@ impl AudioOutputStream {
             sample_rate,
             mixer_config.physical_voices as usize,
         );
+        // Capture a shared handle to the DSP clock before the mixer moves into
+        // the (non-Send-safe) cpal callback, so other threads can read it.
+        let clock = mixer.clock_handle();
 
         let stream_config = cpal::StreamConfig {
             channels: channels as u16,
@@ -119,7 +125,7 @@ impl AudioOutputStream {
             .play()
             .map_err(|e| format!("failed to start audio stream: {e}"))?;
 
-        Ok(Self { _stream: stream })
+        Ok((Self { _stream: stream }, clock))
     }
 
     /// Keep this stream alive for the rest of the process.
@@ -147,7 +153,7 @@ mod tests {
     #[ignore = "requires a real default audio output device"]
     fn audio_output_device_smoke_opens_default_stream() {
         let (_tx, rx) = crossbeam_channel::unbounded();
-        let stream = AudioOutputStream::open(&AudioConfig::default(), rx)
+        let (stream, _clock) = AudioOutputStream::open(&AudioConfig::default(), rx)
             .expect("default audio output stream should open");
         std::thread::sleep(std::time::Duration::from_millis(50));
         drop(stream);

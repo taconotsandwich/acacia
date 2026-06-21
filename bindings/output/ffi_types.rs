@@ -738,6 +738,34 @@ pub struct FfiFfiUiEvent {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiVideoPlayer {
+    pub time: f64,
+    pub length: f64,
+    pub texture: u64,
+    pub speed: f32,
+    pub frame_rate: f32,
+    pub frame: u32,
+    pub frame_count: u32,
+    pub width: u32,
+    pub height: u32,
+    pub looping: u8,
+    pub render_mode: u8,
+    pub desired_state: u8,
+    pub state: u8,
+    pub has_clip: u8,
+    pub is_prepared: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiVideoEvent {
+    pub entity: u64,
+    pub dom_index: u32,
+    pub event_type: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiWindowDescriptor {
     pub title_ptr: *const u8,
     pub title_len: i32,

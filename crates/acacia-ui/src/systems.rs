@@ -1736,6 +1736,9 @@ impl DrawListBuilder {
     }
 
     fn push_image(&mut self, image: UiImageInstance) {
+        // Each image batch binds a single texture, so a key change flushes the
+        // pending batches (mirroring the scissor-change flush). This also
+        // splits distinct `<Video>` surfaces, which carry `video:<n>` keys.
         let pending_image_count =
             self.draw_list.image_instances.len() as u32 - self.image_batch_start;
         if pending_image_count == 0 {

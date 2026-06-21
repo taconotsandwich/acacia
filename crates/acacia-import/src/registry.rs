@@ -129,6 +129,7 @@ impl ImporterRegistry {
         });
         registry.register(crate::shader_importer::ShaderImporter);
         registry.register(crate::audio_importer::AudioImporter);
+        registry.register(crate::video_importer::VideoImporter);
         registry.register(crate::sprite_atlas_importer::SpriteAtlasImporter);
         registry.register(crate::sprite_anim_importer::SpriteAnimImporter);
         registry.register(crate::sprite_sheet_importer::SpriteSheetImporter);

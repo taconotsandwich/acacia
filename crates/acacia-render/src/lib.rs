@@ -6,6 +6,7 @@ pub mod compile;
 pub mod components;
 pub mod config;
 pub mod context;
+pub mod cutscene;
 pub mod debug;
 pub mod decal;
 pub mod error;
@@ -49,6 +50,7 @@ pub use components::{
 };
 pub use config::{FeatureConfig, FeatureRegistry, PipelineConfig, RenderTargetConfig};
 pub use context::{ComputePassContext, RenderPassContext, RenderResources};
+pub use cutscene::VideoCutscene;
 pub use decal::{Decal, DecalChannels};
 pub use error::RenderGraphError;
 pub use feature::{PipelineSlot, RenderFeature};

@@ -834,6 +834,13 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_ui_hit_test_window();
         fn acacia_ui_query();
         fn acacia_ui_query_on();
+        fn acacia_video_events_read();
+        fn acacia_video_player_clear_clip();
+        fn acacia_video_player_get();
+        fn acacia_video_player_seek();
+        fn acacia_video_player_seek_frame();
+        fn acacia_video_player_set();
+        fn acacia_video_player_set_clip();
         fn acacia_window_create();
         fn acacia_window_exists();
         fn acacia_window_get_cursor_lock_mode_by_id();
@@ -1690,6 +1697,13 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_ui_hit_test_window as *const () as usize);
     black_box(acacia_ui_query as *const () as usize);
     black_box(acacia_ui_query_on as *const () as usize);
+    black_box(acacia_video_events_read as *const () as usize);
+    black_box(acacia_video_player_clear_clip as *const () as usize);
+    black_box(acacia_video_player_get as *const () as usize);
+    black_box(acacia_video_player_seek as *const () as usize);
+    black_box(acacia_video_player_seek_frame as *const () as usize);
+    black_box(acacia_video_player_set as *const () as usize);
+    black_box(acacia_video_player_set_clip as *const () as usize);
     black_box(acacia_window_create as *const () as usize);
     black_box(acacia_window_exists as *const () as usize);
     black_box(acacia_window_get_cursor_lock_mode_by_id as *const () as usize);

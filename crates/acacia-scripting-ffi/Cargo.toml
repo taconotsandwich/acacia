@@ -40,6 +40,8 @@ acacia-terrain = { path = "../acacia-terrain" }
 acacia-tilemap = { path = "../acacia-tilemap" }
 acacia-tween = { path = "../acacia-tween" }
 acacia-vfx = { path = "../acacia-vfx" }
+# Only the in-world VideoPlayer component is needed here (no UI/audio surfaces).
+acacia-video = { path = "../acacia-video", default-features = false, features = ["world"] }
 dashmap.workspace = true
 glam.workspace = true
 uuid.workspace = true

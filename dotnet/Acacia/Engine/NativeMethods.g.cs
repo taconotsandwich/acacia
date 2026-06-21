@@ -3172,6 +3172,34 @@ internal static partial class NativeMethods
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern StatusCode acacia_ui_free_string(IntPtr ptr, int len);
 
+    /// <summary>Read the VideoPlayer component from an entity (time/length/frame metadata/dimensions/state are read-only).</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_video_player_get(Entity entity, IntPtr @out);
+
+    /// <summary>Write the VideoPlayer transport and render mode (looping, speed, render_mode, desired_state) to an entity.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_video_player_set(Entity entity, IntPtr data);
+
+    /// <summary>Assign the clip this player presents, by a loaded VideoClip asset handle.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_video_player_set_clip(Entity entity, ulong asset_handle);
+
+    /// <summary>Clear the assigned clip; the player stops presenting and frees its texture.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_video_player_clear_clip(Entity entity);
+
+    /// <summary>Request a one-shot seek to the given position in seconds.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_video_player_seek(Entity entity, double seconds);
+
+    /// <summary>Request a one-shot seek to the given decoded frame index.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern StatusCode acacia_video_player_seek_frame(Entity entity, uint frame);
+
+    /// <summary>Drain queued video lifecycle events into a caller-provided buffer.</summary>
+    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
+    internal static extern int acacia_video_events_read(IntPtr out_events, int out_capacity);
+
     /// <summary>Return the stable id of the primary runtime window.</summary>
     [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
     internal static extern ulong acacia_window_primary_id();

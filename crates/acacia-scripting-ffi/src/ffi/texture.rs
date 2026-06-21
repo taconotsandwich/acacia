@@ -768,7 +768,7 @@ fn read_runtime_texture_pixel(
     let offset = ((y as usize * width as usize) + x as usize) * bpp;
     let pixel = pixels.get(offset..offset + bpp)?;
     Some(match format {
-        RuntimeTextureFormat::RGBA8 => [
+        RuntimeTextureFormat::RGBA8 | RuntimeTextureFormat::RGBA8Srgb => [
             pixel[0] as f32 / 255.0,
             pixel[1] as f32 / 255.0,
             pixel[2] as f32 / 255.0,

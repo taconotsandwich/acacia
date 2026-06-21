@@ -16,6 +16,9 @@ pub struct UiBatch {
     pub instance_start: u32,
     pub instance_count: u32,
     pub scissor: Option<[u32; 4]>,
+    /// Source key for `Image` batches. For static background images this is the
+    /// image path; for a `<Video>` surface it is the `video:<n>` sentinel (see
+    /// `UiGpuBuffers::image_bind_group`). `None` for non-image batches.
     pub image_key: Option<String>,
 }
 

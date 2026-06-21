@@ -67,11 +67,13 @@ public sealed class UiApiTests
                 "Acacia.UI.Controls.ListView",
                 "Acacia.UI.Controls.ListView`1",
                 "Acacia.UI.Controls.Panel",
+                "Acacia.UI.Controls.PlaybackState",
                 "Acacia.UI.Controls.Slider",
                 "Acacia.UI.Controls.TextField",
                 "Acacia.UI.Controls.Toggle",
                 "Acacia.UI.Controls.TreeView",
                 "Acacia.UI.Controls.TreeView`1",
+                "Acacia.UI.Controls.Video",
                 "Acacia.UI.KeyEvent",
                 "Acacia.UI.PointerEvent",
                 "Acacia.UI.Style",
@@ -512,6 +514,57 @@ public sealed class UiApiTests
         Assert.Equal("primary danger", button.GetAttribute("class"));
         Assert.Equal("flex", button.Style.Display);
         Assert.Equal("120px", button.Style.Width);
+    }
+
+    [Fact]
+    public void VideoControl_ParsesAttributesAndDrivesPlayback()
+    {
+        var document = UiDocument.Parse(
+            "<Panel name=\"root\"><Video name=\"screen\" src=\"intro.gif\" loop=\"true\" autoplay=\"true\" playback-speed=\"0.5\" /></Panel>");
+
+        var video = document.Root.Q<Video>("screen");
+
+        Assert.NotNull(video);
+        Assert.Equal("intro.gif", video!.Src);
+        Assert.True(video.Loop);
+        Assert.True(video.Autoplay);
+        Assert.Equal(0.5f, video.PlaybackSpeed);
+
+        video.Play();
+        Assert.Equal("true", video.GetAttribute("data-playing"));
+        video.Pause();
+        Assert.Equal("false", video.GetAttribute("data-playing"));
+        video.Stop();
+        Assert.Equal("stopped", video.GetAttribute("data-playing"));
+
+        // The element serializes back to a <Video> tag for native canvas sync.
+        var markup = new UiDocument(video).ToMarkup(Array.Empty<StyleSheet>());
+        Assert.Contains("Video", markup);
+    }
+
+    [Fact]
+    public void VideoControl_SeekAndStatusGetters()
+    {
+        var video = new Video();
+
+        video.Seek(1.5f);
+        Assert.Equal("1.5", video.GetAttribute("data-seek"));
+
+        // Defaults when the engine has not written status attributes yet.
+        Assert.Equal(0f, video.Position);
+        Assert.Equal(0f, video.Duration);
+        Assert.Equal(0f, video.Progress);
+        Assert.Equal(PlaybackState.Stopped, video.State);
+
+        // The engine publishes status as data-* attributes each frame.
+        video.SetAttribute("data-position", "0.5");
+        video.SetAttribute("data-duration", "2");
+        video.SetAttribute("data-state", "paused");
+
+        Assert.Equal(0.5f, video.Position);
+        Assert.Equal(2f, video.Duration);
+        Assert.Equal(0.25f, video.Progress);
+        Assert.Equal(PlaybackState.Paused, video.State);
     }
 
     [Fact]

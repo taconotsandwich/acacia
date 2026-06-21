@@ -49,4 +49,5 @@ pub mod tilemap;
 pub mod trail_renderer;
 pub mod tween;
 pub mod ui;
+pub mod video_player;
 pub mod window;

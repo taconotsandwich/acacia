@@ -772,6 +772,34 @@ internal struct FfiUiEvent
 }
 
 [StructLayout(LayoutKind.Sequential)]
+internal struct FfiVideoPlayer
+{
+    public double Time;
+    public double Length;
+    public ulong Texture;
+    public float Speed;
+    public float FrameRate;
+    public uint Frame;
+    public uint FrameCount;
+    public uint Width;
+    public uint Height;
+    public byte Looping;
+    public byte RenderMode;
+    public byte DesiredState;
+    public byte State;
+    public byte HasClip;
+    public byte IsPrepared;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiVideoEvent
+{
+    public ulong Entity;
+    public uint DomIndex;
+    public byte EventType;
+}
+
+[StructLayout(LayoutKind.Sequential)]
 internal struct FfiWindowDescriptor
 {
     public IntPtr TitlePtr;

@@ -32,6 +32,7 @@ use acacia_terrain::TerrainPlugin;
 use acacia_tilemap::TilemapPlugin;
 use acacia_ui::UiPlugin;
 use acacia_vfx::VfxPlugin;
+use acacia_video::VideoPlugin;
 
 /// Assemble the manifest of built-in authoring components by harvesting the
 /// descriptors registered by the engine plugins during their headless `build`
@@ -61,6 +62,10 @@ pub fn build_builtin_manifest() -> DescriptorManifest {
     app.add_plugin(TerrainPlugin);
     // Navigation (NavMeshSurface / Agent / Obstacle / AreaModifier / OffMeshLink).
     app.add_plugin(NavigationPlugin);
+    // In-world video surface (VideoPlayer). Data-only here: the GPU cutscene
+    // splice lives in `VideoCutsceneRenderPlugin`, which we deliberately omit so
+    // this harvest stays headless and warning-free.
+    app.add_plugin(VideoPlugin);
 
     // The 2D family. Each plugin's `build` is data-only (no GPU / window /
     // audio): descriptors register through the `NodeComponentRegistry` and the
@@ -284,6 +289,49 @@ mod tests {
                 "built-in manifest is missing the `{expected}` authoring component; got {names:?}"
             );
         }
+    }
+
+    /// The in-world video surface (`VideoPlugin`) must surface its `VideoPlayer`
+    /// authoring component so the editor's Add Component picker offers it and a
+    /// saved scene round-trips it. Drop `VideoPlugin` from the harvest and the
+    /// component vanishes from the inspector. The `clip` field must harvest as an
+    /// `AssetRef` so the inspector renders a clip reference picker.
+    #[test]
+    fn builtin_manifest_contains_video_player() {
+        use acacia_api_desc::{ComponentCategory, FieldType};
+
+        let manifest = build_builtin_manifest();
+        let descriptor = component(&manifest, "VideoPlayer");
+
+        assert_eq!(
+            descriptor.category,
+            ComponentCategory::Rendering,
+            "VideoPlayer should be categorized Rendering, got {:?}",
+            descriptor.category
+        );
+        assert!(
+            descriptor.classification.authoring,
+            "VideoPlayer should be authoring-classified so the Add Component picker offers it"
+        );
+
+        let field_names: Vec<&str> = descriptor
+            .fields
+            .iter()
+            .map(|field| field.name.as_str())
+            .collect();
+        for expected in ["clip", "render_mode", "looping", "speed", "desired_state"] {
+            assert!(
+                field_names.contains(&expected),
+                "VideoPlayer is missing the `{expected}` authored field; got {field_names:?}"
+            );
+        }
+
+        let clip = field(descriptor, "clip");
+        assert!(
+            matches!(clip.ty, FieldType::AssetRef { .. }),
+            "VideoPlayer.clip should harvest as an AssetRef so the inspector shows a clip picker, got {:?}",
+            clip.ty
+        );
     }
 
     /// The 2D family (`SpritePlugin` / `Physics2DPlugin` / `TilemapPlugin` /

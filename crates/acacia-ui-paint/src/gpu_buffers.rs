@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use acacia_ecs::Resource;
 use acacia_image::{Image, ImageFormat};
@@ -73,7 +73,10 @@ pub struct UiGpuBuffers {
     pub text_atlas_bg: Option<wgpu::BindGroup>,
     pub shadow_bg: Option<wgpu::BindGroup>,
     pub image_bg: Option<wgpu::BindGroup>,
-    pub image_atlas_bg: Option<wgpu::BindGroup>,
+    /// Per-surface-key bind groups for per-frame image surfaces (e.g. several
+    /// `<Video>` elements), so each can sample its own texture. Keyed by the
+    /// `video:<n>` surface key; static background images use `image_textures`.
+    pub image_bind_groups: HashMap<u32, wgpu::BindGroup>,
 
     pub rect_capacity: usize,
     pub text_capacity: usize,
@@ -83,6 +86,11 @@ pub struct UiGpuBuffers {
     pub view_stride: u32,
 
     pub image_textures: HashMap<String, ImageTextureEntry>,
+
+    /// Persistent textures for per-frame-updated background images (e.g. video),
+    /// keyed by texture key. Reused across frames; a texture is reallocated only
+    /// when its dimensions change.
+    pub video_surfaces: HashMap<u32, (wgpu::Texture, wgpu::TextureView)>,
 }
 
 impl Resource for UiGpuBuffers {}
@@ -109,7 +117,7 @@ impl UiGpuBuffers {
             text_atlas_bg: None,
             shadow_bg: None,
             image_bg: None,
-            image_atlas_bg: None,
+            image_bind_groups: HashMap::new(),
             rect_capacity: 0,
             text_capacity: 0,
             shadow_capacity: 0,
@@ -117,6 +125,7 @@ impl UiGpuBuffers {
             view_capacity: 0,
             view_stride: 0,
             image_textures: HashMap::new(),
+            video_surfaces: HashMap::new(),
         }
     }
 
@@ -485,22 +494,6 @@ impl UiGpuBuffers {
             ],
         });
 
-        // Kept for compatibility with callers that still read the legacy field.
-        self.image_atlas_bg = Some(device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("ui_image_atlas_bg"),
-            layout: &pipeline_res.text_bg_layout,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: wgpu::BindingResource::TextureView(&view),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: wgpu::BindingResource::Sampler(&pipeline_res.sampler),
-                },
-            ],
-        }));
-
         self.image_textures.insert(
             key.to_string(),
             ImageTextureEntry {
@@ -530,8 +523,116 @@ impl UiGpuBuffers {
         self.image_textures.contains_key(key)
     }
 
+    /// Resolve the image bind group for a draw-list `image_key`.
+    ///
+    /// Static background images are stored in `image_textures` keyed by path.
+    /// A `<Video>` surface uses a `video:<n>` sentinel (see `video_surfaces`),
+    /// in which case its per-frame texture is looked up in `image_bind_groups`
+    /// by the parsed surface key.
     pub fn image_bind_group(&self, key: &str) -> Option<&wgpu::BindGroup> {
+        if let Some(surface_key) = key
+            .strip_prefix("video:")
+            .and_then(|n| n.parse::<u32>().ok())
+        {
+            return self.image_bind_groups.get(&surface_key);
+        }
         self.image_textures.get(key).map(|entry| &entry.bind_group)
+    }
+
+    /// Upload raw RGBA8 pixels into the image slot identified by `key`, reusing
+    /// a persistent GPU texture across frames.
+    ///
+    /// Each `key` owns its own texture, so multiple image nodes (e.g. several
+    /// `<Video>` elements) can be presented in the same frame. The texture is
+    /// allocated once per key and only reallocated when its dimensions change,
+    /// so this is safe to call every frame. The texture is `Rgba8UnormSrgb`, so
+    /// callers should provide sRGB-encoded bytes (as decoders typically do).
+    pub fn upload_surface_rgba(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        pipeline_res: &UiPipelineRes,
+        key: u32,
+        width: u32,
+        height: u32,
+        rgba: &[u8],
+    ) {
+        if width == 0 || height == 0 || rgba.len() != (width as usize * height as usize * 4) {
+            return;
+        }
+
+        let need_alloc = match self.video_surfaces.get(&key) {
+            Some((texture, _)) => texture.width() != width || texture.height() != height,
+            None => true,
+        };
+
+        if need_alloc {
+            let texture = device.create_texture(&wgpu::TextureDescriptor {
+                label: Some("ui_video_texture"),
+                size: wgpu::Extent3d {
+                    width,
+                    height,
+                    depth_or_array_layers: 1,
+                },
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: wgpu::TextureDimension::D2,
+                format: wgpu::TextureFormat::Rgba8UnormSrgb,
+                usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+                view_formats: &[],
+            });
+            let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+
+            self.image_bind_groups.insert(
+                key,
+                device.create_bind_group(&wgpu::BindGroupDescriptor {
+                    label: Some("ui_image_atlas_bg_video"),
+                    layout: &pipeline_res.text_bg_layout,
+                    entries: &[
+                        wgpu::BindGroupEntry {
+                            binding: 0,
+                            resource: wgpu::BindingResource::TextureView(&view),
+                        },
+                        wgpu::BindGroupEntry {
+                            binding: 1,
+                            resource: wgpu::BindingResource::Sampler(&pipeline_res.sampler),
+                        },
+                    ],
+                }),
+            );
+
+            self.video_surfaces.insert(key, (texture, view));
+        }
+
+        if let Some((texture, _)) = self.video_surfaces.get(&key) {
+            queue.write_texture(
+                wgpu::TexelCopyTextureInfo {
+                    texture,
+                    mip_level: 0,
+                    origin: wgpu::Origin3d::ZERO,
+                    aspect: wgpu::TextureAspect::All,
+                },
+                rgba,
+                wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(width * 4),
+                    rows_per_image: Some(height),
+                },
+                wgpu::Extent3d {
+                    width,
+                    height,
+                    depth_or_array_layers: 1,
+                },
+            );
+        }
+    }
+
+    /// Drop video surface textures and bind groups whose key is no longer live
+    /// (e.g. a `<Video>` node was removed), preventing per-key leaks. Key 0
+    /// (static background images) is always retained.
+    pub fn clear_unused_surfaces(&mut self, live_keys: &HashSet<u32>) {
+        self.video_surfaces.retain(|k, _| live_keys.contains(k));
+        self.image_bind_groups.retain(|k, _| live_keys.contains(k));
     }
 
     pub fn view_dynamic_offset(&self, index: usize) -> u32 {

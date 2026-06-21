@@ -6692,7 +6692,7 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
                     "template",
                     "string",
                     true,
-                    "Template key: panel, label, button, or image.",
+                    "Template key: panel, label, button, image, or video.",
                 ),
             ],
             "string inserted data-acacia-id",

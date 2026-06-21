@@ -242,6 +242,12 @@ impl RuntimePlayBackend {
         app.add_plugin(NodePlugin);
         app.add_plugin(PhysicsPlugin);
         app.add_plugin(acacia_ui::UiPlugin);
+        // Register the VideoPlayer component/descriptor so a non-scripted world
+        // carrying one is not dropped during canonicalization. This physics-only
+        // backend has no render stack, so `video_world_system` early-returns (no
+        // TextureStore/MaterialStore) -- the component round-trips but does not
+        // decode here.
+        app.add_plugin(acacia_video::VideoPlugin);
         // Register the layers provider so a later `load_all_settings` applies the
         // project's authored layer names and collision matrices to this world
         // (the physics plugin's `apply_collision_matrix` system reads the
@@ -269,7 +275,13 @@ impl RuntimePlayBackend {
         app.add_plugin(GpuPlugin);
         // RenderPipeline + render_pipeline_system in Phase::Render.
         app.add_plugin(UnlitPlugin);
+        // In-world video: the component/descriptor + world system that decodes
+        // clips into runtime textures.
+        app.add_plugin(acacia_video::VideoPlugin);
         app.add_plugin(acacia_ui::UiPlugin);
+        // After UiPlugin so the fullscreen cutscene splices before `ui_overlay`
+        // (it draws over the rendered world, under the UI).
+        app.add_plugin(acacia_video::VideoCutsceneRenderPlugin);
         // GlobalTransform3D is not auto-registered by the plugins above; the
         // renderer reads world-space transforms from it (registration is
         // idempotent if a plugin already did it).
@@ -292,6 +304,11 @@ impl RuntimePlayBackend {
         app.add_plugin(acacia_tween::TweenPlugin::default());
         app.add_plugin(ConsolePlugin);
         app.add_plugin(acacia_ui::UiPlugin);
+        // Register the VideoPlayer component so scripts can resolve/drive it via
+        // the FFI (Play/Pause/seek/SetClip). This backend has no render stack, so
+        // `video_world_system` early-returns -- transport state is stored on the
+        // component but no GPU decode happens headlessly.
+        app.add_plugin(acacia_video::VideoPlugin);
         // The scripting input FFI (`Keyboard.Current.IsPressed`, etc.) reads raw
         // device state from an `InputResource`, and panics if the resource is
         // absent. We do not add the full `InputPlugin` (its poll system would
@@ -1551,6 +1568,55 @@ mod tests {
                 .get_resource::<acacia_sprite::SortLayers>()
                 .is_some(),
             "2D editor play must install sprite runtime resources"
+        );
+    }
+
+    #[test]
+    fn play_apps_register_video_player_and_render_app_splices_cutscene() {
+        // Physics-only play must still register VideoPlayer so a non-scripted
+        // video world is not dropped at canonicalization.
+        let app = RuntimePlayBackend::build_app();
+        let registry = app.world.get_resource::<NodeComponentRegistry>().unwrap();
+        assert!(
+            registry.get_by_name("VideoPlayer").is_some(),
+            "physics-only play must preserve VideoPlayer when canonicalizing worlds"
+        );
+
+        // The scripting backend must also register it: all three play tiers
+        // canonicalize worlds, so any one missing VideoPlugin would silently
+        // drop a VideoPlayer.
+        let scripting_app = RuntimePlayBackend::build_scripting_app();
+        let registry = scripting_app
+            .world
+            .get_resource::<NodeComponentRegistry>()
+            .unwrap();
+        assert!(
+            registry.get_by_name("VideoPlayer").is_some(),
+            "scripted play must preserve VideoPlayer when canonicalizing worlds"
+        );
+
+        // The render-capable backend renders the cutscene: the feature must be
+        // present and ordered before the UI overlay so UI draws on top.
+        let render_app = RuntimePlayBackend::build_render_app();
+        let registry = render_app
+            .world
+            .get_resource::<NodeComponentRegistry>()
+            .unwrap();
+        assert!(registry.get_by_name("VideoPlayer").is_some());
+        let pipeline = render_app
+            .world
+            .get_resource::<acacia_render::RenderPipeline>()
+            .unwrap();
+        let ids: Vec<&'static str> = pipeline.feature_info().iter().map(|info| info.id).collect();
+        let cutscene = ids.iter().position(|id| *id == "acacia::video_cutscene");
+        let ui = ids.iter().position(|id| *id == "acacia::ui_overlay");
+        assert!(
+            cutscene.is_some(),
+            "render play must install the video cutscene feature, got {ids:?}"
+        );
+        assert!(
+            cutscene < ui,
+            "the cutscene must draw under the UI overlay, got {ids:?}"
         );
     }
 

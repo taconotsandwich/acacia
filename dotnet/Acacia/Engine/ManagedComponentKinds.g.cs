@@ -71,6 +71,7 @@ internal enum ManagedComponentKind : uint
     NavMeshAgent2D = 62,
     NavMeshSurface2D = 63,
     NavMeshObstacle2D = 64,
+    VideoPlayer = 65,
 }
 
 internal enum NativeComponentCategory : uint
@@ -162,6 +163,7 @@ internal static partial class ComponentRegistry
         RegisterNativeKind<NavMeshAgent2D>(ManagedComponentKind.NavMeshAgent2D);
         RegisterNativeKind<NavMeshSurface2D>(ManagedComponentKind.NavMeshSurface2D);
         RegisterNativeKind<NavMeshObstacle2D>(ManagedComponentKind.NavMeshObstacle2D);
+        RegisterNativeKind<VideoPlayer>(ManagedComponentKind.VideoPlayer);
         RegisterNativeCategory<Component>(NativeComponentCategory.Component);
         RegisterNativeCategory<Collider2D>(NativeComponentCategory.Collider2D);
         RegisterNativeCategory<Collider3D>(NativeComponentCategory.Collider3D);
@@ -266,6 +268,7 @@ internal static partial class ComponentRegistry
             ManagedComponentKind.NavMeshAgent2D => new NavMeshAgent2D(entityRef),
             ManagedComponentKind.NavMeshSurface2D => new NavMeshSurface2D(entityRef),
             ManagedComponentKind.NavMeshObstacle2D => new NavMeshObstacle2D(entityRef),
+            ManagedComponentKind.VideoPlayer => new VideoPlayer(entityRef),
             _ => null,
         };
     }

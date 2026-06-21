@@ -1,9 +1,11 @@
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use acacia_core::Entity;
 use crossbeam_channel::Sender;
 use glam::Vec3;
 
+use crate::clock::DspClock;
 use crate::command::AudioCommand;
 use crate::voice::pool::VoicePool;
 use crate::VoiceId;
@@ -16,6 +18,13 @@ pub const AUDIO_TELEPORT_THRESHOLD: f32 = 100.0;
 /// Smallest delta-time (seconds) for which a velocity is computed. Below this
 /// the divide is unstable, so velocity is treated as zero.
 pub const AUDIO_MIN_VELOCITY_DT: f32 = 1e-6;
+
+/// A main-thread-readable handle to the DSP sample clock that the audio output
+/// thread advances. This is the master clock for A/V sync. Present even in
+/// no-output mode (advanced manually by tests).
+pub struct AudioClock(pub Arc<DspClock>);
+
+impl acacia_ecs::Resource for AudioClock {}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum AudioSourceDomain {

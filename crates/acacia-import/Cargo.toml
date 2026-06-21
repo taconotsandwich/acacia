@@ -11,6 +11,8 @@ acacia-ecs = { path = "../acacia-ecs" }
 acacia-gltf = { path = "../acacia-gltf" }
 acacia-fbx = { path = "../acacia-fbx" }
 acacia-image = { path = "../acacia-image" }
+# Decode-only: no UI/world/audio surfaces needed to bake a clip.
+acacia-video = { path = "../acacia-video", default-features = false }
 acacia-loader = { path = "../acacia-loader" }
 acacia-node = { path = "../acacia-node" }
 acacia-api-desc = { path = "../acacia-api-desc" }

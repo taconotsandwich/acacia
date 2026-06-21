@@ -33,6 +33,9 @@ acacia-sprite = { path = "../acacia-sprite" }
 acacia-tilemap = { path = "../acacia-tilemap" }
 acacia-tween = { path = "../acacia-tween" }
 acacia-ui = { path = "../acacia-ui" }
+# `world`-only: play mode recognizes the in-world VideoPlayer component and (in
+# the render-capable backend) renders its frames + the GPU cutscene pass.
+acacia-video = { path = "../acacia-video", default-features = false, features = ["world"] }
 acacia-window = { path = "../acacia-window" }
 glam = { workspace = true }
 image = { workspace = true }

@@ -356,6 +356,22 @@ public sealed class AudioClipAsset : AudioAsset
         "AudioClipAsset returned an unknown load type.");
 }
 
+/// <summary>Decoded video clip loaded through the AssetServer, assignable to a
+/// <see cref="VideoPlayer"/> component. Clip metadata (duration, dimensions)
+/// is read from the player after the clip is assigned.</summary>
+public sealed class VideoClipAsset : Asset
+{
+    private readonly AssetServerAssetState _state;
+
+    internal VideoClipAsset(AssetId id, ulong handle)
+    {
+        Id = id;
+        _state = new AssetServerAssetState(handle);
+    }
+
+    internal ulong Handle => _state.Handle;
+}
+
 /// <summary>3D skeletal animation clip metadata loaded through the AssetServer.</summary>
 public sealed class AnimationClip3D : Asset
 {

@@ -417,3 +417,9 @@ id = 64
 name = "NavMeshObstacle2D"
 csharp_type = "NavMeshObstacle2D"
 rust_probe = "world.get_component::<acacia_navigation::NavMeshObstacle2D>(entity).is_some()"
+
+[[managed_components]]
+id = 65
+name = "VideoPlayer"
+csharp_type = "VideoPlayer"
+rust_probe = "world.get_component::<acacia_video::VideoPlayer>(entity).is_some()"

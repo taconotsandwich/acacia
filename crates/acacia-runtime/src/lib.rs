@@ -298,6 +298,13 @@ fn add_platform_plugins_before_render_core(app: &mut App) {
     // descriptors before the startup world loads. Render wiring lives in a
     // separate `VfxRenderPlugin` that runs after the geometry render plugins.
     app.add_plugin(acacia_vfx::VfxPlugin);
+    // `VideoPlugin` is data-only (registers the `VideoClip` loader and the
+    // `VideoPlayer` node descriptor). It MUST run before the startup scene
+    // loads: `canonicalize`/`deserialize_node_components` drops any component
+    // with no registered descriptor, so without this a built game would fail to
+    // load a scene authored with a `VideoPlayer`. The fullscreen-cutscene render
+    // splice lives in the separate `VideoCutsceneRenderPlugin` (tail plugins).
+    app.add_plugin(acacia_video::VideoPlugin);
 }
 
 fn add_platform_plugins_after_gpu(app: &mut App) {
@@ -323,6 +330,11 @@ fn add_platform_render_plugins_after_gpu(app: &mut App) {
 
 fn add_platform_tail_plugins(app: &mut App) {
     app.add_plugin(acacia_ui::UiPlugin);
+    // After `UiPlugin` so `ui_overlay` already exists: the cutscene splices in
+    // just before it, yielding `tonemap -> video_cutscene -> ui_overlay` so a
+    // `CameraNearPlane` video draws over the scene but under the HUD. No-op
+    // (warns) if no `RenderPipeline` is present.
+    app.add_plugin(acacia_video::VideoCutsceneRenderPlugin);
     app.add_plugin(acacia_winit::WinitPlugin);
 }
 
@@ -333,6 +345,9 @@ fn add_2d_tail_plugins(app: &mut App) {
     app.add_plugin(acacia_ui::UiPlugin::with_overlay_target(
         acacia_render::FRAME_TARGET_GRAPH_OUTPUT,
     ));
+    // Same as the 3D tail: splice the cutscene under the UI overlay so a 2D
+    // project with a `CameraNearPlane` video also presents it.
+    app.add_plugin(acacia_video::VideoCutsceneRenderPlugin);
     app.add_plugin(acacia_winit::WinitPlugin);
 }
 
@@ -2689,6 +2704,70 @@ mod tests {
         assert!(
             tilemap < sprite,
             "runtime 2D group must render tilemaps before sprites; features: {features:?}"
+        );
+    }
+
+    #[test]
+    fn platform_plugins_register_video_player_descriptor() {
+        // The data-only plugin assembly every boot path runs before loading the
+        // startup scene must register the `VideoPlayer` descriptor, or a built
+        // game silently drops a `VideoPlayer` node at canonicalization and the
+        // whole startup-scene load aborts with `UnknownComponent`.
+        let mut app = App::new();
+        app.add_plugins(MinimalPlugins);
+        add_platform_plugins_before_render_core(&mut app);
+
+        let registry = app
+            .world
+            .get_resource::<acacia_node::NodeComponentRegistry>()
+            .expect("NodePlugin installs the component registry");
+        assert!(
+            registry.get_by_name("VideoPlayer").is_some(),
+            "a shipped runtime must register the VideoPlayer descriptor so a \
+             scene authored with one loads instead of failing"
+        );
+
+        // Compile-time guard that the runtime enables acacia-video's `ui`
+        // feature, not just `world`. The `ui` module -- and these systems that
+        // drive the `<Video>` element -- only exist when `ui` is compiled in,
+        // so if the dep ever regresses to `default-features = false, features =
+        // ["world"]`, this reference stops compiling and the regression is
+        // caught here. (acacia-video's own tests cover that the systems
+        // actually register on `App`; this only pins the feature on for the
+        // shipped runtime.)
+        let _ui_systems = (
+            acacia_video::ui::ui_video_system,
+            acacia_video::ui::video_ui_bind_system,
+        );
+    }
+
+    #[test]
+    fn platform_tail_splices_video_cutscene_under_ui_overlay() {
+        // Mirror a render-capable boot: a `RenderPipeline` with tonemap/composite
+        // (UnlitPlugin), the UI overlay (UiPlugin), then the cutscene splice.
+        // The cutscene feature must land before `ui_overlay` so a CameraNearPlane
+        // video draws over the scene but under the HUD.
+        let mut app = App::new();
+        app.add_plugins(MinimalPlugins);
+        app.add_plugin(acacia_render::RenderGraphPlugin);
+        app.add_plugin(acacia_material::UnlitPlugin);
+        app.add_plugin(acacia_ui::UiPlugin);
+        app.add_plugin(acacia_video::VideoCutsceneRenderPlugin);
+
+        let pipeline = app
+            .world
+            .get_resource::<acacia_render::RenderPipeline>()
+            .expect("RenderGraphPlugin installs the pipeline");
+        let ids: Vec<&'static str> = pipeline.feature_info().iter().map(|info| info.id).collect();
+        let cutscene = ids.iter().position(|id| *id == "acacia::video_cutscene");
+        let ui = ids.iter().position(|id| *id == "acacia::ui_overlay");
+        assert!(
+            cutscene.is_some(),
+            "the runtime tail must splice the video cutscene feature, got {ids:?}"
+        );
+        assert!(
+            cutscene < ui,
+            "the cutscene must draw under the UI overlay, got {ids:?}"
         );
     }
 

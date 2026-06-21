@@ -23,6 +23,8 @@ public sealed class Texture2D : IDisposable
         RGBA16F = 4,
         RG16F = 5,
         R32F = 6,
+        /// <summary>Same bytes as RGBA8 but sampled as sRGB (GPU decodes to linear).</summary>
+        RGBA8Srgb = 7,
     }
 
     /// <summary>Filter mode codes matching Rust FilterMode.</summary>

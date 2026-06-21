@@ -10,8 +10,8 @@
 use std::sync::OnceLock;
 
 use acacia_gpu::{
-    read_texture_rgba8, Extent3d, GpuDevice, GpuError, TextureDescriptor, TextureDimension,
-    TextureFormat, TextureStore, TextureUsages,
+    read_texture_rgba8, Extent3d, GpuDevice, GpuError, RuntimeTextureFormat, Tex2DRegistry,
+    TextureDescriptor, TextureDimension, TextureFormat, TextureStore, TextureUsages,
 };
 
 // Mirrors the gpu_phase_gate teardown: a single shared device destroyed via an
@@ -117,5 +117,49 @@ fn read_texture_rgba8_strips_row_padding() {
     assert_eq!(
         result, pattern,
         "readback bytes must exactly match the written pattern (no row padding)"
+    );
+}
+
+/// The `RGBA8Srgb` runtime-texture format (used by in-world video surfaces so a
+/// decoded sRGB frame samples correctly as a material base color) must allocate
+/// an sRGB GPU texture, and its bytes must survive the CPU->GPU->CPU round trip
+/// (sRGB-unorm stores bytes verbatim; the encoding only affects sampling).
+#[test]
+fn runtime_srgb_texture_allocates_srgb_and_roundtrips() {
+    let Some(gpu) = try_init_gpu() else { return };
+
+    const WIDTH: u32 = 4;
+    const HEIGHT: u32 = 4;
+    const PIXELS: usize = (WIDTH * HEIGHT) as usize;
+
+    let mut registry = Tex2DRegistry::new();
+    let mut textures = TextureStore::new();
+    let handle = registry
+        .create(WIDTH, HEIGHT, RuntimeTextureFormat::RGBA8Srgb)
+        .expect("non-zero runtime texture");
+
+    let mut pixels = Vec::with_capacity(PIXELS * 4);
+    for i in 0..PIXELS {
+        pixels.extend_from_slice(&[(i as u8).wrapping_mul(7), 30, 200, 255]);
+    }
+    assert!(
+        registry.set_pixels(handle, &pixels),
+        "set_pixels accepts a tight buffer"
+    );
+
+    let gpu_handle = registry
+        .ensure_gpu_texture(handle, gpu, &mut textures)
+        .expect("gpu texture allocated");
+    let texture = textures.texture(gpu_handle).unwrap();
+    assert_eq!(
+        texture.format(),
+        TextureFormat::Rgba8UnormSrgb,
+        "RGBA8Srgb runtime textures must back an sRGB GPU format"
+    );
+
+    let result = read_texture_rgba8(gpu, texture, WIDTH, HEIGHT);
+    assert_eq!(
+        result, pixels,
+        "sRGB-unorm stores bytes verbatim; readback must match the upload"
     );
 }

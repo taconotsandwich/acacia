@@ -48,6 +48,9 @@ impl Material for UnlitMaterial {
     fn base_runtime_texture(&self) -> Option<GpuHandle<RuntimeTexture>> {
         self.albedo_runtime_texture
     }
+    fn set_base_runtime_texture(&mut self, texture: Option<GpuHandle<RuntimeTexture>>) {
+        self.albedo_runtime_texture = texture;
+    }
     fn gpu_signature(&self, texture_ready: bool, texture_version: u64) -> MaterialGpuSignature {
         MaterialGpuSignature::new(
             MaterialPipelineKind::Unlit,

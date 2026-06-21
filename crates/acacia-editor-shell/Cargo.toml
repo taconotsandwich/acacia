@@ -36,6 +36,9 @@ acacia-sprite = { path = "../acacia-sprite" }
 acacia-tilemap = { path = "../acacia-tilemap" }
 acacia-ui = { path = "../acacia-ui" }
 acacia-ui-paint = { path = "../acacia-ui-paint" }
+# `world`-only: the World View renders in-world VideoPlayer surfaces + the GPU
+# cutscene pass. The `<Video>` UI element and audio routing are not driven here.
+acacia-video = { path = "../acacia-video", default-features = false, features = ["world"] }
 acacia-window = { path = "../acacia-window" }
 glam = { workspace = true }
 slint = { version = "1.16", features = ["raw-window-handle-06"] }

@@ -50,7 +50,7 @@ pub struct AudioMixerState {
     pub master_volume: f32,
     /// Speed of sound in m/s used by the per-voice doppler pitch shift.
     pub speed_of_sound: f32,
-    pub clock: DspClock,
+    pub clock: Arc<DspClock>,
     pub active_voices: HashMap<VoiceId, ActiveVoice>,
     /// Voices waiting for a specific DSP sample before starting playback.
     /// Kept sorted by `dsp_sample` ascending.
@@ -124,7 +124,7 @@ impl AudioMixerState {
             listener: ListenerState::default(),
             master_volume: 1.0,
             speed_of_sound: config.speed_of_sound,
-            clock: DspClock::new(config.sample_rate),
+            clock: Arc::new(DspClock::new(config.sample_rate)),
             active_voices: HashMap::new(),
             scheduled_voices: Vec::new(),
             render_scratch: RenderScratch::default(),
@@ -347,6 +347,12 @@ impl AudioMixerState {
     }
 
     /// Advance the DSP clock by the given number of frames.
+    /// A shared handle to the DSP sample clock, for readers on other threads
+    /// (e.g. video A/V sync reading the master clock).
+    pub fn clock_handle(&self) -> Arc<DspClock> {
+        Arc::clone(&self.clock)
+    }
+
     pub fn advance_clock(&self, frames: u64) {
         self.clock.advance(frames);
     }

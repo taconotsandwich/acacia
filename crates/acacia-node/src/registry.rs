@@ -628,6 +628,7 @@ pub fn default_descriptor_key_for_component(name: &str) -> DescriptorKey {
         "NavMeshAgent3D" | "NavMeshAgent" => "acacia.navigation.NavMeshAgent".to_string(),
         "NavMeshSurface3D" | "NavMeshSurface" => "acacia.navigation.NavMeshSurface".to_string(),
         "NavMeshObstacle3D" | "NavMeshObstacle" => "acacia.navigation.NavMeshObstacle".to_string(),
+        "VideoPlayer" => "acacia.video.VideoPlayer".to_string(),
         name if name.contains("://") || name.starts_with("acacia.") => name.to_string(),
         name => format!("acacia.component.{name}"),
     };

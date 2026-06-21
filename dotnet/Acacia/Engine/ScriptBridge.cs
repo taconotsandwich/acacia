@@ -330,6 +330,7 @@ public static class ScriptBridge
     {
         UI.DispatchEventsToEventBus();
         ParticleEventDispatcher.DrainAndDispatch();
+        VideoEvents.DrainAndDispatch();
         Events.Swap();
         InputCallbackDispatcher.DrainAndDispatch();
         SchemeChangedDispatcher.DrainAndDispatch();

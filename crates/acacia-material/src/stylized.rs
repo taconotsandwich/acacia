@@ -73,6 +73,10 @@ impl Material for StylizedMaterial {
         self.albedo_runtime_texture
     }
 
+    fn set_base_runtime_texture(&mut self, texture: Option<GpuHandle<RuntimeTexture>>) {
+        self.albedo_runtime_texture = texture;
+    }
+
     fn normal_texture(&self) -> Option<&Handle<Image>> {
         self.normal_texture.as_ref()
     }

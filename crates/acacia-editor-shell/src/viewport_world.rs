@@ -31,8 +31,17 @@ pub fn build_editor_viewport_app() -> App {
     app.add_plugin(acacia_tilemap::TilemapPlugin);
     app.add_plugin(acacia_tilemap::TilemapRenderPlugin);
     app.add_plugin(acacia_sprite::SpriteRenderPlugin);
+    // In-world video: registers the `VideoPlayer` component/descriptor and the
+    // world system that decodes clips into runtime textures (driving a mesh
+    // material, an API texture, or the cutscene resource). Data-only here — the
+    // render-graph splice is `VideoCutsceneRenderPlugin` below.
+    app.add_plugin(acacia_video::VideoPlugin);
     route_2d_features_through_editor_composite(&mut app);
     app.add_plugin(acacia_ui::UiPlugin);
+    // After UiPlugin so the fullscreen cutscene splices at the `ui_overlay` slot
+    // (tonemap -> 2D -> video_cutscene -> ui_overlay -> composite): the cutscene
+    // draws over the scene but under the editor UI overlay.
+    app.add_plugin(acacia_video::VideoCutsceneRenderPlugin);
     app.world
         .register_component::<GlobalTransform3D>("GlobalTransform3D");
     app
@@ -541,6 +550,49 @@ mod tests {
         assert!(
             ui < composite,
             "composite must present after UI overlay, got {ids:?}"
+        );
+    }
+
+    #[test]
+    fn editor_viewport_registers_video_player_and_splices_cutscene() {
+        let app = build_editor_viewport_app();
+
+        // The VideoPlayer authoring component must be registered so a scene
+        // carrying one is not dropped as an unknown component in World View.
+        let registry = app.world.get_resource::<NodeComponentRegistry>().unwrap();
+        assert!(
+            registry.get_by_name("VideoPlayer").is_some(),
+            "World View must register VideoPlayer so video scenes round-trip"
+        );
+
+        // The cutscene pass must splice into the editor composite chain after the
+        // 2D world content and before the UI overlay (so UI draws on top), and
+        // before composite presents.
+        let pipeline = app.world.get_resource::<RenderPipeline>().unwrap();
+        let ids: Vec<&'static str> = pipeline.feature_info().iter().map(|info| info.id).collect();
+        let pos = |id: &str| {
+            ids.iter()
+                .position(|feature_id| *feature_id == id)
+                .unwrap_or_else(|| panic!("missing render feature {id} in {ids:?}"))
+        };
+
+        let tilemap = pos("acacia::tilemap");
+        let sprite = pos("acacia::sprite");
+        let cutscene = pos("acacia::video_cutscene");
+        let ui = pos("acacia::ui_overlay");
+        let composite = pos("acacia::composite");
+
+        assert!(
+            tilemap < cutscene && sprite < cutscene,
+            "cutscene must draw over the 2D world content, got {ids:?}"
+        );
+        assert!(
+            cutscene < ui,
+            "cutscene must draw under the UI overlay, got {ids:?}"
+        );
+        assert!(
+            ui < composite,
+            "composite must present after the UI overlay, got {ids:?}"
         );
     }
 

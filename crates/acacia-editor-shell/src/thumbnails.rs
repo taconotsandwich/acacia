@@ -43,6 +43,17 @@ impl ThumbnailCache {
                 self.images.borrow_mut().insert(key, image.clone());
                 return image;
             }
+        } else if is_video_asset(&asset.kind, &asset.path) {
+            // Poster-frame preview: the first decoded frame of the clip, cached
+            // under the same `(id, fingerprint)` key as image previews.
+            let key = (asset.id.clone(), asset.import_fingerprint.clone());
+            if let Some(image) = self.images.borrow().get(&key) {
+                return image.clone();
+            }
+            if let Some(image) = decode_video_poster(project_path, &asset.path) {
+                self.images.borrow_mut().insert(key, image.clone());
+                return image;
+            }
         }
         self.placeholder_for_kind(&asset.kind)
     }
@@ -85,6 +96,59 @@ fn decode_thumbnail(project_path: &str, asset_path: &str) -> Option<Image> {
     Some(Image::from_rgba8(buffer))
 }
 
+/// Whether `asset` is a video clip whose poster frame can be decoded: the
+/// importer-assigned `VideoClip` kind, or a recognized source container by
+/// extension (`.avi`, or a `.gif` decoded as a clip) before the asset DB has
+/// stamped the kind.
+///
+/// This intentionally differs from the inspector's clip-preview gate on `.gif`:
+/// a `.gif` is owned by the image importer (its kind resolves to `Sprite`, never
+/// `VideoClip`), so the inspector treats it as an image, but `is_image_path`
+/// excludes `.gif`, so admitting it here is what gives an animated GIF a
+/// first-frame poster thumbnail instead of a bare glyph. The baked blob is not
+/// matched by extension — it is `{asset_id}.bin` and is caught by the
+/// `VideoClip` kind check above.
+pub(crate) fn is_video_asset(kind: &str, path: &str) -> bool {
+    if kind == "VideoClip" {
+        return true;
+    }
+    let path = path.split('#').next().unwrap_or(path);
+    matches!(
+        path.rsplit('.')
+            .next()
+            .map(str::to_ascii_lowercase)
+            .as_deref(),
+        Some("avi" | "gif")
+    )
+}
+
+/// Decode a clip's first frame into a clamped thumbnail. The decoders bake the
+/// whole clip up front (no cheap single-frame seek yet), so this is gated to
+/// cache misses; a future streaming decoder would make poster extraction cheap.
+fn decode_video_poster(project_path: &str, asset_path: &str) -> Option<Image> {
+    let source = asset_path.split('#').next().unwrap_or(asset_path);
+    let full = Path::new(project_path).join("assets").join(source);
+    let bytes = std::fs::read(&full).ok()?;
+    let clip = acacia_video::VideoClip::from_bytes(&bytes).ok()?;
+    let frame = clip.frames.first()?;
+    if frame.width == 0
+        || frame.height == 0
+        || frame.rgba.len() != (frame.width as usize) * (frame.height as usize) * 4
+    {
+        return None;
+    }
+    let poster = image::RgbaImage::from_raw(frame.width, frame.height, frame.rgba.clone())?;
+    let thumb = image::DynamicImage::ImageRgba8(poster)
+        .thumbnail(THUMB_SIZE, THUMB_SIZE)
+        .to_rgba8();
+    let (width, height) = (thumb.width(), thumb.height());
+    if width == 0 || height == 0 {
+        return None;
+    }
+    let buffer = SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(thumb.as_raw(), width, height);
+    Some(Image::from_rgba8(buffer))
+}
+
 /// A stable color per asset kind so placeholders read as distinct categories.
 fn placeholder_color(kind: &str) -> [u8; 4] {
     match kind {
@@ -93,6 +157,7 @@ fn placeholder_color(kind: &str) -> [u8; 4] {
         "Material" => [0xa5, 0x6f, 0x4a, 0xff],
         "Shader" => [0x8a, 0x4a, 0xa5, 0xff],
         "Audio" | "AudioClip" => [0xa5, 0x4a, 0x6f, 0xff],
+        "Video" | "VideoClip" => [0xa5, 0x4a, 0xa5, 0xff],
         "Node" => [0x4a, 0xa5, 0xa5, 0xff],
         "Script" => [0xa5, 0xa5, 0x4a, 0xff],
         _ => [0x55, 0x55, 0x55, 0xff],
@@ -172,5 +237,68 @@ mod tests {
             assert_eq!(thumb.size().width, THUMB_SIZE);
             assert_eq!(thumb.size().height, THUMB_SIZE);
         }
+    }
+
+    #[test]
+    fn is_video_asset_matches_kind_and_container_extensions() {
+        assert!(is_video_asset("VideoClip", "videos/intro.avi"));
+        // The baked blob is `{asset_id}.bin`, admitted via the VideoClip kind
+        // (never by extension — `.bin`/`.avid` are not video extensions).
+        assert!(is_video_asset("VideoClip", "videos/intro.bin"));
+        assert!(is_video_asset("Unknown", "clips/loop.GIF"));
+        assert!(is_video_asset("Unknown", "footage/scene.avi"));
+        // `.avid` is a phantom: the importer never emits it (the magic `AVID` is
+        // content, not a file extension), so it is not a video source by name.
+        assert!(is_video_asset("Unknown", "cache/clip.avid") == false);
+        assert!(is_video_asset("Texture", "textures/hero.png") == false);
+        assert!(is_video_asset("Mesh", "model.glb#mesh/Main") == false);
+    }
+
+    /// A single-frame GIF, larger than the thumbnail box, so the poster decode
+    /// downscales to a deterministic non-square (and thus non-placeholder) size.
+    fn poster_gif() -> Vec<u8> {
+        use image::codecs::gif::{GifEncoder, Repeat};
+        use image::{Delay, Frame, Rgba, RgbaImage};
+        let mut bytes = Vec::new();
+        {
+            let mut encoder = GifEncoder::new(&mut bytes);
+            encoder.set_repeat(Repeat::Infinite).unwrap();
+            let image = RgbaImage::from_pixel(128, 64, Rgba([200, 100, 50, 255]));
+            let frame = Frame::from_parts(image, 0, 0, Delay::from_numer_denom_ms(100, 1));
+            encoder.encode_frame(frame).unwrap();
+        }
+        bytes
+    }
+
+    #[test]
+    fn decodes_video_poster_frame_into_a_clamped_thumbnail() {
+        let project = unique_temp_dir();
+        let dir = project.join("assets").join("videos");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("intro.gif"), poster_gif()).unwrap();
+
+        let cache = ThumbnailCache::default();
+        let asset = AssetEntry::new("vid1", "intro.gif", "VideoClip", "videos/intro.gif")
+            .with_import_fingerprint("fp1");
+        let thumb = cache.thumbnail_for(&asset, project.to_str().unwrap());
+        // 128x64 fit within 64x64 -> 64x32: a real decode, not the 64x64 swatch.
+        assert!(thumb.size().width > 0 && thumb.size().width <= THUMB_SIZE);
+        assert!(thumb.size().height > 0 && thumb.size().height <= THUMB_SIZE);
+        assert!(thumb.size().width != THUMB_SIZE || thumb.size().height != THUMB_SIZE);
+        // Second call is served from the image cache (same fingerprint key).
+        let again = cache.thumbnail_for(&asset, project.to_str().unwrap());
+        assert_eq!(again.size().width, thumb.size().width);
+        assert_eq!(again.size().height, thumb.size().height);
+
+        std::fs::remove_dir_all(&project).ok();
+    }
+
+    #[test]
+    fn missing_video_source_falls_back_to_placeholder() {
+        let cache = ThumbnailCache::default();
+        let asset = AssetEntry::new("vid2", "gone.avi", "VideoClip", "videos/gone.avi");
+        let thumb = cache.thumbnail_for(&asset, "/nonexistent/project");
+        assert_eq!(thumb.size().width, THUMB_SIZE);
+        assert_eq!(thumb.size().height, THUMB_SIZE);
     }
 }

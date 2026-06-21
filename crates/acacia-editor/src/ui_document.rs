@@ -133,6 +133,7 @@ pub enum UiElementTemplate {
     Label,
     Button,
     Image,
+    Video,
 }
 
 impl UiElementTemplate {
@@ -142,6 +143,7 @@ impl UiElementTemplate {
             "label" => Ok(Self::Label),
             "button" => Ok(Self::Button),
             "image" => Ok(Self::Image),
+            "video" => Ok(Self::Video),
             other => Err(UiDocumentError::UnsupportedTemplate(other.to_string())),
         }
     }
@@ -152,6 +154,7 @@ impl UiElementTemplate {
             Self::Label => "label",
             Self::Button => "button",
             Self::Image => "image",
+            Self::Video => "video",
         }
     }
 
@@ -161,6 +164,9 @@ impl UiElementTemplate {
             Self::Label => "label",
             Self::Button => "button",
             Self::Image => "div",
+            // Matches the runtime `<video>` element parsed by
+            // `acacia_video::ui::ui_video_system` (tag `video`, `src` attribute).
+            Self::Video => "video",
         }
     }
 
@@ -170,6 +176,7 @@ impl UiElementTemplate {
             Self::Label => "acacia-ui-label",
             Self::Button => "acacia-ui-button",
             Self::Image => "acacia-ui-image",
+            Self::Video => "acacia-ui-video",
         }
     }
 
@@ -179,6 +186,7 @@ impl UiElementTemplate {
             Self::Label => "Label",
             Self::Button => "Button",
             Self::Image => "",
+            Self::Video => "",
         }
     }
 
@@ -193,6 +201,11 @@ impl UiElementTemplate {
             }
             Self::Image => {
                 ".acacia-ui-image { width: 96px; height: 96px; background-color: rgba(255, 255, 255, 0.12); background-size: contain; background-position: center; background-repeat: no-repeat; }\n"
+            }
+            // A visible placeholder box before a `src` is set in the inspector
+            // (the runtime fills it with the decoded frame once `src` resolves).
+            Self::Video => {
+                ".acacia-ui-video { width: 320px; height: 180px; background-color: #000000; border-width: 1px; border-color: rgba(255, 255, 255, 0.18); }\n"
             }
         }
     }
@@ -2143,6 +2156,32 @@ mod tests {
 
         let edited = set_stylesheet_property(&edited, "#panel", "display", "flex").unwrap();
         assert!(edited.contains("#panel {\n  display: flex;\n}\n"));
+    }
+
+    #[test]
+    fn inserts_video_template_with_tag_class_and_css() {
+        let (edited, inserted_id) = insert_ui_element_template(MARKUP, "panel", "video").unwrap();
+
+        assert_eq!(inserted_id, "video");
+        assert!(edited.contains("data-acacia-id=\"video\""));
+        // The runtime `<video>` element tag and its authoring class/CSS.
+        assert!(edited.contains("<video"));
+        assert!(edited.contains("class=\"acacia-ui-video\""));
+        assert!(edited.contains(".acacia-ui-video"));
+
+        // The document round-trips and the element shows up in the outline.
+        let rows = outline_rows(&parse_ui_document(&edited).unwrap());
+        let inserted = rows
+            .iter()
+            .find(|row| row.id == "video")
+            .expect("inserted video row");
+        assert_eq!(inserted.depth, 1);
+
+        // A `src` can then be set through the standard attribute-edit path the
+        // inspector uses, producing the runtime-resolvable `<video src=...>`.
+        let with_src =
+            edit_ui_element_field(&edited, "video", "attr:src", "clips/intro.gif").unwrap();
+        assert!(with_src.contains("src=\"clips/intro.gif\""));
     }
 
     #[test]

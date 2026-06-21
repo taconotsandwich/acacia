@@ -14,6 +14,7 @@ public static class Assets
         RegisterAssetServerAsset<ShaderAsset>("Shader", static (id, handle) => new ShaderAsset(id, handle));
         RegisterAssetServerAsset<MaterialAsset>("Material", static (id, handle) => new MaterialAsset(id, handle));
         RegisterAssetServerAsset<AudioClipAsset>("AudioClip", static (id, handle) => new AudioClipAsset(id, handle));
+        RegisterAssetServerAsset<VideoClipAsset>("VideoClip", static (id, handle) => new VideoClipAsset(id, handle));
         RegisterAssetServerAsset<AnimationClip3D>("AnimationClip3D", static (id, handle) => new AnimationClip3D(id, handle));
         RegisterAssetServerAsset<MontageAsset>("Montage", static (id, handle) => new MontageAsset(id, handle));
         RegisterAssetServerAsset<TextureAtlas>("TextureAtlas", static (id, handle) => new TextureAtlas(id, handle));

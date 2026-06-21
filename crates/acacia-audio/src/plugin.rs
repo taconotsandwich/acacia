@@ -9,6 +9,7 @@ use acacia_ecs::{
 };
 use acacia_loader::server::AssetServer;
 
+use crate::clock::DspClock;
 use crate::command::AudioCommand;
 use crate::components::{
     AudioListener2D, AudioListener3D, AudioSource2D, AudioSource3D, AudioSourceComponent,
@@ -22,7 +23,8 @@ use crate::node_descriptors::{
 use crate::output::AudioOutputStream;
 use crate::spatial::ListenerState;
 use crate::state::{
-    velocity_from_delta, AudioSourceDomain, AudioSourceKey, AudioSourceVelocityCache, AudioState,
+    velocity_from_delta, AudioClock, AudioSourceDomain, AudioSourceKey, AudioSourceVelocityCache,
+    AudioState,
 };
 use crate::stream::vorbis::VorbisLoader;
 use crate::stream::wav::WavLoader;
@@ -32,6 +34,7 @@ use crate::VoiceId;
 
 static PROCESS_AUDIO_COMMAND_TX: Mutex<Option<crossbeam_channel::Sender<AudioCommand>>> =
     Mutex::new(None);
+static PROCESS_AUDIO_CLOCK: Mutex<Option<Arc<DspClock>>> = Mutex::new(None);
 
 pub struct AudioPlugin;
 
@@ -103,19 +106,25 @@ fn build_audio_plugin(app: &mut App, output_mode: AudioOutputMode) {
 
     let config = app.world.resource::<AudioConfig>().clone();
     if app.world.get_resource::<AudioState>().is_none() {
-        let command_tx = audio_command_tx(app, &config, output_mode);
+        let (command_tx, clock) = audio_command_tx(app, &config, output_mode);
 
         app.add_resource(AudioState {
             command_tx,
             voice_pool: VoicePool::new(config.physical_voices as usize),
             tracked_audio_sources: HashMap::new(),
         });
+        app.add_resource(AudioClock(clock));
     } else if output_mode == AudioOutputMode::ProcessLifetime
         && app.world.get_resource::<AudioOutputDisabled>().is_some()
     {
-        let command_tx = audio_command_tx(app, &config, output_mode);
+        let (command_tx, clock) = audio_command_tx(app, &config, output_mode);
         if let Some(state) = app.world.get_resource_mut::<AudioState>() {
             state.command_tx = command_tx;
+        }
+        if let Some(audio_clock) = app.world.get_resource_mut::<AudioClock>() {
+            audio_clock.0 = clock;
+        } else {
+            app.add_resource(AudioClock(clock));
         }
         app.world.remove_resource::<AudioOutputDisabled>();
         app.world.remove_resource::<AudioNoOutputSink>();
@@ -164,44 +173,58 @@ fn audio_command_tx(
     app: &mut App,
     config: &AudioConfig,
     output_mode: AudioOutputMode,
-) -> crossbeam_channel::Sender<AudioCommand> {
+) -> (crossbeam_channel::Sender<AudioCommand>, Arc<DspClock>) {
     match output_mode {
-        AudioOutputMode::ProcessLifetime => process_lifetime_audio_command_tx(config),
+        AudioOutputMode::ProcessLifetime => {
+            let (command_tx, clock) = process_lifetime_audio_command_tx(config);
+            // No device available -> a standalone (non-advancing) clock so the
+            // AudioClock resource still exists for readers.
+            let clock = clock.unwrap_or_else(|| Arc::new(DspClock::new(config.sample_rate)));
+            (command_tx, clock)
+        }
         AudioOutputMode::Disabled => {
             let (command_tx, command_rx) = crossbeam_channel::unbounded();
             app.add_resource(AudioNoOutputSink {
                 _command_rx: command_rx,
             });
             app.add_resource(AudioOutputDisabled);
-            command_tx
+            // No audio thread; tests advance this clock by hand.
+            (command_tx, Arc::new(DspClock::new(config.sample_rate)))
         }
     }
 }
 
 fn process_lifetime_audio_command_tx(
     config: &AudioConfig,
-) -> crossbeam_channel::Sender<AudioCommand> {
+) -> (
+    crossbeam_channel::Sender<AudioCommand>,
+    Option<Arc<DspClock>>,
+) {
     let mut process_command_tx = PROCESS_AUDIO_COMMAND_TX
         .lock()
         .expect("process audio command sender lock poisoned");
+    let mut process_clock = PROCESS_AUDIO_CLOCK
+        .lock()
+        .expect("process audio clock lock poisoned");
 
     if let Some(command_tx) = process_command_tx.as_ref() {
-        return command_tx.clone();
+        return (command_tx.clone(), process_clock.clone());
     }
 
     let (command_tx, command_rx) = crossbeam_channel::unbounded();
 
     match AudioOutputStream::open(config, command_rx) {
-        Ok(stream) => {
+        Ok((stream, clock)) => {
             stream.install_process_lifetime();
             *process_command_tx = Some(command_tx.clone());
+            *process_clock = Some(Arc::clone(&clock));
+            (command_tx, Some(clock))
         }
         Err(err) => {
             eprintln!("warning: audio output unavailable: {err}");
+            (command_tx, None)
         }
     }
-
-    command_tx
 }
 
 /// Stop every voice known to the ECS audio state and reset play-session

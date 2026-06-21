@@ -56,7 +56,7 @@ pub use spatial::{
     panning::{compute_pan_angle, constant_power_pan},
     ListenerState,
 };
-pub use state::{AudioSourceDomain, AudioSourceKey, AudioState};
+pub use state::{AudioClock, AudioSourceDomain, AudioSourceKey, AudioState};
 pub use stream::decoder::AudioDecoder;
 pub use voice::{
     fade::FadeState,

@@ -297,3 +297,117 @@ internal sealed class TypedItemsSource<T> : IItemsSource
 
     public IEnumerator GetEnumerator() => Items.GetEnumerator();
 }
+
+/// <summary>
+/// A video surface. Authorable in markup as
+/// <c>&lt;Video src="intro.gif" loop="true" autoplay="true"/&gt;</c>, queryable
+/// via <c>panel.Q&lt;Video&gt;("#screen")</c>.
+/// </summary>
+/// <remarks>
+/// All playback control rides on element attributes read by the engine's
+/// <c>ui_video_system</c> each frame, so no bespoke native calls are needed.
+/// Only one <c>Video</c> can be presented on screen at a time in the current
+/// foundational slice (the UI image pipeline has a single texture slot).
+/// </remarks>
+public class Video : VisualElement
+{
+    internal Video(ulong nativeHandle)
+        : base(nativeHandle)
+    {
+    }
+
+    public Video()
+    {
+    }
+
+    /// <summary>Path or asset key of the video clip (currently a <c>.gif</c>).</summary>
+    public string? Src
+    {
+        get => GetAttribute("src");
+        set => SetAttribute("src", value ?? string.Empty);
+    }
+
+    /// <summary>Whether playback loops back to the start at the end of the clip.</summary>
+    public bool Loop
+    {
+        get => GetAttribute("loop") == "true";
+        set => SetAttribute("loop", value ? "true" : "false");
+    }
+
+    /// <summary>Whether playback starts automatically when the element appears.</summary>
+    public bool Autoplay
+    {
+        get => GetAttribute("autoplay") == "true";
+        set => SetAttribute("autoplay", value ? "true" : "false");
+    }
+
+    /// <summary>Playback rate multiplier (1.0 = normal speed).</summary>
+    public float PlaybackSpeed
+    {
+        get => float.TryParse(
+            GetAttribute("playback-speed"),
+            System.Globalization.NumberStyles.Float,
+            System.Globalization.CultureInfo.InvariantCulture,
+            out var speed)
+            ? speed
+            : 1.0f;
+        set => SetAttribute(
+            "playback-speed",
+            value.ToString(System.Globalization.CultureInfo.InvariantCulture));
+    }
+
+    /// <summary>Begin or resume playback.</summary>
+    public void Play() => SetAttribute("data-playing", "true");
+
+    /// <summary>Pause playback, keeping the current position.</summary>
+    public void Pause() => SetAttribute("data-playing", "false");
+
+    /// <summary>Stop playback and reset to the first frame.</summary>
+    public void Stop() => SetAttribute("data-playing", "stopped");
+
+    /// <summary>Seek to <paramref name="seconds"/> (clamped to the clip duration).</summary>
+    public void Seek(float seconds) => SetAttribute(
+        "data-seek",
+        seconds.ToString(System.Globalization.CultureInfo.InvariantCulture));
+
+    /// <summary>Current playback position, in seconds.</summary>
+    public float Position => ParseFloat(GetAttribute("data-position"));
+
+    /// <summary>Total clip duration, in seconds (0 until known).</summary>
+    public float Duration => ParseFloat(GetAttribute("data-duration"));
+
+    /// <summary>Playback position as a fraction in 0..1.</summary>
+    public float Progress
+    {
+        get
+        {
+            var duration = Duration;
+            return duration > 0f ? Math.Clamp(Position / duration, 0f, 1f) : 0f;
+        }
+    }
+
+    /// <summary>Current transport state.</summary>
+    public PlaybackState State => GetAttribute("data-state") switch
+    {
+        "playing" => PlaybackState.Playing,
+        "paused" => PlaybackState.Paused,
+        _ => PlaybackState.Stopped,
+    };
+
+    private static float ParseFloat(string? text) =>
+        float.TryParse(
+            text,
+            System.Globalization.NumberStyles.Float,
+            System.Globalization.CultureInfo.InvariantCulture,
+            out var value)
+            ? value
+            : 0f;
+}
+
+/// <summary>Transport state of a <see cref="Video"/> element.</summary>
+public enum PlaybackState
+{
+    Stopped,
+    Playing,
+    Paused,
+}
