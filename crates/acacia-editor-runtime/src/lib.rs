@@ -53,9 +53,9 @@ use acacia_node::file::{
     try_decode_component_payload,
 };
 use acacia_node::{
-    load_node_file_into_world, save_world_node, script_fields_without_metadata,
-    script_table_enabled, NodeComponentDescriptor, NodeComponentRegistry, NodeData, NodeFile,
-    NodePlugin,
+    expand_project_node_instances, load_node_file_into_world, save_world_node,
+    script_fields_without_metadata, script_table_enabled, NodeComponentDescriptor,
+    NodeComponentRegistry, NodeData, NodeFile, NodePlugin,
 };
 use acacia_physics::PhysicsPlugin;
 use acacia_project::manifest::{ManifestError, ProjectManifest};
@@ -426,7 +426,7 @@ impl PlayModeBackend for RuntimePlayBackend {
 
     fn enter(
         &mut self,
-        scene: &NodeFile,
+        node_file: &NodeFile,
         project_root: &Path,
     ) -> Result<PlayStepResult, PlayError> {
         if self.session.is_some() {
@@ -438,7 +438,7 @@ impl PlayModeBackend for RuntimePlayBackend {
         // tables, missing or broken script output is a play-mode error; running a
         // scripted scene as physics-only would make script failures look valid.
         let scripts_dir = project_root.join(SCRIPTS_DIR);
-        let authored_scripts = scene.nodes.iter().any(|node| !node.scripts.is_empty());
+        let authored_scripts = node_file.nodes.iter().any(|node| !node.scripts.is_empty());
         let want_scripts = scripts_dir.is_dir() && scripts_dir_has_runtime_config(&scripts_dir);
         if authored_scripts && !want_scripts {
             return Err(PlayError::backend(format!(
@@ -474,7 +474,7 @@ impl PlayModeBackend for RuntimePlayBackend {
                 .world
                 .get_resource::<NodeComponentRegistry>()
                 .ok_or_else(|| PlayError::backend("node component registry is not registered"))?;
-            canonicalize_scene(scene, registry, want_scripts)
+            canonicalize_world_node_file(node_file, registry, want_scripts, project_root)?
         };
 
         let load = load_node_file_into_world(&mut app.world, &canonical)
@@ -742,7 +742,7 @@ impl PlayModeBackend for RuntimePlayBackend {
 
     fn render_frame(
         &mut self,
-        scene: &NodeFile,
+        node_file: &NodeFile,
         project_root: &Path,
         width: u32,
         height: u32,
@@ -763,7 +763,7 @@ impl PlayModeBackend for RuntimePlayBackend {
                 .world
                 .get_resource::<NodeComponentRegistry>()
                 .ok_or_else(|| PlayError::backend("node component registry is not registered"))?;
-            canonicalize_scene(scene, registry, false)
+            canonicalize_world_node_file(node_file, registry, false, project_root)?
         };
         load_node_file_into_world(&mut app.world, &canonical)
             .map_err(|err| PlayError::backend(format!("scene load failed: {err}")))?;
@@ -1203,13 +1203,20 @@ fn live_component_update<'a>(
 /// scripting is enabled) the tables are preserved so the loader can produce
 /// pending managed-script attachments; when `false` they are dropped with a
 /// warning since this tier cannot run C#.
-fn canonicalize_scene(
-    scene: &NodeFile,
+fn canonicalize_world_node_file(
+    node_file: &NodeFile,
     registry: &NodeComponentRegistry,
     keep_scripts: bool,
-) -> (NodeFile, Vec<PlayLog>) {
+    project_root: &Path,
+) -> Result<(NodeFile, Vec<PlayLog>), PlayError> {
     let mut logs = Vec::new();
-    let mut out = scene.clone();
+    let (mut out, instance_metas) = expand_project_node_instances(node_file.clone(), project_root)
+        .map_err(|err| PlayError::backend(format!("node instance expansion failed: {err}")))?;
+    for meta in instance_metas {
+        for warning in meta.warnings {
+            logs.push(PlayLog::new(PlayLogLevel::Warn, warning, "play"));
+        }
+    }
     for node in &mut out.nodes {
         let mut canonical = toml::Table::new();
         for (name, value) in node.components.iter() {
@@ -1261,7 +1268,7 @@ fn canonicalize_scene(
             node.scripts = toml::Table::new();
         }
     }
-    (out, logs)
+    Ok((out, logs))
 }
 
 fn hydrate_ui_documents_from_project(world: &mut World, project_root: &Path) -> usize {

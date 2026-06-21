@@ -1,4 +1,5 @@
 use std::collections::{HashMap, HashSet};
+use std::path::Path;
 
 use acacia_api_desc::{DescriptorId, DescriptorKey};
 use acacia_app::{App, MinimalPlugins};
@@ -12,7 +13,7 @@ use acacia_material::{
 };
 use acacia_mesh::MeshLoader;
 use acacia_node::file::{component_storage_key, encode_component_payload};
-use acacia_node::{NodeComponentRegistry, NodeFile, NodePlugin};
+use acacia_node::{expand_project_node_instances, NodeComponentRegistry, NodeFile, NodePlugin};
 use acacia_render::components::{MaterialId, MeshFilter, MeshRenderer};
 use acacia_render::{RenderGraphPlugin, RenderPipeline};
 
@@ -119,6 +120,21 @@ pub fn canonicalize_node_file(
         }
     }
     (out, warnings)
+}
+
+pub fn canonicalize_project_node_file(
+    node_file: &NodeFile,
+    registry: &NodeComponentRegistry,
+    keep_scripts: bool,
+    project_root: &Path,
+) -> Result<(NodeFile, Vec<String>), String> {
+    let (expanded, metas) = expand_project_node_instances(node_file.clone(), project_root)
+        .map_err(|err| format!("node instance expansion failed: {err}"))?;
+    let (out, mut warnings) = canonicalize_node_file(&expanded, registry, keep_scripts);
+    for meta in metas {
+        warnings.extend(meta.warnings);
+    }
+    Ok((out, warnings))
 }
 
 pub fn hydrate_mesh_assets(

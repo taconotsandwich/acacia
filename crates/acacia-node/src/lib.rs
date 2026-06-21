@@ -5,9 +5,9 @@ mod instance;
 pub mod lazy;
 pub mod load;
 pub mod merge;
+pub mod node_instance;
 pub mod operation;
 pub mod plugin;
-pub mod prefab;
 pub mod registry;
 pub mod save;
 pub mod schema;
@@ -26,6 +26,11 @@ pub use load::{
     peek_node_id, read_node_file, NodeInstantiationResult, NodeLoadResult,
 };
 pub use merge::{three_way_merge, MergeResult};
+pub use node_instance::expand_project_node_instances;
+pub use node_instance::{
+    expand_all_instances, expand_instance, remap_descendant_id, ExpandedNodeMeta, ExpandedSubtree,
+    InstanceRootMeta, NodeInstanceResolver, OverrideDelta,
+};
 pub use operation::{NodeLoadOpState, NodeLoadOperation};
 pub use plugin::{
     create_node, ensure_node_runtime, is_node_entity, load_node_async, load_node_file_into_world,
@@ -35,10 +40,6 @@ pub use plugin::{
     register_node_runtime_components, remove_loaded_node_owner_subtree, save_world_node,
     unload_node, validate_dimension_edge_kinds, LoadedNode, LoadedNodeOwner, LoadedNodeRegistry,
     NodeDimension, NodeMarker, NodePlugin,
-};
-pub use prefab::{
-    expand_all_instances, expand_instance, remap_descendant_id, ExpandedNodeMeta, ExpandedSubtree,
-    InstanceRootMeta, OverrideDelta, PrefabResolver,
 };
 pub use registry::{
     default_descriptor_key_for_component, default_descriptor_ref_for_component, AssetDependencyFn,
