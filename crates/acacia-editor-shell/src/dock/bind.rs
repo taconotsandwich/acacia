@@ -182,8 +182,7 @@ impl DockState {
             .filter_map(|leaf| leaf.tabs.get(leaf.selected))
             .find_map(|panel| match panel.as_str() {
                 registry::WORLD_HIERARCHY => Some("world"),
-                registry::NODE_HIERARCHY => Some("node"),
-                registry::UI_HIERARCHY => Some("ui"),
+                registry::ASSET_STRUCTURE => Some("asset"),
                 _ => None,
             })
     }

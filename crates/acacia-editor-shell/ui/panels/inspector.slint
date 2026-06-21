@@ -1449,6 +1449,24 @@ component FieldEditorRow inherits Rectangle {
         }
     }
 
+    if root.item.editor-kind == "css-stylesheet-field": FlatField {
+        x: root.value-x;
+        y: root.control-y;
+        width: root.value-width;
+        control-height: root.field-height;
+        text-size: Theme.font-body;
+        text-y-nudge: 0px;
+        enabled: root.row-editable;
+        text: root.item.value;
+        commit-stamp: root.row-stamp;
+        accepted(value) => {
+            EditorBridge.edit-css-stylesheet-field(
+                root.item.raw-value,
+                root.item.field-key,
+                value);
+        }
+    }
+
     if root.item.editor-kind == "ui-style-text": FlatField {
         x: root.value-x;
         y: root.control-y;

@@ -1,9 +1,10 @@
 ---
 source: crates/acacia-editor/tests/ux_snapshots.rs
+assertion_line: 363
 expression: "normalize_snapshot(snapshot, None)"
 ---
 {
-  "describedRouteCount": 136,
+  "describedRouteCount": 137,
   "protocolVersion": "2026-06-18",
   "replay": {
     "entryCount": 7,
@@ -1218,6 +1219,30 @@ expression: "normalize_snapshot(snapshot, None)"
           "type": "string AssetId"
         },
         {
+          "name": "field",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "value",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "kind": "command",
+      "protocolVersion": "2026-06-18",
+      "returns": "command result",
+      "routeId": "Acacia.Editor.Assets.CssAssets.SetStylesheetField",
+      "schemaVersion": 1
+    },
+    {
+      "arguments": [
+        {
+          "name": "asset",
+          "required": true,
+          "type": "string AssetId"
+        },
+        {
           "name": "element",
           "required": true,
           "type": "string"
@@ -2245,5 +2270,5 @@ expression: "normalize_snapshot(snapshot, None)"
       "schemaVersion": 1
     }
   ],
-  "supportedRouteCount": 136
+  "supportedRouteCount": 137
 }

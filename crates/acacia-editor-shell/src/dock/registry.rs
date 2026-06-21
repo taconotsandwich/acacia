@@ -5,8 +5,7 @@
 use super::model::{DockChild, DockNode, DockTree, Orientation};
 
 pub const WORLD_HIERARCHY: &str = "world-hierarchy";
-pub const NODE_HIERARCHY: &str = "node-hierarchy";
-pub const UI_HIERARCHY: &str = "ui-hierarchy";
+pub const ASSET_STRUCTURE: &str = "asset-structure";
 pub const VIEWPORT: &str = "viewport";
 pub const GAME_VIEW: &str = "game-view";
 pub const INSPECTOR: &str = "inspector";
@@ -44,14 +43,8 @@ const DESCRIPTORS: &[PanelDescriptor] = &[
         default_region: Region::Left,
     },
     PanelDescriptor {
-        id: NODE_HIERARCHY,
-        title: "Node Hierarchy",
-        closable: true,
-        default_region: Region::Left,
-    },
-    PanelDescriptor {
-        id: UI_HIERARCHY,
-        title: "UI Hierarchy",
+        id: ASSET_STRUCTURE,
+        title: "Asset Structure",
         closable: true,
         default_region: Region::Left,
     },
@@ -129,7 +122,7 @@ fn child(weight: f32, node: DockNode) -> DockChild {
     DockChild { weight, node }
 }
 
-/// The factory layout: the three authoring hierarchies on the left, Viewport/Game
+/// The factory layout: world and asset structure on the left, Viewport/Game
 /// View over Assets/Log/Debugger/Profiler/Tasks in the center, Inspector on the right.
 pub fn default_tree() -> DockTree {
     DockTree::new(DockNode::Split {
@@ -139,8 +132,7 @@ pub fn default_tree() -> DockTree {
                 0.24,
                 DockNode::leaf_tabs(vec![
                     WORLD_HIERARCHY.to_string(),
-                    NODE_HIERARCHY.to_string(),
-                    UI_HIERARCHY.to_string(),
+                    ASSET_STRUCTURE.to_string(),
                 ]),
             ),
             child(
@@ -185,7 +177,7 @@ mod tests {
     }
 
     #[test]
-    fn default_tree_stacks_authoring_hierarchy_tabs_on_the_left() {
+    fn default_tree_stacks_authoring_structure_tabs_on_the_left() {
         let tree = default_tree();
         let DockNode::Split {
             orientation,
@@ -196,15 +188,11 @@ mod tests {
         };
         assert_eq!(*orientation, Orientation::Horizontal);
         let DockNode::Leaf { tabs, selected } = &children[0].node else {
-            panic!("left default layout child must be a hierarchy tab leaf");
+            panic!("left default layout child must be an authoring tab leaf");
         };
         assert_eq!(
             tabs,
-            &vec![
-                WORLD_HIERARCHY.to_string(),
-                NODE_HIERARCHY.to_string(),
-                UI_HIERARCHY.to_string()
-            ]
+            &vec![WORLD_HIERARCHY.to_string(), ASSET_STRUCTURE.to_string()]
         );
         assert_eq!(*selected, 0, "World Hierarchy is the first authoring view");
     }
@@ -220,8 +208,7 @@ mod tests {
     #[test]
     fn descriptor_lookup_and_titles() {
         assert_eq!(title_for(WORLD_HIERARCHY), "World Hierarchy");
-        assert_eq!(title_for(NODE_HIERARCHY), "Node Hierarchy");
-        assert_eq!(title_for(UI_HIERARCHY), "UI Hierarchy");
+        assert_eq!(title_for(ASSET_STRUCTURE), "Asset Structure");
         assert_eq!(title_for("nope"), "nope");
         assert!(is_known(VIEWPORT));
         assert!(!is_known("nope"));
