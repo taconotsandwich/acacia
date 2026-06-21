@@ -162,8 +162,10 @@ impl DockState {
     /// Whether the viewport panel is currently docked (gates the readback timer).
     pub fn is_viewport_mounted(&self) -> bool {
         self.tree.is_mounted(registry::VIEWPORT)
+            || self.tree.is_mounted(registry::ASSET_PREVIEW)
             || self.tree.is_mounted(registry::GAME_VIEW)
             || self.is_floating(registry::VIEWPORT)
+            || self.is_floating(registry::ASSET_PREVIEW)
             || self.is_floating(registry::GAME_VIEW)
     }
 
@@ -175,6 +177,10 @@ impl DockState {
         self.tree.is_selected(registry::GAME_VIEW) || self.is_floating(registry::GAME_VIEW)
     }
 
+    pub fn is_asset_preview_visible(&self) -> bool {
+        self.tree.is_selected(registry::ASSET_PREVIEW) || self.is_floating(registry::ASSET_PREVIEW)
+    }
+
     pub fn selected_hierarchy_context(&self) -> Option<&'static str> {
         self.layout
             .leaves
@@ -182,7 +188,6 @@ impl DockState {
             .filter_map(|leaf| leaf.tabs.get(leaf.selected))
             .find_map(|panel| match panel.as_str() {
                 registry::WORLD_HIERARCHY => Some("world"),
-                registry::ASSET_STRUCTURE => Some("asset"),
                 _ => None,
             })
     }
@@ -510,7 +515,8 @@ fn sort_bottom_tabs_in_node(node: &mut DockNode, order: &[(&str, usize)]) {
 mod tests {
     use super::*;
     use crate::dock::registry::{
-        ASSETS, DEBUGGER, GAME_VIEW, INSPECTOR, LOG, PROFILER, TASKS, VIEWPORT, WORLD_HIERARCHY,
+        ASSETS, ASSET_PREVIEW, DEBUGGER, GAME_VIEW, INSPECTOR, LOG, PROFILER, TASKS, VIEWPORT,
+        WORLD_HIERARCHY,
     };
     use std::fs;
     use std::path::{Path, PathBuf};
@@ -566,7 +572,11 @@ mod tests {
         state.tree = DockTree::new(DockNode::split(
             crate::dock::model::Orientation::Vertical,
             vec![
-                DockNode::leaf_tabs(vec![VIEWPORT.to_string(), GAME_VIEW.to_string()]),
+                DockNode::leaf_tabs(vec![
+                    VIEWPORT.to_string(),
+                    ASSET_PREVIEW.to_string(),
+                    GAME_VIEW.to_string(),
+                ]),
                 DockNode::leaf_tabs(vec![
                     ASSETS.to_string(),
                     PROFILER.to_string(),
@@ -699,7 +709,7 @@ mod tests {
             .layout
             .leaves
             .iter()
-            .position(|l| l.tabs == [VIEWPORT, GAME_VIEW])
+            .position(|l| l.tabs == [VIEWPORT, ASSET_PREVIEW, GAME_VIEW])
             .unwrap();
         // Drop Inspector on the left edge of the viewport leaf -> a new split.
         state.drop_panel(target, INSPECTOR, 0.05, 0.5);
@@ -817,7 +827,7 @@ mod tests {
             .layout
             .leaves
             .iter()
-            .position(|l| l.tabs == [VIEWPORT, GAME_VIEW])
+            .position(|l| l.tabs == [VIEWPORT, ASSET_PREVIEW, GAME_VIEW])
             .unwrap();
         let r = a.layout.leaves[target].rect.clone();
         // A left-edge cursor in the body.
@@ -883,7 +893,7 @@ mod tests {
             .layout
             .leaves
             .iter()
-            .position(|l| l.tabs == [VIEWPORT, GAME_VIEW])
+            .position(|l| l.tabs == [VIEWPORT, ASSET_PREVIEW, GAME_VIEW])
             .unwrap();
         state.drop_panel_zone(
             target,
@@ -932,11 +942,17 @@ mod tests {
     fn viewport_mounted_reflects_the_tree() {
         let mut state = DockState::new();
         assert!(state.is_viewport_mounted());
-        assert!(state.is_viewport_visible() || state.is_game_view_visible());
+        assert!(
+            state.is_viewport_visible()
+                || state.is_asset_preview_visible()
+                || state.is_game_view_visible()
+        );
         state.tree.close_panel(VIEWPORT);
+        state.tree.close_panel(ASSET_PREVIEW);
         state.tree.close_panel(GAME_VIEW);
         assert!(!state.is_viewport_mounted());
         assert!(!state.is_viewport_visible());
+        assert!(!state.is_asset_preview_visible());
         assert!(!state.is_game_view_visible());
         // Inspector is unaffected.
         assert!(state.tree.is_mounted(INSPECTOR));

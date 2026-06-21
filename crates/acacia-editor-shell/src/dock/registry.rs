@@ -7,6 +7,7 @@ use super::model::{DockChild, DockNode, DockTree, Orientation};
 pub const WORLD_HIERARCHY: &str = "world-hierarchy";
 pub const ASSET_STRUCTURE: &str = "asset-structure";
 pub const VIEWPORT: &str = "viewport";
+pub const ASSET_PREVIEW: &str = "asset-preview";
 pub const GAME_VIEW: &str = "game-view";
 pub const INSPECTOR: &str = "inspector";
 pub const ASSETS: &str = "assets";
@@ -52,6 +53,12 @@ const DESCRIPTORS: &[PanelDescriptor] = &[
         id: VIEWPORT,
         title: "Viewport",
         closable: false,
+        default_region: Region::Center,
+    },
+    PanelDescriptor {
+        id: ASSET_PREVIEW,
+        title: "Asset Preview",
+        closable: true,
         default_region: Region::Center,
     },
     PanelDescriptor {
@@ -122,8 +129,9 @@ fn child(weight: f32, node: DockNode) -> DockChild {
     DockChild { weight, node }
 }
 
-/// The factory layout: world and asset structure on the left, Viewport/Game
-/// View over Assets/Log/Debugger/Profiler/Tasks in the center, Inspector on the right.
+/// The factory layout: world and asset structure on the left, Viewport/Asset
+/// Preview/Game View over Assets/Log/Debugger/Profiler/Tasks in the center,
+/// Inspector on the right.
 pub fn default_tree() -> DockTree {
     DockTree::new(DockNode::Split {
         orientation: Orientation::Horizontal,
@@ -142,7 +150,11 @@ pub fn default_tree() -> DockTree {
                     children: vec![
                         child(
                             0.70,
-                            DockNode::leaf_tabs(vec![VIEWPORT.to_string(), GAME_VIEW.to_string()]),
+                            DockNode::leaf_tabs(vec![
+                                VIEWPORT.to_string(),
+                                ASSET_PREVIEW.to_string(),
+                                GAME_VIEW.to_string(),
+                            ]),
                         ),
                         child(
                             0.30,
@@ -209,8 +221,10 @@ mod tests {
     fn descriptor_lookup_and_titles() {
         assert_eq!(title_for(WORLD_HIERARCHY), "World Hierarchy");
         assert_eq!(title_for(ASSET_STRUCTURE), "Asset Structure");
+        assert_eq!(title_for(ASSET_PREVIEW), "Asset Preview");
         assert_eq!(title_for("nope"), "nope");
         assert!(is_known(VIEWPORT));
+        assert!(is_known(ASSET_PREVIEW));
         assert!(!is_known("nope"));
         assert!(!descriptor(VIEWPORT).unwrap().closable);
         assert!(descriptor(INSPECTOR).unwrap().closable);
