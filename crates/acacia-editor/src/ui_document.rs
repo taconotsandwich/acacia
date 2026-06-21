@@ -132,6 +132,7 @@ pub enum UiElementTemplate {
     Panel,
     Label,
     Button,
+    Image,
 }
 
 impl UiElementTemplate {
@@ -140,6 +141,7 @@ impl UiElementTemplate {
             "panel" => Ok(Self::Panel),
             "label" => Ok(Self::Label),
             "button" => Ok(Self::Button),
+            "image" => Ok(Self::Image),
             other => Err(UiDocumentError::UnsupportedTemplate(other.to_string())),
         }
     }
@@ -149,6 +151,7 @@ impl UiElementTemplate {
             Self::Panel => "panel",
             Self::Label => "label",
             Self::Button => "button",
+            Self::Image => "image",
         }
     }
 
@@ -157,6 +160,7 @@ impl UiElementTemplate {
             Self::Panel => "panel",
             Self::Label => "label",
             Self::Button => "button",
+            Self::Image => "div",
         }
     }
 
@@ -165,6 +169,7 @@ impl UiElementTemplate {
             Self::Panel => "acacia-ui-panel",
             Self::Label => "acacia-ui-label",
             Self::Button => "acacia-ui-button",
+            Self::Image => "acacia-ui-image",
         }
     }
 
@@ -173,6 +178,7 @@ impl UiElementTemplate {
             Self::Panel => "",
             Self::Label => "Label",
             Self::Button => "Button",
+            Self::Image => "",
         }
     }
 
@@ -184,6 +190,9 @@ impl UiElementTemplate {
             Self::Label => ".acacia-ui-label { color: #ffffff; font-size: 16px; }\n",
             Self::Button => {
                 ".acacia-ui-button { min-width: 96px; min-height: 32px; padding: 6px 12px; background-color: #2f6fed; color: #ffffff; border-width: 1px; border-color: #7fb0ff; border-radius: 4px; text-align: center; cursor: pointer; }\n"
+            }
+            Self::Image => {
+                ".acacia-ui-image { width: 96px; height: 96px; background-color: rgba(255, 255, 255, 0.12); background-size: contain; background-position: center; background-repeat: no-repeat; }\n"
             }
         }
     }
@@ -1991,6 +2000,25 @@ mod tests {
             .expect("inserted button row");
         assert_eq!(inserted.depth, 1);
         assert_eq!(inserted.text, "Button");
+    }
+
+    #[test]
+    fn inserts_image_template_with_background_image_css() {
+        let (edited, inserted_id) = insert_ui_element_template(MARKUP, "panel", "image").unwrap();
+
+        assert_eq!(inserted_id, "image");
+        assert!(edited.contains("data-acacia-id=\"image\""));
+        assert!(edited.contains("class=\"acacia-ui-image\""));
+        assert!(edited.contains(".acacia-ui-image"));
+        assert!(edited.contains("background-size: contain"));
+
+        let rows = outline_rows(&parse_ui_document(&edited).unwrap());
+        let inserted = rows
+            .iter()
+            .find(|row| row.id == "image")
+            .expect("inserted image row");
+        assert_eq!(inserted.tag, "div");
+        assert_eq!(inserted.label, "div.acacia-ui-image");
     }
 
     #[test]

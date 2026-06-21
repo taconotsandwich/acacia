@@ -6692,7 +6692,7 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
                     "template",
                     "string",
                     true,
-                    "Template key: panel, label, or button.",
+                    "Template key: panel, label, button, or image.",
                 ),
             ],
             "string inserted data-acacia-id",
@@ -8604,12 +8604,30 @@ mod tests {
         assert!(markup.contains("class=\"acacia-ui-button\""));
         assert!(markup.contains(".acacia-ui-button"));
 
+        let inserted_image = host.dispatch(
+            EditorHostRequest::value("Acacia.Editor.UI.UIDocuments.InsertElementTemplate")
+                .with_argument("asset", asset_id.clone().into())
+                .with_argument("parent", "panel-root".into())
+                .with_argument("template", "image".into()),
+        );
+        assert!(inserted_image.is_success());
+        assert_eq!(inserted_image.value.unwrap().as_str(), Some("image"));
+        let markup = std::fs::read_to_string(project_dir.join(&document_path)).unwrap();
+        assert!(markup.contains("data-acacia-id=\"image\""));
+        assert!(markup.contains("class=\"acacia-ui-image\""));
+        assert!(markup.contains(".acacia-ui-image"));
+
+        let undone = host.dispatch(EditorHostRequest::command(
+            "Acacia.Editor.Undo.EditorUndo.Undo",
+        ));
+        assert!(undone.is_success());
         let undone = host.dispatch(EditorHostRequest::command(
             "Acacia.Editor.Undo.EditorUndo.Undo",
         ));
         assert!(undone.is_success());
         let undone_markup = std::fs::read_to_string(project_dir.join(&document_path)).unwrap();
         assert!(!undone_markup.contains("data-acacia-id=\"button-2\""));
+        assert!(!undone_markup.contains("data-acacia-id=\"image\""));
     }
 
     #[test]
