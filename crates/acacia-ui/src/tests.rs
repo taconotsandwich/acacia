@@ -2,7 +2,7 @@ use acacia_app::App;
 use acacia_core::AssetId;
 use acacia_loader::{AssetServer, Handle};
 use acacia_node::{
-    load_node, save_node, to_toml_string, NodeComponentRegistry, NodeDimension, NodePlugin,
+    load_node, save_world_node, to_toml_string, NodeComponentRegistry, NodeDimension, NodePlugin,
 };
 use acacia_ui_layout::DirtyFlags;
 use acacia_ui_paint::{
@@ -701,18 +701,8 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
         },
     );
 
-    let registry = app
-        .world
-        .remove_resource::<NodeComponentRegistry>()
-        .unwrap();
-    let node_file = save_node(
-        &app.world,
-        &registry,
-        Uuid::new_v4(),
-        "UiNode",
-        &[entity, placement],
-    )
-    .expect("ui components should save");
+    let node_file = save_world_node(&app.world, Uuid::new_v4(), "UiNode", &[entity, placement])
+        .expect("ui components should save");
     let toml = to_toml_string(&node_file).expect("node file should serialize");
 
     let mut loaded_app = App::new();

@@ -885,10 +885,15 @@ fn authoring_screen_camera_target(
     state: &UICanvasState,
     preview: Option<&UiScreenCameraAuthoringPreview>,
 ) -> Option<UiScreenCameraAuthoringTarget> {
-    if state.render_mode != crate::canvas::RenderMode::ScreenSpaceCamera {
-        return None;
+    match state.render_mode {
+        crate::canvas::RenderMode::ScreenSpaceOverlay => {
+            preview.and_then(|preview| preview.main_target)
+        }
+        crate::canvas::RenderMode::ScreenSpaceCamera => {
+            preview.and_then(|preview| preview.target_for(state.target_camera))
+        }
+        crate::canvas::RenderMode::WorldSpace => None,
     }
-    preview.and_then(|preview| preview.target_for(state.target_camera))
 }
 
 fn sanitized_normalized_viewport(viewport: [f32; 4]) -> [f32; 4] {
@@ -1003,7 +1008,7 @@ fn scale_with_screen_size_canvas_size(
     )
 }
 
-fn screen_space_camera_rect(
+fn screen_space_rect(
     state: &UICanvasState,
     viewport_width: f32,
     viewport_height: f32,
@@ -1011,20 +1016,20 @@ fn screen_space_camera_rect(
     authoring_rect: Option<[u32; 4]>,
     runtime_viewport: Option<[f32; 4]>,
 ) -> Option<[u32; 4]> {
-    if state.render_mode != crate::canvas::RenderMode::ScreenSpaceCamera {
-        return None;
-    }
     if let Some([x, y, width, height]) = authoring_rect {
         return (width > 0 && height > 0).then_some([x, y, width, height]);
     }
-    runtime_viewport.map(|[x, y, width, height]| {
-        [
-            (x * viewport_width * scale_factor).round().max(0.0) as u32,
-            (y * viewport_height * scale_factor).round().max(0.0) as u32,
-            (width * viewport_width * scale_factor).round().max(1.0) as u32,
-            (height * viewport_height * scale_factor).round().max(1.0) as u32,
-        ]
-    })
+    if state.render_mode == crate::canvas::RenderMode::ScreenSpaceCamera {
+        return runtime_viewport.map(|[x, y, width, height]| {
+            [
+                (x * viewport_width * scale_factor).round().max(0.0) as u32,
+                (y * viewport_height * scale_factor).round().max(0.0) as u32,
+                (width * viewport_width * scale_factor).round().max(1.0) as u32,
+                (height * viewport_height * scale_factor).round().max(1.0) as u32,
+            ]
+        });
+    }
+    None
 }
 
 // ---------------------------------------------------------------------------
@@ -1273,7 +1278,7 @@ pub fn ui_paint_system(world: &mut World) {
                             .map(|target| target.rect);
                     let runtime_viewport =
                         screen_camera_viewport_for_state(state, &camera_viewports);
-                    screen_space_camera_rect(
+                    screen_space_rect(
                         state,
                         vp_w,
                         vp_h,
@@ -3065,6 +3070,34 @@ mod tests {
         assert!(
             (mapped[0] - 512.0).abs() > 1.0,
             "mismatched aspect ratio must not hit-test in raw viewport coordinates"
+        );
+    }
+
+    #[test]
+    fn overlay_authoring_pointer_maps_preview_rect_to_target_layout() {
+        let state = scaled_overlay_state([960.0, 448.0]);
+        let camera = acacia_core::Entity::new(42, 0);
+        let mut preview = UiScreenCameraAuthoringPreview::default();
+        preview.set_main_target(camera, [120, 80, 600, 280], [1920, 896], 2.0);
+        let sizes = HashMap::new();
+
+        assert_eq!(
+            canvas_viewport_size(&state, &sizes, Some(&preview), &HashMap::new()),
+            Some((960.0, 448.0))
+        );
+        assert_eq!(
+            screen_space_rect(&state, 1024.0, 768.0, 2.0, Some([120, 80, 600, 280]), None,),
+            Some([120, 80, 600, 280])
+        );
+
+        let mapped = canvas_pointer_position(&state, [420.0, 220.0], &sizes, Some(&preview), None)
+            .expect("pointer inside authoring rect should map");
+        assert!((mapped[0] - 480.0).abs() < 0.001);
+        assert!((mapped[1] - 224.0).abs() < 0.001);
+
+        assert!(
+            canvas_pointer_position(&state, [100.0, 220.0], &sizes, Some(&preview), None).is_none(),
+            "pointer outside authoring rect should not hit the overlay canvas"
         );
     }
 

@@ -18,13 +18,13 @@ use crate::batch::{
 use crate::gpu_buffers::UiGpuBuffers;
 use crate::pipeline::UiPipelineRes;
 
-/// Editor authoring mode for ScreenSpaceCamera UI.
+/// Editor authoring mode for screen-space UI.
 ///
-/// When present, the main render camera may preview all screen-space camera UI
-/// entries for the current window, including entries that target an authored
-/// camera entity different from the editor camera. Runtime render paths do not
-/// insert this resource, so Game View and player builds keep exact
-/// target-camera filtering.
+/// When present, the editor Viewport maps screen-space overlay UI into the
+/// authored game/camera preview rect, and the main render camera may preview
+/// screen-space camera UI entries that target an authored camera entity
+/// different from the editor camera. Runtime render paths do not insert this
+/// resource, so Game View and player builds keep exact target behavior.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct UiScreenCameraAuthoringTarget {
     pub rect: [u32; 4],

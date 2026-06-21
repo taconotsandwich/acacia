@@ -1,0 +1,46 @@
+---
+source: crates/acacia-editor/tests/ux_snapshots.rs
+expression: "normalize_snapshot(snapshot, Some(&project_dir))"
+---
+{
+  "createdUiDocument": "assets/ui/hud.html",
+  "editedMarkupEvidence": {
+    "button2Lines": [
+      "#button-2 {",
+      "width: 144px;",
+      "<button data-acacia-id=\"button-2\" id=\"button-2\" class=\"acacia-ui-button\">Open Inventory</button>"
+    ],
+    "hasAuthoredClass": true,
+    "hasCssWidth": true,
+    "hasEditedText": true
+  },
+  "insertedTemplate": {
+    "error": null,
+    "message": "Inserted UI element button-2.",
+    "refreshHints": [
+      "World",
+      "Assets",
+      "Inspector",
+      "Console",
+      "History"
+    ],
+    "value": "button-2"
+  },
+  "preparedImportedDocument": {
+    "hasPlayId": true,
+    "hasSpanId": true,
+    "keepsRelativeUrl": true,
+    "response": {
+      "error": null,
+      "message": "Added 2 UI authoring ids.",
+      "refreshHints": [
+        "World",
+        "Assets",
+        "Inspector",
+        "Console",
+        "History"
+      ],
+      "value": null
+    }
+  }
+}

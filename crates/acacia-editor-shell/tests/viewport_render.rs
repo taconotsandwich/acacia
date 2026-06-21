@@ -149,16 +149,8 @@ fn render_ready(renderer: &mut ViewportRenderer) -> Vec<u8> {
     latest
 }
 
-#[test]
-fn ui_canvas_renders_overlay_pixels() {
-    let mut renderer = ViewportRenderer::new(WIDTH, HEIGHT);
-    if !renderer.gpu_ready() {
-        eprintln!("skipping UI overlay render test: no GPU adapter available");
-        return;
-    }
-
-    let project = tempfile::tempdir().expect("create temp project");
-    let ui_dir = project.path().join("assets/ui");
+fn write_ui_fixture(project: &std::path::Path) {
+    let ui_dir = project.join("assets/ui");
     std::fs::create_dir_all(&ui_dir).expect("create UI dir");
     std::fs::write(
         ui_dir.join("hud.html"),
@@ -182,7 +174,7 @@ fn ui_canvas_renders_overlay_pixels() {
     )
     .expect("write UI document");
     std::fs::write(
-        project.path().join("assets.registry"),
+        project.join("assets.registry"),
         format!(
             r#"[[assets]]
 id = "{UI_DOCUMENT_ID}"
@@ -193,6 +185,18 @@ type_name = "UIDocument"
         ),
     )
     .expect("write registry");
+}
+
+#[test]
+fn editor_viewport_renders_screen_space_overlay_pixels() {
+    let mut renderer = ViewportRenderer::new(WIDTH, HEIGHT);
+    if !renderer.gpu_ready() {
+        eprintln!("skipping editor UI overlay render test: no GPU adapter available");
+        return;
+    }
+
+    let project = tempfile::tempdir().expect("create temp project");
+    write_ui_fixture(project.path());
 
     renderer.set_project_root(project.path().to_path_buf());
     renderer.set_world(&ui_scene()).expect("load UI scene");
@@ -202,7 +206,7 @@ type_name = "UIDocument"
         renderer.ui_overlay_debug_counts();
     assert!(
         has_red_ui_pixel(&bytes),
-        "expected rendered UI overlay to contribute red pixels; canvases={canvases}, cached_documents={cached_documents}, loaded_documents={loaded_documents}, mounted={mounted}, entries={entries}, batches={batches}, rects={rects}"
+        "World View must render authored screen-space UI; canvases={canvases}, cached_documents={cached_documents}, loaded_documents={loaded_documents}, mounted={mounted}, entries={entries}, batches={batches}, rects={rects}"
     );
 }
 

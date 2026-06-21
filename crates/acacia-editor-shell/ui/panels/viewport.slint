@@ -65,6 +65,7 @@ component ToolSegment inherits Rectangle {
 // pointer/scroll/key callbacks that drive the editor camera.
 export component ViewportPanel inherits Rectangle {
     property <bool> world-context: EditorBridge.viewport-context-kind == "world";
+    property <bool> has-preview: root.world-context || EditorBridge.viewport-context-has-preview;
 
     background: #000000;
     border-color: Theme.border;
@@ -88,15 +89,43 @@ export component ViewportPanel inherits Rectangle {
         changed height => {
             EditorBridge.viewport-px-height = self.height;
         }
+        Image {
+            visible: root.has-preview;
+            source: EditorBridge.viewport-frame;
+            image-fit: contain;
+            width: 100%;
+            height: 100%;
+        }
+        if !root.has-preview: Rectangle {
+            width: 100%;
+            height: 100%;
+            background: #111111;
+            Text {
+                x: Theme.content-inset;
+                y: Math.max(0px, parent.height / 2 - 32px);
+                width: Math.max(0px, parent.width - Theme.content-inset * 2);
+                text: EditorBridge.viewport-context-label;
+                color: Theme.text;
+                font-size: Theme.font-label;
+                font-family: Theme.ui-font;
+                horizontal-alignment: center;
+                overflow: elide;
+            }
+            Text {
+                x: Theme.content-inset;
+                y: Math.max(0px, parent.height / 2);
+                width: Math.max(0px, parent.width - Theme.content-inset * 2);
+                text: EditorBridge.viewport-context-detail;
+                color: Theme.dim-text;
+                font-size: Theme.font-body;
+                font-family: Theme.ui-font;
+                horizontal-alignment: center;
+                overflow: elide;
+            }
+        }
         if root.world-context: Rectangle {
             width: 100%;
             height: 100%;
-            Image {
-                source: EditorBridge.viewport-frame;
-                image-fit: contain;
-                width: 100%;
-                height: 100%;
-            }
             // Keyboard focus for WASD/QE fly + F frame. Focused on click by the
             // TouchArea below.
             focus-scope := FocusScope {
@@ -210,44 +239,6 @@ export component ViewportPanel inherits Rectangle {
                         }
                     }
                 }
-            }
-        }
-        if !root.world-context: Rectangle {
-            width: 100%;
-            height: 100%;
-            background: #111111;
-            Text {
-                x: Theme.content-inset;
-                y: Math.max(0px, parent.height / 2 - 42px);
-                width: Math.max(0px, parent.width - Theme.content-inset * 2);
-                text: EditorBridge.viewport-context-label;
-                color: Theme.text;
-                font-size: Theme.font-label;
-                font-family: Theme.ui-font;
-                horizontal-alignment: center;
-                overflow: elide;
-            }
-            Text {
-                x: Theme.content-inset;
-                y: Math.max(0px, parent.height / 2 - 12px);
-                width: Math.max(0px, parent.width - Theme.content-inset * 2);
-                text: EditorBridge.viewport-context-detail;
-                color: Theme.dim-text;
-                font-size: Theme.font-body;
-                font-family: Theme.ui-font;
-                horizontal-alignment: center;
-                overflow: elide;
-            }
-            Text {
-                x: Theme.content-inset;
-                y: Math.max(0px, parent.height / 2 + 16px);
-                width: Math.max(0px, parent.width - Theme.content-inset * 2);
-                text: EditorBridge.viewport-context-message;
-                color: Theme.dim-text;
-                font-size: Theme.font-label;
-                font-family: Theme.ui-font;
-                horizontal-alignment: center;
-                overflow: elide;
             }
         }
     }

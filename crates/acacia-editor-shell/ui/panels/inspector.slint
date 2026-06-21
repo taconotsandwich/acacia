@@ -854,8 +854,10 @@ component SectionHeader inherits Rectangle {
         width: 32px;
         height: 100%;
         mouse-cursor: MouseCursor.pointer;
-        clicked => {
-            EditorBridge.toggle-section-fold(root.item.field-key);
+        pointer-event(event) => {
+            if (event.button == PointerEventButton.left && event.kind == PointerEventKind.up) {
+                EditorBridge.toggle-section-fold(root.item.field-key);
+            }
         }
     }
 
@@ -949,14 +951,21 @@ component SectionHeader inherits Rectangle {
         }
     }
 
-    // Right-click target: covers the full header, responds only to right-button-down.
-    // Left-button events are handled by chevron-touch and (conditionally) the enable
-    // MonoCheck above — this area must NOT intercept left-clicks.
-    if root.node-target && root.item.is-removable && !root.multi-node-target: TouchArea {
-        width: 100%;
+    // Right-click target: covers the title/action area and responds only to
+    // right-button-down. It intentionally starts after the fold/enable columns so
+    // it cannot swallow the chevron or script enable checkbox.
+    TouchArea {
+        x: root.title-x;
+        width: Math.max(0px, root.width - root.title-x);
         height: 100%;
+        mouse-cursor: MouseCursor.pointer;
         pointer-event(event) => {
-            if (event.button == PointerEventButton.right
+            if (event.button == PointerEventButton.left && event.kind == PointerEventKind.up) {
+                EditorBridge.toggle-section-fold(root.item.field-key);
+            } else if (root.node-target
+                && root.item.is-removable
+                && !root.multi-node-target
+                && event.button == PointerEventButton.right
                 && event.kind == PointerEventKind.down) {
                 // Clear the overlay tooltip so it does not linger over the native
                 // menu, then show the panel-local context menu. `show()` enters a

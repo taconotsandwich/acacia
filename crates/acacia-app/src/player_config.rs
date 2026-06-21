@@ -3,8 +3,8 @@ use serde::{Deserialize, Serialize};
 use acacia_ecs::Resource;
 
 use crate::settings::{
-    SettingsError, SettingsFieldDef, SettingsFieldType, SettingsProvider, SettingsSchema,
-    SettingsRange, SettingsSection,
+    SettingsError, SettingsFieldDef, SettingsFieldType, SettingsProvider, SettingsRange,
+    SettingsSchema, SettingsSection,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
