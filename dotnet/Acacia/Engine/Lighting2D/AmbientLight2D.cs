@@ -7,7 +7,7 @@ namespace Acacia.Engine.Lighting2D;
 /// A constant background light that applies uniformly to all lit sprites.
 ///
 /// Unlike 3D ambient, this is a per-entity component rather than a global
-/// resource, so scenes can have ambient light authored via the node editor
+/// resource, so worlds can have ambient light authored via the node editor
 /// alongside other entities. The renderer accumulates all live
 /// <c>AmbientLight2D</c> components each frame.
 ///

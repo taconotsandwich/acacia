@@ -1,7 +1,7 @@
 //! Play-mode backend abstraction.
 //!
 //! The editor host is intentionally dependency-light: it knows how to author
-//! scenes but not how to *run* the engine. A [`PlayModeBackend`] lets a heavier
+//! worlds but not how to *run* the engine. A [`PlayModeBackend`] lets a heavier
 //! crate (`acacia-editor-runtime`) own a live `acacia::App` and drive a headless
 //! play session, while the host stays free of engine/runtime/CoreCLR deps. The
 //! CLI installs a concrete backend via
@@ -70,7 +70,7 @@ pub struct ScriptReloadResult {
     pub message: String,
 }
 
-/// Result of rendering a scene to an image file. Lets a headless agent confirm
+/// Result of rendering a world to an image file. Lets a headless agent confirm
 /// a frame was actually produced (and roughly what is in it) without a display.
 #[derive(Clone, Debug)]
 pub struct RenderedFrame {
@@ -150,10 +150,10 @@ pub trait PlayModeBackend: std::fmt::Debug {
     /// gameplay as the active window/screen size.
     fn set_viewport_size(&mut self, width: u32, height: u32) -> Result<(), PlayError>;
 
-    /// Begin play on `scene`, loading it into a fresh live world rooted at
+    /// Begin play on `world`, loading it into a fresh live world rooted at
     /// `project_root` (used to resolve assets/scripts) and running entry
     /// lifecycle. Returns initial logs. Errors if a session is already active.
-    fn enter(&mut self, scene: &NodeFile, project_root: &Path)
+    fn enter(&mut self, world: &NodeFile, project_root: &Path)
         -> Result<PlayStepResult, PlayError>;
 
     /// Advance `frames` deterministic fixed-step frames. Errors if not active.
@@ -171,7 +171,7 @@ pub trait PlayModeBackend: std::fmt::Debug {
     /// "input" channel for turn-based / command-driven games (e.g. feeding a
     /// chess move): there is no keyboard, so an agent injects commands instead.
     ///
-    /// `script` is the script class name as it appears in the scene `scripts`
+    /// `script` is the script class name as it appears in the world `scripts`
     /// table; `field` is a public `string` field on that script. Errors if not
     /// active, if the script/field is unknown, or if the backend cannot inject.
     ///
@@ -224,21 +224,21 @@ pub trait PlayModeBackend: std::fmt::Debug {
         ))
     }
 
-    /// Render `scene` to an image file at `output` (a headless "screenshot") so
+    /// Render `world` to an image file at `output` (a headless "screenshot") so
     /// an agent can *see* what it is building, not just read state back. Renders
-    /// offscreen — no window required. `project_root` resolves any scene assets.
+    /// offscreen — no window required. `project_root` resolves any world assets.
     ///
     /// The default implementation reports that rendering is unsupported, so
     /// non-rendering backends and test doubles need not implement it.
     fn render_frame(
         &mut self,
-        scene: &NodeFile,
+        world: &NodeFile,
         project_root: &Path,
         width: u32,
         height: u32,
         output: &Path,
     ) -> Result<RenderedFrame, PlayError> {
-        let _ = (scene, project_root, width, height, output);
+        let _ = (world, project_root, width, height, output);
         Err(PlayError::backend(
             "this play backend does not support headless rendering",
         ))

@@ -49,7 +49,7 @@ pub struct ExportsSection {
     #[serde(default)]
     pub assets: Vec<String>,
     #[serde(default)]
-    pub scenes: Vec<String>,
+    pub worlds: Vec<String>,
     #[serde(default)]
     pub scripts: Vec<String>,
 }
@@ -105,7 +105,7 @@ impl PackageManifest {
             })?;
         }
         validate_export_patterns("exports.assets", &self.exports.assets, &path)?;
-        validate_export_patterns("exports.scenes", &self.exports.scenes, &path)?;
+        validate_export_patterns("exports.worlds", &self.exports.worlds, &path)?;
         validate_export_patterns("exports.scripts", &self.exports.scripts, &path)?;
         Ok(())
     }
@@ -207,7 +207,7 @@ shader-utils = { git = "https://github.com/studio-acacia/shader-utils", tag = "v
 
 [exports]
 assets = ["assets/**"]
-scenes = ["prefabs/**/*.acacia"]
+worlds = ["node_assets/**/*.acacia"]
 scripts = ["dotnet/PixelFx/**/*.cs"]
 "#;
         let manifest = PackageManifest::from_toml(toml_str).unwrap();
@@ -223,7 +223,7 @@ scripts = ["dotnet/PixelFx/**/*.cs"]
         assert_eq!(manifest.dependencies.len(), 1);
         assert!(manifest.dependencies.contains_key("shader-utils"));
         assert_eq!(manifest.exports.assets, vec!["assets/**"]);
-        assert_eq!(manifest.exports.scenes, vec!["prefabs/**/*.acacia"]);
+        assert_eq!(manifest.exports.worlds, vec!["node_assets/**/*.acacia"]);
         assert_eq!(manifest.exports.scripts, vec!["dotnet/PixelFx/**/*.cs"]);
     }
 

@@ -313,8 +313,8 @@ mod tests {
     #[test]
     fn session_persists_state_across_requests_and_saves_to_disk() {
         let (_temp, project) = sample_project_copy();
-        let scene_file = project.join("Scenes/AudioCore.scene.toml");
-        assert!(!fs::read_to_string(&scene_file)
+        let world_file = project.join("Worlds/AudioCore.world.toml");
+        assert!(!fs::read_to_string(&world_file)
             .unwrap()
             .contains("SessionTestNode"));
 
@@ -347,7 +347,7 @@ mod tests {
         );
 
         // The save wrote the mutation through to disk.
-        let saved = fs::read_to_string(&scene_file).unwrap();
+        let saved = fs::read_to_string(&world_file).unwrap();
         assert!(
             saved.contains("SessionTestNode"),
             "save did not persist node to disk"

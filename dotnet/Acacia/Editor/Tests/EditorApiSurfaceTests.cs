@@ -116,7 +116,7 @@ public sealed class EditorApiSurfaceTests
     public void EditorFacades_ForwardBridgeArguments()
     {
         var bridge = new RecordingBridge();
-        var viewportId = new ViewportId("scene");
+        var viewportId = new ViewportId("world");
         var worldDocumentId = new WorldDocumentId("main");
         var importOptions = new AssetImportOptions(Force: true, ImporterId: "texture");
 

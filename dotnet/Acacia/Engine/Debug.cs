@@ -120,7 +120,7 @@ public static class Debug
     }
 
     /// <summary>
-    /// Draw a colored ray from an origin point in the scene view.
+    /// Draw a colored ray from an origin point in the world view.
     /// </summary>
     public static void DrawRay(Vector3 origin, Vector3 direction, Color color, float duration = 0f)
     {

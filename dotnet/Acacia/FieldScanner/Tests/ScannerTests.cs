@@ -197,7 +197,7 @@ public class ScannerTests : IClassFixture<ScannerFixture>
     {
         var rust = File.ReadAllText(_f.RustFile);
         Assert.Contains("pub struct AssetRefScriptFields", rust);
-        Assert.Contains("pub _prefab: [u8; 16]", rust);
+        Assert.Contains("pub _node_asset: [u8; 16]", rust);
         Assert.Contains("size_of::<AssetRefScriptFields>() == 16", rust);
     }
 
@@ -387,7 +387,7 @@ public class ScannerTests : IClassFixture<ScannerFixture>
             }
         }
 
-        Assert.Contains(fields, f => f == ("_prefab", 17, 0));
+        Assert.Contains(fields, f => f == ("_node_asset", 17, 0));
         Assert.Equal((ushort)0, dynamicCountForTarget);
     }
 
@@ -459,7 +459,7 @@ public class ScannerTests : IClassFixture<ScannerFixture>
         Assert.Equal("array", fields["longArray"]);
         Assert.Equal("array", fields["floatArray"]);
         Assert.Equal("array", fields["stringArray"]);
-        Assert.Equal("assetRef", fields["prefab"]);
+        Assert.Equal("assetRef", fields["nodeAsset"]);
 
         // The enum carries its member names for a dropdown.
         var rarity = all.GetProperty("fields").EnumerateArray()
@@ -474,10 +474,10 @@ public class ScannerTests : IClassFixture<ScannerFixture>
     {
         using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(_f.DataFile));
         var all = FindDataType(doc, "Acacia.FieldScanner.TestFixtures.AllDataTypes");
-        var prefab = all.GetProperty("fields").EnumerateArray()
-            .Single(f => f.GetProperty("name").GetString() == "prefab");
+        var nodeAsset = all.GetProperty("fields").EnumerateArray()
+            .Single(f => f.GetProperty("name").GetString() == "nodeAsset");
 
-        var ty = prefab.GetProperty("type");
+        var ty = nodeAsset.GetProperty("type");
         Assert.Equal("assetRef", ty.GetProperty("kind").GetString());
 
         // Snake_case key: serde renames the FieldType variant tags only, not the
@@ -506,10 +506,10 @@ public class ScannerTests : IClassFixture<ScannerFixture>
         var assetRefScript = components.EnumerateArray()
             .Single(c => c.GetProperty("key").GetString()!.Contains("AssetRefScript"));
 
-        var prefab = assetRefScript.GetProperty("fields").EnumerateArray()
-            .Single(f => f.GetProperty("name").GetString() == "_prefab");
+        var nodeAsset = assetRefScript.GetProperty("fields").EnumerateArray()
+            .Single(f => f.GetProperty("name").GetString() == "_node_asset");
 
-        var ty = prefab.GetProperty("ty");
+        var ty = nodeAsset.GetProperty("ty");
         Assert.Equal("assetRef", ty.GetProperty("kind").GetString());
 
         // Snake_case key: serde renames FieldType variant tags only, not struct-variant

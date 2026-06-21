@@ -129,10 +129,10 @@ export struct InspectorRow {
     // Current index for enum picker rows. -1 means the current value is missing
     // from the variant list. Reference rows use `raw-value` instead.
     selected-index: int,
-    // Prefab-instance override: the field differs from the prefab baseline.
+    // Node Asset-instance override: the field differs from the node-asset baseline.
     // Renders the label bold with an accent gutter and a revert affordance.
     is-overridden: bool,
-    // The prefab baseline value, shown when reverting; empty unless overridden.
+    // The node-asset baseline value, shown when reverting; empty unless overridden.
     revert-value: string,
     // Section-header rows (editor-kind == "section-header") use these: whether
     // any field in the section is overridden, whether it is folded, and whether

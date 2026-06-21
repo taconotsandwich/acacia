@@ -475,7 +475,7 @@ public sealed partial class Camera3D : Component3D
     /// <summary>
     /// Build a world-space picking ray through a screen point (pixels, top-left origin).
     /// The ray origin lies on the near plane; the direction is normalized and points
-    /// into the scene. The screen center is (viewportWidth / 2, viewportHeight / 2).
+    /// into the world. The screen center is (viewportWidth / 2, viewportHeight / 2).
     /// </summary>
     public Ray ScreenPointToRay(System.Numerics.Vector2 screenPoint, float viewportWidth, float viewportHeight)
     {

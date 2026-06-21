@@ -1,10 +1,10 @@
 //! Live-engine play backend for the headless editor.
 //!
 //! Implements [`acacia_editor::play::PlayModeBackend`] by owning a windowless
-//! [`acacia_app::App`]. Loading a scene, ticking frames, and reading state back
+//! [`acacia_app::App`]. Loading a world, ticking frames, and reading state back
 //! all run against a real ECS world, so an agent driving the editor host can
 //! verify that edits actually behave at runtime — not just that they were
-//! recorded. It can additionally render a scene to an image offscreen
+//! recorded. It can additionally render a world to an image offscreen
 //! ([`render_frame`](PlayModeBackend::render_frame)) — a headless "screenshot",
 //! no window required — so an agent can *see* what it is building.
 //!
@@ -17,7 +17,7 @@
 //!   per frame (see `acacia_ecs::schedule::Schedule::run_fixed_update`). One
 //!   [`step`](PlayModeBackend::step) therefore advances the simulation by one
 //!   fixed tick **independent of wall-clock time**, so repeated runs of the same
-//!   scene produce identical results.
+//!   world produce identical results.
 //! - **Scripting** ([`RuntimePlayBackend::build_scripting_app`]): adds the CoreCLR
 //!   managed runtime so a project's C# scripts run during play, used when the
 //!   project has been built. This tier also adds `MinimalPlugins`, whose
@@ -257,7 +257,7 @@ impl RuntimePlayBackend {
     /// offscreen render stack (render graph, GPU device + stores, unlit
     /// pipeline). No winit/surface — frames are rendered to a texture and read
     /// back. Used by [`render_frame`](PlayModeBackend::render_frame) to produce a
-    /// headless screenshot of a scene.
+    /// headless screenshot of a world.
     fn build_render_app() -> App {
         let mut app = App::new();
         app.add_plugins(MinimalPlugins);
@@ -303,7 +303,7 @@ impl RuntimePlayBackend {
     }
 
     /// Apply runtime plugin groups declared by the source project manifest before
-    /// loading the authored scene. This mirrors `acacia run`'s explicit
+    /// loading the authored world. This mirrors `acacia run`'s explicit
     /// `[plugins] groups = [...]` model for editor play: 2D projects get the
     /// data/runtime plugins needed to deserialize and script sprites, tilemaps,
     /// and 2D physics.
@@ -434,15 +434,15 @@ impl PlayModeBackend for RuntimePlayBackend {
         }
 
         // Scripts run only when the project has already been built (the editor's
-        // BuildScripts route writes here). If the authored scene contains script
+        // BuildScripts route writes here). If the authored world contains script
         // tables, missing or broken script output is a play-mode error; running a
-        // scripted scene as physics-only would make script failures look valid.
+        // scripted world as physics-only would make script failures look valid.
         let scripts_dir = project_root.join(SCRIPTS_DIR);
         let authored_scripts = node_file.nodes.iter().any(|node| !node.scripts.is_empty());
         let want_scripts = scripts_dir.is_dir() && scripts_dir_has_runtime_config(&scripts_dir);
         if authored_scripts && !want_scripts {
             return Err(PlayError::backend(format!(
-                "scene contains authored scripts but compiled scripts are not available at {}; run Build Scripts before entering play",
+                "world contains authored scripts but compiled scripts are not available at {}; run Build Scripts before entering play",
                 scripts_dir.display()
             )));
         }
@@ -454,7 +454,7 @@ impl PlayModeBackend for RuntimePlayBackend {
         };
         Self::apply_project_plugin_groups(&mut app, project_root)?;
 
-        // Apply the project's authored settings before the scene loads, exactly as
+        // Apply the project's authored settings before the world loads, exactly as
         // a real `acacia run` does in `boot_project`: `load_all_settings` runs each
         // registered provider's `apply_to_world`, so pressing Play after editing
         // `ProjectSettings/*.acaciadata` picks the edits up at play start. This
@@ -465,7 +465,7 @@ impl PlayModeBackend for RuntimePlayBackend {
         // their files skipped — those subsystems are not part of headless play.
         load_all_settings(&mut app.world, project_root);
 
-        // Translate the editor's authoring scene (components keyed by name) into
+        // Translate the editor's authoring world (components keyed by name) into
         // the canonical descriptor-id form the runtime loader expects. Keep the
         // per-node `scripts` tables when scripting is enabled so the loader can
         // turn them into pending managed-script attachments.
@@ -478,7 +478,7 @@ impl PlayModeBackend for RuntimePlayBackend {
         };
 
         let load = load_node_file_into_world(&mut app.world, &canonical)
-            .map_err(|err| PlayError::backend(format!("scene load failed: {err}")))?;
+            .map_err(|err| PlayError::backend(format!("world load failed: {err}")))?;
 
         let (viewport_width, viewport_height) = self.viewport_size();
         Self::apply_viewport_size_to_world(&mut app.world, viewport_width, viewport_height, true);
@@ -497,7 +497,7 @@ impl PlayModeBackend for RuntimePlayBackend {
                 }
                 Ok(None) => {
                     return Err(PlayError::backend(format!(
-                        "scene contains authored scripts but no managed assembly was loaded from {}",
+                        "world contains authored scripts but no managed assembly was loaded from {}",
                         scripts_dir.display()
                     )));
                 }
@@ -675,7 +675,7 @@ impl PlayModeBackend for RuntimePlayBackend {
         };
 
         // Encode the command into the managed dynamic-field binary format (the
-        // same path scene-load hydration uses), so the next step's sync-from-ECS
+        // same path world-load hydration uses), so the next step's sync-from-ECS
         // delivers it to the running C# instance verbatim.
         let bytes = dynamic_toml_to_binary(&toml::Value::String(value.to_owned()), &entry)
             .ok_or_else(|| PlayError::backend("failed to encode command value"))?;
@@ -755,7 +755,7 @@ impl PlayModeBackend for RuntimePlayBackend {
 
         // Translate authoring components into canonical descriptor form, then
         // load into the live world. Scripts are dropped: a screenshot renders
-        // geometry as authored, not behavior. The scene's own camera (if any)
+        // geometry as authored, not behavior. The world's own camera (if any)
         // drives the view and clear color; with no camera the graph still does a
         // default clear pass.
         let (canonical, _logs) = {
@@ -766,12 +766,12 @@ impl PlayModeBackend for RuntimePlayBackend {
             canonicalize_world_node_file(node_file, registry, false, project_root)?
         };
         load_node_file_into_world(&mut app.world, &canonical)
-            .map_err(|err| PlayError::backend(format!("scene load failed: {err}")))?;
+            .map_err(|err| PlayError::backend(format!("world load failed: {err}")))?;
         hydrate_ui_documents_from_project(&mut app.world, project_root);
         Self::apply_viewport_size_to_world(&mut app.world, width, height, true);
 
         // Editor preview: stand in a placeholder cube for any mesh that has not
-        // been imported yet, so a screenshot shows scene structure rather than an
+        // been imported yet, so a screenshot shows world structure rather than an
         // empty frame.
         inject_placeholder_geometry(&mut app.world);
 
@@ -1195,7 +1195,7 @@ fn live_component_update<'a>(
 /// the runtime stores them keyed by descriptor id with an encoded payload. For
 /// each named component we look up its descriptor in the live registry and
 /// re-encode. Components whose key already parses as a descriptor id are passed
-/// through (the scene is already canonical). Unknown component names — those
+/// through (the world is already canonical). Unknown component names — those
 /// whose plugin is not loaded in this play tier — are dropped with a warning
 /// rather than failing the whole load.
 ///
@@ -1322,7 +1322,7 @@ fn read_html_source_from_registry(project_root: &Path, id: AssetId) -> Option<Ve
 }
 
 /// Give every unresolved mesh renderer a placeholder cube and default material
-/// so offscreen editor screenshots show scene structure instead of an empty
+/// so offscreen editor screenshots show world structure instead of an empty
 /// frame. Renderers whose mesh and material already resolve are left untouched.
 fn inject_placeholder_geometry(world: &mut World) {
     let placeholder = Handle::<Mesh>::new(AssetId::new());
@@ -1429,12 +1429,12 @@ mod tests {
     use acacia_node::create_node;
     use acacia_physics::{Collider, Rigidbody3D};
 
-    /// Build a valid one-node scene with a dynamic body dropped from `start_y`,
+    /// Build a valid one-node world with a dynamic body dropped from `start_y`,
     /// by spawning into a temp world and serializing it. Going through
     /// `save_world_node` guarantees the `NodeFile` uses the exact on-disk schema
     /// (component descriptor keys + payload wrapping) rather than hand-authored
     /// TOML.
-    fn falling_body_scene(start_y: f32) -> NodeFile {
+    fn falling_body_world(start_y: f32) -> NodeFile {
         let mut app = RuntimePlayBackend::build_app();
         let entity = create_node(&mut app.world, acacia_node::NodeDimension::D3);
         app.world.assign_id(entity);
@@ -1443,11 +1443,11 @@ mod tests {
         if let Some(transform) = app.world.get_component_mut::<LocalTransform3D>(entity) {
             transform.position.y = start_y;
         }
-        save_world_node(&app.world, Uuid::new_v4(), "FallingScene", &[entity])
-            .expect("scene should serialize")
+        save_world_node(&app.world, Uuid::new_v4(), "FallingWorld", &[entity])
+            .expect("world should serialize")
     }
 
-    fn two_root_scene() -> NodeFile {
+    fn two_root_world() -> NodeFile {
         let mut app = RuntimePlayBackend::build_app();
         let root_a = create_node(&mut app.world, acacia_node::NodeDimension::D3);
         app.world.assign_id(root_a);
@@ -1456,14 +1456,14 @@ mod tests {
         save_world_node(
             &app.world,
             Uuid::new_v4(),
-            "TwoRootScene",
+            "TwoRootWorld",
             &[root_a, root_b],
         )
-        .expect("scene should serialize")
+        .expect("world should serialize")
     }
 
-    fn body_y(scene: &NodeFile) -> f32 {
-        scene.nodes[0].transform_3d.as_ref().unwrap().position[1]
+    fn body_y(world: &NodeFile) -> f32 {
+        world.nodes[0].transform_3d.as_ref().unwrap().position[1]
     }
 
     #[test]
@@ -1472,7 +1472,7 @@ mod tests {
         let registry = app.world.get_resource::<NodeComponentRegistry>().unwrap();
         assert!(
             registry.get_by_name("UICanvas").is_some(),
-            "play simulation must preserve UICanvas when canonicalizing authoring scenes"
+            "play simulation must preserve UICanvas when canonicalizing authoring worlds"
         );
         assert!(app
             .world
@@ -1555,11 +1555,11 @@ mod tests {
     }
 
     #[test]
-    fn enter_loads_scene_and_reports_logs() {
-        let scene = falling_body_scene(10.0);
+    fn enter_loads_world_and_reports_logs() {
+        let world = falling_body_world(10.0);
         let mut backend = RuntimePlayBackend::new();
 
-        let result = backend.enter(&scene, Path::new(".")).unwrap();
+        let result = backend.enter(&world, Path::new(".")).unwrap();
         assert!(backend.is_active());
         assert_eq!(result.frame, 0);
         assert!(result.logs.iter().any(|log| log.message.contains("loaded")));
@@ -1570,11 +1570,11 @@ mod tests {
     }
 
     #[test]
-    fn enter_loads_multi_root_scene() {
-        let scene = two_root_scene();
+    fn enter_loads_multi_root_world() {
+        let world = two_root_world();
         let mut backend = RuntimePlayBackend::new();
 
-        let result = backend.enter(&scene, Path::new(".")).unwrap();
+        let result = backend.enter(&world, Path::new(".")).unwrap();
 
         assert_eq!(result.frame, 0);
         assert!(result
@@ -1614,9 +1614,9 @@ mod tests {
         );
         std::fs::write(settings_dir.join("layers.acaciadata"), contents).unwrap();
 
-        let scene = falling_body_scene(10.0);
+        let world = falling_body_world(10.0);
         let mut backend = RuntimePlayBackend::new();
-        backend.enter(&scene, project.path()).unwrap();
+        backend.enter(&world, project.path()).unwrap();
 
         // The play world picked up the authored settings at play start: layer
         // names resolve and the collision matrix bridge carries the disabled pair.
@@ -1638,9 +1638,9 @@ mod tests {
         // No ProjectSettings/ at all: play still starts and the world keeps the
         // default layer names (the hydration call is a no-op for a missing dir).
         let project = tempfile::tempdir().unwrap();
-        let scene = falling_body_scene(10.0);
+        let world = falling_body_world(10.0);
         let mut backend = RuntimePlayBackend::new();
-        backend.enter(&scene, project.path()).unwrap();
+        backend.enter(&world, project.path()).unwrap();
 
         let world = &backend.session.as_ref().unwrap().app.world;
         let names = world.resource::<LayerNames>();
@@ -1666,9 +1666,9 @@ mod tests {
 
     #[test]
     fn stepping_advances_simulation_observably() {
-        let scene = falling_body_scene(10.0);
+        let world = falling_body_world(10.0);
         let mut backend = RuntimePlayBackend::new();
-        backend.enter(&scene, Path::new(".")).unwrap();
+        backend.enter(&world, Path::new(".")).unwrap();
 
         let stepped = backend.step(60).unwrap();
         assert_eq!(stepped.frame, 60);
@@ -1684,9 +1684,9 @@ mod tests {
     #[test]
     fn play_is_deterministic_across_runs() {
         let run = || {
-            let scene = falling_body_scene(10.0);
+            let world = falling_body_world(10.0);
             let mut backend = RuntimePlayBackend::new();
-            backend.enter(&scene, Path::new(".")).unwrap();
+            backend.enter(&world, Path::new(".")).unwrap();
             backend.step(120).unwrap();
             body_y(&backend.snapshot().unwrap())
         };
@@ -1695,7 +1695,7 @@ mod tests {
         let second = run();
         assert!(
             (first - second).abs() < 1e-6,
-            "identical scene + steps must yield identical state: {first} vs {second}"
+            "identical world + steps must yield identical state: {first} vs {second}"
         );
         // Sanity: the deterministic value is an actual fall, not the start.
         assert!(first < 10.0);
@@ -1712,9 +1712,9 @@ mod tests {
             panic!("script went boom");
         }
 
-        let scene = falling_body_scene(10.0);
+        let world = falling_body_world(10.0);
         let mut backend = RuntimePlayBackend::new();
-        backend.enter(&scene, Path::new(".")).unwrap();
+        backend.enter(&world, Path::new(".")).unwrap();
         assert!(backend.is_active());
 
         // Inject a panicking system into the live session's app, then step. The
@@ -1742,12 +1742,12 @@ mod tests {
 
     #[test]
     fn apply_node_updates_live_transform_and_active_state() {
-        let scene = falling_body_scene(4.0);
-        let node_id = scene.nodes[0].id;
+        let world = falling_body_world(4.0);
+        let node_id = world.nodes[0].id;
         let mut backend = RuntimePlayBackend::new();
-        backend.enter(&scene, Path::new(".")).unwrap();
+        backend.enter(&world, Path::new(".")).unwrap();
 
-        let mut edit = scene.nodes[0].clone();
+        let mut edit = world.nodes[0].clone();
         let transform = edit.transform_3d.as_mut().unwrap();
         transform.position = [1.0, 2.0, 3.0];
         edit.components.insert(
@@ -1778,12 +1778,12 @@ mod tests {
 
     #[test]
     fn apply_node_rejects_short_disabled_component_key() {
-        let scene = falling_body_scene(4.0);
-        let node_id = scene.nodes[0].id;
+        let world = falling_body_world(4.0);
+        let node_id = world.nodes[0].id;
         let mut backend = RuntimePlayBackend::new();
-        backend.enter(&scene, Path::new(".")).unwrap();
+        backend.enter(&world, Path::new(".")).unwrap();
 
-        let mut edit = scene.nodes[0].clone();
+        let mut edit = world.nodes[0].clone();
         edit.components.insert(
             "Disabled".to_string(),
             toml::Value::Table(toml::Table::new()),
@@ -1802,7 +1802,7 @@ mod tests {
     }
 
     #[test]
-    fn authoring_scene_drops_unknown_components_with_warnings() {
+    fn authoring_world_drops_unknown_components_with_warnings() {
         use acacia_node::{NodeData, NodeHeader, NodeSettings, Transform3DData};
 
         let mut components = toml::Table::new();
@@ -1810,10 +1810,10 @@ mod tests {
             "MadeUpComponent".to_string(),
             toml::Value::Table(toml::Table::new()),
         );
-        let scene = NodeFile {
+        let world = NodeFile {
             header: NodeHeader {
                 id: Uuid::new_v4(),
-                name: "AuthoringScene".to_string(),
+                name: "AuthoringWorld".to_string(),
                 format_version: 1,
                 settings: NodeSettings::default(),
             },
@@ -1833,7 +1833,7 @@ mod tests {
         };
 
         let mut backend = RuntimePlayBackend::new();
-        let result = backend.enter(&scene, Path::new(".")).unwrap();
+        let result = backend.enter(&world, Path::new(".")).unwrap();
 
         assert!(result
             .logs
@@ -1854,10 +1854,10 @@ mod tests {
             "SomeScript".to_string(),
             toml::Value::Table(toml::Table::new()),
         );
-        let scene = NodeFile {
+        let world = NodeFile {
             header: NodeHeader {
                 id: Uuid::new_v4(),
-                name: "ScriptedScene".to_string(),
+                name: "ScriptedWorld".to_string(),
                 format_version: 1,
                 settings: NodeSettings::default(),
             },
@@ -1878,8 +1878,8 @@ mod tests {
 
         let mut backend = RuntimePlayBackend::new();
         let err = backend
-            .enter(&scene, Path::new("."))
-            .expect_err("scripted scenes must not enter play without compiled scripts");
+            .enter(&world, Path::new("."))
+            .expect_err("scripted worlds must not enter play without compiled scripts");
 
         assert!(
             err.to_string()
@@ -1918,16 +1918,16 @@ mod tests {
 
     #[test]
     fn double_enter_and_inactive_calls_error() {
-        let scene = falling_body_scene(5.0);
+        let world = falling_body_world(5.0);
         let mut backend = RuntimePlayBackend::new();
 
         // step/snapshot before enter are errors.
         assert!(matches!(backend.step(1), Err(PlayError::NotActive)));
         assert!(matches!(backend.snapshot(), Err(PlayError::NotActive)));
 
-        backend.enter(&scene, Path::new(".")).unwrap();
+        backend.enter(&world, Path::new(".")).unwrap();
         assert!(matches!(
-            backend.enter(&scene, Path::new(".")),
+            backend.enter(&world, Path::new(".")),
             Err(PlayError::AlreadyActive)
         ));
 

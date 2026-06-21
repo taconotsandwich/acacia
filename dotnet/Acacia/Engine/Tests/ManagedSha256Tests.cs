@@ -87,7 +87,7 @@ public class ManagedSha256Tests
         string[] names =
         [
             "Materials/Default",
-            "scenes/main.acacia",
+            "worlds/main.acacia",
             "a",
             "ünîcødé/asset name with spaces",
         ];

@@ -1,4 +1,4 @@
-//! Headless offscreen rendering: render a scene to an image and read back a
+//! Headless offscreen rendering: render a world to an image and read back a
 //! cheap content summary. Proves the editor can hand an agent a rendered frame
 //! without a window. Requires a GPU adapter, so it is `#[ignore]`d (CI without a
 //! device skips gracefully):
@@ -41,7 +41,7 @@ format_version = 1
 
 [[node]]
 id = "00000000-0000-0000-0000-0000000000d0"
-name = "Scene"
+name = "World"
 order = 0
 
 [[node]]
@@ -113,12 +113,12 @@ fn skip_if_no_gpu(err: &acacia_editor::play::PlayError) -> bool {
 #[test]
 #[ignore = "requires a GPU adapter (run with --ignored)"]
 fn render_camera_clear_to_image() {
-    let scene: NodeFile = toml::from_str(CAMERA_SCENE).expect("parse scene");
+    let world: NodeFile = toml::from_str(CAMERA_SCENE).expect("parse world");
     let mut backend = RuntimePlayBackend::new();
     let out = std::env::temp_dir().join("acacia-render-test-camera.png");
     let _ = std::fs::remove_file(&out);
 
-    let frame = match backend.render_frame(&scene, Path::new("."), 320, 180, &out) {
+    let frame = match backend.render_frame(&world, Path::new("."), 320, 180, &out) {
         Ok(frame) => frame,
         Err(err) if skip_if_no_gpu(&err) => return,
         Err(err) => panic!("render failed: {err}"),
@@ -140,7 +140,7 @@ fn render_camera_clear_to_image() {
 #[test]
 #[ignore = "requires a GPU adapter (run with --ignored)"]
 fn render_ui_canvas_overlay_to_image() {
-    let scene: NodeFile = toml::from_str(UI_SCENE).expect("parse UI scene");
+    let world: NodeFile = toml::from_str(UI_SCENE).expect("parse UI world");
     let project = tempfile::tempdir().expect("create temp project");
     let ui_dir = project.path().join("assets/ui");
     std::fs::create_dir_all(&ui_dir).expect("create UI dir");
@@ -182,7 +182,7 @@ type_name = "UIDocument"
     let out = std::env::temp_dir().join("acacia-render-test-ui.png");
     let _ = std::fs::remove_file(&out);
 
-    let frame = match backend.render_frame(&scene, project.path(), 320, 180, &out) {
+    let frame = match backend.render_frame(&world, project.path(), 320, 180, &out) {
         Ok(frame) => frame,
         Err(err) if skip_if_no_gpu(&err) => return,
         Err(err) => panic!("render failed: {err}"),
@@ -205,12 +205,12 @@ type_name = "UIDocument"
 #[test]
 #[ignore = "requires a GPU adapter (run with --ignored)"]
 fn render_cube_geometry_to_image() {
-    let scene: NodeFile = toml::from_str(CUBE_SCENE).expect("parse scene");
+    let world: NodeFile = toml::from_str(CUBE_SCENE).expect("parse world");
     let mut backend = RuntimePlayBackend::new();
     let out = std::env::temp_dir().join("acacia-render-test-cube.png");
     let _ = std::fs::remove_file(&out);
 
-    let frame = match backend.render_frame(&scene, Path::new("."), 320, 320, &out) {
+    let frame = match backend.render_frame(&world, Path::new("."), 320, 320, &out) {
         Ok(frame) => frame,
         Err(err) if skip_if_no_gpu(&err) => return,
         Err(err) => panic!("render failed: {err}"),

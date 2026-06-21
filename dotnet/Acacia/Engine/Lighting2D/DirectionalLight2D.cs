@@ -4,7 +4,7 @@ using Acacia.Engine;
 namespace Acacia.Engine.Lighting2D;
 
 /// <summary>
-/// A 2D directional light that illuminates the whole scene from a fixed
+/// A 2D directional light that illuminates the whole world from a fixed
 /// direction, analogous to sunlight. Direction is a normalized 2D vector
 /// representing the direction the light travels (not the direction it faces).
 ///

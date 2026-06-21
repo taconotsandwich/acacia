@@ -59,7 +59,7 @@ public partial class DynamicScript : AcaciaScript
 /// <summary>Script with an authored asset reference.</summary>
 public partial class AssetRefScript : AcaciaScript
 {
-    [SerializeField] private AssetRef<NodeAsset> _prefab;
+    [SerializeField] private AssetRef<NodeAsset> _node_asset;
 }
 
 /// <summary>Data asset mirroring BrowserQuest's WeaponStatsData -- scalar fields.</summary>
@@ -101,7 +101,7 @@ public class AllDataTypes : AcaciaData
     public string[] stringArray = System.Array.Empty<string>();
     // AssetRef is harvested as a typed `assetRef` manifest entry (asset_type
     // keyed by "NodeAsset") and converted via AssetRef<NodeAsset>.TryParse.
-    public AssetRef<NodeAsset> prefab;
+    public AssetRef<NodeAsset> nodeAsset;
 }
 
 /// <summary>Abstract data base -- must be excluded from the manifest (no TOML

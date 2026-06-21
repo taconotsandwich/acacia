@@ -75,15 +75,15 @@ fn skip_or_fail(message: String) {
     }
 }
 
-fn sfield<'a>(scene: &'a NodeFile, name: &str) -> Option<&'a toml::Value> {
-    scene.nodes[0]
+fn sfield<'a>(world: &'a NodeFile, name: &str) -> Option<&'a toml::Value> {
+    world.nodes[0]
         .scripts
         .get("InputProbe")
         .and_then(|value| value.get(name))
 }
 
-fn ffloat(scene: &NodeFile, name: &str) -> f64 {
-    sfield(scene, name)
+fn ffloat(world: &NodeFile, name: &str) -> f64 {
+    sfield(world, name)
         .and_then(|value| {
             value
                 .as_float()
@@ -92,14 +92,14 @@ fn ffloat(scene: &NodeFile, name: &str) -> f64 {
         .unwrap_or(0.0)
 }
 
-fn fbool(scene: &NodeFile, name: &str) -> bool {
-    sfield(scene, name)
+fn fbool(world: &NodeFile, name: &str) -> bool {
+    sfield(world, name)
         .and_then(|value| value.as_bool())
         .unwrap_or(false)
 }
 
-fn fint(scene: &NodeFile, name: &str) -> i64 {
-    sfield(scene, name)
+fn fint(world: &NodeFile, name: &str) -> i64 {
+    sfield(world, name)
         .and_then(|value| value.as_integer())
         .unwrap_or(0)
 }
@@ -132,7 +132,7 @@ fn injected_keys_reach_a_script_via_the_keyboard_api() {
         include_str!("fixtures/InputProbe.cs"),
     )
     .unwrap();
-    std::fs::write(project.join("Scenes/AudioCore.scene.toml"), SCENE).unwrap();
+    std::fs::write(project.join("Worlds/AudioCore.world.toml"), SCENE).unwrap();
 
     let mut host = EditorHost::new();
     let opened = host.dispatch(
@@ -149,9 +149,9 @@ fn injected_keys_reach_a_script_via_the_keyboard_api() {
         return;
     }
 
-    let scene = host.service().to_node_file().unwrap();
+    let world = host.service().to_node_file().unwrap();
     let mut backend = RuntimePlayBackend::new();
-    let enter = backend.enter(&scene, &project).unwrap();
+    let enter = backend.enter(&world, &project).unwrap();
     assert!(
         enter
             .logs

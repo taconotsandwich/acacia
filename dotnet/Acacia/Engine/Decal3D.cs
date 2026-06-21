@@ -56,7 +56,7 @@ public sealed partial class Decal3D : Component3D
         }
     }
 
-    /// <summary>Layer mask that controls which scene layers this decal affects.</summary>
+    /// <summary>Layer mask that controls which world layers this decal affects.</summary>
     public uint LayerMask
     {
         get => ReadData().LayerMask;

@@ -246,7 +246,7 @@ mod tests {
         assert_eq!(import_kind_for_extension("wav"), Some(ImportKind::Audio));
         assert_eq!(import_kind_for_extension("ogg"), Some(ImportKind::Audio));
         assert_eq!(import_kind_for_extension("acaciadata"), None);
-        assert_eq!(import_kind_for_extension("prefab"), None);
+        assert_eq!(import_kind_for_extension("node_asset"), None);
         assert_eq!(ImportKind::Sprite.sidecar_extension(), "spriteimport");
         assert_eq!(ImportKind::Audio.sidecar_extension(), "audioimport");
     }

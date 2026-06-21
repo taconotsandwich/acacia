@@ -424,7 +424,7 @@ impl EditorHost {
     }
 
     fn enter_play_with_backend(&mut self) -> EditorHostResponse {
-        if !self.service.has_scene() {
+        if !self.service.has_world() {
             return EditorHostResponse::error(
                 EditorHostErrorKind::State,
                 "No world document is loaded to play.",
@@ -983,8 +983,8 @@ impl EditorHost {
         }
     }
 
-    /// Render the current scene to an image file (a headless "screenshot") so an
-    /// agent can see what it is building. Forwards the current scene + an output
+    /// Render the current world to an image file (a headless "screenshot") so an
+    /// agent can see what it is building. Forwards the current world + an output
     /// path and size to the runtime backend, which renders offscreen and writes
     /// the PNG. Returns the path plus a cheap content summary.
     fn render_frame_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
@@ -1028,8 +1028,8 @@ impl EditorHost {
             }
         };
         // If a play session is live, overlay its current transforms onto the
-        // authored scene so the screenshot shows the *running* game (e.g. a
-        // moving player) rather than the static start pose. The authored scene
+        // authored world so the screenshot shows the *running* game (e.g. a
+        // moving player) rather than the static start pose. The authored world
         // supplies the render components (camera, meshes) the play tier may not
         // carry; the live world supplies updated positions, matched by node id.
         if let Some(backend) = self.play_backend.as_ref() {
@@ -2841,7 +2841,7 @@ impl EditorHost {
 
     fn world_new_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
         let path = optional_string_arg(request, "path");
-        let result = self.service.new_scene(path);
+        let result = self.service.new_world(path);
         let value = if result.status != EditorCommandStatus::Failed && request.expects_result {
             self.current_world_document_value()
         } else {
@@ -2855,7 +2855,7 @@ impl EditorHost {
             Ok(path) => path,
             Err(response) => return response,
         };
-        let result = self.service.open_scene(&path);
+        let result = self.service.open_world(&path);
         let value = if result.status != EditorCommandStatus::Failed && request.expects_result {
             self.current_world_document_value()
         } else {
@@ -7124,7 +7124,7 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
                 route_arg("to", "u64", false, "Destination index for 'move'."),
             ],
             "command result",
-            vec!["Errors when the path does not point to an array, an index is out of bounds, or the node is a node_asset instance."],
+            vec!["Errors when the path does not point to an array, an index is out of bounds, or the node is a node instance."],
         ),
         "Acacia.Editor.Inspection.Inspector.ResetComponent" => route_descriptor(
             route,
@@ -7145,7 +7145,7 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
         "Acacia.Editor.Inspection.Inspector.RevertProperty" => route_descriptor(
             route,
             "command",
-            "Revert one overridden node-asset instance property to the node-asset baseline.",
+            "Revert one overridden node instance property to the node-asset baseline.",
             vec![
                 route_arg("node", "string NodeId", true, "Node id (instance root or descendant)."),
                 route_arg(
@@ -7162,7 +7162,7 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
         "Acacia.Editor.Inspection.Inspector.RevertAll" => route_descriptor(
             route,
             "command",
-            "Revert all overrides on the node-asset instance owning the node.",
+            "Revert all overrides on the node instance owning the node.",
             vec![route_arg(
                 "node",
                 "string NodeId",
@@ -7547,23 +7547,23 @@ fn object(entries: impl IntoIterator<Item = (&'static str, EditorHostValue)>) ->
     )
 }
 
-/// Overlay the transforms from a live play snapshot onto an authoring scene so a
+/// Overlay the transforms from a live play snapshot onto an authoring world so a
 /// headless screenshot of a running game shows its current state (entities the
 /// simulation moved) while keeping the authored render components (cameras,
 /// meshes) the play tier may not serialize back.
 ///
 /// Matched by node **name**, not id: the runtime reassigns node ids when it
-/// loads a scene, so ids do not survive the round-trip, but names do. Names that
+/// loads a world, so ids do not survive the round-trip, but names do. Names that
 /// are ambiguous (appear more than once in the live snapshot) are skipped rather
 /// than risk a wrong match.
-/// Overlay a live play-world snapshot's transforms onto an authored scene,
-/// matched by (uniquely-named) node. The authored scene supplies render
+/// Overlay a live play-world snapshot's transforms onto an authored world,
+/// matched by (uniquely-named) node. The authored world supplies render
 /// components (cameras, meshes) the physics-only play tier drops on load; the
 /// live snapshot supplies the running positions. Used both for headless render
 /// screenshots and by the editor shell to display the running simulation in the
 /// viewport.
 pub fn overlay_live_transforms(authored: &mut acacia_node::NodeFile, live: &acacia_node::NodeFile) {
-    // Only overlay onto a node whose name is unique in BOTH scenes, so an
+    // Only overlay onto a node whose name is unique in BOTH worlds, so an
     // ambiguous name never copies a transform to the wrong node (or to several
     // authored nodes that happen to share a name).
     let mut live_counts: BTreeMap<&str, usize> = BTreeMap::new();
@@ -8968,7 +8968,7 @@ mod tests {
     }
 
     /// SetTransform2D on a 2D node writes `transform_2d` directly, serializes
-    /// without a 3D table, and is undoable through the shared Scene command path.
+    /// without a 3D table, and is undoable through the shared World command path.
     #[test]
     fn host_set_transform_2d_node_writes_transform_2d_directly_and_is_undoable() {
         let temp = tempfile::tempdir().unwrap();
@@ -9005,7 +9005,7 @@ mod tests {
         assert!(saved.transform_2d.is_some());
         assert!(saved.transform_3d.is_none());
 
-        // The edit is undoable through the shared EditorCommand::Scene path.
+        // The edit is undoable through the shared EditorCommand::World path.
         let undo = host.dispatch(EditorHostRequest::command(
             "Acacia.Editor.Undo.EditorUndo.Undo",
         ));
@@ -9795,7 +9795,7 @@ mod tests {
             .components
             .insert("AudioListener".to_string(), toml::Value::Table(listener));
         authoring.set_nodes(nodes);
-        crate::project::save_project_scene_from_state(&authoring).unwrap();
+        crate::project::save_project_world_from_state(&authoring).unwrap();
 
         // Fresh host with the manifest installed, then open the authored project.
         let recents = temp.path().join("recents.toml");

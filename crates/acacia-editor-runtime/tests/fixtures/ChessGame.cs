@@ -5,7 +5,7 @@
 // position so the agent can read it back from PlayStateSnapshot.
 //
 // Declared in the global namespace so the simple class name "ChessGame" equals
-// its fully-qualified name, matching both the scene `[node.scripts.ChessGame]`
+// its fully-qualified name, matching both the world `[node.scripts.ChessGame]`
 // key and the field-map name lookup the command channel uses.
 //
 // Move notation is UCI coordinate form: "e2e4", promotion "e7e8q", castling as

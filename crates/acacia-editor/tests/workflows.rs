@@ -64,19 +64,19 @@ fn project_asset_register_refresh_open_workflow() {
     let project_dir = temp.path().join("sample-project");
     let (mut service, _) =
         EditorService::create_project(&project_dir, ProjectTemplate::Default).unwrap();
-    let asset_path = project_dir.join("assets/custom/player.prefab");
+    let asset_path = project_dir.join("assets/custom/player.node_asset");
     std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
-    std::fs::write(&asset_path, "prefab").unwrap();
+    std::fs::write(&asset_path, "node_asset").unwrap();
 
     assert!(service
-        .register_asset("assets/custom/player.prefab")
+        .register_asset("assets/custom/player.node_asset")
         .is_success());
     service.refresh_assets();
     let asset_id = service
         .snapshot()
         .assets
         .iter()
-        .find(|asset| asset.path == "assets/custom/player.prefab")
+        .find(|asset| asset.path == "assets/custom/player.node_asset")
         .unwrap()
         .id
         .clone();
@@ -86,7 +86,7 @@ fn project_asset_register_refresh_open_workflow() {
 
     assert!(service.snapshot().console_entries.iter().any(|entry| {
         entry.source == "assets"
-            && entry.message == "Selected asset path: assets/custom/player.prefab"
+            && entry.message == "Selected asset path: assets/custom/player.node_asset"
     }));
 
     let (reopened, _) = EditorService::open_project(&project_dir).unwrap();
@@ -94,7 +94,7 @@ fn project_asset_register_refresh_open_workflow() {
         .snapshot()
         .assets
         .iter()
-        .any(|asset| asset.path == "assets/custom/player.prefab"));
+        .any(|asset| asset.path == "assets/custom/player.node_asset"));
 }
 
 #[test]
@@ -262,7 +262,7 @@ fn host_route_asset_job_undo_workflow() {
 }
 
 #[test]
-fn headless_host_scene_asset_and_console_routes_workflow() {
+fn headless_host_world_asset_and_console_routes_workflow() {
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("headless-project");
     let mut host = EditorHost::new();
@@ -494,9 +494,9 @@ fn any_overridden(value: &EditorHostValue) -> bool {
 }
 
 #[test]
-fn headless_prefab_instance_override_workflow() {
+fn headless_node_instance_override_workflow() {
     let temp = tempfile::tempdir().unwrap();
-    let project_dir = temp.path().join("prefab-project");
+    let project_dir = temp.path().join("node_asset-project");
     let mut host = EditorHost::new();
     assert!(host
         .dispatch(
@@ -506,16 +506,16 @@ fn headless_prefab_instance_override_workflow() {
         .is_success());
     host.set_component_manifest(headless_component_manifest());
 
-    // Author a prefab with a HeadlessEmitter (gain = 1.5) on its root.
-    let prefab_rel = "assets/prefabs/emitter.acacia";
-    let prefab_path = project_dir.join(prefab_rel);
-    std::fs::create_dir_all(prefab_path.parent().unwrap()).unwrap();
-    std::fs::write(&prefab_path, EMITTER_PREFAB_TOML).unwrap();
+    // Author a node_asset with a HeadlessEmitter (gain = 1.5) on its root.
+    let node_asset_rel = "assets/node_assets/emitter.acacia";
+    let node_asset_path = project_dir.join(node_asset_rel);
+    std::fs::create_dir_all(node_asset_path.parent().unwrap()).unwrap();
+    std::fs::write(&node_asset_path, EMITTER_PREFAB_TOML).unwrap();
 
     let root_id = host.service().snapshot().nodes[0].id.clone();
     let instantiated = host.dispatch(
         EditorHostRequest::command("Acacia.Editor.World.NodeAssets.Instantiate")
-            .with_argument("nodeAssetPath", prefab_rel.into())
+            .with_argument("nodeAssetPath", node_asset_rel.into())
             .with_argument("parent", root_id.into()),
     );
     assert!(
@@ -540,7 +540,7 @@ fn headless_prefab_instance_override_workflow() {
         )
     };
 
-    // Fresh instance matches the prefab: no overrides.
+    // Fresh instance matches the node_asset: no overrides.
     let baseline = inspect(&mut host);
     assert!(baseline.is_success(), "inspect failed: {baseline:?}");
     assert!(

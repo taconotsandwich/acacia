@@ -66,7 +66,7 @@ pub struct ProjectManifest {
 }
 
 /// `[plugins]` table in `acacia.toml`. Declares which `PluginGroup`s the
-/// runtime should activate before booting the project scene. Lets a project
+/// runtime should activate before booting the project world. Lets a project
 /// opt into 2D-specific subsystems (sprite, tilemap, physics2d) that the
 /// runtime does not load by default.
 #[derive(Debug, Deserialize)]
@@ -201,14 +201,15 @@ impl Default for EngineSection {
 }
 
 #[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct BuildSection {
     /// Project-relative path to the node file the runtime loads at boot
-    /// (`acacia.toml`'s `[build].startup_scene`). The only `[build]` key the
-    /// engine consumes: the CLI build packs it to `data/scenes/<name>.bin` and
+    /// (`acacia.toml`'s `[build].startup_world`). The only `[build]` key the
+    /// engine consumes: the CLI build packs it to `data/worlds/<name>.bin` and
     /// the runtime/editor resolve it as the startup node. Build target and
     /// AOT are per-invocation choices passed to `acacia build` as CLI flags,
     /// so they are intentionally not manifest keys.
-    pub startup_scene: Option<String>,
+    pub startup_world: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -466,12 +467,7 @@ version = "1.0.0"
 version = "0.3.0"
 
 [build]
-startup_scene = "assets/scenes/main.acacia"
-# Legacy keys: older manifests carried these; the engine never read them and
-# they are no longer manifest keys. They must still parse (be ignored) so
-# existing projects keep loading.
-targets = ["windows", "linux", "web"]
-aot = true
+startup_world = "assets/worlds/main.acacia"
 
 [audio]
 backend = "fmod"
@@ -494,8 +490,8 @@ secret_key_env = "ACACIA_SAVE_KEY"
         assert_eq!(manifest.project.version, "1.0.0");
         assert_eq!(manifest.engine.version, "0.3.0");
         assert_eq!(
-            manifest.build.startup_scene.as_deref(),
-            Some("assets/scenes/main.acacia")
+            manifest.build.startup_world.as_deref(),
+            Some("assets/worlds/main.acacia")
         );
         assert_eq!(manifest.audio.backend, "fmod");
         assert_eq!(manifest.scripting.runtime, "nativeaot");
@@ -519,7 +515,7 @@ secret_key_env = "ACACIA_SAVE_KEY"
         assert_eq!(manifest.project.name, "untitled");
         assert_eq!(manifest.project.version, "0.1.0");
         assert_eq!(manifest.engine.version, "0.1.0");
-        assert!(manifest.build.startup_scene.is_none());
+        assert!(manifest.build.startup_world.is_none());
         assert_eq!(manifest.audio.backend, "builtin");
         assert_eq!(manifest.scripting.runtime, "coreclr");
         assert_eq!(manifest.editor.auto_save_interval_seconds, 60);
@@ -532,6 +528,38 @@ secret_key_env = "ACACIA_SAVE_KEY"
     #[test]
     fn malformed_toml_returns_error() {
         let result = ProjectManifest::from_toml("[invalid toml }{");
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn removed_build_keys_return_error() {
+        let result = ProjectManifest::from_toml(
+            r#"
+[build]
+startup_world = "main.acacia"
+targets = ["windows"]
+"#,
+        );
+        assert!(result.is_err());
+
+        let result = ProjectManifest::from_toml(
+            r#"
+[build]
+startup_world = "main.acacia"
+aot = false
+"#,
+        );
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn startup_scene_returns_error() {
+        let result = ProjectManifest::from_toml(
+            r#"
+[build]
+startup_scene = "main.acacia"
+"#,
+        );
         assert!(result.is_err());
     }
 
@@ -683,9 +711,7 @@ version = "0.1.0"
 version = "0.1.0"
 
 [build]
-startup_scene = "main.acacia"
-targets = ["windows"]
-aot = false
+startup_world = "main.acacia"
 
 [scripting]
 runtime = "coreclr"

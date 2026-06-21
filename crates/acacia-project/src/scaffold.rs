@@ -17,7 +17,7 @@ pub struct EnginePaths {
 }
 
 /// Which scaffold variant to emit. The variant controls the contents of
-/// `acacia.toml`'s `[plugins]` section and the shape of the startup scene.
+/// `acacia.toml`'s `[plugins]` section and the shape of the startup world.
 /// Other scaffolded files are shared across templates.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Template {
@@ -28,7 +28,7 @@ pub enum Template {
 
     /// 2D-flavored: `[plugins] groups = ["2D"]` so the runtime registers
     /// `SpritePlugin`/`TilemapPlugin`/`Physics2DPlugin`, and the startup
-    /// scene contains a `Camera2D` node ready to render.
+    /// world contains a `Camera2D` node ready to render.
     Game2D,
 }
 
@@ -59,7 +59,7 @@ version = "0.1.0"
 version = "0.1.0"
 
 [build]
-startup_scene = "assets/scenes/main.acacia"
+startup_world = "assets/worlds/main.acacia"
 
 [audio]
 backend = "builtin"
@@ -73,7 +73,7 @@ entry_assembly = "GameAssembly"
 
 /// 2D-flavored manifest. Identical to `DEFAULT_MANIFEST` plus a `[plugins]`
 /// section that opts the runtime into the 2D plugin group so sprite, tilemap,
-/// and 2D physics components are registered before the startup scene loads.
+/// and 2D physics components are registered before the startup world loads.
 const DEFAULT_MANIFEST_2D: &str = r#"[project]
 name = "{name}"
 version = "0.1.0"
@@ -82,7 +82,7 @@ version = "0.1.0"
 version = "0.1.0"
 
 [build]
-startup_scene = "assets/scenes/main.acacia"
+startup_world = "assets/worlds/main.acacia"
 
 [audio]
 backend = "builtin"
@@ -169,7 +169,7 @@ id = "{root_id}"
 name = "Root"
 "#;
 
-/// 2D-flavored startup scene. One `Root` node and one `Camera` node, both
+/// 2D-flavored startup world. One `Root` node and one `Camera` node, both
 /// carrying `LocalTransform2D` so the loader treats the whole tree as 2D
 /// (a node without an explicit transform defaults to 3D, and mixing 2D and
 /// 3D in a hierarchy is rejected by the node loader). Background color is a
@@ -741,7 +741,7 @@ pub fn create_project(
     let anti_aliasing_feature_id = uuid::Uuid::new_v4();
     let deferred_composite_feature_id = uuid::Uuid::new_v4();
 
-    std::fs::create_dir_all(project_dir.join("assets/scenes"))?;
+    std::fs::create_dir_all(project_dir.join("assets/worlds"))?;
     std::fs::create_dir_all(project_dir.join("assets/materials"))?;
     std::fs::create_dir_all(project_dir.join("assets/rendering/features"))?;
     std::fs::create_dir_all(project_dir.join("assets/rendering/samples"))?;
@@ -853,7 +853,7 @@ pub fn create_project(
         std::fs::set_permissions(&hook_path, std::fs::Permissions::from_mode(0o755))?;
     }
 
-    let scene_contents = match template {
+    let world_contents = match template {
         Template::Default => DEFAULT_NODE_TREE
             .replace("{tree_id}", &tree_id.to_string())
             .replace("{root_id}", &root_id.to_string()),
@@ -863,8 +863,8 @@ pub fn create_project(
             .replace("{camera_id}", &camera_id.to_string()),
     };
     std::fs::write(
-        project_dir.join("assets/scenes/main.acacia"),
-        scene_contents,
+        project_dir.join("assets/worlds/main.acacia"),
+        world_contents,
     )?;
 
     std::fs::write(
@@ -1159,7 +1159,7 @@ mod tests {
         assert!(project_path.join(".gitconfig").exists());
         assert!(project_path.join(".gitignore").exists());
         assert!(project_path.join(".acacia/hooks/pre-commit").exists());
-        assert!(project_path.join("assets/scenes/main.acacia").exists());
+        assert!(project_path.join("assets/worlds/main.acacia").exists());
         assert!(project_path
             .join("assets/materials/default.acaciadata")
             .exists());
@@ -1237,16 +1237,16 @@ mod tests {
         let manifest = crate::manifest::ProjectManifest::load(&project_path).unwrap();
         let startup = manifest
             .build
-            .startup_scene
+            .startup_world
             .as_deref()
-            .expect("scaffold must write [build].startup_scene");
-        assert_eq!(startup, "assets/scenes/main.acacia");
+            .expect("scaffold must write [build].startup_world");
+        assert_eq!(startup, "assets/worlds/main.acacia");
 
         // The consumer's startup key resolves to the node file the scaffold
         // actually emitted: the scaffolded value is honored, not ignored.
         assert!(
             project_path.join(startup).is_file(),
-            "[build].startup_scene must point at a node file the scaffold wrote"
+            "[build].startup_world must point at a node file the scaffold wrote"
         );
     }
 
@@ -1256,7 +1256,7 @@ mod tests {
         // `[build].aot`, but `acacia build` derives target and AOT from CLI
         // flags and never reads those keys. Scaffolding them advertised
         // configuration the engine silently ignores. The only `[build]` key
-        // the engine consumes is `startup_scene`, so that is the only one the
+        // the engine consumes is `startup_world`, so that is the only one the
         // scaffold writes.
         let dir = tempfile::tempdir().unwrap();
         let project_path = dir.path().join("build-keys");
@@ -1273,8 +1273,8 @@ mod tests {
 
         let manifest = std::fs::read_to_string(project_path.join("acacia.toml")).unwrap();
         assert!(
-            manifest.contains("startup_scene = \"assets/scenes/main.acacia\""),
-            "scaffold must keep the consumed [build].startup_scene key"
+            manifest.contains("startup_world = \"assets/worlds/main.acacia\""),
+            "scaffold must keep the consumed [build].startup_world key"
         );
         assert!(
             !manifest.contains("targets ="),
@@ -1287,14 +1287,14 @@ mod tests {
     }
 
     #[test]
-    fn scene_file_is_valid_toml() {
+    fn world_file_is_valid_toml() {
         let dir = tempfile::tempdir().unwrap();
         let project_path = dir.path().join("toml-test");
 
         create_project(&project_path, "toml-test", ScaffoldOptions::default()).unwrap();
 
         let content =
-            std::fs::read_to_string(project_path.join("assets/scenes/main.acacia")).unwrap();
+            std::fs::read_to_string(project_path.join("assets/worlds/main.acacia")).unwrap();
         let parsed: Result<toml::Value, _> = toml::from_str(&content);
         assert!(parsed.is_ok());
     }
@@ -1509,13 +1509,13 @@ mod tests {
     }
 
     #[test]
-    fn template_2d_scene_has_camera2d_node() {
+    fn template_2d_world_has_camera2d_node() {
         let dir = tempfile::tempdir().unwrap();
-        let project_path = dir.path().join("template-2d-scene");
+        let project_path = dir.path().join("template-2d-world");
 
         create_project(
             &project_path,
-            "template-2d-scene",
+            "template-2d-world",
             ScaffoldOptions {
                 template: Template::Game2D,
                 skip_git_init: true,
@@ -1524,19 +1524,19 @@ mod tests {
         )
         .unwrap();
 
-        let scene =
-            std::fs::read_to_string(project_path.join("assets/scenes/main.acacia")).unwrap();
+        let world =
+            std::fs::read_to_string(project_path.join("assets/worlds/main.acacia")).unwrap();
         assert!(
-            scene.contains("[node.transform_2d]"),
-            "2D scene must use a 2D transform"
+            world.contains("[node.transform_2d]"),
+            "2D world must use a 2D transform"
         );
         assert!(
-            scene.contains("[node.components.Camera2D]"),
-            "2D scene must contain a Camera2D component"
+            world.contains("[node.components.Camera2D]"),
+            "2D world must contain a Camera2D component"
         );
 
-        let parsed: Result<toml::Value, _> = toml::from_str(&scene);
-        assert!(parsed.is_ok(), "2D scene must parse as valid TOML");
+        let parsed: Result<toml::Value, _> = toml::from_str(&world);
+        assert!(parsed.is_ok(), "2D world must parse as valid TOML");
     }
 
     #[test]

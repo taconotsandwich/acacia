@@ -6,7 +6,7 @@ version = "0.1.0"
 version = "0.1.0"
 
 [build]
-startup_scene = "Scenes/AudioCore.scene.toml"
+startup_world = "Worlds/AudioCore.world.toml"
 
 [scripting]
 runtime = "coreclr"

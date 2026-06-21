@@ -1,6 +1,6 @@
 //! Headless engine-path proof for the editor viewport.
 //!
-//! Builds a `ViewportRenderer` (no window), loads a scene, drives the editor
+//! Builds a `ViewportRenderer` (no window), loads a world, drives the editor
 //! camera, and asserts the offscreen FrameTarget readback reflects it: an empty
 //! renderer draws the editor grid, missing mesh references stay unresolved, the
 //! editor camera still drives the frame, and resizing changes the readback
@@ -34,7 +34,7 @@ format_version = 1
 
 [[node]]
 id = "00000000-0000-0000-0000-0000000000d0"
-name = "Scene"
+name = "World"
 order = 0
 
 [[node]]
@@ -70,12 +70,12 @@ Material = "00000000-0000-0000-0000-0000000000f1"
 Enabled = true
 "#;
 
-fn cube_scene() -> NodeFile {
-    toml::from_str(CUBE_SCENE).expect("parse cube scene")
+fn cube_world() -> NodeFile {
+    toml::from_str(CUBE_SCENE).expect("parse cube world")
 }
 
-// A scene with only a root node and no renderable geometry. Reloading this over
-// the cube scene must leave just the editor camera's flat clear.
+// A world with only a root node and no renderable geometry. Reloading this over
+// the cube world must leave just the editor camera's flat clear.
 const EMPTY_SCENE: &str = r#"[node_file]
 id = "00000000-0000-0000-0000-0000000000ac"
 name = "EmptyTest"
@@ -83,12 +83,12 @@ format_version = 1
 
 [[node]]
 id = "00000000-0000-0000-0000-0000000000e0"
-name = "Scene"
+name = "World"
 order = 0
 "#;
 
-fn empty_scene() -> NodeFile {
-    toml::from_str(EMPTY_SCENE).expect("parse empty scene")
+fn empty_world() -> NodeFile {
+    toml::from_str(EMPTY_SCENE).expect("parse empty world")
 }
 
 const UI_DOCUMENT_ID: &str = "11111111-1111-4111-8111-111111111111";
@@ -118,8 +118,8 @@ DepthTest = true
 FaceCamera = false
 "#;
 
-fn ui_scene() -> NodeFile {
-    toml::from_str(UI_SCENE).expect("parse UI scene")
+fn ui_world() -> NodeFile {
+    toml::from_str(UI_SCENE).expect("parse UI world")
 }
 
 /// Whether any pixel's RGB differs from the first pixel's, i.e. the frame is more
@@ -199,7 +199,7 @@ fn editor_viewport_renders_screen_space_overlay_pixels() {
     write_ui_fixture(project.path());
 
     renderer.set_project_root(project.path().to_path_buf());
-    renderer.set_world(&ui_scene()).expect("load UI scene");
+    renderer.set_world(&ui_world()).expect("load UI world");
 
     let bytes = render_ready(&mut renderer);
     let (canvases, cached_documents, loaded_documents, mounted, entries, batches, rects) =
@@ -211,7 +211,7 @@ fn editor_viewport_renders_screen_space_overlay_pixels() {
 }
 
 #[test]
-fn empty_scene_renders_clear_plus_ground_grid() {
+fn empty_world_renders_clear_plus_ground_grid() {
     let mut renderer = ViewportRenderer::new(WIDTH, HEIGHT);
     if !renderer.gpu_ready() {
         eprintln!("skipping viewport clear test: no GPU adapter available");
@@ -225,7 +225,7 @@ fn empty_scene_renders_clear_plus_ground_grid() {
         (WIDTH * HEIGHT * 4) as usize,
         "readback must be tightly packed width*height*4"
     );
-    // Even with no scene, the editor camera clears the frame and the persistent
+    // Even with no world, the editor camera clears the frame and the persistent
     // ground grid rasterizes over it: the frame is opaque and non-blank.
     assert!(
         bytes.iter().any(|&b| b != 0),
@@ -236,19 +236,19 @@ fn empty_scene_renders_clear_plus_ground_grid() {
     }
     assert!(
         non_blank(&bytes),
-        "the ground grid should make the empty-scene frame non-uniform"
+        "the ground grid should make the empty-world frame non-uniform"
     );
 }
 
 #[test]
-fn missing_mesh_scene_does_not_fake_geometry() {
+fn missing_mesh_world_does_not_fake_geometry() {
     let mut renderer = ViewportRenderer::new(WIDTH, HEIGHT);
     if !renderer.gpu_ready() {
         eprintln!("skipping viewport missing-mesh test: no GPU adapter available");
         return;
     }
 
-    renderer.set_world(&cube_scene()).expect("load cube scene");
+    renderer.set_world(&cube_world()).expect("load cube world");
     let bytes = render_ready(&mut renderer);
 
     assert_eq!(bytes.len(), (WIDTH * HEIGHT * 4) as usize);
@@ -271,7 +271,7 @@ fn camera_move_changes_frame() {
         return;
     }
 
-    renderer.set_world(&cube_scene()).expect("load cube scene");
+    renderer.set_world(&cube_world()).expect("load cube world");
     let before = render_ready(&mut renderer);
 
     // Orbit and zoom the editor camera, then re-render: the editor grid should
@@ -294,14 +294,14 @@ fn reload_world_replaces_geometry() {
         return;
     }
 
-    renderer.set_world(&cube_scene()).expect("load cube scene");
+    renderer.set_world(&cube_world()).expect("load cube world");
     let _ = render_ready(&mut renderer);
     assert_eq!(renderer.loaded_world_mesh_count(), 0);
 
-    // Reload an empty scene: the unresolved renderable entities must be despawned.
+    // Reload an empty world: the unresolved renderable entities must be despawned.
     // The frame still shows the persistent ground grid; the entity count proves
-    // the reflect loop replaces, never stacks on, the prior scene.
-    renderer.reload_world(&empty_scene()).expect("reload empty");
+    // the reflect loop replaces, never stacks on, the prior world.
+    renderer.reload_world(&empty_world()).expect("reload empty");
     assert_eq!(renderer.world_entity_count(), 1);
 }
 
@@ -309,19 +309,19 @@ fn reload_world_replaces_geometry() {
 fn reload_world_does_not_accumulate_entities() {
     // GPU-independent: entity tracking happens regardless of an adapter.
     let mut renderer = ViewportRenderer::new(WIDTH, HEIGHT);
-    renderer.set_world(&cube_scene()).expect("load cube scene");
+    renderer.set_world(&cube_world()).expect("load cube world");
     let first = renderer.world_entity_count();
-    assert!(first > 0, "cube scene should spawn entities");
+    assert!(first > 0, "cube world should spawn entities");
 
     for _ in 0..5 {
         renderer
-            .reload_world(&cube_scene())
-            .expect("reload cube scene");
+            .reload_world(&cube_world())
+            .expect("reload cube world");
     }
     assert_eq!(
         renderer.world_entity_count(),
         first,
-        "reloading the same scene must clear the prior load, not accumulate entities"
+        "reloading the same world must clear the prior load, not accumulate entities"
     );
 }
 
@@ -333,10 +333,10 @@ fn reload_world_preserves_editor_camera() {
         return;
     }
 
-    renderer.set_world(&cube_scene()).expect("load cube scene");
+    renderer.set_world(&cube_world()).expect("load cube world");
     renderer
-        .reload_world(&cube_scene())
-        .expect("reload cube scene");
+        .reload_world(&cube_world())
+        .expect("reload cube world");
 
     // The editor camera survived the reload: moving it still changes the grid
     // frame even without fake project geometry.
@@ -361,16 +361,16 @@ fn play_snapshot_overlay_preserves_geometry() {
 
     // Run the real play runtime, snapshot its live world (the physics tier drops
     // render components, so the snapshot has no meshes), then overlay those live
-    // transforms onto the authored scene. The authored render components must
+    // transforms onto the authored world. The authored render components must
     // remain in the base node file; the overlay must only patch live transforms.
     let mut backend = RuntimePlayBackend::new();
     backend
-        .enter(&cube_scene(), std::path::Path::new("."))
+        .enter(&cube_world(), std::path::Path::new("."))
         .expect("enter play");
     backend.step(5).expect("step play");
     let live = backend.snapshot().expect("snapshot play world");
 
-    let mut base = cube_scene();
+    let mut base = cube_world();
     overlay_live_transforms(&mut base, &live);
 
     let box_node = base
@@ -393,13 +393,13 @@ fn play_overlay_applies_live_transform() {
     use acacia_editor::host::overlay_live_transforms;
 
     // A live snapshot that moved the Box: overlaying its transform onto the
-    // authoring scene (which keeps authored components) must move only the node
+    // authoring world (which keeps authored components) must move only the node
     // transform in the base node file.
-    let mut live = cube_scene();
+    let mut live = cube_world();
     if let Some(box_node) = live.nodes.iter_mut().find(|node| node.name == "Box") {
         box_node.transform_3d.as_mut().unwrap().position = [1.5, 0.0, 0.0];
     }
-    let mut base = cube_scene();
+    let mut base = cube_world();
     overlay_live_transforms(&mut base, &live);
 
     let box_node = base

@@ -75,7 +75,7 @@ fn coreclr_script_executes_and_mutates_transform() {
     // The committed sample has no scaffolded scripts dir; the editor creates the
     // .csproj on build, but our script file needs the directory to exist first.
     std::fs::create_dir_all(project.join("assets/scripts")).unwrap();
-    std::fs::create_dir_all(project.join("Scenes")).unwrap();
+    std::fs::create_dir_all(project.join("Worlds")).unwrap();
 
     std::fs::write(
         project.join("assets/scripts/TransformMover.cs"),
@@ -96,7 +96,7 @@ public sealed partial class TransformMover : AcaciaScript3D, IUpdate
     )
     .unwrap();
     std::fs::write(
-        project.join("Scenes/AudioCore.scene.toml"),
+        project.join("Worlds/AudioCore.world.toml"),
         r#"[node_file]
 id = "00000000-0000-0000-0000-0000000000aa"
 name = "AudioCore"
@@ -129,10 +129,10 @@ StepX = 0.5
         return;
     }
 
-    // Drive the real play backend on the live authoring scene.
-    let scene = host.service().to_node_file().unwrap();
+    // Drive the real play backend on the live authoring world.
+    let world = host.service().to_node_file().unwrap();
     let mut backend = RuntimePlayBackend::new();
-    let enter = backend.enter(&scene, &project).unwrap();
+    let enter = backend.enter(&world, &project).unwrap();
     assert!(
         enter
             .logs

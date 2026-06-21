@@ -252,7 +252,7 @@ public static class EditorApplication
 
     internal static void RaiseProjectChanged(EditorSession session) => ProjectChanged?.Invoke(session);
 
-    internal static void RaiseWorldChanged(string scenePath) => WorldChanged?.Invoke(scenePath);
+    internal static void RaiseWorldChanged(string worldPath) => WorldChanged?.Invoke(worldPath);
 
     internal static void RaiseEvent(EditorEvent editorEvent) => EventReceived?.Invoke(editorEvent);
 

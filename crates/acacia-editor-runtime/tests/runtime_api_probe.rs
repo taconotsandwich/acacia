@@ -67,34 +67,34 @@ fn skip_or_fail(message: String) {
     }
 }
 
-fn sfield<'a>(scene: &'a NodeFile, name: &str) -> Option<&'a toml::Value> {
-    scene.nodes[0]
+fn sfield<'a>(world: &'a NodeFile, name: &str) -> Option<&'a toml::Value> {
+    world.nodes[0]
         .scripts
         .get("RuntimeApiProbe")
         .and_then(|value| value.get(name))
 }
 
-fn string_field(scene: &NodeFile, name: &str) -> String {
-    sfield(scene, name)
+fn string_field(world: &NodeFile, name: &str) -> String {
+    sfield(world, name)
         .and_then(toml::Value::as_str)
         .unwrap_or_default()
         .to_string()
 }
 
-fn bool_field(scene: &NodeFile, name: &str) -> bool {
-    sfield(scene, name)
+fn bool_field(world: &NodeFile, name: &str) -> bool {
+    sfield(world, name)
         .and_then(toml::Value::as_bool)
         .unwrap_or(false)
 }
 
-fn int_field(scene: &NodeFile, name: &str) -> i64 {
-    sfield(scene, name)
+fn int_field(world: &NodeFile, name: &str) -> i64 {
+    sfield(world, name)
         .and_then(toml::Value::as_integer)
         .unwrap_or(0)
 }
 
-fn float_field(scene: &NodeFile, name: &str) -> f64 {
-    sfield(scene, name)
+fn float_field(world: &NodeFile, name: &str) -> f64 {
+    sfield(world, name)
         .and_then(|value| {
             value
                 .as_float()
@@ -123,7 +123,7 @@ fn runtime_window_input_and_asset_server_apis() {
         include_str!("fixtures/RuntimeApiProbe.cs"),
     )
     .unwrap();
-    std::fs::write(project.join("Scenes/AudioCore.scene.toml"), SCENE).unwrap();
+    std::fs::write(project.join("Worlds/AudioCore.world.toml"), SCENE).unwrap();
 
     let mut host = EditorHost::new();
     let opened = host.dispatch(
@@ -140,10 +140,10 @@ fn runtime_window_input_and_asset_server_apis() {
         return;
     }
 
-    let scene = host.service().to_node_file().unwrap();
+    let world = host.service().to_node_file().unwrap();
     let mut backend = RuntimePlayBackend::new();
     backend.set_viewport_size(640, 360).unwrap();
-    let enter = backend.enter(&scene, &project).unwrap();
+    let enter = backend.enter(&world, &project).unwrap();
     assert!(
         enter
             .logs

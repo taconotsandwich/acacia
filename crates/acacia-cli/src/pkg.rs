@@ -311,7 +311,7 @@ pub fn cmd_pkg_new(name: &str) -> Result<(), CliError> {
     let pascal_name = to_pascal_case(pkg_name);
 
     std::fs::create_dir_all(dir.join("assets"))?;
-    std::fs::create_dir_all(dir.join("prefabs"))?;
+    std::fs::create_dir_all(dir.join("node_assets"))?;
     std::fs::create_dir_all(dir.join(format!("dotnet/{pascal_name}")))?;
 
     std::fs::write(
@@ -329,7 +329,7 @@ acacia = ">=0.1.0"
 
 [exports]
 assets = ["assets/**"]
-scenes = ["prefabs/**/*.acacia"]
+worlds = ["node_assets/**/*.acacia"]
 scripts = ["dotnet/{pascal_name}/**/*.cs"]
 "#
         ),
@@ -379,7 +379,7 @@ pub fn cmd_pkg_publish(package_dir: &Path, version: &str) -> Result<(), CliError
 
     // Validate exports exist
     if manifest.exports.assets.is_empty()
-        && manifest.exports.scenes.is_empty()
+        && manifest.exports.worlds.is_empty()
         && manifest.exports.scripts.is_empty()
     {
         eprintln!(
@@ -673,7 +673,7 @@ version = "0.1.0"
 
         assert!(pkg_path.join("package.toml").exists());
         assert!(pkg_path.join("assets").is_dir());
-        assert!(pkg_path.join("prefabs").is_dir());
+        assert!(pkg_path.join("node_assets").is_dir());
         assert!(pkg_path.join("dotnet/MyPackage/MyPackage.csproj").exists());
         assert!(pkg_path.join(".gitignore").exists());
 

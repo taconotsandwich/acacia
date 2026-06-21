@@ -2329,13 +2329,13 @@ component ComponentPickerButton inherits Rectangle {
 export component InspectorPanel inherits Rectangle {
     property <bool> node-target: EditorBridge.inspector-target-type == "node";
     property <bool> asset-target: EditorBridge.inspector-target-type == "asset";
-    property <bool> show-prefab: root.node-target && EditorBridge.is-prefab-instance;
+    property <bool> show-node-asset: root.node-target && EditorBridge.is-node-instance;
     property <length> header-height: root.asset-target ? (Theme.toolbar-height + 52px) : Theme.toolbar-height;
-    property <length> prefab-height: Theme.row-height + 8px;
+    property <length> node-asset-height: Theme.row-height + 8px;
     property <length> footer-height: 40px;
-    property <length> actual-prefab-height: root.show-prefab ? root.prefab-height : 0px;
+    property <length> actual-node-asset-height: root.show-node-asset ? root.node-asset-height : 0px;
     property <length> actual-footer-height: root.node-target || root.asset-target ? root.footer-height : 0px;
-    property <length> content-y: root.header-height + root.actual-prefab-height;
+    property <length> content-y: root.header-height + root.actual-node-asset-height;
     property <length> content-bottom: Math.max(root.content-y, root.height - root.actual-footer-height);
     property <length> content-height: Math.max(0px, root.content-bottom - root.content-y);
 
@@ -2348,11 +2348,11 @@ export component InspectorPanel inherits Rectangle {
         height: root.header-height;
     }
 
-    if root.show-prefab: Rectangle {
+    if root.show-node-asset: Rectangle {
         x: 0;
         y: root.header-height;
         width: 100%;
-        height: root.prefab-height;
+        height: root.node-asset-height;
         background: Theme.selection-bg-dim;
 
         HorizontalLayout {
@@ -2363,7 +2363,7 @@ export component InspectorPanel inherits Rectangle {
             spacing: 6px;
 
             Text {
-                text: "Asset Source: " + EditorBridge.prefab-name;
+                text: "Asset Source: " + EditorBridge.node-asset-name;
                 color: Theme.text;
                 font-size: Theme.font-label;
                 font-family: Theme.ui-font;
@@ -2374,23 +2374,23 @@ export component InspectorPanel inherits Rectangle {
 
             FlatButton {
                 text: "Apply";
-                tooltip: "Apply overrides to prefab";
+                tooltip: "Apply overrides to node asset";
                 clicked => {
-                    EditorBridge.apply-prefab();
+                    EditorBridge.apply-node-asset();
                 }
             }
 
             FlatButton {
                 text: "Unpack";
-                tooltip: "Unpack prefab instance";
+                tooltip: "Unpack node instance";
                 clicked => {
-                    EditorBridge.unpack-prefab();
+                    EditorBridge.unpack-node-instance();
                 }
             }
 
             FlatButton {
                 text: "Revert All";
-                tooltip: "Revert all prefab overrides";
+                tooltip: "Revert all node asset overrides";
                 clicked => {
                     EditorBridge.revert-all();
                 }

@@ -3,7 +3,7 @@ import { EditorBridge } from "../bridge.slint";
 import { Icons } from "../icons.slint";
 import { AlignedIcon, FlatButton, TooltipBubble } from "../widgets.slint";
 
-// One transform-tool segment in the scene-view overlay. Mirrors the chrome the
+// One transform-tool segment in the world-view overlay. Mirrors the chrome the
 // toolbar's tool group used: transparent when idle, a hover wash, and the
 // active fill + accent border when selected. Disabled (during play) drops the
 // fill, dims the glyph, and swallows the click — matching the old toolbar
@@ -184,7 +184,7 @@ export component ViewportPanel inherits Rectangle {
                 }
             }
 
-            // Unity-style scene-view tool overlay: the transform-tool segmented
+            // Unity-style world-view tool overlay: the transform-tool segmented
             // group floats at the viewport's top-left, above the rendered frame but
             // below any modal chrome. It is a small fixed-size element, so pointer
             // events outside its bounds fall through to the TouchArea above and keep

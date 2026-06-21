@@ -295,7 +295,7 @@ fn add_platform_plugins_before_render_core(app: &mut App) {
     app.add_plugin(acacia_terrain::TerrainPlugin);
     // `VfxPlugin` needs only the `AssetServer` (for effect resolution, set up
     // by `AssetLoaderPlugin`) and registers the `ParticleEmitter` component
-    // descriptors before the startup scene loads. Render wiring lives in a
+    // descriptors before the startup world loads. Render wiring lives in a
     // separate `VfxRenderPlugin` that runs after the geometry render plugins.
     app.add_plugin(acacia_vfx::VfxPlugin);
 }
@@ -317,7 +317,7 @@ fn add_platform_render_plugins_after_gpu(app: &mut App) {
     // `VfxRenderPlugin` appends the vfx billboard feature after the geometry
     // passes that produce the `"depth"` slot (the GBuffer from `UnlitPlugin` /
     // `TerrainRenderPlugin`) and before the UI features, so particles
-    // depth-test against the scene and draw under the HUD.
+    // depth-test against the world and draw under the HUD.
     app.add_plugin(acacia_vfx::VfxRenderPlugin);
 }
 
@@ -358,7 +358,7 @@ fn add_2d_render_pipeline(app: &mut App) {
 /// Register optional `PluginGroup`s that the project opts into via
 /// `acacia.toml`'s `[plugins].groups`. Called between `add_platform_plugins`
 /// and `boot_project` so component types, asset loaders, and node descriptors
-/// for the requested groups are present before the startup scene loads.
+/// for the requested groups are present before the startup world loads.
 ///
 /// Reads `runtime.toml` from the discovered data directory. Absent file or
 /// empty list = native-3D defaults already provided by `add_platform_plugins`.
@@ -441,8 +441,8 @@ fn sync_screen_size_from_window(world: &mut acacia_ecs::World) {
 #[cfg(not(target_arch = "wasm32"))]
 fn boot_project(app: &mut App) {
     let Some(data_dir) = discover_data_dir() else {
-        tracing::info!("acacia runtime data directory not found; starting default scene");
-        ensure_visible_scene(app);
+        tracing::info!("acacia runtime data directory not found; starting default world");
+        ensure_visible_world(app);
         return;
     };
 
@@ -517,16 +517,17 @@ fn boot_project(app: &mut App) {
         acacia_ecs::Phase::PostRender,
         attach_pending_managed_scripts,
     );
-    ensure_visible_scene(app);
+    ensure_visible_world(app);
 }
 
 #[derive(Debug, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 struct RuntimeConfig {
     #[serde(default)]
     project_name: String,
     #[serde(default)]
     #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
-    startup_scene: Option<String>,
+    startup_world: Option<String>,
     #[serde(default)]
     startup_node_bin: Option<String>,
     /// Plugin group IDs the project opts into. Populated by the CLI from
@@ -582,7 +583,7 @@ impl Default for RuntimeConfig {
     fn default() -> Self {
         Self {
             project_name: String::new(),
-            startup_scene: None,
+            startup_world: None,
             startup_node_bin: None,
             plugins: Vec::new(),
             project_settings: Vec::new(),
@@ -905,7 +906,7 @@ async fn build_web_app(
         load_startup_node_bytes(&mut app, &path, &bytes)?;
         tracing::info!("loaded startup node {path}");
     } else {
-        tracing::info!("no startup node configured; starting default scene");
+        tracing::info!("no startup node configured; starting default world");
     }
 
     attach_pending_managed_scripts(&mut app.world);
@@ -916,7 +917,7 @@ async fn build_web_app(
         acacia_ecs::Phase::PostRender,
         attach_pending_managed_scripts,
     );
-    ensure_visible_scene(&mut app);
+    ensure_visible_world(&mut app);
     Ok(app)
 }
 
@@ -1696,14 +1697,14 @@ fn load_coreclr_scripts(app: &mut App, scripts_dir: &std::path::Path) {
 }
 
 /// Load CoreCLR managed scripts from a built `scripts_dir` into `app` and attach
-/// the loaded scene's pending managed scripts, for driving a headless play
+/// the loaded world's pending managed scripts, for driving a headless play
 /// session outside the normal runtime boot path (e.g. the editor play backend).
 ///
 /// Returns `Ok(true)` when a managed runtime was loaded, `Ok(false)` when the
 /// directory has no `*.runtimeconfig.json` (no managed code to run), and `Err`
 /// on a load failure. [`acacia_scripting::ScriptingPlugin`] must already be
 /// added to `app` so the resolved dispatchers are wired into the scheduler, and
-/// the scene must already be loaded so pending script fields exist to attach.
+/// the world must already be loaded so pending script fields exist to attach.
 ///
 /// The CoreCLR runtime is process-global: only one managed play session can be
 /// initialized per process, and all calls must occur on the same thread.
@@ -2020,7 +2021,7 @@ fn load_startup_node(app: &mut App, data_dir: &std::path::Path, config: &Runtime
         .as_deref()
         .map(|path| data_dir.join(path))
     else {
-        tracing::info!("no startup node configured; starting default scene");
+        tracing::info!("no startup node configured; starting default world");
         return;
     };
 
@@ -2040,9 +2041,9 @@ fn load_startup_node(app: &mut App, data_dir: &std::path::Path, config: &Runtime
             "loaded startup node {}{}",
             display_path,
             config
-                .startup_scene
+                .startup_world
                 .as_deref()
-                .map(|scene| format!(" from {scene}"))
+                .map(|world| format!(" from {world}"))
                 .unwrap_or_default()
         ),
         Err(err) => tracing::error!("failed to load startup node {display_path}: {err}"),
@@ -2360,7 +2361,7 @@ fn encode_pending_managed_script_entries(entries: &[PendingManagedScriptEntry]) 
     buffer
 }
 
-fn ensure_visible_scene(app: &mut App) {
+fn ensure_visible_world(app: &mut App) {
     let has_camera = app.world.all_entities().any(|entity| {
         app.world
             .get_component::<acacia_render::Camera3D>(entity)
@@ -2392,16 +2393,16 @@ fn ensure_visible_scene(app: &mut App) {
             .is_some()
     });
 
-    // 2D scenes own their own camera + renderer set (`Camera2D` +
+    // 2D worlds own their own camera + renderer set (`Camera2D` +
     // `SpriteRenderer2D`/`Tilemap`). Don't spawn the 3D default camera or cube
     // over them — that would composite a blue placeholder on top of the
     // intended 2D output.
-    let scene_has_2d = has_camera_2d || has_sprite || has_tilemap;
+    let world_has_2d = has_camera_2d || has_sprite || has_tilemap;
 
-    if !has_camera && !scene_has_2d {
+    if !has_camera && !world_has_2d {
         spawn_default_camera(app);
     }
-    if !has_mesh && !has_ui && !scene_has_2d {
+    if !has_mesh && !has_ui && !world_has_2d {
         spawn_default_cube(app);
     }
 }
@@ -2560,7 +2561,7 @@ mod tests {
     }
 
     #[test]
-    fn default_scene_has_camera_and_renderable() {
+    fn default_world_has_camera_and_renderable() {
         let mut app = App::new();
         app.add_plugins(MinimalPlugins);
         app.add_plugin(acacia_node::NodePlugin);
@@ -2568,7 +2569,7 @@ mod tests {
         app.add_plugin(acacia_render::RenderGraphPlugin);
         app.add_plugin(acacia_material::UnlitPlugin);
         app.add_plugin(acacia_ui::UiPlugin);
-        ensure_visible_scene(&mut app);
+        ensure_visible_world(&mut app);
 
         assert!(app.world.all_entities().any(|entity| {
             app.world
@@ -2775,6 +2776,13 @@ mod tests {
             config.native_plugins.get("foo").map(String::as_str),
             Some("plugins/libfoo.dylib")
         );
+    }
+
+    #[test]
+    fn runtime_config_rejects_startup_scene() {
+        let toml = "startup_scene = \"worlds/main.bin\"\n";
+        let result = toml::from_str::<RuntimeConfig>(toml);
+        assert!(result.is_err());
     }
 
     // Builds the sibling acacia-dylib `test-plugin` fixture (manifest name

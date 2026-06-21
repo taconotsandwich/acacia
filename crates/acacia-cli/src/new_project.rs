@@ -124,7 +124,7 @@ mod tests {
         cmd_new(project_name.to_str().unwrap(), false, "default", true).unwrap();
 
         assert!(project_name.join("acacia.toml").exists());
-        assert!(project_name.join("assets/scenes/main.acacia").exists());
+        assert!(project_name.join("assets/worlds/main.acacia").exists());
     }
 
     #[test]
@@ -136,8 +136,8 @@ mod tests {
 
         let manifest = crate::manifest::ProjectManifest::load(&project_name).unwrap();
         assert_eq!(
-            manifest.build.startup_scene.as_deref(),
-            Some("assets/scenes/main.acacia")
+            manifest.build.startup_world.as_deref(),
+            Some("assets/worlds/main.acacia")
         );
     }
 

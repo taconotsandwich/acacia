@@ -1,6 +1,6 @@
 namespace Acacia.Engine;
 
-/// <summary>Renders a 2D sprite in the scene.</summary>
+/// <summary>Renders a 2D sprite in the world.</summary>
 public sealed class SpriteRenderer2D : Renderer2D
 {
     internal SpriteRenderer2D(EntityRef entity) : base(entity) { }

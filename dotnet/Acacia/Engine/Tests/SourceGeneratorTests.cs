@@ -374,7 +374,7 @@ value = "HandJoint"
     }
 
     [Fact]
-    public void BehaviourRegistrationGenerator_RegistersPartialRuntimeScriptsBySceneName()
+    public void BehaviourRegistrationGenerator_RegistersPartialRuntimeScriptsByWorldName()
     {
         const string userCode = """
             using Acacia.Engine;
@@ -467,7 +467,7 @@ value = "HandJoint"
     }
 
     [Fact]
-    public void BehaviourRegistrationGenerator_RegistersSealedRuntimeScriptsBySceneName()
+    public void BehaviourRegistrationGenerator_RegistersSealedRuntimeScriptsByWorldName()
     {
         const string userCode = """
             using Acacia.Engine;
