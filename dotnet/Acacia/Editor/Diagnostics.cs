@@ -23,7 +23,7 @@ public readonly record struct ConsoleLogFilter(
     ConsoleLogLevel? MinimumLevel = null,
     string? Search = null,
     string? Category = null,
-    bool IncludeCollapsed = true);
+    bool IncludeCollapsed = false);
 
 public sealed record ConsoleCommand(
     string Id,
@@ -48,8 +48,8 @@ public static class EditorConsole
 
     public static void Clear() => EditorApi.NotReady();
 
-    public static void SetPaused(bool paused) =>
-        EditorApi.NotReady(EditorApi.Arg("paused", paused));
+    public static void SetErrorPauseEnabled(bool enabled) =>
+        EditorApi.NotReady(EditorApi.Arg("enabled", enabled));
 
     public static void SetCollapseEnabled(bool enabled) =>
         EditorApi.NotReady(EditorApi.Arg("enabled", enabled));

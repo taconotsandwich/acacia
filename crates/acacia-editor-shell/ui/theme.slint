@@ -19,6 +19,9 @@ export struct HierarchyRow {
     active: bool,
     // Number of attached script entries. Drives the hierarchy script badge.
     script-count: int,
+    // Derived validation issues for this row. Drives warning markers/tooltips.
+    issue-count: int,
+    issue-tooltip: string,
 }
 
 export struct AssetRow {
