@@ -7,7 +7,7 @@ use acacia_core::{AssetId, Entity};
 use acacia_ecs::{GlobalTransform3D, World};
 use acacia_gpu::GpuPlugin;
 use acacia_image::{Image, ImageLoader};
-use acacia_loader::{AssetLoader, Handle, LoadContext};
+use acacia_loader::{AssetLoader, Handle, HandleState, LoadContext};
 use acacia_material::{
     Material, MaterialLoader, MaterialStore, PbrMaterialLoader, StylizedMaterialLoader, UnlitPlugin,
 };
@@ -193,7 +193,7 @@ pub fn hydrate_ui_document_assets(
         .iter()
         .filter_map(|(_entity, canvas)| {
             let id = canvas.document.id();
-            if id == AssetId::NIL || canvas.document.get().is_some() {
+            if id == AssetId::NIL {
                 None
             } else {
                 Some(id)
@@ -219,7 +219,29 @@ pub fn hydrate_ui_document_assets(
         let Some(assets) = world.get_resource_mut::<acacia_ui::UiDocumentAssets>() else {
             continue;
         };
-        assets.insert(asset_id, document);
+        assets.insert(asset_id, document.clone());
+        let handles: Vec<_> = world
+            .iter_all_instances::<acacia_ui::UICanvas>()
+            .iter()
+            .filter_map(|(_entity, canvas)| {
+                (canvas.document.id() == asset_id).then(|| canvas.document.clone())
+            })
+            .collect();
+        for handle in handles {
+            match handle.state() {
+                HandleState::Loaded => {
+                    handle.reload_with(document.clone());
+                }
+                HandleState::Loading => {
+                    handle.set_loaded(document.clone());
+                }
+                HandleState::NotLoaded => {
+                    handle.set_loading();
+                    handle.set_loaded(document.clone());
+                }
+                HandleState::Failed | HandleState::Missing => {}
+            }
+        }
         loaded += 1;
     }
     loaded
@@ -634,6 +656,54 @@ mod tests {
         assert!(
             assets.get(document_id).is_some(),
             "the UI sync system should be able to resolve the document from the cache"
+        );
+    }
+
+    #[test]
+    fn source_ui_document_replaces_loaded_catalog_handle() {
+        let document_id = AssetId::new();
+        let mut app = build_editor_viewport_app();
+        let handle = Handle::new(document_id);
+        handle.set_loading();
+        handle.set_loaded(acacia_ui::parse_ui_document(
+            r#"<html><body><div id="state">catalog</div></body></html>"#,
+        ));
+
+        let entity = app.world.spawn();
+        app.world.add_component(
+            entity,
+            acacia_ui::UICanvas {
+                document: handle.clone(),
+                mode: acacia_ui::RenderMode::ScreenSpaceOverlay,
+                scale_mode: acacia_ui::CanvasScaleMode::ConstantPixelSize,
+                target_window: acacia_window::PRIMARY_WINDOW_ID,
+                sort_order: 0,
+                target_camera: None,
+                world_placement: None,
+                reference_resolution: [960.0, 540.0],
+                screen_match_mode: acacia_ui::CanvasScreenMatchMode::MatchWidthOrHeight,
+                match_width_or_height: 0.5,
+                pixels_per_unit: 100.0,
+                world_size: [1.0, 1.0],
+                depth_test: true,
+                face_camera: false,
+            },
+        );
+
+        let source = br#"<html><body><div id="state">source</div></body></html>"#.to_vec();
+        let loaded = hydrate_ui_document_assets(&mut app.world, |id| {
+            (id == document_id).then(|| source.clone())
+        });
+
+        assert_eq!(loaded, 1);
+        let document = handle.get().expect("source document should replace handle");
+        let state = document
+            .dom
+            .query_selector("#state")
+            .expect("state element");
+        assert_eq!(
+            document.dom.node(state).text_content.as_deref(),
+            Some("source")
         );
     }
 

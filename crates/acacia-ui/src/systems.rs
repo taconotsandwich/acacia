@@ -3340,6 +3340,40 @@ mod tests {
     }
 
     #[test]
+    fn authored_css_display_rules_resolve_for_preview_state() {
+        let doc = crate::parse_ui_document(
+            r#"
+            <html>
+              <head>
+                <style>
+                  #play-button { display: flex; }
+                  #load-button { display: none; }
+                </style>
+              </head>
+              <body>
+                <div id="play-button">PLAY</div>
+                <div id="load-button">LOAD</div>
+              </body>
+            </html>
+            "#,
+        );
+        let mut state = build_test_state(&doc, None);
+
+        resolve_styles_for_canvas(&mut state, 0.0);
+
+        let play = state
+            .dom
+            .query_selector("#play-button")
+            .expect("play button");
+        let load = state
+            .dom
+            .query_selector("#load-button")
+            .expect("load button");
+        assert_eq!(state.dom.node(play).computed_style.display, Display::Flex);
+        assert_eq!(state.dom.node(load).computed_style.display, Display::None);
+    }
+
+    #[test]
     fn css_load_system_drops_unresolvable_pending_key() {
         let mut world = World::new();
         world.insert_resource(UiDocumentStore::new());
