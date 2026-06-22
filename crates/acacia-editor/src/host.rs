@@ -7591,53 +7591,26 @@ fn object(entries: impl IntoIterator<Item = (&'static str, EditorHostValue)>) ->
     )
 }
 
-/// Overlay the transforms from a live play snapshot onto an authoring world so a
-/// headless screenshot of a running game shows its current state (entities the
-/// simulation moved) while keeping the authored render components (cameras,
-/// meshes) the play tier may not serialize back.
-///
-/// Matched by node **name**, not id: the runtime reassigns node ids when it
-/// loads a world, so ids do not survive the round-trip, but names do. Names that
-/// are ambiguous (appear more than once in the live snapshot) are skipped rather
-/// than risk a wrong match.
 /// Overlay a live play-world snapshot's transforms onto an authored world,
-/// matched by (uniquely-named) node. The authored world supplies render
-/// components (cameras, meshes) the physics-only play tier drops on load; the
-/// live snapshot supplies the running positions. Used both for headless render
-/// screenshots and by the editor shell to display the running simulation in the
-/// viewport.
+/// matched by stable node id. The authored world supplies render components
+/// (cameras, meshes, UI assets) while the live snapshot supplies the running
+/// positions. Used by headless render screenshots and by the editor shell's
+/// live PlayMode mirror.
 pub fn overlay_live_transforms(authored: &mut acacia_node::NodeFile, live: &acacia_node::NodeFile) {
-    // Only overlay onto a node whose name is unique in BOTH worlds, so an
-    // ambiguous name never copies a transform to the wrong node (or to several
-    // authored nodes that happen to share a name).
-    let mut live_counts: BTreeMap<&str, usize> = BTreeMap::new();
-    for node in &live.nodes {
-        *live_counts.entry(node.name.as_str()).or_insert(0) += 1;
-    }
-    // Only 3D nodes have a `transform_3d` table to overlay; general/2D live
-    // nodes carry `None` and are skipped.
-    let by_name: BTreeMap<&str, &acacia_node::Transform3DData> = live
-        .nodes
-        .iter()
-        .filter(|node| live_counts.get(node.name.as_str()) == Some(&1))
-        .filter_map(|node| node.transform_3d.as_ref().map(|t| (node.name.as_str(), t)))
-        .collect();
-    // Owned keys so this count does not borrow `authored` across the mutation.
-    let mut authored_counts: BTreeMap<String, usize> = BTreeMap::new();
-    for node in &authored.nodes {
-        *authored_counts.entry(node.name.clone()).or_insert(0) += 1;
-    }
+    let by_id: BTreeMap<_, _> = live.nodes.iter().map(|node| (node.id, node)).collect();
     for node in &mut authored.nodes {
-        if authored_counts.get(node.name.as_str()) != Some(&1) {
+        let Some(live_node) = by_id.get(&node.id) else {
             continue;
+        };
+        if let (Some(authored_transform), Some(live_transform)) =
+            (node.transform_3d.as_mut(), live_node.transform_3d.as_ref())
+        {
+            *authored_transform = live_transform.clone();
         }
-        // Overlay only onto an authored 3D node; never force a 3D table onto a
-        // general or 2D node.
-        if node.transform_3d.is_none() {
-            continue;
-        }
-        if let Some(transform) = by_name.get(node.name.as_str()) {
-            node.transform_3d = Some((*transform).clone());
+        if let (Some(authored_transform), Some(live_transform)) =
+            (node.transform_2d.as_mut(), live_node.transform_2d.as_ref())
+        {
+            *authored_transform = live_transform.clone();
         }
     }
 }
@@ -7773,6 +7746,97 @@ mod tests {
         ComponentCategory, ComponentClassification, ComponentDescriptor, ComponentDimension,
         DescriptorKey, DescriptorManifest, DescriptorValue, FieldDescriptor, FieldType,
     };
+
+    fn test_node_file(nodes: Vec<acacia_node::NodeData>) -> acacia_node::NodeFile {
+        acacia_node::NodeFile {
+            header: acacia_node::NodeHeader {
+                id: uuid::Uuid::from_u128(0xfeed),
+                name: "TestWorld".to_string(),
+                format_version: 2,
+                settings: acacia_node::NodeSettings::default(),
+            },
+            nodes,
+        }
+    }
+
+    fn test_node_2d(id: uuid::Uuid, name: &str, position: [f32; 2]) -> acacia_node::NodeData {
+        acacia_node::NodeData {
+            id,
+            name: name.to_string(),
+            order: 0,
+            parent: None,
+            dimension: Some("2d".to_string()),
+            transform_3d: None,
+            transform_2d: Some(acacia_node::Transform2DData {
+                position,
+                rotation: 0.0,
+                scale: [1.0, 1.0],
+            }),
+            components: toml::Table::new(),
+            scripts: toml::Table::new(),
+            instance: None,
+            overrides: None,
+        }
+    }
+
+    fn test_node_3d(id: uuid::Uuid, name: &str, position: [f32; 3]) -> acacia_node::NodeData {
+        acacia_node::NodeData {
+            id,
+            name: name.to_string(),
+            order: 0,
+            parent: None,
+            dimension: Some("3d".to_string()),
+            transform_3d: Some(acacia_node::Transform3DData {
+                position,
+                rotation: [0.0, 0.0, 0.0, 1.0],
+                scale: [1.0, 1.0, 1.0],
+            }),
+            transform_2d: None,
+            components: toml::Table::new(),
+            scripts: toml::Table::new(),
+            instance: None,
+            overrides: None,
+        }
+    }
+
+    #[test]
+    fn overlay_live_transforms_matches_by_id_for_2d_even_with_duplicate_names() {
+        let id = uuid::Uuid::from_u128(0x101);
+        let other = uuid::Uuid::from_u128(0x202);
+        let mut authored = test_node_file(vec![
+            test_node_2d(id, "Player", [0.0, 0.0]),
+            test_node_2d(other, "Player", [9.0, 9.0]),
+        ]);
+        let live = test_node_file(vec![
+            test_node_2d(other, "Player", [8.0, 8.0]),
+            test_node_2d(id, "Player", [4.0, 5.0]),
+        ]);
+
+        overlay_live_transforms(&mut authored, &live);
+
+        assert_eq!(
+            authored.nodes[0].transform_2d.as_ref().unwrap().position,
+            [4.0, 5.0]
+        );
+        assert_eq!(
+            authored.nodes[1].transform_2d.as_ref().unwrap().position,
+            [8.0, 8.0]
+        );
+    }
+
+    #[test]
+    fn overlay_live_transforms_matches_by_id_for_3d() {
+        let id = uuid::Uuid::from_u128(0x303);
+        let mut authored = test_node_file(vec![test_node_3d(id, "Camera", [0.0, 0.0, 0.0])]);
+        let live = test_node_file(vec![test_node_3d(id, "Camera", [1.0, 2.0, 3.0])]);
+
+        overlay_live_transforms(&mut authored, &live);
+
+        assert_eq!(
+            authored.nodes[0].transform_3d.as_ref().unwrap().position,
+            [1.0, 2.0, 3.0]
+        );
+    }
 
     fn audio_listener_host() -> (EditorHost, String) {
         let mut descriptor = ComponentDescriptor::new(
