@@ -10,7 +10,7 @@ export component DebuggerPanel inherits Rectangle {
 
     in property <[DebuggerRow]> rows;
     in property <bool> playing;
-    in property <bool> paused;
+    in property <string> play-state-label: "Stopped";
 
     VerticalLayout {
         width: 100%;
@@ -26,9 +26,9 @@ export component DebuggerPanel inherits Rectangle {
                 padding-bottom: (Theme.toolbar-height - Theme.field-height) / 2;
                 spacing: Theme.spacing-loose;
                 Text {
-                    text: root.playing
-                        ? (root.paused ? "Play session paused" : "Play session running")
-                        : "No active play session";
+                    text: root.play-state-label == "Stopped"
+                        ? "No active play session"
+                        : "Play session: " + root.play-state-label;
                     color: root.playing ? Theme.text : Theme.dim-text;
                     font-size: Theme.font-label;
                     font-family: Theme.ui-font;

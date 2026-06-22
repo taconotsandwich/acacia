@@ -35,6 +35,13 @@ export component TooltipBubble inherits Rectangle {
             EditorBridge.tooltip-text = "";
         }
     }
+    changed text => {
+        if (root.shown && EditorBridge.tooltip-claim == root.my-claim) {
+            EditorBridge.tooltip-text = root.text;
+            EditorBridge.tooltip-x = self.absolute-position.x;
+            EditorBridge.tooltip-y = self.absolute-position.y;
+        }
+    }
 
     tip-label := Text {
         visible: false;
