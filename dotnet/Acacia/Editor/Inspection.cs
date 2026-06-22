@@ -140,6 +140,11 @@ public static class InspectorEditorRegistry
 
     public static IReadOnlyList<InspectorEditorDescriptor> GetRegisteredEditors() =>
         EditorApi.NotReady<IReadOnlyList<InspectorEditorDescriptor>>();
+
+    public static void Invoke(string id, InspectorContext context) =>
+        EditorApi.NotReady(
+            EditorApi.Arg("id", id),
+            EditorApi.Arg("context", context));
 }
 
 /// <summary>Inspector schema and property-editing facade.</summary>

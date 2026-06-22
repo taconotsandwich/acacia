@@ -9,6 +9,8 @@ use serde::Deserialize;
 type LoadStartupDeclarationsFn =
     unsafe extern "C" fn(*const u8, i32, *mut *mut u8, *mut i32) -> i32;
 type FreeStartupDeclarationsFn = unsafe extern "C" fn();
+type StartupStringFn = unsafe extern "C" fn(*const u8, i32) -> i32;
+type StartupShutdownFn = unsafe extern "C" fn();
 
 const BOOTSTRAP_TYPE: &str = "Acacia.Editor.EditorPluginBootstrap, Acacia.Editor";
 
@@ -32,9 +34,15 @@ pub struct ManagedEditorDeclarations {
     #[serde(default)]
     pub asset_preview_providers: Vec<AssetPreviewProviderDeclaration>,
     #[serde(default)]
+    pub asset_importers: Vec<AssetImporterDeclaration>,
+    #[serde(default)]
+    pub asset_postprocessors: Vec<ManagedTypeDeclaration>,
+    #[serde(default)]
     pub overlays: Vec<EditorOverlayDeclaration>,
     #[serde(default)]
     pub inspector_editors: Vec<InspectorEditorDeclaration>,
+    #[serde(default)]
+    pub build_processors: Vec<ManagedTypeDeclaration>,
     #[serde(default)]
     pub loaded_plugin_assemblies: Vec<String>,
 }
@@ -155,6 +163,22 @@ pub struct AssetPreviewProviderDeclaration {
 
 #[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct AssetImporterDeclaration {
+    pub id: String,
+    pub display_name: String,
+    #[serde(default)]
+    pub extensions: Vec<String>,
+    pub version: i32,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ManagedTypeDeclaration {
+    pub type_name: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct EditorOverlayDeclaration {
     pub id: String,
     pub title: String,
@@ -189,6 +213,22 @@ pub enum ManagedEditorLoadError {
     Json(#[from] serde_json::Error),
     #[error("managed editor declaration '{id}' has unsupported node dimension '{dimension}'")]
     UnsupportedDimension { id: String, dimension: String },
+    #[error("managed editor window '{id}' has unsupported dock area '{area}'")]
+    UnsupportedDockArea { id: String, area: String },
+    #[error(transparent)]
+    Scripting(#[from] acacia_scripting::hosting::runtime::ScriptingError),
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum ManagedEditorInvokeError {
+    #[error("managed editor dotnet directory was not found; set ACACIA_EDITOR_DOTNET_DIR or build the editor bundle")]
+    DotnetDirNotFound,
+    #[error("managed editor file was not found: {0}")]
+    MissingFile(String),
+    #[error("managed editor invocation value was too large")]
+    InvalidInput,
+    #[error("managed editor bootstrap returned code {code}: {detail}")]
+    BootstrapFailed { code: i32, detail: String },
     #[error(transparent)]
     Scripting(#[from] acacia_scripting::hosting::runtime::ScriptingError),
 }
@@ -247,6 +287,57 @@ pub fn load_startup_declarations() -> Result<ManagedEditorDeclarations, ManagedE
     Ok(declarations)
 }
 
+pub fn execute_command(command_id: &str) -> Result<(), ManagedEditorInvokeError> {
+    invoke_startup_string("ExecuteStartupCommand", command_id)
+}
+
+pub fn open_window(window_id: &str) -> Result<(), ManagedEditorInvokeError> {
+    invoke_startup_string("OpenStartupWindow", window_id)
+}
+
+pub fn close_window(window_id: &str) -> Result<(), ManagedEditorInvokeError> {
+    invoke_startup_string("CloseStartupWindow", window_id)
+}
+
+pub fn shutdown_startup_session() -> Result<(), ManagedEditorInvokeError> {
+    let dotnet_dir = resolve_dotnet_dir().ok_or(ManagedEditorInvokeError::DotnetDirNotFound)?;
+    let runtime_config =
+        required_file_for_invoke(dotnet_dir.join("Acacia.Editor.runtimeconfig.json"))?;
+    let editor_dll = required_file_for_invoke(dotnet_dir.join("Acacia.Editor.dll"))?;
+    let host = acacia_runtime::shared_coreclr_host(&runtime_config)?;
+    let shutdown = resolve_callback::<StartupShutdownFn>(
+        host.runtime(),
+        &editor_dll,
+        "ShutdownStartupSession",
+    )?;
+    unsafe { shutdown() };
+    Ok(())
+}
+
+fn invoke_startup_string(method: &str, value: &str) -> Result<(), ManagedEditorInvokeError> {
+    let dotnet_dir = resolve_dotnet_dir().ok_or(ManagedEditorInvokeError::DotnetDirNotFound)?;
+    let runtime_config =
+        required_file_for_invoke(dotnet_dir.join("Acacia.Editor.runtimeconfig.json"))?;
+    let editor_dll = required_file_for_invoke(dotnet_dir.join("Acacia.Editor.dll"))?;
+    let bytes = value.as_bytes();
+    let bytes_len =
+        i32::try_from(bytes.len()).map_err(|_| ManagedEditorInvokeError::InvalidInput)?;
+    let host = acacia_runtime::shared_coreclr_host(&runtime_config)?;
+    let invoke = resolve_callback::<StartupStringFn>(host.runtime(), &editor_dll, method)?;
+    let rc = unsafe { invoke(bytes.as_ptr(), bytes_len) };
+    if rc != 0 {
+        return Err(ManagedEditorInvokeError::BootstrapFailed {
+            code: rc,
+            detail: std::env::var("ACACIA_EDITOR_PLUGIN_INVOKE_ERROR")
+                .ok()
+                .filter(|value| !value.trim().is_empty())
+                .unwrap_or_else(|| "no managed error detail was provided".to_string()),
+        });
+    }
+
+    Ok(())
+}
+
 fn resolve_callback<T>(
     runtime: &acacia_scripting::hosting::runtime::CoreClrRuntime,
     editor_dll: &Path,
@@ -271,6 +362,17 @@ fn validate_declarations(
             });
         }
     }
+    for declaration in &declarations.windows {
+        match declaration.default_dock_area.as_str() {
+            "Left" | "Right" | "Top" | "Bottom" | "Center" | "Floating" => {}
+            area => {
+                return Err(ManagedEditorLoadError::UnsupportedDockArea {
+                    id: declaration.id.clone(),
+                    area: area.to_string(),
+                });
+            }
+        }
+    }
     Ok(())
 }
 
@@ -279,6 +381,16 @@ fn required_file(path: PathBuf) -> Result<PathBuf, ManagedEditorLoadError> {
         Ok(path)
     } else {
         Err(ManagedEditorLoadError::MissingFile(
+            path.display().to_string(),
+        ))
+    }
+}
+
+fn required_file_for_invoke(path: PathBuf) -> Result<PathBuf, ManagedEditorInvokeError> {
+    if path.is_file() {
+        Ok(path)
+    } else {
+        Err(ManagedEditorInvokeError::MissingFile(
             path.display().to_string(),
         ))
     }
@@ -385,8 +497,11 @@ mod tests {
             tools: Vec::new(),
             asset_actions: Vec::new(),
             asset_preview_providers: Vec::new(),
+            asset_importers: Vec::new(),
+            asset_postprocessors: Vec::new(),
             overlays: Vec::new(),
             inspector_editors: Vec::new(),
+            build_processors: Vec::new(),
             loaded_plugin_assemblies: Vec::new(),
         };
 

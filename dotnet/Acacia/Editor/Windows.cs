@@ -1,10 +1,4 @@
 using System.Numerics;
-using Acacia.Editor.Authoring;
-using Acacia.Editor.Assets;
-using Acacia.Editor.Build;
-using Acacia.Editor.Inspection;
-using Acacia.Editor.Viewports;
-using Acacia.Engine;
 using Acacia.UI;
 
 namespace Acacia.Editor.Windows;
@@ -96,77 +90,6 @@ public abstract class EditorWindow
     public void SaveChanges() => EditorApi.NotReady(EditorApi.Arg("window", this));
 
     public void DiscardChanges() => EditorApi.NotReady(EditorApi.Arg("window", this));
-}
-
-/// <summary>Base class for explicit editor plugins.</summary>
-public abstract class EditorPlugin
-{
-    public virtual void OnEnable(EditorPluginContext context)
-    {
-    }
-
-    public virtual void OnDisable(EditorPluginContext context)
-    {
-    }
-}
-
-public sealed class EditorPluginContext
-{
-    internal EditorPluginContext()
-    {
-    }
-
-    public void RegisterWindow<TWindow>(EditorWindowDescriptor descriptor, Func<TWindow> factory)
-        where TWindow : EditorWindow =>
-        EditorWindowRegistry.Register(descriptor, factory);
-
-    public void RegisterCommand(CommandDescriptor descriptor, Action<CommandContext> handler) =>
-        EditorCommands.Register(descriptor, handler);
-
-    public void RegisterMenuItem(MenuItemDescriptor descriptor) =>
-        EditorCommands.RegisterMenuItem(descriptor);
-
-    public void RegisterShortcut(ShortcutBinding shortcut) =>
-        EditorCommands.RegisterShortcut(shortcut);
-
-    public void RegisterCreateNode(NodeCreationDescriptor descriptor) =>
-        EditorCreateMenu.Register(descriptor);
-
-    public void RegisterTool(EditorToolDescriptor descriptor) =>
-        EditorTools.Register(descriptor);
-
-    public void RegisterAssetAction(AssetActionDescriptor descriptor, Action<AssetActionContext> handler) =>
-        AssetActionRegistry.Register(descriptor, handler);
-
-    public void RegisterAssetPreviewProvider<TProvider>(Func<TProvider> factory)
-        where TProvider : AssetPreviewProvider =>
-        AssetPreviewProviderRegistry.Register(factory);
-
-    public void RegisterInspector<TEditor>(
-        InspectorEditorDescriptor descriptor,
-        Func<TEditor> factory)
-        where TEditor : InspectorEditor =>
-        InspectorEditorRegistry.Register(descriptor, factory);
-
-    public void RegisterImporter<TImporter>(Func<TImporter> factory)
-        where TImporter : AssetImporter =>
-        AssetImporterRegistry.Register(factory);
-
-    public void RegisterPostprocessor<TPostprocessor>(Func<TPostprocessor> factory)
-        where TPostprocessor : AssetPostprocessor =>
-        AssetPostprocessorRegistry.Register(factory);
-
-    public void RegisterOverlay<TOverlay>(EditorOverlayDescriptor descriptor, Func<TOverlay> factory)
-        where TOverlay : EditorOverlay =>
-        EditorOverlayRegistry.Register(descriptor, factory);
-
-    public void RegisterGizmo<TGizmo>(ComponentTypeRef componentType, Func<TGizmo> factory)
-        where TGizmo : EditorGizmo =>
-        EditorGizmos.Register(componentType, factory);
-
-    public void RegisterBuildProcessor<TProcessor>(Func<TProcessor> factory)
-        where TProcessor : BuildProcessor =>
-        BuildPipeline.RegisterProcessor(factory);
 }
 
 public static class EditorWindowRegistry

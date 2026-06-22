@@ -29,6 +29,7 @@ const TAB_STRIP_PX: f32 = 34.0;
 pub struct DockState {
     tree: DockTree,
     floating: Vec<String>,
+    managed_panels: Vec<ManagedPanelDescriptor>,
     area: Size,
     /// The dock area's window-relative origin (logical px), reported by the dock
     /// region in the UI. Panel-tab drags arrive in window coordinates (from each
@@ -46,6 +47,24 @@ pub struct DockState {
     window_menu_model: Rc<VecModel<WindowMenuEntry>>,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ManagedPanelDescriptor {
+    pub id: String,
+    pub title: String,
+    pub closable: bool,
+    pub default_region: Region,
+    pub default_floating: bool,
+}
+
+#[derive(Clone, Copy)]
+struct PanelDescriptorView<'a> {
+    id: &'a str,
+    title: &'a str,
+    closable: bool,
+    default_region: Region,
+    default_floating: bool,
+}
+
 impl Default for DockState {
     fn default() -> Self {
         DockState::new()
@@ -57,6 +76,7 @@ impl DockState {
         DockState {
             tree: registry::default_tree(),
             floating: Vec::new(),
+            managed_panels: Vec::new(),
             area: Size { w: 0.0, h: 0.0 },
             area_origin: (0.0, 0.0),
             layout: Layout::default(),
@@ -84,6 +104,13 @@ impl DockState {
         }
         self.tree.select_panel(registry::VIEWPORT);
         self.layout_root = Some(project_root);
+    }
+
+    pub fn set_managed_panels(&mut self, panels: Vec<ManagedPanelDescriptor>) {
+        self.managed_panels = panels
+            .into_iter()
+            .filter(|panel| !registry::is_known(panel.id.as_str()))
+            .collect();
     }
 
     /// The panels currently torn out into their own floating OS windows, in
@@ -206,6 +233,16 @@ impl DockState {
         self.floating.iter().any(|floating| floating == panel)
     }
 
+    pub fn is_panel_mounted(&self, panel: &str) -> bool {
+        self.tree.is_mounted(panel) || self.is_floating(panel)
+    }
+
+    pub fn title_for(&self, panel: &str) -> String {
+        self.descriptor_for(panel)
+            .map(|descriptor| descriptor.title.to_string())
+            .unwrap_or_else(|| panel.to_string())
+    }
+
     pub fn select_panel(&mut self, panel: &str) -> bool {
         self.tree.select_panel(panel)
     }
@@ -240,19 +277,20 @@ impl DockState {
         if self.is_floating(panel) {
             self.floating.retain(|floating| floating != panel);
         } else if self.tree.is_mounted(panel) {
-            let closable = registry::descriptor(panel)
-                .map(|d| d.closable)
+            let closable = self
+                .descriptor_for(panel)
+                .map(|descriptor| descriptor.closable)
                 .unwrap_or(true);
             if closable {
                 self.tree.close_panel(panel);
             }
-        } else if registry::is_known(panel) {
+        } else if self.is_known_panel(panel) {
             self.open_panel(panel);
         }
     }
 
     pub fn float_panel(&mut self, panel: &str) -> bool {
-        if !registry::is_known(panel) || self.is_floating(panel) {
+        if !self.is_known_panel(panel) || self.is_floating(panel) {
             return false;
         }
         self.tree.detach_panel(panel);
@@ -273,20 +311,28 @@ impl DockState {
     /// Open a currently-closed panel by adding it as a tab in a leaf near its
     /// home region, falling back to the first leaf.
     fn open_panel(&mut self, panel: &str) {
-        let Some(descriptor) = registry::descriptor(panel) else {
+        let Some(descriptor) = self.descriptor_for(panel) else {
             return;
         };
+        if descriptor.default_floating {
+            if !self.is_floating(panel) {
+                self.floating.push(panel.to_string());
+            }
+            return;
+        }
+        let default_region = descriptor.default_region;
 
-        if let Some(target) = self.pick_same_region_target(descriptor.default_region) {
+        if let Some(target) = self.pick_same_region_target(default_region) {
             self.tree.move_panel(panel, &target, DropPosition::Center);
             return;
         }
 
-        match descriptor.default_region {
+        match default_region {
             Region::Left => self.tree.insert_panel_at_root_edge(panel, Side::Left, 0.20),
             Region::Right => self
                 .tree
                 .insert_panel_at_root_edge(panel, Side::Right, 0.24),
+            Region::Top => self.tree.insert_panel_at_root_edge(panel, Side::Top, 0.22),
             Region::Bottom => self
                 .tree
                 .insert_panel_at_root_edge(panel, Side::Bottom, 0.26),
@@ -308,8 +354,8 @@ impl DockState {
         for path in &paths {
             if let Some(DockNode::Leaf { tabs, .. }) = self.tree.node_at(path) {
                 let same_region = tabs.iter().any(|tab| {
-                    registry::descriptor(tab)
-                        .map(|d| d.default_region == region)
+                    self.descriptor_for(tab)
+                        .map(|descriptor| descriptor.default_region == region)
                         .unwrap_or(false)
                 });
                 if same_region {
@@ -324,7 +370,7 @@ impl DockState {
     /// drop position normalized within the leaf body (0..1); the center adds a
     /// tab, an edge splits the leaf on that side.
     pub fn drop_panel(&mut self, leaf_index: usize, panel: &str, nx: f32, ny: f32) {
-        if !registry::is_known(panel) || self.is_floating(panel) {
+        if !self.is_known_panel(panel) || self.is_floating(panel) {
             return;
         }
         if let Some(leaf) = self.layout.leaves.get(leaf_index) {
@@ -339,7 +385,7 @@ impl DockState {
     /// [`DockState::hover_zone`]) for its preview, so the dropped handler reuses it
     /// rather than re-classifying from a normalized point.
     pub fn drop_panel_zone(&mut self, leaf_index: usize, panel: &str, position: DropPosition) {
-        if !registry::is_known(panel) || self.is_floating(panel) {
+        if !self.is_known_panel(panel) || self.is_floating(panel) {
             return;
         }
         if let Some(leaf) = self.layout.leaves.get(leaf_index) {
@@ -395,7 +441,12 @@ impl DockState {
     pub fn push_models(&mut self, window: &MainWindow) {
         self.resolve();
         let bridge = window.global::<EditorBridge>();
-        let leaves: Vec<LeafSlot> = self.layout.leaves.iter().map(leaf_slot).collect();
+        let leaves: Vec<LeafSlot> = self
+            .layout
+            .leaves
+            .iter()
+            .map(|leaf| self.leaf_slot(leaf))
+            .collect();
         let splitters: Vec<SplitterSlot> =
             self.layout.splitters.iter().map(splitter_slot).collect();
         replace_model_rows(&self.leaf_model, leaves);
@@ -404,11 +455,98 @@ impl DockState {
         bridge.set_dock_splitters(ModelRc::from(Rc::clone(&self.splitter_model)));
 
         // Refresh the Window menu's open-state alongside the layout.
-        replace_model_rows(
-            &self.window_menu_model,
-            window_menu_entries(&self.tree, &self.floating),
-        );
+        replace_model_rows(&self.window_menu_model, self.window_menu_entries());
         bridge.set_window_menu(ModelRc::from(Rc::clone(&self.window_menu_model)));
+    }
+
+    fn is_known_panel(&self, panel: &str) -> bool {
+        self.descriptor_for(panel).is_some()
+    }
+
+    fn descriptor_for<'a>(&'a self, id: &str) -> Option<PanelDescriptorView<'a>> {
+        registry::descriptor(id)
+            .map(|descriptor| PanelDescriptorView {
+                id: descriptor.id,
+                title: descriptor.title,
+                closable: descriptor.closable,
+                default_region: descriptor.default_region,
+                default_floating: false,
+            })
+            .or_else(|| {
+                self.managed_panels
+                    .iter()
+                    .find(|descriptor| descriptor.id == id)
+                    .map(|descriptor| PanelDescriptorView {
+                        id: descriptor.id.as_str(),
+                        title: descriptor.title.as_str(),
+                        closable: descriptor.closable,
+                        default_region: descriptor.default_region,
+                        default_floating: descriptor.default_floating,
+                    })
+            })
+    }
+
+    fn descriptors_for_menu(&self) -> Vec<PanelDescriptorView<'_>> {
+        let mut descriptors = registry::descriptors()
+            .iter()
+            .map(|descriptor| PanelDescriptorView {
+                id: descriptor.id,
+                title: descriptor.title,
+                closable: descriptor.closable,
+                default_region: descriptor.default_region,
+                default_floating: false,
+            })
+            .collect::<Vec<_>>();
+        let mut managed = self
+            .managed_panels
+            .iter()
+            .map(|descriptor| PanelDescriptorView {
+                id: descriptor.id.as_str(),
+                title: descriptor.title.as_str(),
+                closable: descriptor.closable,
+                default_region: descriptor.default_region,
+                default_floating: descriptor.default_floating,
+            })
+            .collect::<Vec<_>>();
+        managed.sort_by(|a, b| a.title.cmp(b.title).then_with(|| a.id.cmp(b.id)));
+        descriptors.extend(managed);
+        descriptors
+    }
+
+    fn window_menu_entries(&self) -> Vec<WindowMenuEntry> {
+        self.descriptors_for_menu()
+            .into_iter()
+            .map(|descriptor| WindowMenuEntry {
+                id: SharedString::from(descriptor.id),
+                title: SharedString::from(descriptor.title),
+                open: self.tree.is_mounted(descriptor.id)
+                    || self.floating.iter().any(|panel| panel == descriptor.id),
+                closable: descriptor.closable,
+            })
+            .collect()
+    }
+
+    fn leaf_slot(&self, leaf: &LeafLayout) -> LeafSlot {
+        let tabs: Vec<TabSlot> = leaf
+            .tabs
+            .iter()
+            .enumerate()
+            .map(|(index, panel)| TabSlot {
+                panel_id: SharedString::from(panel.as_str()),
+                title: SharedString::from(self.title_for(panel)),
+                active: index == leaf.selected,
+            })
+            .collect();
+        let selected_panel = leaf.tabs.get(leaf.selected).cloned().unwrap_or_default();
+        LeafSlot {
+            x: leaf.rect.x,
+            y: leaf.rect.y,
+            w: leaf.rect.w,
+            h: leaf.rect.h,
+            tabs: ModelRc::new(VecModel::from(tabs)),
+            selected_panel: SharedString::from(selected_panel),
+            empty: leaf.tabs.is_empty(),
+        }
     }
 }
 
@@ -439,42 +577,6 @@ pub(crate) fn zone_to_int(position: DropPosition) -> i32 {
         DropPosition::Edge(Side::Right) => 2,
         DropPosition::Edge(Side::Top) => 3,
         DropPosition::Edge(Side::Bottom) => 4,
-    }
-}
-
-fn window_menu_entries(tree: &DockTree, floating: &[String]) -> Vec<WindowMenuEntry> {
-    registry::descriptors()
-        .iter()
-        .map(|descriptor| WindowMenuEntry {
-            id: SharedString::from(descriptor.id),
-            title: SharedString::from(descriptor.title),
-            open: tree.is_mounted(descriptor.id)
-                || floating.iter().any(|panel| panel == descriptor.id),
-            closable: descriptor.closable,
-        })
-        .collect()
-}
-
-fn leaf_slot(leaf: &LeafLayout) -> LeafSlot {
-    let tabs: Vec<TabSlot> = leaf
-        .tabs
-        .iter()
-        .enumerate()
-        .map(|(index, panel)| TabSlot {
-            panel_id: SharedString::from(panel.as_str()),
-            title: SharedString::from(registry::title_for(panel)),
-            active: index == leaf.selected,
-        })
-        .collect();
-    let selected_panel = leaf.tabs.get(leaf.selected).cloned().unwrap_or_default();
-    LeafSlot {
-        x: leaf.rect.x,
-        y: leaf.rect.y,
-        w: leaf.rect.w,
-        h: leaf.rect.h,
-        tabs: ModelRc::new(VecModel::from(tabs)),
-        selected_panel: SharedString::from(selected_panel),
-        empty: leaf.tabs.is_empty(),
     }
 }
 
@@ -605,6 +707,70 @@ mod tests {
             }
             other => panic!("unexpected node: {other:?}"),
         }
+    }
+
+    #[test]
+    fn managed_panels_are_window_menu_entries_and_dock_like_registered_panels() {
+        let mut state = solved(Size {
+            w: 1280.0,
+            h: 720.0,
+        });
+        state.set_managed_panels(vec![ManagedPanelDescriptor {
+            id: "acacia.tests.plugin.window".to_string(),
+            title: "Plugin Window".to_string(),
+            closable: true,
+            default_region: Region::Right,
+            default_floating: false,
+        }]);
+
+        let menu = state.window_menu_entries();
+        let entry = menu
+            .iter()
+            .find(|entry| entry.id.as_str() == "acacia.tests.plugin.window")
+            .expect("managed panel should appear in Window menu");
+        assert_eq!(entry.title.as_str(), "Plugin Window");
+        assert!(!entry.open);
+
+        state.toggle_panel("acacia.tests.plugin.window");
+        state.resolve();
+
+        assert!(state.is_panel_mounted("acacia.tests.plugin.window"));
+        let leaf = state
+            .layout
+            .leaves
+            .iter()
+            .find(|leaf| {
+                leaf.tabs
+                    .iter()
+                    .any(|tab| tab == "acacia.tests.plugin.window")
+            })
+            .expect("managed panel should dock into a leaf");
+        let slot = state.leaf_slot(leaf);
+        let tab = (0..slot.tabs.row_count())
+            .filter_map(|index| slot.tabs.row_data(index))
+            .find(|tab| tab.panel_id.as_str() == "acacia.tests.plugin.window")
+            .expect("managed panel tab should be present");
+        assert_eq!(tab.title.as_str(), "Plugin Window");
+    }
+
+    #[test]
+    fn managed_panels_can_default_to_floating_without_being_remapped() {
+        let mut state = solved(Size {
+            w: 1280.0,
+            h: 720.0,
+        });
+        state.set_managed_panels(vec![ManagedPanelDescriptor {
+            id: "acacia.tests.floating.window".to_string(),
+            title: "Floating Plugin".to_string(),
+            closable: true,
+            default_region: Region::Center,
+            default_floating: true,
+        }]);
+
+        state.toggle_panel("acacia.tests.floating.window");
+
+        assert!(state.is_floating("acacia.tests.floating.window"));
+        assert!(state.is_panel_mounted("acacia.tests.floating.window"));
     }
 
     #[test]
@@ -1006,7 +1172,7 @@ mod tests {
         let mut state = DockState::new();
         state.toggle_panel(INSPECTOR);
 
-        let menu = window_menu_entries(&state.tree, &state.floating);
+        let menu = state.window_menu_entries();
         let viewport = menu.iter().find(|entry| entry.id == VIEWPORT).unwrap();
         assert!(viewport.open);
         assert!(!viewport.closable);
@@ -1025,7 +1191,7 @@ mod tests {
 
         assert!(!state.tree.is_mounted(INSPECTOR));
         assert!(state.is_floating(INSPECTOR));
-        let menu = window_menu_entries(&state.tree, &state.floating);
+        let menu = state.window_menu_entries();
         let inspector = menu.iter().find(|entry| entry.id == INSPECTOR).unwrap();
         assert!(inspector.open);
     }
@@ -1115,7 +1281,7 @@ mod tests {
         );
         // The Window menu shows it open (open == docked || floating), and because
         // it is floating the startup path will recreate its window — no ghost.
-        let menu = window_menu_entries(&second.tree, &second.floating);
+        let menu = second.window_menu_entries();
         let inspector = menu.iter().find(|entry| entry.id == INSPECTOR).unwrap();
         assert!(
             inspector.open,

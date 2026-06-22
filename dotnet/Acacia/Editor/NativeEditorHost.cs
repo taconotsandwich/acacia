@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Acacia.Editor.Assets;
+using Acacia.Editor.Build;
 using Acacia.Editor.Diagnostics;
 using Acacia.Editor.Inspection;
 using Acacia.Editor.Launcher;
@@ -25,6 +26,7 @@ internal sealed class NativeEditorHost : IEditorHost
     private readonly ManagedEditorUiHost editorUi = new();
     private readonly ManagedEditorWindowHost editorWindows = new();
     private readonly ManagedInspectorEditorRegistry inspectorEditors = new();
+    private readonly ManagedBuildProcessorRegistry buildProcessors = new();
     private readonly NativeEditorHostEntityMap entities = new();
 
     public NativeEditorHost(IEditorHostTransport transport)
@@ -59,6 +61,11 @@ internal sealed class NativeEditorHost : IEditorHost
             return inspectorEditorResponse;
         }
 
+        if (buildProcessors.TryDispatch(request, out var buildProcessorResponse))
+        {
+            return buildProcessorResponse;
+        }
+
         if (request.Api == "Acacia.Editor.Assets.EditorAssets.Import"
             && managedAssetExtensions.TryRunImportForNativeCommit(
                 request,
@@ -80,6 +87,11 @@ internal sealed class NativeEditorHost : IEditorHost
             return commitResponse;
         }
 
+        if (request.Api == "Acacia.Editor.Build.BuildPipeline.Build")
+        {
+            return DispatchBuild(request);
+        }
+
         var nativeResponse = DispatchNative(request);
         if (request.Api == "Acacia.Editor.Assets.AssetImporterRegistry.GetImporters"
             && request.ExpectedResultType == typeof(IReadOnlyList<AssetImporterDescriptor>))
@@ -88,6 +100,31 @@ internal sealed class NativeEditorHost : IEditorHost
         }
 
         return nativeResponse;
+    }
+
+    private EditorHostResponse DispatchBuild(EditorHostRequest request)
+    {
+        var profile = request.Arguments.TryGetValue("profile", out var rawProfile)
+            && rawProfile is BuildProfile typedProfile
+                ? typedProfile
+                : null;
+        if (profile is not null)
+        {
+            var preprocess = buildProcessors.RunPreprocess(profile);
+            if (preprocess.Error is not null)
+            {
+                return preprocess;
+            }
+        }
+
+        var response = DispatchNative(request);
+        if (response.Error is not null || response.Value is not BuildReport report)
+        {
+            return response;
+        }
+
+        var postprocess = buildProcessors.RunPostprocess(report);
+        return postprocess.Error is not null ? postprocess : response;
     }
 
     private EditorHostResponse DispatchNative(EditorHostRequest request)
@@ -177,6 +214,7 @@ internal sealed class ManagedInspectorEditorRegistry
                             .OrderByDescending(descriptor => descriptor.Priority)
                             .ThenBy(descriptor => descriptor.Id, StringComparer.Ordinal)
                             .ToArray()),
+                "Acacia.Editor.Inspection.InspectorEditorRegistry.Invoke" => Invoke(request),
                 _ => EditorHostResponse.Success(),
             };
         }
@@ -187,7 +225,8 @@ internal sealed class ManagedInspectorEditorRegistry
         }
 
         return request.Api is "Acacia.Editor.Inspection.InspectorEditorRegistry.Register"
-            or "Acacia.Editor.Inspection.InspectorEditorRegistry.GetRegisteredEditors";
+            or "Acacia.Editor.Inspection.InspectorEditorRegistry.GetRegisteredEditors"
+            or "Acacia.Editor.Inspection.InspectorEditorRegistry.Invoke";
     }
 
     private EditorHostResponse Register(EditorHostRequest request)
@@ -203,6 +242,36 @@ internal sealed class ManagedInspectorEditorRegistry
 
         editors[descriptor.Id] = new RegisteredInspectorEditor(descriptor, factory);
         return EditorHostResponse.Success();
+    }
+
+    private EditorHostResponse Invoke(EditorHostRequest request)
+    {
+        var id = RequiredArgument<string>(request, "id");
+        var context = RequiredArgument<InspectorContext>(request, "context");
+        if (!editors.TryGetValue(id, out var registration))
+        {
+            return EditorHostResponse.Failure(
+                EditorHostErrorKind.MissingRoute,
+                $"No inspector editor is registered with id '{id}'.");
+        }
+
+        var editor = CreateEditor(registration);
+        if (editor.CanEdit(context))
+        {
+            editor.OnInspectorGUI(context);
+        }
+
+        return EditorHostResponse.Success();
+    }
+
+    private static InspectorEditor CreateEditor(RegisteredInspectorEditor registration)
+    {
+        var value = registration.Factory.Method.Invoke(
+            registration.Factory.Target,
+            Array.Empty<object>());
+        return value as InspectorEditor
+            ?? throw new InvalidOperationException(
+                $"Inspector editor factory for '{registration.Descriptor.Id}' returned {value?.GetType().FullName ?? "null"}.");
     }
 
     private static T RequiredArgument<T>(EditorHostRequest request, string name)
@@ -527,6 +596,7 @@ internal static class NativeEditorHostWire
             AssetId typed => EditorHostWireValue.String(typed.ToString()),
             NodeRef typed => EditorHostWireValue.String(typed.ToString()),
             WorldDocumentId typed => EditorHostWireValue.String(typed.ToString()),
+            BuildProfileId typed => EditorHostWireValue.String(typed.ToString()),
             WorldDocument typed => EditorHostWireValue.String(typed.Id.ToString()),
             EntityRef typed => EditorHostWireValue.String(entities?.HostIdFor(typed) ?? typed.ToString()),
             ComponentTypeRef typed => EditorHostWireValue.Object(
@@ -575,6 +645,25 @@ internal static class NativeEditorHostWire
                 new Dictionary<string, EditorHostWireValue>(StringComparer.Ordinal)
                 {
                     ["keepChildren"] = EditorHostWireValue.Bool(typed.KeepChildren),
+                }),
+            BuildProfile typed => EditorHostWireValue.Object(
+                new Dictionary<string, EditorHostWireValue>(StringComparer.Ordinal)
+                {
+                    ["id"] = EditorHostWireValue.String(typed.Id.ToString()),
+                    ["name"] = EditorHostWireValue.String(typed.Name),
+                    ["target"] = EditorHostWireValue.String(typed.Target.ToString()),
+                    ["configuration"] = EditorHostWireValue.String(typed.Configuration.ToString()),
+                    ["outputPath"] = EditorHostWireValue.String(typed.OutputPath),
+                    ["startupNodeAsset"] = EditorHostWireValue.String(typed.StartupNodeAsset),
+                    ["development"] = EditorHostWireValue.Bool(typed.Development),
+                    ["aot"] = EditorHostWireValue.Bool(typed.Aot),
+                }),
+            BuildOptions typed => EditorHostWireValue.Object(
+                new Dictionary<string, EditorHostWireValue>(StringComparer.Ordinal)
+                {
+                    ["clean"] = EditorHostWireValue.Bool(typed.Clean),
+                    ["runAfterBuild"] = EditorHostWireValue.Bool(typed.RunAfterBuild),
+                    ["waitForCompletion"] = EditorHostWireValue.Bool(typed.WaitForCompletion),
                 }),
             ReparentOptions typed => EditorHostWireValue.Object(
                 new Dictionary<string, EditorHostWireValue>(StringComparer.Ordinal)
@@ -885,6 +974,11 @@ internal static class NativeEditorHostWire
         if (nonNullableExpectedType == typeof(InspectorEditorDescriptor))
         {
             return InspectorEditorDescriptorValue(value);
+        }
+
+        if (nonNullableExpectedType == typeof(BuildReport))
+        {
+            return BuildReportValue(value);
         }
 
         if (nonNullableExpectedType == typeof(AssetInfo))
@@ -1238,6 +1332,18 @@ internal static class NativeEditorHostWire
             ComponentTypeRefValue(RequiredValue(fields, "componentType")),
             RequiredString(fields, "displayName"),
             (int)RequiredI64(fields, "priority"));
+    }
+
+    private static BuildReport BuildReportValue(EditorHostWireValue value)
+    {
+        var fields = value.AsObject();
+        return new BuildReport(
+            new BuildProfileId(RequiredString(fields, "profile")),
+            Enum.Parse<BuildResultKind>(RequiredString(fields, "result")),
+            RequiredString(fields, "outputPath"),
+            TimeSpan.FromMilliseconds(RequiredF64(fields, "durationMs")),
+            RequiredList(fields, "warnings").Select(item => item.AsString()).ToArray(),
+            RequiredList(fields, "errors").Select(item => item.AsString()).ToArray());
     }
 
     private static Vector2 Vector2Value(EditorHostWireValue value)

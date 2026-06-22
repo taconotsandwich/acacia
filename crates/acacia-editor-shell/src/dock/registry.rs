@@ -21,6 +21,7 @@ pub const TASKS: &str = "tasks";
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Region {
     Left,
+    Top,
     Center,
     Right,
     Bottom,

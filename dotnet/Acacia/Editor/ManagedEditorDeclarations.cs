@@ -27,7 +27,10 @@ internal sealed class ManagedEditorDeclarationHost
     private const string PreviewProvidersApi = "Acacia.Editor.Authoring.AssetPreviewProviderRegistry.GetRegisteredProviders";
     private const string OverlayRegisterApi = "Acacia.Editor.Viewports.EditorOverlayRegistry.Register";
     private const string OverlaysApi = "Acacia.Editor.Viewports.EditorOverlayRegistry.GetRegisteredOverlays";
+    private const string OverlayCreateApi = "Acacia.Editor.Viewports.EditorOverlayRegistry.CreateOverlay";
     private const string GizmoRegisterApi = "Acacia.Editor.Viewports.EditorGizmos.Register";
+    private const string GizmoWorldGuiApi = "Acacia.Editor.Viewports.EditorGizmos.InvokeWorldGUI";
+    private const string GizmoDrawApi = "Acacia.Editor.Viewports.EditorGizmos.InvokeDrawGizmos";
 
     private static readonly HashSet<string> ValidIconIds = new(StringComparer.Ordinal)
     {
@@ -112,7 +115,10 @@ internal sealed class ManagedEditorDeclarationHost
                 PreviewProvidersApi => EditorHostResponse.Success(PreviewProviders()),
                 OverlayRegisterApi => RegisterOverlay(request),
                 OverlaysApi => EditorHostResponse.Success(Overlays()),
+                OverlayCreateApi => CreateOverlay(request),
                 GizmoRegisterApi => RegisterGizmo(request),
+                GizmoWorldGuiApi => InvokeGizmoWorldGui(request),
+                GizmoDrawApi => InvokeGizmoDraw(request),
                 _ => null,
             } ?? EditorHostResponse.Success();
         }
@@ -146,7 +152,10 @@ internal sealed class ManagedEditorDeclarationHost
             or PreviewProvidersApi
             or OverlayRegisterApi
             or OverlaysApi
-            or GizmoRegisterApi;
+            or OverlayCreateApi
+            or GizmoRegisterApi
+            or GizmoWorldGuiApi
+            or GizmoDrawApi;
     }
 
     private EditorHostResponse RegisterCommand(EditorHostRequest request)
@@ -393,6 +402,21 @@ internal sealed class ManagedEditorDeclarationHost
             .ThenBy(overlay => overlay.Id, StringComparer.Ordinal)
             .ToArray();
 
+    private EditorHostResponse CreateOverlay(EditorHostRequest request)
+    {
+        var id = RequiredString(request, "id");
+        var context = RequiredArgument<WorldGuiContext>(request, "context");
+        if (!overlays.TryGetValue(id, out var registration))
+        {
+            return EditorHostResponse.Failure(
+                EditorHostErrorKind.MissingRoute,
+                $"No editor overlay is registered with id '{id}'.");
+        }
+
+        var overlay = CreateOverlayInstance(registration.Factory, id);
+        return EditorHostResponse.Success(overlay.CreateOverlay(context));
+    }
+
     private EditorHostResponse RegisterGizmo(EditorHostRequest request)
     {
         var gizmoType = RequiredArgument<Type>(request, "gizmoType");
@@ -412,6 +436,36 @@ internal sealed class ManagedEditorDeclarationHost
         }
 
         gizmosByComponent[componentType.StableId] = new GizmoRegistration(gizmoType, componentType, factory);
+        return EditorHostResponse.Success();
+    }
+
+    private EditorHostResponse InvokeGizmoWorldGui(EditorHostRequest request)
+    {
+        var componentType = RequiredArgument<ComponentTypeRef>(request, "componentType");
+        var context = RequiredArgument<WorldGuiContext>(request, "context");
+        if (!gizmosByComponent.TryGetValue(componentType.StableId, out var registration))
+        {
+            return EditorHostResponse.Failure(
+                EditorHostErrorKind.MissingRoute,
+                $"No editor gizmo is registered for component '{componentType.StableId}'.");
+        }
+
+        CreateGizmo(registration.Factory, componentType.StableId).OnWorldGUI(context);
+        return EditorHostResponse.Success();
+    }
+
+    private EditorHostResponse InvokeGizmoDraw(EditorHostRequest request)
+    {
+        var componentType = RequiredArgument<ComponentTypeRef>(request, "componentType");
+        var viewport = RequiredArgument<Viewport>(request, "viewport");
+        if (!gizmosByComponent.TryGetValue(componentType.StableId, out var registration))
+        {
+            return EditorHostResponse.Failure(
+                EditorHostErrorKind.MissingRoute,
+                $"No editor gizmo is registered for component '{componentType.StableId}'.");
+        }
+
+        CreateGizmo(registration.Factory, componentType.StableId).OnDrawGizmos(viewport);
         return EditorHostResponse.Success();
     }
 
@@ -592,6 +646,22 @@ internal sealed class ManagedEditorDeclarationHost
         return value as AssetPreviewProvider
             ?? throw new InvalidOperationException(
                 $"Asset preview provider factory returned {value?.GetType().FullName ?? "null"}.");
+    }
+
+    private static EditorOverlay CreateOverlayInstance(Delegate factory, string id)
+    {
+        var value = factory.Method.Invoke(factory.Target, Array.Empty<object>());
+        return value as EditorOverlay
+            ?? throw new InvalidOperationException(
+                $"Editor overlay factory for '{id}' returned {value?.GetType().FullName ?? "null"}.");
+    }
+
+    private static EditorGizmo CreateGizmo(Delegate factory, string id)
+    {
+        var value = factory.Method.Invoke(factory.Target, Array.Empty<object>());
+        return value as EditorGizmo
+            ?? throw new InvalidOperationException(
+                $"Editor gizmo factory for '{id}' returned {value?.GetType().FullName ?? "null"}.");
     }
 
     private static void InvokeAction<T>(Delegate action, T value, string label)

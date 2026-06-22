@@ -2,7 +2,9 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
+using Acacia.Editor.Assets;
 using Acacia.Editor.Authoring;
+using Acacia.Editor.Build;
 using Acacia.Editor.Inspection;
 using Acacia.Editor.Viewports;
 using Acacia.Editor.Windows;
@@ -13,12 +15,14 @@ namespace Acacia.Editor;
 /// <summary>CoreCLR entry point used by the native editor shell to load managed editor declarations at startup.</summary>
 public static class EditorPluginBootstrap
 {
+    private static readonly object StartupGate = new();
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
     };
 
     private static System.Runtime.InteropServices.GCHandle resultHandle;
+    private static EditorPluginStartupSession? startupSession;
 
     [UnmanagedCallersOnly(EntryPoint = nameof(LoadStartupDeclarations))]
     public static unsafe int LoadStartupDeclarations(
@@ -39,8 +43,9 @@ public static class EditorPluginBootstrap
         try
         {
             Environment.SetEnvironmentVariable("ACACIA_EDITOR_PLUGIN_LOAD_ERROR", null);
+            Environment.SetEnvironmentVariable("ACACIA_EDITOR_PLUGIN_INVOKE_ERROR", null);
             var pluginPaths = DecodePluginPaths(pluginPathsJsonPtr, pluginPathsJsonLen);
-            var snapshot = BuildStartupDeclarations(pluginPaths);
+            var snapshot = StartStartupSession(pluginPaths);
             var json = JsonSerializer.Serialize(snapshot, JsonOptions);
             var bytes = Encoding.UTF8.GetBytes(json);
             resultHandle = System.Runtime.InteropServices.GCHandle.Alloc(
@@ -65,26 +70,154 @@ public static class EditorPluginBootstrap
         FreeResultHandle();
     }
 
-    internal static EditorStartupDeclarations LoadStartupDeclarationsForTesting(
-        IReadOnlyList<string> pluginPaths) =>
-        BuildStartupDeclarations(pluginPaths);
+    [UnmanagedCallersOnly(EntryPoint = nameof(ExecuteStartupCommand))]
+    public static unsafe int ExecuteStartupCommand(byte* commandIdPtr, int commandIdLen) =>
+        InvokeStartupString(commandIdPtr, commandIdLen, commandId => EditorCommands.Execute(commandId));
 
-    private static EditorStartupDeclarations BuildStartupDeclarations(IReadOnlyList<string> pluginPaths)
+    [UnmanagedCallersOnly(EntryPoint = nameof(OpenStartupWindow))]
+    public static unsafe int OpenStartupWindow(byte* windowIdPtr, int windowIdLen) =>
+        InvokeStartupString(windowIdPtr, windowIdLen, windowId => EditorWindowRegistry.Open(windowId));
+
+    [UnmanagedCallersOnly(EntryPoint = nameof(CloseStartupWindow))]
+    public static unsafe int CloseStartupWindow(byte* windowIdPtr, int windowIdLen) =>
+        InvokeStartupString(windowIdPtr, windowIdLen, windowId => EditorWindowRegistry.Close(windowId));
+
+    [UnmanagedCallersOnly(EntryPoint = nameof(ShutdownStartupSession))]
+    public static void ShutdownStartupSession()
     {
-        using var bridge = EditorApi.InstallBridge(
-            new EditorHostBridge(new NativeEditorHost(new BootstrapTransport())));
-
-        BuiltinEditorDeclarations.RegisterDefaults();
-
-        var pluginAssemblies = LoadPluginAssemblies(pluginPaths);
-        var context = new EditorPluginContext();
-        foreach (var pluginType in DiscoverPluginTypes(pluginAssemblies))
+        lock (StartupGate)
         {
-            var plugin = CreatePlugin(pluginType);
-            plugin.OnEnable(context);
+            startupSession?.Dispose();
+            startupSession = null;
+        }
+    }
+
+    internal static EditorStartupDeclarations LoadStartupDeclarationsForTesting(
+        IReadOnlyList<string> pluginPaths)
+    {
+        using var session = CreateStartupSessionForTesting(pluginPaths);
+        return session.Declarations;
+    }
+
+    internal static EditorPluginStartupSession CreateStartupSessionForTesting(
+        IReadOnlyList<string> pluginPaths) =>
+        EditorPluginStartupSession.Create(pluginPaths);
+
+    private static EditorStartupDeclarations StartStartupSession(IReadOnlyList<string> pluginPaths)
+    {
+        lock (StartupGate)
+        {
+            startupSession?.Dispose();
+            startupSession = EditorPluginStartupSession.Create(pluginPaths);
+            return startupSession.Declarations;
+        }
+    }
+
+    private static unsafe int InvokeStartupString(
+        byte* valuePtr,
+        int valueLen,
+        Action<string> callback)
+    {
+        try
+        {
+            Environment.SetEnvironmentVariable("ACACIA_EDITOR_PLUGIN_INVOKE_ERROR", null);
+            var value = DecodeString(valuePtr, valueLen);
+            lock (StartupGate)
+            {
+                if (startupSession is null)
+                {
+                    throw new InvalidOperationException("No managed editor startup session is loaded.");
+                }
+
+                callback(value);
+            }
+
+            return 0;
+        }
+        catch (Exception ex)
+        {
+            var message = ex.ToString();
+            Environment.SetEnvironmentVariable("ACACIA_EDITOR_PLUGIN_INVOKE_ERROR", message);
+            Console.Error.WriteLine("Acacia editor plugin invocation failed: " + message);
+            return -2;
+        }
+    }
+
+    internal sealed class EditorPluginStartupSession : IDisposable
+    {
+        private readonly IDisposable bridge;
+        private readonly EditorPluginContext context;
+        private readonly ResolveEventHandler assemblyResolver;
+        private readonly List<EditorPlugin> plugins = new();
+        private bool disposed;
+
+        private EditorPluginStartupSession(
+            IDisposable bridge,
+            EditorPluginContext context,
+            ResolveEventHandler assemblyResolver)
+        {
+            this.bridge = bridge;
+            this.context = context;
+            this.assemblyResolver = assemblyResolver;
         }
 
-        return new EditorStartupDeclarations(
+        public EditorStartupDeclarations Declarations { get; private set; } = null!;
+
+        public static EditorPluginStartupSession Create(IReadOnlyList<string> pluginPaths)
+        {
+            var bridge = EditorApi.InstallBridge(
+                new EditorHostBridge(new NativeEditorHost(new BootstrapTransport())));
+            var pluginDirectories = PluginDirectories(pluginPaths);
+            ResolveEventHandler resolver = (_, args) => ResolvePluginAssembly(args, pluginDirectories);
+            AppDomain.CurrentDomain.AssemblyResolve += resolver;
+            var session = new EditorPluginStartupSession(bridge, new EditorPluginContext(), resolver);
+            try
+            {
+                BuiltinEditorDeclarations.RegisterDefaults();
+
+                var pluginAssemblies = LoadPluginAssemblies(pluginPaths);
+                foreach (var pluginType in DiscoverPluginTypes(pluginAssemblies))
+                {
+                    var plugin = CreatePlugin(pluginType);
+                    plugin.OnEnable(session.context);
+                    session.plugins.Add(plugin);
+                }
+
+                session.Declarations = CreateDeclarations(pluginAssemblies);
+                return session;
+            }
+            catch
+            {
+                session.Dispose();
+                throw;
+            }
+        }
+
+        public void Dispose()
+        {
+            if (disposed)
+            {
+                return;
+            }
+
+            disposed = true;
+            try
+            {
+                for (var i = plugins.Count - 1; i >= 0; i--)
+                {
+                    plugins[i].OnDisable(context);
+                }
+            }
+            finally
+            {
+                AppDomain.CurrentDomain.AssemblyResolve -= assemblyResolver;
+                bridge.Dispose();
+            }
+        }
+    }
+
+    private static EditorStartupDeclarations CreateDeclarations(IReadOnlyList<Assembly> pluginAssemblies) =>
+        new(
             EditorWindowRegistry.GetRegisteredWindows().Select(ToDto).ToArray(),
             EditorCommands.GetRegisteredCommands().Select(ToDto).ToArray(),
             EditorCommands.GetRegisteredMenuItems().Select(ToDto).ToArray(),
@@ -93,13 +226,15 @@ public static class EditorPluginBootstrap
             EditorTools.GetRegisteredTools().Select(ToDto).ToArray(),
             AssetActionRegistry.GetRegisteredActions().Select(ToDto).ToArray(),
             AssetPreviewProviderRegistry.GetRegisteredProviders().Select(ToDto).ToArray(),
+            AssetImporterRegistry.GetImporters().Select(ToDto).ToArray(),
+            AssetPostprocessorRegistry.GetRegisteredPostprocessors().Select(ToTypeDto).ToArray(),
             EditorOverlayRegistry.GetRegisteredOverlays().Select(ToDto).ToArray(),
             InspectorEditorRegistry.GetRegisteredEditors().Select(ToDto).ToArray(),
+            BuildPipeline.GetRegisteredProcessors().Select(ToTypeDto).ToArray(),
             pluginAssemblies.Select(assembly => assembly.GetName().Name ?? assembly.FullName ?? string.Empty)
                 .Where(name => !string.IsNullOrWhiteSpace(name))
                 .OrderBy(name => name, StringComparer.Ordinal)
                 .ToArray());
-    }
 
     private static unsafe IReadOnlyList<string> DecodePluginPaths(byte* pluginPathsJsonPtr, int pluginPathsJsonLen)
     {
@@ -108,8 +243,18 @@ public static class EditorPluginBootstrap
             return Array.Empty<string>();
         }
 
-        var json = Encoding.UTF8.GetString(pluginPathsJsonPtr, pluginPathsJsonLen);
+        var json = DecodeString(pluginPathsJsonPtr, pluginPathsJsonLen);
         return JsonSerializer.Deserialize<string[]>(json, JsonOptions) ?? Array.Empty<string>();
+    }
+
+    private static unsafe string DecodeString(byte* valuePtr, int valueLen)
+    {
+        if (valuePtr is null || valueLen < 0)
+        {
+            throw new ArgumentException("Managed editor bootstrap received an invalid UTF-8 buffer.");
+        }
+
+        return Encoding.UTF8.GetString(valuePtr, valueLen);
     }
 
     private static IReadOnlyList<Assembly> LoadPluginAssemblies(IReadOnlyList<string> pluginPaths)
@@ -132,6 +277,38 @@ public static class EditorPluginBootstrap
         }
 
         return assemblies;
+    }
+
+    private static IReadOnlyList<string> PluginDirectories(IReadOnlyList<string> pluginPaths) =>
+        pluginPaths
+            .Select(path => Path.GetDirectoryName(Path.GetFullPath(path)) ?? string.Empty)
+            .Where(path => !string.IsNullOrWhiteSpace(path))
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+
+    private static Assembly? ResolvePluginAssembly(ResolveEventArgs args, IReadOnlyList<string> pluginDirectories)
+    {
+        var requested = new AssemblyName(args.Name);
+        var loaded = AppDomain.CurrentDomain
+            .GetAssemblies()
+            .FirstOrDefault(assembly => AssemblyName.ReferenceMatchesDefinition(
+                assembly.GetName(),
+                requested));
+        if (loaded is not null)
+        {
+            return loaded;
+        }
+
+        foreach (var directory in pluginDirectories)
+        {
+            var candidate = Path.Combine(directory, $"{requested.Name}.dll");
+            if (File.Exists(candidate))
+            {
+                return Assembly.LoadFrom(candidate);
+            }
+        }
+
+        return null;
     }
 
     private static IEnumerable<Type> DiscoverPluginTypes(IReadOnlyList<Assembly> assemblies)
@@ -228,6 +405,9 @@ public static class EditorPluginBootstrap
     private static AssetPreviewProviderDeclaration ToDto(AssetPreviewProviderDescriptor descriptor) =>
         new(descriptor.Id, descriptor.DisplayName, descriptor.Extensions, descriptor.Order);
 
+    private static AssetImporterDeclaration ToDto(AssetImporterDescriptor descriptor) =>
+        new(descriptor.Id, descriptor.DisplayName, descriptor.Extensions, descriptor.Version);
+
     private static EditorOverlayDeclaration ToDto(EditorOverlayDescriptor descriptor) =>
         new(descriptor.Id, descriptor.Title, descriptor.Mode.ToString(), descriptor.Order);
 
@@ -236,6 +416,9 @@ public static class EditorPluginBootstrap
 
     private static ComponentTypeDeclaration ToDto(ComponentTypeRef component) =>
         new(component.StableId, component.DisplayName);
+
+    private static ManagedTypeDeclaration ToTypeDto(Type type) =>
+        new(type.FullName ?? type.Name);
 
     private static string DimensionKey(NodeDimension dimension) => dimension switch
     {
@@ -300,8 +483,11 @@ internal sealed record EditorStartupDeclarations(
     IReadOnlyList<EditorToolDeclaration> Tools,
     IReadOnlyList<AssetActionDeclaration> AssetActions,
     IReadOnlyList<AssetPreviewProviderDeclaration> AssetPreviewProviders,
+    IReadOnlyList<AssetImporterDeclaration> AssetImporters,
+    IReadOnlyList<ManagedTypeDeclaration> AssetPostprocessors,
     IReadOnlyList<EditorOverlayDeclaration> Overlays,
     IReadOnlyList<InspectorEditorDeclaration> InspectorEditors,
+    IReadOnlyList<ManagedTypeDeclaration> BuildProcessors,
     IReadOnlyList<string> LoadedPluginAssemblies);
 
 internal sealed record EditorWindowDeclaration(
@@ -357,6 +543,12 @@ internal sealed record AssetPreviewProviderDeclaration(
     IReadOnlyList<string> Extensions,
     int Order);
 
+internal sealed record AssetImporterDeclaration(
+    string Id,
+    string DisplayName,
+    IReadOnlyList<string> Extensions,
+    int Version);
+
 internal sealed record EditorOverlayDeclaration(
     string Id,
     string Title,
@@ -372,3 +564,5 @@ internal sealed record InspectorEditorDeclaration(
 internal sealed record ComponentTypeDeclaration(
     string StableId,
     string DisplayName);
+
+internal sealed record ManagedTypeDeclaration(string TypeName);

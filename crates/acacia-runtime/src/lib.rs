@@ -776,28 +776,76 @@ struct ManagedCoreClrRuntimeResource {
 impl acacia_ecs::Resource for ManagedCoreClrRuntimeResource {}
 
 #[cfg(not(target_arch = "wasm32"))]
+#[derive(Clone)]
+struct SharedCoreClrHostState {
+    host: &'static acacia_scripting::hosting::bridge::CoreClrHost,
+    engine_dll: Option<std::path::PathBuf>,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+static SHARED_CORECLR_HOST: std::sync::Mutex<Option<SharedCoreClrHostState>> =
+    std::sync::Mutex::new(None);
+
+#[cfg(not(target_arch = "wasm32"))]
 pub fn shared_coreclr_host(
     runtime_config: &std::path::Path,
 ) -> Result<
     &'static acacia_scripting::hosting::bridge::CoreClrHost,
     acacia_scripting::hosting::runtime::ScriptingError,
 > {
-    static HOST: std::sync::Mutex<Option<&'static acacia_scripting::hosting::bridge::CoreClrHost>> =
-        std::sync::Mutex::new(None);
-
-    let mut host = HOST.lock().map_err(|_| {
+    let mut state = SHARED_CORECLR_HOST.lock().map_err(|_| {
         acacia_scripting::hosting::runtime::ScriptingError::ManagedLoadFailed(
             "CoreCLR host slot is poisoned".to_string(),
         )
     })?;
-    if let Some(host) = *host {
-        return Ok(host);
+    if let Some(state) = state.as_ref() {
+        return Ok(state.host);
     }
 
     let initialized = acacia_scripting::hosting::bridge::CoreClrHost::init(runtime_config)?;
     let initialized = Box::leak(Box::new(initialized));
-    *host = Some(initialized);
+    *state = Some(SharedCoreClrHostState {
+        host: initialized,
+        engine_dll: coreclr_owner_engine_dll(runtime_config),
+    });
     Ok(initialized)
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub fn shared_coreclr_engine_bridge_dll(
+    requested_engine_dll: &std::path::Path,
+) -> Result<std::path::PathBuf, acacia_scripting::hosting::runtime::ScriptingError> {
+    let state = SHARED_CORECLR_HOST.lock().map_err(|_| {
+        acacia_scripting::hosting::runtime::ScriptingError::ManagedLoadFailed(
+            "CoreCLR host slot is poisoned".to_string(),
+        )
+    })?;
+    let owner_engine_dll = state.as_ref().and_then(|state| state.engine_dll.as_deref());
+    resolve_engine_bridge_dll(owner_engine_dll, requested_engine_dll)
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn coreclr_owner_engine_dll(runtime_config: &std::path::Path) -> Option<std::path::PathBuf> {
+    runtime_config
+        .parent()
+        .map(|dir| dir.join("Acacia.Engine.dll"))
+        .filter(|path| path.is_file())
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn resolve_engine_bridge_dll(
+    owner_engine_dll: Option<&std::path::Path>,
+    requested_engine_dll: &std::path::Path,
+) -> Result<std::path::PathBuf, acacia_scripting::hosting::runtime::ScriptingError> {
+    match owner_engine_dll {
+        Some(path) if path.is_file() => Ok(path.to_path_buf()),
+        Some(path) => Err(
+            acacia_scripting::hosting::runtime::ScriptingError::AssemblyNotFound(
+                path.display().to_string(),
+            ),
+        ),
+        None => Ok(requested_engine_dll.to_path_buf()),
+    }
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -1780,13 +1828,14 @@ pub fn setup_managed_play(
     }
 
     let host = shared_coreclr_host(&runtime_config)?;
+    let engine_bridge_dll = shared_coreclr_engine_bridge_dll(&engine_dll)?;
     {
         let Some(_world_guard) = acacia_scripting::ffi::world_ptr::enter_world_ptr(
             &mut app.world as *mut acacia_ecs::World,
         ) else {
             return Err(acacia_scripting::hosting::runtime::ScriptingError::LoadFailed(-1));
         };
-        if let Err(err) = host.initialize_gameplay_assembly(&engine_dll, &assembly) {
+        if let Err(err) = host.initialize_gameplay_assembly(&engine_bridge_dll, &assembly) {
             if let Ok(detail) = std::env::var("ACACIA_MANAGED_PLAY_LOAD_ERROR") {
                 let detail = detail.trim();
                 if !detail.is_empty() {
@@ -1800,13 +1849,15 @@ pub fn setup_managed_play(
             return Err(err);
         }
     }
-    let (dispatcher, data_dispatcher) = host.resolve_dispatchers(&engine_dll)?;
-    let play_dispatcher = host.resolve_play_dispatcher(&engine_dll)?;
+    let (dispatcher, data_dispatcher) = host.resolve_dispatchers(&engine_bridge_dll)?;
+    let play_dispatcher = host.resolve_play_dispatcher(&engine_bridge_dll)?;
     app.world.insert_resource(dispatcher);
     app.world.insert_resource(data_dispatcher);
     app.world.insert_resource(play_dispatcher);
-    app.world
-        .insert_resource(ManagedCoreClrRuntimeResource { host, engine_dll });
+    app.world.insert_resource(ManagedCoreClrRuntimeResource {
+        host,
+        engine_dll: engine_bridge_dll,
+    });
 
     let attach = attach_pending_managed_scripts_report(&mut app.world);
     if attach.failed > 0 {
@@ -2643,6 +2694,34 @@ mod tests {
         // The working directory is always probed when provided.
         let cwd = data_dir_candidates(None, Some(Path::new("/work")));
         assert_eq!(cwd, vec![PathBuf::from("/work/data")]);
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn shared_coreclr_engine_bridge_prefers_owner_engine_identity() {
+        let root = std::env::temp_dir().join(format!(
+            "acacia-runtime-engine-bridge-{}",
+            std::process::id()
+        ));
+        let owner_dir = root.join("owner");
+        let requested_dir = root.join("requested");
+        std::fs::create_dir_all(&owner_dir).expect("create owner dir");
+        std::fs::create_dir_all(&requested_dir).expect("create requested dir");
+        let owner_engine = owner_dir.join("Acacia.Engine.dll");
+        let requested_engine = requested_dir.join("Acacia.Engine.dll");
+        std::fs::write(&owner_engine, b"owner").expect("write owner engine");
+        std::fs::write(&requested_engine, b"requested").expect("write requested engine");
+
+        assert_eq!(
+            resolve_engine_bridge_dll(Some(&owner_engine), &requested_engine).unwrap(),
+            owner_engine
+        );
+        assert_eq!(
+            resolve_engine_bridge_dll(None, &requested_engine).unwrap(),
+            requested_engine
+        );
+
+        std::fs::remove_dir_all(root).expect("clean temp dir");
     }
 
     #[test]

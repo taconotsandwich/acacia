@@ -15,6 +15,8 @@ namespace Acacia.Engine;
 [EditorBrowsable(EditorBrowsableState.Never)]
 public static class ScriptRuntime
 {
+    private const string FieldMapPathEnvironmentVariable = "ACACIA_MANAGED_FIELD_MAP_PATH";
+
     private static bool _fieldMapLoaded;
     private static readonly List<string> s_explicitFieldMapPaths = new();
     private static readonly Dictionary<ulong, ManagedScriptFactory> s_factoriesById = new();
@@ -156,6 +158,7 @@ public static class ScriptRuntime
     internal static void ClearFieldMapCandidatePaths()
     {
         s_explicitFieldMapPaths.Clear();
+        Environment.SetEnvironmentVariable(FieldMapPathEnvironmentVariable, null);
     }
 
     internal static void AddFieldMapCandidatePath(string path)
@@ -163,6 +166,7 @@ public static class ScriptRuntime
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
 
         var fullPath = Path.GetFullPath(path);
+        Environment.SetEnvironmentVariable(FieldMapPathEnvironmentVariable, fullPath);
         if (!s_explicitFieldMapPaths.Contains(fullPath, StringComparer.Ordinal))
             s_explicitFieldMapPaths.Insert(0, fullPath);
     }
@@ -370,6 +374,9 @@ public static class ScriptRuntime
     private static string[] GetFieldMapCandidatePaths()
     {
         var paths = new List<string>();
+        var editorPlayFieldMap = Environment.GetEnvironmentVariable(FieldMapPathEnvironmentVariable);
+        if (!string.IsNullOrWhiteSpace(editorPlayFieldMap))
+            paths.Add(editorPlayFieldMap);
         paths.AddRange(s_explicitFieldMapPaths);
 
         // When the managed library is not co-located with its data files -- on

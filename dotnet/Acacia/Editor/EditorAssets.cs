@@ -146,6 +146,9 @@ public static class AssetPostprocessorRegistry
         EditorApi.NotReady(
             EditorApi.Arg("postprocessorType", typeof(TPostprocessor)),
             EditorApi.Arg("factory", factory));
+
+    public static IReadOnlyList<Type> GetRegisteredPostprocessors() =>
+        EditorApi.NotReady<IReadOnlyList<Type>>();
 }
 
 /// <summary>Editor asset database facade.</summary>

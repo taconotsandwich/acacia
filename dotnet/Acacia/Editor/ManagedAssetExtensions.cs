@@ -9,6 +9,7 @@ internal sealed class ManagedAssetExtensionRegistry
 {
     private const string RegisterImporterApi = "Acacia.Editor.Assets.AssetImporterRegistry.Register";
     private const string RegisterPostprocessorApi = "Acacia.Editor.Assets.AssetPostprocessorRegistry.Register";
+    private const string GetPostprocessorsApi = "Acacia.Editor.Assets.AssetPostprocessorRegistry.GetRegisteredPostprocessors";
     private const string InvokeImporterApi = "Acacia.Editor.Assets.ManagedAssetImporter.Invoke";
     private const string PreprocessAssetApi = "Acacia.Editor.Assets.ManagedAssetPostprocessor.OnPreprocessAsset";
     private const string PostprocessAssetApi = "Acacia.Editor.Assets.ManagedAssetPostprocessor.OnPostprocessAsset";
@@ -27,6 +28,11 @@ internal sealed class ManagedAssetExtensionRegistry
             .Select(registration => registration.Descriptor)
             .ToArray();
 
+    public IReadOnlyList<Type> Postprocessors =>
+        postprocessorsByType.Keys
+            .OrderBy(type => type.FullName, StringComparer.Ordinal)
+            .ToArray();
+
     public bool TryDispatch(EditorHostRequest request, out EditorHostResponse response)
     {
         try
@@ -35,6 +41,7 @@ internal sealed class ManagedAssetExtensionRegistry
             {
                 RegisterImporterApi => RegisterImporter(request),
                 RegisterPostprocessorApi => RegisterPostprocessor(request),
+                GetPostprocessorsApi => EditorHostResponse.Success(Postprocessors),
                 InvokeImporterApi => InvokeImporter(request),
                 PreprocessAssetApi => RunPreprocessorsRoute(request),
                 PostprocessAssetApi => RunPostprocessorsRoute(request),
@@ -53,6 +60,7 @@ internal sealed class ManagedAssetExtensionRegistry
 
         return request.Api is RegisterImporterApi
             or RegisterPostprocessorApi
+            or GetPostprocessorsApi
             or InvokeImporterApi
             or PreprocessAssetApi
             or PostprocessAssetApi

@@ -923,22 +923,53 @@ public sealed class EditorApiSurfaceTests
     [Fact]
     public void EditorPluginContext_ExposesRegistrationSpine()
     {
-        var methods = typeof(EditorPluginContext).GetMethods(BindingFlags.Public | BindingFlags.Instance);
+        var properties = typeof(EditorPluginContext).GetProperties(BindingFlags.Public | BindingFlags.Instance);
+        var methods = typeof(EditorPluginContext).GetMethods(
+            BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly);
 
-        Assert.Contains(methods, method => method.Name == "RegisterWindow");
-        Assert.Contains(methods, method => method.Name == "RegisterCommand");
-        Assert.Contains(methods, method => method.Name == "RegisterMenuItem");
-        Assert.Contains(methods, method => method.Name == "RegisterShortcut");
-        Assert.Contains(methods, method => method.Name == "RegisterCreateNode");
-        Assert.Contains(methods, method => method.Name == "RegisterTool");
-        Assert.Contains(methods, method => method.Name == "RegisterAssetAction");
-        Assert.Contains(methods, method => method.Name == "RegisterAssetPreviewProvider");
-        Assert.Contains(methods, method => method.Name == "RegisterInspector");
-        Assert.Contains(methods, method => method.Name == "RegisterImporter");
-        Assert.Contains(methods, method => method.Name == "RegisterPostprocessor");
-        Assert.Contains(methods, method => method.Name == "RegisterOverlay");
-        Assert.Contains(methods, method => method.Name == "RegisterGizmo");
-        Assert.Contains(methods, method => method.Name == "RegisterBuildProcessor");
+        Assert.Equal(
+            new[]
+            {
+                "Assets",
+                "Build",
+                "Commands",
+                "Creation",
+                "Inspectors",
+                "Menus",
+                "PlayMode",
+                "Shortcuts",
+                "Viewports",
+                "Windows",
+            },
+            properties.Select(property => property.Name).OrderBy(name => name, StringComparer.Ordinal).ToArray());
+        Assert.DoesNotContain(methods, method => !method.IsSpecialName);
+
+        Assert.Contains(typeof(EditorCommandRegistry).GetMethods(), method => method.Name == "Register");
+        Assert.Contains(typeof(EditorMenuRegistry).GetMethods(), method => method.Name == "Add");
+        Assert.Contains(typeof(EditorShortcutRegistry).GetMethods(), method => method.Name == "Bind");
+        Assert.Contains(typeof(EditorWindowRegistrationRegistry).GetMethods(), method => method.Name == "Register");
+        Assert.Contains(typeof(EditorCreationRegistry).GetMethods(), method => method.Name == "RegisterNode");
+        Assert.Contains(typeof(EditorAssetRegistry).GetMethods(), method => method.Name == "RegisterAction");
+        Assert.Contains(typeof(EditorAssetRegistry).GetMethods(), method => method.Name == "RegisterPreviewProvider");
+        Assert.Contains(typeof(EditorAssetRegistry).GetMethods(), method => method.Name == "RegisterImporter");
+        Assert.Contains(typeof(EditorAssetRegistry).GetMethods(), method => method.Name == "RegisterPostprocessor");
+        Assert.Contains(typeof(EditorInspectorRegistry).GetMethods(), method => method.Name == "Register");
+        Assert.Contains(typeof(EditorViewportRegistry).GetMethods(), method => method.Name == "RegisterTool");
+        Assert.Contains(typeof(EditorViewportRegistry).GetMethods(), method => method.Name == "RegisterOverlay");
+        Assert.Contains(typeof(EditorViewportRegistry).GetMethods(), method => method.Name == "RegisterGizmo");
+        Assert.Contains(typeof(EditorBuildRegistry).GetMethods(), method => method.Name == "RegisterProcessor");
+        Assert.Contains(typeof(EditorPlayModeRegistry).GetMethods(), method => method.Name == "RegisterStateChanged");
+        Assert.Contains(typeof(EditorPlayModeRegistry).GetMethods(), method => method.Name == "UnregisterStateChanged");
+    }
+
+    [Fact]
+    public void EditorPluginLifecycle_RequiresExplicitEnableAndDisable()
+    {
+        var enable = typeof(EditorPlugin).GetMethod(nameof(EditorPlugin.OnEnable))!;
+        var disable = typeof(EditorPlugin).GetMethod(nameof(EditorPlugin.OnDisable))!;
+
+        Assert.True(enable.IsAbstract);
+        Assert.True(disable.IsAbstract);
     }
 
     [Fact]
@@ -1248,6 +1279,76 @@ public sealed class EditorApiSurfaceTests
     }
 
     [Fact]
+    public void EditorPluginBootstrap_LoadsExplicitPluginAndDisablesIt()
+    {
+        StartupPlugin.Reset();
+        SampleInspectorEditor.Reset();
+        TestOverlay.Reset();
+        TestGizmo.Reset();
+        SampleBuildProcessor.Reset();
+
+        using (var session = EditorPluginBootstrap.CreateStartupSessionForTesting(
+            new[] { typeof(StartupPlugin).Assembly.Location }))
+        {
+            Assert.Equal(1, StartupPlugin.EnableCount);
+            Assert.Equal(0, StartupPlugin.DisableCount);
+            Assert.Contains(session.Declarations.Commands, command => command.Id == StartupPlugin.CommandId);
+            Assert.Contains(session.Declarations.MenuItems, menu => menu.CommandId == StartupPlugin.CommandId);
+            Assert.Contains(session.Declarations.Shortcuts, shortcut => shortcut.CommandId == StartupPlugin.CommandId);
+            Assert.Contains(session.Declarations.Windows, window => window.Id == StartupPlugin.WindowId);
+            Assert.Contains(session.Declarations.NodeCreations, creation => creation.Id == StartupPlugin.CreateNodeId);
+            Assert.Contains(session.Declarations.Tools, tool => tool.Id == StartupPlugin.ToolId);
+            Assert.Contains(session.Declarations.AssetActions, action => action.Id == StartupPlugin.AssetActionId);
+            Assert.Contains(session.Declarations.AssetPreviewProviders, provider => provider.Id == "acacia.tests.preview");
+            Assert.Contains(session.Declarations.AssetImporters, importer => importer.Id == "managed-sample");
+            Assert.Contains(
+                session.Declarations.AssetPostprocessors,
+                postprocessor => postprocessor.TypeName == typeof(RecordingAssetPostprocessor).FullName);
+            Assert.Contains(session.Declarations.Overlays, overlay => overlay.Id == StartupPlugin.OverlayId);
+            Assert.Contains(session.Declarations.InspectorEditors, inspector => inspector.Id == StartupPlugin.InspectorId);
+            Assert.Contains(
+                session.Declarations.BuildProcessors,
+                processor => processor.TypeName == typeof(SampleBuildProcessor).FullName);
+
+            EditorCommands.Execute(StartupPlugin.CommandId);
+            Assert.Equal(1, StartupPlugin.CommandCount);
+
+            EditorWindowRegistry.Open(StartupPlugin.WindowId);
+            Assert.Contains(StartupPlugin.WindowId, EditorWindowRegistry.GetOpenWindows());
+            EditorWindowRegistry.Close(StartupPlugin.WindowId);
+            Assert.DoesNotContain(StartupPlugin.WindowId, EditorWindowRegistry.GetOpenWindows());
+
+            InspectorEditorRegistry.Invoke(StartupPlugin.InspectorId, EmptyInspectorContext());
+            Assert.Equal(1, SampleInspectorEditor.Invocations);
+
+            var gui = new WorldGuiContext(
+                new Viewport(new ViewportId("test-viewport")),
+                null,
+                Vector2.Zero,
+                IsHotControl: false);
+            var overlay = EditorOverlayRegistry.CreateOverlay(StartupPlugin.OverlayId, gui);
+            Assert.NotNull(overlay);
+            Assert.Equal(1, TestOverlay.Created);
+
+            EditorGizmos.InvokeWorldGUI(StartupPlugin.ComponentType, gui);
+            EditorGizmos.InvokeDrawGizmos(StartupPlugin.ComponentType, new Viewport(new ViewportId("test-viewport")));
+            Assert.Equal(1, TestGizmo.WorldGuiCalls);
+            Assert.Equal(1, TestGizmo.DrawCalls);
+
+            var profile = TestBuildProfile();
+            var report = TestBuildReport(profile.Id);
+            BuildPipeline.RunPreprocessProcessors(profile);
+            BuildPipeline.RunPostprocessProcessors(report);
+            Assert.Equal(1, SampleBuildProcessor.PreprocessCalls);
+            Assert.Equal(1, SampleBuildProcessor.PostprocessCalls);
+        }
+
+        Assert.Equal(1, StartupPlugin.DisableCount);
+        Assert.True(StartupPlugin.DisableCommandCount > 0);
+        Assert.Throws<EditorBridgeUnavailableException>(() => EditorCommands.GetRegisteredCommands());
+    }
+
+    [Fact]
     public void NativeEditorHost_RejectsInvalidManagedEditorDeclarations()
     {
         var transport = new RecordingTransport();
@@ -1310,6 +1411,51 @@ public sealed class EditorApiSurfaceTests
         }
 
         Assert.Empty(transport.RequestJsons);
+    }
+
+    [Fact]
+    public void NativeEditorHost_RunsManagedBuildProcessorsAroundBuildRoute()
+    {
+        SampleBuildProcessor.Reset();
+        var transport = new RecordingTransport();
+        var profile = TestBuildProfile();
+        transport.ResponsesByApi["Acacia.Editor.Build.BuildPipeline.Build"] =
+            HostSuccessBuildReport(profile.Id, BuildResultKind.Succeeded, "/tmp/acacia-player");
+
+        using (EditorApi.InstallBridge(new EditorHostBridge(new NativeEditorHost(transport))))
+        {
+            BuildPipeline.RegisterProcessor(() => new SampleBuildProcessor());
+
+            var report = BuildPipeline.Build(profile, new BuildOptions
+            {
+                Clean = true,
+                RunAfterBuild = false,
+                WaitForCompletion = true,
+            });
+
+            Assert.Equal(BuildResultKind.Succeeded, report.Result);
+            Assert.Equal("/tmp/acacia-player", report.OutputPath);
+        }
+
+        Assert.Equal(1, SampleBuildProcessor.PreprocessCalls);
+        Assert.Equal(1, SampleBuildProcessor.PostprocessCalls);
+        var buildRequest = Assert.Single(
+            transport.RequestJsons,
+            requestJson => RequestApi(requestJson) == "Acacia.Editor.Build.BuildPipeline.Build");
+        using var document = JsonDocument.Parse(buildRequest);
+        var arguments = document.RootElement.GetProperty("arguments");
+        Assert.Equal("desktop-dev", arguments
+            .GetProperty("profile")
+            .GetProperty("Object")
+            .GetProperty("id")
+            .GetProperty("String")
+            .GetString());
+        Assert.True(arguments
+            .GetProperty("options")
+            .GetProperty("Object")
+            .GetProperty("clean")
+            .GetProperty("Bool")
+            .GetBoolean());
     }
 
     [Fact]
@@ -1440,8 +1586,13 @@ public sealed class EditorApiSurfaceTests
 
     private sealed class SampleInspectorEditor : InspectorEditor
     {
+        public static int Invocations { get; private set; }
+
+        public static void Reset() => Invocations = 0;
+
         public override void OnInspectorGUI(InspectorContext context)
         {
+            Invocations++;
         }
     }
 
@@ -1456,7 +1607,122 @@ public sealed class EditorApiSurfaceTests
 
     private sealed class TestOverlay : EditorOverlay
     {
-        public override VisualElement CreateOverlay(WorldGuiContext context) => new();
+        public static int Created { get; private set; }
+
+        public static void Reset() => Created = 0;
+
+        public override VisualElement CreateOverlay(WorldGuiContext context)
+        {
+            Created++;
+            return new();
+        }
+    }
+
+    private sealed class TestGizmo : EditorGizmo
+    {
+        public static int WorldGuiCalls { get; private set; }
+
+        public static int DrawCalls { get; private set; }
+
+        public static void Reset()
+        {
+            WorldGuiCalls = 0;
+            DrawCalls = 0;
+        }
+
+        public override void OnWorldGUI(WorldGuiContext context)
+        {
+            WorldGuiCalls++;
+        }
+
+        public override void OnDrawGizmos(Viewport viewport)
+        {
+            DrawCalls++;
+        }
+    }
+
+    public sealed class StartupPlugin : EditorPlugin
+    {
+        public const string CommandId = "acacia.tests.plugin.command";
+        public const string WindowId = "acacia.tests.plugin.window";
+        public const string CreateNodeId = "acacia.tests.plugin.create-node";
+        public const string ToolId = "acacia.tests.plugin.tool";
+        public const string AssetActionId = "acacia.tests.plugin.asset-action";
+        public const string OverlayId = "acacia.tests.plugin.overlay";
+        public const string InspectorId = "acacia.tests.plugin.inspector";
+        public const string ComponentStableId = "StartupPluginComponent";
+
+        public static int EnableCount { get; private set; }
+        public static int DisableCount { get; private set; }
+        public static int CommandCount { get; private set; }
+        public static int DisableCommandCount { get; private set; }
+        public static ComponentTypeRef ComponentType => new(ComponentStableId, "Startup Plugin Component");
+
+        public static void Reset()
+        {
+            EnableCount = 0;
+            DisableCount = 0;
+            CommandCount = 0;
+            DisableCommandCount = 0;
+        }
+
+        public override void OnEnable(EditorPluginContext editor)
+        {
+            EnableCount++;
+            editor.Commands.Register(
+                new CommandDescriptor(CommandId, "Plugin Command", "Tests", "Runs a plugin command."),
+                _ => CommandCount++);
+            editor.Menus.Add(new MenuItemDescriptor("Tests/Plugin Command", CommandId, 10));
+            editor.Shortcuts.Bind(new ShortcutBinding(CommandId, "Ctrl+Shift+T"));
+            editor.Windows.Register(
+                new EditorWindowDescriptor(WindowId, "Plugin Window", "Tests", DockArea.Right),
+                () => new MountedWindow());
+            editor.Creation.RegisterNode(new NodeCreationDescriptor(
+                CreateNodeId,
+                "Create/Test Plugin Node2D",
+                "Test Plugin Node2D",
+                NodeDimension.D2,
+                Array.Empty<ComponentTypeRef>(),
+                "rectangle-group",
+                10,
+                NodeCreationPlacement.Transform2D));
+            editor.Viewports.RegisterTool(new EditorToolDescriptor(
+                ToolId,
+                "Plugin Move",
+                ViewportTool.Move,
+                EditorTargetDimensions.D2 | EditorTargetDimensions.D3,
+                "move",
+                10));
+            editor.Assets.RegisterAction(
+                new AssetActionDescriptor(
+                    AssetActionId,
+                    "Assets/Test Plugin Action",
+                    "Test Plugin Action",
+                    new[] { ".css" },
+                    "document-text",
+                    10),
+                _ => { });
+            editor.Assets.RegisterPreviewProvider(() => new TestPreviewProvider());
+            editor.Assets.RegisterImporter(() => new SampleManagedImporter());
+            editor.Assets.RegisterPostprocessor(() => new RecordingAssetPostprocessor());
+            editor.Inspectors.Register(
+                new InspectorEditorDescriptor(
+                    InspectorId,
+                    ComponentType,
+                    "Startup Plugin Inspector"),
+                () => new SampleInspectorEditor());
+            editor.Viewports.RegisterOverlay(
+                new EditorOverlayDescriptor(OverlayId, "Plugin Overlay", ViewportMode.World, 10),
+                () => new TestOverlay());
+            editor.Viewports.RegisterGizmo(ComponentType, () => new TestGizmo());
+            editor.Build.RegisterProcessor(() => new SampleBuildProcessor());
+        }
+
+        public override void OnDisable(EditorPluginContext editor)
+        {
+            DisableCommandCount = EditorCommands.GetRegisteredCommands().Count;
+            DisableCount++;
+        }
     }
 
     private sealed class RecordingHost : IEditorHost
@@ -1583,6 +1849,28 @@ public sealed class EditorApiSurfaceTests
                 }
               }
             ]
+          },
+          "error": null,
+          "message": "",
+          "refresh_hints": []
+        }
+        """;
+
+    private static string HostSuccessBuildReport(
+        BuildProfileId profile,
+        BuildResultKind result,
+        string outputPath) =>
+        $$"""
+        {
+          "value": {
+            "Object": {
+              "profile": { "String": "{{profile}}" },
+              "result": { "String": "{{result}}" },
+              "outputPath": { "String": "{{outputPath}}" },
+              "durationMs": { "F64": 125.0 },
+              "warnings": { "List": [] },
+              "errors": { "List": [] }
+            }
           },
           "error": null,
           "message": "",
@@ -1751,6 +2039,29 @@ public sealed class EditorApiSurfaceTests
         }
         """;
 
+    private static InspectorContext EmptyInspectorContext() =>
+        new(Array.Empty<NodeRef>(), Array.Empty<InspectorComponentState>());
+
+    private static BuildProfile TestBuildProfile() =>
+        new(
+            new BuildProfileId("desktop-dev"),
+            "Desktop Dev",
+            BuildTarget.MacOS,
+            BuildConfiguration.Debug,
+            "build/player/macos",
+            "assets/node-assets/main.node",
+            Development: true,
+            Aot: false);
+
+    private static BuildReport TestBuildReport(BuildProfileId profile) =>
+        new(
+            profile,
+            BuildResultKind.Succeeded,
+            "build/player/macos",
+            TimeSpan.FromMilliseconds(125),
+            Array.Empty<string>(),
+            Array.Empty<string>());
+
     private static string HostSuccessWorldNodes() =>
         """
         {
@@ -1775,6 +2086,25 @@ public sealed class EditorApiSurfaceTests
 
     private sealed class SampleBuildProcessor : BuildProcessor
     {
+        public static int PreprocessCalls { get; private set; }
+
+        public static int PostprocessCalls { get; private set; }
+
+        public static void Reset()
+        {
+            PreprocessCalls = 0;
+            PostprocessCalls = 0;
+        }
+
+        public override void OnPreprocessBuild(BuildProfile profile)
+        {
+            PreprocessCalls++;
+        }
+
+        public override void OnPostprocessBuild(BuildReport report)
+        {
+            PostprocessCalls++;
+        }
     }
 
     private sealed class SampleManagedImporter : AssetImporter

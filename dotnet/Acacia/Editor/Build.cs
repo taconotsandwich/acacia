@@ -115,6 +115,15 @@ public static class BuildPipeline
             EditorApi.Arg("processorType", typeof(TProcessor)),
             EditorApi.Arg("factory", factory));
 
+    public static IReadOnlyList<Type> GetRegisteredProcessors() =>
+        EditorApi.NotReady<IReadOnlyList<Type>>();
+
+    public static void RunPreprocessProcessors(BuildProfile profile) =>
+        EditorApi.NotReady(EditorApi.Arg("profile", profile));
+
+    public static void RunPostprocessProcessors(BuildReport report) =>
+        EditorApi.NotReady(EditorApi.Arg("report", report));
+
     internal static void RaiseBuildStarted(BuildProfile profile) => BuildStarted?.Invoke(profile);
 
     internal static void RaiseBuildProgress(BuildProgressEvent progress) => BuildProgress?.Invoke(progress);

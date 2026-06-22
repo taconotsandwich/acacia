@@ -136,6 +136,11 @@ public static class EditorOverlayRegistry
 
     public static IReadOnlyList<EditorOverlayDescriptor> GetRegisteredOverlays() =>
         EditorApi.NotReady<IReadOnlyList<EditorOverlayDescriptor>>();
+
+    public static VisualElement CreateOverlay(string id, WorldGuiContext context) =>
+        EditorApi.NotReady<VisualElement>(
+            EditorApi.Arg("id", id),
+            EditorApi.Arg("context", context));
 }
 
 public static class EditorGizmos
@@ -146,6 +151,16 @@ public static class EditorGizmos
             EditorApi.Arg("gizmoType", typeof(TGizmo)),
             EditorApi.Arg("componentType", componentType),
             EditorApi.Arg("factory", factory));
+
+    public static void InvokeWorldGUI(ComponentTypeRef componentType, WorldGuiContext context) =>
+        EditorApi.NotReady(
+            EditorApi.Arg("componentType", componentType),
+            EditorApi.Arg("context", context));
+
+    public static void InvokeDrawGizmos(ComponentTypeRef componentType, Viewport viewport) =>
+        EditorApi.NotReady(
+            EditorApi.Arg("componentType", componentType),
+            EditorApi.Arg("viewport", viewport));
 
     public static void DrawLine(Vector3 from, Vector3 to, Color color) =>
         EditorApi.NotReady(

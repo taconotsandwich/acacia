@@ -105,6 +105,10 @@ internal static class GameplayAssemblyLoader
 
         protected override Assembly? Load(AssemblyName assemblyName)
         {
+            var hostOverride = ResolveHostAssemblyOverride(assemblyName);
+            if (hostOverride != null)
+                return hostOverride;
+
             foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
             {
                 if (AssemblyName.ReferenceMatchesDefinition(assembly.GetName(), assemblyName))
@@ -114,6 +118,20 @@ internal static class GameplayAssemblyLoader
             var dependencyPath = _resolver.ResolveAssemblyToPath(assemblyName);
             return dependencyPath == null ? null : LoadFromAssemblyPath(dependencyPath);
         }
+    }
+
+    internal static Assembly? ResolveHostAssemblyOverrideForTesting(AssemblyName assemblyName) =>
+        ResolveHostAssemblyOverride(assemblyName);
+
+    private static Assembly? ResolveHostAssemblyOverride(AssemblyName assemblyName)
+    {
+        var hostEngine = typeof(ScriptRuntime).Assembly;
+        return string.Equals(
+            assemblyName.Name,
+            hostEngine.GetName().Name,
+            StringComparison.Ordinal)
+            ? hostEngine
+            : null;
     }
 }
 #endif
