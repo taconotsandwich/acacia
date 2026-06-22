@@ -139,6 +139,10 @@ fn retain_managed_pinvoke_exports() {
             as extern "C" fn(FfiEntity, u32) -> StatusCode,
     );
     std::hint::black_box(
+        acacia_scripting::ffi::node::acacia_node_get_dimension
+            as unsafe extern "C" fn(FfiEntity, *mut u8) -> StatusCode,
+    );
+    std::hint::black_box(
         acacia_scripting::ffi::transform3d::acacia_entity_get_position_3d
             as unsafe extern "C" fn(FfiEntity, *mut FfiVec3) -> StatusCode,
     );
@@ -157,6 +161,10 @@ fn retain_managed_pinvoke_exports() {
     std::hint::black_box(
         acacia_scripting::ffi::node_asset::acacia_node_asset_unload
             as extern "C" fn(u64) -> StatusCode,
+    );
+    std::hint::black_box(
+        acacia_scripting::ffi::node_asset::acacia_node_asset_root_dimension
+            as extern "C" fn(u64, *mut u8) -> StatusCode,
     );
     std::hint::black_box(
         acacia_scripting::ffi::node_asset::acacia_node_asset_instantiate
@@ -706,7 +714,7 @@ fn end_to_end_component_lookup_is_unified_for_scripts_and_native_components() {
     world.insert_resource(ScriptTypeMap::new());
     world.register_component::<acacia_physics::Rigidbody3D>("Rigidbody3D");
 
-    let entity = world.spawn();
+    let entity = acacia_node::create_node(&mut world, acacia_node::NodeDimension::D3);
     world.insert(entity, acacia_physics::Rigidbody3D::default());
 
     let target_handle = create_target_fn();

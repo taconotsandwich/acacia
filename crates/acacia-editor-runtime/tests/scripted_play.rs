@@ -5,8 +5,7 @@
 //! process-global, so this is `#[ignore]`d and must be run alone:
 //!
 //! ```text
-//! ACACIA_ENGINE_DIR=$PWD/dotnet/Acacia/Engine/bin/Debug/net10.0 \
-//!   cargo test -p acacia-editor-runtime --test scripted_play -- --ignored --test-threads=1
+//! cargo test -p acacia-editor-runtime --test scripted_play -- --ignored --test-threads=1
 //! ```
 //!
 //! The crate's `build.rs` exports the `acacia_*` FFI symbols into this test
@@ -60,11 +59,13 @@ fn skip_or_fail(message: String) {
 #[test]
 #[ignore = "requires dotnet + built Acacia.Engine; CoreCLR is process-global (run with --ignored --test-threads=1)"]
 fn coreclr_script_executes_and_mutates_transform() {
-    let Some(engine) = engine_dir() else {
+    let Some(_engine) = engine_dir() else {
         skip_or_fail("Acacia.Engine not built and ACACIA_ENGINE_DIR unset".to_string());
         return;
     };
-    std::env::set_var("ACACIA_ENGINE_DIR", &engine);
+    if std::env::var_os("ACACIA_ENGINE_DIR").is_some() {
+        std::env::remove_var("ACACIA_ENGINE_DIR");
+    }
 
     // Stage a buildable project: copy the audio-core sample, add a deterministic
     // mover script, and point a node at it.
@@ -83,7 +84,7 @@ fn coreclr_script_executes_and_mutates_transform() {
 namespace AudioCore.Scripts;
 public sealed partial class TransformMover : AcaciaScript3D, IUpdate
 {
-    public float StepX = 0.5f;
+    private const float StepX = 0.5f;
     public void Update()
     {
         var p = Transform3D.LocalPosition;
@@ -108,7 +109,6 @@ name = "Mover"
 order = 0
 
 [node.scripts.TransformMover]
-StepX = 0.5
 "#,
     )
     .unwrap();
@@ -163,6 +163,39 @@ StepX = 0.5
         step.logs
     );
     assert_eq!(captured[0].level, PlayLogLevel::Error);
+
+    backend.exit().unwrap();
+    assert!(!backend.is_active());
+
+    let second_enter = backend.enter(&world, &project).unwrap();
+    assert!(
+        second_enter
+            .logs
+            .iter()
+            .any(|l| l.message.contains("Loaded C# scripts")),
+        "scripts should load on second play: {:?}",
+        second_enter.logs
+    );
+    let second_step = backend.step(4).unwrap();
+    let second_snapshot = backend.snapshot().unwrap();
+    let second_x = second_snapshot.nodes[0]
+        .transform_3d
+        .as_ref()
+        .unwrap()
+        .position[0];
+    assert!(
+        (second_x - 2.0).abs() < 1e-3,
+        "second play should start from the authoring world and move x to 4*0.5=2.0, got {second_x}"
+    );
+    assert!(
+        second_enter
+            .logs
+            .iter()
+            .chain(second_step.logs.iter())
+            .any(|l| l.message.contains("TransformMover x=")),
+        "expected captured C# logs after second play, got: {:?}",
+        second_step.logs
+    );
 
     let _ = std::fs::remove_dir_all(&project);
 }

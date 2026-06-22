@@ -21,6 +21,8 @@ pub enum ScriptingError {
     },
     #[error("load_assembly_and_get_function_pointer failed with code {0:#010x}")]
     LoadFailed(i32),
+    #[error("managed gameplay assembly load failed: {0}")]
+    ManagedLoadFailed(String),
 }
 
 /// A loaded .NET runtime via CoreCLR hostfxr.

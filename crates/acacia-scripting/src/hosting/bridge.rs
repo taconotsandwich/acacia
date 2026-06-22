@@ -14,6 +14,7 @@ use crate::dispatch::{
 type ManagedBootstrapFn = unsafe extern "C" fn() -> i32;
 type ManagedInitializeGameplayAssemblyFn =
     unsafe extern "C" fn(assembly_path_ptr: *const u8, assembly_path_len: i32) -> i32;
+type ManagedShutdownGameplayAssemblyFn = unsafe extern "C" fn() -> i32;
 
 /// Owns the CoreCLR host objects that keep managed function pointers valid.
 pub struct CoreClrHost {
@@ -287,6 +288,23 @@ impl CoreClrHost {
         // Safety: The pointer was resolved from an UnmanagedCallersOnly method
         // with the ManagedInitializeGameplayAssemblyFn signature.
         let rc = unsafe { init(bytes.as_ptr(), len) };
+        if rc == 0 {
+            Ok(())
+        } else {
+            Err(ScriptingError::LoadFailed(rc))
+        }
+    }
+
+    pub fn shutdown_gameplay_assembly(&self, engine_dll: &Path) -> Result<(), ScriptingError> {
+        let shutdown = resolve_callback::<ManagedShutdownGameplayAssemblyFn>(
+            &self.runtime,
+            engine_dll,
+            "Acacia.Engine.ReloadBridge, Acacia.Engine",
+            "ShutdownGameplayAssembly",
+        )?;
+        // Safety: The pointer was resolved from an UnmanagedCallersOnly method
+        // with the ManagedShutdownGameplayAssemblyFn signature.
+        let rc = unsafe { shutdown() };
         if rc == 0 {
             Ok(())
         } else {

@@ -496,11 +496,9 @@ pub fn resolve_control_value(
         }
 
         "Mouse" => match control_name {
-            "Position" | "position" => ActionValue::Vector2(raw_state.mouse.position),
-            "Delta" | "delta" => ActionValue::Vector2(raw_state.mouse.delta),
-            "ScrollDelta" | "scroll" | "scrollDelta" | "scroll_delta" => {
-                ActionValue::Vector2(raw_state.mouse.scroll_delta)
-            }
+            "Position" => ActionValue::Vector2(raw_state.mouse.position),
+            "Delta" => ActionValue::Vector2(raw_state.mouse.delta),
+            "ScrollDelta" => ActionValue::Vector2(raw_state.mouse.scroll_delta),
             _ => {
                 let Some(id) = interner.lookup(path) else {
                     return ActionValue::Bool(false);
@@ -726,6 +724,58 @@ mod tests {
         let value = resolve_control_value("VRController/Left/Trigger", &raw, &interner);
 
         assert_eq!(value, ActionValue::Axis(0.75));
+    }
+
+    #[test]
+    fn resolve_control_value_mouse_uses_canonical_control_names() {
+        let interner = ControlPathInterner::new();
+        let mut raw = RawDeviceState::new();
+        raw.mouse.position = [10.0, 20.0];
+        raw.mouse.delta = [3.0, -2.0];
+        raw.mouse.scroll_delta = [0.0, 1.0];
+
+        assert_eq!(
+            resolve_control_value("Mouse/Position", &raw, &interner),
+            ActionValue::Vector2([10.0, 20.0])
+        );
+        assert_eq!(
+            resolve_control_value("Mouse/Delta", &raw, &interner),
+            ActionValue::Vector2([3.0, -2.0])
+        );
+        assert_eq!(
+            resolve_control_value("Mouse/ScrollDelta", &raw, &interner),
+            ActionValue::Vector2([0.0, 1.0])
+        );
+    }
+
+    #[test]
+    fn resolve_control_value_rejects_mouse_aliases() {
+        let interner = ControlPathInterner::new();
+        let mut raw = RawDeviceState::new();
+        raw.mouse.position = [10.0, 20.0];
+        raw.mouse.delta = [3.0, -2.0];
+        raw.mouse.scroll_delta = [0.0, 1.0];
+
+        assert_eq!(
+            resolve_control_value("Mouse/position", &raw, &interner),
+            ActionValue::Bool(false)
+        );
+        assert_eq!(
+            resolve_control_value("Mouse/delta", &raw, &interner),
+            ActionValue::Bool(false)
+        );
+        assert_eq!(
+            resolve_control_value("Mouse/scrollDelta", &raw, &interner),
+            ActionValue::Bool(false)
+        );
+        assert_eq!(
+            resolve_control_value("Mouse/scroll_delta", &raw, &interner),
+            ActionValue::Bool(false)
+        );
+        assert_eq!(
+            resolve_control_value("Mouse/scroll", &raw, &interner),
+            ActionValue::Bool(false)
+        );
     }
 
     #[test]

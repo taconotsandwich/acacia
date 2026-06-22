@@ -155,7 +155,7 @@ fn runtime_window_input_and_asset_server_apis() {
 
     backend.send_input(&["Space".to_string()]).unwrap();
     backend
-        .send_pointer(12.5, 42.0, &["leftButton".to_string()])
+        .send_pointer(12.5, 42.0, &["LeftButton".to_string()])
         .unwrap();
     backend.step(1).unwrap();
     let snapshot = backend.snapshot().unwrap();

@@ -104,10 +104,29 @@ fn fint(world: &NodeFile, name: &str) -> i64 {
         .unwrap_or(0)
 }
 
+fn fstr<'a>(world: &'a NodeFile, name: &str) -> &'a str {
+    sfield(world, name)
+        .and_then(|value| value.as_str())
+        .unwrap_or("")
+}
+
 /// Hold `keys` for one tick, advance one frame, and read the probe back.
 fn drive(backend: &mut RuntimePlayBackend, keys: &[&str]) -> NodeFile {
     let owned: Vec<String> = keys.iter().map(|k| k.to_string()).collect();
     backend.send_input(&owned).unwrap();
+    backend.step(1).unwrap();
+    backend.snapshot().unwrap()
+}
+
+fn drive_text(backend: &mut RuntimePlayBackend, text: &str) -> NodeFile {
+    backend.send_text(text).unwrap();
+    backend.step(1).unwrap();
+    backend.snapshot().unwrap()
+}
+
+fn drive_pointer(backend: &mut RuntimePlayBackend, x: f32, y: f32, buttons: &[&str]) -> NodeFile {
+    let owned: Vec<String> = buttons.iter().map(|button| button.to_string()).collect();
+    backend.send_pointer(x, y, &owned).unwrap();
     backend.step(1).unwrap();
     backend.snapshot().unwrap()
 }
@@ -206,6 +225,60 @@ fn injected_keys_reach_a_script_via_the_keyboard_api() {
         fint(&s, "SpacePresses"),
         2,
         "re-press after release is a new edge"
+    );
+
+    let s = drive_text(&mut backend, "Hero");
+    assert_eq!(fstr(&s, "Text"), "Hero", "text injection reaches ReadText");
+    assert_eq!(fint(&s, "TextEvents"), 1, "text arrives in one event");
+    let s = drive_text(&mut backend, "");
+    assert_eq!(fstr(&s, "Text"), "Hero", "text does not repeat");
+    assert_eq!(fint(&s, "TextEvents"), 1, "empty text is not a new event");
+
+    backend
+        .send_pointer(320.0, 240.0, &["LeftButton".to_string()])
+        .unwrap();
+    backend.send_pointer(320.0, 240.0, &[]).unwrap();
+    backend.step(1).unwrap();
+    let s = backend.snapshot().unwrap();
+    assert!(
+        fbool(&s, "MouseLeftStarted"),
+        "fast pointer click exposes a down edge"
+    );
+    assert!(
+        fbool(&s, "MouseLeftHeld"),
+        "fast pointer click remains held for the down frame"
+    );
+    assert!(
+        !fbool(&s, "MouseLeftCanceled"),
+        "fast pointer release is deferred to the next frame"
+    );
+    assert!(
+        (ffloat(&s, "MouseX") - 320.0).abs() < 1e-3,
+        "mouse x forwarded"
+    );
+    assert!(
+        (ffloat(&s, "MouseY") - 240.0).abs() < 1e-3,
+        "mouse y forwarded"
+    );
+    backend.step(1).unwrap();
+    let s = backend.snapshot().unwrap();
+    assert!(
+        fbool(&s, "MouseLeftCanceled"),
+        "fast pointer click exposes release on the following frame"
+    );
+    assert!(
+        !fbool(&s, "MouseLeftHeld"),
+        "fast pointer click is no longer held after release"
+    );
+
+    let s = drive_pointer(&mut backend, 100.0, 50.0, &[]);
+    assert!(
+        (ffloat(&s, "MouseX") - 100.0).abs() < 1e-3,
+        "pointer move x forwarded without buttons"
+    );
+    assert!(
+        (ffloat(&s, "MouseY") - 50.0).abs() < 1e-3,
+        "pointer move y forwarded without buttons"
     );
 
     let _ = std::fs::remove_dir_all(&project);

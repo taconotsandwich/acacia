@@ -733,7 +733,7 @@ fn input_route_validation_snapshot() {
                     .with_argument("y", EditorHostValue::F64(20.0))
                     .with_argument(
                         "buttons",
-                        EditorHostValue::List(vec!["leftButton".into(), EditorHostValue::I64(1)]),
+                        EditorHostValue::List(vec!["LeftButton".into(), EditorHostValue::I64(1)]),
                     ),
             ),
         },
@@ -786,7 +786,7 @@ fn input_route_validation_snapshot() {
                 EditorHostRequest::command("Acacia.Editor.EditorApplication.SendPointer")
                     .with_argument("x", EditorHostValue::F64(12.5))
                     .with_argument("y", EditorHostValue::F64(42.0))
-                    .with_argument("buttons", "leftButton".into()),
+                    .with_argument("buttons", "LeftButton".into()),
             ),
         },
     ]);

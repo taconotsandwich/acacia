@@ -99,6 +99,14 @@ public static class ScriptSerializer
         TrackedInstances.Clear();
     }
 
+    internal static void ClearGeneratedBindings()
+    {
+        TrackedInstances.Clear();
+        GeneratedSerialize = null;
+        GeneratedDeserialize = null;
+        GeneratedTypeName = null;
+    }
+
     private static void DeserializeInstance(BinaryReader reader)
     {
         var typeName = reader.ReadString();

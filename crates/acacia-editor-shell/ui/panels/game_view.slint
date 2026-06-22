@@ -124,6 +124,8 @@ export component GameViewPanel inherits Rectangle {
                 }
 
                 focus-scope := FocusScope {
+                    width: 100%;
+                    height: 100%;
                     key-pressed(event) => {
                         EditorBridge.game-view-key(event.text, true);
                         accept

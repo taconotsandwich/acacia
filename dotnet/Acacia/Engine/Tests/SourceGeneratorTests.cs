@@ -409,15 +409,15 @@ value = "HandJoint"
             s => s.HintName == "ScriptRegistration.g.cs");
         string registrationSource = registration.SourceText.ToString();
         Assert.Contains("ScriptRuntime.RegisterManagedScriptFactory<global::MyGame.Player>", registrationSource);
-        Assert.Contains(", \"Player\",", registrationSource);
-        Assert.DoesNotContain(", \"MyGame.Player\",", registrationSource);
+        Assert.Contains(", \"MyGame.Player\",", registrationSource);
+        Assert.DoesNotContain(", \"Player\",", registrationSource);
 
         GeneratedSourceResult factory = Assert.Single(
             result.GeneratedSources,
             s => s.HintName == "ScriptFactory.g.cs");
         string factorySource = factory.SourceText.ToString();
-        Assert.Contains("case \"Player\":", factorySource);
-        Assert.DoesNotContain("case \"MyGame.Player\":", factorySource);
+        Assert.Contains("case \"MyGame.Player\":", factorySource);
+        Assert.DoesNotContain("case \"Player\":", factorySource);
     }
 
     [Fact]
@@ -508,10 +508,10 @@ value = "HandJoint"
         string factorySource = factory.SourceText.ToString();
 
         Assert.Contains("ScriptRuntime.RegisterManagedScriptFactory<global::MyGame.Player>", registrationSource);
-        Assert.Contains(", \"Player\",", registrationSource);
-        Assert.DoesNotContain(", \"MyGame.Player\",", registrationSource);
-        Assert.Contains("case \"Player\":", factorySource);
-        Assert.DoesNotContain("case \"MyGame.Player\":", factorySource);
+        Assert.Contains(", \"MyGame.Player\",", registrationSource);
+        Assert.DoesNotContain(", \"Player\",", registrationSource);
+        Assert.Contains("case \"MyGame.Player\":", factorySource);
+        Assert.DoesNotContain("case \"Player\":", factorySource);
     }
 
     [Fact]

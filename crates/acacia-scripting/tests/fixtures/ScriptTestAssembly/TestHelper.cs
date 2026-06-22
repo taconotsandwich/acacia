@@ -105,8 +105,9 @@ public static class TestHelper
 
             return 0;
         }
-        catch
+        catch (Exception ex)
         {
+            Console.Error.WriteLine(ex);
             return -99;
         }
     }
@@ -142,8 +143,9 @@ public static class TestHelper
             var node = asset.Spawn();
             return node.IsAlive ? 0 : -3;
         }
-        catch
+        catch (Exception ex)
         {
+            Console.Error.WriteLine(ex);
             return -99;
         }
         finally

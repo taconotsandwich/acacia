@@ -37,9 +37,9 @@ public class VideoApiTests
     }
 
     [Fact]
-    public void ManagedComponentKind_VideoPlayer_Is61()
+    public void ManagedComponentKind_VideoPlayer_Is65()
     {
-        Assert.Equal(61u, (uint)ManagedComponentKind.VideoPlayer);
+        Assert.Equal(65u, (uint)ManagedComponentKind.VideoPlayer);
     }
 
     [Fact]

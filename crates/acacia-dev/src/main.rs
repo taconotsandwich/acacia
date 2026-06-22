@@ -4144,7 +4144,7 @@ mod tests {
         );
         assert_json_array_contains(
             &pointer_state["mouseHeld"],
-            "Mouse/leftButton",
+            "Mouse/LeftButton",
             "native mouse down did not reach Game View input",
         );
         let mouse_position = json_number_pair(&pointer_state["mousePosition"])

@@ -24,11 +24,10 @@
 //!   `update_time_system` advances `Time` from the wall clock so scripts see a
 //!   real frame delta — so the **scripting tier is not deterministic** across
 //!   runs the way the physics-only tier is. The CoreCLR runtime is process-global
-//!   and one-shot, so only a single scripted play session is supported per
-//!   process (a second attempt errors rather than crashing; restart to retry).
+//!   and initialized once; each editor play session loads its gameplay assembly
+//!   into a fresh collectible managed context and tears it down on Stop.
 
-use std::path::Path;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::{collections::BTreeSet, path::Path};
 
 use acacia_api_desc::{DescriptorId, DescriptorKey};
 use acacia_app::console_plugin::{LogReceiverResource, LogStoreResource};
@@ -44,7 +43,7 @@ use acacia_editor::play::{
     PlayStepResult, RenderedFrame, ScriptReloadMode, ScriptReloadResult,
 };
 use acacia_gpu::{read_texture_rgba8, GpuDevice, GpuPlugin, TextureStore};
-use acacia_input::InputResource;
+use acacia_input::{ControlId, InputResource};
 use acacia_loader::{AssetLoader, Handle, LoadContext};
 use acacia_material::{MaterialStore, UnlitMaterial, UnlitPlugin};
 use acacia_mesh::{cube_mesh, Mesh};
@@ -69,18 +68,6 @@ use acacia_window::{CurrentRenderWindow, WindowCommands, WindowState, Windows, P
 use glam::{Quat, Vec2, Vec3};
 use uuid::Uuid;
 
-/// Set once a scripted session has *attempted* to initialize CoreCLR in this
-/// process. The CoreCLR runtime and the managed log collector are process-global
-/// and one-shot: a second initialization crashes. The guard therefore stays set
-/// even when `setup_managed_play` returns `Err`, because by then `CoreClrHost`
-/// may already be up and re-initializing it would abort the process — the safe
-/// choice is to refuse a retry (restart to run scripts again). It is only
-/// released when no initialization was attempted at all (no built assembly), so
-/// a project that simply has not been built yet stays retryable. To keep that
-/// retryable case from being mistaken for a failure, `setup_managed_play`
-/// verifies the assembly exists *before* touching CoreCLR.
-static SCRIPTED_SESSION_STARTED: AtomicBool = AtomicBool::new(false);
-
 /// Build output directory the editor's `BuildScripts` route writes to, relative
 /// to the project root.
 const SCRIPTS_DIR: &str = "build/editor/debug/scripts-native";
@@ -103,10 +90,16 @@ pub struct RuntimePlayBackend {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct RuntimeInputDebugState {
+    pub keyboard_down: Vec<String>,
     pub keyboard_held: Vec<String>,
+    pub keyboard_up: Vec<String>,
+    pub keyboard_text: String,
+    pub mouse_down: Vec<String>,
     pub mouse_held: Vec<String>,
+    pub mouse_up: Vec<String>,
     pub mouse_position: [f32; 2],
     pub mouse_delta: [f32; 2],
+    pub pending_events: usize,
 }
 
 /// One active play session: the live world plus the identity needed to read it
@@ -116,10 +109,167 @@ struct PlaySession {
     node_id: Uuid,
     node_name: String,
     entities: Vec<Entity>,
+    pending_input: PendingPlayInput,
     /// Frames advanced since `enter`, monotonic.
     frame: u64,
     /// `Some` when C# scripts are running; tracks the last drained console id.
     scripting: Option<ScriptingState>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+struct PendingPlayInput {
+    keyboard_held: BTreeSet<String>,
+    keyboard_down: BTreeSet<String>,
+    keyboard_up: BTreeSet<String>,
+    keyboard_deferred_up: BTreeSet<String>,
+    keyboard_text: String,
+    mouse_held: BTreeSet<String>,
+    mouse_down: BTreeSet<String>,
+    mouse_up: BTreeSet<String>,
+    mouse_deferred_up: BTreeSet<String>,
+    mouse_position: Option<[f32; 2]>,
+}
+
+impl PendingPlayInput {
+    fn queue_keyboard_held(&mut self, keys: &[String]) {
+        let desired = keys.iter().cloned().collect::<BTreeSet<_>>();
+        let newly_pressed: Vec<String> = desired.difference(&self.keyboard_held).cloned().collect();
+        for key in newly_pressed {
+            self.keyboard_deferred_up.remove(&key);
+            self.keyboard_down.insert(key.clone());
+            self.keyboard_held.insert(key.clone());
+        }
+        let current = self.keyboard_held.clone();
+        for key in current.difference(&desired) {
+            if self.keyboard_down.contains(key) {
+                self.keyboard_deferred_up.insert(key.clone());
+            } else {
+                self.keyboard_up.insert(key.clone());
+                self.keyboard_held.remove(key);
+            }
+        }
+    }
+
+    fn queue_keyboard_text(&mut self, text: &str) {
+        self.keyboard_text.push_str(text);
+    }
+
+    fn queue_pointer_held(&mut self, position: [f32; 2], buttons: &[String]) {
+        let desired = buttons.iter().cloned().collect::<BTreeSet<_>>();
+        self.mouse_position = Some(position);
+        let newly_pressed: Vec<String> = desired.difference(&self.mouse_held).cloned().collect();
+        for button in newly_pressed {
+            self.mouse_deferred_up.remove(&button);
+            self.mouse_down.insert(button.clone());
+            self.mouse_held.insert(button.clone());
+        }
+        let current = self.mouse_held.clone();
+        for button in current.difference(&desired) {
+            if self.mouse_down.contains(button) {
+                self.mouse_deferred_up.insert(button.clone());
+            } else {
+                self.mouse_up.insert(button.clone());
+                self.mouse_held.remove(button);
+            }
+        }
+    }
+
+    fn pending_event_count(&self) -> usize {
+        self.keyboard_down.len()
+            + self.keyboard_up.len()
+            + self.keyboard_deferred_up.len()
+            + self.mouse_down.len()
+            + self.mouse_up.len()
+            + self.mouse_deferred_up.len()
+            + usize::from(!self.keyboard_text.is_empty())
+            + usize::from(self.mouse_position.is_some())
+    }
+
+    fn apply_to(&mut self, input: &mut InputResource) {
+        input.raw_state.begin_frame();
+
+        if let Some(position) = self.mouse_position {
+            let previous = input.raw_state.mouse.position;
+            input.raw_state.mouse.position = position;
+            input.raw_state.mouse.delta = [position[0] - previous[0], position[1] - previous[1]];
+        }
+
+        input.raw_state.keyboard.held.clear();
+        for key in &self.keyboard_held {
+            let id = keyboard_control_id(input, key);
+            input.raw_state.keyboard.held.insert(id);
+        }
+        for key in &self.keyboard_down {
+            let id = keyboard_control_id(input, key);
+            input.raw_state.keyboard.down_this_frame.insert(id);
+        }
+        for key in &self.keyboard_up {
+            let id = keyboard_control_id(input, key);
+            input.raw_state.keyboard.up_this_frame.insert(id);
+        }
+        if !self.keyboard_text.is_empty() {
+            input.raw_state.keyboard.push_text(&self.keyboard_text);
+        }
+
+        input.raw_state.mouse.held.clear();
+        for button in &self.mouse_held {
+            let id = mouse_control_id(input, button);
+            input.raw_state.mouse.held.insert(id);
+        }
+        for button in &self.mouse_down {
+            let id = mouse_control_id(input, button);
+            input.raw_state.mouse.down_this_frame.insert(id);
+        }
+        for button in &self.mouse_up {
+            let id = mouse_control_id(input, button);
+            input.raw_state.mouse.up_this_frame.insert(id);
+        }
+
+        input.resolve_current_raw_state();
+        self.keyboard_down.clear();
+        self.keyboard_up.clear();
+        self.keyboard_text.clear();
+        self.mouse_down.clear();
+        self.mouse_up.clear();
+        self.mouse_position = None;
+        for key in std::mem::take(&mut self.keyboard_deferred_up) {
+            self.keyboard_held.remove(&key);
+            self.keyboard_up.insert(key);
+        }
+        for button in std::mem::take(&mut self.mouse_deferred_up) {
+            self.mouse_held.remove(&button);
+            self.mouse_up.insert(button);
+        }
+    }
+}
+
+fn keyboard_control_id(input: &mut InputResource, key: &str) -> ControlId {
+    ControlId(input.interner.intern(&format!("Keyboard/{key}")))
+}
+
+fn mouse_control_id(input: &mut InputResource, button: &str) -> ControlId {
+    ControlId(input.interner.intern(&format!("Mouse/{button}")))
+}
+
+fn sorted_control_names<'a>(
+    controls: impl IntoIterator<Item = &'a ControlId>,
+    interner: &acacia_input::ControlPathInterner,
+) -> Vec<String> {
+    let mut names = controls
+        .into_iter()
+        .filter_map(|id| interner.resolve(id.0).map(str::to_string))
+        .collect::<Vec<_>>();
+    names.sort();
+    names
+}
+
+fn canonical_mouse_button_name(button: &str) -> Result<(), PlayError> {
+    match button {
+        "LeftButton" | "RightButton" | "MiddleButton" | "Button4" | "Button5" => Ok(()),
+        other => Err(PlayError::backend(format!(
+            "unknown mouse button '{other}'; expected LeftButton, RightButton, MiddleButton, Button4, or Button5"
+        ))),
+    }
 }
 
 /// Per-session managed-scripting state.
@@ -164,27 +314,34 @@ impl RuntimePlayBackend {
                     "this play session has no input state (only scripted sessions expose input)",
                 )
             })?;
-        let mut keyboard_held = input
-            .raw_state
-            .keyboard
-            .held
-            .iter()
-            .filter_map(|id| input.interner.resolve(id.0).map(str::to_string))
-            .collect::<Vec<_>>();
-        let mut mouse_held = input
-            .raw_state
-            .mouse
-            .held
-            .iter()
-            .filter_map(|id| input.interner.resolve(id.0).map(str::to_string))
-            .collect::<Vec<_>>();
-        keyboard_held.sort();
-        mouse_held.sort();
+        let keyboard_down = sorted_control_names(
+            input.raw_state.keyboard.down_this_frame.iter(),
+            &input.interner,
+        );
+        let keyboard_held =
+            sorted_control_names(input.raw_state.keyboard.held.iter(), &input.interner);
+        let keyboard_up = sorted_control_names(
+            input.raw_state.keyboard.up_this_frame.iter(),
+            &input.interner,
+        );
+        let mouse_down = sorted_control_names(
+            input.raw_state.mouse.down_this_frame.iter(),
+            &input.interner,
+        );
+        let mouse_held = sorted_control_names(input.raw_state.mouse.held.iter(), &input.interner);
+        let mouse_up =
+            sorted_control_names(input.raw_state.mouse.up_this_frame.iter(), &input.interner);
         Ok(RuntimeInputDebugState {
+            keyboard_down,
             keyboard_held,
+            keyboard_up,
+            keyboard_text: input.raw_state.keyboard.text_this_frame().to_string(),
+            mouse_down,
             mouse_held,
+            mouse_up,
             mouse_position: input.raw_state.mouse.position,
             mouse_delta: input.raw_state.mouse.delta,
+            pending_events: session.pending_input.pending_event_count(),
         })
     }
 
@@ -363,37 +520,19 @@ impl RuntimePlayBackend {
 
     /// Load and attach the project's built C# scripts into `app`, wiring console
     /// log capture. Returns `Ok(Some(state))` when managed scripts loaded,
-    /// `Ok(None)` when there was no managed assembly, or `Err` on failure. Errors
-    /// when a scripted session already ran in this process (CoreCLR is one-shot).
+    /// `Ok(None)` when there was no managed assembly, or `Err` on failure.
     fn setup_scripting(
         app: &mut App,
         scripts_dir: &Path,
     ) -> Result<Option<ScriptingState>, String> {
-        if SCRIPTED_SESSION_STARTED.swap(true, Ordering::SeqCst) {
-            return Err(
-                "a scripted play session already ran in this process; the CoreCLR runtime cannot \
-                 be reinitialized in-process — restart to run scripts again"
-                    .to_string(),
-            );
-        }
-
         // Capture C# Debug.Log output for the editor console. The collector is
-        // process-global and one-shot, matching the single scripted session.
+        // process-global, but each play session installs its own receiver.
         let receiver = init_log_collector();
         app.world.insert_resource(LogReceiverResource(receiver));
 
         match acacia_runtime::setup_managed_play(app, scripts_dir) {
             Ok(true) => Ok(Some(ScriptingState { last_log_id: 0 })),
-            Ok(false) => {
-                // No managed assembly was loaded (the project is not built), so
-                // CoreCLR was never touched — release the guard so a later
-                // attempt after a build can proceed.
-                SCRIPTED_SESSION_STARTED.store(false, Ordering::SeqCst);
-                Ok(None)
-            }
-            // Deliberately keep the guard set: a hard error means CoreCLR
-            // initialization was reached and may have partially succeeded, so a
-            // retry could abort the process. See SCRIPTED_SESSION_STARTED.
+            Ok(false) => Ok(None),
             Err(err) => Err(err.to_string()),
         }
     }
@@ -496,6 +635,7 @@ impl PlayModeBackend for RuntimePlayBackend {
 
         let load = load_node_file_into_world(&mut app.world, &canonical)
             .map_err(|err| PlayError::backend(format!("world load failed: {err}")))?;
+        hydrate_ui_documents_from_project(&mut app.world, project_root);
 
         let (viewport_width, viewport_height) = self.viewport_size();
         Self::apply_viewport_size_to_world(&mut app.world, viewport_width, viewport_height, true);
@@ -531,6 +671,7 @@ impl PlayModeBackend for RuntimePlayBackend {
             node_id: load.node_id,
             node_name: load.node_name,
             entities: load.all_entities,
+            pending_input: PendingPlayInput::default(),
             frame: 0,
             scripting,
         });
@@ -553,6 +694,9 @@ impl PlayModeBackend for RuntimePlayBackend {
                 viewport_height,
                 resized,
             );
+            if let Some(input) = session.app.world.get_resource_mut::<InputResource>() {
+                session.pending_input.apply_to(input);
+            }
             // Stamp the frame number so captured logs carry it, then tick.
             if session.scripting.is_some() {
                 set_current_frame(session.frame + 1);
@@ -582,6 +726,13 @@ impl PlayModeBackend for RuntimePlayBackend {
     }
 
     fn exit(&mut self) -> Result<(), PlayError> {
+        if let Some(session) = self.session.as_mut() {
+            if session.scripting.is_some() {
+                acacia_runtime::teardown_managed_play(&mut session.app.world).map_err(|err| {
+                    PlayError::backend(format!("managed play teardown failed: {err}"))
+                })?;
+            }
+        }
         self.session = None;
         Ok(())
     }
@@ -727,33 +878,51 @@ impl PlayModeBackend for RuntimePlayBackend {
         let session = self.session.as_mut().ok_or(PlayError::NotActive)?;
         // Raw keyboard state lives in the InputResource that `build_scripting_app`
         // inserts; the physics-only tier has none (and runs no scripts to read it).
-        let input = session
+        session
             .app
             .world
-            .get_resource_mut::<InputResource>()
+            .get_resource::<InputResource>()
             .ok_or_else(|| {
                 PlayError::backend(
                     "this play session has no input state (only scripted sessions accept input)",
                 )
             })?;
-        input.drive_keyboard_held(keys);
+        session.pending_input.queue_keyboard_held(keys);
+        Ok(())
+    }
+
+    fn send_text(&mut self, text: &str) -> Result<(), PlayError> {
+        let session = self.session.as_mut().ok_or(PlayError::NotActive)?;
+        session
+            .app
+            .world
+            .get_resource::<InputResource>()
+            .ok_or_else(|| {
+                PlayError::backend(
+                    "this play session has no input state (only scripted sessions accept text input)",
+                )
+            })?;
+        session.pending_input.queue_keyboard_text(text);
         Ok(())
     }
 
     fn send_pointer(&mut self, x: f32, y: f32, buttons: &[String]) -> Result<(), PlayError> {
         let session = self.session.as_mut().ok_or(PlayError::NotActive)?;
+        for button in buttons {
+            canonical_mouse_button_name(button)?;
+        }
         // Raw mouse state lives in the same InputResource as the keyboard; the
         // physics-only tier has none (and runs no scripts to read it).
-        let input = session
+        session
             .app
             .world
-            .get_resource_mut::<InputResource>()
+            .get_resource::<InputResource>()
             .ok_or_else(|| {
                 PlayError::backend(
                     "this play session has no input state (only scripted sessions accept input)",
                 )
             })?;
-        input.drive_pointer([x, y], buttons);
+        session.pending_input.queue_pointer_held([x, y], buttons);
         Ok(())
     }
 
@@ -1333,9 +1502,16 @@ fn read_html_source_from_registry(project_root: &Path, id: AssetId) -> Option<Ve
     let ext = Path::new(&entry.path)
         .extension()
         .and_then(|value| value.to_str())?;
-    (ext == "html")
-        .then(|| std::fs::read(project_root.join(&entry.path)).ok())
-        .flatten()
+    if ext != "html" {
+        return None;
+    }
+    let source = entry
+        .key
+        .as_ref()
+        .filter(|key| key.scheme() == "project")
+        .map(|key| project_root.join(key.path_without_scheme()))
+        .unwrap_or_else(|| project_root.join(&entry.path));
+    std::fs::read(source).ok()
 }
 
 /// Give every unresolved mesh renderer a placeholder cube and default material
@@ -1479,6 +1655,33 @@ mod tests {
         .expect("world should serialize")
     }
 
+    fn ui_canvas_world(document: AssetId) -> NodeFile {
+        let mut app = RuntimePlayBackend::build_app();
+        let entity = create_node(&mut app.world, acacia_node::NodeDimension::General);
+        app.world.assign_id(entity);
+        app.world.add_component(
+            entity,
+            acacia_ui::UICanvas {
+                document: acacia_loader::Handle::<acacia_ui::UIDocument>::new(document),
+                mode: acacia_ui::RenderMode::ScreenSpaceOverlay,
+                scale_mode: acacia_ui::CanvasScaleMode::ConstantPixelSize,
+                target_window: acacia_window::PRIMARY_WINDOW_ID,
+                sort_order: 0,
+                target_camera: None,
+                world_placement: None,
+                reference_resolution: [1280.0, 720.0],
+                screen_match_mode: acacia_ui::CanvasScreenMatchMode::MatchWidthOrHeight,
+                match_width_or_height: 0.5,
+                pixels_per_unit: 100.0,
+                world_size: [1.0, 1.0],
+                depth_test: false,
+                face_camera: false,
+            },
+        );
+        save_world_node(&app.world, Uuid::new_v4(), "UiWorld", &[entity])
+            .expect("world should serialize")
+    }
+
     fn body_y(world: &NodeFile) -> f32 {
         world.nodes[0].transform_3d.as_ref().unwrap().position[1]
     }
@@ -1540,6 +1743,117 @@ mod tests {
                 .is_some(),
             "scripted editor play must install tween completion storage"
         );
+    }
+
+    #[test]
+    fn pending_play_input_preserves_click_edges_until_frame_apply() {
+        let mut input = InputResource::new();
+        let mut pending = PendingPlayInput::default();
+
+        pending.queue_pointer_held([10.0, 20.0], &["LeftButton".to_string()]);
+        pending.queue_pointer_held([10.0, 20.0], &[]);
+
+        assert_eq!(
+            pending.pending_event_count(),
+            3,
+            "position, down edge, and deferred up edge must all remain queued"
+        );
+
+        pending.apply_to(&mut input);
+        let left = ControlId(input.interner.lookup("Mouse/LeftButton").unwrap());
+
+        assert_eq!(input.raw_state.mouse.position, [10.0, 20.0]);
+        assert!(
+            input.raw_state.mouse.is_down(left),
+            "quick click still exposes down edge"
+        );
+        assert!(
+            input.raw_state.mouse.is_held(left),
+            "quick click keeps a pressed frame before release"
+        );
+        assert!(
+            !input.raw_state.mouse.is_up(left),
+            "quick click release must not collapse into the down frame"
+        );
+        assert_eq!(pending.pending_event_count(), 1);
+
+        pending.apply_to(&mut input);
+        assert!(
+            input.raw_state.mouse.is_up(left),
+            "quick click exposes release on the following frame"
+        );
+        assert!(
+            !input.raw_state.mouse.is_held(left),
+            "quick click is not held after release"
+        );
+        assert_eq!(pending.pending_event_count(), 0);
+    }
+
+    #[test]
+    fn pending_play_input_holds_keyboard_without_repeating_edges() {
+        let mut input = InputResource::new();
+        let mut pending = PendingPlayInput::default();
+
+        pending.queue_keyboard_held(&["W".to_string()]);
+        pending.apply_to(&mut input);
+        let w = ControlId(input.interner.lookup("Keyboard/W").unwrap());
+        assert!(input.raw_state.keyboard.is_down(w));
+        assert!(input.raw_state.keyboard.is_held(w));
+
+        pending.apply_to(&mut input);
+        assert!(
+            !input.raw_state.keyboard.is_down(w),
+            "held key must not repeat down edge without a new key transition"
+        );
+        assert!(input.raw_state.keyboard.is_held(w));
+
+        pending.queue_keyboard_held(&[]);
+        pending.apply_to(&mut input);
+        assert!(input.raw_state.keyboard.is_up(w));
+        assert!(!input.raw_state.keyboard.is_held(w));
+    }
+
+    #[test]
+    fn pending_play_input_splits_fast_keyboard_tap_across_frames() {
+        let mut input = InputResource::new();
+        let mut pending = PendingPlayInput::default();
+
+        pending.queue_keyboard_held(&["Space".to_string()]);
+        pending.queue_keyboard_held(&[]);
+        pending.apply_to(&mut input);
+        let space = ControlId(input.interner.lookup("Keyboard/Space").unwrap());
+
+        assert!(input.raw_state.keyboard.is_down(space));
+        assert!(input.raw_state.keyboard.is_held(space));
+        assert!(!input.raw_state.keyboard.is_up(space));
+        assert_eq!(pending.pending_event_count(), 1);
+
+        pending.apply_to(&mut input);
+        assert!(input.raw_state.keyboard.is_up(space));
+        assert!(!input.raw_state.keyboard.is_held(space));
+        assert_eq!(pending.pending_event_count(), 0);
+    }
+
+    #[test]
+    fn pending_play_input_applies_text_for_one_frame() {
+        let mut input = InputResource::new();
+        let mut pending = PendingPlayInput::default();
+
+        pending.queue_keyboard_text("Hero");
+        pending.apply_to(&mut input);
+        assert_eq!(input.raw_state.keyboard.text_this_frame(), "Hero");
+        assert_eq!(pending.pending_event_count(), 0);
+
+        pending.apply_to(&mut input);
+        assert_eq!(input.raw_state.keyboard.text_this_frame(), "");
+    }
+
+    #[test]
+    fn mouse_button_validation_requires_canonical_names() {
+        assert!(canonical_mouse_button_name("LeftButton").is_ok());
+        assert!(canonical_mouse_button_name("RightButton").is_ok());
+        assert!(canonical_mouse_button_name("leftButton").is_err());
+        assert!(canonical_mouse_button_name("Left").is_err());
     }
 
     #[test]
@@ -1633,6 +1947,36 @@ mod tests {
         // The freshly loaded world reads back at the authored height.
         let readback = backend.snapshot().unwrap();
         assert!((body_y(&readback) - 10.0).abs() < 1e-4);
+    }
+
+    #[test]
+    fn enter_hydrates_ui_documents_for_live_play_snapshots() {
+        let project = tempfile::tempdir().unwrap();
+        let asset_id = AssetId::new();
+        let ui_dir = project.path().join("assets/ui");
+        std::fs::create_dir_all(&ui_dir).unwrap();
+        std::fs::write(
+            ui_dir.join("hud.html"),
+            "<!doctype html><html><body><div id=\"probe\">Ready</div></body></html>",
+        )
+        .unwrap();
+        std::fs::write(
+            project.path().join("assets.registry"),
+            format!(
+                "[[assets]]\nid = \"{}\"\npath = \"ui/hud.html\"\nkey = \"project://assets/ui/hud.html\"\ntype_name = \"UIDocument\"\n",
+                asset_id
+            ),
+        )
+        .unwrap();
+
+        let world = ui_canvas_world(asset_id);
+        let mut backend = RuntimePlayBackend::new();
+        backend.enter(&world, project.path()).unwrap();
+        backend.step(1).unwrap();
+
+        let snapshots = backend.ui_canvas_snapshots().unwrap();
+        assert_eq!(snapshots.len(), 1);
+        assert!(snapshots[0].document.dom.query_selector("#probe").is_some());
     }
 
     #[test]

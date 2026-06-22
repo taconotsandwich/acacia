@@ -75,7 +75,6 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
     app.world.register_component::<crate::UICanvas>("UICanvas");
 
     app.add_exclusive_system(Phase::LateUpdate, ui_canvas_sync_system);
-    app.add_exclusive_system(Phase::LateUpdate, ui_input_system);
     app.add_exclusive_system(Phase::LateUpdate, ui_css_load_system);
     app.add_exclusive_system(Phase::LateUpdate, ui_css_restyle_system);
     app.add_exclusive_system(Phase::LateUpdate, ui_style_resolution_system);
@@ -85,6 +84,7 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
     // then text shaping consumes those final shapes.
     app.add_exclusive_system(Phase::LateUpdate, ui_layout_system);
     app.add_exclusive_system(Phase::LateUpdate, ui_text_shaping_system);
+    app.add_exclusive_system(Phase::LateUpdate, ui_input_system);
     app.add_exclusive_system(Phase::PreRender, ui_paint_system);
     app.add_exclusive_system(Phase::PreRender, ui_gpu_upload_system);
 

@@ -67,7 +67,11 @@ pub unsafe extern "C" fn acacia_debug_log(
     };
 
     // Push to the log collector if one is registered.
-    if let Some(sender) = LOG_COLLECTOR_SENDER.get() {
+    let sender = LOG_COLLECTOR_SENDER
+        .lock()
+        .ok()
+        .and_then(|guard| guard.clone());
+    if let Some(sender) = sender {
         let Some(file) = read_str(file_ptr, file_len, "file") else {
             return;
         };
@@ -167,11 +171,11 @@ fn color_is_unit(color: FfiColor) -> bool {
 }
 
 /// Global log collector sender, initialized when the scripting runtime starts.
-static LOG_COLLECTOR_SENDER: std::sync::OnceLock<acacia_console::LogCollectorSender> =
-    std::sync::OnceLock::new();
+static LOG_COLLECTOR_SENDER: std::sync::Mutex<Option<acacia_console::LogCollectorSender>> =
+    std::sync::Mutex::new(None);
 
 /// Session start time for computing log timestamps.
-static SESSION_START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+static SESSION_START: std::sync::Mutex<Option<std::time::Instant>> = std::sync::Mutex::new(None);
 
 /// Current frame number, updated each tick by the engine.
 static CURRENT_FRAME: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
@@ -179,8 +183,13 @@ static CURRENT_FRAME: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU6
 /// Compute timestamp_ms relative to session start.
 fn current_timestamp_ms() -> f64 {
     SESSION_START
-        .get()
-        .map(|start| start.elapsed().as_secs_f64() * 1000.0)
+        .lock()
+        .ok()
+        .and_then(|guard| {
+            guard
+                .as_ref()
+                .map(|start| start.elapsed().as_secs_f64() * 1000.0)
+        })
         .unwrap_or(0.0)
 }
 
@@ -198,8 +207,13 @@ pub fn set_current_frame(frame: u64) {
 /// starts up. Returns the receiver end for the editor to drain.
 pub fn init_log_collector() -> acacia_console::LogCollectorReceiver {
     let (sender, receiver) = acacia_console::LogCollector::channel();
-    let _ = LOG_COLLECTOR_SENDER.set(sender);
-    let _ = SESSION_START.set(std::time::Instant::now());
+    if let Ok(mut registered) = LOG_COLLECTOR_SENDER.lock() {
+        *registered = Some(sender);
+    }
+    if let Ok(mut start) = SESSION_START.lock() {
+        *start = Some(std::time::Instant::now());
+    }
+    CURRENT_FRAME.store(0, std::sync::atomic::Ordering::Relaxed);
     receiver
 }
 

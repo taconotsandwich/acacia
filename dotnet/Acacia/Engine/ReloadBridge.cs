@@ -31,6 +31,7 @@ public static class ReloadBridge
     {
         try
         {
+            Environment.SetEnvironmentVariable("ACACIA_MANAGED_PLAY_LOAD_ERROR", null);
             if (assemblyPathPtr == null || assemblyPathLen <= 0)
                 return -1;
 
@@ -42,8 +43,28 @@ public static class ReloadBridge
         }
         catch (Exception ex)
         {
-            Console.Error.WriteLine("Acacia gameplay assembly initialize failed: " + ex);
+            var message = ex.ToString();
+            Environment.SetEnvironmentVariable("ACACIA_MANAGED_PLAY_LOAD_ERROR", message);
+            Console.Error.WriteLine("Acacia gameplay assembly initialize failed: " + message);
             return -2;
+        }
+    }
+
+    /// <summary>Unloads the editor gameplay assembly context after play mode stops.</summary>
+    [UnmanagedCallersOnly(EntryPoint = nameof(ShutdownGameplayAssembly))]
+    public static int ShutdownGameplayAssembly()
+    {
+        try
+        {
+            ClearSerializedSnapshot();
+            GameplayAssemblyLoader.Shutdown();
+            _lastTypeFingerprint = null;
+            return 0;
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine("Acacia gameplay assembly shutdown failed: " + ex);
+            return -1;
         }
     }
 

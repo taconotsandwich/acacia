@@ -421,6 +421,67 @@ fn screen_space_camera_scaled_canvas_uses_full_target_without_authoring_rect() {
 }
 
 #[test]
+fn screen_space_overlay_scaled_canvas_uses_authoring_preview_rect() {
+    let document = crate::parse_ui_document(
+        r#"<style>#root { width: 100%; height: 100%; background-color: #00ff00; }</style><div id="root"></div>"#,
+    );
+    let mut world = acacia_ecs::World::new();
+    let entity = world.spawn();
+    let camera = world.spawn();
+    let mut store = UiDocumentStore::new();
+    store.insert(
+        entity,
+        build_canvas_state_from_doc(
+            &document,
+            None,
+            RenderMode::ScreenSpaceOverlay,
+            CanvasScaleMode::ScaleWithScreenSize,
+            PRIMARY_WINDOW_ID,
+            0,
+            None,
+            None,
+            [960.0, 448.0],
+            CanvasScreenMatchMode::MatchWidthOrHeight,
+            0.5,
+            100.0,
+            [1.0, 1.0],
+            false,
+            false,
+        ),
+    );
+    world.insert_resource(store);
+    world.insert_resource(WindowState {
+        width: 1280,
+        height: 720,
+        scale_factor: 1.0,
+        ..WindowState::default()
+    });
+    world.insert_resource(UiDrawList::new());
+    world.insert_resource(UiOverlayDrawList::new());
+    world.insert_resource(UiScreenCameraDrawList::new());
+    world.insert_resource(UiWorldSpaceDrawList::new());
+    let mut preview = UiScreenCameraAuthoringPreview::default();
+    preview.set_main_target(camera, [120, 80, 600, 280], [1920, 896], 2.0);
+    world.insert_resource(preview);
+
+    ui_style_resolution_system(&mut world);
+    ui_layout_system(&mut world);
+    ui_paint_system(&mut world);
+
+    let state = world
+        .resource::<UiDocumentStore>()
+        .get(entity)
+        .expect("canvas should exist");
+    assert_eq!(state.last_layout_size, Some([960.0, 448.0]));
+
+    let overlay_entries = &world.resource::<UiOverlayDrawList>().entries;
+    assert_eq!(overlay_entries.len(), 1);
+    assert_eq!(overlay_entries[0].screen_rect, Some([120, 80, 600, 280]));
+    assert_eq!(overlay_entries[0].layout_size, [960.0, 448.0]);
+    assert_eq!(overlay_entries[0].target_camera, None);
+}
+
+#[test]
 fn screen_space_camera_scaled_canvas_uses_authoring_preview_rect() {
     let document = crate::parse_ui_document(
         r#"<style>#root { width: 100%; height: 100%; background-color: #00ff00; }</style><div id="root"></div>"#,

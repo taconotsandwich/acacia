@@ -768,12 +768,37 @@ impl acacia_ecs::Resource for ManagedNativeRuntimeResource {}
 
 #[cfg(not(target_arch = "wasm32"))]
 struct ManagedCoreClrRuntimeResource {
-    host: acacia_scripting::hosting::bridge::CoreClrHost,
+    host: &'static acacia_scripting::hosting::bridge::CoreClrHost,
     engine_dll: std::path::PathBuf,
 }
 
 #[cfg(not(target_arch = "wasm32"))]
 impl acacia_ecs::Resource for ManagedCoreClrRuntimeResource {}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn shared_coreclr_host(
+    runtime_config: &std::path::Path,
+) -> Result<
+    &'static acacia_scripting::hosting::bridge::CoreClrHost,
+    acacia_scripting::hosting::runtime::ScriptingError,
+> {
+    static HOST: std::sync::Mutex<Option<&'static acacia_scripting::hosting::bridge::CoreClrHost>> =
+        std::sync::Mutex::new(None);
+
+    let mut host = HOST.lock().map_err(|_| {
+        acacia_scripting::hosting::runtime::ScriptingError::ManagedLoadFailed(
+            "CoreCLR host slot is poisoned".to_string(),
+        )
+    })?;
+    if let Some(host) = *host {
+        return Ok(host);
+    }
+
+    let initialized = acacia_scripting::hosting::bridge::CoreClrHost::init(runtime_config)?;
+    let initialized = Box::leak(Box::new(initialized));
+    *host = Some(initialized);
+    Ok(initialized)
+}
 
 #[cfg(not(target_arch = "wasm32"))]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -1686,7 +1711,7 @@ fn load_coreclr_scripts(app: &mut App, scripts_dir: &std::path::Path) {
     let engine_dll = scripts_dir.join("Acacia.Engine.dll");
 
     let result = (|| -> Result<(), acacia_scripting::hosting::runtime::ScriptingError> {
-        let host = acacia_scripting::hosting::bridge::CoreClrHost::init(&runtime_config)?;
+        let host = shared_coreclr_host(&runtime_config)?;
         {
             let Some(_world_guard) = acacia_scripting::ffi::world_ptr::enter_world_ptr(
                 &mut app.world as *mut acacia_ecs::World,
@@ -1740,11 +1765,9 @@ pub fn setup_managed_play(
     };
     let assembly = scripts_dir.join(format!("{assembly_stem}.dll"));
     let engine_dll = scripts_dir.join("Acacia.Engine.dll");
-    // Verify the managed assembly exists BEFORE initializing CoreCLR. CoreCLR is
-    // process-global and cannot be re-initialized; a caller that treats `Err` as
-    // "CoreCLR was touched" must not have the guard burned by an incomplete or
-    // cleaned build. Returning `Ok(false)` here lets the caller fall back to a
-    // non-scripted session and retry after a rebuild.
+    // Verify the managed assembly exists before initializing or reusing CoreCLR.
+    // Returning `Ok(false)` keeps a missing/cleaned build retryable after the
+    // caller runs Build Scripts.
     if !assembly.is_file() {
         return Ok(false);
     }
@@ -1756,14 +1779,26 @@ pub fn setup_managed_play(
         );
     }
 
-    let host = acacia_scripting::hosting::bridge::CoreClrHost::init(&runtime_config)?;
+    let host = shared_coreclr_host(&runtime_config)?;
     {
         let Some(_world_guard) = acacia_scripting::ffi::world_ptr::enter_world_ptr(
             &mut app.world as *mut acacia_ecs::World,
         ) else {
             return Err(acacia_scripting::hosting::runtime::ScriptingError::LoadFailed(-1));
         };
-        host.initialize_gameplay_assembly(&engine_dll, &assembly)?;
+        if let Err(err) = host.initialize_gameplay_assembly(&engine_dll, &assembly) {
+            if let Ok(detail) = std::env::var("ACACIA_MANAGED_PLAY_LOAD_ERROR") {
+                let detail = detail.trim();
+                if !detail.is_empty() {
+                    return Err(
+                        acacia_scripting::hosting::runtime::ScriptingError::ManagedLoadFailed(
+                            detail.to_string(),
+                        ),
+                    );
+                }
+            }
+            return Err(err);
+        }
     }
     let (dispatcher, data_dispatcher) = host.resolve_dispatchers(&engine_dll)?;
     let play_dispatcher = host.resolve_play_dispatcher(&engine_dll)?;
@@ -1773,8 +1808,32 @@ pub fn setup_managed_play(
     app.world
         .insert_resource(ManagedCoreClrRuntimeResource { host, engine_dll });
 
-    attach_pending_managed_scripts(&mut app.world);
+    let attach = attach_pending_managed_scripts_report(&mut app.world);
+    if attach.failed > 0 {
+        return Err(
+            acacia_scripting::hosting::runtime::ScriptingError::ManagedLoadFailed(format!(
+                "failed to attach {}/{} authored managed script(s): {}",
+                attach.failed,
+                attach.attempted,
+                attach.attempted_names.join(", ")
+            )),
+        );
+    }
     Ok(true)
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub fn teardown_managed_play(world: &mut acacia_ecs::World) -> Result<usize, String> {
+    let detached = detach_all_managed_scripts(world)?;
+    let (host, engine_dll) = {
+        let runtime = world
+            .get_resource::<ManagedCoreClrRuntimeResource>()
+            .ok_or_else(|| "no CoreCLR managed play runtime is loaded".to_string())?;
+        (runtime.host, runtime.engine_dll.clone())
+    };
+    host.shutdown_gameplay_assembly(&engine_dll)
+        .map_err(|err| format!("managed gameplay assembly shutdown failed: {err}"))?;
+    Ok(detached)
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -2107,11 +2166,12 @@ struct PendingManagedScriptEntry {
     field_toml: Vec<u8>,
 }
 
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
 struct ManagedScriptAttachReport {
     attempted: usize,
     attached: usize,
     failed: usize,
+    attempted_names: Vec<String>,
 }
 
 /// Instantiate and attach managed scripts authored in node data, consuming the
@@ -2144,6 +2204,10 @@ fn attach_pending_managed_scripts_report(
         attempted: entries.len(),
         attached: 0,
         failed: 0,
+        attempted_names: entries
+            .iter()
+            .map(|entry| entry.script_name.clone())
+            .collect(),
     };
 
     let buffer = encode_pending_managed_script_entries(&entries);
@@ -2816,6 +2880,41 @@ mod tests {
         // The per-frame drain must not re-enter managed code once consumed.
         attach_pending_managed_scripts(&mut world);
         assert_eq!(ENTER_CALLS.load(Ordering::SeqCst), 1);
+    }
+
+    #[test]
+    fn attach_pending_managed_scripts_reports_zero_created_as_failed() {
+        unsafe extern "C" fn fake_enter(
+            _buf_ptr: *const u8,
+            _buf_len: i32,
+            _out_buf_ptr: *mut *mut u8,
+            _out_buf_len: *mut i32,
+        ) -> i32 {
+            0
+        }
+        unsafe extern "C" fn fake_free(_ptr: *mut u8) {}
+
+        let mut world = acacia_ecs::World::new();
+        world.insert_resource(acacia_scripting::dispatch::ManagedPlayDispatcher {
+            enter: fake_enter,
+            exit: None,
+            free: fake_free,
+            apply_project_renderer: None,
+        });
+
+        let entity = world.spawn();
+        world.register_component::<acacia_ecs::PendingScriptFields>("PendingScriptFields");
+        let mut pending = acacia_ecs::PendingScriptFields::default();
+        pending
+            .scripts
+            .insert("Game.Scripts.Spawned".to_string(), Vec::new());
+        world.add_component(entity, pending);
+
+        let report = attach_pending_managed_scripts_report(&mut world);
+        assert_eq!(report.attempted, 1);
+        assert_eq!(report.attached, 0);
+        assert_eq!(report.failed, 1);
+        assert_eq!(report.attempted_names, vec!["Game.Scripts.Spawned"]);
     }
 
     #[test]

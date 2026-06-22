@@ -15,9 +15,13 @@ internal static class GameplayAssemblyLoader
 
     internal static void Initialize(string assemblyPath)
     {
+        Shutdown();
         _assemblyPath = assemblyPath;
+        AddAssemblyFieldMapPath(assemblyPath);
         _context = new GameplayAssemblyLoadContext(assemblyPath);
         ScriptRuntime.ClearManagedScriptFactories();
+        ScriptRuntime.ResetFieldMapLoadState();
+        ScriptSerializer.ClearGeneratedBindings();
         _loadedAssembly = _context.LoadFromAssemblyPath(Path.GetFullPath(assemblyPath));
         RunRuntimeBootstrap(_loadedAssembly);
         ReloadBridge.SnapshotFingerprint();
@@ -37,9 +41,34 @@ internal static class GameplayAssemblyLoader
         _context?.Unload();
 
         _context = new GameplayAssemblyLoadContext(_assemblyPath);
+        AddAssemblyFieldMapPath(_assemblyPath);
         ScriptRuntime.ClearManagedScriptFactories();
+        ScriptRuntime.ResetFieldMapLoadState();
+        ScriptSerializer.ClearGeneratedBindings();
         _loadedAssembly = _context.LoadFromAssemblyPath(Path.GetFullPath(_assemblyPath));
         RunRuntimeBootstrap(_loadedAssembly);
+    }
+
+    internal static void Shutdown()
+    {
+        _loadedAssembly = null;
+        _assemblyPath = null;
+        ScriptRuntime.ClearManagedScriptFactories();
+        ScriptRuntime.ResetFieldMapLoadState();
+        ScriptRuntime.ClearFieldMapCandidatePaths();
+        ScriptSerializer.ClearGeneratedBindings();
+        _context?.Unload();
+        _context = null;
+    }
+
+    private static void AddAssemblyFieldMapPath(string assemblyPath)
+    {
+        var fullPath = Path.GetFullPath(assemblyPath);
+        var assemblyDirectory = Path.GetDirectoryName(fullPath);
+        if (string.IsNullOrWhiteSpace(assemblyDirectory))
+            return;
+
+        ScriptRuntime.AddFieldMapCandidatePath(Path.Combine(assemblyDirectory, "field_map.bin"));
     }
 
     private static void RunRuntimeBootstrap(Assembly assembly)
@@ -55,8 +84,13 @@ internal static class GameplayAssemblyLoader
 
         var result = initialize.Invoke(null, null);
         if (result is not int rc || rc != 0)
+        {
+            var detail = Environment.GetEnvironmentVariable("ACACIA_MANAGED_BOOTSTRAP_ERROR");
+            var suffix = string.IsNullOrWhiteSpace(detail) ? "" : Environment.NewLine + detail;
             throw new InvalidOperationException(
-                $"GeneratedRuntimeBootstrap.InitializeForAcaciaHostManaged failed with code {result ?? "<null>"}.");
+                $"GeneratedRuntimeBootstrap.InitializeForAcaciaHostManaged failed with code {result ?? "<null>"}."
+                + suffix);
+        }
     }
 
     private sealed class GameplayAssemblyLoadContext : AssemblyLoadContext

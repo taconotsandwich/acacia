@@ -207,10 +207,23 @@ pub trait PlayModeBackend: std::fmt::Debug {
         ))
     }
 
+    /// Send text inserted into the live session's keyboard for the next
+    /// [`step`](Self::step). This feeds `Keyboard.Current.ReadText()` rather
+    /// than pretending inserted text is a physical key name, so text-entry UI and
+    /// held-key gameplay controls can be handled independently.
+    ///
+    /// The default implementation reports that text injection is unsupported.
+    fn send_text(&mut self, text: &str) -> Result<(), PlayError> {
+        let _ = text;
+        Err(PlayError::backend(
+            "this play backend does not support text input injection",
+        ))
+    }
+
     /// Drive the live session's mouse so that, for the next [`step`](Self::step),
     /// the cursor is at `(x, y)` and exactly `buttons` are held — the pointer
     /// counterpart to [`send_input`](Self::send_input). `buttons` are bare names
-    /// under `Mouse/` (e.g. `"leftButton"`); an empty slice releases all. This is
+    /// under `Mouse/` (e.g. `"LeftButton"`); an empty slice releases all. This is
     /// what the editor's play viewport forwards a real click to, and what an
     /// agent uses to click in a running game with no window. Errors if not
     /// active.

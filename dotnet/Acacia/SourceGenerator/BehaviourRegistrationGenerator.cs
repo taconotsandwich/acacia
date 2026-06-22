@@ -1570,7 +1570,7 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("        {");
             foreach (BehaviourInfo b in behaviours)
             {
-                string runtimeName = GetSimpleName(b.FullyQualifiedName);
+                string runtimeName = b.FullyQualifiedName;
                 sb.AppendLine($"            ScriptRuntime.RegisterManagedScriptFactory<{b.CodeQualifiedName}>(0x{b.TypeId:X16}UL, {JsonString(runtimeName)}, 0x{b.CallbackMask:X2}, static () => new {b.CodeQualifiedName}());");
             }
             sb.AppendLine("        }");
@@ -1580,7 +1580,7 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("            RegisterManagedFactories();");
             foreach (BehaviourInfo b in behaviours)
             {
-                string runtimeName = GetSimpleName(b.FullyQualifiedName);
+                string runtimeName = b.FullyQualifiedName;
                 sb.AppendLine($"            ScriptRuntime.RegisterScript(0x{b.TypeId:X16}UL, {JsonString(runtimeName)}, 0x{b.CallbackMask:X2});");
                 if (b.ExecutionOrder != 0)
                 {
@@ -1718,6 +1718,7 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("        {");
             sb.AppendLine("            try");
             sb.AppendLine("            {");
+            sb.AppendLine("                System.Environment.SetEnvironmentVariable(\"ACACIA_MANAGED_BOOTSTRAP_ERROR\", null);");
             sb.AppendLine("                if (ScriptRuntime.HasNativeRegistrationHost)");
             sb.AppendLine("                {");
             sb.AppendLine("                    ScriptRegistration.RegisterAll();");
@@ -1734,7 +1735,9 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("            }");
             sb.AppendLine("            catch (System.Exception ex)");
             sb.AppendLine("            {");
-            sb.AppendLine("                System.Console.Error.WriteLine(\"Acacia managed bootstrap failed: \" + ex);");
+            sb.AppendLine("                var message = ex.ToString();");
+            sb.AppendLine("                System.Environment.SetEnvironmentVariable(\"ACACIA_MANAGED_BOOTSTRAP_ERROR\", message);");
+            sb.AppendLine("                System.Console.Error.WriteLine(\"Acacia managed bootstrap failed: \" + message);");
             sb.AppendLine("                return -1;");
             sb.AppendLine("            }");
             sb.AppendLine("        }");
@@ -1797,7 +1800,7 @@ namespace Acacia.SourceGenerator
 
             foreach (BehaviourInfo b in behaviours)
             {
-                sb.AppendLine($"                case {JsonString(GetSimpleName(b.FullyQualifiedName))}:");
+                sb.AppendLine($"                case {JsonString(b.FullyQualifiedName)}:");
                 sb.AppendLine($"                    id = 0x{b.TypeId:X16}UL;");
                 sb.AppendLine($"                    callbackMask = 0x{b.CallbackMask:X2};");
                 sb.AppendLine($"                    instance = new {b.CodeQualifiedName}();");

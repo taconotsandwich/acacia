@@ -940,7 +940,7 @@ impl EditorHost {
                     None => {
                         return EditorHostResponse::error(
                             EditorHostErrorKind::InvalidArguments,
-                            "SendPointer 'buttons' must be a list of button-name strings (e.g. \"leftButton\").",
+                            "SendPointer 'buttons' must be a list of button-name strings (e.g. \"LeftButton\").",
                         )
                     }
                 }
@@ -5816,7 +5816,7 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
         "Acacia.Editor.EditorApplication.SendPointer" => route_descriptor(
             route,
             "command",
-            "Drive the live play session's mouse for the next frame — the pointer counterpart to SendInput. Sets the cursor position and the held buttons so a running script reads them through the mouse control paths (Mouse/position, Mouse/leftButton) on the next StepFrame. State persists until the next call. Requires a runtime backend and an active scripted play session.",
+            "Drive the live play session's mouse for the next frame — the pointer counterpart to SendInput. Sets the cursor position and the held buttons so a running script reads them through the mouse control paths (Mouse/Position, Mouse/LeftButton) on the next StepFrame. State persists until the next call. Requires a runtime backend and an active scripted play session.",
             vec![
                 route_arg("x", "number", true, "Cursor x position (viewport pixels)."),
                 route_arg("y", "number", true, "Cursor y position (viewport pixels)."),
@@ -5824,7 +5824,7 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
                     "buttons",
                     "list<string>",
                     false,
-                    "Buttons held this frame under Mouse/, e.g. [\"leftButton\"]. Empty or omitted releases all buttons.",
+                    "Buttons held this frame under Mouse/, e.g. [\"LeftButton\"]. Empty or omitted releases all buttons.",
                 ),
             ],
             "command result",

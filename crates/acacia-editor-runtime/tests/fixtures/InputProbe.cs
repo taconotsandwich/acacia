@@ -18,6 +18,14 @@ public sealed partial class InputProbe : AcaciaScript3D, IUpdate
     public bool LeftHeld = false;
     public bool SpaceHeld = false;
 
+    public string Text = "";
+    public int TextEvents = 0;
+    public bool MouseLeftStarted = false;
+    public bool MouseLeftHeld = false;
+    public bool MouseLeftCanceled = false;
+    public float MouseX = 0f;
+    public float MouseY = 0f;
+
     /// Fresh Space presses (edge): increments only on the tick Space transitions
     /// from up to down, proving edge detection works on top of held state.
     public int SpacePresses = 0;
@@ -29,6 +37,17 @@ public sealed partial class InputProbe : AcaciaScript3D, IUpdate
         RightHeld = Keyboard.Current.IsPressed(Key.ArrowRight);
         LeftHeld = Keyboard.Current.IsPressed(Key.ArrowLeft);
         SpaceHeld = Keyboard.Current.IsPressed(Key.Space);
+        string text = Keyboard.Current.ReadText();
+        if (text.Length > 0)
+        {
+            Text += text;
+            TextEvents++;
+        }
+        MouseLeftStarted = Mouse.Current.StartedThisFrame(MouseButton.Left);
+        MouseLeftHeld = Mouse.Current.IsPressed(MouseButton.Left);
+        MouseLeftCanceled = Mouse.Current.CanceledThisFrame(MouseButton.Left);
+        MouseX = Mouse.Current.Position.X;
+        MouseY = Mouse.Current.Position.Y;
 
         if (RightHeld)
             X += 1f;

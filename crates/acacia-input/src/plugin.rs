@@ -249,11 +249,11 @@ impl InputResource {
     /// Drive the raw mouse so that, for the next frame, the cursor is at
     /// `position` and exactly `buttons` are held — the pointer counterpart to
     /// [`drive_keyboard_held`](Self::drive_keyboard_held). `buttons` are bare
-    /// control names under `Mouse/` (e.g. `"leftButton"`, `"rightButton"`,
-    /// `"middleButton"`); an empty slice releases all buttons. State persists
+    /// control names under `Mouse/` (e.g. `"LeftButton"`, `"RightButton"`,
+    /// `"MiddleButton"`); an empty slice releases all buttons. State persists
     /// until the next call, so a held button is repeated each frame and released
     /// by omitting it. Writes raw device state directly (no action map needed),
-    /// so a script reading `Mouse/position` / `Mouse/leftButton` sees it with no
+    /// so a script reading `Mouse/Position` / `Mouse/LeftButton` sees it with no
     /// window — the agent (or the editor's play viewport) *is* the pointer.
     pub fn drive_pointer<S: AsRef<str>>(&mut self, position: [f32; 2], buttons: &[S]) {
         let previous = self.raw_state.mouse.position;
@@ -401,7 +401,7 @@ impl InputResource {
                             });
                         }
                     }
-                    "Mouse/Left" | "Mouse/LeftButton" => match &event.value {
+                    "Mouse/LeftButton" => match &event.value {
                         ActionValue::Bool(true) => {
                             synthetic.push(RawInputEvent {
                                 device_id: touch_device,
@@ -479,6 +479,74 @@ impl InputResource {
         }
 
         // 9. Capture a frame snapshot and push to rolling history
+        let all_action_ids = self.action_maps.active_action_ids(&active_map_refs);
+        let snapshot = capture(&self.intent_log, &all_action_ids, self.frame, self.time);
+        self.push_snapshot(snapshot);
+    }
+
+    /// Advance the input frame from the current raw device state without polling
+    /// providers or clearing raw edges.
+    ///
+    /// Editor play mode uses this after it has applied a queued virtual
+    /// keyboard/mouse frame. It intentionally runs the same action-map
+    /// resolution and snapshot path as [`poll_tick`](Self::poll_tick), so
+    /// scripts reading `InputAction` and scripts reading raw controls observe the
+    /// same frame.
+    pub fn resolve_current_raw_state(&mut self) {
+        self.frame += 1;
+        self.time += self.tick_rate;
+
+        self.pending_scheme_changes.clear();
+        self.pending_action_events.clear();
+
+        if let Some(mut frame_input) = self.injected_frame.take() {
+            filter_valid_frame_input(&self.action_maps, &mut frame_input);
+            inject(&frame_input, &mut self.intent_log);
+            self.push_snapshot(frame_input);
+            return;
+        }
+
+        self.pending_device_connected.clear();
+        self.pending_device_disconnected.clear();
+
+        if self.rebind.is_active() {
+            self.last_rebind_status = Some(self.rebind.poll(&[], self.time));
+        } else {
+            self.last_rebind_status = None;
+        }
+
+        let active_maps_owned: Vec<String> = self
+            .context_stack
+            .active_maps()
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
+        let active_map_refs: Vec<&str> = active_maps_owned.iter().map(|s| s.as_str()).collect();
+
+        resolve_bindings(
+            &self.action_maps,
+            &active_map_refs,
+            &self.raw_state,
+            &self.interner,
+            &mut self.intent_log,
+            &mut self.accessibility,
+            self.time,
+            self.frame,
+            &mut self.prev_values,
+            &mut self.pending_action_events,
+            &mut self.interaction_states,
+            self.tick_rate,
+        );
+
+        for ctx in self.context_stack.iter() {
+            if ctx.descriptor.consume_all {
+                let map_refs: Vec<&str> = ctx.descriptor.maps.iter().map(|s| s.as_str()).collect();
+                let action_ids = self.action_maps.active_action_ids(&map_refs);
+                self.intent_log
+                    .consume_all_for_context(&action_ids, self.frame);
+            }
+        }
+
         let all_action_ids = self.action_maps.active_action_ids(&active_map_refs);
         let snapshot = capture(&self.intent_log, &all_action_ids, self.frame, self.time);
         self.push_snapshot(snapshot);
@@ -894,8 +962,8 @@ mod tests {
         };
 
         // Move to a position with the left button newly held.
-        input.drive_pointer([10.0, 20.0], &["leftButton"]);
-        let left = button(&mut input, "leftButton");
+        input.drive_pointer([10.0, 20.0], &["LeftButton"]);
+        let left = button(&mut input, "LeftButton");
         assert_eq!(input.raw_state.mouse.position, [10.0, 20.0]);
         assert!(
             input.raw_state.mouse.is_down(left),
@@ -904,7 +972,7 @@ mod tests {
         assert!(input.raw_state.mouse.is_held(left), "newly held -> held");
 
         // Move again while still holding: position + delta update, no repeat down.
-        input.drive_pointer([13.0, 25.0], &["leftButton"]);
+        input.drive_pointer([13.0, 25.0], &["LeftButton"]);
         assert_eq!(input.raw_state.mouse.position, [13.0, 25.0]);
         assert_eq!(input.raw_state.mouse.delta, [3.0, 5.0]);
         assert!(
@@ -1620,6 +1688,40 @@ path = "Keyboard/Space"
     }
 
     #[test]
+    fn resolve_current_raw_state_resolves_virtual_raw_actions() {
+        let mut res = setup_action_event_resource();
+        let jump_id = ActionId(res.interner.lookup("Gameplay/Jump").unwrap());
+
+        res.raw_state.begin_frame();
+        process_raw_event(
+            &make_event("Keyboard/Space", ActionValue::Bool(true)),
+            &mut res.raw_state,
+            &mut res.interner,
+        );
+        res.resolve_current_raw_state();
+
+        assert!(res.intent_log.is_pressed(jump_id, None));
+        assert!(res
+            .intent_log
+            .was_pressed_this_frame(jump_id, res.frame, None));
+        assert!(res
+            .pending_action_events
+            .iter()
+            .any(|event| event.action_id == jump_id
+                && event.phase == crate::types::ActionPhase::Started));
+
+        res.raw_state.begin_frame();
+        res.resolve_current_raw_state();
+
+        assert!(res.intent_log.is_pressed(jump_id, None));
+        assert!(
+            !res.intent_log
+                .was_pressed_this_frame(jump_id, res.frame, None),
+            "holding a virtual key must not repeat a Started edge"
+        );
+    }
+
+    #[test]
     fn action_event_emitted_on_release() {
         let mut res = setup_action_event_resource();
         let jump_id = ActionId(res.interner.lookup("Gameplay/Jump").unwrap());
@@ -1812,6 +1914,24 @@ path = "Keyboard/Space"
         assert!(matches!(
             res.raw_state.touch.fingers[0].phase,
             crate::raw::touch::TouchPhase::Began
+        ));
+    }
+
+    #[test]
+    fn touch_simulation_rejects_mouse_left_alias() {
+        let mut res = InputResource::new();
+        res.simulate_touch = true;
+        let mut mock = crate::provider::MockProvider::with_keyboard_and_mouse();
+        mock.enqueue(RawInputEvent {
+            device_id: DeviceId(1),
+            control_path: "Mouse/Left".to_string(),
+            value: ActionValue::Bool(true),
+        });
+        res.set_provider(Box::new(mock));
+        res.poll_tick();
+        assert!(matches!(
+            res.raw_state.touch.fingers[0].phase,
+            crate::raw::touch::TouchPhase::None
         ));
     }
 
