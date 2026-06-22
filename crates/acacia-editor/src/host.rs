@@ -10151,7 +10151,7 @@ mod tests {
             .find(|node| node.id == node_id)
             .unwrap()
             .scripts
-            .contains_key("SampleBehaviour"));
+            .contains_key("Game.SampleBehaviour"));
 
         // The script no longer appears as attachable once attached.
         let available = host.dispatch(
@@ -10166,7 +10166,7 @@ mod tests {
         let detach = host.dispatch(
             EditorHostRequest::command("Acacia.Editor.Inspection.Inspector.DetachScript")
                 .with_argument("node", node_id.clone().into())
-                .with_argument("script", "SampleBehaviour".into()),
+                .with_argument("script", "Game.SampleBehaviour".into()),
         );
         assert!(detach.is_success(), "detach failed: {:?}", detach.error);
         assert!(!host
@@ -10177,7 +10177,7 @@ mod tests {
             .find(|node| node.id == node_id)
             .unwrap()
             .scripts
-            .contains_key("SampleBehaviour"));
+            .contains_key("Game.SampleBehaviour"));
     }
 
     #[test]

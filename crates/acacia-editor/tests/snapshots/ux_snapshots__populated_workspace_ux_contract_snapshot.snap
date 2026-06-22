@@ -1,5 +1,6 @@
 ---
 source: crates/acacia-editor/tests/ux_snapshots.rs
+assertion_line: 172
 expression: "normalize_snapshot(snapshot, Some(&project_dir))"
 ---
 {
@@ -318,7 +319,7 @@ expression: "normalize_snapshot(snapshot, Some(&project_dir))"
           "labels": [],
           "lifecycleState": "Registered",
           "name": "default_renderer.acaciadata",
-          "path": "assets/rendering/default_renderer.acaciadata",
+          "path": "rendering/default_renderer.acaciadata",
           "typeName": "AcaciaRendererAsset"
         },
         {
@@ -326,7 +327,7 @@ expression: "normalize_snapshot(snapshot, Some(&project_dir))"
           "labels": [],
           "lifecycleState": "Registered",
           "name": "forward_plus_renderer.acaciadata",
-          "path": "assets/rendering/samples/forward_plus_renderer.acaciadata",
+          "path": "rendering/samples/forward_plus_renderer.acaciadata",
           "typeName": "AcaciaRendererAsset"
         },
         {
@@ -334,7 +335,7 @@ expression: "normalize_snapshot(snapshot, Some(&project_dir))"
           "labels": [],
           "lifecycleState": "Registered",
           "name": "deferred_renderer.acaciadata",
-          "path": "assets/rendering/samples/deferred_renderer.acaciadata",
+          "path": "rendering/samples/deferred_renderer.acaciadata",
           "typeName": "AcaciaRendererAsset"
         },
         {
@@ -342,7 +343,7 @@ expression: "normalize_snapshot(snapshot, Some(&project_dir))"
           "labels": [],
           "lifecycleState": "Registered",
           "name": "shadow_csm.acaciadata",
-          "path": "assets/rendering/features/shadow_csm.acaciadata",
+          "path": "rendering/features/shadow_csm.acaciadata",
           "typeName": "AcaciaShadowFeature"
         },
         {
@@ -350,7 +351,7 @@ expression: "normalize_snapshot(snapshot, Some(&project_dir))"
           "labels": [],
           "lifecycleState": "Registered",
           "name": "opaque.acaciadata",
-          "path": "assets/rendering/features/opaque.acaciadata",
+          "path": "rendering/features/opaque.acaciadata",
           "typeName": "AcaciaOpaqueFeature"
         },
         {
@@ -358,7 +359,7 @@ expression: "normalize_snapshot(snapshot, Some(&project_dir))"
           "labels": [],
           "lifecycleState": "Registered",
           "name": "forward_plus_lighting.acaciadata",
-          "path": "assets/rendering/features/forward_plus_lighting.acaciadata",
+          "path": "rendering/features/forward_plus_lighting.acaciadata",
           "typeName": "AcaciaForwardPlusLightingFeature"
         },
         {
@@ -366,7 +367,7 @@ expression: "normalize_snapshot(snapshot, Some(&project_dir))"
           "labels": [],
           "lifecycleState": "Registered",
           "name": "skybox.acaciadata",
-          "path": "assets/rendering/features/skybox.acaciadata",
+          "path": "rendering/features/skybox.acaciadata",
           "typeName": "AcaciaSkyboxFeature"
         },
         {
@@ -374,7 +375,7 @@ expression: "normalize_snapshot(snapshot, Some(&project_dir))"
           "labels": [],
           "lifecycleState": "Registered",
           "name": "tonemap.acaciadata",
-          "path": "assets/rendering/features/tonemap.acaciadata",
+          "path": "rendering/features/tonemap.acaciadata",
           "typeName": "AcaciaTonemapFeature"
         },
         {
@@ -382,7 +383,7 @@ expression: "normalize_snapshot(snapshot, Some(&project_dir))"
           "labels": [],
           "lifecycleState": "Registered",
           "name": "ui_overlay.acaciadata",
-          "path": "assets/rendering/features/ui_overlay.acaciadata",
+          "path": "rendering/features/ui_overlay.acaciadata",
           "typeName": "AcaciaUiOverlayFeature"
         },
         {
@@ -390,7 +391,7 @@ expression: "normalize_snapshot(snapshot, Some(&project_dir))"
           "labels": [],
           "lifecycleState": "Registered",
           "name": "composite.acaciadata",
-          "path": "assets/rendering/features/composite.acaciadata",
+          "path": "rendering/features/composite.acaciadata",
           "typeName": "AcaciaCompositeFeature"
         },
         {
@@ -398,7 +399,7 @@ expression: "normalize_snapshot(snapshot, Some(&project_dir))"
           "labels": [],
           "lifecycleState": "Registered",
           "name": "deferred_gbuffer.acaciadata",
-          "path": "assets/rendering/features/deferred_gbuffer.acaciadata",
+          "path": "rendering/features/deferred_gbuffer.acaciadata",
           "typeName": "AcaciaGBufferFeature"
         },
         {
@@ -406,7 +407,7 @@ expression: "normalize_snapshot(snapshot, Some(&project_dir))"
           "labels": [],
           "lifecycleState": "Registered",
           "name": "deferred_depth_copy.acaciadata",
-          "path": "assets/rendering/features/deferred_depth_copy.acaciadata",
+          "path": "rendering/features/deferred_depth_copy.acaciadata",
           "typeName": "AcaciaDepthCopyFeature"
         },
         {
@@ -414,7 +415,7 @@ expression: "normalize_snapshot(snapshot, Some(&project_dir))"
           "labels": [],
           "lifecycleState": "Registered",
           "name": "deferred_decals.acaciadata",
-          "path": "assets/rendering/features/deferred_decals.acaciadata",
+          "path": "rendering/features/deferred_decals.acaciadata",
           "typeName": "AcaciaDecalFeature"
         },
         {
@@ -422,7 +423,7 @@ expression: "normalize_snapshot(snapshot, Some(&project_dir))"
           "labels": [],
           "lifecycleState": "Registered",
           "name": "deferred_ssao.acaciadata",
-          "path": "assets/rendering/features/deferred_ssao.acaciadata",
+          "path": "rendering/features/deferred_ssao.acaciadata",
           "typeName": "AcaciaSsaoFeature"
         },
         {
@@ -430,7 +431,7 @@ expression: "normalize_snapshot(snapshot, Some(&project_dir))"
           "labels": [],
           "lifecycleState": "Registered",
           "name": "deferred_lighting.acaciadata",
-          "path": "assets/rendering/features/deferred_lighting.acaciadata",
+          "path": "rendering/features/deferred_lighting.acaciadata",
           "typeName": "AcaciaDeferredLightingFeature"
         },
         {
@@ -438,7 +439,7 @@ expression: "normalize_snapshot(snapshot, Some(&project_dir))"
           "labels": [],
           "lifecycleState": "Registered",
           "name": "deferred_skybox.acaciadata",
-          "path": "assets/rendering/features/deferred_skybox.acaciadata",
+          "path": "rendering/features/deferred_skybox.acaciadata",
           "typeName": "AcaciaSkyboxFeature"
         },
         {
@@ -446,7 +447,7 @@ expression: "normalize_snapshot(snapshot, Some(&project_dir))"
           "labels": [],
           "lifecycleState": "Registered",
           "name": "deferred_bloom.acaciadata",
-          "path": "assets/rendering/features/deferred_bloom.acaciadata",
+          "path": "rendering/features/deferred_bloom.acaciadata",
           "typeName": "AcaciaBloomFeature"
         },
         {
@@ -454,7 +455,7 @@ expression: "normalize_snapshot(snapshot, Some(&project_dir))"
           "labels": [],
           "lifecycleState": "Registered",
           "name": "deferred_color_grading.acaciadata",
-          "path": "assets/rendering/features/deferred_color_grading.acaciadata",
+          "path": "rendering/features/deferred_color_grading.acaciadata",
           "typeName": "AcaciaColorGradingFeature"
         },
         {
@@ -462,7 +463,7 @@ expression: "normalize_snapshot(snapshot, Some(&project_dir))"
           "labels": [],
           "lifecycleState": "Registered",
           "name": "deferred_tonemap.acaciadata",
-          "path": "assets/rendering/features/deferred_tonemap.acaciadata",
+          "path": "rendering/features/deferred_tonemap.acaciadata",
           "typeName": "AcaciaTonemapFeature"
         },
         {
@@ -470,7 +471,7 @@ expression: "normalize_snapshot(snapshot, Some(&project_dir))"
           "labels": [],
           "lifecycleState": "Registered",
           "name": "deferred_anti_aliasing.acaciadata",
-          "path": "assets/rendering/features/deferred_anti_aliasing.acaciadata",
+          "path": "rendering/features/deferred_anti_aliasing.acaciadata",
           "typeName": "AcaciaAntiAliasingFeature"
         },
         {
@@ -478,7 +479,7 @@ expression: "normalize_snapshot(snapshot, Some(&project_dir))"
           "labels": [],
           "lifecycleState": "Registered",
           "name": "deferred_composite.acaciadata",
-          "path": "assets/rendering/features/deferred_composite.acaciadata",
+          "path": "rendering/features/deferred_composite.acaciadata",
           "typeName": "AcaciaCompositeFeature"
         },
         {

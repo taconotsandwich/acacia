@@ -38,7 +38,7 @@ fn project_script_attach_save_reopen_workflow() {
     assert!(project_dir
         .join("assets/scripts/PlayerController.cs")
         .exists());
-    assert!(root.scripts.contains_key("PlayerController"));
+    assert!(root.scripts.contains_key("Game.PlayerController"));
     assert!(reopened
         .snapshot()
         .assets
