@@ -471,8 +471,10 @@ impl RuntimePlayBackend {
         // absent. We do not add the full `InputPlugin` (its poll system would
         // clear our injected edges); instead the backend drives `raw_state`
         // directly via `send_input`, acting as a virtual keyboard. Insert the
-        // resource so input-reading scripts work headlessly.
+        // resource and register the settings provider so authored action maps
+        // from ProjectSettings/input.acaciadata resolve in scripted PlayMode.
         app.world.insert_resource(InputResource::new());
+        app.register_settings::<acacia_input::InputSettings>();
         app
     }
 
@@ -661,10 +663,9 @@ impl PlayModeBackend for RuntimePlayBackend {
         // registered provider's `apply_to_world`, so pressing Play after editing
         // `ProjectSettings/*.acaciadata` picks the edits up at play start. This
         // publishes layer names and the per-dimension collision matrices (via
-        // `LayerSettings`) plus `PhysicsConfig`; the physics plugins consume the
-        // matrices on the next fixed tick. Providers whose crates this backend does
-        // not link (input/audio/navigation) are simply absent from the registry and
-        // their files skipped — those subsystems are not part of headless play.
+        // `LayerSettings`), input action maps (via `InputSettings` in scripted
+        // PlayMode), plus `PhysicsConfig`; the physics plugins consume the
+        // matrices on the next fixed tick.
         load_all_settings(&mut app.world, project_root);
         Self::configure_play_persistence(&mut app, project_root)?;
 
@@ -2156,6 +2157,61 @@ mod tests {
         assert_eq!(matrices.matrix_3d[1] & (1 << 0), 0, "(1,0) disabled in 3D");
         // An absent 2D matrix stays at the all-collide default.
         assert_eq!(matrices.matrix_2d, [u32::MAX; 32]);
+    }
+
+    #[test]
+    fn scripting_play_app_loads_authored_input_settings() {
+        let project = tempfile::tempdir().unwrap();
+        let settings_dir = project.path().join("ProjectSettings");
+        std::fs::create_dir_all(&settings_dir).unwrap();
+        std::fs::write(
+            settings_dir.join("input.acaciadata"),
+            r#"
+type = "InputSettings"
+default_scheme = "KeyboardMouse"
+log_capacity = 120
+
+[input.schemes.KeyboardMouse]
+devices = ["Keyboard", "Mouse"]
+
+[input.maps.Player.actions.Move]
+type = "Vector2"
+
+[[input.maps.Player.actions.Move.bindings]]
+scheme = "KeyboardMouse"
+composite = "ArrowKeys"
+
+[input.maps.Player.actions.Click]
+type = "Button"
+
+[[input.maps.Player.actions.Click.bindings]]
+scheme = "KeyboardMouse"
+path = "Mouse/LeftButton"
+"#,
+        )
+        .unwrap();
+
+        let mut app = RuntimePlayBackend::build_scripting_app();
+        load_all_settings(&mut app.world, project.path());
+
+        let input = app.world.resource::<InputResource>();
+        assert_eq!(
+            input.action_maps.active_scheme.as_deref(),
+            Some("KeyboardMouse")
+        );
+        let player = input
+            .action_maps
+            .maps
+            .get("Player")
+            .expect("Player action map loaded");
+        assert!(
+            player.actions.contains_key("Move"),
+            "Player/Move action loaded"
+        );
+        assert!(
+            player.actions.contains_key("Click"),
+            "Player/Click action loaded"
+        );
     }
 
     #[test]
