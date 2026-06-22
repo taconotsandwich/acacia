@@ -1,6 +1,5 @@
 ---
 source: crates/acacia-editor/tests/ux_snapshots.rs
-assertion_line: 363
 expression: "normalize_snapshot(snapshot, None)"
 ---
 {
@@ -2139,7 +2138,7 @@ expression: "normalize_snapshot(snapshot, None)"
         {
           "name": "filter",
           "required": false,
-          "type": "object { minimumLevel?: string, search?: string, category?: string }"
+          "type": "object { minimumLevel?: string, search?: string, category?: string, includeCollapsed?: bool }"
         }
       ],
       "kind": "query",
@@ -2159,7 +2158,7 @@ expression: "normalize_snapshot(snapshot, None)"
     {
       "arguments": [
         {
-          "name": "paused",
+          "name": "enabled",
           "required": true,
           "type": "bool"
         }
@@ -2167,7 +2166,7 @@ expression: "normalize_snapshot(snapshot, None)"
       "kind": "command",
       "protocolVersion": "2026-06-18",
       "returns": "command result",
-      "routeId": "Acacia.Editor.Diagnostics.EditorConsole.SetPaused",
+      "routeId": "Acacia.Editor.Diagnostics.EditorConsole.SetErrorPauseEnabled",
       "schemaVersion": 1
     },
     {

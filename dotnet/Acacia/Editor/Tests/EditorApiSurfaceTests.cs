@@ -460,6 +460,59 @@ public sealed class EditorApiSurfaceTests
     }
 
     [Fact]
+    public void NativeEditorHost_SerializesConsoleFilterAndErrorPause()
+    {
+        var transport = new RecordingTransport
+        {
+            ResponseJson = """
+                {
+                  "value": { "List": [] },
+                  "error": null,
+                  "message": "",
+                  "refresh_hints": []
+                }
+                """,
+        };
+
+        using (EditorApi.InstallNativeHost(transport))
+        {
+            _ = EditorConsole.GetEntries(new ConsoleLogFilter(
+                MinimumLevel: ConsoleLogLevel.Warning,
+                Search: "missing",
+                Category: "validation",
+                IncludeCollapsed: true));
+            EditorConsole.SetErrorPauseEnabled(true);
+        }
+
+        Assert.Equal(
+            "Acacia.Editor.Diagnostics.EditorConsole.GetEntries",
+            RequestApi(transport.RequestJsons[0]));
+        using (var document = JsonDocument.Parse(transport.RequestJsons[0]))
+        {
+            var filter = document.RootElement
+                .GetProperty("arguments")
+                .GetProperty("filter")
+                .GetProperty("Object");
+            Assert.Equal("Warning", filter.GetProperty("minimumLevel").GetProperty("String").GetString());
+            Assert.Equal("missing", filter.GetProperty("search").GetProperty("String").GetString());
+            Assert.Equal("validation", filter.GetProperty("category").GetProperty("String").GetString());
+            Assert.True(filter.GetProperty("includeCollapsed").GetProperty("Bool").GetBoolean());
+        }
+
+        Assert.Equal(
+            "Acacia.Editor.Diagnostics.EditorConsole.SetErrorPauseEnabled",
+            RequestApi(transport.RequestJsons[1]));
+        using (var document = JsonDocument.Parse(transport.RequestJsons[1]))
+        {
+            Assert.True(document.RootElement
+                .GetProperty("arguments")
+                .GetProperty("enabled")
+                .GetProperty("Bool")
+                .GetBoolean());
+        }
+    }
+
+    [Fact]
     public void NativeEditorHost_MapsHeadlessInspectorResponses()
     {
         var transport = new RecordingTransport();

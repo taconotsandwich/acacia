@@ -162,7 +162,7 @@ const SUPPORTED_ROUTES: &[&str] = &[
     "Acacia.Editor.World.WorldInspector.SetScriptField",
     "Acacia.Editor.Diagnostics.EditorConsole.GetEntries",
     "Acacia.Editor.Diagnostics.EditorConsole.Clear",
-    "Acacia.Editor.Diagnostics.EditorConsole.SetPaused",
+    "Acacia.Editor.Diagnostics.EditorConsole.SetErrorPauseEnabled",
     "Acacia.Editor.Diagnostics.EditorConsole.SetCollapseEnabled",
     "Acacia.Editor.Diagnostics.EditorConsole.SetClearOnPlay",
     "Acacia.Editor.Diagnostics.EditorConsole.Execute",
@@ -339,7 +339,7 @@ pub struct EditorHost {
     service: EditorService,
     launcher: LauncherService,
     play_mode_state: String,
-    console_paused: bool,
+    console_error_pause_enabled: bool,
     console_collapse_enabled: bool,
     console_clear_on_play: bool,
     inspector_editor_registry: BTreeMap<String, EditorHostValue>,
@@ -365,7 +365,7 @@ impl EditorHost {
             service: EditorService::new(),
             launcher: LauncherService::new(),
             play_mode_state: "Edit".to_string(),
-            console_paused: false,
+            console_error_pause_enabled: false,
             console_collapse_enabled: false,
             console_clear_on_play: false,
             inspector_editor_registry: BTreeMap::new(),
@@ -379,7 +379,7 @@ impl EditorHost {
             service,
             launcher: LauncherService::new(),
             play_mode_state: "Edit".to_string(),
-            console_paused: false,
+            console_error_pause_enabled: false,
             console_collapse_enabled: false,
             console_clear_on_play: false,
             inspector_editor_registry: BTreeMap::new(),
@@ -393,7 +393,7 @@ impl EditorHost {
             service,
             launcher,
             play_mode_state: "Edit".to_string(),
-            console_paused: false,
+            console_error_pause_enabled: false,
             console_collapse_enabled: false,
             console_clear_on_play: false,
             inspector_editor_registry: BTreeMap::new(),
@@ -411,17 +411,22 @@ impl EditorHost {
     /// Forward play-session logs to the editor console so they appear in
     /// `consoleEntries` snapshots alongside editor messages.
     fn forward_play_logs(&mut self, logs: Vec<PlayLog>) {
+        let mut pause_for_error = false;
         for log in logs {
             let level = match log.level {
                 PlayLogLevel::Info => ConsoleLevel::Info,
                 PlayLogLevel::Warn => ConsoleLevel::Warn,
                 PlayLogLevel::Error => ConsoleLevel::Error,
             };
+            pause_for_error |= self.console_error_pause_enabled && level == ConsoleLevel::Error;
             self.service.push_console_entry(ConsoleEntry {
                 level,
                 message: log.message,
                 source: log.source,
             });
+        }
+        if pause_for_error && self.play_mode_state == "Playing" {
+            self.play_mode_state = "Paused".to_string();
         }
     }
 
@@ -1677,14 +1682,14 @@ impl EditorHost {
             "Acacia.Editor.Diagnostics.EditorConsole.Clear" => {
                 command_response(self.service.clear_console(), None)
             }
-            "Acacia.Editor.Diagnostics.EditorConsole.SetPaused" => {
-                self.console_paused = match bool_arg(&request, "paused") {
+            "Acacia.Editor.Diagnostics.EditorConsole.SetErrorPauseEnabled" => {
+                self.console_error_pause_enabled = match bool_arg(&request, "enabled") {
                     Ok(value) => value,
                     Err(response) => return response,
                 };
                 command_response(
                     EditorCommandResult::succeeded(
-                        "Console paused state updated.",
+                        "Console error-pause state updated.",
                         "console",
                         vec![crate::service::EditorRefreshHint::Console],
                     ),
@@ -3020,7 +3025,11 @@ impl EditorHost {
         let category = filter
             .and_then(|fields| object_string_field(fields, "category"))
             .filter(|value| !value.is_empty());
+        let include_collapsed = filter
+            .and_then(|fields| object_bool_field(fields, "includeCollapsed"))
+            .unwrap_or(false);
         let snapshot = self.service.snapshot();
+        let mut seen = std::collections::HashSet::<(&'static str, String, String)>::new();
         let entries = console_entries_with_diagnostics(&snapshot)
             .into_iter()
             .filter(|entry| {
@@ -3038,6 +3047,15 @@ impl EditorHost {
                 category
                     .as_ref()
                     .is_none_or(|category| &entry.source == category)
+            })
+            .filter(|entry| {
+                !self.console_collapse_enabled
+                    || include_collapsed
+                    || seen.insert((
+                        entry.level.label(),
+                        entry.source.clone(),
+                        entry.message.clone(),
+                    ))
             })
             .map(console_entry_value)
             .collect();
@@ -7338,7 +7356,7 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
             "Read editor console entries.",
             vec![route_arg(
                 "filter",
-                "object { minimumLevel?: string, search?: string, category?: string }",
+                "object { minimumLevel?: string, search?: string, category?: string, includeCollapsed?: bool }",
                 false,
                 "Console entry filter.",
             )],
@@ -7353,11 +7371,11 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
             "command result",
             Vec::new(),
         ),
-        "Acacia.Editor.Diagnostics.EditorConsole.SetPaused" => route_descriptor(
+        "Acacia.Editor.Diagnostics.EditorConsole.SetErrorPauseEnabled" => route_descriptor(
             route,
             "command",
-            "Set whether console entry intake is paused.",
-            vec![route_arg("paused", "bool", true, "Paused state.")],
+            "Set whether PlayMode pauses when the runtime logs an error.",
+            vec![route_arg("enabled", "bool", true, "Error-pause enabled state.")],
             "command result",
             Vec::new(),
         ),
@@ -7811,6 +7829,66 @@ mod tests {
         ComponentCategory, ComponentClassification, ComponentDescriptor, ComponentDimension,
         DescriptorKey, DescriptorManifest, DescriptorValue, FieldDescriptor, FieldType,
     };
+    use acacia_node::NodeFile;
+    use std::path::Path;
+
+    #[derive(Debug)]
+    struct LogPlayBackend {
+        step_logs: Vec<PlayLog>,
+        active: bool,
+    }
+
+    impl LogPlayBackend {
+        fn new(step_logs: Vec<PlayLog>) -> Self {
+            Self {
+                step_logs,
+                active: false,
+            }
+        }
+    }
+
+    impl PlayModeBackend for LogPlayBackend {
+        fn set_viewport_size(
+            &mut self,
+            _width: u32,
+            _height: u32,
+        ) -> Result<(), crate::play::PlayError> {
+            Ok(())
+        }
+
+        fn enter(
+            &mut self,
+            _world: &NodeFile,
+            _project_root: &Path,
+        ) -> Result<PlayStepResult, crate::play::PlayError> {
+            self.active = true;
+            Ok(PlayStepResult::default())
+        }
+
+        fn step(&mut self, _frames: u32) -> Result<PlayStepResult, crate::play::PlayError> {
+            Ok(PlayStepResult {
+                frame: 1,
+                logs: self.step_logs.clone(),
+            })
+        }
+
+        fn exit(&mut self) -> Result<(), crate::play::PlayError> {
+            self.active = false;
+            Ok(())
+        }
+
+        fn snapshot(&self) -> Result<NodeFile, crate::play::PlayError> {
+            Err(crate::play::PlayError::NotActive)
+        }
+
+        fn is_active(&self) -> bool {
+            self.active
+        }
+
+        fn scripts_loaded(&self) -> bool {
+            false
+        }
+    }
 
     fn audio_listener_host() -> (EditorHost, String) {
         let mut descriptor = ComponentDescriptor::new(
@@ -8368,6 +8446,125 @@ mod tests {
         assert_eq!(string_field(&entries[0], "level"), "Warn");
         assert_eq!(string_field(&entries[0], "source"), "validation");
         assert!(string_field(&entries[0], "message").contains("SpriteRenderer2D"));
+    }
+
+    #[test]
+    fn console_route_collapses_duplicate_entries_when_enabled() {
+        let mut state = EditorState::default();
+        state.report_warn("Repeated warning", "runtime");
+        state.report_warn("Repeated warning", "runtime");
+        state.report_warn("Other warning", "runtime");
+        let mut host = EditorHost::with_service(EditorService::from_state(state));
+
+        let all = host.dispatch(EditorHostRequest::value(
+            "Acacia.Editor.Diagnostics.EditorConsole.GetEntries",
+        ));
+        let Some(EditorHostValue::List(all)) = all.value else {
+            panic!("expected console entry list");
+        };
+        assert_eq!(all.len(), 3);
+
+        let collapse = host.dispatch(
+            EditorHostRequest::command(
+                "Acacia.Editor.Diagnostics.EditorConsole.SetCollapseEnabled",
+            )
+            .with_argument("enabled", true.into()),
+        );
+        assert!(collapse.is_success());
+
+        let collapsed = host.dispatch(EditorHostRequest::value(
+            "Acacia.Editor.Diagnostics.EditorConsole.GetEntries",
+        ));
+        let Some(EditorHostValue::List(collapsed)) = collapsed.value else {
+            panic!("expected collapsed console entry list");
+        };
+        assert_eq!(collapsed.len(), 2);
+
+        let expanded = host.dispatch(
+            EditorHostRequest::value("Acacia.Editor.Diagnostics.EditorConsole.GetEntries")
+                .with_argument("filter", object([("includeCollapsed", true.into())])),
+        );
+        let Some(EditorHostValue::List(expanded)) = expanded.value else {
+            panic!("expected expanded console entry list");
+        };
+        assert_eq!(expanded.len(), 3);
+    }
+
+    #[test]
+    fn error_pause_pauses_play_mode_only_for_runtime_errors() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("play-warning-does-not-pause");
+        let (service, _) =
+            EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+                .unwrap();
+        let mut host = EditorHost::with_service(service);
+        host.set_play_backend(Box::new(LogPlayBackend::new(vec![PlayLog::new(
+            PlayLogLevel::Warn,
+            "warning",
+            "play",
+        )])));
+
+        let enable = host.dispatch(
+            EditorHostRequest::command(
+                "Acacia.Editor.Diagnostics.EditorConsole.SetErrorPauseEnabled",
+            )
+            .with_argument("enabled", true.into()),
+        );
+        assert!(enable.is_success());
+        assert!(host
+            .dispatch(EditorHostRequest::command(
+                "Acacia.Editor.EditorApplication.EnterPlayMode",
+            ))
+            .is_success());
+        assert!(host
+            .dispatch(EditorHostRequest::command(
+                "Acacia.Editor.EditorApplication.StepFrame",
+            ))
+            .is_success());
+        let state = host.dispatch(EditorHostRequest::value(
+            "Acacia.Editor.EditorApplication.PlayModeState",
+        ));
+        assert_eq!(
+            state
+                .value
+                .and_then(|value| value.as_str().map(str::to_string)),
+            Some("Playing".to_string())
+        );
+
+        let project_dir = temp.path().join("play-error-pauses");
+        let (service, _) =
+            EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+                .unwrap();
+        let mut host = EditorHost::with_service(service);
+        host.set_play_backend(Box::new(LogPlayBackend::new(vec![PlayLog::error(
+            "runtime failed",
+        )])));
+        let enable = host.dispatch(
+            EditorHostRequest::command(
+                "Acacia.Editor.Diagnostics.EditorConsole.SetErrorPauseEnabled",
+            )
+            .with_argument("enabled", true.into()),
+        );
+        assert!(enable.is_success());
+        assert!(host
+            .dispatch(EditorHostRequest::command(
+                "Acacia.Editor.EditorApplication.EnterPlayMode",
+            ))
+            .is_success());
+        assert!(host
+            .dispatch(EditorHostRequest::command(
+                "Acacia.Editor.EditorApplication.StepFrame",
+            ))
+            .is_success());
+        let state = host.dispatch(EditorHostRequest::value(
+            "Acacia.Editor.EditorApplication.PlayModeState",
+        ));
+        assert_eq!(
+            state
+                .value
+                .and_then(|value| value.as_str().map(str::to_string)),
+            Some("Paused".to_string())
+        );
     }
 
     #[test]
