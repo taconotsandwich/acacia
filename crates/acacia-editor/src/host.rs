@@ -24,8 +24,9 @@ use crate::{
         ScriptChangePolicy, ScriptReloadState,
     },
     state::{
-        AssetEntry, ConsoleEntry, ConsoleLevel, EditorPanelSnapshot, InspectorField, NewNodeParent,
-        Node, NodeDimension,
+        console_entries_with_diagnostics, AssetEntry, ConsoleEntry, ConsoleLevel, EditorDiagnostic,
+        EditorDiagnosticScope, EditorPanelSnapshot, InspectorField, NewNodeParent, Node,
+        NodeDimension,
     },
 };
 
@@ -3019,10 +3020,8 @@ impl EditorHost {
         let category = filter
             .and_then(|fields| object_string_field(fields, "category"))
             .filter(|value| !value.is_empty());
-        let entries = self
-            .service
-            .snapshot()
-            .console_entries
+        let snapshot = self.service.snapshot();
+        let entries = console_entries_with_diagnostics(&snapshot)
             .into_iter()
             .filter(|entry| {
                 minimum_level.is_none_or(|minimum| {
@@ -5174,11 +5173,32 @@ fn snapshot_value(snapshot: &EditorPanelSnapshot) -> EditorHostValue {
         (
             "consoleEntries",
             EditorHostValue::List(
-                snapshot
-                    .console_entries
-                    .clone()
+                console_entries_with_diagnostics(snapshot)
                     .into_iter()
                     .map(console_entry_value)
+                    .collect(),
+            ),
+        ),
+        (
+            "diagnostics",
+            EditorHostValue::List(
+                snapshot
+                    .diagnostics
+                    .clone()
+                    .into_iter()
+                    .map(diagnostic_value)
+                    .collect(),
+            ),
+        ),
+        (
+            "nodeDiagnostics",
+            EditorHostValue::List(
+                snapshot
+                    .diagnostics
+                    .iter()
+                    .filter(|diagnostic| diagnostic.node_id().is_some())
+                    .cloned()
+                    .map(diagnostic_value)
                     .collect(),
             ),
         ),
@@ -5443,6 +5463,24 @@ fn console_entry_value(entry: ConsoleEntry) -> EditorHostValue {
         ("level", entry.level.label().into()),
         ("message", entry.message.into()),
         ("source", entry.source.into()),
+    ])
+}
+
+fn diagnostic_value(diagnostic: EditorDiagnostic) -> EditorHostValue {
+    let (node_id, node_name) = match &diagnostic.scope {
+        EditorDiagnosticScope::Node { node_id, node_name } => (node_id.clone(), node_name.clone()),
+        EditorDiagnosticScope::Project => (String::new(), String::new()),
+    };
+    object([
+        ("code", diagnostic.code.label().into()),
+        ("severity", diagnostic.severity.label().into()),
+        ("scope", diagnostic.scope_label().into()),
+        ("source", diagnostic.source.into()),
+        ("subject", diagnostic.subject.into()),
+        ("message", diagnostic.message.into()),
+        ("remedy", diagnostic.remedy.unwrap_or_default().into()),
+        ("nodeId", node_id.into()),
+        ("nodeName", node_name.into()),
     ])
 }
 
@@ -8267,6 +8305,69 @@ mod tests {
         assert_eq!(i64_field(&value, "inspectorSelectionCount"), 1);
         assert!(bool_field(&value, "inspectorLocked"));
         assert!(bool_field(&value, "inspectorDebug"));
+    }
+
+    #[test]
+    fn headless_snapshot_reports_validation_diagnostics() {
+        let mut state = EditorState::default();
+        state.set_component_manifest(DescriptorManifest::new());
+        let mut node = Node::new("player", "Player");
+        node.components.insert(
+            "SpriteRenderer2D".to_string(),
+            toml::Value::Table(toml::Table::new()),
+        );
+        state.set_nodes(vec![node]);
+        let mut host = EditorHost::with_service(EditorService::from_state(state));
+
+        let response = host.dispatch(EditorHostRequest::value("Acacia.Editor.Headless.Snapshot"));
+
+        assert!(response.is_success());
+        let value = response.value.unwrap();
+        assert_eq!(list_field(&value, "diagnostics").len(), 1);
+        assert_eq!(list_field(&value, "nodeDiagnostics").len(), 1);
+        assert_eq!(list_field(&value, "consoleEntries").len(), 1);
+        let diagnostic = &list_field(&value, "nodeDiagnostics")[0];
+        assert_eq!(
+            string_field(diagnostic, "code"),
+            "MissingComponentDescriptor"
+        );
+        assert_eq!(string_field(diagnostic, "nodeId"), "player");
+        assert_eq!(string_field(diagnostic, "source"), "validation");
+    }
+
+    #[test]
+    fn console_route_filters_validation_diagnostics() {
+        let mut state = EditorState::default();
+        state.set_component_manifest(DescriptorManifest::new());
+        state.report_info("Editor ready", "editor");
+        let mut node = Node::new("player", "Player");
+        node.components.insert(
+            "SpriteRenderer2D".to_string(),
+            toml::Value::Table(toml::Table::new()),
+        );
+        state.set_nodes(vec![node]);
+        let mut host = EditorHost::with_service(EditorService::from_state(state));
+
+        let entries = host.dispatch(
+            EditorHostRequest::value("Acacia.Editor.Diagnostics.EditorConsole.GetEntries")
+                .with_argument(
+                    "filter",
+                    object([
+                        ("minimumLevel", "Warn".into()),
+                        ("category", "validation".into()),
+                        ("search", "SpriteRenderer2D".into()),
+                    ]),
+                ),
+        );
+
+        assert!(entries.is_success());
+        let Some(EditorHostValue::List(entries)) = entries.value else {
+            panic!("expected console entry list");
+        };
+        assert_eq!(entries.len(), 1);
+        assert_eq!(string_field(&entries[0], "level"), "Warn");
+        assert_eq!(string_field(&entries[0], "source"), "validation");
+        assert!(string_field(&entries[0], "message").contains("SpriteRenderer2D"));
     }
 
     #[test]

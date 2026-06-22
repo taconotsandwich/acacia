@@ -1,6 +1,5 @@
 ---
 source: crates/acacia-editor/tests/ux_snapshots.rs
-assertion_line: 172
 expression: "normalize_snapshot(snapshot, Some(&project_dir))"
 ---
 {
@@ -573,6 +572,7 @@ expression: "normalize_snapshot(snapshot, Some(&project_dir))"
           "source": "assets"
         }
       ],
+      "diagnostics": [],
       "inspectorDebug": false,
       "inspectorFields": [
         {
@@ -732,6 +732,7 @@ expression: "normalize_snapshot(snapshot, Some(&project_dir))"
       "isProjectDirty": true,
       "isProjectSettingsDirty": false,
       "isWorldDirty": true,
+      "nodeDiagnostics": [],
       "nodes": [
         {
           "children": [],
