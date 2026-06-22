@@ -45,6 +45,11 @@ public sealed record WorldNodeInfo(
     bool IsActive,
     IReadOnlyList<NodeRef> Children);
 
+public sealed record NodeViewportState(
+    bool VisibleInViewport = true,
+    bool Pickable = true,
+    bool Locked = false);
+
 public sealed record SelectionChangedEvent(
     IReadOnlyList<NodeRef> Previous,
     IReadOnlyList<NodeRef> Current);
@@ -157,6 +162,14 @@ public static class WorldNodes
         EditorApi.NotReady(
             EditorApi.Arg("node", node),
             EditorApi.Arg("enabled", enabled));
+
+    public static NodeViewportState GetViewportState(NodeRef node) =>
+        EditorApi.NotReady<NodeViewportState>(EditorApi.Arg("node", node));
+
+    public static void SetViewportState(NodeRef node, NodeViewportState state) =>
+        EditorApi.NotReady(
+            EditorApi.Arg("node", node),
+            EditorApi.Arg("state", state));
 
     /// <summary>Get a 2D node's planar transform.</summary>
     public static EditorTransform2D GetTransform2D(NodeRef node) =>

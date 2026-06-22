@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Numerics;
 using System.Text.Json;
 using Acacia.Editor;
+using Acacia.Editor.Authoring;
 using Acacia.Editor.Assets;
 using Acacia.Editor.Build;
 using Acacia.Editor.Diagnostics;
@@ -926,6 +927,10 @@ public sealed class EditorApiSurfaceTests
         Assert.Contains(methods, method => method.Name == "RegisterCommand");
         Assert.Contains(methods, method => method.Name == "RegisterMenuItem");
         Assert.Contains(methods, method => method.Name == "RegisterShortcut");
+        Assert.Contains(methods, method => method.Name == "RegisterCreateNode");
+        Assert.Contains(methods, method => method.Name == "RegisterTool");
+        Assert.Contains(methods, method => method.Name == "RegisterAssetAction");
+        Assert.Contains(methods, method => method.Name == "RegisterAssetPreviewProvider");
         Assert.Contains(methods, method => method.Name == "RegisterInspector");
         Assert.Contains(methods, method => method.Name == "RegisterImporter");
         Assert.Contains(methods, method => method.Name == "RegisterPostprocessor");
@@ -1155,6 +1160,120 @@ public sealed class EditorApiSurfaceTests
     }
 
     [Fact]
+    public void NativeEditorHost_BacksManagedEditorDeclarations()
+    {
+        var transport = new RecordingTransport();
+        var host = new NativeEditorHost(transport);
+        var commandRan = false;
+        AssetActionContext? assetAction = null;
+
+        using (EditorApi.InstallBridge(new EditorHostBridge(host)))
+        {
+            EditorCommands.Register(
+                new CommandDescriptor("acacia.tests.command", "Test Command", "Tests", "Runs a test command."),
+                _ => commandRan = true);
+            EditorCommands.RegisterMenuItem(new MenuItemDescriptor("Tests/Test Command", "acacia.tests.command", 10));
+            EditorCommands.RegisterShortcut(new ShortcutBinding("acacia.tests.command", "Ctrl+T"));
+
+            EditorCommands.Execute("acacia.tests.command");
+
+            Assert.True(commandRan);
+            Assert.Equal("acacia.tests.command", Assert.Single(EditorCommands.GetRegisteredCommands()).Id);
+            Assert.Equal("Tests/Test Command", Assert.Single(EditorCommands.GetRegisteredMenuItems()).Path);
+            Assert.Equal("Ctrl+T", Assert.Single(EditorCommands.GetRegisteredShortcuts()).Shortcut);
+            Assert.Equal("acacia.tests.command", Assert.Single(EditorCommands.Search("test")).Id);
+
+            EditorCreateMenu.Register(new NodeCreationDescriptor(
+                "acacia.tests.create.node2d",
+                "Create/Node2D",
+                "Node2D",
+                NodeDimension.D2,
+                Array.Empty<ComponentTypeRef>(),
+                "rectangle-group",
+                0,
+                NodeCreationPlacement.Transform2D));
+            EditorTools.Register(new EditorToolDescriptor(
+                "acacia.tests.tool.move",
+                "Move",
+                ViewportTool.Move,
+                EditorTargetDimensions.D2 | EditorTargetDimensions.D3,
+                "move",
+                0));
+            AssetActionRegistry.Register(
+                new AssetActionDescriptor(
+                    "acacia.tests.asset.inspect-css",
+                    "Assets/Inspect CSS",
+                    "Inspect CSS",
+                    new[] { ".css" },
+                    "document-text",
+                    0),
+                context => assetAction = context);
+            AssetPreviewProviderRegistry.Register(() => new TestPreviewProvider());
+            EditorOverlayRegistry.Register(
+                new EditorOverlayDescriptor("acacia.tests.overlay", "Overlay", ViewportMode.World, 0),
+                () => new TestOverlay());
+
+            var actionContext = new AssetActionContext(
+                "acacia.tests.asset.inspect-css",
+                AssetId.New(),
+                "assets/ui/theme.css",
+                new Dictionary<string, string>());
+            AssetActionRegistry.Execute(actionContext);
+
+            Assert.Equal("acacia.tests.create.node2d", Assert.Single(EditorCreateMenu.GetNodeEntries()).Id);
+            Assert.Equal("acacia.tests.tool.move", Assert.Single(EditorTools.GetRegisteredTools()).Id);
+            Assert.Equal("acacia.tests.asset.inspect-css", Assert.Single(AssetActionRegistry.GetRegisteredActions()).Id);
+            Assert.Equal("acacia.tests.preview", Assert.Single(AssetPreviewProviderRegistry.GetRegisteredProviders()).Id);
+            Assert.Equal("acacia.tests.overlay", Assert.Single(EditorOverlayRegistry.GetRegisteredOverlays()).Id);
+            Assert.Equal(actionContext, assetAction);
+        }
+
+        Assert.Empty(transport.RequestJsons);
+    }
+
+    [Fact]
+    public void NativeEditorHost_RejectsInvalidManagedEditorDeclarations()
+    {
+        var transport = new RecordingTransport();
+        var host = new NativeEditorHost(transport);
+
+        using (EditorApi.InstallBridge(new EditorHostBridge(host)))
+        {
+            EditorCommands.Register(
+                new CommandDescriptor("acacia.tests.command", "Test Command", "Tests", "Runs a test command."),
+                _ => { });
+
+            Assert.Throws<ArgumentException>(
+                () => EditorCommands.Register(
+                    new CommandDescriptor("acacia.tests.command", "Duplicate", "Tests", "Duplicate."),
+                    _ => { }));
+            Assert.Throws<ArgumentException>(
+                () => EditorCommands.RegisterMenuItem(new MenuItemDescriptor("Tests/Missing", "acacia.tests.missing", 0)));
+            Assert.Throws<ArgumentException>(
+                () => EditorCreateMenu.Register(new NodeCreationDescriptor(
+                    "acacia.tests.bad-general-placement",
+                    "Create/Bad",
+                    "Bad",
+                    NodeDimension.General,
+                    Array.Empty<ComponentTypeRef>(),
+                    "document",
+                    0,
+                    NodeCreationPlacement.Transform2D)));
+            Assert.Throws<ArgumentException>(
+                () => EditorCreateMenu.Register(new NodeCreationDescriptor(
+                    "acacia.tests.bad-icon",
+                    "Create/Bad Icon",
+                    "Bad Icon",
+                    NodeDimension.D2,
+                    Array.Empty<ComponentTypeRef>(),
+                    "not-a-heroicon",
+                    0)));
+        }
+
+        Assert.Empty(transport.RequestJsons);
+    }
+
+    [Fact]
     public void NativeEditorHost_BacksManagedInspectorEditorRegistry()
     {
         var transport = new RecordingTransport();
@@ -1185,6 +1304,26 @@ public sealed class EditorApiSurfaceTests
         Assert.True(WorldDocumentId.Empty.IsEmpty);
         Assert.True(BuildProfileId.Empty.IsEmpty);
         Assert.True(ViewportId.Empty.IsEmpty);
+    }
+
+    [Fact]
+    public void ViewportAuthoringSurface_ExposesOptionsAndEditorOnlyNodeState()
+    {
+        var options = new ViewportOptions();
+        var state = new NodeViewportState();
+        var worldMethods = typeof(WorldNodes).GetMethods(BindingFlags.Public | BindingFlags.Static);
+        var viewportProperties = typeof(Viewport).GetProperties(BindingFlags.Public | BindingFlags.Instance);
+
+        Assert.True(options.ShowGrid);
+        Assert.True(options.ShowUiBounds);
+        Assert.True(options.ShowCameraFrames);
+        Assert.True(options.ShowSelectionOutlines);
+        Assert.True(state.VisibleInViewport);
+        Assert.True(state.Pickable);
+        Assert.False(state.Locked);
+        Assert.Contains(worldMethods, method => method.Name == "GetViewportState");
+        Assert.Contains(worldMethods, method => method.Name == "SetViewportState");
+        Assert.Contains(viewportProperties, property => property.Name == "Options");
     }
 
     [Fact]
@@ -1288,6 +1427,20 @@ public sealed class EditorApiSurfaceTests
         public override void OnInspectorGUI(InspectorContext context)
         {
         }
+    }
+
+    private sealed class TestPreviewProvider : AssetPreviewProvider
+    {
+        public override AssetPreviewProviderDescriptor Descriptor =>
+            new("acacia.tests.preview", "Test Preview", new[] { ".css" }, 0);
+
+        public override AssetPreview CreatePreview(AssetInfo asset) =>
+            new(asset.Id, 0, 0, Texture: null);
+    }
+
+    private sealed class TestOverlay : EditorOverlay
+    {
+        public override VisualElement CreateOverlay(WorldGuiContext context) => new();
     }
 
     private sealed class RecordingHost : IEditorHost

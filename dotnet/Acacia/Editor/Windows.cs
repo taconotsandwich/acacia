@@ -1,4 +1,5 @@
 using System.Numerics;
+using Acacia.Editor.Authoring;
 using Acacia.Editor.Assets;
 using Acacia.Editor.Build;
 using Acacia.Editor.Inspection;
@@ -128,6 +129,19 @@ public sealed class EditorPluginContext
     public void RegisterShortcut(ShortcutBinding shortcut) =>
         EditorCommands.RegisterShortcut(shortcut);
 
+    public void RegisterCreateNode(NodeCreationDescriptor descriptor) =>
+        EditorCreateMenu.Register(descriptor);
+
+    public void RegisterTool(EditorToolDescriptor descriptor) =>
+        EditorTools.Register(descriptor);
+
+    public void RegisterAssetAction(AssetActionDescriptor descriptor, Action<AssetActionContext> handler) =>
+        AssetActionRegistry.Register(descriptor, handler);
+
+    public void RegisterAssetPreviewProvider<TProvider>(Func<TProvider> factory)
+        where TProvider : AssetPreviewProvider =>
+        AssetPreviewProviderRegistry.Register(factory);
+
     public void RegisterInspector<TEditor>(
         InspectorEditorDescriptor descriptor,
         Func<TEditor> factory)
@@ -198,6 +212,12 @@ public static class EditorCommands
 
     public static void RegisterShortcut(ShortcutBinding shortcut) =>
         EditorApi.NotReady(EditorApi.Arg("shortcut", shortcut));
+
+    public static IReadOnlyList<MenuItemDescriptor> GetRegisteredMenuItems() =>
+        EditorApi.NotReady<IReadOnlyList<MenuItemDescriptor>>();
+
+    public static IReadOnlyList<ShortcutBinding> GetRegisteredShortcuts() =>
+        EditorApi.NotReady<IReadOnlyList<ShortcutBinding>>();
 }
 
 public static class Docking

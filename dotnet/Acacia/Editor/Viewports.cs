@@ -50,6 +50,19 @@ public readonly record struct ViewportCameraState(
     float Near,
     float Far);
 
+public sealed record ViewportOptions(
+    bool ShowGrid = true,
+    bool ShowUiBounds = true,
+    bool ShowCameraFrames = true,
+    bool ShowIcons = true,
+    bool ShowColliders = false,
+    bool ShowNavigation = false,
+    bool ShowLights = true,
+    bool ShowAudio = false,
+    bool ShowGizmos = true,
+    bool ShowSelectionOutlines = true,
+    bool SnapEnabled = false);
+
 public sealed record PickResult(
     bool Hit,
     NodeRef Node,
@@ -198,6 +211,14 @@ public sealed class Viewport
     public SnapSettings SnapSettings
     {
         get => EditorApi.NotReady<SnapSettings>(EditorApi.Arg("id", Id));
+        set => EditorApi.NotReady(
+            EditorApi.Arg("id", Id),
+            EditorApi.Arg("value", value));
+    }
+
+    public ViewportOptions Options
+    {
+        get => EditorApi.NotReady<ViewportOptions>(EditorApi.Arg("id", Id));
         set => EditorApi.NotReady(
             EditorApi.Arg("id", Id),
             EditorApi.Arg("value", value));

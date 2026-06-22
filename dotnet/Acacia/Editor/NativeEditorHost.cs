@@ -21,6 +21,7 @@ internal sealed class NativeEditorHost : IEditorHost
 {
     private readonly IEditorHostTransport transport;
     private readonly ManagedAssetExtensionRegistry managedAssetExtensions = new();
+    private readonly ManagedEditorDeclarationHost editorDeclarations = new();
     private readonly ManagedEditorUiHost editorUi = new();
     private readonly ManagedEditorWindowHost editorWindows = new();
     private readonly ManagedInspectorEditorRegistry inspectorEditors = new();
@@ -36,6 +37,11 @@ internal sealed class NativeEditorHost : IEditorHost
         if (managedAssetExtensions.TryDispatch(request, out var managedResponse))
         {
             return managedResponse;
+        }
+
+        if (editorDeclarations.TryDispatch(request, out var declarationResponse))
+        {
+            return declarationResponse;
         }
 
         if (editorUi.TryDispatch(request, out var editorUiResponse))
