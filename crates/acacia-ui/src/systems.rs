@@ -27,7 +27,7 @@ use crate::canvas_state::{
     UiFontAssets,
 };
 use crate::css_loader::ExternalStylesheet;
-use crate::dom::DomTree;
+use crate::dom::{DomNode, DomTree};
 use crate::geometry_cache::{GeometryCache, NodeGeometry};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -309,6 +309,9 @@ pub fn build_canvas_state_from_doc(
 }
 
 pub fn replace_canvas_state_document(state: &mut UICanvasState, doc: &crate::document::UIDocument) {
+    if canvas_state_document_matches(state, doc) {
+        return;
+    }
     *state = build_canvas_state_from_doc(
         doc,
         None,
@@ -326,6 +329,36 @@ pub fn replace_canvas_state_document(state: &mut UICanvasState, doc: &crate::doc
         state.depth_test,
         state.face_camera,
     );
+}
+
+fn canvas_state_document_matches(state: &UICanvasState, doc: &crate::document::UIDocument) -> bool {
+    dom_content_matches(&state.dom, &doc.dom)
+        && state.stylesheets == doc.stylesheets
+        // Runtime replacement has no document key, so external hrefs would be
+        // dropped on rebuild. Resolved stylesheet content is compared above.
+        && state.pending_css_keys.is_empty()
+}
+
+fn dom_content_matches(left: &DomTree, right: &DomTree) -> bool {
+    left.root == right.root
+        && left.nodes.len() == right.nodes.len()
+        && left
+            .nodes
+            .iter()
+            .zip(&right.nodes)
+            .all(|(left, right)| dom_node_content_matches(left, right))
+}
+
+fn dom_node_content_matches(left: &DomNode, right: &DomNode) -> bool {
+    left.tag == right.tag
+        && left.id == right.id
+        && left.classes == right.classes
+        && left.attributes == right.attributes
+        && left.text_content == right.text_content
+        && left.parent == right.parent
+        && left.children == right.children
+        && left.pseudo_state == right.pseudo_state
+        && left.scroll_offset == right.scroll_offset
 }
 
 /// Resolve an external stylesheet `href` against the document's own catalog
@@ -3033,6 +3066,77 @@ mod tests {
             cache_len_before,
             "clean re-layout should not change the measure cache"
         );
+    }
+
+    #[test]
+    fn replace_canvas_state_document_skips_identical_runtime_snapshot() {
+        let (mut world, entity) = world_with_text_in_container(60.0, "hello world wrapping text");
+        ui_layout_system(&mut world);
+
+        let (same_document, cache_len_before) = {
+            let store = world.get_resource::<UiDocumentStore>().unwrap();
+            let state = store.get(entity).unwrap();
+            assert!(
+                !state
+                    .dom
+                    .nodes
+                    .iter()
+                    .any(|node| node.dirty.contains(DirtyFlags::LAYOUT_DIRTY)),
+                "layout pass should clear layout dirtiness before replacement"
+            );
+            assert!(
+                !state.measure_cache.is_empty(),
+                "text layout should populate the measure cache"
+            );
+            (
+                crate::document::UIDocument {
+                    dom: state.dom.clone(),
+                    stylesheets: state.stylesheets.clone(),
+                    css_hrefs: Vec::new(),
+                },
+                state.measure_cache.len(),
+            )
+        };
+
+        {
+            let store = world.get_resource_mut::<UiDocumentStore>().unwrap();
+            let state = store.get_mut(entity).unwrap();
+            replace_canvas_state_document(state, &same_document);
+            assert_eq!(
+                state.measure_cache.len(),
+                cache_len_before,
+                "identical runtime snapshots must preserve shaped text cache"
+            );
+            assert!(
+                !state
+                    .dom
+                    .nodes
+                    .iter()
+                    .any(|node| node.dirty.contains(DirtyFlags::LAYOUT_DIRTY)),
+                "identical runtime snapshots must not dirty layout"
+            );
+        }
+
+        let mut changed_document = same_document.clone();
+        changed_document.dom.nodes[text_child_idx() as usize].text_content =
+            Some("changed text".to_string());
+        {
+            let store = world.get_resource_mut::<UiDocumentStore>().unwrap();
+            let state = store.get_mut(entity).unwrap();
+            replace_canvas_state_document(state, &changed_document);
+            assert!(
+                state.measure_cache.is_empty(),
+                "changed runtime snapshots rebuild state and clear stale measure cache"
+            );
+            assert!(
+                state
+                    .dom
+                    .nodes
+                    .iter()
+                    .any(|node| node.dirty.contains(DirtyFlags::LAYOUT_DIRTY)),
+                "changed runtime snapshots must dirty layout"
+            );
+        }
     }
 
     fn scaled_overlay_state(reference_resolution: [f32; 2]) -> UICanvasState {

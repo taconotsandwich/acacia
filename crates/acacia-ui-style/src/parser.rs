@@ -14,19 +14,19 @@ pub enum StyleParseError {
     Parse(String),
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct StyleRule {
     pub selectors: SelectorList<AcaciaSelector>,
     pub declarations: Vec<Declaration>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Declaration {
     pub property: CssProperty,
     pub important: bool,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Stylesheet {
     pub rules: Vec<StyleRule>,
 }
