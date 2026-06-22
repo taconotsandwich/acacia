@@ -5,6 +5,7 @@ namespace Acacia.Editor;
 internal sealed class ManagedEditorWindowHost
 {
     private const string RegisterApi = "Acacia.Editor.Windows.EditorWindowRegistry.Register";
+    private const string GetRegisteredWindowsApi = "Acacia.Editor.Windows.EditorWindowRegistry.GetRegisteredWindows";
     private const string OpenApi = "Acacia.Editor.Windows.EditorWindowRegistry.Open";
     private const string CloseApi = "Acacia.Editor.Windows.EditorWindowRegistry.Close";
     private const string GetOpenWindowsApi = "Acacia.Editor.Windows.EditorWindowRegistry.GetOpenWindows";
@@ -19,6 +20,7 @@ internal sealed class ManagedEditorWindowHost
             response = request.Api switch
             {
                 RegisterApi => Register(request),
+                GetRegisteredWindowsApi => EditorHostResponse.Success(GetRegisteredWindows()),
                 OpenApi => Open(request),
                 CloseApi => Close(request),
                 GetOpenWindowsApi => EditorHostResponse.Success(GetOpenWindows()),
@@ -37,10 +39,20 @@ internal sealed class ManagedEditorWindowHost
         }
 
         return request.Api is RegisterApi
+            or GetRegisteredWindowsApi
             or OpenApi
             or CloseApi
             or GetOpenWindowsApi;
     }
+
+    private IReadOnlyList<EditorWindowDescriptor> GetRegisteredWindows() =>
+        registrations
+            .Values
+            .Select(registration => registration.Descriptor)
+            .OrderBy(descriptor => descriptor.Category, StringComparer.Ordinal)
+            .ThenBy(descriptor => descriptor.Title, StringComparer.Ordinal)
+            .ThenBy(descriptor => descriptor.Id, StringComparer.Ordinal)
+            .ToArray();
 
     private IReadOnlyList<string> GetOpenWindows() =>
         openWindows.Keys.OrderBy(id => id, StringComparer.Ordinal).ToArray();

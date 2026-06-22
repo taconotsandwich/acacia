@@ -178,6 +178,9 @@ public static class EditorWindowRegistry
             EditorApi.Arg("descriptor", descriptor),
             EditorApi.Arg("factory", factory));
 
+    public static IReadOnlyList<EditorWindowDescriptor> GetRegisteredWindows() =>
+        EditorApi.NotReady<IReadOnlyList<EditorWindowDescriptor>>();
+
     public static void Open(string id) =>
         EditorApi.NotReady(EditorApi.Arg("id", id));
 

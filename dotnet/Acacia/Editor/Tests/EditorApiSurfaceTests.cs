@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Numerics;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using Acacia.Editor;
 using Acacia.Editor.Authoring;
@@ -866,6 +867,7 @@ public sealed class EditorApiSurfaceTests
     {
         return method.IsSpecialName
             || method.ContainsGenericParameters
+            || method.GetCustomAttribute<UnmanagedCallersOnlyAttribute>() is not null
             || method.DeclaringType?.Namespace == "Acacia.Editor.Persistence"
             || method.Name == nameof(EditorReflection.IsInspectableComponent);
     }
@@ -1140,6 +1142,8 @@ public sealed class EditorApiSurfaceTests
                 new EditorWindowDescriptor("mounted", "Mounted", "Tests", DockArea.Left),
                 () => window);
 
+            Assert.Equal("mounted", Assert.Single(EditorWindowRegistry.GetRegisteredWindows()).Id);
+
             EditorWindowRegistry.Open("mounted");
 
             Assert.True(window.EnabledCalled);
@@ -1229,6 +1233,18 @@ public sealed class EditorApiSurfaceTests
         }
 
         Assert.Empty(transport.RequestJsons);
+    }
+
+    [Fact]
+    public void EditorPluginBootstrap_LoadsStartupDeclarations()
+    {
+        var declarations = EditorPluginBootstrap.LoadStartupDeclarationsForTesting(Array.Empty<string>());
+
+        Assert.Contains(declarations.LoadedPluginAssemblies, assembly => assembly == "Acacia.Editor");
+        Assert.Contains(declarations.NodeCreations, creation => creation.Id == "acacia.create.general");
+        Assert.Contains(declarations.NodeCreations, creation => creation.Id == "acacia.create.camera2d");
+        Assert.Contains(declarations.NodeCreations, creation => creation.Id == "acacia.create.ui.image");
+        Assert.Contains(declarations.Tools, tool => tool.Id == "acacia.tool.move");
     }
 
     [Fact]

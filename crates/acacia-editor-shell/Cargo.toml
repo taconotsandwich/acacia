@@ -33,6 +33,8 @@ acacia-physics2d = { path = "../acacia-physics2d" }
 acacia-render = { path = "../acacia-render", features = ["profiler-gpu"] }
 acacia-profiler = { path = "../acacia-profiler" }
 acacia-sprite = { path = "../acacia-sprite" }
+acacia-runtime = { path = "../acacia-runtime" }
+acacia-scripting = { path = "../acacia-scripting", features = ["dotnet"] }
 acacia-tilemap = { path = "../acacia-tilemap" }
 acacia-ui = { path = "../acacia-ui" }
 acacia-ui-paint = { path = "../acacia-ui-paint" }
@@ -46,6 +48,7 @@ rfd = "0.17"
 opener = { version = "0.8", features = ["reveal"] }
 serde = { workspace = true }
 serde_json = { workspace = true }
+thiserror = { workspace = true }
 toml = { workspace = true }
 image = { workspace = true }
 base64 = { workspace = true }

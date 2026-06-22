@@ -69,6 +69,7 @@ cd "$ROOT_DIR"
 if [[ "$BUILD" == 1 ]]; then
   dotnet build "$ROOT_DIR/dotnet/Acacia/SourceGenerator/Acacia.SourceGenerator.csproj" -c "$DOTNET_CONFIG" --nologo -v quiet
   dotnet build "$ROOT_DIR/dotnet/Acacia/Engine/Acacia.Engine.csproj" -c "$DOTNET_CONFIG" --nologo -v quiet -p:AcaciaEditor=true
+  dotnet build "$ROOT_DIR/dotnet/Acacia/Editor/Acacia.Editor.csproj" -c "$DOTNET_CONFIG" --nologo -v quiet -p:AcaciaEditor=true
   dotnet build "$ROOT_DIR/dotnet/Acacia/FieldScanner/FieldScanner.csproj" -c "$DOTNET_CONFIG" --nologo -v quiet
   if [[ "$PROFILE" == "release" ]]; then
     cargo build -p acacia-editor-shell --release
@@ -92,11 +93,15 @@ ln -sf "$BIN" "$MACOS_DIR/acacia-editor-shell"
 PROJECT_ENV="$(printf '%q' "$PROJECT_PATH")"
 
 DOTNET_ENGINE_DIR="$ROOT_DIR/dotnet/Acacia/Engine/bin/$DOTNET_CONFIG/net10.0"
+DOTNET_EDITOR_DIR="$ROOT_DIR/dotnet/Acacia/Editor/bin/$DOTNET_CONFIG/net10.0"
 DOTNET_SOURCE_GENERATOR_DIR="$ROOT_DIR/dotnet/Acacia/SourceGenerator/bin/$DOTNET_CONFIG/netstandard2.0"
 DOTNET_FIELD_SCANNER_DIR="$ROOT_DIR/dotnet/Acacia/FieldScanner/bin/$DOTNET_CONFIG/net10.0"
 rm -rf "$DOTNET_BUNDLE_DIR"
 mkdir -p "$DOTNET_BUNDLE_DIR"
 cp "$DOTNET_ENGINE_DIR/Acacia.Engine.dll" "$DOTNET_BUNDLE_DIR/"
+cp "$DOTNET_EDITOR_DIR/Acacia.Editor.dll" "$DOTNET_BUNDLE_DIR/"
+cp "$DOTNET_EDITOR_DIR/Acacia.Editor.deps.json" "$DOTNET_BUNDLE_DIR/"
+cp "$DOTNET_EDITOR_DIR/Acacia.Editor.runtimeconfig.json" "$DOTNET_BUNDLE_DIR/"
 cp "$DOTNET_SOURCE_GENERATOR_DIR/Acacia.SourceGenerator.dll" "$DOTNET_BUNDLE_DIR/"
 cp "$DOTNET_FIELD_SCANNER_DIR"/* "$DOTNET_BUNDLE_DIR/"
 

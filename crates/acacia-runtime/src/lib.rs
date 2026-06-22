@@ -776,7 +776,7 @@ struct ManagedCoreClrRuntimeResource {
 impl acacia_ecs::Resource for ManagedCoreClrRuntimeResource {}
 
 #[cfg(not(target_arch = "wasm32"))]
-fn shared_coreclr_host(
+pub fn shared_coreclr_host(
     runtime_config: &std::path::Path,
 ) -> Result<
     &'static acacia_scripting::hosting::bridge::CoreClrHost,
