@@ -23,11 +23,11 @@ pub enum ProjectTemplateChoice {
 
 impl ProjectTemplateChoice {
     /// Decode the bridge's integer template key (0 = Default 3D, 1 = 2D).
-    /// Any unknown value falls back to the 3D default.
-    pub fn from_key(key: i32) -> Self {
+    pub fn from_key(key: i32) -> Option<Self> {
         match key {
-            1 => ProjectTemplateChoice::Game2D,
-            _ => ProjectTemplateChoice::Default3D,
+            0 => Some(ProjectTemplateChoice::Default3D),
+            1 => Some(ProjectTemplateChoice::Game2D),
+            _ => None,
         }
     }
 
@@ -122,17 +122,13 @@ mod tests {
     fn template_choice_round_trips_keys() {
         assert_eq!(
             ProjectTemplateChoice::from_key(0),
-            ProjectTemplateChoice::Default3D
+            Some(ProjectTemplateChoice::Default3D)
         );
         assert_eq!(
             ProjectTemplateChoice::from_key(1),
-            ProjectTemplateChoice::Game2D
+            Some(ProjectTemplateChoice::Game2D)
         );
-        // Unknown keys fall back to the 3D default.
-        assert_eq!(
-            ProjectTemplateChoice::from_key(7),
-            ProjectTemplateChoice::Default3D
-        );
+        assert_eq!(ProjectTemplateChoice::from_key(7), None);
         assert_eq!(
             ProjectTemplateChoice::Default3D.to_template(),
             ProjectTemplate::Default
