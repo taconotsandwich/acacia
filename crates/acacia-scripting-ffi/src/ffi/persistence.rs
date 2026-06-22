@@ -11,16 +11,13 @@ use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::StatusCode;
 
 fn ensure_manager(world: &mut World) -> Result<&mut PersistenceManager, StatusCode> {
-    if world.get_resource::<PersistenceManager>().is_none() {
-        let manager = PersistenceManager::desktop("acacia", 10).map_err(map_error)?;
-        world.insert_resource(manager);
-    }
-
     world
         .get_resource_mut::<PersistenceManager>()
         .ok_or_else(|| {
-            set_last_error("PersistenceManager not found");
-            StatusCode::InternalError
+            set_last_error(
+                "PersistenceManager not configured for this runtime; install an explicit persistence backend before using save APIs",
+            );
+            StatusCode::MissingRequiredComponent
         })
 }
 
@@ -689,6 +686,30 @@ mod tests {
             assert_eq!(status, StatusCode::Ok);
             assert_eq!(exists, 1);
         });
+    }
+
+    #[test]
+    fn save_ffi_requires_explicit_persistence_manager() {
+        let mut world = World::new();
+        let _guard = enter_world_ptr(&mut world as *mut World).unwrap();
+        let mut table = toml::value::Table::new();
+        table.insert("score".to_string(), toml::Value::Integer(5));
+        let encoded = encode_fields(&table).unwrap();
+
+        let status = unsafe {
+            acacia_save_write(
+                0,
+                1,
+                encoded.as_ptr(),
+                encoded.len() as u32,
+                std::ptr::null(),
+                std::ptr::null(),
+                0,
+            )
+        };
+
+        assert_eq!(status, StatusCode::MissingRequiredComponent);
+        assert!(world.get_resource::<PersistenceManager>().is_none());
     }
 
     #[test]

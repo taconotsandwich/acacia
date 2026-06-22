@@ -518,6 +518,52 @@ impl RuntimePlayBackend {
         Ok(())
     }
 
+    fn configure_play_persistence(app: &mut App, project_root: &Path) -> Result<(), PlayError> {
+        let manifest = match ProjectManifest::load(project_root) {
+            Ok(manifest) => manifest,
+            Err(ManifestError::NotFound(_)) => ProjectManifest::default(),
+            Err(err) => {
+                return Err(PlayError::backend(format!(
+                    "failed to load project manifest for play mode persistence: {err}"
+                )));
+            }
+        };
+
+        let encryption = manifest
+            .persistence
+            .encryption
+            .parse::<acacia_asset::persistence::PersistenceEncryption>()
+            .map_err(|err| {
+                PlayError::backend(format!(
+                    "invalid play mode persistence encryption config: {err}"
+                ))
+            })?;
+        let integrity = manifest
+            .persistence
+            .integrity
+            .parse::<acacia_asset::persistence::PersistenceIntegrity>()
+            .map_err(|err| {
+                PlayError::backend(format!(
+                    "invalid play mode persistence integrity config: {err}"
+                ))
+            })?;
+        if encryption != acacia_asset::persistence::PersistenceEncryption::None
+            || integrity != acacia_asset::persistence::PersistenceIntegrity::None
+        {
+            return Err(PlayError::backend(
+                "editor play mode persistence does not support protected save data yet; set persistence encryption and integrity to 'none' for play mode",
+            ));
+        }
+
+        let root = project_root.join(".acacia").join("play-user-data");
+        app.world
+            .insert_resource(acacia_asset::PersistenceManager::filesystem(
+                root,
+                manifest.persistence.max_save_slots,
+            ));
+        Ok(())
+    }
+
     /// Load and attach the project's built C# scripts into `app`, wiring console
     /// log capture. Returns `Ok(Some(state))` when managed scripts loaded,
     /// `Ok(None)` when there was no managed assembly, or `Err` on failure.
@@ -620,6 +666,7 @@ impl PlayModeBackend for RuntimePlayBackend {
         // not link (input/audio/navigation) are simply absent from the registry and
         // their files skipped — those subsystems are not part of headless play.
         load_all_settings(&mut app.world, project_root);
+        Self::configure_play_persistence(&mut app, project_root)?;
 
         // Translate the editor's authoring world (components keyed by name) into
         // the canonical descriptor-id form the runtime loader expects. Keep the
@@ -1718,6 +1765,76 @@ mod tests {
                 .iter()
                 .any(|feature| feature.id == "acacia::ui_overlay"),
             "play render snapshots must install the UI overlay feature"
+        );
+    }
+
+    #[test]
+    fn enter_configures_project_scoped_persistence() {
+        let project = tempfile::tempdir().unwrap();
+        let mut backend = RuntimePlayBackend::new();
+        let world = two_root_world();
+
+        backend.enter(&world, project.path()).unwrap();
+        let session = backend.session.as_mut().unwrap();
+        let manager = session
+            .app
+            .world
+            .get_resource::<acacia_asset::PersistenceManager>()
+            .expect("play mode must install explicit persistence");
+        assert_eq!(manager.max_save_slots(), 10);
+
+        let mut data = toml::value::Table::new();
+        data.insert("score".to_string(), toml::Value::Integer(9));
+        manager.write_save(0, 1, data, Default::default()).unwrap();
+
+        assert!(
+            project
+                .path()
+                .join(".acacia/play-user-data/saves/slot_0.toml")
+                .exists(),
+            "play mode saves must go to project-local user data, not a global fallback path"
+        );
+    }
+
+    #[test]
+    fn enter_uses_manifest_save_slot_limit() {
+        let project = tempfile::tempdir().unwrap();
+        std::fs::write(
+            project.path().join("acacia.toml"),
+            "[persistence]\nmax_save_slots = 2\n",
+        )
+        .unwrap();
+        let mut backend = RuntimePlayBackend::new();
+
+        backend.enter(&two_root_world(), project.path()).unwrap();
+
+        let session = backend.session.as_ref().unwrap();
+        let manager = session
+            .app
+            .world
+            .get_resource::<acacia_asset::PersistenceManager>()
+            .expect("play mode must install explicit persistence");
+        assert_eq!(manager.max_save_slots(), 2);
+    }
+
+    #[test]
+    fn enter_rejects_protected_persistence_without_downgrading() {
+        let project = tempfile::tempdir().unwrap();
+        std::fs::write(
+            project.path().join("acacia.toml"),
+            "[persistence]\nencryption = \"aes-256-gcm\"\n",
+        )
+        .unwrap();
+        let mut backend = RuntimePlayBackend::new();
+
+        let err = backend
+            .enter(&two_root_world(), project.path())
+            .unwrap_err();
+
+        assert!(
+            err.to_string()
+                .contains("does not support protected save data"),
+            "protected persistence must fail explicitly instead of silently downgrading: {err}"
         );
     }
 

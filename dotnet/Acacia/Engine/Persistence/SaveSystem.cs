@@ -5,6 +5,25 @@ using System.Text.Json.Serialization;
 
 namespace Acacia.Engine.Persistence;
 
+public enum SaveStorageAvailability
+{
+    Available,
+    Unavailable,
+}
+
+public readonly record struct SaveStorageStatus(
+    SaveStorageAvailability Availability,
+    string Detail)
+{
+    public bool IsAvailable => Availability == SaveStorageAvailability.Available;
+
+    public static SaveStorageStatus Available() =>
+        new(SaveStorageAvailability.Available, string.Empty);
+
+    public static SaveStorageStatus Unavailable(string detail) =>
+        new(SaveStorageAvailability.Unavailable, detail);
+}
+
 public static class SaveSystem
 {
     private static readonly ConcurrentDictionary<int, SemaphoreSlim> SlotLocks = new();
@@ -127,6 +146,19 @@ public static class SaveSystem
         finally
         {
             gate.Release();
+        }
+    }
+
+    public static SaveStorageStatus GetStorageStatus()
+    {
+        try
+        {
+            _ = ListSlots();
+            return SaveStorageStatus.Available();
+        }
+        catch (Exception ex) when (IsStorageStatusException(ex))
+        {
+            return SaveStorageStatus.Unavailable(ex.Message);
         }
     }
 
@@ -1017,5 +1049,15 @@ public static class SaveSystem
     {
         if (status != StatusCode.Ok)
             throw new InvalidOperationException(global::Acacia.Engine.NativeErrors.Describe(message, status));
+    }
+
+    private static bool IsStorageStatusException(Exception ex)
+    {
+        return ex is InvalidOperationException
+            or IOException
+            or InvalidDataException
+            or JsonException
+            or NotSupportedException
+            or UnauthorizedAccessException;
     }
 }
