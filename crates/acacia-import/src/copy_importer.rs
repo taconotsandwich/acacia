@@ -1,10 +1,7 @@
 use std::fs;
 use std::path::Path;
 
-use acacia_asset::{
-    hash_file, read_acaciadata_type_header, AssetRegistryError, ImportContext, ImportResult,
-    Importer,
-};
+use acacia_asset::{hash_file, AssetRegistryError, ImportContext, ImportResult, Importer};
 
 pub struct CopyImporter;
 
@@ -28,10 +25,6 @@ impl Importer for CopyImporter {
             "ttf",
             "woff",
             "woff2",
-            // Material assets and project settings all use the
-            // `.acaciadata` TOML envelope with a `type = "..."` header.
-            // See acacia_asset::acaciadata for the format.
-            "acaciadata",
             // .acmorph is bincode-binary, kept separate from .acaciadata.
             "acmorph",
             "morph",
@@ -63,15 +56,6 @@ impl Importer for CopyImporter {
             "acmorph" | "morph" => "MorphTargetData".to_string(),
             "terrain" => "TerrainData".to_string(),
             "terrain-tile" => "TerrainTileData".to_string(),
-            "acaciadata" => {
-                // Material/data-asset type is encoded in the file's
-                // `type = "..."` header. Material loaders register
-                // `"acacia.material.unlit"`, `"acacia.material.pbr"`, and
-                // `"acacia.material.stylized"` as type-name aliases (see
-                // `acacia_loader::server::catalog_type_aliases`), so the
-                // header value can be stored verbatim in the registry.
-                read_acaciadata_type_header(source).unwrap_or_else(|| "TextAsset".to_string())
-            }
             "txt" | "json" | "toml" | "yaml" => "TextAsset".to_string(),
             _ => "BinaryAsset".to_string(),
         };
@@ -84,11 +68,6 @@ impl Importer for CopyImporter {
         ))
     }
 }
-
-// `.acaciadata` header parsing now lives in `acacia_asset::acaciadata`
-// so importers (this file) and runtime loaders (acacia-material, etc.)
-// agree on the envelope shape from one place. See its `tests` module for
-// the round-trip coverage the local copy used to provide.
 
 #[cfg(test)]
 mod tests {

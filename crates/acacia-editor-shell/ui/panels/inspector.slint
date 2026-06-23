@@ -443,8 +443,12 @@ component ObjectReferenceField inherits Rectangle {
     in property <bool> tooltip-above: false;
     in property <length> control-height: 24px;
     in property <length> text-size: Theme.font-body;
+    property <bool> has-open-action: root.editor-kind == "asset" && root.raw-value != "";
+    property <length> open-action-width: root.has-open-action ? 22px : 0px;
     // Emits the chosen option's raw value ("" clears the reference).
     callback selected(string);
+    // Explicit asset navigation, separate from picking a new reference.
+    callback open-requested(string);
 
     property <string> effective-tooltip: root.tooltip != "" ? root.tooltip : root.current-value;
     // True while an acceptable asset drag hovers the field; tints the border and
@@ -483,6 +487,18 @@ component ObjectReferenceField inherits Rectangle {
             overflow: elide;
         }
 
+        if root.has-open-action: Rectangle {
+            width: 18px;
+            height: 100%;
+            AlignedIcon {
+                source: Icons.open-external;
+                tint: root.enabled ? Theme.dim-text : Theme.dim-text.darker(0.2);
+                icon-size: 12px;
+                width: 18px;
+                height: 100%;
+            }
+        }
+
         Rectangle {
             width: 16px;
             height: 100%;
@@ -497,6 +513,8 @@ component ObjectReferenceField inherits Rectangle {
     }
 
     touch := TouchArea {
+        width: Math.max(0px, root.width - root.open-action-width);
+        height: root.height;
         mouse-cursor: root.enabled ? MouseCursor.pointer : MouseCursor.default;
         clicked => {
             if (root.enabled) {
@@ -514,6 +532,19 @@ component ObjectReferenceField inherits Rectangle {
                 // mirror). See reference-picker-opened.
                 EditorBridge.reference-picker-opened(root.editor-kind, root.expected-asset-kind);
                 picker.show();
+            }
+        }
+    }
+
+    if root.has-open-action: TouchArea {
+        x: Math.max(0px, root.width - root.open-action-width - 16px);
+        y: 0;
+        width: root.open-action-width;
+        height: root.height;
+        mouse-cursor: root.enabled ? MouseCursor.pointer : MouseCursor.default;
+        clicked => {
+            if (root.enabled) {
+                root.open-requested(root.raw-value);
             }
         }
     }
@@ -1979,6 +2010,9 @@ component FieldEditorRow inherits Rectangle {
             } else {
                 EditorBridge.edit-component-field(root.item.component, root.item.field-key, value);
             }
+        }
+        open-requested(value) => {
+            EditorBridge.open-reference-asset(value);
         }
     }
 

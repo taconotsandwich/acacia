@@ -1652,8 +1652,12 @@ keys = ["{key}"]
         add_asset_catalog(
             &mut server,
             &[
-                ("clips/source.acclip", source_id, "AnimationClip3D"),
-                ("clips/montage.acclip", montage_clip_id, "AnimationClip3D"),
+                ("clips/source.acaciadata", source_id, "AnimationClip3D"),
+                (
+                    "clips/montage.acaciadata",
+                    montage_clip_id,
+                    "AnimationClip3D",
+                ),
                 ("montages/attack.acmontage", montage_id, "Montage"),
             ],
         );
@@ -1745,7 +1749,7 @@ keys = ["{key}"]
         add_asset_catalog(
             &mut server,
             &[
-                ("clips/motion.acclip", clip_id, "AnimationClip3D"),
+                ("clips/motion.acaciadata", clip_id, "AnimationClip3D"),
                 ("motion/database.acmotiondb", db_id, "MotionDatabase"),
             ],
         );
@@ -3325,7 +3329,7 @@ content_group = 1
 offset = 0
 compressed_size = 5
 uncompressed_size = 5
-keys = ["clips/walk.acclip"]
+keys = ["clips/walk.acaciadata"]
 "#
         ))
         .unwrap();

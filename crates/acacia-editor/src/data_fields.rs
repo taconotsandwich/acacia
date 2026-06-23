@@ -4,7 +4,7 @@
 //! [`crate::material_fields`] — data-asset schemas are discovered from the game's
 //! own C# `AcaciaData` subclasses. The `DataAssetGenerator` bakes a
 //! `Acacia.Generated.DataAssetManifest.Json` constant into the compiled game DLL;
-//! `Acacia.Weaver --metadata` reads it and writes `data_manifest.json` beside
+//! `Acacia.FieldScanner` reads it and writes `data_manifest.json` beside
 //! `behavior_manifest.json` in the editor's scripts-native output. This module
 //! parses that file into a lookup keyed by the data type's name so the inspector
 //! can render a typed, editable row per harvested field.
@@ -21,13 +21,12 @@
 
 use std::path::Path;
 
-use acacia_api_desc::{DescriptorKey, DescriptorRef, FieldType};
+use acacia_api_desc::FieldType;
 use serde::Deserialize;
 
-/// File name of the harvested data-asset manifest, written by shipped metadata extraction
+/// File name of the harvested data-asset manifest, written by `FieldScanner`
 /// into the same `scripts-native` output directory as `behavior_manifest.json`.
 pub const DATA_MANIFEST_FILE: &str = "data_manifest.json";
-const DATA_MANIFEST_SCHEMA_V1: u32 = 1;
 
 /// One harvestable field on a data-asset type: the TOML key it reads/writes
 /// (the verbatim C# field name — the runtime looks fields up by that name with
@@ -101,7 +100,7 @@ impl DataAssetManifest {
     pub fn from_json(text: &str) -> Result<Self, DataManifestError> {
         let file: DataManifestFile =
             serde_json::from_str(text).map_err(|err| DataManifestError::Parse(err.to_string()))?;
-        if file.schema_version != DATA_MANIFEST_SCHEMA_V1 {
+        if file.schema_version != 1 {
             return Err(DataManifestError::UnsupportedVersion(file.schema_version));
         }
         let types = file
@@ -140,173 +139,6 @@ impl DataAssetManifest {
     }
 }
 
-/// Built-in first-party data schemas that are not harvested from project scripts.
-///
-/// These are intentionally not merged into [`DataAssetManifest::type_names`], so
-/// engine internals do not appear in the project's "New Data Asset" menu.
-pub fn builtin_engine_data_schema(type_header: &str) -> Option<DataTypeSchema> {
-    let short = type_header
-        .strip_prefix("Acacia.Engine.")
-        .unwrap_or(type_header);
-    match short {
-        "AcaciaRenderer3DAsset" => Some(renderer_schema(
-            "AcaciaRenderer3DAsset",
-            vec![field("rendering_path", FieldType::I32)],
-        )),
-        "AcaciaRenderer2DAsset" => Some(renderer_schema("AcaciaRenderer2DAsset", Vec::new())),
-        "AcaciaShadowFeature" => Some(feature_schema(
-            "AcaciaShadowFeature",
-            vec![
-                field("atlas_size", FieldType::I32),
-                field("cascade_count", FieldType::I32),
-                field("max_distance", FieldType::F32),
-                field("depth_bias", FieldType::F32),
-                field("slope_bias", FieldType::F32),
-                field("normal_bias", FieldType::F32),
-                field("filter_radius", FieldType::I32),
-                field("cascade_split_lambda", FieldType::F32),
-                field("quality", FieldType::I32),
-            ],
-        )),
-        "AcaciaForwardPlusLightingFeature" => Some(feature_schema(
-            "AcaciaForwardPlusLightingFeature",
-            vec![
-                field("tile_size", FieldType::I32),
-                field("cluster_count_z", FieldType::I32),
-                field("max_lights_per_cluster", FieldType::I32),
-            ],
-        )),
-        "AcaciaSsaoFeature" => Some(feature_schema(
-            "AcaciaSsaoFeature",
-            vec![
-                field("radius", FieldType::F32),
-                field("bias", FieldType::F32),
-                field("sample_count", FieldType::I32),
-            ],
-        )),
-        "AcaciaBloomFeature" => Some(feature_schema(
-            "AcaciaBloomFeature",
-            vec![
-                field("threshold", FieldType::F32),
-                field("intensity", FieldType::F32),
-                field("scatter", FieldType::F32),
-                field("max_iterations", FieldType::I32),
-            ],
-        )),
-        "AcaciaColorGradingFeature" => Some(feature_schema(
-            "AcaciaColorGradingFeature",
-            vec![
-                field("mode", FieldType::I32),
-                field("post_exposure", FieldType::F32),
-                field("contrast", FieldType::F32),
-                field("saturation", FieldType::F32),
-                field("temperature", FieldType::F32),
-                field("tint", FieldType::F32),
-                field("lut", FieldType::String),
-            ],
-        )),
-        "AcaciaAntiAliasingFeature" => Some(feature_schema(
-            "AcaciaAntiAliasingFeature",
-            vec![
-                field("mode", FieldType::I32),
-                field("quality", FieldType::I32),
-                field("sharpness", FieldType::F32),
-            ],
-        )),
-        "AcaciaSkyboxFeature" => Some(feature_schema(
-            "AcaciaSkyboxFeature",
-            vec![
-                field("face_px", FieldType::String),
-                field("face_nx", FieldType::String),
-                field("face_py", FieldType::String),
-                field("face_ny", FieldType::String),
-                field("face_pz", FieldType::String),
-                field("face_nz", FieldType::String),
-                field("intensity", FieldType::F32),
-            ],
-        )),
-        "AcaciaTonemapFeature" => Some(feature_schema(
-            "AcaciaTonemapFeature",
-            vec![
-                field("exposure", FieldType::F32),
-                field("contrast", FieldType::F32),
-            ],
-        )),
-        "AcaciaIndirectDrawFeature" => Some(feature_schema(
-            "AcaciaIndirectDrawFeature",
-            vec![
-                field("max_draws", FieldType::I32),
-                field("compact_draws", FieldType::Bool),
-            ],
-        )),
-        "AcaciaOpaqueFeature"
-        | "AcaciaTransparentFeature"
-        | "AcaciaGBufferFeature"
-        | "AcaciaDepthCopyFeature"
-        | "AcaciaDeferredLightingFeature"
-        | "AcaciaDecalFeature"
-        | "AcaciaRender2DFeature"
-        | "AcaciaUiOverlayFeature"
-        | "AcaciaUiScreenCameraFeature"
-        | "AcaciaUiWorldSpaceFeature"
-        | "AcaciaCompositeFeature"
-        | "AcaciaRendererFeatureAsset"
-        | "AcaciaRenderer3DFeatureAsset"
-        | "AcaciaRenderer2DFeatureAsset" => Some(feature_schema(short, Vec::new())),
-        _ => None,
-    }
-}
-
-fn schema(name: &str, fields: Vec<DataFieldDescriptor>) -> DataTypeSchema {
-    DataTypeSchema {
-        full_name: format!("Acacia.Engine.{name}"),
-        name: name.to_string(),
-        type_id: 0,
-        fields,
-    }
-}
-
-fn feature_schema(name: &str, mut fields: Vec<DataFieldDescriptor>) -> DataTypeSchema {
-    let mut base = vec![
-        field("enabled", FieldType::Bool),
-        field("order", FieldType::I32),
-    ];
-    base.append(&mut fields);
-    schema(name, base)
-}
-
-fn renderer_schema(name: &str, mut fields: Vec<DataFieldDescriptor>) -> DataTypeSchema {
-    fields.extend([
-        field("render_scale", FieldType::F32),
-        field("hdr_format", FieldType::I32),
-        field("ldr_format", FieldType::I32),
-        field("depth_format", FieldType::I32),
-        field("sample_count", FieldType::I32),
-        field(
-            "feature_assets",
-            FieldType::Array {
-                element: Box::new(asset_ref("AcaciaRendererFeatureAsset")),
-            },
-        ),
-    ]);
-    schema(name, fields)
-}
-
-fn field(key: &str, ty: FieldType) -> DataFieldDescriptor {
-    DataFieldDescriptor {
-        key: key.to_string(),
-        ty,
-    }
-}
-
-fn asset_ref(asset_type: &str) -> FieldType {
-    FieldType::AssetRef {
-        asset_type: Some(DescriptorRef::new(
-            DescriptorKey::new(asset_type).expect("built-in asset descriptor key must be valid"),
-        )),
-    }
-}
-
 /// Why a `data_manifest.json` could not be turned into a schema. The inspector
 /// treats every variant as "no editable schema available" and falls back to the
 /// graceful-degradation hint, but the variants are distinct so a caller that
@@ -319,12 +151,11 @@ pub enum DataManifestError {
     #[error("data manifest is invalid: {0}")]
     Parse(String),
 
-    #[error("unsupported data manifest schema version {0}; expected v1")]
+    #[error("unsupported data manifest schema version {0}")]
     UnsupportedVersion(u32),
 }
 
 #[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
 struct DataManifestFile {
     #[serde(rename = "schemaVersion")]
     schema_version: u32,
@@ -333,7 +164,6 @@ struct DataManifestFile {
 }
 
 #[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
 struct DataTypeRaw {
     #[serde(rename = "fullName")]
     full_name: String,
@@ -345,10 +175,7 @@ struct DataTypeRaw {
 }
 
 #[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
 struct DataFieldRaw {
-    #[serde(rename = "name")]
-    _name: String,
     #[serde(rename = "tomlKey")]
     toml_key: String,
     #[serde(rename = "type")]
@@ -448,8 +275,7 @@ mod tests {
 
     #[test]
     fn unsupported_version_is_rejected() {
-        let err =
-            DataAssetManifest::from_json(r#"{"schemaVersion": 99, "types": []}"#).unwrap_err();
+        let err = DataAssetManifest::from_json(r#"{"schemaVersion": 99, "types": []}"#).unwrap_err();
         assert!(matches!(err, DataManifestError::UnsupportedVersion(99)));
     }
 
@@ -457,20 +283,6 @@ mod tests {
     fn malformed_json_is_rejected() {
         let err = DataAssetManifest::from_json("not json").unwrap_err();
         assert!(matches!(err, DataManifestError::Parse(_)));
-    }
-
-    #[test]
-    fn fixed_v1_manifest_records_reject_unknown_fields() {
-        for json in [
-            r#"{"schemaVersion":1,"types":[],"unexpected":true}"#,
-            r#"{"schemaVersion":1,"types":[{"fullName":"G.Data","name":"Data","typeId":1,"fields":[],"unexpected":true}]}"#,
-            r#"{"schemaVersion":1,"types":[{"fullName":"G.Data","name":"Data","typeId":1,"fields":[{"name":"value","tomlKey":"value","type":{"kind":"i32"},"unexpected":true}]}]}"#,
-        ] {
-            assert!(matches!(
-                DataAssetManifest::from_json(json),
-                Err(DataManifestError::Parse(_))
-            ));
-        }
     }
 
     #[test]

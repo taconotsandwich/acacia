@@ -44,6 +44,13 @@ namespace Acacia.Engine
     public abstract class AcaciaScript : Component {}
     public readonly record struct AssetId(System.Guid Value);
     public abstract class Asset { public AssetId Id { get; init; } }
+    [System.AttributeUsage(System.AttributeTargets.Class, Inherited = false)]
+    public sealed class AssetCatalogTypeAttribute : System.Attribute
+    {
+        public AssetCatalogTypeAttribute(string key) { Key = key; }
+        public string Key { get; }
+    }
+    [AssetCatalogType(""Node"")]
     public sealed class NodeAsset : Asset {}
     public readonly record struct AssetRef<T>(AssetId Id) where T : Asset
     {
@@ -534,7 +541,7 @@ partial class AssetSpawner : AcaciaScript
         string? generated = RunGeneratorAndGetSource(source, "GeneratedDescriptorManifest.g.cs");
         Assert.NotNull(generated);
         Assert.Contains("AssetRef", generated);
-        Assert.Contains("NodeAsset", generated);
+        Assert.Contains("Node", generated);
         Assert.Contains("assetRef", generated);
     }
 

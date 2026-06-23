@@ -1584,27 +1584,23 @@ fn registered_type_names<T: Asset>() -> Vec<String> {
         names.push(full.to_string());
     }
     names.extend(
-        catalog_type_aliases(short)
+        catalog_type_names_for_runtime_type(short)
             .iter()
-            .map(|alias| (*alias).to_string()),
+            .map(|name| (*name).to_string()),
     );
     names.sort();
     names.dedup();
     names
 }
 
-fn catalog_type_aliases(short_type_name: &str) -> &'static [&'static str] {
+fn catalog_type_names_for_runtime_type(short_type_name: &str) -> &'static [&'static str] {
     match short_type_name {
         "Image" => &["Texture"],
         "NodeAsset" => &["Node"],
-        // Materials: the legacy alias `"Material"` is kept for back-compat
-        // with catalog entries written before the `.acaciadata` rename;
-        // the namespaced `"acacia.material.<variant>"` aliases are the
-        // new canonical type strings emitted by importers reading the
-        // `.acaciadata` envelope's `type = "..."` header.
-        "UnlitMaterial" => &["Material", "acacia.material.unlit"],
-        "LitMaterial" => &["Material"],
-        "PbrMaterial" => &["Material", "acacia.material.pbr"],
+        // Materials use the namespaced type strings emitted by importers reading
+        // the `.acaciadata` envelope's `type = "..."` header.
+        "UnlitMaterial" => &["acacia.material.unlit"],
+        "PbrMaterial" => &["acacia.material.pbr"],
         "StylizedMaterial" => &["acacia.material.stylized"],
         // Authored particle effects use the namespaced type string emitted by
         // the importer reading the `.acaciadata` envelope's `type = "..."`
@@ -1891,18 +1887,18 @@ keys = ["asset.txt"]
     }
 
     #[test]
-    fn registered_type_names_include_runtime_catalog_aliases() {
+    fn registered_type_names_include_runtime_catalog_keys() {
         let names = registered_type_names::<Image>();
         assert!(names.iter().any(|name| name == "Image"));
         assert!(names.iter().any(|name| name == "Texture"));
     }
 
     #[test]
-    fn catalog_type_aliases_map_particle_effect() {
+    fn catalog_type_names_include_particle_effect_catalog_key() {
         // Authored particle effects resolve via the namespaced type string the
         // importer writes into the `.acaciadata` envelope.
         assert_eq!(
-            catalog_type_aliases("ParticleEffect"),
+            catalog_type_names_for_runtime_type("ParticleEffect"),
             &["acacia.vfx.ParticleEffect"]
         );
     }

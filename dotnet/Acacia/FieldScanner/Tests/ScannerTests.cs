@@ -225,6 +225,7 @@ public class ScannerTests : IClassFixture<ScannerFixture>
         var json = File.ReadAllText(_f.BehaviorFile);
         Assert.Contains("\"schemaVersion\":1", json);
         Assert.Contains("\"fullName\":\"Acacia.FieldScanner.TestFixtures.SimpleScript\"", json);
+        Assert.Contains("\"dimension\":\"general\"", json);
         Assert.Contains("\"fullName\":\"Acacia.FieldScanner.TestFixtures.NonSerializedScript\"", json);
         Assert.DoesNotContain("AbstractScript", json);
     }
@@ -483,11 +484,11 @@ public class ScannerTests : IClassFixture<ScannerFixture>
         // Snake_case key: serde renames the FieldType variant tags only, not the
         // struct-variant fields, so Rust expects "asset_type" verbatim.
         var assetType = ty.GetProperty("asset_type");
-        Assert.Equal("NodeAsset", assetType.GetProperty("key").GetString());
+        Assert.Equal("Node", assetType.GetProperty("key").GetString());
         // Cross-language guarantee: the generator's UUIDv5 helper must match Rust
-        // DescriptorKey::new("NodeAsset").descriptor_id(). This hardcoded value is
-        // Uuid::new_v5(NAMESPACE_URL, "acacia://descriptor/NodeAsset").
-        Assert.Equal("aad2d4e0-504a-58ab-89ae-cccd076d754d",
+        // DescriptorKey::new("Node").descriptor_id(). This hardcoded value is
+        // Uuid::new_v5(NAMESPACE_URL, "acacia://descriptor/Node").
+        Assert.Equal("26019c5c-09cf-5fd7-9eb5-0778d487afc3",
             assetType.GetProperty("id").GetString());
     }
 
@@ -515,10 +516,10 @@ public class ScannerTests : IClassFixture<ScannerFixture>
         // Snake_case key: serde renames FieldType variant tags only, not struct-variant
         // fields, so Rust expects "asset_type" verbatim (not "assetType").
         var assetType = ty.GetProperty("asset_type");
-        Assert.Equal("NodeAsset", assetType.GetProperty("key").GetString());
+        Assert.Equal("Node", assetType.GetProperty("key").GetString());
         // UUIDv5 cross-language guarantee: Uuid::new_v5(NAMESPACE_URL,
-        // "acacia://descriptor/NodeAsset") = aad2d4e0-504a-58ab-89ae-cccd076d754d.
-        Assert.Equal("aad2d4e0-504a-58ab-89ae-cccd076d754d",
+        // "acacia://descriptor/Node") = 26019c5c-09cf-5fd7-9eb5-0778d487afc3.
+        Assert.Equal("26019c5c-09cf-5fd7-9eb5-0778d487afc3",
             assetType.GetProperty("id").GetString());
     }
 

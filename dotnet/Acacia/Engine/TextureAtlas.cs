@@ -5,6 +5,7 @@ namespace Acacia.Engine;
 /// <c>acacia_sprite::sprite_asset::TextureAtlas</c>; provides name-based
 /// lookup of the contained <see cref="Sprite"/> frames.
 /// </summary>
+[AssetCatalogType("TextureAtlas")]
 public sealed class TextureAtlas : Asset
 {
     private readonly AssetServerAssetState _state;

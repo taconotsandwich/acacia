@@ -272,6 +272,7 @@ namespace Acacia.SourceGenerator
 
             string codeQualifiedName = symbol.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
             string fullyQualifiedName = codeQualifiedName.Replace("global::", string.Empty);
+            string dimension = GetScriptDimension(symbol);
 
             byte[] nameBytes = Encoding.UTF8.GetBytes(fullyQualifiedName);
             ulong typeId = XxHash64.Hash(nameBytes);
@@ -315,7 +316,7 @@ namespace Acacia.SourceGenerator
             List<SerializableFieldInfo> serializableFields = CollectSerializableFields(symbol);
 
             bool isPartial = classDecl.Modifiers.Any(SyntaxKind.PartialKeyword);
-            return new BehaviourInfo(fullyQualifiedName, codeQualifiedName, AccessibilityKeyword(symbol.DeclaredAccessibility), typeId, callbackMask, executionOrder, syncFields, dynamicFields, serializableFields, isPartial, classDecl.Identifier.GetLocation(), requiredComponentTypeIds, requiredComponentNames, disallowMultiple);
+            return new BehaviourInfo(fullyQualifiedName, codeQualifiedName, AccessibilityKeyword(symbol.DeclaredAccessibility), typeId, callbackMask, executionOrder, dimension, syncFields, dynamicFields, serializableFields, isPartial, classDecl.Identifier.GetLocation(), requiredComponentTypeIds, requiredComponentNames, disallowMultiple);
         }
 
         /// <summary>
@@ -1068,8 +1069,27 @@ namespace Acacia.SourceGenerator
             }
 
             assetTypeName = assetType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
-            assetTypeDisplayName = assetType.Name;
+            assetTypeDisplayName = AssetReferenceKey(assetType);
             return true;
+        }
+
+        private static string AssetReferenceKey(INamedTypeSymbol assetType)
+        {
+            foreach (AttributeData attr in assetType.GetAttributes())
+            {
+                if (attr.AttributeClass?.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)
+                    != "global::Acacia.Engine.AssetCatalogTypeAttribute")
+                {
+                    continue;
+                }
+                if (attr.ConstructorArguments.Length == 1 &&
+                    attr.ConstructorArguments[0].Value is string key)
+                {
+                    return key;
+                }
+            }
+
+            return assetType.Name;
         }
 
         private static bool IsSupportedDynamicField(SerializableFieldInfo field)
@@ -1516,6 +1536,21 @@ namespace Acacia.SourceGenerator
                 current = current.BaseType;
             }
             return false;
+        }
+
+        internal static string GetScriptDimension(INamedTypeSymbol symbol)
+        {
+            if (InheritsFrom(symbol, "AcaciaScript2D"))
+            {
+                return "2d";
+            }
+
+            if (InheritsFrom(symbol, "AcaciaScript3D"))
+            {
+                return "3d";
+            }
+
+            return "general";
         }
 
         private static InterfaceViolation? GetInterfaceViolation(GeneratorSyntaxContext ctx)
@@ -2687,6 +2722,8 @@ namespace Acacia.SourceGenerator
                 sb.Append(behaviour.TypeId.ToString(CultureInfo.InvariantCulture));
                 sb.Append(",\"callbackMask\":");
                 sb.Append(behaviour.CallbackMask.ToString(CultureInfo.InvariantCulture));
+                sb.Append(',');
+                AppendJsonProperty(sb, "dimension", behaviour.Dimension);
                 sb.Append('}');
             }
             sb.Append("]}");
@@ -4375,6 +4412,7 @@ namespace Acacia.SourceGenerator
         public ulong TypeId { get; }
         public byte CallbackMask { get; }
         public int ExecutionOrder { get; }
+        public string Dimension { get; }
         public List<SyncFieldInfo> SyncFields { get; }
         public List<SerializableFieldInfo> DynamicFields { get; }
         public List<SerializableFieldInfo> SerializableFields { get; }
@@ -4384,7 +4422,7 @@ namespace Acacia.SourceGenerator
         public bool DisallowMultiple { get; }
         public bool IsPartial { get; }
 
-        public BehaviourInfo(string fullyQualifiedName, string codeQualifiedName, string accessibilityKeyword, ulong typeId, byte callbackMask, int executionOrder, List<SyncFieldInfo> syncFields, List<SerializableFieldInfo> dynamicFields, List<SerializableFieldInfo> serializableFields, bool isPartial, Location? location = null, List<ulong>? requiredComponentTypeIds = null, List<string>? requiredComponentNames = null, bool disallowMultiple = false)
+        public BehaviourInfo(string fullyQualifiedName, string codeQualifiedName, string accessibilityKeyword, ulong typeId, byte callbackMask, int executionOrder, string dimension, List<SyncFieldInfo> syncFields, List<SerializableFieldInfo> dynamicFields, List<SerializableFieldInfo> serializableFields, bool isPartial, Location? location = null, List<ulong>? requiredComponentTypeIds = null, List<string>? requiredComponentNames = null, bool disallowMultiple = false)
         {
             FullyQualifiedName = fullyQualifiedName;
             CodeQualifiedName = codeQualifiedName;
@@ -4392,6 +4430,7 @@ namespace Acacia.SourceGenerator
             TypeId = typeId;
             CallbackMask = callbackMask;
             ExecutionOrder = executionOrder;
+            Dimension = dimension;
             SyncFields = syncFields;
             DynamicFields = dynamicFields;
             SerializableFields = serializableFields;

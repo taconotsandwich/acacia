@@ -167,10 +167,10 @@ impl ImportPipeline {
 
         // Stable ordering by extension priority: importers that *produce*
         // subassets (images, atlases) run before importers that *resolve*
-        // references to them (animations). Without this, a `.spriteanim`
-        // processed alphabetically before its referenced PNG would fail to
-        // resolve `path#sprite/<id>` because subasset paths are only
-        // registered as a side-effect of the producing importer running.
+        // references to them (animation `.acaciadata` assets). Without this,
+        // an animation processed alphabetically before its referenced PNG
+        // would fail to resolve `path#sprite/<id>` because subasset paths are
+        // only registered as a side-effect of the producing importer running.
         importable_files.sort_by(|a, b| {
             let priority_a = extension_import_priority(a);
             let priority_b = extension_import_priority(b);
@@ -557,9 +557,8 @@ fn collect_files(dir: &Path) -> Result<Vec<PathBuf>, AssetRegistryError> {
 }
 
 /// Lower numbers import earlier. Source-producing extensions (`png`,
-/// `spriteatlas`) sort before reference-resolving extensions
-/// (`spriteanim`). Everything else falls into the middle bucket and keeps
-/// its alphabetical order.
+/// `spriteatlas`) sort before reference-resolving typed data assets. Everything
+/// else falls into the middle bucket and keeps its alphabetical order.
 fn extension_import_priority(path: &Path) -> u8 {
     let ext = path
         .extension()
@@ -570,8 +569,6 @@ fn extension_import_priority(path: &Path) -> u8 {
         // Subasset producers first.
         "png" | "jpg" | "jpeg" | "tga" | "bmp" | "hdr" | "exr" | "webp" | "gif" | "tif"
         | "tiff" | "spriteatlas" => 0,
-        // Reference resolvers last.
-        "spriteanim" => 2,
         _ => 1,
     }
 }
@@ -1556,7 +1553,7 @@ base_color = [1.0, 0.0, 0.0, 1.0]
         fs::write(&source_path, mat_content).expect("write material");
 
         let mut pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
-        pipeline.register_importer(crate::CopyImporter);
+        pipeline.register_importer(crate::AcaciaDataImporter);
 
         let imported = pipeline.import_all().expect("import_all");
         assert_eq!(imported.len(), 1);

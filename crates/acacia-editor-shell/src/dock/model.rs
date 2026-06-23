@@ -87,6 +87,7 @@ pub fn drop_zone(nx: f32, ny: f32) -> DropPosition {
 
 /// One weighted child of a `Split`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct DockChild {
     pub weight: f32,
     pub node: DockNode,
@@ -94,7 +95,7 @@ pub struct DockChild {
 
 /// A node in the dock tree: either an internal split or a leaf tab stack.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "kind", rename_all = "lowercase")]
+#[serde(tag = "kind", rename_all = "lowercase", deny_unknown_fields)]
 pub enum DockNode {
     Split {
         orientation: Orientation,
@@ -182,6 +183,7 @@ impl DockTree {
     }
 
     /// Every panel id currently mounted, in tree order.
+    #[cfg(test)]
     pub fn mounted_panels(&self) -> Vec<String> {
         let mut out = Vec::new();
         collect_panels(&self.root, &mut out);
@@ -420,29 +422,6 @@ impl DockTree {
         let root = std::mem::replace(&mut self.root, DockNode::empty());
         self.root = clean(root).unwrap_or_else(DockNode::empty);
     }
-
-    /// Drop every tab whose id fails `keep` (used on load to discard panels no
-    /// longer in the registry), then normalize away any leaves that emptied.
-    pub fn retain_panels<F: Fn(&str) -> bool>(&mut self, keep: F) {
-        retain_in_node(&mut self.root, &keep);
-        self.normalize();
-    }
-}
-
-fn retain_in_node<F: Fn(&str) -> bool>(node: &mut DockNode, keep: &F) {
-    match node {
-        DockNode::Leaf { tabs, selected } => {
-            tabs.retain(|tab| keep(tab));
-            if *selected >= tabs.len() {
-                *selected = tabs.len().saturating_sub(1);
-            }
-        }
-        DockNode::Split { children, .. } => {
-            for child in children.iter_mut() {
-                retain_in_node(&mut child.node, keep);
-            }
-        }
-    }
 }
 
 /// Build the two-child vector for a split, ordering old/new by `new_first`.
@@ -460,6 +439,7 @@ fn ordered_children(old: DockNode, new: DockNode, new_first: bool) -> Vec<DockCh
     ]
 }
 
+#[cfg(test)]
 fn collect_panels(node: &DockNode, out: &mut Vec<String>) {
     match node {
         DockNode::Leaf { tabs, .. } => out.extend(tabs.iter().cloned()),
@@ -903,26 +883,6 @@ mod tests {
             tree,
             "toml round-trip must be lossless"
         );
-    }
-
-    #[test]
-    fn retain_panels_drops_unknown_tabs_and_collapses() {
-        let mut tree = sample();
-        // Keep everything except "log"; the assets/log leaf keeps assets.
-        tree.retain_panels(|id| id != "log");
-        assert_eq!(
-            tree.mounted_panels(),
-            vec!["world-hierarchy", "viewport", "assets", "inspector"]
-        );
-        assert!(!tree.is_mounted("log"));
-    }
-
-    #[test]
-    fn retain_panels_can_empty_the_tree() {
-        let mut tree = sample();
-        tree.retain_panels(|_| false);
-        assert!(tree.mounted_panels().is_empty());
-        assert_eq!(tree.root, DockNode::empty());
     }
 
     #[test]

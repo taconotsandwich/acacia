@@ -17,6 +17,8 @@ public class ComponentDiscoveryTests
         public readonly float ReadonlyField = 0f;
         public static float StaticField = 0f;
         public const float ConstField = 1f;
+        public AssetRef<TextureAsset> Texture = default;
+        public AssetRef<MaterialAsset> Material = default;
 
         // Property -- should NOT be discovered
         public float PropertyField { get; set; } = 3f;
@@ -122,6 +124,19 @@ public class ComponentDiscoveryTests
         var info = FindType(nameof(InspectorTestComponent));
         Assert.NotNull(info);
         Assert.False(HasField(info, nameof(InspectorTestComponent.PropertyField)));
+    }
+
+    [Fact]
+    public void Discovery_AssetRef_UsesCatalogKey()
+    {
+        var info = FindType(nameof(InspectorTestComponent));
+        Assert.NotNull(info);
+
+        var texture = info.Fields.First(f => f.Name == nameof(InspectorTestComponent.Texture));
+        var material = info.Fields.First(f => f.Name == nameof(InspectorTestComponent.Material));
+
+        Assert.Equal("{\"AssetRef\":\"Texture\"}", System.Text.Json.JsonSerializer.Serialize(texture.FieldType));
+        Assert.Equal("{\"AssetRef\":\"Material\"}", System.Text.Json.JsonSerializer.Serialize(material.FieldType));
     }
 
     [Fact]

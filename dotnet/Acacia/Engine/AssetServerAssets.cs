@@ -96,6 +96,7 @@ internal static class AssetServerAssetInterop
 }
 
 /// <summary>Raw bytes for files loaded through the AssetServer without a more specific runtime type.</summary>
+[AssetCatalogType("BinaryAsset")]
 public sealed class BinaryAsset : Asset
 {
     private readonly AssetServerAssetState _state;
@@ -132,6 +133,7 @@ public sealed class BinaryAsset : Asset
 }
 
 /// <summary>UTF-8 text loaded through the AssetServer.</summary>
+[AssetCatalogType("TextAsset")]
 public sealed class TextAsset : Asset
 {
     private readonly AssetServerAssetState _state;
@@ -152,6 +154,7 @@ public sealed class TextAsset : Asset
 }
 
 /// <summary>Mesh data loaded through the AssetServer.</summary>
+[AssetCatalogType("Mesh")]
 public sealed class MeshAsset : Asset
 {
     private readonly AssetServerAssetState _state;
@@ -196,6 +199,7 @@ public sealed class MeshAsset : Asset
 }
 
 /// <summary>Texture image data loaded through the AssetServer.</summary>
+[AssetCatalogType("Texture")]
 public sealed class TextureAsset : Asset
 {
     private readonly AssetServerAssetState _state;
@@ -239,6 +243,7 @@ public sealed class TextureAsset : Asset
 }
 
 /// <summary>Compiled shader metadata loaded through the AssetServer.</summary>
+[AssetCatalogType("Shader")]
 public sealed class ShaderAsset : Asset
 {
     private readonly AssetServerAssetState _state;
@@ -264,6 +269,7 @@ public sealed class ShaderAsset : Asset
 }
 
 /// <summary>Material metadata loaded through the AssetServer.</summary>
+[AssetCatalogType("Material")]
 public sealed class MaterialAsset : Asset
 {
     private readonly AssetServerAssetState _state;
@@ -320,6 +326,7 @@ public abstract class AudioAsset : Asset
 }
 
 /// <summary>Audio clip metadata loaded through the AssetServer.</summary>
+[AssetCatalogType("AudioClip")]
 public sealed class AudioClipAsset : AudioAsset
 {
     private readonly AssetServerAssetState _state;
@@ -359,6 +366,7 @@ public sealed class AudioClipAsset : AudioAsset
 /// <summary>Decoded video clip loaded through the AssetServer, assignable to a
 /// <see cref="VideoPlayer"/> component. Clip metadata (duration, dimensions)
 /// is read from the player after the clip is assigned.</summary>
+[AssetCatalogType("VideoClip")]
 public sealed class VideoClipAsset : Asset
 {
     private readonly AssetServerAssetState _state;
@@ -373,6 +381,7 @@ public sealed class VideoClipAsset : Asset
 }
 
 /// <summary>3D skeletal animation clip metadata loaded through the AssetServer.</summary>
+[AssetCatalogType("AnimationClip3D")]
 public sealed class AnimationClip3D : Asset
 {
     private readonly AssetServerAssetState _state;
@@ -402,6 +411,7 @@ public sealed class AnimationClip3D : Asset
 }
 
 /// <summary>Animation montage asset loaded through the AssetServer.</summary>
+[AssetCatalogType("Montage")]
 public sealed class MontageAsset : Asset
 {
     private readonly AssetServerAssetState _state;

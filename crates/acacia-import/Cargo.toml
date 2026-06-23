@@ -6,6 +6,7 @@ edition = "2021"
 [dependencies]
 acacia-core = { path = "../acacia-core" }
 acacia-asset = { path = "../acacia-asset" }
+acacia-animation = { path = "../acacia-animation" }
 acacia-audio = { path = "../acacia-audio" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-gltf = { path = "../acacia-gltf" }
@@ -18,6 +19,7 @@ acacia-node = { path = "../acacia-node" }
 acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-sprite = { path = "../acacia-sprite" }
 acacia-tilemap = { path = "../acacia-tilemap" }
+bincode.workspace = true
 thiserror.workspace = true
 serde_json.workspace = true
 uuid.workspace = true

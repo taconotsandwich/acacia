@@ -11,7 +11,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     asset_tree::{
-        asset_parent_folder, immediate_child_folder, join_asset_folder, normalize_folder_arg,
+        asset_parent_folder, immediate_child_folder, is_user_visible_path, join_asset_folder,
+        normalize_folder_arg,
     },
     play::{PlayLog, PlayLogLevel, PlayModeBackend, PlayStepResult, ScriptReloadResult},
     recent::{
@@ -2028,12 +2029,18 @@ impl EditorHost {
                     if entry.file_type().is_ok_and(|kind| kind.is_dir()) {
                         let name = entry.file_name().to_string_lossy().to_string();
                         let child = join_asset_folder(&folder, &name);
+                        if !is_user_visible_path(&child) {
+                            continue;
+                        }
                         folders.entry(child).or_default();
                     }
                 }
             }
         }
         for asset in &snapshot.assets {
+            if !is_user_visible_path(&asset.path) {
+                continue;
+            }
             let parent = asset_parent_folder(&asset.path);
             if parent == folder {
                 continue;
@@ -2043,6 +2050,9 @@ impl EditorHost {
             }
         }
         for asset in &snapshot.assets {
+            if !is_user_visible_path(&asset.path) {
+                continue;
+            }
             let parent = asset_parent_folder(&asset.path);
             if let Some((asset_count, _)) = folders.get_mut(&parent) {
                 *asset_count += 1;
@@ -6427,19 +6437,19 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
         "Acacia.Editor.Assets.EditorAssets.CreateAnimationClip" => route_descriptor(
             route,
             "command+value",
-            "Create an empty animation-clip asset (the animation window's 'New Clip') at assets/animations/<name>.acclip and register it. The clip starts with no skeleton and no tracks -- a blank timeline to populate. Returns the project-relative path.",
+            "Create an empty animation-clip asset for the Timeline window at assets/animations/<name>.acaciadata and register it. The clip starts with no skeleton and no tracks. Returns the project-relative path.",
             vec![
                 route_arg(
                     "name",
                     "string",
                     true,
-                    "Asset file stem; written to assets/animations/<name>.acclip.",
+                    "Asset file stem; written to assets/animations/<name>.acaciadata.",
                 ),
                 route_arg("duration", "f64", false, "Clip duration in seconds (default 1.0)."),
                 route_arg("sampleRate", "f64", false, "Sample rate in Hz (default 30.0)."),
             ],
             "string path",
-            vec!["Errors if the name is invalid or assets/animations/<name>.acclip already exists."],
+            vec!["Errors if the name is invalid or assets/animations/<name>.acaciadata already exists."],
         ),
         "Acacia.Editor.Assets.EditorAssets.CreateTimeline" => route_descriptor(
             route,
@@ -7906,7 +7916,7 @@ mod tests {
             header: acacia_node::NodeHeader {
                 id: uuid::Uuid::from_u128(0xfeed),
                 name: "TestWorld".to_string(),
-                format_version: 2,
+                format_version: 1,
                 settings: acacia_node::NodeSettings::default(),
             },
             nodes,
@@ -9706,7 +9716,7 @@ mod tests {
 
         let response = host.dispatch(
             EditorHostRequest::value("Acacia.Editor.World.WorldNodes.CreateNode")
-                .with_argument("options", object([("dimension", "4d".to_string().into())])),
+                .with_argument("options", object([("dimension", "invalid".to_string().into())])),
         );
 
         let error = response.error.expect("unknown dimension fails");
@@ -10510,7 +10520,7 @@ mod tests {
                 simple_name: "SampleBehaviour".to_string(),
                 type_id: 1,
                 callback_mask: 0,
-                dimension: None,
+                dimension: crate::state::ScriptDimension::General,
                 fields: Vec::new(),
             }],
             None,

@@ -429,6 +429,8 @@ value = "HandJoint"
             namespace MyGame
             {
                 public class Player : AcaciaScript { }
+                public class Mover2D : AcaciaScript2D { }
+                public class Mover3D : AcaciaScript3D { }
                 public sealed class Enemy : AcaciaScript, IUpdate
                 {
                     public void Update() {}
@@ -461,6 +463,11 @@ value = "HandJoint"
         Assert.Contains("\"\"schemaVersion\"\":1", source);
         Assert.Contains("\"\"fullName\"\":\"\"MyGame.Player\"\"", source);
         Assert.Contains("\"\"name\"\":\"\"Player\"\"", source);
+        Assert.Contains("\"\"dimension\"\":\"\"general\"\"", source);
+        Assert.Contains("\"\"fullName\"\":\"\"MyGame.Mover2D\"\"", source);
+        Assert.Contains("\"\"dimension\"\":\"\"2d\"\"", source);
+        Assert.Contains("\"\"fullName\"\":\"\"MyGame.Mover3D\"\"", source);
+        Assert.Contains("\"\"dimension\"\":\"\"3d\"\"", source);
         Assert.Contains("\"\"fullName\"\":\"\"MyGame.Enemy\"\"", source);
         Assert.Contains("\"\"name\"\":\"\"Enemy\"\"", source);
         Assert.DoesNotContain("BaseBrain", source);

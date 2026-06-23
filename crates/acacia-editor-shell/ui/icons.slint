@@ -1,68 +1,69 @@
 // Heroicons (https://heroicons.com — MIT, see icons/LICENSE), vendored as
-// monochrome 20px SVGs. Slint renders them as vectors; the `Icon` element tints
-// the glyph shape with `colorize`, so a single asset themes to text / dim / accent
-// wherever it's used. Reference an icon as `Icons.<name>`.
+// monochrome 20px SVGs and rasterized to PNGs for the Slint runtime. The SVG
+// sources stay in ui/icons; the PNGs are the native-shell image inputs because
+// Slint did not produce visible pixels for these SVG resources in the bundle.
+// Reference an icon as `Icons.<name>`.
 
 import { Theme } from "theme.slint";
 
 export global Icons {
     // Toolbar: transform tools + transport + quick actions.
-    out property <image> select: @image-url("icons/cursor-arrow-rays.svg");
-    out property <image> move: @image-url("icons/arrows-pointing-out.svg");
-    out property <image> rotate: @image-url("icons/arrow-path.svg");
-    out property <image> scale: @image-url("icons/arrows-pointing-in.svg");
-    out property <image> play: @image-url("icons/play.svg");
-    out property <image> stop: @image-url("icons/stop.svg");
-    out property <image> pause: @image-url("icons/pause.svg");
-    out property <image> step: @image-url("icons/forward.svg");
-    out property <image> save: @image-url("icons/arrow-down-tray.svg");
-    out property <image> undo: @image-url("icons/arrow-uturn-left.svg");
-    out property <image> redo: @image-url("icons/arrow-uturn-right.svg");
+    out property <image> select: @image-url("icons-png/cursor-arrow-rays.png");
+    out property <image> move: @image-url("icons-png/arrows-pointing-out.png");
+    out property <image> rotate: @image-url("icons-png/arrow-path.png");
+    out property <image> scale: @image-url("icons-png/arrows-pointing-in.png");
+    out property <image> play: @image-url("icons-png/play.png");
+    out property <image> stop: @image-url("icons-png/stop.png");
+    out property <image> pause: @image-url("icons-png/pause.png");
+    out property <image> step: @image-url("icons-png/forward.png");
+    out property <image> save: @image-url("icons-png/arrow-down-tray.png");
+    out property <image> undo: @image-url("icons-png/arrow-uturn-left.png");
+    out property <image> redo: @image-url("icons-png/arrow-uturn-right.png");
 
     // Tree / list disclosure + inspector fold.
-    out property <image> chevron-right: @image-url("icons/chevron-right.svg");
-    out property <image> chevron-down: @image-url("icons/chevron-down.svg");
-    out property <image> chevron-up: @image-url("icons/chevron-up.svg");
+    out property <image> chevron-right: @image-url("icons-png/chevron-right.png");
+    out property <image> chevron-down: @image-url("icons-png/chevron-down.png");
+    out property <image> chevron-up: @image-url("icons-png/chevron-up.png");
 
     // Panel action strips.
-    out property <image> plus: @image-url("icons/plus.svg");
-    out property <image> duplicate: @image-url("icons/document-duplicate.svg");
-    out property <image> rename: @image-url("icons/pencil-square.svg");
-    out property <image> trash: @image-url("icons/trash.svg");
-    out property <image> flag: @image-url("icons/flag.svg");
-    out property <image> move-into: @image-url("icons/arrow-right-circle.svg");
-    out property <image> folder: @image-url("icons/folder.svg");
-    out property <image> import: @image-url("icons/folder-plus.svg");
-    out property <image> reimport: @image-url("icons/arrow-down-on-square.svg");
-    out property <image> open-external: @image-url("icons/arrow-top-right-on-square.svg");
-    out property <image> search: @image-url("icons/magnifying-glass.svg");
-    out property <image> grid: @image-url("icons/squares-2x2.svg");
-    out property <image> list: @image-url("icons/list-bullet.svg");
-    out property <image> lock: @image-url("icons/lock-closed.svg");
+    out property <image> plus: @image-url("icons-png/plus.png");
+    out property <image> duplicate: @image-url("icons-png/document-duplicate.png");
+    out property <image> rename: @image-url("icons-png/pencil-square.png");
+    out property <image> trash: @image-url("icons-png/trash.png");
+    out property <image> flag: @image-url("icons-png/flag.png");
+    out property <image> move-into: @image-url("icons-png/arrow-right-circle.png");
+    out property <image> folder: @image-url("icons-png/folder.png");
+    out property <image> import: @image-url("icons-png/folder-plus.png");
+    out property <image> reimport: @image-url("icons-png/arrow-down-on-square.png");
+    out property <image> open-external: @image-url("icons-png/arrow-top-right-on-square.png");
+    out property <image> search: @image-url("icons-png/magnifying-glass.png");
+    out property <image> grid: @image-url("icons-png/squares-2x2.png");
+    out property <image> list: @image-url("icons-png/list-bullet.png");
+    out property <image> lock: @image-url("icons-png/lock-closed.png");
     // Cancel a running task (Tasks panel). Same vendored Heroicon as the error
     // glyph, registered under a task-cancel name so the call site reads clearly.
-    out property <image> cancel: @image-url("icons/x-circle.svg");
+    out property <image> cancel: @image-url("icons-png/x-circle.png");
 
     // Log levels.
-    out property <image> info: @image-url("icons/information-circle.svg");
-    out property <image> warn: @image-url("icons/exclamation-triangle.svg");
-    out property <image> error: @image-url("icons/x-circle.svg");
+    out property <image> info: @image-url("icons-png/information-circle.png");
+    out property <image> warn: @image-url("icons-png/exclamation-triangle.png");
+    out property <image> error: @image-url("icons-png/x-circle.png");
 
     // Per-kind asset glyphs for the asset browser rows and inspector header. The
     // Rust sink classifies each asset's kind into one of these tokens
     // (see `asset_kind_icon`); `kind-icon` resolves the token to its image. A token
     // with no match — and the generic/sub-asset fallback — renders `document`.
-    out property <image> data: @image-url("icons/circle-stack.svg");
-    out property <image> photo: @image-url("icons/photo.svg");
-    out property <image> cube: @image-url("icons/cube.svg");
-    out property <image> audio: @image-url("icons/musical-note.svg");
-    out property <image> film: @image-url("icons/film.svg");
-    out property <image> material: @image-url("icons/swatch.svg");
-    out property <image> world: @image-url("icons/globe-alt.svg");
-    out property <image> script: @image-url("icons/document-text.svg");
-    out property <image> tilemap: @image-url("icons/map.svg");
-    out property <image> ui-document: @image-url("icons/rectangle-group.svg");
-    out property <image> document: @image-url("icons/document.svg");
+    out property <image> data: @image-url("icons-png/circle-stack.png");
+    out property <image> photo: @image-url("icons-png/photo.png");
+    out property <image> cube: @image-url("icons-png/cube.png");
+    out property <image> audio: @image-url("icons-png/musical-note.png");
+    out property <image> film: @image-url("icons-png/film.png");
+    out property <image> material: @image-url("icons-png/swatch.png");
+    out property <image> world: @image-url("icons-png/globe-alt.png");
+    out property <image> script: @image-url("icons-png/document-text.png");
+    out property <image> tilemap: @image-url("icons-png/map.png");
+    out property <image> ui-document: @image-url("icons-png/rectangle-group.png");
+    out property <image> document: @image-url("icons-png/document.png");
 
     // Resolve an `asset_kind_icon` token to its vendored image. Kept as a pure
     // function so the token classification stays Rust-side (unit-tested) while the
@@ -82,12 +83,20 @@ export global Icons {
     }
 }
 
-// A square, tintable icon. `colorize` fills the glyph's coverage with `tint`, so
-// the SVG's own colour is irrelevant. Callers set `source`, `tint`, and a size.
-export component Icon inherits Image {
+// A square icon. The runtime images are white PNG glyphs with alpha; the native
+// shell renders those pixels directly instead of relying on SVG or image
+// colorization paths.
+export component Icon inherits Rectangle {
+    in property <image> source;
     in property <color> tint: Theme.text;
-    colorize: root.tint;
-    image-fit: contain;
+    opacity: root.tint.alpha > 0 ? 1 : 0;
     width: 16px;
     height: 16px;
+
+    Image {
+        source: root.source;
+        image-fit: contain;
+        width: 100%;
+        height: 100%;
+    }
 }

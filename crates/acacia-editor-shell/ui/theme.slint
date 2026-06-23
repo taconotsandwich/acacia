@@ -243,6 +243,8 @@ export struct TimelineTrackRow {
     name: string,
     // The track's built-in type, e.g. "TransformPosition" (empty if unspecified).
     type-name: string,
+    // Authored binding state, e.g. "Bound: Hero" or "Unbound".
+    binding-label: string,
     muted: bool,
     locked: bool,
     clip-count: int,
@@ -257,6 +259,29 @@ export struct TimelineClipRow {
     // can be drawn on its lane from a single flat loop (Slint has no inline
     // `for ... if` filter). -1 if the track is somehow absent.
     lane-index: int,
+}
+
+// Animation panel lane/key models. Lanes are clip properties; keys are authored
+// values on those lanes. `lane-index` lets the Slint panel render a flat key
+// list onto the matching lane.
+export struct AnimationLaneRow {
+    index: int,
+    lane-id: string,
+    group: string,
+    name: string,
+    value-kind: string,
+    summary: string,
+    key-count: int,
+}
+
+export struct AnimationKeyRow {
+    index: int,
+    lane-index: int,
+    label: string,
+    value: string,
+    source: string,
+    time-s: float,
+    duration-s: float,
 }
 
 // High-contrast monochrome palette shared across every panel.

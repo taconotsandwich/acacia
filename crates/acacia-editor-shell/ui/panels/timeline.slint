@@ -7,9 +7,9 @@ import { FlatButton } from "../widgets.slint";
 // each track is a lane whose clips are positioned/sized by time and can be
 // dragged to re-time (drag the body to move, drag an edge to trim); a transport
 // strip shows the playhead time and the track/clip counts. Data comes from the
-// EditorBridge global (populated by dock::sinks::set_timeline from the selected
-// timeline `.acaciadata`); edits commit through the timeline-* authoring
-// callbacks, which main.rs routes to the headless EditorService timeline routes.
+// EditorBridge global (populated by dock::sinks::set_timeline only for selected
+// timeline contexts); edits commit through the timeline-* authoring callbacks,
+// which main.rs routes to the headless EditorService timeline routes.
 //
 // Layout: the toolbar, ruler, lanes, and transport are positioned ABSOLUTELY off
 // the panel's own rect (PanelBody gives TimelinePanel a concrete width/height),
@@ -27,8 +27,8 @@ export component TimelinePanel inherits Rectangle {
     // is the time axis. px-per-second maps seconds to pixels so the whole
     // duration spans the lane area (a 1s floor keeps it finite for tiny/empty
     // timelines).
-    property <length> gutter-width: 152px;
-    property <length> lane-height: 34px;
+    property <length> gutter-width: 186px;
+    property <length> lane-height: 44px;
     property <length> ruler-height: 22px;
     // Trim hot-zone at each clip end, and the smallest duration a trim may leave.
     property <length> edge-grip: 7px;
@@ -77,10 +77,20 @@ export component TimelinePanel inherits Rectangle {
                 horizontal-stretch: 1;
                 overflow: elide;
             }
+            Text {
+                text: EditorBridge.timeline-context-label;
+                color: Theme.dim-text;
+                font-size: Theme.font-caption;
+                font-family: Theme.ui-font;
+                vertical-alignment: center;
+                visible: EditorBridge.timeline-has-selection;
+                overflow: elide;
+            }
             FlatButton {
                 text: "+ Track";
                 tooltip: "Append a new track";
-                enabled: EditorBridge.timeline-has-selection;
+                enabled: EditorBridge.timeline-has-selection
+                    && EditorBridge.timeline-editable;
                 control-height: Theme.field-height;
                 clicked => {
                     EditorBridge.timeline-add-track();
@@ -90,6 +100,7 @@ export component TimelinePanel inherits Rectangle {
                 text: "+ Clip";
                 tooltip: "Append a clip to the selected track";
                 enabled: EditorBridge.timeline-has-selection
+                    && EditorBridge.timeline-editable
                     && EditorBridge.timeline-track-rows.length > 0;
                 control-height: Theme.field-height;
                 clicked => {
@@ -102,7 +113,8 @@ export component TimelinePanel inherits Rectangle {
             FlatButton {
                 text: "- Clip";
                 tooltip: "Remove the selected clip";
-                enabled: EditorBridge.timeline-selected-clip-id != "";
+                enabled: EditorBridge.timeline-editable
+                    && EditorBridge.timeline-selected-clip-id != "";
                 control-height: Theme.field-height;
                 clicked => {
                     EditorBridge.timeline-remove-clip(
@@ -120,7 +132,7 @@ export component TimelinePanel inherits Rectangle {
         width: 100%;
         height: max(root.height - Theme.toolbar-height, 0px);
         Text {
-            text: "Select a timeline asset to author its tracks and clips.";
+            text: "Select a Timeline asset or a node with a Timeline player.";
             color: Theme.dim-text;
             font-size: Theme.font-body;
             font-family: Theme.ui-font;
@@ -158,9 +170,11 @@ export component TimelinePanel inherits Rectangle {
             x: root.gutter-width;
             width: parent.width - root.gutter-width;
             height: parent.height;
-            mouse-cursor: MouseCursor.ew-resize;
+            mouse-cursor: EditorBridge.timeline-playback-enabled
+                ? MouseCursor.ew-resize
+                : MouseCursor.default;
             moved => {
-                if (self.pressed) {
+                if (self.pressed && EditorBridge.timeline-playback-enabled) {
                     EditorBridge.timeline-playhead-s = clamp(
                         root.px-to-seconds(self.mouse-x),
                         0, EditorBridge.timeline-duration-s);
@@ -169,7 +183,8 @@ export component TimelinePanel inherits Rectangle {
             }
             pointer-event(event) => {
                 if (event.button == PointerEventButton.left
-                    && event.kind == PointerEventKind.down) {
+                    && event.kind == PointerEventKind.down
+                    && EditorBridge.timeline-playback-enabled) {
                     EditorBridge.timeline-playhead-s = clamp(
                         root.px-to-seconds(self.mouse-x),
                         0, EditorBridge.timeline-duration-s);
@@ -210,6 +225,7 @@ export component TimelinePanel inherits Rectangle {
             y: 3px;
             width: 9px;
             height: 9px;
+            visible: EditorBridge.timeline-playback-enabled;
             background: Theme.accent;
             border-radius: 1px;
         }
@@ -262,6 +278,13 @@ export component TimelinePanel inherits Rectangle {
                         }
                         Text {
                             text: track.type-name;
+                            color: Theme.dim-text;
+                            font-size: Theme.font-caption;
+                            font-family: Theme.ui-font;
+                            overflow: elide;
+                        }
+                        Text {
+                            text: track.binding-label;
                             color: Theme.dim-text;
                             font-size: Theme.font-caption;
                             font-family: Theme.ui-font;
@@ -500,6 +523,7 @@ export component TimelinePanel inherits Rectangle {
             y: 0;
             width: 1px;
             height: parent.height;
+            visible: EditorBridge.timeline-playback-enabled;
             background: Theme.accent;
         }
 
@@ -507,7 +531,9 @@ export component TimelinePanel inherits Rectangle {
         if EditorBridge.timeline-track-rows.length == 0: Text {
             width: 100%;
             height: 100%;
-            text: "No tracks yet — use + Track to add one.";
+            text: EditorBridge.timeline-editable
+                ? "No tracks yet - use + Track to add one."
+                : EditorBridge.timeline-status-label;
             color: Theme.dim-text;
             font-size: Theme.font-body;
             font-family: Theme.ui-font;
@@ -533,7 +559,9 @@ export component TimelinePanel inherits Rectangle {
             padding-right: Theme.content-inset;
             spacing: Theme.spacing-loose;
             Text {
-                text: "t = \{EditorBridge.timeline-playhead-s} s";
+                text: EditorBridge.timeline-playback-enabled
+                    ? "t = \{EditorBridge.timeline-playhead-s} s"
+                    : "asset-only";
                 color: Theme.text;
                 font-size: Theme.font-caption;
                 font-family: Theme.ui-font;
@@ -548,7 +576,7 @@ export component TimelinePanel inherits Rectangle {
                 horizontal-stretch: 1;
             }
             Text {
-                text: "\{EditorBridge.timeline-track-rows.length} tracks · \{EditorBridge.timeline-clip-rows.length} clips";
+                text: "\{EditorBridge.timeline-track-rows.length} tracks · \{EditorBridge.timeline-clip-rows.length} clips · \{EditorBridge.timeline-status-label}";
                 color: Theme.dim-text;
                 font-size: Theme.font-caption;
                 font-family: Theme.ui-font;

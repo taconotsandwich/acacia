@@ -1,4 +1,5 @@
 fn main() {
+    rerun_if_changed_recursive(std::path::Path::new("ui"));
     // The dock chrome uses Slint's native DragArea/DropArea for panel
     // drag-and-drop. At Slint 1.16 those are experimental elements, gated behind
     // this env var which the Slint compiler reads at build time. The editor pins
@@ -7,4 +8,15 @@ fn main() {
     let config = slint_build::CompilerConfiguration::new();
     slint_build::compile_with_config("ui/main.slint", config)
         .expect("failed to compile ui/main.slint");
+}
+
+fn rerun_if_changed_recursive(path: &std::path::Path) {
+    println!("cargo:rerun-if-changed={}", path.display());
+    if !path.is_dir() {
+        return;
+    }
+    for entry in std::fs::read_dir(path).expect("ui directory must be readable") {
+        let entry = entry.expect("ui directory entry must be readable");
+        rerun_if_changed_recursive(&entry.path());
+    }
 }

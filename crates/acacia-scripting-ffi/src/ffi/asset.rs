@@ -161,7 +161,6 @@ fn requested_catalog_type_names(type_name: &str) -> &'static [&'static str] {
         "Texture" => &["Texture"],
         "Shader" => &["Shader"],
         "Material" => &[
-            "Material",
             "UnlitMaterial",
             "LitMaterial",
             "PbrMaterial",
@@ -1560,6 +1559,28 @@ mod tests {
         fn drop(&mut self) {
             assert!(clear_world_ptr());
         }
+    }
+
+    #[test]
+    fn material_request_matches_concrete_material_catalog_types_only() {
+        assert!(catalog_type_matches_request(
+            "acacia.material.unlit",
+            "Material"
+        ));
+        assert!(catalog_type_matches_request(
+            "acacia.material.pbr",
+            "Material"
+        ));
+        assert!(catalog_type_matches_request(
+            "acacia.material.stylized",
+            "Material"
+        ));
+        assert!(catalog_type_matches_request("UnlitMaterial", "Material"));
+        assert!(catalog_type_matches_request("LitMaterial", "Material"));
+        assert!(catalog_type_matches_request("PbrMaterial", "Material"));
+        assert!(catalog_type_matches_request("StylizedMaterial", "Material"));
+        assert!(!catalog_type_matches_request("Material", "Material"));
+        assert!(!catalog_type_matches_request("Texture", "Material"));
     }
 
     fn make_loaded_audio_clip_handle(clip: AudioClip) -> u64 {

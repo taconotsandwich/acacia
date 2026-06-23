@@ -65,6 +65,18 @@ public abstract class Asset
     public AssetId Id { get; internal set; }
 }
 
+[AttributeUsage(AttributeTargets.Class, Inherited = false)]
+public sealed class AssetCatalogTypeAttribute : Attribute
+{
+    public AssetCatalogTypeAttribute(string key)
+    {
+        RuntimeReferenceGuards.RequireName(key, nameof(key));
+        Key = key;
+    }
+
+    public string Key { get; }
+}
+
 public enum AssetState : byte
 {
     NotLoaded = 0,

@@ -87,6 +87,22 @@ fn is_top_level(path: &str) -> bool {
     !path.contains('#')
 }
 
+/// Whether a registry path belongs in the user-facing Assets tree. Generated
+/// caches under dot-prefixed folders (for example `scripts/.acacia-cache/...`)
+/// stay importable by id, but should not pollute the folder browser or asset
+/// search.
+pub fn is_user_visible_path(path: &str) -> bool {
+    let normalized = path.trim_start_matches("assets/");
+    normalized
+        .split('/')
+        .filter(|segment| !segment.is_empty())
+        .all(|segment| !segment.starts_with('.'))
+}
+
+fn is_user_visible_top_level(path: &str) -> bool {
+    is_top_level(path) && is_user_visible_path(path)
+}
+
 /// Build a pre-order, depth-annotated, sibling-sorted folder tree derived purely
 /// from the top-level assets' paths, with an implicit root node at `""`. Empty
 /// on-disk directories (no asset under them) do not appear — this is
@@ -97,7 +113,7 @@ pub fn folder_tree(assets: &[AssetEntry]) -> Vec<FolderNode> {
     let mut folders: BTreeSet<String> = BTreeSet::new();
     folders.insert(String::new());
     for asset in assets {
-        if !is_top_level(&asset.path) {
+        if !is_user_visible_top_level(&asset.path) {
             continue;
         }
         let parent = asset_parent_folder(&asset.path);
@@ -118,7 +134,7 @@ pub fn folder_tree(assets: &[AssetEntry]) -> Vec<FolderNode> {
     // Direct (non-recursive) asset counts per folder (top-level assets only).
     let mut asset_counts: BTreeMap<String, u64> = BTreeMap::new();
     for asset in assets {
-        if !is_top_level(&asset.path) {
+        if !is_user_visible_top_level(&asset.path) {
             continue;
         }
         *asset_counts
@@ -192,7 +208,7 @@ pub fn assets_in_folder<'a>(
     let folder = normalize_folder_arg(folder);
     assets
         .iter()
-        .filter(|asset| is_top_level(&asset.path))
+        .filter(|asset| is_user_visible_top_level(&asset.path))
         .filter(|asset| {
             let parent = asset_parent_folder(&asset.path);
             if !recursive {
@@ -216,7 +232,7 @@ pub fn folder_exists(assets: &[AssetEntry], folder: &str) -> bool {
     }
     assets
         .iter()
-        .filter(|asset| is_top_level(&asset.path))
+        .filter(|asset| is_user_visible_top_level(&asset.path))
         .any(|asset| {
             let parent = asset_parent_folder(&asset.path);
             parent == folder || parent.starts_with(&format!("{folder}/"))
@@ -369,6 +385,26 @@ mod tests {
             .map(|a| a.path.as_str())
             .collect();
         assert_eq!(listed, vec!["textures/sheet.png"]);
+    }
+
+    #[test]
+    fn generated_dot_folders_are_hidden_from_user_facing_tree_and_listing() {
+        let assets = vec![
+            asset("scripts/Player.cs"),
+            asset("scripts/.acacia-cache/obj/Release/net10.0/Player.dll"),
+            asset("sprites/hero.png"),
+        ];
+
+        let tree = folder_tree(&assets);
+        let folders: Vec<&str> = tree.iter().map(|node| node.path.as_str()).collect();
+        assert_eq!(folders, vec!["", "scripts", "sprites"]);
+
+        let scripts: Vec<&str> = assets_in_folder(&assets, "scripts", true)
+            .iter()
+            .map(|asset| asset.path.as_str())
+            .collect();
+        assert_eq!(scripts, vec!["scripts/Player.cs"]);
+        assert!(!folder_exists(&assets, "scripts/.acacia-cache"));
     }
 
     #[test]

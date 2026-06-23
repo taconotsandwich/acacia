@@ -51,6 +51,7 @@ public enum ParticleSortMode
 /// by the native VFX runtime. This managed type is the typed
 /// <see cref="AssetRef{T}"/> target for <see cref="ParticleSystem3D.Effect"/>.
 /// </remarks>
+[AssetCatalogType("acacia.vfx.ParticleEffect")]
 public sealed class ParticleEffect : Asset
 {
 }

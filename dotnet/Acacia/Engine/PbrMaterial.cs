@@ -5,6 +5,7 @@ namespace Acacia.Engine;
 /// <summary>
 /// Physically based material using a metallic-roughness workflow.
 /// </summary>
+[AssetCatalogType("acacia.material.pbr")]
 public sealed class PbrMaterial : Material
 {
     /// <summary>Wrap an existing PBR material by its lo/hi UUID halves.</summary>

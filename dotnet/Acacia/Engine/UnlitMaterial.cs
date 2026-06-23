@@ -4,6 +4,7 @@ namespace Acacia.Engine;
 /// Flat-color material with no lighting response. Wraps an entry in the
 /// Rust MaterialStore and provides typed access to base color and alpha mode.
 /// </summary>
+[AssetCatalogType("acacia.material.unlit")]
 public sealed class UnlitMaterial : Material
 {
     /// <summary>Wrap an existing material by its lo/hi UUID halves.</summary>

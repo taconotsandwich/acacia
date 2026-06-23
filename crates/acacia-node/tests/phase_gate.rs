@@ -16,8 +16,8 @@ use acacia_ecs::transform3d::{GlobalTransform3D, LocalTransform3D};
 use acacia_ecs::World;
 use acacia_node::{
     load_node, register_layers_node_descriptor, save_node, three_way_merge, to_toml_string,
-    MergeResult, NodeComponentRegistry, NodeData, NodeFile, NodeHeader, NodeSettings,
-    Transform3DData,
+    MergeResult, NodeComponentRegistry, NodeData, NodeDimension, NodeFile, NodeHeader,
+    NodeSettings, Transform3DData,
 };
 use glam::{Quat, Vec3};
 use serde::{Deserialize, Serialize};
@@ -46,6 +46,7 @@ struct Damage {
 
 fn setup_world() -> World {
     let mut world = World::new();
+    world.register_component::<NodeDimension>("NodeDimension");
     world.register_component::<LocalTransform3D>("LocalTransform3D");
     world.register_component::<GlobalTransform3D>("GlobalTransform3D");
     world.register_component::<Parent>("Parent");
@@ -55,6 +56,15 @@ fn setup_world() -> World {
     world.register_component::<Speed>("Speed");
     world.register_component::<Damage>("Damage");
     world
+}
+
+/// Spawn a 3D node entity: a fresh entity carrying the `NodeDimension::D3`
+/// marker that the serializer now requires on every node.
+fn spawn_3d(world: &mut World) -> acacia_core::Entity {
+    let entity = world.spawn();
+    world.assign_id(entity);
+    world.add_component(entity, NodeDimension::D3);
+    entity
 }
 
 fn setup_registry() -> NodeComponentRegistry {
@@ -101,8 +111,7 @@ fn phase_gate_10_entity_full_round_trip() {
     //      grandchild_b2a (pos 0,0,5; Health + Speed + Damage)
     //  root_c (pos 20,0,0)
 
-    let root_a = world.spawn();
-    world.assign_id(root_a);
+    let root_a = spawn_3d(&mut world);
     world.add_component(
         root_a,
         LocalTransform3D {
@@ -120,8 +129,7 @@ fn phase_gate_10_entity_full_round_trip() {
     );
     world.add_component(root_a, Speed { value: 5.0 });
 
-    let child_a1 = world.spawn();
-    world.assign_id(child_a1);
+    let child_a1 = spawn_3d(&mut world);
     world.add_component(
         child_a1,
         LocalTransform3D {
@@ -139,8 +147,7 @@ fn phase_gate_10_entity_full_round_trip() {
     );
     world.set_parent(child_a1, root_a);
 
-    let grandchild_a1a = world.spawn();
-    world.assign_id(grandchild_a1a);
+    let grandchild_a1a = spawn_3d(&mut world);
     world.add_component(
         grandchild_a1a,
         LocalTransform3D {
@@ -152,8 +159,7 @@ fn phase_gate_10_entity_full_round_trip() {
     world.add_component(grandchild_a1a, Health { hp: 50, max_hp: 50 });
     world.set_parent(grandchild_a1a, child_a1);
 
-    let grandchild_a1b = world.spawn();
-    world.assign_id(grandchild_a1b);
+    let grandchild_a1b = spawn_3d(&mut world);
     world.add_component(
         grandchild_a1b,
         LocalTransform3D {
@@ -166,8 +172,7 @@ fn phase_gate_10_entity_full_round_trip() {
     world.add_component(grandchild_a1b, Layers(0b101));
     world.set_parent(grandchild_a1b, child_a1);
 
-    let child_a2 = world.spawn();
-    world.assign_id(child_a2);
+    let child_a2 = spawn_3d(&mut world);
     world.add_component(
         child_a2,
         LocalTransform3D {
@@ -192,8 +197,7 @@ fn phase_gate_10_entity_full_round_trip() {
     );
     world.set_parent(child_a2, root_a);
 
-    let root_b = world.spawn();
-    world.assign_id(root_b);
+    let root_b = spawn_3d(&mut world);
     world.add_component(
         root_b,
         LocalTransform3D {
@@ -205,8 +209,7 @@ fn phase_gate_10_entity_full_round_trip() {
     world.add_component(root_b, Speed { value: 8.0 });
     world.set_parent(root_b, root_a);
 
-    let child_b1 = world.spawn();
-    world.assign_id(child_b1);
+    let child_b1 = spawn_3d(&mut world);
     world.add_component(
         child_b1,
         LocalTransform3D {
@@ -218,8 +221,7 @@ fn phase_gate_10_entity_full_round_trip() {
     world.add_component(child_b1, Layers(0b11));
     world.set_parent(child_b1, root_b);
 
-    let child_b2 = world.spawn();
-    world.assign_id(child_b2);
+    let child_b2 = spawn_3d(&mut world);
     world.add_component(
         child_b2,
         LocalTransform3D {
@@ -230,8 +232,7 @@ fn phase_gate_10_entity_full_round_trip() {
     );
     world.set_parent(child_b2, root_b);
 
-    let grandchild_b2a = world.spawn();
-    world.assign_id(grandchild_b2a);
+    let grandchild_b2a = spawn_3d(&mut world);
     world.add_component(
         grandchild_b2a,
         LocalTransform3D {
@@ -257,8 +258,7 @@ fn phase_gate_10_entity_full_round_trip() {
     );
     world.set_parent(grandchild_b2a, child_b2);
 
-    let root_c = world.spawn();
-    world.assign_id(root_c);
+    let root_c = spawn_3d(&mut world);
     world.add_component(
         root_c,
         LocalTransform3D {
@@ -518,8 +518,7 @@ fn toml_format_matches_spec() {
     let mut world = setup_world();
     let registry = setup_registry();
 
-    let root = world.spawn();
-    world.assign_id(root);
+    let root = spawn_3d(&mut world);
     world.add_component(
         root,
         LocalTransform3D {
@@ -536,8 +535,7 @@ fn toml_format_matches_spec() {
         },
     );
 
-    let child = world.spawn();
-    world.assign_id(child);
+    let child = spawn_3d(&mut world);
     world.add_component(
         child,
         LocalTransform3D {
@@ -570,6 +568,10 @@ fn toml_format_matches_spec() {
         "missing format_version"
     );
     assert!(toml_str.contains("[[node]]"), "missing [[node]] array");
+    assert!(
+        toml_str.contains("dimension = \"3d\""),
+        "missing dimension key"
+    );
     assert!(
         toml_str.contains("[node.transform_3d]"),
         "missing [node.transform_3d]"
@@ -606,8 +608,7 @@ fn all_node_uuids_unique() {
 
     let mut entities = Vec::with_capacity(20);
     for i in 0..20 {
-        let e = world.spawn();
-        world.assign_id(e);
+        let e = spawn_3d(&mut world);
         world.add_component(
             e,
             LocalTransform3D {
@@ -662,11 +663,11 @@ fn reference_tree_toml_snapshot() {
                 order: 0,
                 parent: None,
                 dimension: None,
-                transform_3d: Transform3DData {
+                transform_3d: Some(Transform3DData {
                     position: [1.0, 2.0, 3.0],
                     rotation: [0.0, 0.0, 0.0, 1.0],
                     scale: [1.0, 1.0, 1.0],
-                },
+                }),
                 transform_2d: None,
                 components: toml::Table::new(),
                 scripts: toml::Table::new(),
@@ -679,11 +680,11 @@ fn reference_tree_toml_snapshot() {
                 order: 0,
                 parent: Some(root_uuid),
                 dimension: None,
-                transform_3d: Transform3DData {
+                transform_3d: Some(Transform3DData {
                     position: [0.0, 1.0, 0.0],
                     rotation: [0.0, 0.0, 0.0, 1.0],
                     scale: [1.0, 1.0, 1.0],
-                },
+                }),
                 transform_2d: None,
                 components: toml::Table::new(),
                 scripts: toml::Table::new(),
@@ -716,13 +717,14 @@ fn missing_reference_node_asset_graceful() {
     let toml_str = format!(
         r#"[node_file]
 id = "{tree_uuid}"
-name = "MissingPrefabTree"
+name = "MissingNodeAssetTree"
 format_version = 1
 
 [[node]]
 id = "{node_uuid}"
-name = "PrefabInstance"
+name = "NodeAssetInstance"
 order = 0
+dimension = "3d"
 instance = "reference_nodes/does_not_exist"
 
 [node.transform_3d]
@@ -762,8 +764,7 @@ fn merge_concurrent_edits_real_trees() {
     let mut world = setup_world();
     let registry = setup_registry();
 
-    let node_a = world.spawn();
-    world.assign_id(node_a);
+    let node_a = spawn_3d(&mut world);
     world.add_component(node_a, LocalTransform3D::default());
     world.add_component(
         node_a,
@@ -773,8 +774,7 @@ fn merge_concurrent_edits_real_trees() {
         },
     );
 
-    let node_b = world.spawn();
-    world.assign_id(node_b);
+    let node_b = spawn_3d(&mut world);
     world.add_component(node_b, LocalTransform3D::default());
     world.add_component(node_b, Speed { value: 5.0 });
     world.set_parent(node_b, node_a);

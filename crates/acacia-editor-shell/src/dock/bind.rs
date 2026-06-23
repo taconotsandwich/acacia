@@ -12,12 +12,12 @@ use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
 use super::model::{DockNode, DockTree, DropPosition, Side};
 use super::persist;
-use super::registry::{self, Region};
+use super::registry::{self, PanelRole, Region};
 use super::solve::{self, Layout, LeafLayout, Size, SplitterLayout};
 use crate::{EditorBridge, LeafSlot, MainWindow, SplitterSlot, TabSlot, WindowMenuEntry};
 
-/// Minimum leaf extent (px) along a split axis, enforced during splitter drags.
-const MIN_LEAF_PX: f32 = 80.0;
+/// Fallback minimum leaf extent (px) when a leaf has no known panel role.
+const FALLBACK_MIN_LEAF_PX: f32 = 80.0;
 
 /// Height (px) of a leaf's tab strip, mirroring `Theme.tab-height` in the UI. The
 /// solved leaf rect includes the strip; panel-tab drop zones are classified within
@@ -52,6 +52,7 @@ pub struct ManagedPanelDescriptor {
     pub id: String,
     pub title: String,
     pub closable: bool,
+    pub role: PanelRole,
     pub default_region: Region,
     pub default_floating: bool,
 }
@@ -61,6 +62,7 @@ struct PanelDescriptorView<'a> {
     id: &'a str,
     title: &'a str,
     closable: bool,
+    role: PanelRole,
     default_region: Region,
     default_floating: bool,
 }
@@ -87,20 +89,16 @@ impl DockState {
         }
     }
 
-    /// Point persistence at a project root and restore any saved layout. Falls
-    /// back to the default tree when there is no valid saved layout. Always
-    /// ensures every registered v1 panel is present.
+    /// Point persistence at a project root and restore any saved current-v1
+    /// layout. Falls back to the factory tree when the saved file is absent or
+    /// invalid.
     ///
-    /// Panels saved as floating are restored into the `floating` set here so
-    /// `ensure_registered_panels` leaves them detached from the tree; the caller
-    /// then recreates a real window for each (see [`DockState::floating_panels`])
-    /// so a restored float is never a windowless ghost.
+    /// Panels saved as floating are restored into the `floating` set here; the
+    /// caller recreates a real window for each (see [`DockState::floating_panels`]).
     pub fn bind_project(&mut self, project_root: PathBuf) {
         if let Some(restored) = persist::load(&project_root) {
             self.tree = restored.tree;
             self.floating = restored.floating;
-            self.ensure_registered_panels();
-            self.normalize_restored_bottom_tab_order();
         }
         self.tree.select_panel(registry::VIEWPORT);
         self.layout_root = Some(project_root);
@@ -137,26 +135,6 @@ impl DockState {
     /// Reset to the factory layout (the Reset Layout menu action).
     pub fn reset(&mut self) {
         self.tree = registry::default_tree();
-    }
-
-    /// Open any registered panel that is not currently mounted, so a stale or
-    /// hand-edited layout cannot hide v1 editor surfaces.
-    fn ensure_registered_panels(&mut self) {
-        for descriptor in registry::descriptors() {
-            if !self.tree.is_mounted(descriptor.id) && !self.is_floating(descriptor.id) {
-                self.open_panel(descriptor.id);
-            }
-        }
-    }
-
-    fn normalize_restored_bottom_tab_order(&mut self) {
-        let order = registry::descriptors()
-            .iter()
-            .enumerate()
-            .filter(|(_, descriptor)| descriptor.default_region == Region::Bottom)
-            .map(|(index, descriptor)| (descriptor.id, index))
-            .collect::<Vec<_>>();
-        sort_bottom_tabs_in_node(&mut self.tree.root, &order);
     }
 
     /// Record a new dock-area size (re-solved on the next push).
@@ -263,7 +241,9 @@ impl DockState {
                 return;
             }
             let fraction = ((cursor - sp.axis_origin) / sp.axis_available).clamp(0.0, 1.0);
-            let min_fraction = (MIN_LEAF_PX / sp.axis_available).clamp(0.0, 0.49);
+            let min_fraction = self
+                .splitter_min_fraction(sp.split_path.as_slice(), sp.gutter, sp.vertical)
+                .unwrap_or((FALLBACK_MIN_LEAF_PX / sp.axis_available).clamp(0.0, 0.49));
             let split_path = sp.split_path.clone();
             let gutter = sp.gutter;
             self.tree
@@ -322,7 +302,7 @@ impl DockState {
         }
         let default_region = descriptor.default_region;
 
-        if let Some(target) = self.pick_same_region_target(default_region) {
+        if let Some(target) = self.pick_same_role_target(descriptor.role) {
             self.tree.move_panel(panel, &target, DropPosition::Center);
             return;
         }
@@ -348,17 +328,17 @@ impl DockState {
         }
     }
 
-    /// Choose a leaf already holding a panel of the same home region.
-    fn pick_same_region_target(&self, region: Region) -> Option<Vec<usize>> {
+    /// Choose a leaf already holding a panel of the same role.
+    fn pick_same_role_target(&self, role: PanelRole) -> Option<Vec<usize>> {
         let paths = self.tree.leaf_paths();
         for path in &paths {
             if let Some(DockNode::Leaf { tabs, .. }) = self.tree.node_at(path) {
-                let same_region = tabs.iter().any(|tab| {
+                let same_role = tabs.iter().any(|tab| {
                     self.descriptor_for(tab)
-                        .map(|descriptor| descriptor.default_region == region)
+                        .map(|descriptor| descriptor.role == role)
                         .unwrap_or(false)
                 });
-                if same_region {
+                if same_role {
                     return Some(path.clone());
                 }
             }
@@ -376,6 +356,9 @@ impl DockState {
         if let Some(leaf) = self.layout.leaves.get(leaf_index) {
             let path = leaf.path.clone();
             let position = super::model::drop_zone(nx, ny);
+            if !self.can_drop_panel_on_leaf(panel, &path, position) {
+                return;
+            }
             self.tree.move_panel(panel, &path, position);
         }
     }
@@ -390,6 +373,9 @@ impl DockState {
         }
         if let Some(leaf) = self.layout.leaves.get(leaf_index) {
             let path = leaf.path.clone();
+            if !self.can_drop_panel_on_leaf(panel, &path, position) {
+                return;
+            }
             self.tree.move_panel(panel, &path, position);
         }
     }
@@ -411,7 +397,18 @@ impl DockState {
     /// actually lands) and fed through [`super::model::drop_zone`] — so this agrees
     /// exactly with what [`DockState::drop_panel`] would do for the same cursor.
     /// Returns `None` for a bad index or a zero-area body.
+    #[cfg(test)]
     pub fn hover_zone(&self, leaf_index: usize, x: f32, y: f32) -> Option<DropPosition> {
+        self.hover_zone_for_panel(leaf_index, "", x, y)
+    }
+
+    pub fn hover_zone_for_panel(
+        &self,
+        leaf_index: usize,
+        panel: &str,
+        x: f32,
+        y: f32,
+    ) -> Option<DropPosition> {
         let leaf = self.layout.leaves.get(leaf_index)?;
         let r = &leaf.rect;
         let body_y = r.y + TAB_STRIP_PX;
@@ -421,7 +418,12 @@ impl DockState {
         }
         let nx = ((x - r.x) / r.w).clamp(0.0, 1.0);
         let ny = ((y - body_y) / body_h).clamp(0.0, 1.0);
-        Some(super::model::drop_zone(nx, ny))
+        let position = super::model::drop_zone(nx, ny);
+        if panel.is_empty() || self.can_drop_panel_on_leaf(panel, &leaf.path, position) {
+            Some(position)
+        } else {
+            None
+        }
     }
 
     /// The hovered leaf's solved rect (dock-area coords), for positioning the
@@ -469,6 +471,7 @@ impl DockState {
                 id: descriptor.id,
                 title: descriptor.title,
                 closable: descriptor.closable,
+                role: descriptor.role,
                 default_region: descriptor.default_region,
                 default_floating: false,
             })
@@ -480,6 +483,7 @@ impl DockState {
                         id: descriptor.id.as_str(),
                         title: descriptor.title.as_str(),
                         closable: descriptor.closable,
+                        role: descriptor.role,
                         default_region: descriptor.default_region,
                         default_floating: descriptor.default_floating,
                     })
@@ -493,6 +497,7 @@ impl DockState {
                 id: descriptor.id,
                 title: descriptor.title,
                 closable: descriptor.closable,
+                role: descriptor.role,
                 default_region: descriptor.default_region,
                 default_floating: false,
             })
@@ -504,6 +509,7 @@ impl DockState {
                 id: descriptor.id.as_str(),
                 title: descriptor.title.as_str(),
                 closable: descriptor.closable,
+                role: descriptor.role,
                 default_region: descriptor.default_region,
                 default_floating: descriptor.default_floating,
             })
@@ -548,6 +554,50 @@ impl DockState {
             empty: leaf.tabs.is_empty(),
         }
     }
+
+    fn can_drop_panel_on_leaf(
+        &self,
+        panel: &str,
+        target_path: &[usize],
+        _position: DropPosition,
+    ) -> bool {
+        let Some(panel_role) = self.descriptor_for(panel).map(|descriptor| descriptor.role) else {
+            return false;
+        };
+        let Some(DockNode::Leaf { tabs, .. }) = self.tree.node_at(target_path) else {
+            return false;
+        };
+        tabs.iter().all(|tab| {
+            tab == panel
+                || self
+                    .descriptor_for(tab)
+                    .map(|descriptor| descriptor.role == panel_role)
+                    .unwrap_or(false)
+        })
+    }
+
+    fn splitter_min_fraction(
+        &self,
+        split_path: &[usize],
+        gutter: usize,
+        vertical: bool,
+    ) -> Option<f32> {
+        let DockNode::Split { children, .. } = self.tree.node_at(split_path)? else {
+            return None;
+        };
+        if gutter + 1 >= children.len() {
+            return None;
+        }
+        let left = node_min_extent(&children[gutter].node, vertical, self);
+        let right = node_min_extent(&children[gutter + 1].node, vertical, self);
+        let axis = self
+            .layout
+            .splitters
+            .iter()
+            .find(|sp| sp.split_path == split_path && sp.gutter == gutter)?
+            .axis_available;
+        Some((left.max(right) / axis).clamp(0.0, 0.49))
+    }
 }
 
 /// Push `rows` into a persistent [`VecModel`] without ever swapping the model
@@ -590,26 +640,22 @@ fn splitter_slot(sp: &SplitterLayout) -> SplitterSlot {
     }
 }
 
-fn sort_bottom_tabs_in_node(node: &mut DockNode, order: &[(&str, usize)]) {
+fn node_min_extent(node: &DockNode, vertical_splitter: bool, state: &DockState) -> f32 {
     match node {
-        DockNode::Leaf { tabs, selected } => {
-            let selected_panel = tabs.get(*selected).cloned();
-            tabs.sort_by_key(|tab| {
-                order
-                    .iter()
-                    .find(|(id, _)| *id == tab.as_str())
-                    .map(|(_, index)| *index)
-                    .unwrap_or(usize::MAX)
-            });
-            *selected = selected_panel
-                .and_then(|panel| tabs.iter().position(|tab| tab == &panel))
-                .unwrap_or(0);
-        }
-        DockNode::Split { children, .. } => {
-            for child in children {
-                sort_bottom_tabs_in_node(&mut child.node, order);
+        DockNode::Leaf { tabs, .. } => {
+            let role = tabs
+                .iter()
+                .find_map(|tab| state.descriptor_for(tab).map(|descriptor| descriptor.role));
+            match role {
+                Some(role) if vertical_splitter => registry::role_min_width(role),
+                Some(role) => registry::role_min_height(role),
+                None => FALLBACK_MIN_LEAF_PX,
             }
         }
+        DockNode::Split { children, .. } => children
+            .iter()
+            .map(|child| node_min_extent(&child.node, vertical_splitter, state))
+            .fold(FALLBACK_MIN_LEAF_PX, f32::max),
     }
 }
 
@@ -617,8 +663,8 @@ fn sort_bottom_tabs_in_node(node: &mut DockNode, order: &[(&str, usize)]) {
 mod tests {
     use super::*;
     use crate::dock::registry::{
-        ASSETS, ASSET_PREVIEW, DEBUGGER, GAME_VIEW, INSPECTOR, LOG, PROFILER, TASKS, TIMELINE,
-        VIEWPORT, WORLD_HIERARCHY,
+        ASSETS, ASSET_PREVIEW, GAME_VIEW, INSPECTOR, LOG, PROFILER, TASKS, TIMELINE, VIEWPORT,
+        WORLD_HIERARCHY,
     };
     use std::fs;
     use std::path::{Path, PathBuf};
@@ -653,6 +699,22 @@ mod tests {
         state
     }
 
+    fn bottom_tool_leaf_index(state: &DockState) -> usize {
+        state
+            .layout
+            .leaves
+            .iter()
+            .position(|leaf| {
+                leaf.tabs.iter().any(|tab| tab == ASSETS)
+                    && leaf.tabs.iter().any(|tab| tab == TIMELINE)
+                    && leaf
+                        .tabs
+                        .iter()
+                        .all(|tab| matches!(registry::role_for(tab), Some(PanelRole::Tool)))
+            })
+            .expect("bottom tool leaf present")
+    }
+
     #[test]
     fn bind_project_restores_viewport_as_authoring_surface() {
         let project = TempProject::new("viewport-authoring");
@@ -669,47 +731,6 @@ mod tests {
     }
 
     #[test]
-    fn restored_bottom_tabs_normalize_to_registry_order() {
-        let mut state = DockState::new();
-        state.tree = DockTree::new(DockNode::split(
-            crate::dock::model::Orientation::Vertical,
-            vec![
-                DockNode::leaf_tabs(vec![
-                    VIEWPORT.to_string(),
-                    ASSET_PREVIEW.to_string(),
-                    GAME_VIEW.to_string(),
-                ]),
-                DockNode::leaf_tabs(vec![
-                    ASSETS.to_string(),
-                    PROFILER.to_string(),
-                    TASKS.to_string(),
-                    LOG.to_string(),
-                    DEBUGGER.to_string(),
-                ]),
-            ],
-        ));
-        let (path, _) = state.tree.find_panel(TASKS).expect("tasks mounted");
-        state.tree.select_tab(&path, 2);
-
-        state.normalize_restored_bottom_tab_order();
-
-        let (path, selected) = state.tree.find_panel(TASKS).expect("tasks still mounted");
-        match state.tree.node_at(&path) {
-            Some(DockNode::Leaf { tabs, .. }) => {
-                assert_eq!(
-                    tabs,
-                    &[ASSETS, LOG, DEBUGGER, PROFILER, TASKS]
-                        .iter()
-                        .map(|id| id.to_string())
-                        .collect::<Vec<_>>()
-                );
-                assert_eq!(selected, 4, "selected panel should stay on Tasks");
-            }
-            other => panic!("unexpected node: {other:?}"),
-        }
-    }
-
-    #[test]
     fn managed_panels_are_window_menu_entries_and_dock_like_registered_panels() {
         let mut state = solved(Size {
             w: 1280.0,
@@ -719,6 +740,7 @@ mod tests {
             id: "acacia.tests.plugin.window".to_string(),
             title: "Plugin Window".to_string(),
             closable: true,
+            role: PanelRole::Inspector,
             default_region: Region::Right,
             default_floating: false,
         }]);
@@ -763,6 +785,7 @@ mod tests {
             id: "acacia.tests.floating.window".to_string(),
             title: "Floating Plugin".to_string(),
             closable: true,
+            role: PanelRole::Render,
             default_region: Region::Center,
             default_floating: true,
         }]);
@@ -776,7 +799,7 @@ mod tests {
     #[test]
     fn set_area_ignores_zero_size_startup_callbacks() {
         let mut state = solved(Size {
-            w: 1000.0,
+            w: 1280.0,
             h: 700.0,
         });
         let before = state.area;
@@ -793,12 +816,7 @@ mod tests {
             h: 720.0,
         });
         // Find the solve-order index of the bottom leaf.
-        let leaf_index = state
-            .layout
-            .leaves
-            .iter()
-            .position(|l| l.tabs == [ASSETS, LOG, DEBUGGER, PROFILER, TIMELINE, TASKS])
-            .expect("bottom leaf present");
+        let leaf_index = bottom_tool_leaf_index(&state);
         state.select_tab(leaf_index, 1);
         let path = state.layout.leaves[leaf_index].path.clone();
         match state.tree.node_at(&path) {
@@ -810,7 +828,7 @@ mod tests {
     #[test]
     fn drag_splitter_resolves_index_and_moves_the_boundary() {
         let mut state = solved(Size {
-            w: 1000.0,
+            w: 1280.0,
             h: 700.0,
         });
         // The first vertical gutter sits between the authoring hierarchy leaf
@@ -841,54 +859,82 @@ mod tests {
     }
 
     #[test]
-    fn drop_panel_center_adds_a_tab_to_the_target_leaf() {
+    fn drag_splitter_clamps_bottom_tool_stack_to_role_minimum() {
         let mut state = solved(Size {
             w: 1280.0,
             h: 720.0,
         });
-        let target = state
+        let sp_index = state
+            .layout
+            .splitters
+            .iter()
+            .position(|s| !s.vertical)
+            .expect("a horizontal gutter exists");
+        let sp = state.layout.splitters[sp_index].clone();
+        let cursor = sp.axis_origin + 0.98 * sp.axis_available;
+        state.drag_splitter(sp_index, cursor);
+        state.resolve();
+
+        let tool_leaf = state
             .layout
             .leaves
             .iter()
-            .position(|l| l.tabs == [ASSETS, LOG, DEBUGGER, PROFILER, TIMELINE, TASKS])
-            .unwrap();
-        // Drop World Hierarchy into the center of the bottom leaf.
+            .find(|leaf| leaf.tabs.iter().any(|tab| tab == TIMELINE))
+            .expect("timeline remains in the tool stack");
+        assert!(
+            tool_leaf.rect.h + 0.5 >= registry::role_min_height(PanelRole::Tool),
+            "tool stack height {} fell below role minimum",
+            tool_leaf.rect.h
+        );
+    }
+
+    #[test]
+    fn drop_panel_center_ignores_cross_role_target_leaf() {
+        let mut state = solved(Size {
+            w: 1280.0,
+            h: 720.0,
+        });
+        let before = state.tree.clone();
+        let target = bottom_tool_leaf_index(&state);
         state.drop_panel(target, WORLD_HIERARCHY, 0.5, 0.5);
-        let (path, _) = state.tree.find_panel(WORLD_HIERARCHY).unwrap();
+        assert_eq!(state.tree, before);
+    }
+
+    #[test]
+    fn drop_panel_center_allows_same_role_target_leaf() {
+        let mut state = solved(Size {
+            w: 1280.0,
+            h: 720.0,
+        });
+        let target = bottom_tool_leaf_index(&state);
+        state.drop_panel(target, TASKS, 0.5, 0.5);
+        let (path, selected) = state.tree.find_panel(TASKS).unwrap();
         match state.tree.node_at(&path) {
             Some(crate::dock::model::DockNode::Leaf { tabs, .. }) => {
-                assert!(tabs.iter().any(|t| t == LOG), "joined the bottom leaf");
-                assert!(tabs.iter().any(|t| t == WORLD_HIERARCHY));
+                assert!(tabs
+                    .iter()
+                    .all(|tab| { matches!(registry::role_for(tab), Some(PanelRole::Tool)) }));
+                assert_eq!(selected, tabs.len() - 1);
             }
             other => panic!("unexpected node: {other:?}"),
         }
     }
 
     #[test]
-    fn drop_panel_edge_splits_the_target_leaf() {
+    fn drop_panel_edge_ignores_cross_role_target_leaf() {
         let mut state = solved(Size {
             w: 1280.0,
             h: 720.0,
         });
-        let before_leaves = state.layout.leaves.len();
+        let before = state.tree.clone();
         let target = state
             .layout
             .leaves
             .iter()
             .position(|l| l.tabs == [VIEWPORT, ASSET_PREVIEW, GAME_VIEW])
             .unwrap();
-        // Drop Inspector on the left edge of the viewport leaf -> a new split.
         state.drop_panel(target, INSPECTOR, 0.05, 0.5);
-        state.resolve();
-        assert!(
-            state.layout.leaves.len() >= before_leaves,
-            "an edge drop should not reduce the leaf count"
-        );
-        // Inspector and viewport now share a horizontal split (inspector left).
-        let (ins, _) = state.tree.find_panel(INSPECTOR).unwrap();
-        let (vp, _) = state.tree.find_panel(VIEWPORT).unwrap();
-        assert_eq!(ins.len(), vp.len(), "siblings sit at the same depth");
-        assert_ne!(ins, vp);
+        assert_eq!(state.tree, before);
     }
 
     // --- Panel-tab drag docking ---
@@ -977,6 +1023,28 @@ mod tests {
     }
 
     #[test]
+    fn hover_zone_for_panel_hides_incompatible_role_targets() {
+        let state = solved(Size {
+            w: 1280.0,
+            h: 720.0,
+        });
+        let inspector_leaf = state
+            .layout
+            .leaves
+            .iter()
+            .position(|leaf| leaf.tabs == [INSPECTOR])
+            .expect("inspector leaf exists");
+        let rect = state.layout.leaves[inspector_leaf].rect;
+        let x = rect.x + rect.w / 2.0;
+        let y = rect.y + TAB_STRIP_PX + (rect.h - TAB_STRIP_PX) / 2.0;
+        assert_eq!(
+            state.hover_zone_for_panel(inspector_leaf, TIMELINE, x, y),
+            None,
+            "Timeline must not preview a tab/drop target on the Inspector leaf"
+        );
+    }
+
+    #[test]
     fn hover_zone_matches_drop_panel_for_the_same_cursor() {
         // The zone hover_zone reports for a cursor must be the same one drop_panel
         // would apply: pick an edge point, classify it, drop there, and confirm the
@@ -1000,11 +1068,11 @@ mod tests {
         let cx = r.x + 0.05 * r.w;
         let cy = r.y + TAB_STRIP_PX + (r.h - TAB_STRIP_PX) / 2.0;
         let zone = a.hover_zone(target, cx, cy).expect("a zone");
-        a.drop_panel_zone(target, INSPECTOR, zone);
+        a.drop_panel_zone(target, GAME_VIEW, zone);
         // drop_panel takes normalized BODY coords; the same cursor normalized.
         let nx = (cx - r.x) / r.w;
         let ny = (cy - (r.y + TAB_STRIP_PX)) / (r.h - TAB_STRIP_PX);
-        b.drop_panel(target, INSPECTOR, nx, ny);
+        b.drop_panel(target, GAME_VIEW, nx, ny);
         assert_eq!(
             a.tree, b.tree,
             "drop_panel_zone(hover_zone(cursor)) must match drop_panel(normalized cursor)"
@@ -1022,39 +1090,28 @@ mod tests {
     }
 
     #[test]
-    fn drop_panel_zone_center_adds_a_tab() {
+    fn drop_panel_zone_center_ignores_cross_role_target() {
         let mut state = solved(Size {
             w: 1280.0,
             h: 720.0,
         });
-        let target = state
-            .layout
-            .leaves
-            .iter()
-            .position(|l| l.tabs == [ASSETS, LOG, DEBUGGER, PROFILER, TIMELINE, TASKS])
-            .unwrap();
+        let before = state.tree.clone();
+        let target = bottom_tool_leaf_index(&state);
         state.drop_panel_zone(
             target,
             WORLD_HIERARCHY,
             crate::dock::model::DropPosition::Center,
         );
-        let (path, _) = state.tree.find_panel(WORLD_HIERARCHY).unwrap();
-        match state.tree.node_at(&path) {
-            Some(crate::dock::model::DockNode::Leaf { tabs, .. }) => {
-                assert!(tabs.iter().any(|t| t == LOG), "joined the bottom leaf");
-                assert!(tabs.iter().any(|t| t == WORLD_HIERARCHY));
-            }
-            other => panic!("unexpected node: {other:?}"),
-        }
+        assert_eq!(state.tree, before);
     }
 
     #[test]
-    fn drop_panel_zone_edge_splits_the_target_leaf() {
+    fn drop_panel_zone_edge_ignores_cross_role_target() {
         let mut state = solved(Size {
             w: 1280.0,
             h: 720.0,
         });
-        let before_leaves = state.layout.leaves.len();
+        let before = state.tree.clone();
         let target = state
             .layout
             .leaves
@@ -1066,12 +1123,7 @@ mod tests {
             INSPECTOR,
             crate::dock::model::DropPosition::Edge(crate::dock::model::Side::Left),
         );
-        state.resolve();
-        assert!(state.layout.leaves.len() >= before_leaves);
-        let (ins, _) = state.tree.find_panel(INSPECTOR).unwrap();
-        let (vp, _) = state.tree.find_panel(VIEWPORT).unwrap();
-        assert_eq!(ins.len(), vp.len(), "siblings sit at the same depth");
-        assert_ne!(ins, vp);
+        assert_eq!(state.tree, before);
     }
 
     #[test]

@@ -346,11 +346,18 @@ public static class ComponentDiscovery
         if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(AssetRef<>))
         {
             var assetType = type.GetGenericArguments()[0];
-            return new Dictionary<string, string> { ["AssetRef"] = assetType.Name };
+            return new Dictionary<string, string> { ["AssetRef"] = AssetReferenceKey(assetType) };
         }
         if (typeof(Material).IsAssignableFrom(type)) return new Dictionary<string, string> { ["AssetRef"] = "Material" };
         return null;
     }
+
+    private static string AssetReferenceKey(Type assetType) =>
+        assetType.GetCustomAttributes(typeof(AssetCatalogTypeAttribute), false)
+            .OfType<AssetCatalogTypeAttribute>()
+            .SingleOrDefault()
+            ?.Key
+        ?? assetType.Name;
 
     private static object? GetDefaultValue(Type type)
     {

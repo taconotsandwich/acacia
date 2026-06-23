@@ -20,7 +20,19 @@ use crate::file::{
     Transform2DData, Transform3DData,
 };
 use crate::instance::NodeInstance;
+use crate::plugin::{node_dimension, NodeDimension};
 use crate::registry::NodeComponentRegistry;
+
+/// The node-file `format_version` the serializer emits. v1 is the strict
+/// authored format: every node carries an explicit `dimension` key and at most
+/// one transform table.
+const SAVE_FORMAT_VERSION: u32 = 1;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum RootCountPolicy {
+    ExactlyOne,
+    OneOrMore,
+}
 
 /// Serialize a set of World entities into a `NodeFile`.
 pub fn save_node(
@@ -30,16 +42,38 @@ pub fn save_node(
     node_name: &str,
     entities: &[Entity],
 ) -> Result<NodeFile, NodeError> {
+    save_node_with_root_policy(
+        world,
+        registry,
+        node_id,
+        node_name,
+        entities,
+        RootCountPolicy::ExactlyOne,
+    )
+}
+
+pub(crate) fn save_node_with_root_policy(
+    world: &World,
+    registry: &NodeComponentRegistry,
+    node_id: Uuid,
+    node_name: &str,
+    entities: &[Entity],
+    root_policy: RootCountPolicy,
+) -> Result<NodeFile, NodeError> {
     let header = NodeHeader {
         id: node_id,
         name: node_name.to_string(),
-        format_version: 1,
+        format_version: SAVE_FORMAT_VERSION,
         settings: NodeSettings::default(),
     };
 
     let entity_set: HashSet<Entity> = entities.iter().copied().collect();
     let root_count = count_roots(world, entities, &entity_set);
-    if root_count != 1 {
+    let valid_root_count = match root_policy {
+        RootCountPolicy::ExactlyOne => root_count == 1,
+        RootCountPolicy::OneOrMore => root_count >= 1,
+    };
+    if !valid_root_count {
         return Err(NodeError::InvalidRootCount(root_count));
     }
 
@@ -50,29 +84,80 @@ pub fn save_node(
             .get_entity_id(entity)
             .ok_or_else(|| missing_entity_uuid_error(entity))?;
 
-        // Branch on which transform component the entity has. A node belongs
-        // to one transform domain only; save rejects ambiguous 2D+3D state.
+        let name = world
+            .get_component::<Name>(entity)
+            .map(|n| n.0.clone())
+            .unwrap_or_else(|| format!("Entity_{}", uuid.as_simple()));
+
+        // The `NodeDimension` marker is authoritative: it -- not transform-
+        // component presence -- decides the node's kind, the `dimension` key
+        // written below, and which single transform table (if any) is emitted.
+        // A general node emits no transform table, a 2D node only `transform_2d`,
+        // a 3D node only `transform_3d` (even at identity). Refuse to serialize an
+        // entity whose marker and component set disagree.
         let lt2d = world.get_component::<LocalTransform2D>(entity).copied();
         let lt3d = world.get_component::<LocalTransform3D>(entity).copied();
-        let (transform_data, transform_2d_data) = match (lt3d, lt2d) {
-            (Some(_), Some(_)) => return Err(NodeError::ConflictingTransforms(uuid)),
-            (Some(lt), None) => (
-                Transform3DData {
-                    position: [lt.position.x, lt.position.y, lt.position.z],
-                    rotation: [lt.rotation.x, lt.rotation.y, lt.rotation.z, lt.rotation.w],
-                    scale: [lt.scale.x, lt.scale.y, lt.scale.z],
-                },
-                None,
-            ),
-            (None, Some(lt2)) => (
-                Transform3DData::default(),
-                Some(Transform2DData {
-                    position: [lt2.position.x, lt2.position.y],
-                    rotation: lt2.rotation,
-                    scale: [lt2.scale.x, lt2.scale.y],
-                }),
-            ),
-            (None, None) => (Transform3DData::default(), None),
+        let dimension = node_dimension(world, entity)
+            .ok_or_else(|| missing_dimension_marker_error(uuid, &name))?;
+        let (transform_3d_data, transform_2d_data) = match dimension {
+            NodeDimension::General => {
+                if lt3d.is_some() || lt2d.is_some() {
+                    return Err(marker_component_mismatch(
+                        uuid,
+                        &name,
+                        "is marked General but carries a transform component",
+                    ));
+                }
+                (None, None)
+            }
+            NodeDimension::D2 => match (lt2d, lt3d) {
+                (Some(lt2), None) => (
+                    None,
+                    Some(Transform2DData {
+                        position: [lt2.position.x, lt2.position.y],
+                        rotation: lt2.rotation,
+                        scale: [lt2.scale.x, lt2.scale.y],
+                    }),
+                ),
+                (None, _) => {
+                    return Err(marker_component_mismatch(
+                        uuid,
+                        &name,
+                        "is marked 2D but has no LocalTransform2D component",
+                    ))
+                }
+                (Some(_), Some(_)) => {
+                    return Err(marker_component_mismatch(
+                        uuid,
+                        &name,
+                        "is marked 2D but also carries a LocalTransform3D component",
+                    ))
+                }
+            },
+            NodeDimension::D3 => match (lt3d, lt2d) {
+                (Some(lt), None) => (
+                    Some(Transform3DData {
+                        position: [lt.position.x, lt.position.y, lt.position.z],
+                        rotation: [lt.rotation.x, lt.rotation.y, lt.rotation.z, lt.rotation.w],
+                        scale: [lt.scale.x, lt.scale.y, lt.scale.z],
+                    }),
+                    None,
+                ),
+                (None, _) => {
+                    return Err(marker_component_mismatch(
+                        uuid,
+                        &name,
+                        "is marked 3D but has no LocalTransform3D component",
+                    ))
+                }
+                (Some(_), Some(_)) => {
+                    return Err(marker_component_mismatch(
+                        uuid,
+                        &name,
+                        "is marked 3D but also carries a LocalTransform2D component",
+                    ))
+                }
+            },
         };
 
         let parent_uuid = match world
@@ -110,11 +195,6 @@ pub fn save_node(
             }
         }
 
-        let name = world
-            .get_component::<Name>(entity)
-            .map(|n| n.0.clone())
-            .unwrap_or_else(|| format!("Entity_{}", uuid.as_simple()));
-
         let scripts = collect_script_tables(world, entity);
 
         // Persist node instance data if the entity is a node instance root.
@@ -129,11 +209,10 @@ pub fn save_node(
             name,
             order,
             parent: parent_uuid,
-            // The `dimension` key is written by the serializer task; today save
-            // omits it (skip_serializing_if = Option::is_none) so output is
-            // unchanged on this loader-only commit.
-            dimension: None,
-            transform_3d: transform_data,
+            // Authoritative dimension key, taken from the marker. Emitted on
+            // every node in strict v1 files.
+            dimension: Some(dimension.as_serialized_key().to_string()),
+            transform_3d: transform_3d_data,
             transform_2d: transform_2d_data,
             components,
             scripts,
@@ -301,6 +380,27 @@ fn missing_entity_uuid_error(entity: Entity) -> NodeError {
     NodeError::ComponentDeserialize {
         component: "EntityId".to_string(),
         message: format!("entity {entity:?} must have a UUID assigned before saving"),
+    }
+}
+
+/// The entity carries no authoritative `NodeDimension` marker, so its kind is
+/// unknown and it cannot be serialized.
+fn missing_dimension_marker_error(uuid: Uuid, name: &str) -> NodeError {
+    NodeError::MarkerComponentMismatch {
+        node: uuid,
+        name: name.to_string(),
+        detail: "has no NodeDimension marker (every node must be marked General, 2D, or 3D)"
+            .to_string(),
+    }
+}
+
+/// The entity's authoritative `NodeDimension` marker disagrees with its
+/// transform component set; `detail` names the specific contradiction.
+fn marker_component_mismatch(uuid: Uuid, name: &str, detail: &str) -> NodeError {
+    NodeError::MarkerComponentMismatch {
+        node: uuid,
+        name: name.to_string(),
+        detail: detail.to_string(),
     }
 }
 
@@ -500,10 +600,21 @@ mod tests {
     fn setup_world() -> World {
         let mut world = World::new();
         world.register_component::<LocalTransform3D>("LocalTransform3D");
+        world.register_component::<NodeDimension>("NodeDimension");
         world.register_component::<Parent>("Parent");
         world.register_component::<Children>("Children");
         world.register_component::<Speed>("Speed");
         world
+    }
+
+    /// Spawn a 3D node: stamps the authoritative `NodeDimension::D3` marker and
+    /// the matching `LocalTransform3D`, mirroring `create_node` for tests that
+    /// need a specific transform.
+    fn spawn_3d(world: &mut World, transform: LocalTransform3D) -> Entity {
+        let entity = world.spawn();
+        world.add_component(entity, NodeDimension::D3);
+        world.add_component(entity, transform);
+        entity
     }
 
     #[test]
@@ -521,28 +632,26 @@ mod tests {
             .id
             .to_string();
 
-        let parent = world.spawn();
-        let parent_id = world.assign_id(parent);
-        world.add_component(
-            parent,
+        let parent = spawn_3d(
+            &mut world,
             LocalTransform3D {
                 position: Vec3::new(1.0, 2.0, 3.0),
                 rotation: Quat::IDENTITY,
                 scale: Vec3::ONE,
             },
         );
+        let parent_id = world.assign_id(parent);
         world.add_component(parent, Speed { value: 5.0 });
 
-        let child = world.spawn();
-        let child_id = world.assign_id(child);
-        world.add_component(
-            child,
+        let child = spawn_3d(
+            &mut world,
             LocalTransform3D {
                 position: Vec3::new(4.0, 5.0, 6.0),
                 rotation: Quat::IDENTITY,
                 scale: Vec3::ONE,
             },
         );
+        let child_id = world.assign_id(child);
         world.set_parent(child, parent);
 
         let node_file_id = Uuid::new_v4();
@@ -596,15 +705,16 @@ mod tests {
         assert!(matches!(result, Err(NodeError::InvalidRootCount(2))));
     }
 
+    /// A 3D-marked entity that also carries a `LocalTransform2D` component is a
+    /// marker/component disagreement: save refuses it rather than guessing.
     #[test]
     fn save_rejects_entity_with_both_2d_and_3d_transforms() {
         let mut world = setup_world();
         world.register_component::<LocalTransform2D>("LocalTransform2D");
         let registry = NodeComponentRegistry::new();
 
-        let entity = world.spawn();
+        let entity = spawn_3d(&mut world, LocalTransform3D::default());
         let id = world.assign_id(entity);
-        world.add_component(entity, LocalTransform3D::default());
         world.add_component(
             entity,
             LocalTransform2D {
@@ -616,7 +726,10 @@ mod tests {
 
         let result = save_node(&world, &registry, Uuid::new_v4(), "Mixed", &[entity]);
 
-        assert!(matches!(result, Err(NodeError::ConflictingTransforms(actual)) if actual == id));
+        assert!(
+            matches!(result, Err(NodeError::MarkerComponentMismatch { node, .. }) if node == id),
+            "expected MarkerComponentMismatch, got {result:?}"
+        );
     }
 
     #[test]
@@ -624,23 +737,19 @@ mod tests {
         let mut world = setup_world();
         let registry = NodeComponentRegistry::new();
 
-        let parent = world.spawn();
+        let parent = spawn_3d(&mut world, LocalTransform3D::default());
         world.assign_id(parent);
-        world.add_component(parent, LocalTransform3D::default());
 
-        let child_a = world.spawn();
+        let child_a = spawn_3d(&mut world, LocalTransform3D::default());
         world.assign_id(child_a);
-        world.add_component(child_a, LocalTransform3D::default());
         world.set_parent(child_a, parent);
 
-        let child_b = world.spawn();
+        let child_b = spawn_3d(&mut world, LocalTransform3D::default());
         world.assign_id(child_b);
-        world.add_component(child_b, LocalTransform3D::default());
         world.set_parent(child_b, parent);
 
-        let child_c = world.spawn();
+        let child_c = spawn_3d(&mut world, LocalTransform3D::default());
         world.assign_id(child_c);
-        world.add_component(child_c, LocalTransform3D::default());
         world.set_parent(child_c, parent);
 
         let node_file_id = Uuid::new_v4();
@@ -663,9 +772,8 @@ mod tests {
         let mut world = setup_world();
         let registry = NodeComponentRegistry::new();
 
-        let entity = world.spawn();
+        let entity = spawn_3d(&mut world, LocalTransform3D::default());
         world.assign_id(entity);
-        world.add_component(entity, LocalTransform3D::default());
 
         let node_file_id = Uuid::new_v4();
         let tree = save_node(&world, &registry, node_file_id, "TOML Test", &[entity]).unwrap();
@@ -673,7 +781,11 @@ mod tests {
 
         let parsed: NodeFile = toml::from_str(&toml_str).unwrap();
         assert_eq!(parsed.header.name, "TOML Test");
+        assert_eq!(parsed.header.format_version, 1);
         assert_eq!(parsed.nodes.len(), 1);
+        assert_eq!(parsed.nodes[0].dimension.as_deref(), Some("3d"));
+        assert!(parsed.nodes[0].transform_3d.is_some());
+        assert!(parsed.nodes[0].transform_2d.is_none());
     }
 
     #[test]
@@ -681,9 +793,8 @@ mod tests {
         let mut world = setup_world();
         let registry = NodeComponentRegistry::new();
 
-        let entity = world.spawn();
+        let entity = spawn_3d(&mut world, LocalTransform3D::default());
         world.assign_id(entity);
-        world.add_component(entity, LocalTransform3D::default());
 
         let script_type_id = ScriptTypeId(0xA11CE);
         let script_component_id = ComponentTypeId::next_dynamic();
@@ -814,9 +925,8 @@ multi = """
         let mut world = setup_world();
         let registry = NodeComponentRegistry::new();
 
-        let entity = world.spawn();
+        let entity = spawn_3d(&mut world, LocalTransform3D::default());
         world.assign_id(entity);
-        world.add_component(entity, LocalTransform3D::default());
 
         let node_file_id = Uuid::new_v4();
         let tree = save_node(&world, &registry, node_file_id, "AtomicWrite", &[entity]).unwrap();
@@ -854,12 +964,11 @@ multi = """
         let mut world = setup_world();
         let registry = NodeComponentRegistry::new();
 
-        let entity = world.spawn();
+        let entity = spawn_3d(&mut world, LocalTransform3D::default());
         world.assign_specific_id(
             entity,
             Uuid::parse_str("aaaaaaaa-0000-0000-0000-000000000001").unwrap(),
         );
-        world.add_component(entity, LocalTransform3D::default());
 
         let fixed_tree_id = Uuid::parse_str("bbbbbbbb-0000-0000-0000-000000000000").unwrap();
         let tree = save_node(
@@ -881,5 +990,193 @@ multi = """
             .join(" ");
 
         insta::assert_snapshot!(hex_header);
+    }
+
+    /// Saving an entity with no dimension marker is refused: the kind is
+    /// unknown, so the serializer cannot decide the `dimension` key or transform.
+    #[test]
+    fn save_rejects_entity_without_dimension_marker() {
+        let mut world = setup_world();
+        let registry = NodeComponentRegistry::new();
+
+        // Spawn a transform-bearing entity WITHOUT a NodeDimension marker.
+        let entity = world.spawn();
+        let id = world.assign_id(entity);
+        world.add_component(entity, LocalTransform3D::default());
+
+        let result = save_node(&world, &registry, Uuid::new_v4(), "Unmarked", &[entity]);
+        assert!(
+            matches!(result, Err(NodeError::MarkerComponentMismatch { node, .. }) if node == id),
+            "expected MarkerComponentMismatch, got {result:?}"
+        );
+    }
+
+    /// A General-marked entity that carries a transform component is refused.
+    #[test]
+    fn save_rejects_general_marker_with_transform() {
+        let mut world = setup_world();
+        let registry = NodeComponentRegistry::new();
+
+        let entity = world.spawn();
+        let id = world.assign_id(entity);
+        world.add_component(entity, NodeDimension::General);
+        world.add_component(entity, LocalTransform3D::default());
+
+        let result = save_node(&world, &registry, Uuid::new_v4(), "BadGeneral", &[entity]);
+        assert!(
+            matches!(result, Err(NodeError::MarkerComponentMismatch { node, .. }) if node == id),
+            "expected MarkerComponentMismatch, got {result:?}"
+        );
+    }
+
+    /// A 3D-marked entity missing its `LocalTransform3D` component is refused.
+    #[test]
+    fn save_rejects_3d_marker_without_transform() {
+        let mut world = setup_world();
+        let registry = NodeComponentRegistry::new();
+
+        let entity = world.spawn();
+        let id = world.assign_id(entity);
+        world.add_component(entity, NodeDimension::D3);
+
+        let result = save_node(&world, &registry, Uuid::new_v4(), "BadD3", &[entity]);
+        assert!(
+            matches!(result, Err(NodeError::MarkerComponentMismatch { node, .. }) if node == id),
+            "expected MarkerComponentMismatch, got {result:?}"
+        );
+    }
+
+    /// A General-marked entity (no transform) saves to a strict node file whose node
+    /// carries `dimension = "general"` and neither transform table; loading it
+    /// back stamps the General marker and attaches no transform component.
+    #[test]
+    fn save_general_node_round_trip() {
+        let mut world = World::new();
+        let registry = NodeComponentRegistry::new();
+
+        let entity = crate::plugin::create_node(&mut world, NodeDimension::General);
+        let entity_id = world.assign_id(entity);
+
+        let tree = save_node(&world, &registry, Uuid::new_v4(), "GeneralFile", &[entity]).unwrap();
+        assert_eq!(tree.header.format_version, 1);
+        assert_eq!(tree.nodes[0].dimension.as_deref(), Some("general"));
+        assert!(tree.nodes[0].transform_3d.is_none());
+        assert!(tree.nodes[0].transform_2d.is_none());
+
+        let toml_str = to_toml_string(&tree).unwrap();
+        assert!(toml_str.contains("dimension = \"general\""));
+        assert!(!toml_str.contains("[node.transform_3d]"));
+        assert!(!toml_str.contains("[node.transform_2d]"));
+
+        let mut reload = World::new();
+        crate::plugin::register_node_runtime_components(&mut reload);
+        crate::load::load_node(&mut reload, &registry, &toml_str).unwrap();
+        let reloaded = reload.lookup_by_id(entity_id).unwrap();
+        assert_eq!(
+            crate::plugin::node_dimension(&reload, reloaded),
+            Some(NodeDimension::General)
+        );
+        assert!(reload.get_component::<LocalTransform3D>(reloaded).is_none());
+        assert!(reload.get_component::<LocalTransform2D>(reloaded).is_none());
+    }
+
+    /// A 3D node saves with `dimension = "3d"` and only a `[node.transform_3d]`
+    /// table (even at identity); a 2D node saves with `dimension = "2d"` and only
+    /// `[node.transform_2d]`. Each round-trips back to its marker and exactly its
+    /// matching transform component. (2D and 3D cannot share a file under the
+    /// strict edge rule, so they save to separate files.)
+    #[test]
+    fn save_dimensional_nodes_round_trip() {
+        let registry = NodeComponentRegistry::new();
+
+        // --- 3D node at identity ---
+        let mut world_3d = World::new();
+        let e3 = crate::plugin::create_node(&mut world_3d, NodeDimension::D3);
+        let id3 = world_3d.assign_id(e3);
+        let tree3 = save_node(&world_3d, &registry, Uuid::new_v4(), "ThreeFile", &[e3]).unwrap();
+        assert_eq!(tree3.nodes[0].dimension.as_deref(), Some("3d"));
+        assert!(tree3.nodes[0].transform_3d.is_some());
+        assert!(tree3.nodes[0].transform_2d.is_none());
+        let toml3 = to_toml_string(&tree3).unwrap();
+        assert!(toml3.contains("dimension = \"3d\""));
+        assert!(toml3.contains("[node.transform_3d]"));
+        assert!(!toml3.contains("[node.transform_2d]"));
+
+        let mut reload_3d = World::new();
+        crate::plugin::register_node_runtime_components(&mut reload_3d);
+        crate::load::load_node(&mut reload_3d, &registry, &toml3).unwrap();
+        let r3 = reload_3d.lookup_by_id(id3).unwrap();
+        assert_eq!(
+            crate::plugin::node_dimension(&reload_3d, r3),
+            Some(NodeDimension::D3)
+        );
+        assert!(reload_3d.get_component::<LocalTransform3D>(r3).is_some());
+        assert!(reload_3d.get_component::<LocalTransform2D>(r3).is_none());
+
+        // --- 2D node ---
+        let mut world_2d = World::new();
+        let e2 = crate::plugin::create_node(&mut world_2d, NodeDimension::D2);
+        let id2 = world_2d.assign_id(e2);
+        let tree2 = save_node(&world_2d, &registry, Uuid::new_v4(), "TwoFile", &[e2]).unwrap();
+        assert_eq!(tree2.nodes[0].dimension.as_deref(), Some("2d"));
+        assert!(tree2.nodes[0].transform_2d.is_some());
+        assert!(tree2.nodes[0].transform_3d.is_none());
+        let toml2 = to_toml_string(&tree2).unwrap();
+        assert!(toml2.contains("dimension = \"2d\""));
+        assert!(toml2.contains("[node.transform_2d]"));
+        assert!(!toml2.contains("[node.transform_3d]"));
+
+        let mut reload_2d = World::new();
+        crate::plugin::register_node_runtime_components(&mut reload_2d);
+        crate::load::load_node(&mut reload_2d, &registry, &toml2).unwrap();
+        let r2 = reload_2d.lookup_by_id(id2).unwrap();
+        assert_eq!(
+            crate::plugin::node_dimension(&reload_2d, r2),
+            Some(NodeDimension::D2)
+        );
+        assert!(reload_2d.get_component::<LocalTransform2D>(r2).is_some());
+        assert!(reload_2d.get_component::<LocalTransform3D>(r2).is_none());
+    }
+
+    /// A strict file with an explicit `dimension` key loads and re-saves with
+    /// the dimension preserved.
+    #[test]
+    fn strict_file_resaves_with_dimension() {
+        let registry = NodeComponentRegistry::new();
+        let toml = r#"
+[node_file]
+id = "00000000-0000-0000-0000-0000000000aa"
+name = "StrictFile"
+format_version = 1
+
+[[node]]
+id = "00000000-0000-0000-0000-0000000000bb"
+name = "StrictRoot"
+order = 0
+dimension = "3d"
+
+[node.transform_3d]
+position = [1.0, 2.0, 3.0]
+rotation = [0.0, 0.0, 0.0, 1.0]
+scale = [1.0, 1.0, 1.0]
+"#;
+
+        let mut world = World::new();
+        crate::plugin::register_node_runtime_components(&mut world);
+        crate::load::load_node(&mut world, &registry, toml).unwrap();
+        let node_id = Uuid::parse_str("00000000-0000-0000-0000-0000000000bb").unwrap();
+        let entity = world.lookup_by_id(node_id).unwrap();
+        assert_eq!(
+            crate::plugin::node_dimension(&world, entity),
+            Some(NodeDimension::D3)
+        );
+
+        let resaved =
+            save_node(&world, &registry, Uuid::new_v4(), "StrictFile", &[entity]).unwrap();
+        assert_eq!(resaved.header.format_version, 1);
+        assert_eq!(resaved.nodes[0].dimension.as_deref(), Some("3d"));
+        let resaved_toml = to_toml_string(&resaved).unwrap();
+        assert!(resaved_toml.contains("format_version = 1"));
+        assert!(resaved_toml.contains("dimension = \"3d\""));
     }
 }

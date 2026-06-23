@@ -361,24 +361,46 @@ namespace Acacia.SourceGenerator
 
             // AssetRef<T> harvests as the typed `assetRef` variant of
             // acacia_api_desc::FieldType. The asset_type DescriptorRef carries the
-            // type argument's short name as its key and the matching UUIDv5 id, so
-            // the editor's reference picker can kind-filter against T. Both id and
-            // key are required by the Rust DescriptorRef deserializer. NOTE the
-            // snake_case `asset_type` key: serde's `rename_all = "camelCase"` on
-            // the FieldType enum renames the VARIANT tags only, not struct-variant
-            // fields, and a camelCase key would be silently ignored (the Option
-            // field defaults to None, losing the picker filter).
+            // target asset's canonical catalog key and the matching UUIDv5 id, so
+            // the editor's reference picker can kind-filter against T without
+            // wrapper-name aliases. Both id and key are required by the Rust
+            // DescriptorRef deserializer. NOTE the snake_case `asset_type` key:
+            // serde's `rename_all = "camelCase"` on the FieldType enum renames
+            // the VARIANT tags only, not struct-variant fields, and a camelCase key
+            // would be silently ignored (the Option field defaults to None, losing
+            // the picker filter).
             if (type is INamedTypeSymbol named &&
                 named.Name == "AssetRef" &&
                 named.TypeArguments.Length == 1)
             {
-                string key = named.TypeArguments[0].Name;
+                if (named.TypeArguments[0] is not INamedTypeSymbol assetType)
+                    return null;
+                string key = AssetReferenceKey(assetType);
                 string id = ComputeDescriptorUuid(key);
                 return "{\"kind\":\"assetRef\",\"asset_type\":{\"id\":" +
                     JsonString(id) + ",\"key\":" + JsonString(key) + "}}";
             }
 
             return null;
+        }
+
+        private static string AssetReferenceKey(INamedTypeSymbol assetType)
+        {
+            foreach (AttributeData attr in assetType.GetAttributes())
+            {
+                if (attr.AttributeClass?.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)
+                    != "global::Acacia.Engine.AssetCatalogTypeAttribute")
+                {
+                    continue;
+                }
+                if (attr.ConstructorArguments.Length == 1 &&
+                    attr.ConstructorArguments[0].Value is string key)
+                {
+                    return key;
+                }
+            }
+
+            return assetType.Name;
         }
 
         /// <summary>

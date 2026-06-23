@@ -100,7 +100,7 @@ public class AllDataTypes : AcaciaData
     public float[] floatArray = System.Array.Empty<float>();
     public string[] stringArray = System.Array.Empty<string>();
     // AssetRef is harvested as a typed `assetRef` manifest entry (asset_type
-    // keyed by "NodeAsset") and converted via AssetRef<NodeAsset>.TryParse.
+    // keyed by the "Node" catalog type) and converted via AssetRef<NodeAsset>.TryParse.
     public AssetRef<NodeAsset> nodeAsset;
 }
 

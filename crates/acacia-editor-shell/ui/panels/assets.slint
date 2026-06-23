@@ -142,14 +142,61 @@ export component AssetsPanel inherits Rectangle {
                     y: (parent.height - self.height) / 2 + Theme.baseline-nudge;
                 }
             }
-            FlatField {
-                placeholder: "Search";
+            Rectangle {
                 width: 168px;
-                // Live search: `edited` already drives the result grid;
-                // clicking away must not fire a commit.
-                commit-on-blur: false;
-                edited(value) => {
-                    EditorBridge.asset-filter-changed(value);
+                height: Theme.field-height;
+                border-radius: Theme.control-radius;
+                border-width: 1px;
+                border-color: search-input.has-focus ? Theme.accent : Theme.soft-border;
+                background: Theme.field-bg;
+                forward-focus: search-input;
+
+                search-input := TextInput {
+                    x: 5px;
+                    width: Math.max(0px, parent.width - 10px);
+                    height: 100%;
+                    text <=> EditorBridge.asset-filter;
+                    color: Theme.text;
+                    font-size: Theme.font-label;
+                    font-family: Theme.ui-font;
+                    vertical-alignment: center;
+                    horizontal-alignment: left;
+                    single-line: true;
+                    edited => {
+                        EditorBridge.asset-filter-changed(self.text);
+                    }
+                    changed text => {
+                        if (self.has-focus) {
+                            EditorBridge.asset-filter-changed(self.text);
+                        }
+                    }
+                    changed has-focus => {
+                        EditorBridge.set-text-focus(self.has-focus);
+                        if (!self.has-focus) {
+                            EditorBridge.restore-root-focus();
+                        }
+                    }
+                    key-pressed(event) => {
+                        if (event.text == Key.Escape) {
+                            self.text = "";
+                            EditorBridge.asset-filter-changed("");
+                            self.clear-focus();
+                            return accept;
+                        }
+                        return reject;
+                    }
+                }
+                Text {
+                    x: 5px;
+                    width: Math.max(0px, parent.width - 10px);
+                    height: 100%;
+                    visible: search-input.text == "";
+                    text: "Search";
+                    color: Theme.dim-text;
+                    font-size: Theme.font-label;
+                    font-family: Theme.ui-font;
+                    vertical-alignment: center;
+                    overflow: elide;
                 }
             }
         }

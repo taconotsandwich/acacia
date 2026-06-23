@@ -3,7 +3,7 @@ source: crates/acacia-editor/tests/ux_snapshots.rs
 expression: "normalize_snapshot(snapshot, None)"
 ---
 {
-  "describedRouteCount": 137,
+  "describedRouteCount": 138,
   "protocolVersion": "2026-06-18",
   "replay": {
     "entryCount": 7,
@@ -881,6 +881,25 @@ expression: "normalize_snapshot(snapshot, None)"
       "protocolVersion": "2026-06-18",
       "returns": "string path",
       "routeId": "Acacia.Editor.Assets.EditorAssets.CreateAnimationClip",
+      "schemaVersion": 1
+    },
+    {
+      "arguments": [
+        {
+          "name": "name",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "duration",
+          "required": false,
+          "type": "f64"
+        }
+      ],
+      "kind": "command+value",
+      "protocolVersion": "2026-06-18",
+      "returns": "string path",
+      "routeId": "Acacia.Editor.Assets.EditorAssets.CreateTimeline",
       "schemaVersion": 1
     },
     {
@@ -2269,5 +2288,5 @@ expression: "normalize_snapshot(snapshot, None)"
       "schemaVersion": 1
     }
   ],
-  "supportedRouteCount": 137
+  "supportedRouteCount": 138
 }

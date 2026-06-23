@@ -49,10 +49,12 @@ pub enum NodeError {
     #[error("node file must have exactly 1 root node, found {0}")]
     InvalidRootCount(usize),
 
-    #[error("unknown node-file format_version {0}; this build understands versions 1 and 2")]
+    #[error("unknown node-file format_version {0}; this build understands only strict v1")]
     UnknownFormatVersion(u32),
 
-    #[error("node {0} is missing the required `dimension` key (format_version 2 requires it on every node)")]
+    #[error(
+        "node {0} is missing the required `dimension` key (strict v1 requires it on every node)"
+    )]
     MissingDimension(uuid::Uuid),
 
     #[error(

@@ -1,7 +1,7 @@
 //! Integration tests for the sprite-import pipeline added in Step 2.
 //!
 //! Covers each of the five slicing modes (single/grid/manual/polygon/automatic),
-//! the `.spriteatlas` packer, the `.spriteanim` resolver, stable-rename ids,
+//! the `.spriteatlas` packer, `.acaciadata` animation clips, stable-rename ids,
 //! and per-platform overrides.
 
 use std::fs;
@@ -9,7 +9,6 @@ use std::path::{Path, PathBuf};
 
 use acacia_asset::{ImportContext, Importer, PlatformProfile};
 use acacia_core::AssetId;
-use acacia_import::sprite_anim_importer::SpriteAnimImporter;
 use acacia_import::sprite_atlas_importer::SpriteAtlasImporter;
 use acacia_import::{ImageImporter, ImportPipeline, ImporterRegistry};
 use acacia_sprite::sprite_asset::{StoredAnimationClip2D, StoredSprite, StoredTextureAtlas};
@@ -508,9 +507,9 @@ path = "ui/*.png"
     fs::remove_dir_all(&cache).ok();
 }
 
-/// `.spriteanim` resolves frame URIs to AssetIds + records dependencies.
+/// `AnimationClip2D` `.acaciadata` resolves frame URIs to AssetIds + records dependencies.
 #[test]
-fn spriteanim_resolves_frames_and_records_deps() {
+fn animation_clip2d_acaciadata_resolves_frames_and_records_deps() {
     let project = temp_dir("anim-project");
     let cache = temp_dir("anim-cache");
     let asset_dir = project.join("assets");
@@ -537,20 +536,20 @@ rect = [16, 0, 16, 16]
     )
     .expect("hero sidecar");
 
-    let anim_path = asset_dir.join("anims/hero_walk.spriteanim");
+    let anim_path = asset_dir.join("anims/hero_walk.acaciadata");
     fs::write(
         &anim_path,
         r#"
-[animation]
-name = "hero_walk"
-fps = 8
-loop = true
+type = "AnimationClip2D"
+schema = "acacia.animation_clip_2d.v1"
+frame_duration = 0.125
+loop_mode = "Loop"
+direction = "forward"
 
-[[animation.frames]]
+[[frames]]
 sprite = "textures/hero.png#sprite/idle0"
-duration = 0.125
 
-[[animation.frames]]
+[[frames]]
 sprite = "textures/hero.png#sprite/idle1"
 "#,
     )
@@ -575,7 +574,7 @@ sprite = "textures/hero.png#sprite/idle1"
     // Animation should resolve to those ids and record them as dependencies.
     let anim_id = pipeline
         .registry()
-        .lookup_by_path("anims/hero_walk.spriteanim")
+        .lookup_by_path("anims/hero_walk.acaciadata")
         .expect("anim entry")
         .id;
     let manifest_entry = pipeline.manifest().get(anim_id).expect("anim manifest");
@@ -791,12 +790,12 @@ fn editing_sidecar_triggers_reimport() {
     fs::remove_dir_all(&cache_dir).ok();
 }
 
-/// Sanity check that `.spriteanim` is wired through the default registry.
+/// Sanity check that `.acaciadata` is wired through the typed data importer.
 #[test]
-fn registry_routes_spriteanim_to_anim_importer() {
+fn registry_routes_acaciadata_to_typed_data_importer() {
     let registry = ImporterRegistry::with_defaults();
-    let importer = registry.get_for_file(Path::new("walk.spriteanim"));
-    assert!(importer.extensions().contains(&"spriteanim"));
+    let importer = registry.get_for_file(Path::new("walk.acaciadata"));
+    assert_eq!(importer.id(), "acaciadata");
 }
 
 /// Sanity check that `.spriteatlas` is wired through the default registry.
@@ -805,13 +804,6 @@ fn registry_routes_spriteatlas_to_atlas_importer() {
     let registry = ImporterRegistry::with_defaults();
     let importer = registry.get_for_file(Path::new("buttons.spriteatlas"));
     assert!(importer.extensions().contains(&"spriteatlas"));
-}
-
-/// `.spriteanim` importer is itself usable (smoke test through registry).
-#[test]
-fn spriteanim_extension_string_matches_importer() {
-    let imp = SpriteAnimImporter;
-    assert!(imp.extensions().contains(&"spriteanim"));
 }
 
 /// Build an `ImportPipeline` from the registry helper and confirm it still

@@ -1,3 +1,4 @@
+pub mod acaciadata_importer;
 pub mod aseprite_importer;
 pub mod audio_importer;
 pub mod compression;
@@ -13,7 +14,6 @@ pub mod profile;
 pub mod registry;
 pub mod rename_detect;
 pub mod shader_importer;
-pub mod sprite_anim_importer;
 pub mod sprite_atlas_importer;
 pub mod sprite_emit;
 pub mod sprite_settings;
@@ -29,6 +29,7 @@ pub mod ui_document_importer;
 pub mod video_importer;
 pub mod watcher;
 
+pub use acaciadata_importer::{AcaciaDataImporter, ACACIADATA_IMPORTER_VERSION};
 pub use aseprite_importer::AsepriteImporter;
 pub use audio_importer::AudioImporter;
 pub use copy_importer::CopyImporter;
@@ -40,7 +41,6 @@ pub use node_importer::{NodeImporter, NODE_IMPORTER_VERSION};
 pub use pipeline::{compute_input_fingerprint, ImportOptions, ImportOutcome, ImportPipeline};
 pub use registry::{ImporterDescriptor, ImporterRegistry};
 pub use shader_importer::ShaderImporter;
-pub use sprite_anim_importer::SpriteAnimImporter;
 pub use sprite_atlas_importer::SpriteAtlasImporter;
 pub use sprite_sheet_importer::SpriteSheetImporter;
 pub use systems::poll_watcher_system;

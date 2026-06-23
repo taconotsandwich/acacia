@@ -167,14 +167,14 @@ format_version = 1
 [[node]]
 id = "{root_id}"
 name = "Root"
+dimension = "3d"
 "#;
 
 /// 2D-flavored startup world. One `Root` node and one `Camera` node, both
-/// carrying `LocalTransform2D` so the loader treats the whole tree as 2D
-/// (a node without an explicit transform defaults to 3D, and mixing 2D and
-/// 3D in a hierarchy is rejected by the node loader). Background color is a
-/// dark blue-gray so a freshly scaffolded project shows it's rendering even
-/// before any sprite is added.
+/// carrying `LocalTransform2D` and explicit `dimension = "2d"` so the loader
+/// treats the whole tree as 2D. Background color is a dark blue-gray so a
+/// freshly scaffolded project shows it's rendering even before any sprite is
+/// added.
 const DEFAULT_NODE_TREE_2D: &str = r#"[node_file]
 id = "{tree_id}"
 name = "main"
@@ -183,6 +183,7 @@ format_version = 1
 [[node]]
 id = "{root_id}"
 name = "Root"
+dimension = "2d"
 
 [node.transform_2d]
 position = [0.0, 0.0]
@@ -193,6 +194,7 @@ scale = [1.0, 1.0]
 id = "{camera_id}"
 name = "Camera"
 parent = "{root_id}"
+dimension = "2d"
 
 [node.transform_2d]
 position = [0.0, 0.0]

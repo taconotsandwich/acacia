@@ -52,7 +52,7 @@ fn write_behavior_manifest(project_dir: &std::path::Path, full_name: &str, name:
     std::fs::write(
         manifest_dir.join("behavior_manifest.json"),
         format!(
-            r#"{{"schemaVersion":1,"behaviors":[{{"fullName":"{full_name}","name":"{name}","typeId":1,"callbackMask":0}}]}}"#
+            r#"{{"schemaVersion":1,"behaviors":[{{"fullName":"{full_name}","name":"{name}","typeId":1,"callbackMask":0,"dimension":"general"}}]}}"#
         ),
     )
     .unwrap();
@@ -476,6 +476,7 @@ format_version = 1
 [[node]]
 id = "22222222-2222-2222-2222-222222222222"
 name = "EmitterRoot"
+dimension = "general"
 
 [node.components.HeadlessEmitter]
 gain = 1.5

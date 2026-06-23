@@ -548,7 +548,7 @@ expression: "normalize_snapshot(snapshot, Some(&project_dir))"
         },
         {
           "level": "Info",
-          "message": "Imported asset assets/materials/dogfood_actor.acaciadata with importer copy.",
+          "message": "Imported asset assets/materials/dogfood_actor.acaciadata with importer acaciadata.",
           "source": "assets"
         },
         {

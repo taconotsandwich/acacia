@@ -65,6 +65,7 @@ format_version = 1
 [[node]]
 id = "aaaaaaaa-0000-0000-0000-000000000001"
 name = "ParentIs3D"
+dimension = "3d"
 
 [node.transform_3d]
 position = [0.0, 0.0, 0.0]
@@ -75,6 +76,7 @@ scale = [1.0, 1.0, 1.0]
 id = "bbbbbbbb-0000-0000-0000-000000000002"
 name = "ChildIs2D"
 parent = "aaaaaaaa-0000-0000-0000-000000000001"
+dimension = "2d"
 
 [node.transform_2d]
 position = [0.0, 0.0]
@@ -102,6 +104,7 @@ format_version = 1
 [[node]]
 id = "cccccccc-0000-0000-0000-000000000001"
 name = "ParentIs2D"
+dimension = "2d"
 
 [node.transform_2d]
 position = [0.0, 0.0]
@@ -112,6 +115,7 @@ scale = [1.0, 1.0]
 id = "dddddddd-0000-0000-0000-000000000002"
 name = "ChildIs3D"
 parent = "cccccccc-0000-0000-0000-000000000001"
+dimension = "3d"
 
 [node.transform_3d]
 position = [0.0, 0.0, 0.0]
@@ -139,6 +143,7 @@ format_version = 1
 [[node]]
 id = "eeeeeeee-0000-0000-0000-000000000001"
 name = "Parent"
+dimension = "2d"
 
 [node.transform_2d]
 position = [10.0, 20.0]
@@ -149,6 +154,7 @@ scale = [1.0, 1.0]
 id = "ffffffff-0000-0000-0000-000000000002"
 name = "Child"
 parent = "eeeeeeee-0000-0000-0000-000000000001"
+dimension = "2d"
 
 [node.transform_2d]
 position = [5.0, 0.0]
@@ -200,6 +206,7 @@ format_version = 1
 [[node]]
 id = "11112222-0000-0000-0000-000000000001"
 name = "Solo3D"
+dimension = "3d"
 
 [node.transform_3d]
 position = [1.0, 2.0, 3.0]

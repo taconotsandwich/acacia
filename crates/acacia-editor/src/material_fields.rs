@@ -18,7 +18,7 @@
 //! this drift risk is accepted deliberately. Keep this file in sync by hand when
 //! the loader changes.
 
-use acacia_api_desc::FieldType;
+use acacia_api_desc::{DescriptorKey, DescriptorRef, FieldType};
 
 /// TOML `type` header for the unlit material variant.
 pub const MATERIAL_TYPE_UNLIT: &str = "acacia.material.unlit";
@@ -54,10 +54,19 @@ fn alpha_mode_field() -> MaterialFieldDescriptor {
     MaterialFieldDescriptor::new("alpha_mode", "Alpha Mode", FieldType::String)
 }
 
-/// Texture references are asset-id strings (or absent). Modeled as a string row;
-/// an empty value clears the key.
+/// Texture references are asset-id strings (or absent). The descriptor carries
+/// the canonical `Texture` catalog key so the inspector picker is strictly
+/// filtered to texture assets; an empty value clears the key.
 fn texture_field(key: &'static str, label: &'static str) -> MaterialFieldDescriptor {
-    MaterialFieldDescriptor::new(key, label, FieldType::AssetRef { asset_type: None })
+    MaterialFieldDescriptor::new(
+        key,
+        label,
+        FieldType::AssetRef {
+            asset_type: Some(DescriptorRef::new(
+                DescriptorKey::new("Texture").expect("Texture catalog key is valid"),
+            )),
+        },
+    )
 }
 
 fn unlit_fields() -> Vec<MaterialFieldDescriptor> {
@@ -236,9 +245,25 @@ mod tests {
         assert_eq!(by_key("metallic").ty, FieldType::F32);
         assert_eq!(by_key("tiling").ty, FieldType::Vec2);
         assert_eq!(by_key("alpha_mode").ty, FieldType::String);
-        assert!(matches!(
-            by_key("albedo_texture").ty,
-            FieldType::AssetRef { .. }
-        ));
+        match &by_key("albedo_texture").ty {
+            FieldType::AssetRef {
+                asset_type: Some(asset_type),
+            } => assert_eq!(asset_type.key.as_str(), "Texture"),
+            other => panic!("expected typed Texture AssetRef, got {other:?}"),
+        }
+        for key in [
+            "normal_texture",
+            "metallic_roughness_texture",
+            "occlusion_texture",
+            "emissive_texture",
+            "alpha_texture",
+        ] {
+            match &by_key(key).ty {
+                FieldType::AssetRef {
+                    asset_type: Some(asset_type),
+                } => assert_eq!(asset_type.key.as_str(), "Texture"),
+                other => panic!("expected typed Texture AssetRef for {key}, got {other:?}"),
+            }
+        }
     }
 }

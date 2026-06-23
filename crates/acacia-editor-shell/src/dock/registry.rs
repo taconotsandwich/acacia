@@ -15,6 +15,7 @@ pub const LOG: &str = "log";
 pub const DEBUGGER: &str = "debugger";
 pub const PROFILER: &str = "profiler";
 pub const TIMELINE: &str = "timeline";
+pub const ANIMATION: &str = "animation";
 pub const TASKS: &str = "tasks";
 
 /// A coarse home region, used to place a panel when it is opened from the Window
@@ -28,12 +29,24 @@ pub enum Region {
     Bottom,
 }
 
+/// The functional class of a dock panel. Only same-role panels may share a tab
+/// leaf in the current v1 dock model.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum PanelRole {
+    Structure,
+    Render,
+    Tool,
+    Inspector,
+}
+
 /// Static metadata for one panel kind.
 pub struct PanelDescriptor {
     pub id: &'static str,
     pub title: &'static str,
     /// Whether the user may close the panel (the viewport is permanent).
     pub closable: bool,
+    /// Which leaf role this panel can tab with.
+    pub role: PanelRole,
     /// Where the panel lands when opened without a drop target.
     pub default_region: Region,
 }
@@ -43,72 +56,91 @@ const DESCRIPTORS: &[PanelDescriptor] = &[
         id: WORLD_HIERARCHY,
         title: "World Hierarchy",
         closable: true,
+        role: PanelRole::Structure,
         default_region: Region::Left,
     },
     PanelDescriptor {
         id: ASSET_STRUCTURE,
         title: "Asset Structure",
         closable: true,
+        role: PanelRole::Structure,
         default_region: Region::Left,
     },
     PanelDescriptor {
         id: VIEWPORT,
         title: "Viewport",
         closable: false,
+        role: PanelRole::Render,
         default_region: Region::Center,
     },
     PanelDescriptor {
         id: ASSET_PREVIEW,
         title: "Asset Preview",
         closable: true,
+        role: PanelRole::Render,
         default_region: Region::Center,
     },
     PanelDescriptor {
         id: GAME_VIEW,
         title: "Game View",
         closable: true,
+        role: PanelRole::Render,
         default_region: Region::Center,
     },
     PanelDescriptor {
         id: INSPECTOR,
         title: "Inspector",
         closable: true,
+        role: PanelRole::Inspector,
         default_region: Region::Right,
     },
     PanelDescriptor {
         id: ASSETS,
         title: "Assets",
         closable: true,
+        role: PanelRole::Tool,
         default_region: Region::Bottom,
     },
     PanelDescriptor {
         id: LOG,
         title: "Log",
         closable: true,
+        role: PanelRole::Tool,
         default_region: Region::Bottom,
     },
     PanelDescriptor {
         id: DEBUGGER,
         title: "Debugger",
         closable: true,
+        role: PanelRole::Tool,
         default_region: Region::Bottom,
     },
     PanelDescriptor {
         id: PROFILER,
         title: "Profiler",
         closable: true,
+        role: PanelRole::Tool,
         default_region: Region::Bottom,
     },
     PanelDescriptor {
         id: TIMELINE,
         title: "Timeline",
         closable: true,
+        role: PanelRole::Tool,
+        default_region: Region::Bottom,
+    },
+    PanelDescriptor {
+        id: ANIMATION,
+        title: "Animation",
+        closable: true,
+        role: PanelRole::Tool,
         default_region: Region::Bottom,
     },
     PanelDescriptor {
         id: TASKS,
         title: "Tasks",
         closable: true,
+        role: PanelRole::Tool,
         default_region: Region::Bottom,
     },
 ];
@@ -133,13 +165,45 @@ pub fn title_for(id: &str) -> &str {
     descriptor(id).map(|d| d.title).unwrap_or(id)
 }
 
+#[cfg(test)]
+pub fn role_for(id: &str) -> Option<PanelRole> {
+    descriptor(id).map(|d| d.role)
+}
+
+pub fn role_for_region(region: Region) -> PanelRole {
+    match region {
+        Region::Left => PanelRole::Structure,
+        Region::Top | Region::Bottom => PanelRole::Tool,
+        Region::Center => PanelRole::Render,
+        Region::Right => PanelRole::Inspector,
+    }
+}
+
+pub fn role_min_width(role: PanelRole) -> f32 {
+    match role {
+        PanelRole::Structure => 220.0,
+        PanelRole::Render => 360.0,
+        PanelRole::Tool => 360.0,
+        PanelRole::Inspector => 300.0,
+    }
+}
+
+pub fn role_min_height(role: PanelRole) -> f32 {
+    match role {
+        PanelRole::Structure => 160.0,
+        PanelRole::Render => 260.0,
+        PanelRole::Tool => 220.0,
+        PanelRole::Inspector => 180.0,
+    }
+}
+
 fn child(weight: f32, node: DockNode) -> DockChild {
     DockChild { weight, node }
 }
 
 /// The factory layout: world and asset structure on the left, Viewport/Asset
-/// Preview/Game View over Assets/Log/Debugger/Profiler/Tasks in the center,
-/// Inspector on the right.
+/// Preview/Game View over Assets/Log/Debugger/Profiler/Timeline/Animation/Tasks
+/// in the center, Inspector on the right.
 pub fn default_tree() -> DockTree {
     DockTree::new(DockNode::Split {
         orientation: Orientation::Horizontal,
@@ -157,7 +221,7 @@ pub fn default_tree() -> DockTree {
                     orientation: Orientation::Vertical,
                     children: vec![
                         child(
-                            0.70,
+                            0.60,
                             DockNode::leaf_tabs(vec![
                                 VIEWPORT.to_string(),
                                 ASSET_PREVIEW.to_string(),
@@ -165,13 +229,14 @@ pub fn default_tree() -> DockTree {
                             ]),
                         ),
                         child(
-                            0.30,
+                            0.40,
                             DockNode::leaf_tabs(vec![
                                 ASSETS.to_string(),
                                 LOG.to_string(),
                                 DEBUGGER.to_string(),
                                 PROFILER.to_string(),
                                 TIMELINE.to_string(),
+                                ANIMATION.to_string(),
                                 TASKS.to_string(),
                             ]),
                         ),
@@ -216,6 +281,43 @@ mod tests {
             &vec![WORLD_HIERARCHY.to_string(), ASSET_STRUCTURE.to_string()]
         );
         assert_eq!(*selected, 0, "World Hierarchy is the first authoring view");
+    }
+
+    #[test]
+    fn default_tree_keeps_timeline_bottom_and_inspector_right() {
+        let tree = default_tree();
+        let DockNode::Split { children, .. } = &tree.root else {
+            panic!("default layout root must be a split");
+        };
+        let DockNode::Split {
+            children: center_children,
+            ..
+        } = &children[1].node
+        else {
+            panic!("center default layout child must be a vertical split");
+        };
+        let DockNode::Leaf {
+            tabs: bottom_tabs, ..
+        } = &center_children[1].node
+        else {
+            panic!("bottom default layout child must be a tab leaf");
+        };
+        assert!(
+            bottom_tabs.contains(&TIMELINE.to_string()),
+            "Timeline must default to the bottom tool stack"
+        );
+        assert!(
+            !bottom_tabs.contains(&INSPECTOR.to_string()),
+            "Inspector must not default to the bottom tool stack"
+        );
+
+        let DockNode::Leaf {
+            tabs: right_tabs, ..
+        } = &children[2].node
+        else {
+            panic!("right default layout child must be the Inspector leaf");
+        };
+        assert_eq!(right_tabs, &vec![INSPECTOR.to_string()]);
     }
 
     #[test]
