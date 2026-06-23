@@ -29,7 +29,9 @@ public sealed class TransformPositionBinder : ITrackBinder<Vector3>
     {
         if (entity.Inner.Bits == 0)
             throw new InvalidOperationException("Timeline transform target is empty.");
-        new Node(entity.Inner).Transform3D.LocalPosition = value;
+        if (!global::Acacia.Engine.ComponentRegistry.TryGet<global::Acacia.Engine.Transform3D>(entity.Inner, out var transform) || transform is null)
+            throw new InvalidOperationException("Timeline transform target requires Transform3D.");
+        transform.LocalPosition = value;
     }
 }
 
@@ -54,7 +56,9 @@ public sealed class TransformRotationBinder : ITrackBinder<Quaternion>
     {
         if (entity.Inner.Bits == 0)
             throw new InvalidOperationException("Timeline transform target is empty.");
-        new Node(entity.Inner).Transform3D.LocalRotation = value;
+        if (!global::Acacia.Engine.ComponentRegistry.TryGet<global::Acacia.Engine.Transform3D>(entity.Inner, out var transform) || transform is null)
+            throw new InvalidOperationException("Timeline transform target requires Transform3D.");
+        transform.LocalRotation = value;
     }
 }
 
@@ -79,7 +83,9 @@ public sealed class TransformScaleBinder : ITrackBinder<Vector3>
     {
         if (entity.Inner.Bits == 0)
             throw new InvalidOperationException("Timeline transform target is empty.");
-        new Node(entity.Inner).Transform3D.LocalScale = value;
+        if (!global::Acacia.Engine.ComponentRegistry.TryGet<global::Acacia.Engine.Transform3D>(entity.Inner, out var transform) || transform is null)
+            throw new InvalidOperationException("Timeline transform target requires Transform3D.");
+        transform.LocalScale = value;
     }
 }
 

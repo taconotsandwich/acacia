@@ -152,7 +152,9 @@ fn transform_value_binder(class_name: &str, value_type: &str, property: &str) ->
          \x20   {{\n\
          \x20       if (entity.Inner.Bits == 0)\n\
          \x20           throw new InvalidOperationException(\"Timeline transform target is empty.\");\n\
-         \x20       new Node(entity.Inner).Transform3D.{property} = value;\n\
+         \x20       if (!global::Acacia.Engine.ComponentRegistry.TryGet<global::Acacia.Engine.Transform3D>(entity.Inner, out var transform) || transform is null)\n\
+         \x20           throw new InvalidOperationException(\"Timeline transform target requires Transform3D.\");\n\
+         \x20       transform.{property} = value;\n\
          \x20   }}\n\
          }}\n"
     )
@@ -369,7 +371,9 @@ mod tests {
         let binders = &files_by_name(&emit(&api), "TrackBinders.g.cs");
         // Transform binder casts the active clip to TimelineCurveClip<T> and samples.
         assert!(binders.contains("TimelineCurveClip<Vector3>"));
-        assert!(binders.contains("Transform3D.LocalPosition = value"));
+        assert!(binders.contains("ComponentRegistry.TryGet<global::Acacia.Engine.Transform3D>"));
+        assert!(binders.contains("transform.LocalPosition = value"));
+        assert!(!binders.contains("new Node(entity.Inner).Transform3D"));
     }
 
     #[test]
