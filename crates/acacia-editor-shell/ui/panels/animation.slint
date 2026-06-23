@@ -1,13 +1,13 @@
 import { Theme } from "../theme.slint";
 import { EditorBridge } from "../bridge.slint";
-import { Icons, Icon } from "../icons.slint";
+import { FlatButton, PanelEmptyState, PanelScopeHeader } from "../widgets.slint";
 
 // Animation panel: one selected clip, shown as property lanes and keys.
 // Timeline/Sequencer-style clip blocks belong in the Timeline panel.
 export component AnimationPanel inherits Rectangle {
     background: Theme.panel-bg;
 
-    property <length> header-height: 40px;
+    property <length> header-height: Theme.row-height + Theme.toolbar-height;
     property <length> gutter-width: 240px;
     property <length> ruler-height: 24px;
     property <length> footer-height: 54px;
@@ -30,40 +30,36 @@ export component AnimationPanel inherits Rectangle {
         background: Theme.header-bg;
         clip: true;
 
+        PanelScopeHeader {
+            x: 0;
+            y: 0;
+            width: 100%;
+            title: EditorBridge.animation-has-selection
+                ? EditorBridge.animation-asset-name
+                : "Animation";
+            detail: EditorBridge.animation-has-selection
+                ? EditorBridge.animation-context-label
+                : "Clip keys and property lanes";
+        }
+
         HorizontalLayout {
+            y: Theme.row-height;
+            width: 100%;
+            height: Theme.toolbar-height;
             padding-left: Theme.content-inset;
             padding-right: Theme.content-inset;
+            padding-top: (Theme.toolbar-height - Theme.field-height) / 2;
+            padding-bottom: (Theme.toolbar-height - Theme.field-height) / 2;
             spacing: Theme.spacing-norm;
 
-            Icon {
-                source: Icons.film;
-                tint: EditorBridge.animation-has-selection ? Theme.text : Theme.dim-text;
-                width: 15px;
-                height: 15px;
-            }
-
-            VerticalLayout {
+            Text {
+                text: EditorBridge.animation-status-label;
+                color: Theme.dim-text;
+                font-size: Theme.font-body;
+                font-family: Theme.ui-font;
+                vertical-alignment: center;
                 horizontal-stretch: 1;
-                alignment: center;
-                Text {
-                    text: EditorBridge.animation-has-selection
-                        ? EditorBridge.animation-asset-name
-                        : "Animation";
-                    color: Theme.text;
-                    font-size: Theme.font-body;
-                    font-family: Theme.ui-font;
-                    font-weight: 700;
-                    overflow: elide;
-                }
-                Text {
-                    text: EditorBridge.animation-has-selection
-                        ? EditorBridge.animation-context-label
-                        : "Clip keys and property lanes";
-                    color: Theme.dim-text;
-                    font-size: Theme.font-caption;
-                    font-family: Theme.ui-font;
-                    overflow: elide;
-                }
+                overflow: elide;
             }
 
             Text {
@@ -90,37 +86,17 @@ export component AnimationPanel inherits Rectangle {
                 width: 58px;
                 overflow: elide;
             }
-            Rectangle {
-                width: 74px;
-                height: 22px;
-                background: Theme.selection-bg;
-                border-width: 1px;
-                border-color: Theme.accent;
-                border-radius: Theme.control-radius;
-                Text {
-                    text: "Dopesheet";
-                    color: Theme.text;
-                    font-size: Theme.font-caption;
-                    font-family: Theme.ui-font;
-                    horizontal-alignment: center;
-                    vertical-alignment: center;
-                }
+            FlatButton {
+                text: "Dopesheet";
+                tooltip: "Show dopesheet";
+                control-height: Theme.field-height;
+                active: true;
             }
-            Rectangle {
-                width: 52px;
-                height: 22px;
-                background: Theme.panel-bg;
-                border-width: 1px;
-                border-color: Theme.soft-border;
-                border-radius: Theme.control-radius;
-                Text {
-                    text: "Curves";
-                    color: Theme.dim-text;
-                    font-size: Theme.font-caption;
-                    font-family: Theme.ui-font;
-                    horizontal-alignment: center;
-                    vertical-alignment: center;
-                }
+            FlatButton {
+                text: "Curves";
+                tooltip: "Show curves";
+                control-height: Theme.field-height;
+                enabled: false;
             }
         }
     }
@@ -131,26 +107,10 @@ export component AnimationPanel inherits Rectangle {
         width: 100%;
         height: max(root.height - root.header-height, 0px);
 
-        Icon {
-            source: Icons.film;
-            tint: Theme.dim-text;
-            width: 18px;
-            height: 18px;
-            x: (parent.width - self.width) / 2;
-            y: (parent.height - 42px) / 2;
-        }
-        Text {
-            x: Theme.content-inset;
-            y: (parent.height - 42px) / 2 + 24px;
-            width: max(parent.width - Theme.content-inset * 2, 0px);
-            height: 18px;
-            text: "Select an AnimationClip asset or a node with Animator2D.";
-            color: Theme.dim-text;
-            font-size: Theme.font-label;
-            font-family: Theme.ui-font;
-            horizontal-alignment: center;
-            vertical-alignment: center;
-            overflow: elide;
+        PanelEmptyState {
+            width: 100%;
+            height: 100%;
+            message: "Select an AnimationClip asset or a node with Animator2D.";
         }
     }
 

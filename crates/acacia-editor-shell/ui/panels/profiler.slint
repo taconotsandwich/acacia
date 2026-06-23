@@ -1,6 +1,6 @@
 import { Theme } from "../theme.slint";
 import { Icons } from "../icons.slint";
-import { FlatButton, MonoCheck } from "../widgets.slint";
+import { FlatButton, MonoCheck, PanelScopeHeader } from "../widgets.slint";
 import { EditorBridge } from "../bridge.slint";
 import { ListView } from "std-widgets.slint";
 
@@ -14,6 +14,12 @@ export component ProfilerPanel inherits Rectangle {
     background: Theme.panel-bg;
 
     VerticalLayout {
+        PanelScopeHeader {
+            width: 100%;
+            title: "Profiler";
+            detail: EditorBridge.profiler-status;
+        }
+
         // Controls: toggle collection, follow-latest vs pinned, and export a
         // Chrome/Perfetto trace. Status shows the currently displayed frame.
         Rectangle {
@@ -58,15 +64,7 @@ export component ProfilerPanel inherits Rectangle {
                             EditorBridge.export-trace();
                         }
                     }
-                    Text {
-                        text: EditorBridge.profiler-status;
-                        color: Theme.dim-text;
-                        font-size: Theme.font-label;
-                        font-family: Theme.ui-font;
-                        vertical-alignment: center;
-                        horizontal-stretch: 1;
-                        overflow: elide;
-                    }
+                    Rectangle { horizontal-stretch: 1; }
                 }
             }
         }

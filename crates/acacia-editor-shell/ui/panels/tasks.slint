@@ -1,5 +1,5 @@
 import { Theme, TaskRow } from "../theme.slint";
-import { FlatButton, RowIconButton } from "../widgets.slint";
+import { FlatButton, PanelEmptyState, PanelScopeHeader, RowIconButton } from "../widgets.slint";
 import { Icons } from "../icons.slint";
 import { ListView } from "std-widgets.slint";
 
@@ -19,18 +19,19 @@ export component TasksPanel inherits Rectangle {
         width: 100%;
         height: 100%;
 
+        PanelScopeHeader {
+            width: 100%;
+            title: "Tasks";
+            detail: "Imports, builds, and saves";
+        }
+
         // Body: the job list when non-empty, otherwise the empty-state caption.
         if root.rows.length == 0: Rectangle {
             vertical-stretch: 1;
-            Text {
+            PanelEmptyState {
                 width: 100%;
                 height: 100%;
-                text: "No queued tasks";
-                color: Theme.dim-text;
-                font-size: Theme.font-label;
-                font-family: Theme.ui-font;
-                horizontal-alignment: center;
-                vertical-alignment: center;
+                message: "No queued tasks";
             }
         }
         if root.rows.length > 0: ListView {
@@ -130,15 +131,7 @@ export component TasksPanel inherits Rectangle {
                 padding-top: (Theme.toolbar-height - Theme.field-height) / 2;
                 padding-bottom: (Theme.toolbar-height - Theme.field-height) / 2;
                 spacing: Theme.spacing-norm;
-                Text {
-                    text: "Imports, builds, and saves appear here";
-                    color: Theme.dim-text;
-                    font-size: Theme.font-body;
-                    font-family: Theme.ui-font;
-                    vertical-alignment: center;
-                    overflow: elide;
-                    horizontal-stretch: 1;
-                }
+                Rectangle { horizontal-stretch: 1; }
                 FlatButton {
                     text: "Clear finished";
                     tooltip: "Remove completed, failed, and cancelled tasks";

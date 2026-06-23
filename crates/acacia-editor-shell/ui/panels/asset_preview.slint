@@ -1,16 +1,23 @@
 import { Theme } from "../theme.slint";
 import { EditorBridge } from "../bridge.slint";
+import { PanelEmptyState, PanelScopeHeader } from "../widgets.slint";
 
 export component AssetPreviewPanel inherits Rectangle {
-    background: #000000;
-    border-color: Theme.border;
-    border-width: 1px;
+    background: Theme.panel-bg;
+
+    PanelScopeHeader {
+        x: 0;
+        y: 0;
+        width: 100%;
+        title: "Asset Preview";
+        detail: EditorBridge.asset-preview-has-preview ? EditorBridge.asset-preview-label : "";
+    }
 
     preview-cell := Rectangle {
         x: 0;
-        y: 0;
+        y: Theme.row-height;
         width: root.width;
-        height: Math.max(0px, root.height - Theme.icon-button-size);
+        height: Math.max(0px, root.height - Theme.row-height);
         background: #000000;
         clip: true;
 
@@ -37,49 +44,13 @@ export component AssetPreviewPanel inherits Rectangle {
             width: 100%;
             height: 100%;
             background: #111111;
-            Text {
-                x: Theme.content-inset;
-                y: Math.max(0px, parent.height / 2 - 32px);
-                width: Math.max(0px, parent.width - Theme.content-inset * 2);
-                text: EditorBridge.asset-preview-label;
-                color: Theme.text;
-                font-size: Theme.font-label;
-                font-family: Theme.ui-font;
-                horizontal-alignment: center;
-                overflow: elide;
+            PanelEmptyState {
+                width: 100%;
+                height: 100%;
+                message: EditorBridge.asset-preview-detail != ""
+                    ? EditorBridge.asset-preview-detail
+                    : "Select a structured asset to preview.";
             }
-            Text {
-                x: Theme.content-inset;
-                y: Math.max(0px, parent.height / 2);
-                width: Math.max(0px, parent.width - Theme.content-inset * 2);
-                text: EditorBridge.asset-preview-detail;
-                color: Theme.dim-text;
-                font-size: Theme.font-body;
-                font-family: Theme.ui-font;
-                horizontal-alignment: center;
-                overflow: elide;
-            }
-        }
-    }
-
-    Rectangle {
-        x: 0;
-        y: root.height - self.height;
-        width: root.width;
-        height: Theme.icon-button-size;
-        background: Theme.header-bg;
-        Text {
-            x: Theme.content-inset;
-            y: 0;
-            width: Math.max(0px, parent.width - Theme.content-inset * 2);
-            height: 100%;
-            text: EditorBridge.asset-preview-label
-                + (EditorBridge.asset-preview-detail == "" ? "" : " | " + EditorBridge.asset-preview-detail);
-            color: Theme.dim-text;
-            font-size: Theme.font-body;
-            font-family: Theme.ui-font;
-            vertical-alignment: center;
-            overflow: elide;
         }
     }
 }

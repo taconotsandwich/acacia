@@ -163,6 +163,51 @@ export component IconTextRow inherits Rectangle {
     }
 }
 
+export component PanelScopeHeader inherits Rectangle {
+    in property <string> title;
+    in property <string> detail;
+
+    height: Theme.row-height;
+    background: Theme.panel-bg;
+
+    HorizontalLayout {
+        padding-left: Theme.content-inset;
+        padding-right: Theme.content-inset;
+        spacing: Theme.spacing-norm;
+
+        AlignedText {
+            text: root.title;
+            color: Theme.text;
+            label-font-size: Theme.font-label;
+            font-weight: 700;
+            width: 120px;
+        }
+        AlignedText {
+            text: root.detail;
+            color: Theme.dim-text;
+            label-font-size: Theme.font-body;
+            horizontal-stretch: 1;
+        }
+    }
+}
+
+export component PanelEmptyState inherits Rectangle {
+    in property <string> message;
+
+    Text {
+        x: Theme.content-inset;
+        width: Math.max(0px, parent.width - Theme.content-inset * 2);
+        height: 100%;
+        text: root.message;
+        color: Theme.dim-text;
+        font-size: Theme.font-label;
+        font-family: Theme.ui-font;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+}
+
 // A dense, flat text field for inspector values: inset dark box, accent border on
 // focus, no clear icon. Re-seeds from `text` when the selection changes; emits the
 // edited string on Enter (accepted) and on each keystroke (edited).
