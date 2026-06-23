@@ -22,7 +22,9 @@
 use acacia_ecs::World;
 use acacia_loader::AssetServer;
 use acacia_ui::systems::build_canvas_state_from_doc;
-use acacia_ui::{parse_ui_document, RenderMode, UiDocumentStore};
+use acacia_ui::{
+    parse_ui_document, CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UiDocumentStore,
+};
 use acacia_video::{PlaybackState, VideoClipLoader, VideoState};
 use image::codecs::gif::{GifEncoder, Repeat};
 use image::{Delay, Frame, Rgba, RgbaImage};
@@ -76,12 +78,18 @@ fn main() {
     let doc = parse_ui_document(&markup);
     let canvas = build_canvas_state_from_doc(
         &doc,
+        None,
         RenderMode::ScreenSpaceOverlay,
+        CanvasScaleMode::ConstantPixelSize,
         acacia_window::WindowId::PRIMARY,
         0,
         None,
-        1.0,
+        None,
         [1280.0, 720.0],
+        CanvasScreenMatchMode::MatchWidthOrHeight,
+        0.5,
+        100.0,
+        [1.0, 1.0],
         false,
         false,
     );

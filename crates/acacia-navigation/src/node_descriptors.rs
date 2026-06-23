@@ -44,7 +44,7 @@ pub fn register_nav_mesh_surface_2d_descriptor(registry: &mut NodeComponentRegis
         "NavMeshSurface2D",
         navigation_descriptor_for_dimension(
             "NavMeshSurface2D",
-            "Nav Mesh Surface 2D",
+            "NavMeshSurface2D",
             desc::ComponentDimension::Requires2D,
             vec![
                 field(
@@ -124,7 +124,7 @@ pub fn register_nav_mesh_agent_2d_descriptor(registry: &mut NodeComponentRegistr
         "NavMeshAgent2D",
         navigation_descriptor_for_dimension(
             "NavMeshAgent2D",
-            "Nav Mesh Agent 2D",
+            "NavMeshAgent2D",
             desc::ComponentDimension::Requires2D,
             vec![
                 field("agent_type_id", "Agent Type ID", desc::FieldType::U32),
@@ -203,7 +203,7 @@ pub fn register_nav_mesh_obstacle_2d_descriptor(registry: &mut NodeComponentRegi
         "NavMeshObstacle2D",
         navigation_descriptor_for_dimension(
             "NavMeshObstacle2D",
-            "Nav Mesh Obstacle 2D",
+            "NavMeshObstacle2D",
             desc::ComponentDimension::Requires2D,
             vec![
                 field(
