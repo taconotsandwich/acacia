@@ -9847,14 +9847,15 @@ startup_world = "assets/worlds/outside-link.acacia"
              loop_mode = \"Loop\"\n\
              direction = \"forward\"\n\n\
              [[frames]]\n\
-             sprite = \"sprites/hero.png#sprite/idle0\"\n\n\
+             sprite = \"assets/sprites/hero.png#sprite/idle0\"\n\n\
              [[frames]]\n\
-             sprite = \"sprites/hero.png#sprite/idle1\"\n\
+             sprite = \"assets/sprites/hero.png#sprite/idle1\"\n\
              duration = 0.25\n",
         )
         .unwrap();
 
-        let clip_rows = animation_clip_inspector_fields(&project_dir, "sprites/idle.acaciadata");
+        let clip_rows =
+            animation_clip_inspector_fields(&project_dir, "assets/sprites/idle.acaciadata");
         assert_eq!(
             clip_rows
                 .iter()
@@ -9880,12 +9881,13 @@ startup_world = "assets/worlds/outside-link.acacia"
             "0.375 s"
         );
         assert!(clip_rows.iter().any(|field| {
-            field.name == "Frame 1" && field.value == "sprites/hero.png#sprite/idle1 (0.25 s)"
+            field.name == "Frame 1"
+                && field.value == "assets/sprites/hero.png#sprite/idle1 (0.25 s)"
         }));
 
         let data_rows = data_inspector_fields(
             &project_dir,
-            "sprites/idle.acaciadata",
+            "assets/sprites/idle.acaciadata",
             &DataAssetManifest::default(),
         );
         assert!(
@@ -9910,7 +9912,8 @@ startup_world = "assets/worlds/outside-link.acacia"
         )
         .unwrap();
 
-        let rows = animation_clip_inspector_fields(&project_dir, "animations/idle.acaciadata");
+        let rows =
+            animation_clip_inspector_fields(&project_dir, "assets/animations/idle.acaciadata");
         assert_eq!(
             rows.iter()
                 .find(|field| field.name == "Status")
@@ -10171,9 +10174,9 @@ startup_world = "assets/worlds/outside-link.acacia"
              loop_mode = \"Loop\"\n\
              direction = \"forward\"\n\n\
              [[frames]]\n\
-             sprite = \"sprites/hero.png#sprite/idle0\"\n\n\
+             sprite = \"assets/sprites/hero.png#sprite/idle0\"\n\n\
              [[frames]]\n\
-             sprite = \"sprites/hero.png#sprite/idle1\"\n\
+             sprite = \"assets/sprites/hero.png#sprite/idle1\"\n\
              duration = 0.25\n",
         )
         .unwrap();
@@ -10181,7 +10184,7 @@ startup_world = "assets/worlds/outside-link.acacia"
             "idle-clip",
             "idle.acaciadata",
             "AnimationClip2D",
-            "sprites/idle.acaciadata",
+            "assets/sprites/idle.acaciadata",
         )
         .with_data_type_name("AnimationClip2D")]);
         state.select_asset("idle-clip");
@@ -10201,7 +10204,7 @@ startup_world = "assets/worlds/outside-link.acacia"
         assert_eq!(view.lanes[0].keys.len(), 2);
         assert_eq!(
             view.lanes[0].keys[0].source,
-            "sprites/hero.png#sprite/idle0"
+            "assets/sprites/hero.png#sprite/idle0"
         );
         assert_eq!(view.lanes[0].keys[0].value, "idle0");
         assert_eq!(view.lanes[0].keys[0].time, 0.0);
@@ -10227,9 +10230,9 @@ startup_world = "assets/worlds/outside-link.acacia"
              frame_duration = 0.125\n\
              loop_mode = \"Loop\"\n\n\
              [[frames]]\n\
-             sprite = \"sprites/hero.png#sprite/idle0\"\n\n\
+             sprite = \"assets/sprites/hero.png#sprite/idle0\"\n\n\
              [[frames]]\n\
-             sprite = \"sprites/hero.png#sprite/idle1\"\n",
+             sprite = \"assets/sprites/hero.png#sprite/idle1\"\n",
         )
         .unwrap();
         let mut registry = AssetRegistry::new();
@@ -10334,9 +10337,9 @@ startup_world = "assets/worlds/outside-link.acacia"
              frame_duration = 0.125\n\
              loop_mode = \"Loop\"\n\n\
              [[frames]]\n\
-             sprite = \"sprites/hero.png#sprite/idle0\"\n\n\
+             sprite = \"assets/sprites/hero.png#sprite/idle0\"\n\n\
              [[frames]]\n\
-             sprite = \"sprites/hero.png#sprite/idle1\"\n",
+             sprite = \"assets/sprites/hero.png#sprite/idle1\"\n",
         )
         .unwrap();
         let mut registry = AssetRegistry::new();
@@ -10376,7 +10379,7 @@ startup_world = "assets/worlds/outside-link.acacia"
              frame_duration = 0.125\n\
              loop_mode = \"Loop\"\n\n\
              [[frames]]\n\
-             sprite = \"sprites/hero.png#sprite/idle0\"\n",
+             sprite = \"assets/sprites/hero.png#sprite/idle0\"\n",
         )
         .unwrap();
         let mut registry = AssetRegistry::new();
@@ -10424,16 +10427,16 @@ startup_world = "assets/worlds/outside-link.acacia"
              loop_mode = \"Loop\"\n\
              direction = \"forward\"\n\n\
              [[frames]]\n\
-             sprite = \"sprites/goblin.png#sprite/idle_down_0\"\n\n\
+             sprite = \"assets/sprites/goblin.png#sprite/idle_down_0\"\n\n\
              [[frames]]\n\
-             sprite = \"sprites/goblin.png#sprite/idle_down_1\"\n",
+             sprite = \"assets/sprites/goblin.png#sprite/idle_down_1\"\n",
         )
         .unwrap();
         state.set_assets(vec![AssetEntry::new(
             "idle-clip",
             "goblin__idle_down.acaciadata",
             "AnimationClip2D",
-            "sprites/goblin__idle_down.acaciadata",
+            "assets/sprites/goblin__idle_down.acaciadata",
         )
         .with_data_type_name("AnimationClip2D")]);
 
@@ -10459,7 +10462,7 @@ startup_world = "assets/worlds/outside-link.acacia"
         assert_eq!(view.lanes[0].keys.len(), 2);
         assert_eq!(
             view.lanes[0].keys[0].source,
-            "sprites/goblin.png#sprite/idle_down_0"
+            "assets/sprites/goblin.png#sprite/idle_down_0"
         );
         assert_eq!(view.lanes[0].keys[0].value, "idle_down_0");
     }
@@ -11910,7 +11913,7 @@ keyframes = [{ time = 0.0, value = [0.0, 0.0, 0.0] }, { time = 4.0, value = [0.0
         std::fs::create_dir_all(&source_dir).unwrap();
         std::fs::write(source_dir.join("clip.gif"), tiny_gif_bytes()).unwrap();
 
-        let fields = video_inspector_fields(project_dir, "videos/clip.gif", "VideoClip");
+        let fields = video_inspector_fields(project_dir, "assets/videos/clip.gif", "VideoClip");
         let row = |name: &str| {
             fields
                 .iter()

@@ -5766,9 +5766,7 @@ fn is_preview_image_path(path: &str) -> bool {
 }
 
 fn asset_source_file(snapshot: &EditorPanelSnapshot, asset_path: &str) -> PathBuf {
-    PathBuf::from(&snapshot.project_path)
-        .join("assets")
-        .join(asset_path.split('#').next().unwrap_or(asset_path))
+    PathBuf::from(&snapshot.project_path).join(asset_path.split('#').next().unwrap_or(asset_path))
 }
 
 fn read_editor_import_manifest(
@@ -8477,8 +8475,8 @@ mod tests {
         std::fs::create_dir_all(&asset_dir).unwrap();
         std::fs::write(asset_dir.join("hero.txt"), "hero").unwrap();
         std::fs::write(asset_dir.join("villain.txt"), "villain").unwrap();
-        service.register_asset("custom/hero.txt");
-        service.register_asset("custom/villain.txt");
+        service.register_asset("assets/custom/hero.txt");
+        service.register_asset("assets/custom/villain.txt");
         let root_id = service.snapshot().nodes[0].id.clone();
         let mut host = EditorHost::with_service(service);
 
@@ -8498,7 +8496,7 @@ mod tests {
         let top_level_assets = list_field(top_level_search.value.as_ref().unwrap(), "assets");
         assert!(top_level_assets
             .iter()
-            .any(|asset| string_field(asset, "path") == "custom/villain.txt"));
+            .any(|asset| string_field(asset, "path") == "assets/custom/villain.txt"));
 
         let created = host.dispatch(
             EditorHostRequest::value("Acacia.Editor.World.WorldNodes.CreateNode")
@@ -9283,12 +9281,12 @@ mod tests {
             *pixel = image::Rgba([255, 255, 255, 255]);
         }
         image.save(texture_dir.join("hero.png")).unwrap();
-        service.register_asset("textures/hero.png");
+        service.register_asset("assets/textures/hero.png");
         let asset_id = service
             .snapshot()
             .assets
             .iter()
-            .find(|asset| asset.path == "textures/hero.png")
+            .find(|asset| asset.path == "assets/textures/hero.png")
             .unwrap()
             .id
             .clone();
@@ -9317,12 +9315,12 @@ mod tests {
         let (mut service, _) =
             EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
                 .unwrap();
-        service.register_asset("textures/missing.png");
+        service.register_asset("assets/textures/missing.png");
         let asset_id = service
             .snapshot()
             .assets
             .iter()
-            .find(|asset| asset.path == "textures/missing.png")
+            .find(|asset| asset.path == "assets/textures/missing.png")
             .unwrap()
             .id
             .clone();
