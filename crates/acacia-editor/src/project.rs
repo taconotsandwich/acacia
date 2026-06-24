@@ -1728,6 +1728,7 @@ fn edit_animation_clip_document_journaled(
     asset_id: &str,
     expected_type: &str,
     label: String,
+    validate_reimport: bool,
     mutate: impl FnOnce(&mut toml_edit::DocumentMut) -> Result<(), EditorProjectError>,
 ) -> Result<AssetFilesystemOperation, EditorProjectError> {
     let project_dir = open_project_dir_from_state(state)?;
@@ -1779,7 +1780,18 @@ fn edit_animation_clip_document_journaled(
     }
 
     write_project_file_atomically(&source_file, &after_bytes)?;
-    let _ = import_project_file(&project_dir, &source_file, ProjectImportOptions::new(true));
+    if validate_reimport {
+        if let Err(err) =
+            import_project_file(&project_dir, &source_file, ProjectImportOptions::new(true))
+        {
+            write_project_file_atomically(&source_file, &before_bytes)?;
+            let _ =
+                import_project_file(&project_dir, &source_file, ProjectImportOptions::new(true));
+            return Err(err);
+        }
+    } else {
+        let _ = import_project_file(&project_dir, &source_file, ProjectImportOptions::new(true));
+    }
     state.replace_assets_undoable(
         label.clone(),
         asset_entries_from_registry(&project_dir, &registry, AssetLifecycleScan::Fast)?,
@@ -1815,6 +1827,7 @@ pub(crate) fn animation_clip2d_set_sample_rate(
         asset_id,
         ANIMATION_CLIP_2D_DATA_TYPE,
         format!("Edit animation clip {asset_id}.sample_rate"),
+        false,
         move |document| {
             document["frame_duration"] = toml_edit::value(frame_duration);
             Ok(())
@@ -1833,6 +1846,7 @@ pub(crate) fn animation_clip3d_set_sample_rate(
         asset_id,
         ANIMATION_CLIP_3D_DATA_TYPE,
         format!("Edit animation clip {asset_id}.sample_rate"),
+        true,
         move |document| {
             document["sample_rate"] = toml_edit::value(sample_rate);
             Ok(())
@@ -1852,6 +1866,7 @@ pub(crate) fn animation_clip2d_set_key_duration(
         asset_id,
         ANIMATION_CLIP_2D_DATA_TYPE,
         format!("Edit animation clip {asset_id}.frames[{key_index}].duration"),
+        false,
         move |document| {
             let frames = animation_clip2d_frames_mut(document)?;
             let frame = frames.get_mut(key_index).ok_or_else(|| {
@@ -10135,6 +10150,47 @@ startup_world = "assets/worlds/outside-link.acacia"
         assert!(text.contains("sample_rate = 60.0"));
         let view = selected_animation_view(&state).expect("animation view after edit");
         assert_eq!(view.sample_rate, 60.0);
+    }
+
+    #[test]
+    fn animation_clip3d_sample_rate_edit_rolls_back_when_reimport_fails() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let mut state = EditorState::default();
+        create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
+
+        let relative_path = "assets/animations/broken.acaciadata";
+        let source = project_dir.join(relative_path);
+        std::fs::create_dir_all(source.parent().unwrap()).unwrap();
+        std::fs::write(
+            &source,
+            "type = \"AnimationClip3D\"\n\
+             schema = \"acacia.animation_clip_3d.v1\"\n\
+             duration = 1.0\n\
+             sample_rate = 24.0\n\
+             loop_mode = \"Loop\"\n\n\
+             [[tracks]]\n\
+             bone_index = 0\n\n\
+             [tracks.translations]\n\
+             interpolation = \"Linear\"\n\n\
+             [[tracks.translations.keyframes]]\n\
+             time = 0.0\n\
+             value = [0.0, 0.0, 0.0]\n",
+        )
+        .unwrap();
+        let mut registry = AssetRegistry::new();
+        let asset_id = registry
+            .register_with_type(relative_path, ANIMATION_CLIP_3D_DATA_TYPE)
+            .to_string();
+        write_asset_registry(&project_dir.join("assets.registry"), &registry).unwrap();
+        state.set_assets(load_asset_registry(&project_dir).unwrap());
+
+        let err = animation_clip3d_set_sample_rate(&mut state, &asset_id, "60").unwrap_err();
+
+        assert!(matches!(err, EditorProjectError::AssetRegistry(_)));
+        let text = std::fs::read_to_string(&source).unwrap();
+        assert!(text.contains("sample_rate = 24.0"));
+        assert!(!text.contains("sample_rate = 60.0"));
     }
 
     #[test]
