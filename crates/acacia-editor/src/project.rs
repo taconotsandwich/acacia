@@ -4920,8 +4920,11 @@ fn load_asset_registry_with_scan(
     scan: AssetLifecycleScan,
 ) -> Result<Vec<AssetEntry>, EditorProjectError> {
     let registry_path = project_dir.join("assets.registry");
-    let mut registry = read_asset_registry(&registry_path)?;
+    let (mut registry, mut changed) = read_asset_registry_canonicalized(&registry_path)?;
     if reconcile_source_assets(project_dir, &mut registry)? {
+        changed = true;
+    }
+    if changed {
         write_asset_registry(&registry_path, &registry)?;
     }
     asset_entries_from_registry(project_dir, &registry, scan)
@@ -4972,18 +4975,12 @@ fn reconcile_source_assets(
         };
         match canonical_source_asset_type(&relative) {
             Some(type_name) => {
-                let key = AssetKey::project(&relative).ok();
-                let stored_path = registry
-                    .lookup_by_path(&relative)
-                    .or_else(|| key.as_ref().and_then(|key| registry.lookup_by_key(key)))
-                    .map(|entry| entry.path.clone())
-                    .unwrap_or_else(|| relative.clone());
                 if registry
-                    .lookup_by_path(&stored_path)
+                    .lookup_by_path(&relative)
                     .and_then(|entry| entry.type_name.as_deref())
                     != Some(type_name)
                 {
-                    registry.register_with_type(&stored_path, type_name);
+                    registry.register_with_type(&relative, type_name);
                     changed = true;
                 }
             }
@@ -5045,6 +5042,10 @@ fn import_project_file(
     let cache_dir = project_dir.join(".acacia-cache/imports");
     let registry_path = project_dir.join("assets.registry");
     let manifest_path = cache_dir.join("import.manifest");
+    let (registry, changed) = read_asset_registry_canonicalized(&registry_path)?;
+    if changed {
+        write_asset_registry(&registry_path, &registry)?;
+    }
     let mut pipeline = ImporterRegistry::with_defaults().into_pipeline(project_dir, &cache_dir);
     pipeline.load_state_from_paths(&registry_path, &manifest_path)?;
     let outcome = pipeline.import_file_with_options(
@@ -5068,13 +5069,18 @@ fn project_import_outcome(outcome: ImportOutcome) -> ProjectImportOutcome {
 }
 
 fn read_asset_registry(registry_path: &Path) -> Result<AssetRegistry, EditorProjectError> {
+    Ok(read_asset_registry_canonicalized(registry_path)?.0)
+}
+
+fn read_asset_registry_canonicalized(
+    registry_path: &Path,
+) -> Result<(AssetRegistry, bool), EditorProjectError> {
     if !registry_path.exists() {
-        return Ok(AssetRegistry::new());
+        return Ok((AssetRegistry::new(), false));
     }
 
-    Ok(AssetRegistry::from_toml(&std::fs::read_to_string(
-        registry_path,
-    )?)?)
+    let registry = AssetRegistry::from_toml(&std::fs::read_to_string(registry_path)?)?;
+    canonicalize_editor_asset_registry(registry)
 }
 
 fn write_asset_registry(
@@ -5083,6 +5089,35 @@ fn write_asset_registry(
 ) -> Result<(), EditorProjectError> {
     write_project_file_atomically(registry_path, registry.to_toml()?.as_bytes())?;
     Ok(())
+}
+
+fn canonicalize_editor_asset_registry(
+    registry: AssetRegistry,
+) -> Result<(AssetRegistry, bool), EditorProjectError> {
+    let mut changed = false;
+    let mut entries = registry.all_entries().to_vec();
+    for entry in &mut entries {
+        let Some(key) = entry.key.as_ref() else {
+            continue;
+        };
+        if key.scheme() != "project" {
+            continue;
+        }
+        let mut canonical_path = key.path_without_scheme().to_string();
+        if let Some(fragment) = key.fragment() {
+            canonical_path.push('#');
+            canonical_path.push_str(fragment);
+        }
+        if entry.path != canonical_path {
+            entry.path = canonical_path;
+            changed = true;
+        }
+    }
+    if changed {
+        Ok((registry_from_entries(entries)?, true))
+    } else {
+        Ok((registry, false))
+    }
 }
 
 fn asset_entries_from_registry(
@@ -6947,23 +6982,18 @@ fn resolve_asset_source_file(
     source_path: &str,
 ) -> Result<Option<PathBuf>, EditorProjectError> {
     let project_root = project_dir.canonicalize()?;
-    for candidate in [
-        project_dir.join(source_path),
-        project_dir.join("assets").join(source_path),
-    ] {
-        if !candidate.exists() {
-            continue;
-        }
-        let canonical = candidate.canonicalize()?;
-        if !canonical.starts_with(&project_root) {
-            return Err(EditorProjectError::InvalidAssetPath(
-                source_path.to_string(),
-            ));
-        }
-        return Ok(Some(candidate));
+    let candidate = project_dir.join(source_path);
+    if !candidate.exists() {
+        return Ok(None);
+    }
+    let canonical = candidate.canonicalize()?;
+    if !canonical.starts_with(&project_root) {
+        return Err(EditorProjectError::InvalidAssetPath(
+            source_path.to_string(),
+        ));
     }
 
-    Ok(None)
+    Ok(Some(candidate))
 }
 
 fn resolve_ui_stylesheet_source_file(
@@ -7362,6 +7392,9 @@ fn normalize_asset_path(path: &str) -> Result<String, EditorProjectError> {
         .next()
         .is_some_and(|part| part.ends_with(':'))
     {
+        return Err(EditorProjectError::InvalidAssetPath(value));
+    }
+    if normalized != "assets" && !normalized.starts_with("assets/") {
         return Err(EditorProjectError::InvalidAssetPath(value));
     }
     AssetKey::project(&normalized).map_err(|_| EditorProjectError::InvalidAssetPath(value))?;
@@ -8803,14 +8836,12 @@ startup_world = "assets/worlds/outside-link.acacia"
         refresh_project_assets(&mut state).unwrap();
 
         let registry = read_asset_registry(&project_dir.join("assets.registry")).unwrap();
-        assert!(registry
-            .lookup_by_path("assets/worlds/main.acacia")
-            .is_none());
         let entry = registry
-            .lookup_by_path("worlds/main.acacia")
-            .expect("existing unprefixed path is preserved");
+            .lookup_by_path("assets/worlds/main.acacia")
+            .expect("existing unprefixed path is canonicalized");
         assert_eq!(entry.id, asset_id);
         assert_eq!(entry.type_name.as_deref(), Some("Node"));
+        assert!(registry.lookup_by_path("worlds/main.acacia").is_none());
     }
 
     #[test]
@@ -8856,12 +8887,18 @@ startup_world = "assets/worlds/outside-link.acacia"
         let mut state = EditorState::default();
 
         create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
-        register_project_asset(&mut state, ".//foo.png").unwrap();
-        register_project_asset(&mut state, ".///bar.png").unwrap();
+        register_project_asset(&mut state, ".//assets/foo.png").unwrap();
+        register_project_asset(&mut state, ".///assets/bar.png").unwrap();
         let snapshot = state.snapshot();
 
-        assert!(snapshot.assets.iter().any(|asset| asset.path == "foo.png"));
-        assert!(snapshot.assets.iter().any(|asset| asset.path == "bar.png"));
+        assert!(snapshot
+            .assets
+            .iter()
+            .any(|asset| asset.path == "assets/foo.png"));
+        assert!(snapshot
+            .assets
+            .iter()
+            .any(|asset| asset.path == "assets/bar.png"));
         assert!(!snapshot
             .assets
             .iter()
@@ -9121,20 +9158,18 @@ startup_world = "assets/worlds/outside-link.acacia"
     }
 
     #[test]
-    fn project_assets_resolve_import_pipeline_relative_paths() {
+    fn project_assets_reject_unprefixed_paths() {
         let temp = tempfile::tempdir().unwrap();
         let project_dir = temp.path().join("sample-project");
         let mut state = EditorState::default();
 
         create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
         std::fs::write(project_dir.join("assets/player.node_asset"), "node_asset").unwrap();
-        register_project_asset(&mut state, "player.node_asset").unwrap();
 
-        let asset = get_project_asset_by_path(&state, "player.node_asset")
-            .unwrap()
-            .unwrap();
-
-        assert_eq!(asset.lifecycle_state, AssetLifecycleState::Registered);
+        assert!(matches!(
+            register_project_asset(&mut state, "player.node_asset"),
+            Err(EditorProjectError::InvalidAssetPath(_))
+        ));
     }
 
     #[test]
