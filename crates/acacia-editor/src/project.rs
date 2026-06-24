@@ -373,6 +373,9 @@ pub enum EditorProjectError {
     #[error("asset '{0}' is not an editable data asset; run Build Scripts to harvest its schema")]
     NotEditableDataAsset(String),
 
+    #[error("asset '{0}' is not an editable animation clip")]
+    NotEditableAnimationClip(String),
+
     #[error("unknown data type '{0}'; run Build Scripts to harvest its schema")]
     UnknownDataType(String),
 
@@ -444,6 +447,9 @@ pub enum EditorProjectError {
 
     #[error("invalid timeline edit: {0}")]
     InvalidTimelineEdit(String),
+
+    #[error("invalid animation clip edit: {0}")]
+    InvalidAnimationClipEdit(String),
 
     #[error("setting field key '{0}' is not '<category>/<field>'")]
     InvalidSettingFieldKey(String),
@@ -1687,6 +1693,176 @@ fn edit_timeline_document_journaled(
             after_bytes,
         }],
     })
+}
+
+fn animation_positive_value(value: &str, field: &str) -> Result<f64, EditorProjectError> {
+    let parsed = value.trim().parse::<f64>().map_err(|err| {
+        EditorProjectError::InvalidAnimationClipEdit(format!(
+            "{field} must be a finite, positive number: {err}"
+        ))
+    })?;
+    if !parsed.is_finite() || parsed <= 0.0 {
+        return Err(EditorProjectError::InvalidAnimationClipEdit(format!(
+            "{field} must be a finite, positive number"
+        )));
+    }
+    Ok(parsed)
+}
+
+fn animation_clip2d_frames_mut(
+    document: &mut toml_edit::DocumentMut,
+) -> Result<&mut toml_edit::ArrayOfTables, EditorProjectError> {
+    document
+        .as_table_mut()
+        .get_mut("frames")
+        .and_then(toml_edit::Item::as_array_of_tables_mut)
+        .ok_or_else(|| {
+            EditorProjectError::InvalidAnimationClipEdit(
+                "AnimationClip2D.frames must be an array of frame tables".to_string(),
+            )
+        })
+}
+
+fn edit_animation_clip_document_journaled(
+    state: &mut EditorState,
+    asset_id: &str,
+    expected_type: &str,
+    label: String,
+    mutate: impl FnOnce(&mut toml_edit::DocumentMut) -> Result<(), EditorProjectError>,
+) -> Result<AssetFilesystemOperation, EditorProjectError> {
+    let project_dir = open_project_dir_from_state(state)?;
+    let registry = read_asset_registry(&project_dir.join("assets.registry"))?;
+    let id = parse_asset_id(asset_id)?;
+    let entry = registry
+        .lookup(id)
+        .ok_or_else(|| EditorProjectError::AssetNotFound(asset_id.to_string()))?;
+
+    let source_path = source_path_from_registry_path(&entry.path);
+    let source_file = resolve_asset_source_file(&project_dir, &source_path)?
+        .ok_or_else(|| EditorProjectError::NotEditableAnimationClip(asset_id.to_string()))?;
+    let extension = source_file
+        .extension()
+        .and_then(|ext| ext.to_str())
+        .map(|ext| ext.to_ascii_lowercase())
+        .unwrap_or_default();
+    let has_expected_type = read_data_type_header(&source_file)
+        .map(|header| header == expected_type)
+        .unwrap_or(false);
+    if extension != "acaciadata" || !has_expected_type {
+        return Err(EditorProjectError::NotEditableAnimationClip(
+            asset_id.to_string(),
+        ));
+    }
+
+    let before_bytes = std::fs::read(&source_file)?;
+    let text = String::from_utf8(before_bytes.clone())
+        .map_err(|_| EditorProjectError::NotEditableAnimationClip(asset_id.to_string()))?;
+    let mut document = text.parse::<toml_edit::DocumentMut>().map_err(|err| {
+        EditorProjectError::InvalidAnimationClipEdit(format!(
+            "existing {expected_type} is not valid TOML: {err}"
+        ))
+    })?;
+
+    mutate(&mut document)?;
+
+    let after_bytes = document.to_string().into_bytes();
+    let registry_toml = registry.to_toml()?;
+    if after_bytes == before_bytes {
+        return Ok(AssetFilesystemOperation {
+            label,
+            project_dir,
+            before_registry_toml: registry_toml.clone(),
+            after_registry_toml: registry_toml,
+            moves: Vec::new(),
+            rewrites: Vec::new(),
+        });
+    }
+
+    write_project_file_atomically(&source_file, &after_bytes)?;
+    let _ = import_project_file(&project_dir, &source_file, ProjectImportOptions::new(true));
+    state.replace_assets_undoable(
+        label.clone(),
+        asset_entries_from_registry(&project_dir, &registry, AssetLifecycleScan::Fast)?,
+    );
+    state.report_info(format!("{label}."), "animation");
+
+    Ok(AssetFilesystemOperation {
+        label,
+        project_dir,
+        before_registry_toml: registry_toml.clone(),
+        after_registry_toml: registry_toml,
+        moves: Vec::new(),
+        rewrites: vec![AssetFileRewrite {
+            file: source_file.clone(),
+            reimport_file: source_file,
+            asset_id: id,
+            created: false,
+            before_bytes,
+            after_bytes,
+        }],
+    })
+}
+
+pub(crate) fn animation_clip2d_set_sample_rate(
+    state: &mut EditorState,
+    asset_id: &str,
+    sample_rate: &str,
+) -> Result<AssetFilesystemOperation, EditorProjectError> {
+    let sample_rate = animation_positive_value(sample_rate, "sample rate")?;
+    let frame_duration = 1.0 / sample_rate;
+    edit_animation_clip_document_journaled(
+        state,
+        asset_id,
+        ANIMATION_CLIP_2D_DATA_TYPE,
+        format!("Edit animation clip {asset_id}.sample_rate"),
+        move |document| {
+            document["frame_duration"] = toml_edit::value(frame_duration);
+            Ok(())
+        },
+    )
+}
+
+pub(crate) fn animation_clip3d_set_sample_rate(
+    state: &mut EditorState,
+    asset_id: &str,
+    sample_rate: &str,
+) -> Result<AssetFilesystemOperation, EditorProjectError> {
+    let sample_rate = animation_positive_value(sample_rate, "sample rate")?;
+    edit_animation_clip_document_journaled(
+        state,
+        asset_id,
+        ANIMATION_CLIP_3D_DATA_TYPE,
+        format!("Edit animation clip {asset_id}.sample_rate"),
+        move |document| {
+            document["sample_rate"] = toml_edit::value(sample_rate);
+            Ok(())
+        },
+    )
+}
+
+pub(crate) fn animation_clip2d_set_key_duration(
+    state: &mut EditorState,
+    asset_id: &str,
+    key_index: usize,
+    duration: &str,
+) -> Result<AssetFilesystemOperation, EditorProjectError> {
+    let duration = animation_positive_value(duration, "key duration")?;
+    edit_animation_clip_document_journaled(
+        state,
+        asset_id,
+        ANIMATION_CLIP_2D_DATA_TYPE,
+        format!("Edit animation clip {asset_id}.frames[{key_index}].duration"),
+        move |document| {
+            let frames = animation_clip2d_frames_mut(document)?;
+            let frame = frames.get_mut(key_index).ok_or_else(|| {
+                EditorProjectError::InvalidAnimationClipEdit(format!(
+                    "frame index {key_index} is outside the AnimationClip2D frame range"
+                ))
+            })?;
+            frame["duration"] = toml_edit::value(duration);
+            Ok(())
+        },
+    )
 }
 
 /// How far a default-authored `TransformPosition` clip lifts its node along +Y
@@ -5285,7 +5461,7 @@ fn animation_clip2d_inspector_fields(table: &toml::Table) -> Vec<InspectorField>
     let frame_duration = timeline_number_f64(table.get("frame_duration"));
     let duration = animation_clip2d_duration(&frames, frame_duration);
     let mut rows = vec![
-        InspectorField::new("Animation Clip", "Status", "Read-only sprite clip"),
+        InspectorField::new("Animation Clip", "Status", "Sprite clip"),
         InspectorField::new(
             "Animation Clip",
             "Schema",
@@ -5344,7 +5520,7 @@ fn animation_clip3d_inspector_fields(table: &toml::Table) -> Vec<InspectorField>
         .and_then(toml::Value::as_array)
         .map_or(0, Vec::len);
     vec![
-        InspectorField::new("Animation Clip", "Status", "Read-only animation clip"),
+        InspectorField::new("Animation Clip", "Status", "Editable animation clip"),
         InspectorField::new(
             "Animation Clip",
             "Schema",
@@ -5826,6 +6002,169 @@ fn selected_timeline_asset_view(
     })
 }
 
+fn animation_curve_key_value(value: Option<&toml::Value>) -> String {
+    match value {
+        Some(toml::Value::Array(items)) => {
+            let values = items
+                .iter()
+                .map(|item| match item {
+                    toml::Value::Float(value) => trim_float(*value),
+                    toml::Value::Integer(value) => value.to_string(),
+                    toml::Value::String(value) => value.clone(),
+                    toml::Value::Boolean(value) => value.to_string(),
+                    _ => String::new(),
+                })
+                .collect::<Vec<_>>();
+            format!("[{}]", values.join(", "))
+        }
+        Some(toml::Value::Float(value)) => trim_float(*value),
+        Some(toml::Value::Integer(value)) => value.to_string(),
+        Some(toml::Value::String(value)) => value.clone(),
+        Some(toml::Value::Boolean(value)) => value.to_string(),
+        _ => String::new(),
+    }
+}
+
+fn animation_clip3d_curve_keys(
+    curve: Option<&toml::Table>,
+    lane_index: usize,
+    source_prefix: &str,
+) -> Vec<AnimationKeyView> {
+    let Some(curve) = curve else {
+        return Vec::new();
+    };
+    let Some(keyframes) = curve.get("keyframes").and_then(toml::Value::as_array) else {
+        return Vec::new();
+    };
+    let mut parsed = keyframes
+        .iter()
+        .enumerate()
+        .filter_map(|(source_index, keyframe)| {
+            let keyframe = keyframe.as_table()?;
+            Some((
+                source_index,
+                timeline_number(keyframe.get("time")),
+                animation_curve_key_value(keyframe.get("value")),
+            ))
+        })
+        .collect::<Vec<_>>();
+    parsed.sort_by(|left, right| left.1.total_cmp(&right.1));
+
+    parsed
+        .iter()
+        .enumerate()
+        .map(|(index, (source_index, time, value))| {
+            let next_time = parsed
+                .get(index + 1)
+                .map(|(_, next_time, _)| *next_time)
+                .unwrap_or(*time);
+            AnimationKeyView {
+                index,
+                lane_index,
+                label: format!("Key {index}"),
+                value: value.clone(),
+                source: format!("{source_prefix}.keyframes[{source_index}]"),
+                time: *time,
+                duration: (next_time - *time).max(0.0),
+            }
+        })
+        .collect()
+}
+
+fn animation_clip3d_push_curve_lane(
+    lanes: &mut Vec<AnimationLaneView>,
+    id: String,
+    group: String,
+    name: String,
+    value_kind: String,
+    curve: Option<&toml::Table>,
+    source_prefix: String,
+) {
+    let lane_index = lanes.len();
+    let keys = animation_clip3d_curve_keys(curve, lane_index, &source_prefix);
+    lanes.push(AnimationLaneView {
+        index: lane_index,
+        id,
+        group,
+        name,
+        value_kind,
+        summary: format!("{} keys", keys.len()),
+        keys,
+    });
+}
+
+fn animation_clip3d_lanes(table: &toml::Table) -> Vec<AnimationLaneView> {
+    let mut lanes = Vec::new();
+
+    if let Some(tracks) = table.get("tracks").and_then(toml::Value::as_array) {
+        for (track_index, track) in tracks.iter().enumerate() {
+            let Some(track) = track.as_table() else {
+                continue;
+            };
+            let bone_index = track
+                .get("bone_index")
+                .and_then(toml::Value::as_integer)
+                .unwrap_or(track_index as i64);
+            let group = format!("Bone {bone_index}");
+            for (field, label, kind) in [
+                ("translations", "Translation", "Vec3Curve"),
+                ("rotations", "Rotation", "QuatCurve"),
+                ("scales", "Scale", "Vec3Curve"),
+            ] {
+                animation_clip3d_push_curve_lane(
+                    &mut lanes,
+                    format!("bone-{bone_index}-{field}"),
+                    group.clone(),
+                    label.to_string(),
+                    kind.to_string(),
+                    track.get(field).and_then(toml::Value::as_table),
+                    format!("tracks[{track_index}].{field}"),
+                );
+            }
+        }
+    }
+
+    if let Some(morph_tracks) = table.get("morph_tracks").and_then(toml::Value::as_array) {
+        for (track_index, track) in morph_tracks.iter().enumerate() {
+            let Some(track) = track.as_table() else {
+                continue;
+            };
+            let target_name = track
+                .get("target_name")
+                .and_then(toml::Value::as_str)
+                .unwrap_or("Morph");
+            animation_clip3d_push_curve_lane(
+                &mut lanes,
+                format!("morph-{track_index}-weights"),
+                "Morph Targets".to_string(),
+                target_name.to_string(),
+                "FloatCurve".to_string(),
+                track.get("weights").and_then(toml::Value::as_table),
+                format!("morph_tracks[{track_index}].weights"),
+            );
+        }
+    }
+
+    if let Some(root_motion) = table.get("root_motion").and_then(toml::Value::as_table) {
+        for (field, label, kind) in [
+            ("translations", "Translation", "Vec3Curve"),
+            ("rotations", "Rotation", "QuatCurve"),
+        ] {
+            animation_clip3d_push_curve_lane(
+                &mut lanes,
+                format!("root-motion-{field}"),
+                "Root Motion".to_string(),
+                label.to_string(),
+                kind.to_string(),
+                root_motion.get(field).and_then(toml::Value::as_table),
+                format!("root_motion.{field}"),
+            );
+        }
+    }
+
+    lanes
+}
+
 fn selected_animation_clip3d_view(
     asset: &AssetEntry,
     project_dir: &Path,
@@ -5844,35 +6183,39 @@ fn selected_animation_clip3d_view(
         .map_or(0, Vec::len);
     let sample_rate = timeline_number(table.get("sample_rate"));
     let duration = timeline_number(table.get("duration"));
-    let lanes = vec![
-        AnimationLaneView {
-            index: 0,
-            id: "bone-tracks".to_string(),
-            group: "Skeleton".to_string(),
-            name: "Bone Tracks".to_string(),
-            value_kind: "AnimationTrack3D".to_string(),
-            summary: format!("{bone_tracks} tracks"),
-            keys: Vec::new(),
-        },
-        AnimationLaneView {
-            index: 1,
-            id: "morph-tracks".to_string(),
-            group: "Curves".to_string(),
-            name: "Morph Tracks".to_string(),
-            value_kind: "AnimationCurve3D".to_string(),
-            summary: format!("{morph_tracks} tracks"),
-            keys: Vec::new(),
-        },
-    ];
+    let mut lanes = animation_clip3d_lanes(&table);
+    if lanes.is_empty() {
+        lanes = vec![
+            AnimationLaneView {
+                index: 0,
+                id: "bone-tracks".to_string(),
+                group: "Skeleton".to_string(),
+                name: "Bone Tracks".to_string(),
+                value_kind: "AnimationTrack3D".to_string(),
+                summary: format!("{bone_tracks} tracks"),
+                keys: Vec::new(),
+            },
+            AnimationLaneView {
+                index: 1,
+                id: "morph-tracks".to_string(),
+                group: "Curves".to_string(),
+                name: "Morph Tracks".to_string(),
+                value_kind: "AnimationCurve3D".to_string(),
+                summary: format!("{morph_tracks} tracks"),
+                keys: Vec::new(),
+            },
+        ];
+    }
+    let key_count = lanes.iter().map(|lane| lane.keys.len()).sum::<usize>();
     Some(AnimationPanelView {
         asset_id: asset.id.clone(),
         asset_name: asset.name.clone(),
         context_label: "Animation Clip3D".to_string(),
         status_label: format!(
-            "Read-only animation clip · {bone_tracks} bone tracks · {morph_tracks} morph tracks · {sample_rate} Hz"
+            "Editable animation clip · {bone_tracks} bone tracks · {morph_tracks} morph tracks · {key_count} keys · {sample_rate} Hz"
         ),
         clip_kind: ANIMATION_CLIP_3D_DATA_TYPE.to_string(),
-        editable: false,
+        editable: true,
         duration,
         frame_duration: 0.0,
         sample_rate,
@@ -5939,9 +6282,9 @@ fn selected_animation_clip2d_view(
         asset_id: asset.id.clone(),
         asset_name: asset.name.clone(),
         context_label: "Animation Clip2D".to_string(),
-        status_label: format!("Read-only sprite clip · {key_count} keys"),
+        status_label: format!("Editable sprite clip · {key_count} keys"),
         clip_kind: ANIMATION_CLIP_2D_DATA_TYPE.to_string(),
-        editable: false,
+        editable: true,
         duration,
         frame_duration: frame_duration as f32,
         sample_rate: if frame_duration > 0.0 {
@@ -6034,8 +6377,9 @@ fn selected_animation_node_view(
         ));
     };
 
+    let key_count = view.lanes.iter().map(|lane| lane.keys.len()).sum::<usize>();
     view.context_label = format!("Animator2D: {node_label}");
-    view.status_label = format!("Node-bound clip · {}", view.status_label);
+    view.status_label = format!("Node-bound sprite clip · {key_count} keys");
     view.editable = false;
     Some(view)
 }
@@ -9379,7 +9723,7 @@ startup_world = "assets/worlds/outside-link.acacia"
                 .find(|field| field.name == "Status")
                 .unwrap()
                 .value,
-            "Read-only sprite clip"
+            "Sprite clip"
         );
         assert_eq!(
             clip_rows
@@ -9434,7 +9778,7 @@ startup_world = "assets/worlds/outside-link.acacia"
                 .find(|field| field.name == "Status")
                 .unwrap()
                 .value,
-            "Read-only animation clip"
+            "Editable animation clip"
         );
         assert_eq!(
             rows.iter()
@@ -9568,7 +9912,7 @@ startup_world = "assets/worlds/outside-link.acacia"
     }
 
     #[test]
-    fn selected_animation_view_opens_animation_clip3d_read_only() {
+    fn selected_animation_view_opens_empty_animation_clip3d() {
         let temp = tempfile::tempdir().unwrap();
         let project_dir = temp.path().join("sample-project");
         let mut state = EditorState::default();
@@ -9584,7 +9928,7 @@ startup_world = "assets/worlds/outside-link.acacia"
         let view = selected_animation_view(&state).expect("animation clip view");
         assert_eq!(view.asset_name, "Idle.acaciadata");
         assert_eq!(view.context_label, "Animation Clip3D");
-        assert!(!view.editable);
+        assert!(view.editable);
         assert_eq!(view.duration, 2.5);
         assert!(view.status_label.contains("0 bone tracks"));
         assert_eq!(view.sample_rate, 24.0);
@@ -9594,6 +9938,80 @@ startup_world = "assets/worlds/outside-link.acacia"
         assert_eq!(view.lanes[0].name, "Bone Tracks");
         assert!(view.lanes[0].keys.is_empty());
         assert_eq!(view.lanes[1].group, "Curves");
+    }
+
+    #[test]
+    fn selected_animation_view_opens_animation_clip3d_curve_keys() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let mut state = EditorState::default();
+        create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
+
+        let relative_path = "assets/animations/Move.acaciadata";
+        let source = project_dir.join(relative_path);
+        std::fs::create_dir_all(source.parent().unwrap()).unwrap();
+        std::fs::write(
+            &source,
+            "type = \"AnimationClip3D\"\n\
+             schema = \"acacia.animation_clip_3d.v1\"\n\
+             duration = 1.0\n\
+             sample_rate = 30.0\n\
+             loop_mode = \"Loop\"\n\n\
+             [[tracks]]\n\
+             bone_index = 0\n\n\
+             [tracks.translations]\n\
+             interpolation = \"Linear\"\n\n\
+             [[tracks.translations.keyframes]]\n\
+             time = 0.0\n\
+             value = [0.0, 0.0, 0.0]\n\n\
+             [[tracks.translations.keyframes]]\n\
+             time = 1.0\n\
+             value = [2.0, 0.0, 0.0]\n\n\
+             [tracks.rotations]\n\
+             interpolation = \"Linear\"\n\n\
+             [[tracks.rotations.keyframes]]\n\
+             time = 0.0\n\
+             value = [0.0, 0.0, 0.0, 1.0]\n\n\
+             [[tracks.rotations.keyframes]]\n\
+             time = 1.0\n\
+             value = [0.0, 0.0, 0.7071068, 0.7071068]\n\n\
+             [tracks.scales]\n\
+             interpolation = \"Step\"\n\n\
+             [[tracks.scales.keyframes]]\n\
+             time = 0.0\n\
+             value = [1.0, 1.0, 1.0]\n\n\
+             [[tracks.scales.keyframes]]\n\
+             time = 1.0\n\
+             value = [1.5, 1.5, 1.5]\n\n\
+             [[morph_tracks]]\n\
+             target_name = \"Smile\"\n\n\
+             [morph_tracks.weights]\n\
+             interpolation = \"Linear\"\n\n\
+             [[morph_tracks.weights.keyframes]]\n\
+             time = 0.0\n\
+             value = 0.0\n\n\
+             [[morph_tracks.weights.keyframes]]\n\
+             time = 1.0\n\
+             value = 1.0\n",
+        )
+        .unwrap();
+        let asset_id = import_project_asset(&mut state, relative_path, false).unwrap();
+        state.select_asset(&asset_id.to_string());
+
+        let view = selected_animation_view(&state).expect("animation clip view");
+        assert_eq!(view.context_label, "Animation Clip3D");
+        assert!(view.editable);
+        assert_eq!(view.lanes.len(), 4);
+        assert_eq!(view.lanes[0].group, "Bone 0");
+        assert_eq!(view.lanes[0].name, "Translation");
+        assert_eq!(view.lanes[0].value_kind, "Vec3Curve");
+        assert_eq!(view.lanes[0].summary, "2 keys");
+        assert_eq!(view.lanes[0].keys[1].time, 1.0);
+        assert_eq!(view.lanes[0].keys[1].value, "[2, 0, 0]");
+        assert_eq!(view.lanes[3].group, "Morph Targets");
+        assert_eq!(view.lanes[3].name, "Smile");
+        assert_eq!(view.lanes[3].keys[1].value, "1");
+        assert!(view.status_label.contains("8 keys"));
     }
 
     #[test]
@@ -9633,7 +10051,7 @@ startup_world = "assets/worlds/outside-link.acacia"
         let view = selected_animation_view(&state).expect("animation clip view");
         assert_eq!(view.asset_name, "idle.acaciadata");
         assert_eq!(view.context_label, "Animation Clip2D");
-        assert!(!view.editable);
+        assert!(view.editable);
         assert_eq!(view.duration, 0.375);
         assert_eq!(view.frame_duration, 0.125);
         assert_eq!(view.loop_mode, "Loop");
@@ -9651,6 +10069,161 @@ startup_world = "assets/worlds/outside-link.acacia"
         assert_eq!(view.lanes[0].keys[0].time, 0.0);
         assert_eq!(view.lanes[0].keys[1].time, 0.125);
         assert_eq!(view.lanes[0].keys[1].duration, 0.25);
+    }
+
+    #[test]
+    fn animation_clip2d_sample_rate_edit_rewrites_frame_duration() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let mut state = EditorState::default();
+        create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
+
+        let relative_path = "assets/sprites/idle.acaciadata";
+        let source = project_dir.join(relative_path);
+        std::fs::create_dir_all(source.parent().unwrap()).unwrap();
+        std::fs::write(
+            &source,
+            "type = \"AnimationClip2D\"\n\
+             schema = \"acacia.animation_clip_2d.v1\"\n\
+             name = \"idle\"\n\
+             frame_duration = 0.125\n\
+             loop_mode = \"Loop\"\n\n\
+             [[frames]]\n\
+             sprite = \"sprites/hero.png#sprite/idle0\"\n\n\
+             [[frames]]\n\
+             sprite = \"sprites/hero.png#sprite/idle1\"\n",
+        )
+        .unwrap();
+        let mut registry = AssetRegistry::new();
+        let asset_id = registry
+            .register_with_type(relative_path, ANIMATION_CLIP_2D_DATA_TYPE)
+            .to_string();
+        write_asset_registry(&project_dir.join("assets.registry"), &registry).unwrap();
+        state.set_assets(load_asset_registry(&project_dir).unwrap());
+        state.select_asset(&asset_id);
+
+        let operation =
+            animation_clip2d_set_sample_rate(&mut state, &asset_id, "10").expect("edit clip fps");
+
+        assert!(operation.has_effect());
+        let text = std::fs::read_to_string(&source).unwrap();
+        assert!(text.contains("frame_duration = 0.1"));
+        let view = selected_animation_view(&state).expect("animation view after edit");
+        assert_eq!(view.sample_rate, 10.0);
+        assert_eq!(view.lanes[0].keys[1].time, 0.1);
+    }
+
+    #[test]
+    fn animation_clip3d_sample_rate_edit_rewrites_sample_rate() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let mut state = EditorState::default();
+        create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
+
+        let relative_path = create_animation_clip_asset(&mut state, "Idle", 2.5, 24.0).unwrap();
+        let asset_id = get_project_asset_by_path(&state, &relative_path)
+            .expect("asset lookup succeeds")
+            .expect("registered animation clip asset")
+            .id;
+        state.select_asset(&asset_id);
+
+        let operation =
+            animation_clip3d_set_sample_rate(&mut state, &asset_id, "60").expect("edit clip hz");
+
+        assert!(operation.has_effect());
+        let text = std::fs::read_to_string(project_dir.join(relative_path)).unwrap();
+        assert!(text.contains("sample_rate = 60.0"));
+        let view = selected_animation_view(&state).expect("animation view after edit");
+        assert_eq!(view.sample_rate, 60.0);
+    }
+
+    #[test]
+    fn animation_clip2d_key_duration_edit_rewrites_frame_table() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let mut state = EditorState::default();
+        create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
+
+        let relative_path = "assets/sprites/idle.acaciadata";
+        let source = project_dir.join(relative_path);
+        std::fs::create_dir_all(source.parent().unwrap()).unwrap();
+        std::fs::write(
+            &source,
+            "type = \"AnimationClip2D\"\n\
+             schema = \"acacia.animation_clip_2d.v1\"\n\
+             name = \"idle\"\n\
+             frame_duration = 0.125\n\
+             loop_mode = \"Loop\"\n\n\
+             [[frames]]\n\
+             sprite = \"sprites/hero.png#sprite/idle0\"\n\n\
+             [[frames]]\n\
+             sprite = \"sprites/hero.png#sprite/idle1\"\n",
+        )
+        .unwrap();
+        let mut registry = AssetRegistry::new();
+        let asset_id = registry
+            .register_with_type(relative_path, ANIMATION_CLIP_2D_DATA_TYPE)
+            .to_string();
+        write_asset_registry(&project_dir.join("assets.registry"), &registry).unwrap();
+        state.set_assets(load_asset_registry(&project_dir).unwrap());
+        state.select_asset(&asset_id);
+
+        let operation = animation_clip2d_set_key_duration(&mut state, &asset_id, 1, "0.25")
+            .expect("edit key duration");
+
+        assert!(operation.has_effect());
+        let text = std::fs::read_to_string(&source).unwrap();
+        assert!(text.contains("duration = 0.25"));
+        let view = selected_animation_view(&state).expect("animation view after edit");
+        assert_eq!(view.lanes[0].keys[1].duration, 0.25);
+        assert_eq!(view.duration, 0.375);
+    }
+
+    #[test]
+    fn animation_clip2d_timing_edits_reject_invalid_values() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let mut state = EditorState::default();
+        create_project_into_state(&mut state, &project_dir, ProjectTemplate::Default).unwrap();
+
+        let relative_path = "assets/sprites/idle.acaciadata";
+        let source = project_dir.join(relative_path);
+        std::fs::create_dir_all(source.parent().unwrap()).unwrap();
+        std::fs::write(
+            &source,
+            "type = \"AnimationClip2D\"\n\
+             schema = \"acacia.animation_clip_2d.v1\"\n\
+             name = \"idle\"\n\
+             frame_duration = 0.125\n\
+             loop_mode = \"Loop\"\n\n\
+             [[frames]]\n\
+             sprite = \"sprites/hero.png#sprite/idle0\"\n",
+        )
+        .unwrap();
+        let mut registry = AssetRegistry::new();
+        let asset_id = registry
+            .register_with_type(relative_path, ANIMATION_CLIP_2D_DATA_TYPE)
+            .to_string();
+        write_asset_registry(&project_dir.join("assets.registry"), &registry).unwrap();
+        state.set_assets(load_asset_registry(&project_dir).unwrap());
+
+        let fps_err = animation_clip2d_set_sample_rate(&mut state, &asset_id, "0").unwrap_err();
+        assert!(matches!(
+            fps_err,
+            EditorProjectError::InvalidAnimationClipEdit(_)
+        ));
+        let key_err =
+            animation_clip2d_set_key_duration(&mut state, &asset_id, 4, "0.1").unwrap_err();
+        assert!(matches!(
+            key_err,
+            EditorProjectError::InvalidAnimationClipEdit(_)
+        ));
+        let duration_err =
+            animation_clip2d_set_key_duration(&mut state, &asset_id, 0, "-1").unwrap_err();
+        assert!(matches!(
+            duration_err,
+            EditorProjectError::InvalidAnimationClipEdit(_)
+        ));
     }
 
     #[test]
@@ -9700,7 +10273,7 @@ startup_world = "assets/worlds/outside-link.acacia"
         assert_eq!(view.asset_id, "idle-clip");
         assert_eq!(view.asset_name, "goblin__idle_down.acaciadata");
         assert_eq!(view.context_label, "Animator2D: goblin_24153");
-        assert!(view.status_label.contains("Node-bound clip"));
+        assert_eq!(view.status_label, "Node-bound sprite clip · 2 keys");
         assert!(!view.editable);
         assert_eq!(view.lanes.len(), 1);
         assert_eq!(view.lanes[0].name, "Sprite");

@@ -1,6 +1,6 @@
 import { Theme } from "../theme.slint";
 import { EditorBridge } from "../bridge.slint";
-import { FlatButton, PanelEmptyState, PanelScopeHeader } from "../widgets.slint";
+import { FlatButton, FlatField, PanelEmptyState, PanelScopeHeader } from "../widgets.slint";
 
 // Animation panel: one selected clip, shown as property lanes and keys.
 // Timeline/Sequencer-style clip blocks belong in the Timeline panel.
@@ -75,28 +75,44 @@ export component AnimationPanel inherits Rectangle {
                 overflow: elide;
             }
             Text {
-                text: EditorBridge.animation-has-selection
-                    ? "\{EditorBridge.animation-sample-rate} Hz"
-                    : "";
+                text: EditorBridge.animation-has-selection ? "FPS" : "";
                 color: Theme.dim-text;
                 font-size: Theme.font-caption;
                 font-family: Theme.ui-font;
                 vertical-alignment: center;
                 horizontal-alignment: right;
-                width: 58px;
+                width: 28px;
                 overflow: elide;
             }
-            FlatButton {
-                text: "Dopesheet";
-                tooltip: "Show dopesheet";
+            FlatField {
+                width: 64px;
+                text: EditorBridge.animation-has-selection
+                    ? "\{EditorBridge.animation-sample-rate}"
+                    : "";
+                enabled: EditorBridge.animation-editable
+                    && (EditorBridge.animation-clip-kind == "AnimationClip2D"
+                        || EditorBridge.animation-clip-kind == "AnimationClip3D");
                 control-height: Theme.field-height;
-                active: true;
+                text-size: Theme.font-caption;
+                alignment: right;
+                commit-stamp: EditorBridge.animation-asset-name + ":fps";
+                accepted(value) => {
+                    EditorBridge.animation-set-sample-rate(value);
+                }
             }
             FlatButton {
-                text: "Curves";
-                tooltip: "Show curves";
+                text: EditorBridge.animation-clip-kind == "AnimationClip2D"
+                    ? "Frames"
+                    : EditorBridge.animation-clip-kind == "AnimationClip3D"
+                        ? "Curves"
+                        : "Tracks";
+                tooltip: EditorBridge.animation-clip-kind == "AnimationClip2D"
+                    ? "Show sprite frames"
+                    : EditorBridge.animation-clip-kind == "AnimationClip3D"
+                        ? "Show animation curves"
+                        : "Show animation tracks";
                 control-height: Theme.field-height;
-                enabled: false;
+                active: true;
             }
         }
     }
@@ -474,7 +490,25 @@ export component AnimationPanel inherits Rectangle {
                     font-family: Theme.ui-font;
                     overflow: elide;
                 }
-                Text {
+                if EditorBridge.animation-editable
+                    && EditorBridge.animation-clip-kind == "AnimationClip2D": FlatField {
+                    width: 86px;
+                    text: "\{EditorBridge.animation-selected-key-duration-s}";
+                    enabled: true;
+                    control-height: Theme.inspector-field-height;
+                    text-size: Theme.font-body;
+                    alignment: right;
+                    commit-stamp: EditorBridge.animation-asset-name
+                        + ":key:"
+                        + "\{EditorBridge.animation-selected-key-index}";
+                    accepted(value) => {
+                        EditorBridge.animation-set-key-duration(
+                            EditorBridge.animation-selected-key-index,
+                            value);
+                    }
+                }
+                if !EditorBridge.animation-editable
+                    || EditorBridge.animation-clip-kind != "AnimationClip2D": Text {
                     text: "\{EditorBridge.animation-selected-key-duration-s}s";
                     color: Theme.text;
                     font-size: Theme.font-label;

@@ -7,6 +7,8 @@
 use std::fs;
 use std::path::Path;
 
+use acacia_animation::clip::RootMotionTrack;
+use acacia_animation::{AnimationCurve, BoneTrack, InterpolationMode, Keyframe, MorphTrack};
 use acacia_asset::{
     hash_bytes, hash_file, read_acaciadata_type_header, AssetRegistryError, ImportContext,
     ImportOutput, ImportResult, Importer,
@@ -14,6 +16,7 @@ use acacia_asset::{
 use acacia_core::AssetId;
 use acacia_sprite::sprite_asset::StoredAnimationClip2D;
 use acacia_sprite::{LoopMode, PlaybackDirection};
+use glam::{Quat, Vec3};
 use serde::Deserialize;
 
 pub const ACACIADATA_IMPORTER_VERSION: &str = "1";
@@ -57,10 +60,148 @@ struct AnimationClip3DDocument {
     loop_mode: LoopMode,
     #[serde(default)]
     skeleton: Option<AssetId>,
+    #[serde(default)]
+    tracks: Vec<AnimationClip3DBoneTrackDocument>,
+    #[serde(default)]
+    morph_tracks: Vec<AnimationClip3DMorphTrackDocument>,
+    #[serde(default)]
+    root_motion: Option<AnimationClip3DRootMotionDocument>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AnimationClip3DBoneTrackDocument {
+    bone_index: u16,
+    translations: AnimationCurveDocument<[f32; 3]>,
+    rotations: AnimationCurveDocument<[f32; 4]>,
+    scales: AnimationCurveDocument<[f32; 3]>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AnimationClip3DMorphTrackDocument {
+    target_name: String,
+    weights: AnimationCurveDocument<f32>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AnimationClip3DRootMotionDocument {
+    translations: AnimationCurveDocument<[f32; 3]>,
+    rotations: AnimationCurveDocument<[f32; 4]>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AnimationCurveDocument<T> {
+    #[serde(default = "default_interpolation_linear")]
+    interpolation: InterpolationMode,
+    keyframes: Vec<AnimationKeyframeDocument<T>>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AnimationKeyframeDocument<T> {
+    time: f32,
+    value: T,
 }
 
 fn default_loop_mode_once() -> LoopMode {
     LoopMode::Once
+}
+
+fn default_interpolation_linear() -> InterpolationMode {
+    InterpolationMode::Linear
+}
+
+fn ensure_finite(value: f32, field: &str, source_path: &str) -> Result<f32, AssetRegistryError> {
+    if value.is_finite() {
+        Ok(value)
+    } else {
+        Err(AssetRegistryError::Import(format!(
+            "{source_path} {field} must be finite"
+        )))
+    }
+}
+
+fn vec3_from_array(
+    value: [f32; 3],
+    field: &str,
+    source_path: &str,
+) -> Result<Vec3, AssetRegistryError> {
+    for (index, item) in value.iter().enumerate() {
+        ensure_finite(*item, &format!("{field}[{index}]"), source_path)?;
+    }
+    Ok(Vec3::new(value[0], value[1], value[2]))
+}
+
+fn quat_from_array(
+    value: [f32; 4],
+    field: &str,
+    source_path: &str,
+) -> Result<Quat, AssetRegistryError> {
+    for (index, item) in value.iter().enumerate() {
+        ensure_finite(*item, &format!("{field}[{index}]"), source_path)?;
+    }
+    let quat = Quat::from_xyzw(value[0], value[1], value[2], value[3]);
+    if quat.length_squared() <= f32::EPSILON {
+        return Err(AssetRegistryError::Import(format!(
+            "{source_path} {field} must not be a zero quaternion"
+        )));
+    }
+    Ok(quat.normalize())
+}
+
+fn animation_curve_from_document<T, U>(
+    curve: AnimationCurveDocument<T>,
+    field: &str,
+    source_path: &str,
+    mut convert: impl FnMut(T, &str, &str) -> Result<U, AssetRegistryError>,
+) -> Result<AnimationCurve<U>, AssetRegistryError>
+where
+    U: serde::Serialize,
+{
+    if curve.keyframes.is_empty() {
+        return Err(AssetRegistryError::Import(format!(
+            "{source_path} {field}.keyframes must contain at least one key"
+        )));
+    }
+
+    let mut keyframes = Vec::with_capacity(curve.keyframes.len());
+    for (index, keyframe) in curve.keyframes.into_iter().enumerate() {
+        let key_field = format!("{field}.keyframes[{index}]");
+        keyframes.push(Keyframe {
+            time: ensure_finite(keyframe.time, &format!("{key_field}.time"), source_path)?,
+            value: convert(keyframe.value, &format!("{key_field}.value"), source_path)?,
+        });
+    }
+    Ok(AnimationCurve::new(keyframes, curve.interpolation))
+}
+
+fn animation_curve_vec3_from_document(
+    curve: AnimationCurveDocument<[f32; 3]>,
+    field: &str,
+    source_path: &str,
+) -> Result<AnimationCurve<Vec3>, AssetRegistryError> {
+    animation_curve_from_document(curve, field, source_path, vec3_from_array)
+}
+
+fn animation_curve_quat_from_document(
+    curve: AnimationCurveDocument<[f32; 4]>,
+    field: &str,
+    source_path: &str,
+) -> Result<AnimationCurve<Quat>, AssetRegistryError> {
+    animation_curve_from_document(curve, field, source_path, quat_from_array)
+}
+
+fn animation_curve_f32_from_document(
+    curve: AnimationCurveDocument<f32>,
+    field: &str,
+    source_path: &str,
+) -> Result<AnimationCurve<f32>, AssetRegistryError> {
+    animation_curve_from_document(curve, field, source_path, |value, field, source_path| {
+        ensure_finite(value, field, source_path)
+    })
 }
 
 pub struct AcaciaDataImporter;
@@ -222,6 +363,58 @@ fn import_animation_clip_3d(ctx: &mut ImportContext) -> Result<ImportResult, Ass
         file.sample_rate,
     );
     clip.loop_mode = file.loop_mode;
+    for (index, track) in file.tracks.into_iter().enumerate() {
+        let prefix = format!("tracks[{index}]");
+        clip.tracks.push(BoneTrack {
+            bone_index: track.bone_index,
+            translations: animation_curve_vec3_from_document(
+                track.translations,
+                &format!("{prefix}.translations"),
+                &ctx.source_path,
+            )?,
+            rotations: animation_curve_quat_from_document(
+                track.rotations,
+                &format!("{prefix}.rotations"),
+                &ctx.source_path,
+            )?,
+            scales: animation_curve_vec3_from_document(
+                track.scales,
+                &format!("{prefix}.scales"),
+                &ctx.source_path,
+            )?,
+        });
+    }
+    for (index, track) in file.morph_tracks.into_iter().enumerate() {
+        let prefix = format!("morph_tracks[{index}]");
+        if track.target_name.trim().is_empty() {
+            return Err(AssetRegistryError::Import(format!(
+                "{} {prefix}.target_name must not be empty",
+                ctx.source_path
+            )));
+        }
+        clip.morph_tracks.push(MorphTrack {
+            target_name: track.target_name,
+            weights: animation_curve_f32_from_document(
+                track.weights,
+                &format!("{prefix}.weights"),
+                &ctx.source_path,
+            )?,
+        });
+    }
+    if let Some(root_motion) = file.root_motion {
+        clip.root_motion = Some(RootMotionTrack {
+            translations: animation_curve_vec3_from_document(
+                root_motion.translations,
+                "root_motion.translations",
+                &ctx.source_path,
+            )?,
+            rotations: animation_curve_quat_from_document(
+                root_motion.rotations,
+                "root_motion.rotations",
+                &ctx.source_path,
+            )?,
+        });
+    }
     let bytes = bincode::serialize(&clip).map_err(|err| {
         AssetRegistryError::Import(format!("failed to encode AnimationClip3D: {err}"))
     })?;

@@ -7,6 +7,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use acacia_animation::AnimationClip3D;
 use acacia_asset::{ImportContext, Importer, PlatformProfile};
 use acacia_core::AssetId;
 use acacia_import::sprite_atlas_importer::SpriteAtlasImporter;
@@ -592,6 +593,104 @@ sprite = "textures/hero.png#sprite/idle1"
         fs::read_to_string(cache_entries.pop().expect("anim cache file")).expect("read anim toml");
     let stored: StoredAnimationClip2D = toml::from_str(&anim_toml).expect("parse anim");
     assert_eq!(stored.frames, vec![idle0_id, idle1_id]);
+
+    fs::remove_dir_all(&project).ok();
+    fs::remove_dir_all(&cache).ok();
+}
+
+/// `AnimationClip3D` `.acaciadata` bakes authored bone and morph curves into
+/// the runtime `.animclip` cache format.
+#[test]
+fn animation_clip3d_acaciadata_bakes_curve_tracks() {
+    let project = temp_dir("anim3d-project");
+    let cache = temp_dir("anim3d-cache");
+    let asset_dir = project.join("assets");
+    fs::create_dir_all(asset_dir.join("anims")).expect("anims dir");
+
+    fs::write(
+        asset_dir.join("anims/move.acaciadata"),
+        r#"
+type = "AnimationClip3D"
+schema = "acacia.animation_clip_3d.v1"
+duration = 1.0
+sample_rate = 30.0
+loop_mode = "Loop"
+
+[[tracks]]
+bone_index = 0
+
+[tracks.translations]
+interpolation = "Linear"
+
+[[tracks.translations.keyframes]]
+time = 0.0
+value = [0.0, 0.0, 0.0]
+
+[[tracks.translations.keyframes]]
+time = 1.0
+value = [2.0, 0.0, 0.0]
+
+[tracks.rotations]
+interpolation = "Linear"
+
+[[tracks.rotations.keyframes]]
+time = 0.0
+value = [0.0, 0.0, 0.0, 1.0]
+
+[[tracks.rotations.keyframes]]
+time = 1.0
+value = [0.0, 0.0, 0.7071068, 0.7071068]
+
+[tracks.scales]
+interpolation = "Step"
+
+[[tracks.scales.keyframes]]
+time = 0.0
+value = [1.0, 1.0, 1.0]
+
+[[tracks.scales.keyframes]]
+time = 1.0
+value = [1.25, 1.25, 1.25]
+
+[[morph_tracks]]
+target_name = "Smile"
+
+[morph_tracks.weights]
+interpolation = "Linear"
+
+[[morph_tracks.weights.keyframes]]
+time = 0.0
+value = 0.0
+
+[[morph_tracks.weights.keyframes]]
+time = 1.0
+value = 1.0
+"#,
+    )
+    .expect("anim3d file");
+
+    let registry = ImporterRegistry::with_defaults();
+    let mut pipeline = registry.into_pipeline(&asset_dir, &cache);
+    pipeline.import_all().expect("pipeline import");
+
+    let mut cache_entries: Vec<PathBuf> = fs::read_dir(cache.join("desktop"))
+        .expect("cache dir")
+        .filter_map(|entry| entry.ok().map(|entry| entry.path()))
+        .filter(|path| path.extension().and_then(|value| value.to_str()) == Some("animclip"))
+        .collect();
+    assert_eq!(cache_entries.len(), 1, "exactly one cached 3D animation");
+    let bytes = fs::read(cache_entries.pop().expect("animclip cache file")).expect("read animclip");
+    let clip: AnimationClip3D = bincode::deserialize(&bytes).expect("decode AnimationClip3D");
+
+    assert_eq!(clip.duration, 1.0);
+    assert_eq!(clip.sample_rate, 30.0);
+    assert_eq!(clip.tracks.len(), 1);
+    assert_eq!(clip.tracks[0].bone_index, 0);
+    assert_eq!(clip.tracks[0].translations.keyframes.len(), 2);
+    assert_eq!(clip.tracks[0].translations.sample(1.0).x, 2.0);
+    assert_eq!(clip.morph_tracks.len(), 1);
+    assert_eq!(clip.morph_tracks[0].target_name, "Smile");
+    assert_eq!(clip.morph_tracks[0].weights.sample(1.0), 1.0);
 
     fs::remove_dir_all(&project).ok();
     fs::remove_dir_all(&cache).ok();
