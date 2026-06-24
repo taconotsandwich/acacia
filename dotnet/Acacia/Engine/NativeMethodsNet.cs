@@ -1,7 +1,5 @@
-// Hand-written P/Invoke declarations for the `acacia-net` C ABI (W4b).
+// Hand-written native declarations for the `acacia-net` C ABI (W4b).
 // Authoritative reference: crates/acacia-net/FFI_CONTRACT.md.
-// `[DllImport]` (not `[LibraryImport]`) to match the existing engine
-// surface.
 //
 // W7: the net symbols live in their own cdylib (`libacacia_net.so` /
 // `acacia_net.dll` / `libacacia_net.dylib`), produced by the
@@ -9,11 +7,12 @@
 // `crates/acacia-net/Cargo.toml` `[lib] crate-type = ["rlib", "cdylib"]`).
 // Splitting the net library out of the main `acacia_ffi` runtime makes
 // the FFI loadable from `dotnet test` hosts and from any process that
-// is not the runtime binary -- the same convention C# `[DllImport]`
-// names use for every other native dep. Production runtime hosts can also
+// is not the runtime binary -- the same named-native-library convention used
+// for every other native dep. Production runtime hosts can also
 // resolve these symbols from the main-program handle through
 // `NativeLibraryResolver.cs`.
 
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 namespace Acacia.Engine;
@@ -74,8 +73,9 @@ internal static partial class NativeMethods
     /// <summary>
     /// Compute the network <c>MessageTypeId</c> for a UTF-8 type path.
     /// </summary>
-    [DllImport(NetLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern uint acacia_net_message_type_id_from_path(
+    [LibraryImport(NetLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint acacia_net_message_type_id_from_path(
         IntPtr path_ptr,
         int path_len,
         IntPtr out_id);
@@ -85,39 +85,46 @@ internal static partial class NativeMethods
     // -----------------------------------------------------------------------
 
     /// <summary>Start listening on a UTF-8 socket address.</summary>
-    [DllImport(NetLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern uint acacia_net_listen(IntPtr addr_ptr, int addr_len);
+    [LibraryImport(NetLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint acacia_net_listen(IntPtr addr_ptr, int addr_len);
 
     /// <summary>Initiate an outbound connection to a UTF-8 socket address.</summary>
-    [DllImport(NetLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern uint acacia_net_connect(IntPtr addr_ptr, int addr_len, IntPtr out_conn);
+    [LibraryImport(NetLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint acacia_net_connect(IntPtr addr_ptr, int addr_len, IntPtr out_conn);
 
     /// <summary>Close a connection.</summary>
-    [DllImport(NetLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern uint acacia_net_disconnect(ulong conn);
+    [LibraryImport(NetLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint acacia_net_disconnect(ulong conn);
 
     /// <summary>
     /// Snapshot the currently-known connection list. With a null or too-small
     /// buffer, writes the required count and returns Ok without copying.
     /// </summary>
-    [DllImport(NetLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern uint acacia_net_connections(IntPtr buf, int buf_capacity, IntPtr out_count);
+    [LibraryImport(NetLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint acacia_net_connections(IntPtr buf, int buf_capacity, IntPtr out_count);
 
     // -----------------------------------------------------------------------
     // Registration and raw-bytes send/recv
     // -----------------------------------------------------------------------
 
     /// <summary>Declare that the local app sends messages with the given id on the given channel.</summary>
-    [DllImport(NetLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern uint acacia_net_register_send(ulong type_id, byte channel);
+    [LibraryImport(NetLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint acacia_net_register_send(ulong type_id, byte channel);
 
     /// <summary>Declare that the local app receives messages with the given id on the given channel.</summary>
-    [DllImport(NetLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern uint acacia_net_register_recv(ulong type_id, byte channel);
+    [LibraryImport(NetLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint acacia_net_register_recv(ulong type_id, byte channel);
 
     /// <summary>Send a pre-encoded payload to a single connection.</summary>
-    [DllImport(NetLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern uint acacia_net_send_bytes(
+    [LibraryImport(NetLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint acacia_net_send_bytes(
         ulong conn,
         ulong type_id,
         byte channel,
@@ -125,16 +132,18 @@ internal static partial class NativeMethods
         int bytes_len);
 
     /// <summary>Broadcast a pre-encoded payload to all connected peers.</summary>
-    [DllImport(NetLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern uint acacia_net_broadcast_bytes(
+    [LibraryImport(NetLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint acacia_net_broadcast_bytes(
         ulong type_id,
         byte channel,
         IntPtr bytes_ptr,
         int bytes_len);
 
     /// <summary>Drain pending inbound messages for a given type id.</summary>
-    [DllImport(NetLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern uint acacia_net_inbox_drain(
+    [LibraryImport(NetLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint acacia_net_inbox_drain(
         ulong type_id,
         IntPtr out_records,
         int capacity,
@@ -144,16 +153,18 @@ internal static partial class NativeMethods
         IntPtr out_payload_used);
 
     /// <summary>Probe the pending message count for a given type id.</summary>
-    [DllImport(NetLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern uint acacia_net_inbox_len(ulong type_id, IntPtr out_len);
+    [LibraryImport(NetLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint acacia_net_inbox_len(ulong type_id, IntPtr out_len);
 
     // -----------------------------------------------------------------------
     // Lifecycle event polling
     // -----------------------------------------------------------------------
 
     /// <summary>Drain pending <c>NetEvent</c>s into a caller-provided buffer.</summary>
-    [DllImport(NetLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern uint acacia_net_drain_events(
+    [LibraryImport(NetLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint acacia_net_drain_events(
         IntPtr out_events,
         int capacity,
         IntPtr out_count);
@@ -163,8 +174,9 @@ internal static partial class NativeMethods
     // -----------------------------------------------------------------------
 
     /// <summary>Route an encoded RPC payload to a single peer or all peers.</summary>
-    [DllImport(NetLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern uint acacia_net_rpc_send(
+    [LibraryImport(NetLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint acacia_net_rpc_send(
         ulong type_id,
         byte target_kind,
         ulong target_conn,
@@ -181,26 +193,30 @@ internal static partial class NativeMethods
     /// with <see cref="acacia_net_standalone_tick"/> and
     /// <see cref="acacia_net_standalone_destroy"/>.
     /// </summary>
-    [DllImport(NetLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern uint acacia_net_standalone_create(
+    [LibraryImport(NetLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint acacia_net_standalone_create(
         byte mode,
         IntPtr addr_ptr,
         int addr_len,
         IntPtr out_handle);
 
     /// <summary>Drive one schedule tick on a standalone session.</summary>
-    [DllImport(NetLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern uint acacia_net_standalone_tick(ulong handle);
+    [LibraryImport(NetLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint acacia_net_standalone_tick(ulong handle);
 
     /// <summary>Tear down a standalone session and clear the thread-local world pointer.</summary>
-    [DllImport(NetLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern uint acacia_net_standalone_destroy(ulong handle);
+    [LibraryImport(NetLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint acacia_net_standalone_destroy(ulong handle);
 
     /// <summary>
     /// W8.5 fix A8: read the local connection id assigned by the runtime,
     /// or 0 if the local side has not yet accepted/initiated a connection.
     /// Used by <c>NetworkIdentity.IsOwner</c> on clients.
     /// </summary>
-    [DllImport(NetLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern uint acacia_net_local_client_id(IntPtr out_conn);
+    [LibraryImport(NetLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial uint acacia_net_local_client_id(IntPtr out_conn);
 }

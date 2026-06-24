@@ -8,9 +8,11 @@ use std::{
     rc::Rc,
 };
 
-use acacia_app::{App, CursorLockMode, FullscreenMode, PlayerConfig, Time};
 #[cfg(target_arch = "wasm32")]
-use acacia_app::{WebCanvasResizePolicy, WebRenderScaleMode};
+use acacia_app::WebCanvasResizePolicy;
+#[cfg(any(target_arch = "wasm32", test))]
+use acacia_app::WebRenderScaleMode;
+use acacia_app::{App, CursorLockMode, FullscreenMode, PlayerConfig, Time};
 use acacia_ecs::FixedTimestep;
 use acacia_gpu::device::GpuDevice;
 use acacia_gpu::surface::Surface;
@@ -678,6 +680,8 @@ struct AcaciaApp {
     #[cfg(target_arch = "wasm32")]
     canvas: Option<web_sys::HtmlCanvasElement>,
     #[cfg(target_arch = "wasm32")]
+    pending_primary_surface: Option<Surface<'static>>,
+    #[cfg(target_arch = "wasm32")]
     web_input_bridge: Option<WebInputBridge>,
     #[cfg(target_arch = "wasm32")]
     web_frame_pump: Option<WebFramePump>,
@@ -711,6 +715,8 @@ impl AcaciaApp {
             #[cfg(target_arch = "wasm32")]
             canvas: None,
             #[cfg(target_arch = "wasm32")]
+            pending_primary_surface: None,
+            #[cfg(target_arch = "wasm32")]
             web_input_bridge: None,
             #[cfg(target_arch = "wasm32")]
             web_frame_pump: None,
@@ -724,6 +730,7 @@ impl AcaciaApp {
         app: App,
         input_queue: Arc<Mutex<Vec<RawInputEvent>>>,
         canvas: web_sys::HtmlCanvasElement,
+        primary_surface: Surface<'static>,
         event_proxy: EventLoopProxy<AcaciaEvent>,
     ) -> Self {
         Self {
@@ -734,6 +741,7 @@ impl AcaciaApp {
             event_proxy,
             input_queue,
             canvas: Some(canvas),
+            pending_primary_surface: Some(primary_surface),
             web_input_bridge: None,
             web_frame_pump: None,
             web_frame_gate: Rc::new(Cell::new(false)),
@@ -956,20 +964,36 @@ impl AcaciaApp {
             #[cfg(target_arch = "wasm32")]
             let size = canvas_size.unwrap_or_else(|| window.inner_size());
             let extra_usage = self.surface_extra_usage(id);
-            match Surface::new_with_usage(
-                gpu,
-                window.clone(),
-                size.width.max(1),
-                size.height.max(1),
-                extra_usage,
-            ) {
-                Ok(surface) => {
+            #[cfg(target_arch = "wasm32")]
+            let reused_primary_surface = if id == PRIMARY_WINDOW_ID {
+                if let Some(mut surface) = self.pending_primary_surface.take() {
+                    surface.resize(gpu, size.width.max(1), size.height.max(1));
                     self.surfaces.insert(id, surface);
+                    true
+                } else {
+                    false
                 }
-                Err(e) => {
-                    eprintln!("failed to create surface for window {}: {e}", id.0);
+            } else {
+                false
+            };
+            #[cfg(not(target_arch = "wasm32"))]
+            let reused_primary_surface = false;
+            if !reused_primary_surface {
+                match Surface::new_with_usage(
+                    gpu,
+                    window.clone(),
+                    size.width.max(1),
+                    size.height.max(1),
+                    extra_usage,
+                ) {
+                    Ok(surface) => {
+                        self.surfaces.insert(id, surface);
+                    }
+                    Err(e) => {
+                        eprintln!("failed to create surface for window {}: {e}", id.0);
+                    }
                 }
-            }
+            };
         }
 
         #[cfg(not(target_arch = "wasm32"))]
@@ -1093,6 +1117,47 @@ impl AcaciaApp {
             })
     }
 
+    #[cfg(target_arch = "wasm32")]
+    fn sync_primary_canvas_backing_size(&mut self) {
+        let Some(canvas) = self.canvas.clone().or_else(|| {
+            self.windows
+                .get(&PRIMARY_WINDOW_ID)
+                .and_then(|window| window.canvas())
+        }) else {
+            return;
+        };
+        let config = self.player_config();
+        let size = sync_canvas_backing_size(&canvas, &config);
+        let width = size.width.max(1);
+        let height = size.height.max(1);
+        let current_size = self
+            .app
+            .world
+            .get_resource::<WindowState>()
+            .map(|state| (state.width, state.height));
+
+        if current_size == Some((width, height)) {
+            return;
+        }
+
+        self.update_window_state(PRIMARY_WINDOW_ID, |state| {
+            state.width = width;
+            state.height = height;
+            state.minimized = false;
+            state.resized = true;
+        });
+        if let Some(gpu) = self.app.world.get_resource::<GpuDevice>() {
+            if let Some(surface) = self.surfaces.get_mut(&PRIMARY_WINDOW_ID) {
+                surface.resize(gpu, width, height);
+            }
+        }
+        self.push_window_event(
+            PRIMARY_WINDOW_ID,
+            WindowEventKind::Resized { width, height },
+        );
+        self.push_window_event(PRIMARY_WINDOW_ID, WindowEventKind::Minimized(false));
+    }
+
     fn redraw(&mut self, event_loop: &ActiveEventLoop) {
         // On web the frame pump arms `web_frame_gate` once per animation frame and
         // emits both a `request_redraw()` and a user event; either may reach
@@ -1129,6 +1194,9 @@ impl AcaciaApp {
 
         self.process_window_commands(event_loop);
         self.apply_cursor_state();
+
+        #[cfg(target_arch = "wasm32")]
+        self.sync_primary_canvas_backing_size();
 
         let acquired_frame = if let Some(surface) = self.surfaces.get(&PRIMARY_WINDOW_ID) {
             match surface.acquire() {
@@ -1747,9 +1815,13 @@ pub fn run(app: App) -> Result<(), WinitError> {
 }
 
 #[cfg(target_arch = "wasm32")]
-pub fn run_web(app: App, canvas: web_sys::HtmlCanvasElement) -> Result<(), WinitError> {
+pub fn run_web(
+    app: App,
+    canvas: web_sys::HtmlCanvasElement,
+    primary_surface: Surface<'static>,
+) -> Result<(), WinitError> {
     let event_loop = EventLoop::<AcaciaEvent>::with_user_event().build()?;
-    run_with_event_loop_and_canvas(app, event_loop, canvas)
+    run_with_event_loop_and_canvas(app, event_loop, canvas, primary_surface)
 }
 
 #[cfg(target_os = "android")]
@@ -1868,12 +1940,14 @@ fn run_with_event_loop_and_canvas(
     app: App,
     event_loop: EventLoop<AcaciaEvent>,
     canvas: web_sys::HtmlCanvasElement,
+    primary_surface: Surface<'static>,
 ) -> Result<(), WinitError> {
     let (app, input_queue) = prepare_app(app);
     let event_proxy = event_loop.create_proxy();
     event_loop.set_control_flow(winit::event_loop::ControlFlow::Poll);
 
-    let acacia_app = AcaciaApp::new_with_canvas(app, input_queue, canvas, event_proxy);
+    let acacia_app =
+        AcaciaApp::new_with_canvas(app, input_queue, canvas, primary_surface, event_proxy);
     event_loop.spawn_app(acacia_app);
     Ok(())
 }
@@ -1917,8 +1991,9 @@ fn sync_canvas_backing_size(
         })
         .unwrap_or(fallback_height as f64);
     let scale = web_render_scale(&window, config);
-    let width = physical_canvas_extent(css_width, scale);
-    let height = physical_canvas_extent(css_height, scale);
+    let size = physical_canvas_size(css_width, css_height, scale);
+    let width = size.width;
+    let height = size.height;
 
     if canvas.width() != width {
         canvas.set_width(width);
@@ -1927,7 +2002,7 @@ fn sync_canvas_backing_size(
         canvas.set_height(height);
     }
 
-    PhysicalSize::new(width, height)
+    size
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -1940,12 +2015,12 @@ fn positive_f64(value: f64) -> Option<f64> {
 
 #[cfg(target_arch = "wasm32")]
 fn web_render_scale(window: &web_sys::Window, config: &PlayerConfig) -> f64 {
-    let dpr = window.device_pixel_ratio().max(1.0);
-    let scale = match config.web_render_scale_mode {
-        WebRenderScaleMode::DevicePixelRatio => dpr,
-        WebRenderScaleMode::Fixed => config.web_fixed_render_scale,
-        WebRenderScaleMode::Capped => dpr.min(config.web_max_render_scale),
-    };
+    let scale = web_render_scale_from_values(
+        config.web_render_scale_mode,
+        config.web_fixed_render_scale,
+        config.web_max_render_scale,
+        window.device_pixel_ratio(),
+    );
     assert!(
         scale.is_finite() && scale > 0.0,
         "PlayerConfig web render scale must be a positive finite number"
@@ -1953,9 +2028,32 @@ fn web_render_scale(window: &web_sys::Window, config: &PlayerConfig) -> f64 {
     scale
 }
 
-#[cfg(target_arch = "wasm32")]
+#[cfg(any(target_arch = "wasm32", test))]
+fn web_render_scale_from_values(
+    mode: WebRenderScaleMode,
+    fixed_scale: f64,
+    max_scale: f64,
+    device_pixel_ratio: f64,
+) -> f64 {
+    let dpr = device_pixel_ratio.max(1.0);
+    match mode {
+        WebRenderScaleMode::DevicePixelRatio => dpr,
+        WebRenderScaleMode::Fixed => fixed_scale,
+        WebRenderScaleMode::Capped => dpr.min(max_scale),
+    }
+}
+
+#[cfg(any(target_arch = "wasm32", test))]
 fn physical_canvas_extent(css_extent: f64, scale: f64) -> u32 {
     (css_extent * scale).round().clamp(1.0, u32::MAX as f64) as u32
+}
+
+#[cfg(any(target_arch = "wasm32", test))]
+fn physical_canvas_size(css_width: f64, css_height: f64, scale: f64) -> PhysicalSize<u32> {
+    PhysicalSize::new(
+        physical_canvas_extent(css_width, scale),
+        physical_canvas_extent(css_height, scale),
+    )
 }
 
 fn is_text_input(text: &str) -> bool {
@@ -2130,6 +2228,33 @@ mod tests {
         }
         // No free slot remains for an 11th simultaneous contact.
         assert_eq!(allocate_touch_slot(&mut slots, 999, true), None);
+    }
+
+    #[test]
+    fn web_canvas_backing_size_tracks_css_rect_and_render_scale() {
+        let size = physical_canvas_size(591.0, 754.0, 2.0);
+        assert_eq!(size, PhysicalSize::new(1182, 1508));
+        assert_ne!(
+            size,
+            PhysicalSize::new(300, 150),
+            "web redraw must not keep the browser canvas default backing size"
+        );
+    }
+
+    #[test]
+    fn web_render_scale_policy_uses_dpr_fixed_or_cap() {
+        assert_eq!(
+            web_render_scale_from_values(WebRenderScaleMode::DevicePixelRatio, 1.0, 1.5, 2.0),
+            2.0
+        );
+        assert_eq!(
+            web_render_scale_from_values(WebRenderScaleMode::Fixed, 1.25, 3.0, 2.0),
+            1.25
+        );
+        assert_eq!(
+            web_render_scale_from_values(WebRenderScaleMode::Capped, 1.0, 1.5, 2.0),
+            1.5
+        );
     }
 
     #[test]

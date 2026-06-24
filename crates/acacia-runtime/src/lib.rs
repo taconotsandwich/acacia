@@ -334,7 +334,7 @@ fn add_platform_tail_plugins(app: &mut App) {
     // just before it, yielding `tonemap -> video_cutscene -> ui_overlay` so a
     // `CameraNearPlane` video draws over the scene but under the HUD. No-op
     // (warns) if no `RenderPipeline` is present.
-    app.add_plugin(acacia_video::VideoCutsceneRenderPlugin);
+    app.add_plugin(acacia_video::VideoCutsceneRenderPlugin::ldr());
     app.add_plugin(acacia_winit::WinitPlugin);
 }
 
@@ -347,7 +347,9 @@ fn add_2d_tail_plugins(app: &mut App) {
     ));
     // Same as the 3D tail: splice the cutscene under the UI overlay so a 2D
     // project with a `CameraNearPlane` video also presents it.
-    app.add_plugin(acacia_video::VideoCutsceneRenderPlugin);
+    app.add_plugin(acacia_video::VideoCutsceneRenderPlugin::new(
+        acacia_render::FRAME_TARGET_GRAPH_OUTPUT,
+    ));
     app.add_plugin(acacia_winit::WinitPlugin);
 }
 
@@ -513,13 +515,14 @@ fn boot_project(app: &mut App) {
     // resolves the project's configured renderer through that managed lookup.
     #[cfg(not(target_arch = "wasm32"))]
     acacia_scripting::ffi::data_asset::pre_cache_project_settings(&mut app.world, &data_dir);
-    // Additive startup merge: layer the project's authored renderer asset onto
-    // the plugin-assembled pipeline. Runs after the asset cache is populated (so
-    // the renderer + feature assets resolve out of `DataBridge.GetCached`) and
-    // before the startup node / first frame. A clean no-op when no renderer is
-    // configured; a loud, fatal-looking error on mismatch/unknown feature.
+    // Additive startup merge: layer the project's authored 3D renderer asset
+    // onto the plugin-assembled pipeline. Runs after the asset cache is
+    // populated (so the renderer + feature assets resolve out of
+    // `DataBridge.GetCached`) and before the startup node / first frame. A
+    // clean no-op when no renderer is configured; a loud, fatal-looking error
+    // on mismatch/unknown feature.
     #[cfg(not(target_arch = "wasm32"))]
-    apply_project_renderer_merge(&mut app.world);
+    apply_project_renderer_merge(&mut app.world, &config);
     load_startup_node(app, &data_dir, &config);
     #[cfg(not(target_arch = "wasm32"))]
     attach_pending_managed_scripts(&mut app.world);
@@ -956,9 +959,15 @@ async fn build_web_app(
     settings: Vec<(String, toml::Table)>,
     field_map: Option<Vec<u8>>,
     startup_node: Option<(String, Vec<u8>)>,
-) -> Result<App, RuntimeError> {
+    canvas: &web_sys::HtmlCanvasElement,
+) -> Result<(App, acacia_gpu::surface::Surface<'static>), RuntimeError> {
     retain_managed_pinvoke_exports();
-    let gpu = acacia_gpu::GpuDevice::new_async(None).await?;
+    let (gpu, primary_surface) = acacia_gpu::GpuDevice::new_async_with_html_canvas(
+        canvas.clone(),
+        canvas.width().max(1),
+        canvas.height().max(1),
+    )
+    .await?;
     let mut app = App::new();
     app.add_plugins(MinimalPlugins);
     let web_2d_only = config.is_2d_only();
@@ -1006,7 +1015,7 @@ async fn build_web_app(
         attach_pending_managed_scripts,
     );
     ensure_visible_world(&mut app);
-    Ok(app)
+    Ok((app, primary_surface))
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -1560,9 +1569,17 @@ pub async fn acacia_runtime_run_web(
         let canvas = canvas_by_id(&canvas_id)?;
         let (config, catalog, provider, settings, field_map, startup_node) =
             load_web_boot_data(&data_base_url, &scripts_base_url).await?;
-        let app =
-            build_web_app(config, catalog, provider, settings, field_map, startup_node).await?;
-        acacia_winit::run_web(app, canvas)?;
+        let (app, primary_surface) = build_web_app(
+            config,
+            catalog,
+            provider,
+            settings,
+            field_map,
+            startup_node,
+            &canvas,
+        )
+        .await?;
+        acacia_winit::run_web(app, canvas, primary_surface)?;
         Ok::<(), RuntimeError>(())
     }
     .await;
@@ -2390,7 +2407,12 @@ fn consume_pending_script_fields(world: &mut acacia_ecs::World) {
 /// rendering-path mismatch, ...); the managed side already wrote the detail to
 /// stderr, and this surfaces it loudly at `error` level.
 #[cfg(not(target_arch = "wasm32"))]
-fn apply_project_renderer_merge(world: &mut acacia_ecs::World) {
+fn apply_project_renderer_merge(world: &mut acacia_ecs::World, config: &RuntimeConfig) {
+    if config.is_2d_only() {
+        tracing::info!("skipping project renderer asset merge for 2D-only runtime");
+        return;
+    }
+
     let Some(apply) = world
         .get_resource::<acacia_scripting::dispatch::ManagedPlayDispatcher>()
         .and_then(|play| play.apply_project_renderer)
@@ -2851,6 +2873,122 @@ mod tests {
     }
 
     #[test]
+    fn runtime_2d_only_tail_targets_graph_output() {
+        let config = RuntimeConfig {
+            plugins: vec!["2D".to_string()],
+            ..RuntimeConfig::default()
+        };
+
+        let mut app = App::new();
+        app.add_plugins(MinimalPlugins);
+        add_platform_plugins_before_render_core(&mut app);
+        app.add_plugin(acacia_render::RenderCorePlugin);
+        add_2d_render_pipeline(&mut app);
+        apply_runtime_config(&mut app, &config);
+        add_2d_tail_plugins(&mut app);
+
+        let pipeline = app.world.resource::<acacia_render::RenderPipeline>();
+        let ids: Vec<&'static str> = pipeline.feature_info().iter().map(|info| info.id).collect();
+        assert!(
+            ids.iter().any(|id| *id == "acacia::video_cutscene"),
+            "2D-only runtime tail must install video cutscene pass, got {ids:?}"
+        );
+        assert!(
+            ids.iter().any(|id| *id == "acacia::ui_overlay"),
+            "2D-only runtime tail must install UI overlay pass, got {ids:?}"
+        );
+        pipeline
+            .validate()
+            .unwrap_or_else(|errors| panic!("2D-only runtime pipeline must validate: {errors:?}"));
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn runtime_2d_only_skips_project_renderer_merge() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
+        static APPLY_CALLS: AtomicUsize = AtomicUsize::new(0);
+
+        unsafe extern "C" fn fake_enter(
+            _buf_ptr: *const u8,
+            _buf_len: i32,
+            _out_buf_ptr: *mut *mut u8,
+            _out_buf_len: *mut i32,
+        ) -> i32 {
+            0
+        }
+        unsafe extern "C" fn fake_apply() -> i32 {
+            APPLY_CALLS.fetch_add(1, Ordering::SeqCst);
+            0
+        }
+        unsafe extern "C" fn fake_free(_ptr: *mut u8) {}
+
+        APPLY_CALLS.store(0, Ordering::SeqCst);
+        let config = RuntimeConfig {
+            plugins: vec!["2D".to_string()],
+            ..RuntimeConfig::default()
+        };
+        let mut world = acacia_ecs::World::new();
+        world.insert_resource(acacia_scripting::dispatch::ManagedPlayDispatcher {
+            enter: fake_enter,
+            exit: None,
+            free: fake_free,
+            apply_project_renderer: Some(fake_apply),
+        });
+
+        apply_project_renderer_merge(&mut world, &config);
+
+        assert_eq!(
+            APPLY_CALLS.load(Ordering::SeqCst),
+            0,
+            "2D-only runtimes must not merge 3D renderer assets into the 2D pipeline"
+        );
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn runtime_3d_applies_project_renderer_merge() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
+        static APPLY_CALLS: AtomicUsize = AtomicUsize::new(0);
+
+        unsafe extern "C" fn fake_enter(
+            _buf_ptr: *const u8,
+            _buf_len: i32,
+            _out_buf_ptr: *mut *mut u8,
+            _out_buf_len: *mut i32,
+        ) -> i32 {
+            0
+        }
+        unsafe extern "C" fn fake_apply() -> i32 {
+            APPLY_CALLS.fetch_add(1, Ordering::SeqCst);
+            0
+        }
+        unsafe extern "C" fn fake_free(_ptr: *mut u8) {}
+
+        APPLY_CALLS.store(0, Ordering::SeqCst);
+        let config = RuntimeConfig {
+            plugins: vec!["3D".to_string()],
+            ..RuntimeConfig::default()
+        };
+        let mut world = acacia_ecs::World::new();
+        world.insert_resource(acacia_scripting::dispatch::ManagedPlayDispatcher {
+            enter: fake_enter,
+            exit: None,
+            free: fake_free,
+            apply_project_renderer: Some(fake_apply),
+        });
+
+        apply_project_renderer_merge(&mut world, &config);
+
+        assert_eq!(
+            APPLY_CALLS.load(Ordering::SeqCst),
+            1,
+            "3D runtimes must still merge the authored renderer asset"
+        );
+    }
+
+    #[test]
     fn platform_plugins_register_video_player_descriptor() {
         // The data-only plugin assembly every boot path runs before loading the
         // startup scene must register the `VideoPlayer` descriptor, or a built
@@ -2895,7 +3033,7 @@ mod tests {
         app.add_plugin(acacia_render::RenderGraphPlugin);
         app.add_plugin(acacia_material::UnlitPlugin);
         app.add_plugin(acacia_ui::UiPlugin);
-        app.add_plugin(acacia_video::VideoCutsceneRenderPlugin);
+        app.add_plugin(acacia_video::VideoCutsceneRenderPlugin::ldr());
 
         let pipeline = app
             .world

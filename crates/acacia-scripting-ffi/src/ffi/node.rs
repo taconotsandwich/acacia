@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::path::Path;
 use std::sync::OnceLock;
 
@@ -259,6 +260,69 @@ pub extern "C" fn acacia_node_destroy(entity: FfiEntity) -> StatusCode {
     }
 }
 
+/// Destroy runtime nodes and their descendants in a batch.
+///
+/// Each item follows scalar node-destroy validation. When `statuses` is
+/// non-null, it receives one status per item. The return value is `Ok` only
+/// when every item succeeds; otherwise it is the first failing item status.
+///
+/// # Safety
+///
+/// If `count` is non-zero, `entities` must point to `count` readable
+/// [`FfiEntity`] values. `statuses`, when non-null, must point to `count`
+/// writable [`StatusCode`] values.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_node_destroy_batch(
+    entities: *const FfiEntity,
+    statuses: *mut StatusCode,
+    count: usize,
+) -> StatusCode {
+    if count == 0 {
+        return StatusCode::Ok;
+    }
+    if entities.is_null() {
+        set_last_error("null node destroy batch pointer");
+        return StatusCode::InvalidArgument;
+    }
+
+    let entities = unsafe { std::slice::from_raw_parts(entities, count) };
+    let mut status_slice = if statuses.is_null() {
+        None
+    } else {
+        Some(unsafe { std::slice::from_raw_parts_mut(statuses, count) })
+    };
+
+    for i in 0..count {
+        if let Some(statuses) = status_slice.as_mut() {
+            statuses[i] = StatusCode::InvalidArgument;
+        }
+    }
+
+    let Some(status) = with_world_mut(|world| {
+        let mut first_error = StatusCode::Ok;
+        for (i, entity) in entities.iter().copied().enumerate() {
+            let entity = acacia_core::Entity::from(entity);
+            let status = validate_runtime_destroy_node(world, entity);
+            if status == StatusCode::Ok {
+                world.despawn_recursive(entity);
+            }
+
+            if let Some(statuses) = status_slice.as_mut() {
+                statuses[i] = status;
+            }
+            if first_error == StatusCode::Ok && status != StatusCode::Ok {
+                first_error = status;
+            }
+        }
+        first_error
+    }) else {
+        set_last_error("no world pointer set");
+        return StatusCode::InternalError;
+    };
+
+    status
+}
+
 /// Destroy a runtime node and its current descendants after a delay in seconds.
 #[no_mangle]
 pub extern "C" fn acacia_node_destroy_deferred(
@@ -488,6 +552,78 @@ fn validate_node_group_target(
     StatusCode::Ok
 }
 
+fn validate_group_batch_capacity(capacity: i32) -> Result<usize, StatusCode> {
+    if capacity < 0 {
+        set_last_error("nodes per group must be non-negative");
+        return Err(StatusCode::InvalidArgument);
+    }
+    Ok(capacity as usize)
+}
+
+fn group_batch_output_len(group_count: usize, nodes_per_group: usize) -> Result<usize, StatusCode> {
+    match group_count.checked_mul(nodes_per_group) {
+        Some(value) => Ok(value),
+        None => {
+            set_last_error("group batch output size overflow");
+            Err(StatusCode::InvalidArgument)
+        }
+    }
+}
+
+unsafe fn read_group_batch_names(
+    group_bytes: *const u8,
+    group_bytes_len: i32,
+    group_offsets: *const i32,
+    group_lens: *const i32,
+    group_count: usize,
+) -> Result<Vec<String>, StatusCode> {
+    if group_bytes.is_null() || group_offsets.is_null() || group_lens.is_null() {
+        set_last_error("null group batch input pointer");
+        return Err(StatusCode::InvalidArgument);
+    }
+    if group_bytes_len < 0 {
+        set_last_error("invalid group byte buffer length");
+        return Err(StatusCode::InvalidArgument);
+    }
+
+    let group_bytes = unsafe { std::slice::from_raw_parts(group_bytes, group_bytes_len as usize) };
+    let group_offsets = unsafe { std::slice::from_raw_parts(group_offsets, group_count) };
+    let group_lens = unsafe { std::slice::from_raw_parts(group_lens, group_count) };
+    let mut groups = Vec::with_capacity(group_count);
+
+    for index in 0..group_count {
+        let offset = group_offsets[index];
+        let len = group_lens[index];
+        if offset < 0 || len < 0 {
+            set_last_error(&format!("invalid group batch span at index {index}"));
+            return Err(StatusCode::InvalidArgument);
+        }
+
+        let offset = offset as usize;
+        let len = len as usize;
+        let Some(end) = offset.checked_add(len) else {
+            set_last_error(&format!("group batch span overflow at index {index}"));
+            return Err(StatusCode::InvalidArgument);
+        };
+        if end > group_bytes.len() {
+            set_last_error(&format!("group batch span out of range at index {index}"));
+            return Err(StatusCode::InvalidArgument);
+        }
+
+        let group = std::str::from_utf8(&group_bytes[offset..end]).map_err(|_| {
+            set_last_error(&format!("group at index {index} is not valid UTF-8"));
+            StatusCode::InvalidArgument
+        })?;
+        if group.trim().is_empty() {
+            set_last_error(&format!("group at index {index} cannot be empty"));
+            return Err(StatusCode::InvalidArgument);
+        }
+        groups.push(group.to_string());
+    }
+
+    Ok(groups)
+}
+
 /// Add a live Node to a named group.
 ///
 /// # Safety
@@ -656,6 +792,116 @@ pub unsafe extern "C" fn acacia_node_find_by_group(
         count
     })
     .unwrap_or_default()
+}
+
+/// Find live Nodes for several groups in one world scan.
+///
+/// `group_bytes` stores all group names in one concatenated byte buffer.
+/// `group_offsets[i]` and `group_lens[i]` identify the UTF-8 bytes for query
+/// `i`. `out_counts[i]` receives the total number of matching Nodes for that
+/// group. If `nodes_per_group` is greater than zero, up to that many entity
+/// handles are written for each group into fixed-stride slots starting at
+/// `i * nodes_per_group`.
+///
+/// # Safety
+///
+/// If `group_count` is greater than zero, `group_bytes`, `group_offsets`,
+/// `group_lens`, and `out_counts` must be valid readable/writable buffers for
+/// their documented lengths. When `nodes_per_group` is greater than zero,
+/// `out_buf` must point to at least `group_count * nodes_per_group` writable
+/// entity slots.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_node_find_by_group_batch(
+    group_bytes: *const u8,
+    group_bytes_len: i32,
+    group_offsets: *const i32,
+    group_lens: *const i32,
+    out_buf: *mut FfiEntity,
+    out_counts: *mut i32,
+    nodes_per_group: i32,
+    group_count: usize,
+) -> StatusCode {
+    if group_count == 0 {
+        return StatusCode::Ok;
+    }
+    if out_counts.is_null() {
+        set_last_error("null group batch count pointer");
+        return StatusCode::InvalidArgument;
+    }
+
+    let nodes_per_group = match validate_group_batch_capacity(nodes_per_group) {
+        Ok(value) => value,
+        Err(status) => return status,
+    };
+    let output_len = match group_batch_output_len(group_count, nodes_per_group) {
+        Ok(value) => value,
+        Err(status) => return status,
+    };
+    if output_len > 0 && out_buf.is_null() {
+        set_last_error("null group batch output pointer");
+        return StatusCode::InvalidArgument;
+    }
+
+    let groups = match unsafe {
+        read_group_batch_names(
+            group_bytes,
+            group_bytes_len,
+            group_offsets,
+            group_lens,
+            group_count,
+        )
+    } {
+        Ok(groups) => groups,
+        Err(status) => return status,
+    };
+
+    let out_counts = unsafe { std::slice::from_raw_parts_mut(out_counts, group_count) };
+    out_counts.fill(0);
+    let out_buf = if output_len == 0 {
+        &mut []
+    } else {
+        unsafe { std::slice::from_raw_parts_mut(out_buf, output_len) }
+    };
+
+    let mut group_to_queries: HashMap<String, Vec<usize>> = HashMap::new();
+    for (index, group) in groups.iter().enumerate() {
+        group_to_queries
+            .entry(group.clone())
+            .or_default()
+            .push(index);
+    }
+
+    match with_world(|world| {
+        for entity in world.all_entities() {
+            if !acacia_node::is_node_entity(world, entity) {
+                continue;
+            }
+            let Some(node_groups) = world.get_component::<NodeGroups>(entity) else {
+                continue;
+            };
+
+            for group in &node_groups.0 {
+                let Some(query_indices) = group_to_queries.get(group.as_str()) else {
+                    continue;
+                };
+                for &query_index in query_indices {
+                    let total = out_counts[query_index];
+                    if nodes_per_group > 0 && (total as usize) < nodes_per_group {
+                        let output_index = query_index * nodes_per_group + total as usize;
+                        out_buf[output_index] = FfiEntity::from(entity);
+                    }
+                    out_counts[query_index] = total.saturating_add(1);
+                }
+            }
+        }
+        StatusCode::Ok
+    }) {
+        Some(status) => status,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
 }
 
 /// Load a node synchronously by path and return its root entity.
@@ -1334,6 +1580,85 @@ mod tests {
     }
 
     #[test]
+    fn node_destroy_batch_recursively_destroys_nodes() {
+        let mut world = setup_node_world();
+        let first = acacia_node::create_node(&mut world, acacia_node::NodeDimension::D3);
+        let first_child = acacia_node::create_node(&mut world, acacia_node::NodeDimension::D3);
+        let second = acacia_node::create_node(&mut world, acacia_node::NodeDimension::D3);
+        world.set_parent(first_child, first);
+        assert!(set_world_ptr(&mut world as *mut World));
+
+        let entities = [FfiEntity::from(first), FfiEntity::from(second)];
+        let mut statuses = [StatusCode::InternalError; 2];
+        let status =
+            unsafe { acacia_node_destroy_batch(entities.as_ptr(), statuses.as_mut_ptr(), 2) };
+        clear_world_ptr();
+
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(statuses, [StatusCode::Ok, StatusCode::Ok]);
+        assert!(!world.is_alive(first));
+        assert!(!world.is_alive(first_child));
+        assert!(!world.is_alive(second));
+    }
+
+    #[test]
+    fn node_destroy_batch_reports_partial_statuses() {
+        let mut world = setup_node_world();
+        let node = acacia_node::create_node(&mut world, acacia_node::NodeDimension::D3);
+        let raw = world.spawn();
+        let dead = acacia_node::create_node(&mut world, acacia_node::NodeDimension::D3);
+        world.despawn(dead);
+        let (loaded_root, _child, _node_id) = add_loaded_graph(&mut world);
+        assert!(set_world_ptr(&mut world as *mut World));
+
+        let entities = [
+            FfiEntity::from(node),
+            FfiEntity::from(raw),
+            FfiEntity::from(dead),
+            loaded_root,
+        ];
+        let mut statuses = [StatusCode::Ok; 4];
+        let status = unsafe {
+            acacia_node_destroy_batch(entities.as_ptr(), statuses.as_mut_ptr(), entities.len())
+        };
+        clear_world_ptr();
+
+        assert_eq!(status, StatusCode::InvalidArgument);
+        assert_eq!(
+            statuses,
+            [
+                StatusCode::Ok,
+                StatusCode::InvalidArgument,
+                StatusCode::EntityDead,
+                StatusCode::InvalidArgument,
+            ]
+        );
+        assert!(!world.is_alive(node));
+        assert!(world.is_alive(raw));
+        assert!(world.is_alive(acacia_core::Entity::from(loaded_root)));
+    }
+
+    #[test]
+    fn node_destroy_batch_validates_pointer_and_world() {
+        clear_world_ptr();
+        assert_eq!(
+            unsafe { acacia_node_destroy_batch(std::ptr::null(), std::ptr::null_mut(), 0) },
+            StatusCode::Ok
+        );
+        let mut statuses = [StatusCode::Ok];
+        assert_eq!(
+            unsafe { acacia_node_destroy_batch(std::ptr::null(), statuses.as_mut_ptr(), 1) },
+            StatusCode::InvalidArgument
+        );
+        let entities = [FfiEntity(1)];
+        assert_eq!(
+            unsafe { acacia_node_destroy_batch(entities.as_ptr(), statuses.as_mut_ptr(), 1) },
+            StatusCode::InternalError
+        );
+        assert_eq!(statuses[0], StatusCode::InvalidArgument);
+    }
+
+    #[test]
     fn node_destroy_deferred_schedules_current_subtree() {
         let mut world = setup_node_world();
         let root = acacia_node::create_node(&mut world, acacia_node::NodeDimension::D3);
@@ -1679,6 +2004,226 @@ mod tests {
         assert_eq!(
             unsafe { acacia_node_find_by_group(b" ".as_ptr(), 1, std::ptr::null_mut(), 0) },
             0
+        );
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn node_find_by_group_batch_counts_and_writes_fixed_stride() {
+        let mut world = setup_node_world();
+        let enemy_a = acacia_node::create_node(&mut world, acacia_node::NodeDimension::D3);
+        let enemy_b = acacia_node::create_node(&mut world, acacia_node::NodeDimension::D3);
+        let ally = acacia_node::create_node(&mut world, acacia_node::NodeDimension::D3);
+        let raw = world.spawn();
+        assert!(set_world_ptr(&mut world as *mut World));
+
+        assert_eq!(
+            unsafe { acacia_node_group_add(FfiEntity::from(enemy_a), b"Enemy".as_ptr(), 5) },
+            StatusCode::Ok
+        );
+        assert_eq!(
+            unsafe { acacia_node_group_add(FfiEntity::from(enemy_b), b"Enemy".as_ptr(), 5) },
+            StatusCode::Ok
+        );
+        assert_eq!(
+            unsafe { acacia_node_group_add(FfiEntity::from(ally), b"Ally".as_ptr(), 4) },
+            StatusCode::Ok
+        );
+        world.add_component(raw, NodeGroups(vec!["Enemy".to_string()]));
+
+        let group_bytes = b"EnemyAllyEnemy";
+        let offsets = [0, 5, 9];
+        let lengths = [5, 4, 5];
+        let mut out = [FfiEntity(0); 6];
+        let mut counts = [0; 3];
+
+        let status = unsafe {
+            acacia_node_find_by_group_batch(
+                group_bytes.as_ptr(),
+                group_bytes.len() as i32,
+                offsets.as_ptr(),
+                lengths.as_ptr(),
+                out.as_mut_ptr(),
+                counts.as_mut_ptr(),
+                2,
+                3,
+            )
+        };
+
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(counts, [2, 1, 2]);
+        assert_eq!(
+            &out[0..2],
+            &[FfiEntity::from(enemy_a), FfiEntity::from(enemy_b)]
+        );
+        assert_eq!(out[2], FfiEntity::from(ally));
+        assert_eq!(
+            &out[4..6],
+            &[FfiEntity::from(enemy_a), FfiEntity::from(enemy_b)]
+        );
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn node_find_by_group_batch_supports_count_only() {
+        let mut world = setup_node_world();
+        let enemy_a = acacia_node::create_node(&mut world, acacia_node::NodeDimension::D3);
+        let enemy_b = acacia_node::create_node(&mut world, acacia_node::NodeDimension::D3);
+        assert!(set_world_ptr(&mut world as *mut World));
+
+        assert_eq!(
+            unsafe { acacia_node_group_add(FfiEntity::from(enemy_a), b"Enemy".as_ptr(), 5) },
+            StatusCode::Ok
+        );
+        assert_eq!(
+            unsafe { acacia_node_group_add(FfiEntity::from(enemy_b), b"Enemy".as_ptr(), 5) },
+            StatusCode::Ok
+        );
+
+        let group_bytes = b"EnemyGhost";
+        let offsets = [0, 5];
+        let lengths = [5, 5];
+        let mut counts = [0; 2];
+        let status = unsafe {
+            acacia_node_find_by_group_batch(
+                group_bytes.as_ptr(),
+                group_bytes.len() as i32,
+                offsets.as_ptr(),
+                lengths.as_ptr(),
+                std::ptr::null_mut(),
+                counts.as_mut_ptr(),
+                0,
+                2,
+            )
+        };
+
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(counts, [2, 0]);
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn node_find_by_group_batch_reports_total_count_when_truncated() {
+        let mut world = setup_node_world();
+        let enemy_a = acacia_node::create_node(&mut world, acacia_node::NodeDimension::D3);
+        let enemy_b = acacia_node::create_node(&mut world, acacia_node::NodeDimension::D3);
+        assert!(set_world_ptr(&mut world as *mut World));
+
+        assert_eq!(
+            unsafe { acacia_node_group_add(FfiEntity::from(enemy_a), b"Enemy".as_ptr(), 5) },
+            StatusCode::Ok
+        );
+        assert_eq!(
+            unsafe { acacia_node_group_add(FfiEntity::from(enemy_b), b"Enemy".as_ptr(), 5) },
+            StatusCode::Ok
+        );
+
+        let mut out = [FfiEntity(0); 1];
+        let mut counts = [0; 1];
+        let status = unsafe {
+            acacia_node_find_by_group_batch(
+                b"Enemy".as_ptr(),
+                5,
+                [0].as_ptr(),
+                [5].as_ptr(),
+                out.as_mut_ptr(),
+                counts.as_mut_ptr(),
+                1,
+                1,
+            )
+        };
+
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(counts, [2]);
+        assert_eq!(out[0], FfiEntity::from(enemy_a));
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn node_find_by_group_batch_rejects_invalid_inputs() {
+        let mut world = setup_node_world();
+        assert!(set_world_ptr(&mut world as *mut World));
+
+        let offsets = [0];
+        let lengths = [5];
+        let mut counts = [0; 1];
+        let mut out = [FfiEntity(0); 1];
+
+        assert_eq!(
+            unsafe {
+                acacia_node_find_by_group_batch(
+                    std::ptr::null(),
+                    5,
+                    offsets.as_ptr(),
+                    lengths.as_ptr(),
+                    out.as_mut_ptr(),
+                    counts.as_mut_ptr(),
+                    1,
+                    1,
+                )
+            },
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            unsafe {
+                acacia_node_find_by_group_batch(
+                    b"Enemy".as_ptr(),
+                    5,
+                    offsets.as_ptr(),
+                    lengths.as_ptr(),
+                    out.as_mut_ptr(),
+                    std::ptr::null_mut(),
+                    1,
+                    1,
+                )
+            },
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            unsafe {
+                acacia_node_find_by_group_batch(
+                    b"Enemy".as_ptr(),
+                    5,
+                    offsets.as_ptr(),
+                    lengths.as_ptr(),
+                    std::ptr::null_mut(),
+                    counts.as_mut_ptr(),
+                    1,
+                    1,
+                )
+            },
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            unsafe {
+                acacia_node_find_by_group_batch(
+                    b"Enemy".as_ptr(),
+                    5,
+                    offsets.as_ptr(),
+                    lengths.as_ptr(),
+                    out.as_mut_ptr(),
+                    counts.as_mut_ptr(),
+                    -1,
+                    1,
+                )
+            },
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            unsafe {
+                acacia_node_find_by_group_batch(
+                    b" ".as_ptr(),
+                    1,
+                    [0].as_ptr(),
+                    [1].as_ptr(),
+                    out.as_mut_ptr(),
+                    counts.as_mut_ptr(),
+                    1,
+                    1,
+                )
+            },
+            StatusCode::InvalidArgument
         );
 
         clear_world_ptr();

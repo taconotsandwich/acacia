@@ -14,8 +14,8 @@ use crate::types::{FfiEntity, FfiTransform2D, FfiVec2};
 
 /// Upper bound on the 2D ancestor walk. The chain is normally a handful of
 /// nodes; this only exists so a transient overlay-induced cycle or a
-/// pathologically deep hierarchy degrades to a live-component fallback instead
-/// of looping forever. Matches the 3D read-through's cap.
+/// pathologically deep hierarchy stops the overlay recompute instead of looping
+/// forever. Matches the 3D read-through's cap.
 const MAX_ANCESTOR_WALK: usize = 4096;
 
 /// Resolve `entity`'s parent for the same-frame read-through: a pending reparent
@@ -100,11 +100,11 @@ fn overlaid_local_2d(world: &World, entity: acacia_core::Entity) -> LocalTransfo
 /// its live global directly.
 ///
 /// Robustness: the walk is bounded by [`MAX_ANCESTOR_WALK`] and a visited check,
-/// so a transient overlay-induced cycle or dangling parent degrades to the live
-/// component instead of hanging. A missing live `GlobalTransform2D` on `entity`
+/// so a transient overlay-induced cycle or dangling parent stops the overlay
+/// recompute instead of hanging. A missing live `GlobalTransform2D` on `entity`
 /// preserves the caller's `ComponentNotFound` semantics; a missing global on the
-/// base ancestor's parent falls back to identity, matching propagation's
-/// missing-parent guard.
+/// base ancestor's parent uses identity, matching propagation's missing-parent
+/// guard.
 ///
 /// Returns `None` when not in deferred mode, when neither `entity` nor any
 /// ancestor is overlay-dirty, or when `entity` has no live `GlobalTransform2D`.
@@ -137,7 +137,7 @@ fn overlaid_global_transform_2d(
     let mut cursor = Some(entity);
     while let Some(e) = cursor {
         if chain.len() >= MAX_ANCESTOR_WALK || !visited.insert(e) {
-            // Cycle or pathological depth: fall back to the live component.
+            // Cycle or pathological depth: stop the overlay recompute.
             return None;
         }
         if entity_is_overlay_dirty_2d(e) {
@@ -309,6 +309,58 @@ pub unsafe extern "C" fn acacia_entity_set_transform_2d(
     }
 }
 
+/// Overwrite a batch of entities' `LocalTransform2D` components.
+///
+/// Each item follows [`acacia_entity_set_transform_2d`] semantics, including
+/// deferred read-through overlay recording and node-dimension guards. When
+/// `statuses` is non-null, it receives one status per item. The return value is
+/// `Ok` only when every item succeeds; otherwise it is the first failing item
+/// status.
+///
+/// # Safety
+///
+/// If `count` is greater than zero, `entities` must point to `count` readable
+/// `FfiEntity` values and `transforms` must point to `count` readable
+/// `FfiTransform2D` values. `statuses`, when non-null, must point to `count`
+/// writable `StatusCode` values.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_entity_set_transform_2d_batch(
+    entities: *const FfiEntity,
+    transforms: *const FfiTransform2D,
+    statuses: *mut StatusCode,
+    count: usize,
+) -> StatusCode {
+    if count == 0 {
+        return StatusCode::Ok;
+    }
+    if entities.is_null() {
+        set_last_error("null entities pointer");
+        return StatusCode::InvalidArgument;
+    }
+    if transforms.is_null() {
+        set_last_error("null transforms pointer");
+        return StatusCode::InvalidArgument;
+    }
+
+    let entities = unsafe { std::slice::from_raw_parts(entities, count) };
+    let transforms = unsafe { std::slice::from_raw_parts(transforms, count) };
+    let mut first_failure = StatusCode::Ok;
+
+    for (index, (&entity, transform)) in entities.iter().zip(transforms.iter()).enumerate() {
+        let status = unsafe { acacia_entity_set_transform_2d(entity, transform) };
+        if !statuses.is_null() {
+            unsafe {
+                *statuses.add(index) = status;
+            }
+        }
+        if first_failure == StatusCode::Ok && status != StatusCode::Ok {
+            first_failure = status;
+        }
+    }
+
+    first_failure
+}
+
 /// Read the position component of the entity's `LocalTransform2D`.
 ///
 /// # Safety
@@ -410,6 +462,108 @@ pub unsafe extern "C" fn acacia_entity_set_position_2d(
     }
 }
 
+/// Read local 2D positions for a batch of entities.
+///
+/// Each item follows [`acacia_entity_get_position_2d`] semantics. When
+/// `statuses` is non-null, it receives one status per item. Failed items leave
+/// the corresponding output position unchanged. The return value is `Ok` only
+/// when every item succeeds; otherwise it is the first failing item status.
+///
+/// # Safety
+///
+/// If `count` is greater than zero, `entities` must point to `count` readable
+/// `FfiEntity` values and `out` must point to `count` writable `FfiVec2`
+/// values. `statuses`, when non-null, must point to `count` writable
+/// `StatusCode` values.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_entity_get_position_2d_batch(
+    entities: *const FfiEntity,
+    out: *mut FfiVec2,
+    statuses: *mut StatusCode,
+    count: usize,
+) -> StatusCode {
+    if count == 0 {
+        return StatusCode::Ok;
+    }
+    if entities.is_null() {
+        set_last_error("null entities pointer");
+        return StatusCode::InvalidArgument;
+    }
+    if out.is_null() {
+        set_last_error("null output pointer");
+        return StatusCode::InvalidArgument;
+    }
+
+    let entities = unsafe { std::slice::from_raw_parts(entities, count) };
+    let out = unsafe { std::slice::from_raw_parts_mut(out, count) };
+    let mut first_failure = StatusCode::Ok;
+
+    for (index, (&entity, out_position)) in entities.iter().zip(out.iter_mut()).enumerate() {
+        let status = unsafe { acacia_entity_get_position_2d(entity, out_position) };
+        if !statuses.is_null() {
+            unsafe {
+                *statuses.add(index) = status;
+            }
+        }
+        if first_failure == StatusCode::Ok && status != StatusCode::Ok {
+            first_failure = status;
+        }
+    }
+
+    first_failure
+}
+
+/// Write local 2D positions for a batch of entities.
+///
+/// Each item follows [`acacia_entity_set_position_2d`] semantics, including
+/// deferred read-through overlay recording. When `statuses` is non-null, it
+/// receives one status per item. The return value is `Ok` only when every item
+/// succeeds; otherwise it is the first failing item status.
+///
+/// # Safety
+///
+/// If `count` is greater than zero, `entities` must point to `count` readable
+/// `FfiEntity` values and `positions` must point to `count` readable `FfiVec2`
+/// values. `statuses`, when non-null, must point to `count` writable
+/// `StatusCode` values.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_entity_set_position_2d_batch(
+    entities: *const FfiEntity,
+    positions: *const FfiVec2,
+    statuses: *mut StatusCode,
+    count: usize,
+) -> StatusCode {
+    if count == 0 {
+        return StatusCode::Ok;
+    }
+    if entities.is_null() {
+        set_last_error("null entities pointer");
+        return StatusCode::InvalidArgument;
+    }
+    if positions.is_null() {
+        set_last_error("null positions pointer");
+        return StatusCode::InvalidArgument;
+    }
+
+    let entities = unsafe { std::slice::from_raw_parts(entities, count) };
+    let positions = unsafe { std::slice::from_raw_parts(positions, count) };
+    let mut first_failure = StatusCode::Ok;
+
+    for (index, (&entity, position)) in entities.iter().zip(positions.iter()).enumerate() {
+        let status = unsafe { acacia_entity_set_position_2d(entity, position) };
+        if !statuses.is_null() {
+            unsafe {
+                *statuses.add(index) = status;
+            }
+        }
+        if first_failure == StatusCode::Ok && status != StatusCode::Ok {
+            first_failure = status;
+        }
+    }
+
+    first_failure
+}
+
 /// Read the entity's local 2D rotation (radians).
 ///
 /// # Safety
@@ -498,6 +652,108 @@ pub unsafe extern "C" fn acacia_entity_set_rotation_2d(
     }
 }
 
+/// Read local 2D rotations for a batch of entities.
+///
+/// Each item follows [`acacia_entity_get_rotation_2d`] semantics. When
+/// `statuses` is non-null, it receives one status per item. Failed items leave
+/// the corresponding output rotation unchanged. The return value is `Ok` only
+/// when every item succeeds; otherwise it is the first failing item status.
+///
+/// # Safety
+///
+/// If `count` is greater than zero, `entities` must point to `count` readable
+/// `FfiEntity` values and `out` must point to `count` writable `f32` values.
+/// `statuses`, when non-null, must point to `count` writable `StatusCode`
+/// values.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_entity_get_rotation_2d_batch(
+    entities: *const FfiEntity,
+    out: *mut f32,
+    statuses: *mut StatusCode,
+    count: usize,
+) -> StatusCode {
+    if count == 0 {
+        return StatusCode::Ok;
+    }
+    if entities.is_null() {
+        set_last_error("null entities pointer");
+        return StatusCode::InvalidArgument;
+    }
+    if out.is_null() {
+        set_last_error("null output pointer");
+        return StatusCode::InvalidArgument;
+    }
+
+    let entities = unsafe { std::slice::from_raw_parts(entities, count) };
+    let out = unsafe { std::slice::from_raw_parts_mut(out, count) };
+    let mut first_failure = StatusCode::Ok;
+
+    for (index, (&entity, out_rotation)) in entities.iter().zip(out.iter_mut()).enumerate() {
+        let status = unsafe { acacia_entity_get_rotation_2d(entity, out_rotation) };
+        if !statuses.is_null() {
+            unsafe {
+                *statuses.add(index) = status;
+            }
+        }
+        if first_failure == StatusCode::Ok && status != StatusCode::Ok {
+            first_failure = status;
+        }
+    }
+
+    first_failure
+}
+
+/// Write local 2D rotations for a batch of entities.
+///
+/// Each item follows [`acacia_entity_set_rotation_2d`] semantics, including
+/// deferred read-through overlay recording. When `statuses` is non-null, it
+/// receives one status per item. The return value is `Ok` only when every item
+/// succeeds; otherwise it is the first failing item status.
+///
+/// # Safety
+///
+/// If `count` is greater than zero, `entities` must point to `count` readable
+/// `FfiEntity` values and `rotations` must point to `count` readable `f32`
+/// values. `statuses`, when non-null, must point to `count` writable
+/// `StatusCode` values.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_entity_set_rotation_2d_batch(
+    entities: *const FfiEntity,
+    rotations: *const f32,
+    statuses: *mut StatusCode,
+    count: usize,
+) -> StatusCode {
+    if count == 0 {
+        return StatusCode::Ok;
+    }
+    if entities.is_null() {
+        set_last_error("null entities pointer");
+        return StatusCode::InvalidArgument;
+    }
+    if rotations.is_null() {
+        set_last_error("null rotations pointer");
+        return StatusCode::InvalidArgument;
+    }
+
+    let entities = unsafe { std::slice::from_raw_parts(entities, count) };
+    let rotations = unsafe { std::slice::from_raw_parts(rotations, count) };
+    let mut first_failure = StatusCode::Ok;
+
+    for (index, (&entity, rotation)) in entities.iter().zip(rotations.iter()).enumerate() {
+        let status = unsafe { acacia_entity_set_rotation_2d(entity, rotation) };
+        if !statuses.is_null() {
+            unsafe {
+                *statuses.add(index) = status;
+            }
+        }
+        if first_failure == StatusCode::Ok && status != StatusCode::Ok {
+            first_failure = status;
+        }
+    }
+
+    first_failure
+}
+
 /// Read the entity's computed world-space 2D transform.
 ///
 /// # Safety
@@ -541,6 +797,58 @@ pub unsafe extern "C" fn acacia_entity_get_global_transform_2d(
             StatusCode::InternalError
         }
     }
+}
+
+/// Copy a batch of entities' `GlobalTransform2D` values.
+///
+/// Each item follows [`acacia_entity_get_global_transform_2d`] semantics,
+/// including deferred global read-through. When `statuses` is non-null, it
+/// receives one status per item. Failed items leave the corresponding output
+/// transform unchanged. The return value is `Ok` only when every item succeeds;
+/// otherwise it is the first failing item status.
+///
+/// # Safety
+///
+/// If `count` is greater than zero, `entities` must point to `count` readable
+/// `FfiEntity` values and `out` must point to `count` writable
+/// `FfiTransform2D` values. `statuses`, when non-null, must point to `count`
+/// writable `StatusCode` values.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_entity_get_global_transform_2d_batch(
+    entities: *const FfiEntity,
+    out: *mut FfiTransform2D,
+    statuses: *mut StatusCode,
+    count: usize,
+) -> StatusCode {
+    if count == 0 {
+        return StatusCode::Ok;
+    }
+    if entities.is_null() {
+        set_last_error("null entities pointer");
+        return StatusCode::InvalidArgument;
+    }
+    if out.is_null() {
+        set_last_error("null output pointer");
+        return StatusCode::InvalidArgument;
+    }
+
+    let entities = unsafe { std::slice::from_raw_parts(entities, count) };
+    let out = unsafe { std::slice::from_raw_parts_mut(out, count) };
+    let mut first_failure = StatusCode::Ok;
+
+    for (index, (&entity, out_transform)) in entities.iter().zip(out.iter_mut()).enumerate() {
+        let status = unsafe { acacia_entity_get_global_transform_2d(entity, out_transform) };
+        if !statuses.is_null() {
+            unsafe {
+                *statuses.add(index) = status;
+            }
+        }
+        if first_failure == StatusCode::Ok && status != StatusCode::Ok {
+            first_failure = status;
+        }
+    }
+
+    first_failure
 }
 
 /// Read the entity's world-space 2D position.
@@ -633,6 +941,110 @@ pub unsafe extern "C" fn acacia_entity_get_global_rotation_2d(
     }
 }
 
+/// Read world-space 2D positions for a batch of entities.
+///
+/// Each item follows [`acacia_entity_get_global_position_2d`] semantics,
+/// including deferred global read-through. When `statuses` is non-null, it
+/// receives one status per item. Failed items leave the corresponding output
+/// position unchanged. The return value is `Ok` only when every item succeeds;
+/// otherwise it is the first failing item status.
+///
+/// # Safety
+///
+/// If `count` is greater than zero, `entities` must point to `count` readable
+/// `FfiEntity` values and `out` must point to `count` writable `FfiVec2`
+/// values. `statuses`, when non-null, must point to `count` writable
+/// `StatusCode` values.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_entity_get_global_position_2d_batch(
+    entities: *const FfiEntity,
+    out: *mut FfiVec2,
+    statuses: *mut StatusCode,
+    count: usize,
+) -> StatusCode {
+    if count == 0 {
+        return StatusCode::Ok;
+    }
+    if entities.is_null() {
+        set_last_error("null entities pointer");
+        return StatusCode::InvalidArgument;
+    }
+    if out.is_null() {
+        set_last_error("null output pointer");
+        return StatusCode::InvalidArgument;
+    }
+
+    let entities = unsafe { std::slice::from_raw_parts(entities, count) };
+    let out = unsafe { std::slice::from_raw_parts_mut(out, count) };
+    let mut first_failure = StatusCode::Ok;
+
+    for (index, (&entity, out_position)) in entities.iter().zip(out.iter_mut()).enumerate() {
+        let status = unsafe { acacia_entity_get_global_position_2d(entity, out_position) };
+        if !statuses.is_null() {
+            unsafe {
+                *statuses.add(index) = status;
+            }
+        }
+        if first_failure == StatusCode::Ok && status != StatusCode::Ok {
+            first_failure = status;
+        }
+    }
+
+    first_failure
+}
+
+/// Read world-space 2D rotations for a batch of entities.
+///
+/// Each item follows [`acacia_entity_get_global_rotation_2d`] semantics,
+/// including deferred global read-through. When `statuses` is non-null, it
+/// receives one status per item. Failed items leave the corresponding output
+/// rotation unchanged. The return value is `Ok` only when every item succeeds;
+/// otherwise it is the first failing item status.
+///
+/// # Safety
+///
+/// If `count` is greater than zero, `entities` must point to `count` readable
+/// `FfiEntity` values and `out` must point to `count` writable `f32` values.
+/// `statuses`, when non-null, must point to `count` writable `StatusCode`
+/// values.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_entity_get_global_rotation_2d_batch(
+    entities: *const FfiEntity,
+    out: *mut f32,
+    statuses: *mut StatusCode,
+    count: usize,
+) -> StatusCode {
+    if count == 0 {
+        return StatusCode::Ok;
+    }
+    if entities.is_null() {
+        set_last_error("null entities pointer");
+        return StatusCode::InvalidArgument;
+    }
+    if out.is_null() {
+        set_last_error("null output pointer");
+        return StatusCode::InvalidArgument;
+    }
+
+    let entities = unsafe { std::slice::from_raw_parts(entities, count) };
+    let out = unsafe { std::slice::from_raw_parts_mut(out, count) };
+    let mut first_failure = StatusCode::Ok;
+
+    for (index, (&entity, out_rotation)) in entities.iter().zip(out.iter_mut()).enumerate() {
+        let status = unsafe { acacia_entity_get_global_rotation_2d(entity, out_rotation) };
+        if !statuses.is_null() {
+            unsafe {
+                *statuses.add(index) = status;
+            }
+        }
+        if first_failure == StatusCode::Ok && status != StatusCode::Ok {
+            first_failure = status;
+        }
+    }
+
+    first_failure
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -712,6 +1124,278 @@ mod tests {
     fn set_transform(entity: FfiEntity, t: FfiTransform2D) {
         let status = unsafe { acacia_entity_set_transform_2d(entity, &t) };
         assert_eq!(status, StatusCode::Ok);
+    }
+
+    fn sample_transform(x: f32, y: f32) -> FfiTransform2D {
+        FfiTransform2D {
+            position: FfiVec2 { x, y },
+            rotation: 1.5,
+            scale: FfiVec2 { x: 3.0, y: 4.0 },
+        }
+    }
+
+    #[test]
+    fn set_transform_2d_batch_deferred_reads_through_and_flushes() {
+        let (mut world, entity) = setup();
+        let e = acacia_core::Entity::from(entity);
+        set_world_ptr(&mut world as *mut World);
+        enter_deferred();
+        begin_script_overlay();
+
+        let entities = [entity];
+        let transforms = [sample_transform(8.0, 9.0)];
+        let mut statuses = [StatusCode::InternalError];
+        let status = unsafe {
+            acacia_entity_set_transform_2d_batch(
+                entities.as_ptr(),
+                transforms.as_ptr(),
+                statuses.as_mut_ptr(),
+                entities.len(),
+            )
+        };
+
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(statuses, [StatusCode::Ok]);
+        assert_eq!(get_transform(entity), transforms[0]);
+        assert_eq!(
+            world.get_component::<LocalTransform2D>(e).unwrap().position,
+            Vec2::ZERO,
+            "deferred batch write must not touch the live world before flush"
+        );
+
+        end_script_overlay();
+        exit_deferred();
+        crate::script_commands::flush_core_commands(&mut world);
+
+        let live = world.get_component::<LocalTransform2D>(e).unwrap();
+        assert_eq!(live.position, Vec2::new(8.0, 9.0));
+        assert_eq!(live.rotation, 1.5);
+        assert_eq!(live.scale, Vec2::new(3.0, 4.0));
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn get_global_transform_2d_batch_reports_partial_statuses() {
+        let (mut world, entity) = setup();
+        world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+        let e = acacia_core::Entity::from(entity);
+        let missing_global = world.spawn();
+        world.add_component(
+            e,
+            GlobalTransform2D {
+                position: Vec2::new(11.0, 12.0),
+                rotation: 2.0,
+                scale: Vec2::new(5.0, 6.0),
+            },
+        );
+        set_world_ptr(&mut world as *mut World);
+
+        let entities = [entity, FfiEntity::from(missing_global)];
+        let sentinel = sample_transform(f32::NAN, f32::NAN);
+        let mut out = [sentinel, sentinel];
+        let mut statuses = [StatusCode::Ok, StatusCode::Ok];
+        let status = unsafe {
+            acacia_entity_get_global_transform_2d_batch(
+                entities.as_ptr(),
+                out.as_mut_ptr(),
+                statuses.as_mut_ptr(),
+                entities.len(),
+            )
+        };
+
+        assert_eq!(status, StatusCode::ComponentNotFound);
+        assert_eq!(statuses[0], StatusCode::Ok);
+        assert_eq!(statuses[1], StatusCode::ComponentNotFound);
+        assert_eq!(out[0].position, FfiVec2 { x: 11.0, y: 12.0 });
+        assert_eq!(out[0].rotation, 2.0);
+        assert!(
+            out[1].position.x.is_nan(),
+            "failed item must leave the corresponding output unchanged"
+        );
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn set_position_and_rotation_2d_batches_deferred_read_through_and_flush() {
+        let (mut world, entity) = setup();
+        let e = acacia_core::Entity::from(entity);
+        set_world_ptr(&mut world as *mut World);
+        enter_deferred();
+        begin_script_overlay();
+
+        let entities = [entity];
+        let positions = [FfiVec2 { x: 14.0, y: 15.0 }];
+        let rotations = [2.25];
+        let mut position_statuses = [StatusCode::InternalError];
+        let mut rotation_statuses = [StatusCode::InternalError];
+
+        let position_status = unsafe {
+            acacia_entity_set_position_2d_batch(
+                entities.as_ptr(),
+                positions.as_ptr(),
+                position_statuses.as_mut_ptr(),
+                entities.len(),
+            )
+        };
+        let rotation_status = unsafe {
+            acacia_entity_set_rotation_2d_batch(
+                entities.as_ptr(),
+                rotations.as_ptr(),
+                rotation_statuses.as_mut_ptr(),
+                entities.len(),
+            )
+        };
+
+        assert_eq!(position_status, StatusCode::Ok);
+        assert_eq!(rotation_status, StatusCode::Ok);
+        assert_eq!(position_statuses, [StatusCode::Ok]);
+        assert_eq!(rotation_statuses, [StatusCode::Ok]);
+        assert_eq!(get_position(entity), positions[0]);
+        assert_eq!(get_rotation(entity), 2.25);
+        assert_eq!(
+            world.get_component::<LocalTransform2D>(e).unwrap().position,
+            Vec2::ZERO,
+            "deferred batch write must not touch the live world before flush"
+        );
+        assert_eq!(
+            world.get_component::<LocalTransform2D>(e).unwrap().rotation,
+            1.0,
+            "deferred batch write must not touch the live world before flush"
+        );
+
+        end_script_overlay();
+        clear_world_ptr();
+        exit_deferred();
+        crate::script_commands::flush_core_commands(&mut world);
+
+        let live = world.get_component::<LocalTransform2D>(e).unwrap();
+        assert_eq!(live.position, Vec2::new(14.0, 15.0));
+        assert_eq!(live.rotation, 2.25);
+        assert_eq!(
+            live.scale,
+            Vec2::new(2.0, 3.0),
+            "granular batch writes must preserve other fields"
+        );
+    }
+
+    #[test]
+    fn get_position_and_rotation_2d_batches_report_partial_statuses() {
+        let (mut world, entity) = setup();
+        let missing_local = world.spawn();
+        set_world_ptr(&mut world as *mut World);
+
+        let entities = [entity, FfiEntity::from(missing_local)];
+        let sentinel_position = FfiVec2 {
+            x: f32::NAN,
+            y: f32::NAN,
+        };
+        let sentinel_rotation = f32::NAN;
+        let mut positions = [sentinel_position, sentinel_position];
+        let mut rotations = [sentinel_rotation, sentinel_rotation];
+        let mut position_statuses = [StatusCode::Ok, StatusCode::Ok];
+        let mut rotation_statuses = [StatusCode::Ok, StatusCode::Ok];
+
+        let position_status = unsafe {
+            acacia_entity_get_position_2d_batch(
+                entities.as_ptr(),
+                positions.as_mut_ptr(),
+                position_statuses.as_mut_ptr(),
+                entities.len(),
+            )
+        };
+        let rotation_status = unsafe {
+            acacia_entity_get_rotation_2d_batch(
+                entities.as_ptr(),
+                rotations.as_mut_ptr(),
+                rotation_statuses.as_mut_ptr(),
+                entities.len(),
+            )
+        };
+
+        assert_eq!(position_status, StatusCode::ComponentNotFound);
+        assert_eq!(rotation_status, StatusCode::ComponentNotFound);
+        assert_eq!(
+            position_statuses,
+            [StatusCode::Ok, StatusCode::ComponentNotFound]
+        );
+        assert_eq!(
+            rotation_statuses,
+            [StatusCode::Ok, StatusCode::ComponentNotFound]
+        );
+        assert_eq!(positions[0], FfiVec2 { x: 0.0, y: 0.0 });
+        assert_eq!(rotations[0], 1.0);
+        assert!(
+            positions[1].x.is_nan() && rotations[1].is_nan(),
+            "failed items must leave outputs unchanged"
+        );
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn get_global_position_and_rotation_2d_batches_report_partial_statuses() {
+        let (mut world, entity) = setup();
+        world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+        let e = acacia_core::Entity::from(entity);
+        let missing_global = world.spawn();
+        world.add_component(
+            e,
+            GlobalTransform2D {
+                position: Vec2::new(21.0, 22.0),
+                rotation: 2.5,
+                scale: Vec2::ONE,
+            },
+        );
+        set_world_ptr(&mut world as *mut World);
+
+        let entities = [entity, FfiEntity::from(missing_global)];
+        let sentinel_position = FfiVec2 {
+            x: f32::NAN,
+            y: f32::NAN,
+        };
+        let sentinel_rotation = f32::NAN;
+        let mut positions = [sentinel_position, sentinel_position];
+        let mut rotations = [sentinel_rotation, sentinel_rotation];
+        let mut position_statuses = [StatusCode::Ok, StatusCode::Ok];
+        let mut rotation_statuses = [StatusCode::Ok, StatusCode::Ok];
+
+        let position_status = unsafe {
+            acacia_entity_get_global_position_2d_batch(
+                entities.as_ptr(),
+                positions.as_mut_ptr(),
+                position_statuses.as_mut_ptr(),
+                entities.len(),
+            )
+        };
+        let rotation_status = unsafe {
+            acacia_entity_get_global_rotation_2d_batch(
+                entities.as_ptr(),
+                rotations.as_mut_ptr(),
+                rotation_statuses.as_mut_ptr(),
+                entities.len(),
+            )
+        };
+
+        assert_eq!(position_status, StatusCode::ComponentNotFound);
+        assert_eq!(rotation_status, StatusCode::ComponentNotFound);
+        assert_eq!(
+            position_statuses,
+            [StatusCode::Ok, StatusCode::ComponentNotFound]
+        );
+        assert_eq!(
+            rotation_statuses,
+            [StatusCode::Ok, StatusCode::ComponentNotFound]
+        );
+        assert_eq!(positions[0], FfiVec2 { x: 21.0, y: 22.0 });
+        assert_eq!(rotations[0], 2.5);
+        assert!(
+            positions[1].x.is_nan() && rotations[1].is_nan(),
+            "failed items must leave outputs unchanged"
+        );
+
+        clear_world_ptr();
     }
 
     /// Read-your-writes: in deferred mode, set_position_2d then get_position_2d

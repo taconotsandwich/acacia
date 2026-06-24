@@ -8,8 +8,8 @@ use crate::types::{FfiEntity, FfiQuat, FfiTransform3D, FfiVec3};
 
 /// Upper bound on the ancestor walk. The chain is normally a handful of nodes;
 /// this only exists so a transient overlay-induced cycle or a pathologically
-/// deep hierarchy degrades to a live-component fallback instead of looping
-/// forever. It is generous relative to any real scene hierarchy.
+/// deep hierarchy stops the overlay recompute instead of looping forever. It is
+/// generous relative to any real scene hierarchy.
 const MAX_ANCESTOR_WALK: usize = 4096;
 
 /// Resolve `entity`'s parent for the same-frame read-through: a pending reparent
@@ -88,11 +88,11 @@ fn overlaid_local(world: &World, entity: acacia_core::Entity) -> LocalTransform3
 /// live global directly.
 ///
 /// Robustness: the walk is bounded by [`MAX_ANCESTOR_WALK`] and a visited check,
-/// so a transient overlay-induced cycle or dangling parent degrades to the live
-/// component instead of hanging. A missing live `GlobalTransform3D` on `entity`
+/// so a transient overlay-induced cycle or dangling parent stops the overlay
+/// recompute instead of hanging. A missing live `GlobalTransform3D` on `entity`
 /// preserves the caller's `ComponentNotFound` semantics; a missing global on the
-/// base ancestor's parent falls back to identity, matching propagation's
-/// missing-parent guard.
+/// base ancestor's parent uses identity, matching propagation's missing-parent
+/// guard.
 ///
 /// Returns `None` when not in deferred mode, when neither `entity` nor any
 /// ancestor is overlay-dirty, or when `entity` has no live `GlobalTransform3D`.
@@ -125,7 +125,7 @@ fn overlaid_global_transform_3d(
     let mut cursor = Some(entity);
     while let Some(e) = cursor {
         if chain.len() >= MAX_ANCESTOR_WALK || !visited.insert(e) {
-            // Cycle or pathological depth: fall back to the live component.
+            // Cycle or pathological depth: stop the overlay recompute.
             return None;
         }
         if entity_is_overlay_dirty(e) {
@@ -270,6 +270,58 @@ pub unsafe extern "C" fn acacia_entity_set_transform_3d(
     }
 }
 
+/// Overwrite a batch of entities' `LocalTransform3D` components.
+///
+/// Each item follows [`acacia_entity_set_transform_3d`] semantics, including
+/// deferred read-through overlay recording and node-dimension guards. When
+/// `statuses` is non-null, it receives one status per item. The return value is
+/// `Ok` only when every item succeeds; otherwise it is the first failing item
+/// status.
+///
+/// # Safety
+///
+/// If `count` is greater than zero, `entities` must point to `count` readable
+/// `FfiEntity` values and `transforms` must point to `count` readable
+/// `FfiTransform3D` values. `statuses`, when non-null, must point to `count`
+/// writable `StatusCode` values.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_entity_set_transform_3d_batch(
+    entities: *const FfiEntity,
+    transforms: *const FfiTransform3D,
+    statuses: *mut StatusCode,
+    count: usize,
+) -> StatusCode {
+    if count == 0 {
+        return StatusCode::Ok;
+    }
+    if entities.is_null() {
+        set_last_error("null entities pointer");
+        return StatusCode::InvalidArgument;
+    }
+    if transforms.is_null() {
+        set_last_error("null transforms pointer");
+        return StatusCode::InvalidArgument;
+    }
+
+    let entities = unsafe { std::slice::from_raw_parts(entities, count) };
+    let transforms = unsafe { std::slice::from_raw_parts(transforms, count) };
+    let mut first_failure = StatusCode::Ok;
+
+    for (index, (&entity, transform)) in entities.iter().zip(transforms.iter()).enumerate() {
+        let status = unsafe { acacia_entity_set_transform_3d(entity, transform) };
+        if !statuses.is_null() {
+            unsafe {
+                *statuses.add(index) = status;
+            }
+        }
+        if first_failure == StatusCode::Ok && status != StatusCode::Ok {
+            first_failure = status;
+        }
+    }
+
+    first_failure
+}
+
 /// Copy the entity's position (from its `LocalTransform3D`) into `out`.
 ///
 /// # Safety
@@ -371,6 +423,108 @@ pub unsafe extern "C" fn acacia_entity_set_position_3d(
     }
 }
 
+/// Copy local 3D positions for a batch of entities.
+///
+/// Each item follows [`acacia_entity_get_position_3d`] semantics. When
+/// `statuses` is non-null, it receives one status per item. Failed items leave
+/// the corresponding output position unchanged. The return value is `Ok` only
+/// when every item succeeds; otherwise it is the first failing item status.
+///
+/// # Safety
+///
+/// If `count` is greater than zero, `entities` must point to `count` readable
+/// `FfiEntity` values and `out` must point to `count` writable `FfiVec3`
+/// values. `statuses`, when non-null, must point to `count` writable
+/// `StatusCode` values.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_entity_get_position_3d_batch(
+    entities: *const FfiEntity,
+    out: *mut FfiVec3,
+    statuses: *mut StatusCode,
+    count: usize,
+) -> StatusCode {
+    if count == 0 {
+        return StatusCode::Ok;
+    }
+    if entities.is_null() {
+        set_last_error("null entities pointer");
+        return StatusCode::InvalidArgument;
+    }
+    if out.is_null() {
+        set_last_error("null output pointer");
+        return StatusCode::InvalidArgument;
+    }
+
+    let entities = unsafe { std::slice::from_raw_parts(entities, count) };
+    let out = unsafe { std::slice::from_raw_parts_mut(out, count) };
+    let mut first_failure = StatusCode::Ok;
+
+    for (index, (&entity, out_position)) in entities.iter().zip(out.iter_mut()).enumerate() {
+        let status = unsafe { acacia_entity_get_position_3d(entity, out_position) };
+        if !statuses.is_null() {
+            unsafe {
+                *statuses.add(index) = status;
+            }
+        }
+        if first_failure == StatusCode::Ok && status != StatusCode::Ok {
+            first_failure = status;
+        }
+    }
+
+    first_failure
+}
+
+/// Set local 3D positions for a batch of entities.
+///
+/// Each item follows [`acacia_entity_set_position_3d`] semantics, including
+/// deferred read-through overlay recording. When `statuses` is non-null, it
+/// receives one status per item. The return value is `Ok` only when every item
+/// succeeds; otherwise it is the first failing item status.
+///
+/// # Safety
+///
+/// If `count` is greater than zero, `entities` must point to `count` readable
+/// `FfiEntity` values and `positions` must point to `count` readable `FfiVec3`
+/// values. `statuses`, when non-null, must point to `count` writable
+/// `StatusCode` values.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_entity_set_position_3d_batch(
+    entities: *const FfiEntity,
+    positions: *const FfiVec3,
+    statuses: *mut StatusCode,
+    count: usize,
+) -> StatusCode {
+    if count == 0 {
+        return StatusCode::Ok;
+    }
+    if entities.is_null() {
+        set_last_error("null entities pointer");
+        return StatusCode::InvalidArgument;
+    }
+    if positions.is_null() {
+        set_last_error("null positions pointer");
+        return StatusCode::InvalidArgument;
+    }
+
+    let entities = unsafe { std::slice::from_raw_parts(entities, count) };
+    let positions = unsafe { std::slice::from_raw_parts(positions, count) };
+    let mut first_failure = StatusCode::Ok;
+
+    for (index, (&entity, position)) in entities.iter().zip(positions.iter()).enumerate() {
+        let status = unsafe { acacia_entity_set_position_3d(entity, position) };
+        if !statuses.is_null() {
+            unsafe {
+                *statuses.add(index) = status;
+            }
+        }
+        if first_failure == StatusCode::Ok && status != StatusCode::Ok {
+            first_failure = status;
+        }
+    }
+
+    first_failure
+}
+
 /// Copy the entity's `GlobalTransform3D` into `out`.
 ///
 /// # Safety
@@ -424,6 +578,58 @@ pub unsafe extern "C" fn acacia_entity_get_global_transform_3d(
             StatusCode::InternalError
         }
     }
+}
+
+/// Copy a batch of entities' `GlobalTransform3D` values.
+///
+/// Each item follows [`acacia_entity_get_global_transform_3d`] semantics,
+/// including deferred global read-through. When `statuses` is non-null, it
+/// receives one status per item. Failed items leave the corresponding output
+/// transform unchanged. The return value is `Ok` only when every item succeeds;
+/// otherwise it is the first failing item status.
+///
+/// # Safety
+///
+/// If `count` is greater than zero, `entities` must point to `count` readable
+/// `FfiEntity` values and `out` must point to `count` writable
+/// `FfiTransform3D` values. `statuses`, when non-null, must point to `count`
+/// writable `StatusCode` values.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_entity_get_global_transform_3d_batch(
+    entities: *const FfiEntity,
+    out: *mut FfiTransform3D,
+    statuses: *mut StatusCode,
+    count: usize,
+) -> StatusCode {
+    if count == 0 {
+        return StatusCode::Ok;
+    }
+    if entities.is_null() {
+        set_last_error("null entities pointer");
+        return StatusCode::InvalidArgument;
+    }
+    if out.is_null() {
+        set_last_error("null output pointer");
+        return StatusCode::InvalidArgument;
+    }
+
+    let entities = unsafe { std::slice::from_raw_parts(entities, count) };
+    let out = unsafe { std::slice::from_raw_parts_mut(out, count) };
+    let mut first_failure = StatusCode::Ok;
+
+    for (index, (&entity, out_transform)) in entities.iter().zip(out.iter_mut()).enumerate() {
+        let status = unsafe { acacia_entity_get_global_transform_3d(entity, out_transform) };
+        if !statuses.is_null() {
+            unsafe {
+                *statuses.add(index) = status;
+            }
+        }
+        if first_failure == StatusCode::Ok && status != StatusCode::Ok {
+            first_failure = status;
+        }
+    }
+
+    first_failure
 }
 
 /// Copy the entity's world-space position (from its `GlobalTransform3D`) into `out`.
@@ -512,6 +718,110 @@ pub unsafe extern "C" fn acacia_entity_get_global_rotation_3d(
     }
 }
 
+/// Copy world-space 3D positions for a batch of entities.
+///
+/// Each item follows [`acacia_entity_get_global_position_3d`] semantics,
+/// including deferred global read-through. When `statuses` is non-null, it
+/// receives one status per item. Failed items leave the corresponding output
+/// position unchanged. The return value is `Ok` only when every item succeeds;
+/// otherwise it is the first failing item status.
+///
+/// # Safety
+///
+/// If `count` is greater than zero, `entities` must point to `count` readable
+/// `FfiEntity` values and `out` must point to `count` writable `FfiVec3`
+/// values. `statuses`, when non-null, must point to `count` writable
+/// `StatusCode` values.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_entity_get_global_position_3d_batch(
+    entities: *const FfiEntity,
+    out: *mut FfiVec3,
+    statuses: *mut StatusCode,
+    count: usize,
+) -> StatusCode {
+    if count == 0 {
+        return StatusCode::Ok;
+    }
+    if entities.is_null() {
+        set_last_error("null entities pointer");
+        return StatusCode::InvalidArgument;
+    }
+    if out.is_null() {
+        set_last_error("null output pointer");
+        return StatusCode::InvalidArgument;
+    }
+
+    let entities = unsafe { std::slice::from_raw_parts(entities, count) };
+    let out = unsafe { std::slice::from_raw_parts_mut(out, count) };
+    let mut first_failure = StatusCode::Ok;
+
+    for (index, (&entity, out_position)) in entities.iter().zip(out.iter_mut()).enumerate() {
+        let status = unsafe { acacia_entity_get_global_position_3d(entity, out_position) };
+        if !statuses.is_null() {
+            unsafe {
+                *statuses.add(index) = status;
+            }
+        }
+        if first_failure == StatusCode::Ok && status != StatusCode::Ok {
+            first_failure = status;
+        }
+    }
+
+    first_failure
+}
+
+/// Copy world-space 3D rotations for a batch of entities.
+///
+/// Each item follows [`acacia_entity_get_global_rotation_3d`] semantics,
+/// including deferred global read-through. When `statuses` is non-null, it
+/// receives one status per item. Failed items leave the corresponding output
+/// rotation unchanged. The return value is `Ok` only when every item succeeds;
+/// otherwise it is the first failing item status.
+///
+/// # Safety
+///
+/// If `count` is greater than zero, `entities` must point to `count` readable
+/// `FfiEntity` values and `out` must point to `count` writable `FfiQuat`
+/// values. `statuses`, when non-null, must point to `count` writable
+/// `StatusCode` values.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_entity_get_global_rotation_3d_batch(
+    entities: *const FfiEntity,
+    out: *mut FfiQuat,
+    statuses: *mut StatusCode,
+    count: usize,
+) -> StatusCode {
+    if count == 0 {
+        return StatusCode::Ok;
+    }
+    if entities.is_null() {
+        set_last_error("null entities pointer");
+        return StatusCode::InvalidArgument;
+    }
+    if out.is_null() {
+        set_last_error("null output pointer");
+        return StatusCode::InvalidArgument;
+    }
+
+    let entities = unsafe { std::slice::from_raw_parts(entities, count) };
+    let out = unsafe { std::slice::from_raw_parts_mut(out, count) };
+    let mut first_failure = StatusCode::Ok;
+
+    for (index, (&entity, out_rotation)) in entities.iter().zip(out.iter_mut()).enumerate() {
+        let status = unsafe { acacia_entity_get_global_rotation_3d(entity, out_rotation) };
+        if !statuses.is_null() {
+            unsafe {
+                *statuses.add(index) = status;
+            }
+        }
+        if first_failure == StatusCode::Ok && status != StatusCode::Ok {
+            first_failure = status;
+        }
+    }
+
+    first_failure
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -583,6 +893,276 @@ mod tests {
         let pos = FfiVec3 { x, y, z };
         let status = unsafe { acacia_entity_set_position_3d(entity, &pos) };
         assert_eq!(status, StatusCode::Ok);
+    }
+
+    fn sample_transform(x: f32, y: f32, z: f32) -> FfiTransform3D {
+        FfiTransform3D {
+            position: FfiVec3 { x, y, z },
+            rotation: FfiQuat {
+                x: 0.0,
+                y: 0.0,
+                z: 0.0,
+                w: 1.0,
+            },
+            scale: FfiVec3 {
+                x: 3.0,
+                y: 4.0,
+                z: 5.0,
+            },
+        }
+    }
+
+    #[test]
+    fn set_transform_3d_batch_deferred_reads_through_and_flushes() {
+        let (mut world, entity) = setup();
+        let e = acacia_core::Entity::from(entity);
+        set_world_ptr(&mut world as *mut World);
+        enter_deferred();
+        begin_script_overlay();
+
+        let entities = [entity];
+        let transforms = [sample_transform(8.0, 9.0, 10.0)];
+        let mut statuses = [StatusCode::InternalError];
+        let status = unsafe {
+            acacia_entity_set_transform_3d_batch(
+                entities.as_ptr(),
+                transforms.as_ptr(),
+                statuses.as_mut_ptr(),
+                entities.len(),
+            )
+        };
+
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(statuses, [StatusCode::Ok]);
+        assert_eq!(get_transform(entity), transforms[0]);
+        assert_eq!(
+            world.get_component::<LocalTransform3D>(e).unwrap().position,
+            Vec3::ZERO,
+            "deferred batch write must not touch the live world before flush"
+        );
+
+        end_script_overlay();
+        clear_world_ptr();
+        exit_deferred();
+        crate::script_commands::flush_core_commands(&mut world);
+
+        let live = world.get_component::<LocalTransform3D>(e).unwrap();
+        assert_eq!(live.position, Vec3::new(8.0, 9.0, 10.0));
+        assert_eq!(live.scale, Vec3::new(3.0, 4.0, 5.0));
+    }
+
+    #[test]
+    fn get_global_transform_3d_batch_reports_partial_statuses() {
+        let (mut world, entity) = setup();
+        world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+        let e = acacia_core::Entity::from(entity);
+        let missing_global = world.spawn();
+        world.add_component(
+            e,
+            GlobalTransform3D {
+                position: Vec3::new(11.0, 12.0, 13.0),
+                rotation: Quat::IDENTITY,
+                scale: Vec3::new(2.0, 2.0, 2.0),
+            },
+        );
+        set_world_ptr(&mut world as *mut World);
+
+        let entities = [entity, FfiEntity::from(missing_global)];
+        let sentinel = sample_transform(f32::NAN, f32::NAN, f32::NAN);
+        let mut out = [sentinel, sentinel];
+        let mut statuses = [StatusCode::Ok, StatusCode::Ok];
+        let status = unsafe {
+            acacia_entity_get_global_transform_3d_batch(
+                entities.as_ptr(),
+                out.as_mut_ptr(),
+                statuses.as_mut_ptr(),
+                entities.len(),
+            )
+        };
+
+        assert_eq!(status, StatusCode::ComponentNotFound);
+        assert_eq!(statuses[0], StatusCode::Ok);
+        assert_eq!(statuses[1], StatusCode::ComponentNotFound);
+        assert_eq!(
+            out[0].position,
+            FfiVec3 {
+                x: 11.0,
+                y: 12.0,
+                z: 13.0
+            }
+        );
+        assert!(
+            out[1].position.x.is_nan(),
+            "failed item must leave the corresponding output unchanged"
+        );
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn set_position_3d_batch_deferred_reads_through_and_flushes() {
+        let (mut world, entity) = setup();
+        let e = acacia_core::Entity::from(entity);
+        set_world_ptr(&mut world as *mut World);
+        enter_deferred();
+        begin_script_overlay();
+
+        let entities = [entity];
+        let positions = [FfiVec3 {
+            x: 14.0,
+            y: 15.0,
+            z: 16.0,
+        }];
+        let mut statuses = [StatusCode::InternalError];
+        let status = unsafe {
+            acacia_entity_set_position_3d_batch(
+                entities.as_ptr(),
+                positions.as_ptr(),
+                statuses.as_mut_ptr(),
+                entities.len(),
+            )
+        };
+
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(statuses, [StatusCode::Ok]);
+        assert_eq!(get_position(entity), positions[0]);
+        assert_eq!(
+            world.get_component::<LocalTransform3D>(e).unwrap().position,
+            Vec3::ZERO,
+            "deferred batch write must not touch the live world before flush"
+        );
+
+        end_script_overlay();
+        clear_world_ptr();
+        exit_deferred();
+        crate::script_commands::flush_core_commands(&mut world);
+
+        let live = world.get_component::<LocalTransform3D>(e).unwrap();
+        assert_eq!(live.position, Vec3::new(14.0, 15.0, 16.0));
+        assert_eq!(
+            live.scale,
+            Vec3::new(2.0, 3.0, 4.0),
+            "position-only batch writes must preserve other fields"
+        );
+    }
+
+    #[test]
+    fn get_position_3d_batch_reports_partial_statuses() {
+        let (mut world, entity) = setup();
+        let missing_local = world.spawn();
+        set_world_ptr(&mut world as *mut World);
+
+        let entities = [entity, FfiEntity::from(missing_local)];
+        let sentinel = FfiVec3 {
+            x: f32::NAN,
+            y: f32::NAN,
+            z: f32::NAN,
+        };
+        let mut out = [sentinel, sentinel];
+        let mut statuses = [StatusCode::Ok, StatusCode::Ok];
+        let status = unsafe {
+            acacia_entity_get_position_3d_batch(
+                entities.as_ptr(),
+                out.as_mut_ptr(),
+                statuses.as_mut_ptr(),
+                entities.len(),
+            )
+        };
+
+        assert_eq!(status, StatusCode::ComponentNotFound);
+        assert_eq!(statuses[0], StatusCode::Ok);
+        assert_eq!(statuses[1], StatusCode::ComponentNotFound);
+        assert_eq!(
+            out[0],
+            FfiVec3 {
+                x: 0.0,
+                y: 0.0,
+                z: 0.0
+            }
+        );
+        assert!(
+            out[1].x.is_nan(),
+            "failed item must leave the corresponding output unchanged"
+        );
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn get_global_position_and_rotation_3d_batches_report_partial_statuses() {
+        let (mut world, entity) = setup();
+        world.register_component::<GlobalTransform3D>("GlobalTransform3D");
+        let e = acacia_core::Entity::from(entity);
+        let missing_global = world.spawn();
+        world.add_component(
+            e,
+            GlobalTransform3D {
+                position: Vec3::new(21.0, 22.0, 23.0),
+                rotation: Quat::from_rotation_y(0.75),
+                scale: Vec3::ONE,
+            },
+        );
+        set_world_ptr(&mut world as *mut World);
+
+        let entities = [entity, FfiEntity::from(missing_global)];
+        let sentinel_position = FfiVec3 {
+            x: f32::NAN,
+            y: f32::NAN,
+            z: f32::NAN,
+        };
+        let sentinel_rotation = FfiQuat {
+            x: f32::NAN,
+            y: f32::NAN,
+            z: f32::NAN,
+            w: f32::NAN,
+        };
+        let mut positions = [sentinel_position, sentinel_position];
+        let mut rotations = [sentinel_rotation, sentinel_rotation];
+        let mut position_statuses = [StatusCode::Ok, StatusCode::Ok];
+        let mut rotation_statuses = [StatusCode::Ok, StatusCode::Ok];
+
+        let position_status = unsafe {
+            acacia_entity_get_global_position_3d_batch(
+                entities.as_ptr(),
+                positions.as_mut_ptr(),
+                position_statuses.as_mut_ptr(),
+                entities.len(),
+            )
+        };
+        let rotation_status = unsafe {
+            acacia_entity_get_global_rotation_3d_batch(
+                entities.as_ptr(),
+                rotations.as_mut_ptr(),
+                rotation_statuses.as_mut_ptr(),
+                entities.len(),
+            )
+        };
+
+        assert_eq!(position_status, StatusCode::ComponentNotFound);
+        assert_eq!(rotation_status, StatusCode::ComponentNotFound);
+        assert_eq!(
+            position_statuses,
+            [StatusCode::Ok, StatusCode::ComponentNotFound]
+        );
+        assert_eq!(
+            rotation_statuses,
+            [StatusCode::Ok, StatusCode::ComponentNotFound]
+        );
+        assert_eq!(
+            positions[0],
+            FfiVec3 {
+                x: 21.0,
+                y: 22.0,
+                z: 23.0
+            }
+        );
+        assert_eq!(Quat::from(rotations[0]), Quat::from_rotation_y(0.75));
+        assert!(
+            positions[1].x.is_nan() && rotations[1].x.is_nan(),
+            "failed items must leave outputs unchanged"
+        );
+
+        clear_world_ptr();
     }
 
     /// Read-your-writes: in deferred mode, set_position then get_position

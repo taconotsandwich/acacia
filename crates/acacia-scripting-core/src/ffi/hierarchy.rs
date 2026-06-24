@@ -8,26 +8,112 @@ fn entity_to_ffi(e: acacia_core::Entity) -> FfiEntity {
     access::ffi_entity(e)
 }
 
+fn get_parent_from_world(world: &acacia_ecs::World, entity: FfiEntity) -> FfiEntity {
+    let e = acacia_core::Entity::from(entity);
+    if !world.is_alive(e) {
+        return FfiEntity(0);
+    }
+    if is_deferred() {
+        if let Some(parent) = crate::script_commands::overlay_get_parent(e) {
+            return parent.map_or(FfiEntity(0), entity_to_ffi);
+        }
+    }
+    match world.get_component::<acacia_ecs::hierarchy::Parent>(e) {
+        Some(p) => entity_to_ffi(p.0),
+        None => FfiEntity(0),
+    }
+}
+
+fn get_child_count_from_world(world: &acacia_ecs::World, entity: FfiEntity) -> i32 {
+    let e = acacia_core::Entity::from(entity);
+    if !world.is_alive(e) {
+        return 0;
+    }
+    match world.get_component::<acacia_ecs::hierarchy::Children>(e) {
+        Some(c) => c.0.len() as i32,
+        None => 0,
+    }
+}
+
+fn get_child_from_world(world: &acacia_ecs::World, entity: FfiEntity, index: i32) -> FfiEntity {
+    let e = acacia_core::Entity::from(entity);
+    if !world.is_alive(e) || index < 0 {
+        return FfiEntity(0);
+    }
+    match world.get_component::<acacia_ecs::hierarchy::Children>(e) {
+        Some(c) => {
+            let idx = index as usize;
+            if idx < c.0.len() {
+                entity_to_ffi(c.0[idx])
+            } else {
+                FfiEntity(0)
+            }
+        }
+        None => FfiEntity(0),
+    }
+}
+
+fn validate_batch_capacity(capacity: i32, name: &str) -> Result<usize, StatusCode> {
+    if capacity <= 0 {
+        set_last_error(&format!("{name} must be greater than zero"));
+        return Err(StatusCode::InvalidArgument);
+    }
+    Ok(capacity as usize)
+}
+
+fn batch_output_len(count: usize, per_item_capacity: usize) -> Result<usize, StatusCode> {
+    count.checked_mul(per_item_capacity).ok_or_else(|| {
+        set_last_error("batch output length overflow");
+        StatusCode::InvalidArgument
+    })
+}
+
 /// Return the parent of `entity`, or `FfiEntity(0)` if it has no parent,
 /// is dead, or no World is set.
 #[no_mangle]
 pub extern "C" fn acacia_entity_get_parent(entity: FfiEntity) -> FfiEntity {
-    with_world(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            return FfiEntity(0);
+    with_world(|world| get_parent_from_world(world, entity)).unwrap_or(FfiEntity(0))
+}
+
+/// Batch variant of [`acacia_entity_get_parent`].
+///
+/// # Safety
+///
+/// If `count` is greater than zero, `entities` must point to `count` readable
+/// `FfiEntity` values and `out_values` must point to `count` writable
+/// `FfiEntity` values.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_entity_get_parent_batch(
+    entities: *const FfiEntity,
+    out_values: *mut FfiEntity,
+    count: usize,
+) -> StatusCode {
+    if count == 0 {
+        return StatusCode::Ok;
+    }
+    if entities.is_null() {
+        set_last_error("null entities pointer");
+        return StatusCode::InvalidArgument;
+    }
+    if out_values.is_null() {
+        set_last_error("null output pointer");
+        return StatusCode::InvalidArgument;
+    }
+
+    let entities = unsafe { std::slice::from_raw_parts(entities, count) };
+    let out_values = unsafe { std::slice::from_raw_parts_mut(out_values, count) };
+
+    match with_world(|world| {
+        for (&entity, out_value) in entities.iter().zip(out_values.iter_mut()) {
+            *out_value = get_parent_from_world(world, entity);
         }
-        if is_deferred() {
-            if let Some(parent) = crate::script_commands::overlay_get_parent(e) {
-                return parent.map_or(FfiEntity(0), entity_to_ffi);
-            }
+    }) {
+        Some(()) => StatusCode::Ok,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
         }
-        match world.get_component::<acacia_ecs::hierarchy::Parent>(e) {
-            Some(p) => entity_to_ffi(p.0),
-            None => FfiEntity(0),
-        }
-    })
-    .unwrap_or(FfiEntity(0))
+    }
 }
 
 /// Set `parent` as the parent of `child`.
@@ -93,6 +179,55 @@ pub extern "C" fn acacia_entity_set_parent(child: FfiEntity, parent: FfiEntity) 
     }
 }
 
+/// Batch variant of [`acacia_entity_set_parent`].
+///
+/// Each item follows scalar parent-set semantics. When `statuses` is non-null,
+/// it receives one status per item. The return value is `Ok` only when every
+/// item succeeds; otherwise it is the first failing item status.
+///
+/// # Safety
+///
+/// If `count` is greater than zero, `children` and `parents` must each point to
+/// `count` readable `FfiEntity` values. `statuses`, when non-null, must point
+/// to `count` writable `StatusCode` values.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_entity_set_parent_batch(
+    children: *const FfiEntity,
+    parents: *const FfiEntity,
+    statuses: *mut StatusCode,
+    count: usize,
+) -> StatusCode {
+    if count == 0 {
+        return StatusCode::Ok;
+    }
+    if children.is_null() {
+        set_last_error("null children pointer");
+        return StatusCode::InvalidArgument;
+    }
+    if parents.is_null() {
+        set_last_error("null parents pointer");
+        return StatusCode::InvalidArgument;
+    }
+
+    let children = unsafe { std::slice::from_raw_parts(children, count) };
+    let parents = unsafe { std::slice::from_raw_parts(parents, count) };
+    let mut first_failure = StatusCode::Ok;
+
+    for (index, (&child, &parent)) in children.iter().zip(parents.iter()).enumerate() {
+        let status = acacia_entity_set_parent(child, parent);
+        if !statuses.is_null() {
+            unsafe {
+                *statuses.add(index) = status;
+            }
+        }
+        if first_failure == StatusCode::Ok && status != StatusCode::Ok {
+            first_failure = status;
+        }
+    }
+
+    first_failure
+}
+
 /// Remove the parent of `child`, making it a root entity.
 ///
 /// No-op (returns `Ok`) if the entity has no parent.
@@ -130,45 +265,232 @@ pub extern "C" fn acacia_entity_remove_parent(child: FfiEntity) -> StatusCode {
     }
 }
 
+/// Batch variant of [`acacia_entity_remove_parent`].
+///
+/// Each item follows scalar parent-remove semantics. When `statuses` is
+/// non-null, it receives one status per item. The return value is `Ok` only
+/// when every item succeeds; otherwise it is the first failing item status.
+///
+/// # Safety
+///
+/// If `count` is greater than zero, `children` must point to `count` readable
+/// `FfiEntity` values. `statuses`, when non-null, must point to `count`
+/// writable `StatusCode` values.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_entity_remove_parent_batch(
+    children: *const FfiEntity,
+    statuses: *mut StatusCode,
+    count: usize,
+) -> StatusCode {
+    if count == 0 {
+        return StatusCode::Ok;
+    }
+    if children.is_null() {
+        set_last_error("null children pointer");
+        return StatusCode::InvalidArgument;
+    }
+
+    let children = unsafe { std::slice::from_raw_parts(children, count) };
+    let mut first_failure = StatusCode::Ok;
+
+    for (index, &child) in children.iter().enumerate() {
+        let status = acacia_entity_remove_parent(child);
+        if !statuses.is_null() {
+            unsafe {
+                *statuses.add(index) = status;
+            }
+        }
+        if first_failure == StatusCode::Ok && status != StatusCode::Ok {
+            first_failure = status;
+        }
+    }
+
+    first_failure
+}
+
 /// Return the number of children of `entity`, or 0 if it has none, is dead,
 /// or no World is set.
 #[no_mangle]
 pub extern "C" fn acacia_entity_get_child_count(entity: FfiEntity) -> i32 {
-    with_world(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) {
-            return 0;
+    with_world(|world| get_child_count_from_world(world, entity)).unwrap_or(0)
+}
+
+/// Batch variant of [`acacia_entity_get_child_count`].
+///
+/// # Safety
+///
+/// If `count` is greater than zero, `entities` must point to `count` readable
+/// `FfiEntity` values and `out_counts` must point to `count` writable `i32`
+/// values.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_entity_get_child_count_batch(
+    entities: *const FfiEntity,
+    out_counts: *mut i32,
+    count: usize,
+) -> StatusCode {
+    if count == 0 {
+        return StatusCode::Ok;
+    }
+    if entities.is_null() {
+        set_last_error("null entities pointer");
+        return StatusCode::InvalidArgument;
+    }
+    if out_counts.is_null() {
+        set_last_error("null output pointer");
+        return StatusCode::InvalidArgument;
+    }
+
+    let entities = unsafe { std::slice::from_raw_parts(entities, count) };
+    let out_counts = unsafe { std::slice::from_raw_parts_mut(out_counts, count) };
+
+    match with_world(|world| {
+        for (&entity, out_count) in entities.iter().zip(out_counts.iter_mut()) {
+            *out_count = get_child_count_from_world(world, entity);
         }
-        match world.get_component::<acacia_ecs::hierarchy::Children>(e) {
-            Some(c) => c.0.len() as i32,
-            None => 0,
+    }) {
+        Some(()) => StatusCode::Ok,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
         }
-    })
-    .unwrap_or(0)
+    }
 }
 
 /// Return the child at `index` under `entity`, or `FfiEntity(0)` if the index
 /// is out of range, the entity has no children, is dead, or no World is set.
 #[no_mangle]
 pub extern "C" fn acacia_entity_get_child(entity: FfiEntity, index: i32) -> FfiEntity {
-    with_world(|world| {
-        let e = acacia_core::Entity::from(entity);
-        if !world.is_alive(e) || index < 0 {
-            return FfiEntity(0);
+    with_world(|world| get_child_from_world(world, entity, index)).unwrap_or(FfiEntity(0))
+}
+
+/// Batch variant of [`acacia_entity_get_child`].
+///
+/// # Safety
+///
+/// If `count` is greater than zero, `entities` and `indices` must each point to
+/// `count` readable values and `out_values` must point to `count` writable
+/// `FfiEntity` values.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_entity_get_child_batch(
+    entities: *const FfiEntity,
+    indices: *const i32,
+    out_values: *mut FfiEntity,
+    count: usize,
+) -> StatusCode {
+    if count == 0 {
+        return StatusCode::Ok;
+    }
+    if entities.is_null() {
+        set_last_error("null entities pointer");
+        return StatusCode::InvalidArgument;
+    }
+    if indices.is_null() {
+        set_last_error("null indices pointer");
+        return StatusCode::InvalidArgument;
+    }
+    if out_values.is_null() {
+        set_last_error("null output pointer");
+        return StatusCode::InvalidArgument;
+    }
+
+    let entities = unsafe { std::slice::from_raw_parts(entities, count) };
+    let indices = unsafe { std::slice::from_raw_parts(indices, count) };
+    let out_values = unsafe { std::slice::from_raw_parts_mut(out_values, count) };
+
+    match with_world(|world| {
+        for ((&entity, &index), out_value) in entities
+            .iter()
+            .zip(indices.iter())
+            .zip(out_values.iter_mut())
+        {
+            *out_value = get_child_from_world(world, entity, index);
         }
-        match world.get_component::<acacia_ecs::hierarchy::Children>(e) {
-            Some(c) => {
-                let idx = index as usize;
-                if idx < c.0.len() {
-                    entity_to_ffi(c.0[idx])
-                } else {
-                    FfiEntity(0)
-                }
+    }) {
+        Some(()) => StatusCode::Ok,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
+}
+
+/// Batch variant that enumerates direct children into fixed-stride output slots.
+///
+/// `out_children` is interpreted as `count * children_per_entity` entries.
+/// Children for parent `i` are written starting at `i * children_per_entity`,
+/// and `out_counts[i]` receives the number written for that parent. Counts are
+/// capped at `children_per_entity`.
+///
+/// # Safety
+///
+/// If `count` is greater than zero, `entities` and `out_counts` must point to
+/// arrays with at least `count` entries, and `out_children` must point to at
+/// least `count * children_per_entity` entries.
+#[no_mangle]
+pub unsafe extern "C" fn acacia_entity_get_children_batch(
+    entities: *const FfiEntity,
+    out_children: *mut FfiEntity,
+    out_counts: *mut i32,
+    children_per_entity: i32,
+    count: usize,
+) -> StatusCode {
+    if count == 0 {
+        return StatusCode::Ok;
+    }
+    if entities.is_null() {
+        set_last_error("null entities pointer");
+        return StatusCode::InvalidArgument;
+    }
+    if out_children.is_null() {
+        set_last_error("null output pointer");
+        return StatusCode::InvalidArgument;
+    }
+    if out_counts.is_null() {
+        set_last_error("null count pointer");
+        return StatusCode::InvalidArgument;
+    }
+
+    let children_per_entity =
+        match validate_batch_capacity(children_per_entity, "children per entity") {
+            Ok(value) => value,
+            Err(status) => return status,
+        };
+    let output_len = match batch_output_len(count, children_per_entity) {
+        Ok(value) => value,
+        Err(status) => return status,
+    };
+
+    let entities = unsafe { std::slice::from_raw_parts(entities, count) };
+    let out_children = unsafe { std::slice::from_raw_parts_mut(out_children, output_len) };
+    let out_counts = unsafe { std::slice::from_raw_parts_mut(out_counts, count) };
+    out_counts.fill(0);
+
+    match with_world(|world| {
+        for (index, &entity) in entities.iter().enumerate() {
+            let e = acacia_core::Entity::from(entity);
+            if !world.is_alive(e) {
+                continue;
             }
-            None => FfiEntity(0),
+            let Some(children) = world.get_component::<acacia_ecs::hierarchy::Children>(e) else {
+                continue;
+            };
+
+            let start = index * children_per_entity;
+            let end = start + children_per_entity;
+            let out_slot = &mut out_children[start..end];
+            let written = children.0.len().min(children_per_entity);
+            for (child, out_child) in children.0.iter().zip(out_slot.iter_mut()).take(written) {
+                *out_child = entity_to_ffi(*child);
+            }
+            out_counts[index] = written as i32;
         }
-    })
-    .unwrap_or(FfiEntity(0))
+    }) {
+        Some(()) => StatusCode::Ok,
+        None => {
+            set_last_error("no world pointer set");
+            StatusCode::InternalError
+        }
+    }
 }
 
 #[cfg(test)]
@@ -427,6 +749,441 @@ mod tests {
     fn get_child_no_world_returns_zero() {
         clear_world_ptr();
         assert_eq!(acacia_entity_get_child(FfiEntity(1), 0), FfiEntity(0));
+    }
+
+    #[test]
+    fn parent_batches_deferred_read_through_and_flush() {
+        use crate::script_commands::{
+            apply_core_commands, begin_script_overlay, end_script_overlay, enter_deferred,
+            exit_deferred, take_commands,
+        };
+
+        let mut world = setup();
+        set_world_ptr(&mut world as *mut World);
+
+        let parent = acacia_entity_create();
+        let child = acacia_entity_create();
+        let children = [child];
+        let parents = [parent];
+        let mut statuses = [StatusCode::InternalError];
+
+        enter_deferred();
+        begin_script_overlay();
+
+        let status = unsafe {
+            acacia_entity_set_parent_batch(
+                children.as_ptr(),
+                parents.as_ptr(),
+                statuses.as_mut_ptr(),
+                children.len(),
+            )
+        };
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(statuses, [StatusCode::Ok]);
+
+        let mut parent_out = [FfiEntity(0)];
+        let status = unsafe {
+            acacia_entity_get_parent_batch(
+                children.as_ptr(),
+                parent_out.as_mut_ptr(),
+                children.len(),
+            )
+        };
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(parent_out, [parent]);
+        assert!(world
+            .get_component::<acacia_ecs::hierarchy::Parent>(acacia_core::Entity::from(child))
+            .is_none());
+
+        end_script_overlay();
+        exit_deferred();
+        let commands = take_commands();
+        apply_core_commands(&mut world, commands);
+
+        assert_eq!(
+            parent_of(&world, child),
+            Some(acacia_core::Entity::from(parent))
+        );
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn set_parent_batch_reports_partial_failures() {
+        let mut world = setup();
+        set_world_ptr(&mut world as *mut World);
+
+        let parent = acacia_entity_create();
+        let child = acacia_entity_create();
+        let dead_parent = acacia_entity_create();
+        crate::ffi::entity::acacia_entity_destroy(dead_parent);
+
+        let children = [child, parent, child];
+        let parents = [parent, parent, dead_parent];
+        let mut statuses = [StatusCode::Ok; 3];
+        let status = unsafe {
+            acacia_entity_set_parent_batch(
+                children.as_ptr(),
+                parents.as_ptr(),
+                statuses.as_mut_ptr(),
+                children.len(),
+            )
+        };
+        assert_eq!(status, StatusCode::InvalidArgument);
+        assert_eq!(
+            statuses,
+            [
+                StatusCode::Ok,
+                StatusCode::InvalidArgument,
+                StatusCode::EntityDead
+            ]
+        );
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn remove_parent_batch_reports_statuses() {
+        let mut world = setup();
+        set_world_ptr(&mut world as *mut World);
+
+        let parent = acacia_entity_create();
+        let child_a = acacia_entity_create();
+        let child_b = acacia_entity_create();
+        acacia_entity_set_parent(child_a, parent);
+        acacia_entity_set_parent(child_b, parent);
+
+        let children = [child_a, child_b];
+        let mut statuses = [StatusCode::InternalError; 2];
+        let status = unsafe {
+            acacia_entity_remove_parent_batch(
+                children.as_ptr(),
+                statuses.as_mut_ptr(),
+                children.len(),
+            )
+        };
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(statuses, [StatusCode::Ok, StatusCode::Ok]);
+
+        let mut parents = [parent; 2];
+        let status = unsafe {
+            acacia_entity_get_parent_batch(children.as_ptr(), parents.as_mut_ptr(), children.len())
+        };
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(parents, [FfiEntity(0), FfiEntity(0)]);
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn child_lookup_batches_return_counts_and_indexed_children() {
+        let mut world = setup();
+        set_world_ptr(&mut world as *mut World);
+
+        let parent = acacia_entity_create();
+        let empty = acacia_entity_create();
+        let child_a = acacia_entity_create();
+        let child_b = acacia_entity_create();
+        acacia_entity_set_parent(child_a, parent);
+        acacia_entity_set_parent(child_b, parent);
+
+        let count_entities = [parent, empty];
+        let mut counts = [-1; 2];
+        let status = unsafe {
+            acacia_entity_get_child_count_batch(
+                count_entities.as_ptr(),
+                counts.as_mut_ptr(),
+                count_entities.len(),
+            )
+        };
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(counts, [2, 0]);
+
+        let child_entities = [parent, parent, parent, parent, empty];
+        let indices = [0, 1, 2, -1, 0];
+        let mut children = [parent; 5];
+        let status = unsafe {
+            acacia_entity_get_child_batch(
+                child_entities.as_ptr(),
+                indices.as_ptr(),
+                children.as_mut_ptr(),
+                child_entities.len(),
+            )
+        };
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(
+            children,
+            [child_a, child_b, FfiEntity(0), FfiEntity(0), FfiEntity(0)]
+        );
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn children_batch_enumerates_fixed_stride_slots() {
+        let mut world = setup();
+        set_world_ptr(&mut world as *mut World);
+
+        let parent = acacia_entity_create();
+        let empty = acacia_entity_create();
+        let child_a = acacia_entity_create();
+        let child_b = acacia_entity_create();
+        acacia_entity_set_parent(child_a, parent);
+        acacia_entity_set_parent(child_b, parent);
+
+        let parents = [parent, empty];
+        let sentinel = FfiEntity(u64::MAX);
+        let mut children = [sentinel; 4];
+        let mut counts = [-1; 2];
+
+        let status = unsafe {
+            acacia_entity_get_children_batch(
+                parents.as_ptr(),
+                children.as_mut_ptr(),
+                counts.as_mut_ptr(),
+                2,
+                parents.len(),
+            )
+        };
+
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(counts, [2, 0]);
+        assert_eq!(children, [child_a, child_b, sentinel, sentinel]);
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn children_batch_truncates_to_stride_capacity() {
+        let mut world = setup();
+        set_world_ptr(&mut world as *mut World);
+
+        let parent = acacia_entity_create();
+        let child_a = acacia_entity_create();
+        let child_b = acacia_entity_create();
+        acacia_entity_set_parent(child_a, parent);
+        acacia_entity_set_parent(child_b, parent);
+
+        let parents = [parent];
+        let mut children = [FfiEntity(0); 1];
+        let mut counts = [-1; 1];
+
+        let status = unsafe {
+            acacia_entity_get_children_batch(
+                parents.as_ptr(),
+                children.as_mut_ptr(),
+                counts.as_mut_ptr(),
+                1,
+                parents.len(),
+            )
+        };
+
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(counts, [1]);
+        assert_eq!(children, [child_a]);
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn children_batch_no_world_returns_internal_error() {
+        clear_world_ptr();
+        let parent = FfiEntity(1);
+        let mut children = [FfiEntity(u64::MAX); 2];
+        let mut counts = [-1; 1];
+
+        let status = unsafe {
+            acacia_entity_get_children_batch(
+                &parent,
+                children.as_mut_ptr(),
+                counts.as_mut_ptr(),
+                2,
+                1,
+            )
+        };
+
+        assert_eq!(status, StatusCode::InternalError);
+        assert_eq!(counts, [0]);
+    }
+
+    #[test]
+    fn hierarchy_batch_null_pointers_return_invalid_argument() {
+        let entity = FfiEntity(1);
+        let entities = [entity];
+        let parents = [FfiEntity(2)];
+        let indices = [0];
+        let mut out_entities = [FfiEntity(0)];
+        let mut out_counts = [0];
+        let mut statuses = [StatusCode::Ok];
+
+        assert_eq!(
+            unsafe {
+                acacia_entity_get_parent_batch(
+                    std::ptr::null(),
+                    out_entities.as_mut_ptr(),
+                    entities.len(),
+                )
+            },
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            unsafe {
+                acacia_entity_get_parent_batch(
+                    entities.as_ptr(),
+                    std::ptr::null_mut(),
+                    entities.len(),
+                )
+            },
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            unsafe {
+                acacia_entity_set_parent_batch(
+                    std::ptr::null(),
+                    parents.as_ptr(),
+                    statuses.as_mut_ptr(),
+                    entities.len(),
+                )
+            },
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            unsafe {
+                acacia_entity_set_parent_batch(
+                    entities.as_ptr(),
+                    std::ptr::null(),
+                    statuses.as_mut_ptr(),
+                    entities.len(),
+                )
+            },
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            unsafe {
+                acacia_entity_remove_parent_batch(
+                    std::ptr::null(),
+                    statuses.as_mut_ptr(),
+                    entities.len(),
+                )
+            },
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            unsafe {
+                acacia_entity_get_child_count_batch(
+                    std::ptr::null(),
+                    out_counts.as_mut_ptr(),
+                    entities.len(),
+                )
+            },
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            unsafe {
+                acacia_entity_get_child_count_batch(
+                    entities.as_ptr(),
+                    std::ptr::null_mut(),
+                    entities.len(),
+                )
+            },
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            unsafe {
+                acacia_entity_get_child_batch(
+                    std::ptr::null(),
+                    indices.as_ptr(),
+                    out_entities.as_mut_ptr(),
+                    entities.len(),
+                )
+            },
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            unsafe {
+                acacia_entity_get_child_batch(
+                    entities.as_ptr(),
+                    std::ptr::null(),
+                    out_entities.as_mut_ptr(),
+                    entities.len(),
+                )
+            },
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            unsafe {
+                acacia_entity_get_child_batch(
+                    entities.as_ptr(),
+                    indices.as_ptr(),
+                    std::ptr::null_mut(),
+                    entities.len(),
+                )
+            },
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            unsafe {
+                acacia_entity_get_children_batch(
+                    std::ptr::null(),
+                    out_entities.as_mut_ptr(),
+                    out_counts.as_mut_ptr(),
+                    1,
+                    entities.len(),
+                )
+            },
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            unsafe {
+                acacia_entity_get_children_batch(
+                    entities.as_ptr(),
+                    std::ptr::null_mut(),
+                    out_counts.as_mut_ptr(),
+                    1,
+                    entities.len(),
+                )
+            },
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            unsafe {
+                acacia_entity_get_children_batch(
+                    entities.as_ptr(),
+                    out_entities.as_mut_ptr(),
+                    std::ptr::null_mut(),
+                    1,
+                    entities.len(),
+                )
+            },
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            unsafe {
+                acacia_entity_get_children_batch(
+                    entities.as_ptr(),
+                    out_entities.as_mut_ptr(),
+                    out_counts.as_mut_ptr(),
+                    0,
+                    entities.len(),
+                )
+            },
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            unsafe { acacia_entity_get_parent_batch(std::ptr::null(), std::ptr::null_mut(), 0) },
+            StatusCode::Ok
+        );
+        assert_eq!(
+            unsafe {
+                acacia_entity_get_children_batch(
+                    std::ptr::null(),
+                    std::ptr::null_mut(),
+                    std::ptr::null_mut(),
+                    0,
+                    0,
+                )
+            },
+            StatusCode::Ok
+        );
     }
 
     #[test]

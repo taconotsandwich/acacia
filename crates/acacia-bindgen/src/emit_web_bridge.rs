@@ -124,7 +124,7 @@ fn emit_c_field(model: &ApiModel, ty: &str, name: &str, out: &mut String) {
 
 fn emit_web_free_string(func: &FunctionDesc, out: &mut String) {
     let signature = c_function_signature(&ApiModel::default(), func);
-    let _ = writeln!(out, "{signature} {{");
+    let _ = writeln!(out, "EMSCRIPTEN_KEEPALIVE {signature} {{");
     out.push_str("    (void)len;\n");
     out.push_str("    free((void*)ptr);\n");
     out.push_str("    return 0;\n");
@@ -164,7 +164,7 @@ fn emit_function_bridge_c(model: &ApiModel, func: &FunctionDesc, out: &mut Strin
 
     let wrapper_return = c_type(model, &func.returns);
     let signature = c_function_signature(model, func);
-    let _ = writeln!(out, "{signature} {{");
+    let _ = writeln!(out, "EMSCRIPTEN_KEEPALIVE {signature} {{");
     let call_args = lowered
         .iter()
         .map(|param| param.call_arg.as_str())
@@ -1200,5 +1200,63 @@ mod tests {
         assert!(content.contains("int64_t* out_value"));
         assert!(content.contains("EM_JS(int64_t"));
         assert!(!content.contains("acacia_i64_t"));
+    }
+
+    #[test]
+    fn c_bridge_retains_generated_wrappers_for_browser_pinvoke() {
+        let model = ApiModel::load_str(
+            r#"
+            [[types]]
+            name = "i32"
+            kind = "primitive"
+
+            [[types]]
+            name = "u64"
+            kind = "primitive"
+
+            [[types]]
+            name = "u32"
+            kind = "primitive"
+
+            [[types]]
+            name = "u8"
+            kind = "primitive"
+
+            [[types]]
+            name = "VideoEvent"
+            kind = "struct"
+            fields = [
+                { name = "entity", type = "u64" },
+                { name = "dom_index", type = "u32" },
+                { name = "event_type", type = "u8" },
+            ]
+
+            [[functions]]
+            name = "acacia_video_events_read"
+            returns = "i32"
+            params = [
+                { name = "out_events", type = "*mut VideoEvent" },
+                { name = "out_capacity", type = "i32" },
+            ]
+
+            [[functions]]
+            name = "acacia_ui_free_string"
+            returns = "i32"
+            params = [
+                { name = "ptr", type = "*const u8" },
+                { name = "len", type = "i32" },
+            ]
+        "#,
+        )
+        .unwrap();
+
+        let content = emit_web_bridge_c(&model);
+        assert!(content.contains(
+            "EMSCRIPTEN_KEEPALIVE int32_t acacia_video_events_read(acacia_video_event_t* out_events, int32_t out_capacity)"
+        ));
+        assert!(content.contains("EM_JS(int32_t, __acacia_web_acacia_video_events_read"));
+        assert!(content.contains(
+            "EMSCRIPTEN_KEEPALIVE int32_t acacia_ui_free_string(const uint8_t* ptr, int32_t len)"
+        ));
     }
 }

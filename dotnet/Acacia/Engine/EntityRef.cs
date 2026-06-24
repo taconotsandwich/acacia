@@ -12,6 +12,35 @@ public readonly struct EntityRef : IEquatable<EntityRef>
     /// <summary>Check if this entity is still alive in the world.</summary>
     public bool IsAlive => EntityGuards.IsAlive(Inner);
 
+    /// <summary>Read live/dead state for a batch of entity references.</summary>
+    public static unsafe void GetAliveStates(ReadOnlySpan<EntityRef> entities, Span<bool> alive)
+    {
+        int count = entities.Length;
+        if (alive.Length < count)
+            throw new ArgumentException("Destination alive-state span is shorter than the entity batch.", nameof(alive));
+        if (count == 0)
+            return;
+
+        Entity[] nativeEntities = new Entity[count];
+        byte[] nativeValues = new byte[count];
+        for (int i = 0; i < count; i++)
+            nativeEntities[i] = entities[i].Inner;
+
+        fixed (Entity* entityPtr = nativeEntities)
+        fixed (byte* valuePtr = nativeValues)
+        {
+            StatusCode status = NativeMethods.acacia_entity_is_alive_batch(
+                (IntPtr)entityPtr,
+                (IntPtr)valuePtr,
+                (UIntPtr)count);
+            if (status != StatusCode.Ok)
+                throw new InvalidOperationException(NativeErrors.Describe("Entity alive-state batch read failed", status));
+        }
+
+        for (int i = 0; i < count; i++)
+            alive[i] = nativeValues[i] != 0;
+    }
+
     /// <summary>Try to wrap this entity as a Node. Returns false if the entity is dead or is raw ECS-only data.</summary>
     public bool TryGetNode(out Node? node)
     {

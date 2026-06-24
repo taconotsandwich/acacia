@@ -4,6 +4,7 @@ use std::sync::{Arc, Mutex};
 use acacia_ecs::Resource;
 
 use crate::error::GpuError;
+use crate::surface::Surface;
 
 /// Fixed capacity of bindless `binding_array<texture_2d<f32>>` declarations
 /// (spec task #15). The device raises `max_sampled_textures_per_shader_stage`
@@ -37,6 +38,34 @@ impl GpuDevice {
     pub async fn new_async(
         compatible_surface: Option<&wgpu::Surface<'_>>,
     ) -> Result<Self, GpuError> {
+        let instance = Self::new_instance();
+        let adapter = Self::select_adapter_async(&instance, compatible_surface).await?;
+        Self::new_with_instance_and_adapter(instance, adapter).await
+    }
+
+    pub async fn new_async_with_surface<'window>(
+        target: impl Into<wgpu::SurfaceTarget<'window>>,
+        width: u32,
+        height: u32,
+    ) -> Result<(Self, Surface<'window>), GpuError> {
+        let instance = Self::new_instance();
+        let raw_surface = instance.create_surface(target)?;
+        let adapter = Self::select_adapter_async(&instance, Some(&raw_surface)).await?;
+        let gpu = Self::new_with_instance_and_adapter(instance, adapter).await?;
+        let surface = Surface::from_existing(&gpu, raw_surface, width, height)?;
+        Ok((gpu, surface))
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    pub async fn new_async_with_html_canvas(
+        canvas: web_sys::HtmlCanvasElement,
+        width: u32,
+        height: u32,
+    ) -> Result<(Self, Surface<'static>), GpuError> {
+        Self::new_async_with_surface(wgpu::SurfaceTarget::Canvas(canvas), width, height).await
+    }
+
+    fn new_instance() -> wgpu::Instance {
         let backends = wgpu::Backends::PRIMARY;
 
         // Validation layers are not packaged in the APK, and the emulator's
@@ -49,19 +78,17 @@ impl GpuDevice {
         #[cfg(not(target_os = "android"))]
         let flags = wgpu::InstanceFlags::default();
 
-        let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor {
+        wgpu::Instance::new(&wgpu::InstanceDescriptor {
             backends,
             flags,
             ..Default::default()
-        });
+        })
+    }
 
-        // Prefer discrete/integrated hardware and reject software renderers
-        // (e.g. lavapipe, SwiftShader), which are extremely slow and burn CPU --
-        // except on Android, where a software adapter is accepted as a last
-        // resort so the engine still renders on the SwiftShader emulator (see
-        // `select_adapter_async`).
-        let adapter = Self::select_adapter_async(&instance, compatible_surface).await?;
-
+    async fn new_with_instance_and_adapter(
+        instance: wgpu::Instance,
+        adapter: wgpu::Adapter,
+    ) -> Result<Self, GpuError> {
         let info = adapter.get_info();
         tracing::info!(
             "GPU adapter: {} ({:?}, {:?})",

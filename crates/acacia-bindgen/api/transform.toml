@@ -17,6 +17,17 @@ params = [
 doc = "Write a new local 3D transform to the entity."
 
 [[functions]]
+name = "acacia_entity_set_transform_3d_batch"
+returns = "StatusCode"
+params = [
+    { name = "entities", type = "*const Entity" },
+    { name = "transforms", type = "*const Transform3D" },
+    { name = "statuses", type = "*mut StatusCode" },
+    { name = "count", type = "usize" },
+]
+doc = "Write local 3D transforms for a batch of entities."
+
+[[functions]]
 name = "acacia_entity_get_position_3d"
 returns = "StatusCode"
 params = [
@@ -24,6 +35,17 @@ params = [
     { name = "out", type = "*mut Vec3" },
 ]
 doc = "Read just the position component of the entity's local 3D transform."
+
+[[functions]]
+name = "acacia_entity_get_position_3d_batch"
+returns = "StatusCode"
+params = [
+    { name = "entities", type = "*const Entity" },
+    { name = "out", type = "*mut Vec3" },
+    { name = "statuses", type = "*mut StatusCode" },
+    { name = "count", type = "usize" },
+]
+doc = "Read local 3D positions for a batch of entities."
 
 [[functions]]
 name = "acacia_entity_set_position_3d"
@@ -35,6 +57,17 @@ params = [
 doc = "Write just the position component of the entity's local 3D transform."
 
 [[functions]]
+name = "acacia_entity_set_position_3d_batch"
+returns = "StatusCode"
+params = [
+    { name = "entities", type = "*const Entity" },
+    { name = "positions", type = "*const Vec3" },
+    { name = "statuses", type = "*mut StatusCode" },
+    { name = "count", type = "usize" },
+]
+doc = "Write local 3D positions for a batch of entities."
+
+[[functions]]
 name = "acacia_entity_get_global_transform_3d"
 returns = "StatusCode"
 params = [
@@ -42,6 +75,17 @@ params = [
     { name = "out", type = "*mut Transform3D" },
 ]
 doc = "Read the entity's computed world-space 3D transform."
+
+[[functions]]
+name = "acacia_entity_get_global_transform_3d_batch"
+returns = "StatusCode"
+params = [
+    { name = "entities", type = "*const Entity" },
+    { name = "out", type = "*mut Transform3D" },
+    { name = "statuses", type = "*mut StatusCode" },
+    { name = "count", type = "usize" },
+]
+doc = "Read computed world-space 3D transforms for a batch of entities."
 
 [[functions]]
 name = "acacia_entity_get_global_position_3d"
@@ -53,6 +97,17 @@ params = [
 doc = "Read the entity's world-space 3D position."
 
 [[functions]]
+name = "acacia_entity_get_global_position_3d_batch"
+returns = "StatusCode"
+params = [
+    { name = "entities", type = "*const Entity" },
+    { name = "out", type = "*mut Vec3" },
+    { name = "statuses", type = "*mut StatusCode" },
+    { name = "count", type = "usize" },
+]
+doc = "Read world-space 3D positions for a batch of entities."
+
+[[functions]]
 name = "acacia_entity_get_global_rotation_3d"
 returns = "StatusCode"
 params = [
@@ -60,3 +115,14 @@ params = [
     { name = "out", type = "*mut Quat" },
 ]
 doc = "Read the entity's world-space 3D rotation."
+
+[[functions]]
+name = "acacia_entity_get_global_rotation_3d_batch"
+returns = "StatusCode"
+params = [
+    { name = "entities", type = "*const Entity" },
+    { name = "out", type = "*mut Quat" },
+    { name = "statuses", type = "*mut StatusCode" },
+    { name = "count", type = "usize" },
+]
+doc = "Read world-space 3D rotations for a batch of entities."

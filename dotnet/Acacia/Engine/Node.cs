@@ -190,11 +190,247 @@ public class Node : IEquatable<Node>
         get
         {
             int count = ChildCount;
+            if (count == 0)
+                return Array.Empty<Node>();
+
+            var childSlots = new Node?[count];
+            var counts = new int[1];
+            GetChildren(new[] { this }, counts, childSlots, count);
+            if (counts[0] != count)
+                throw new InvalidOperationException("Native node child enumeration returned fewer children than the reported count.");
+
             var children = new Node[count];
             for (int i = 0; i < count; i++)
-                children[i] = GetChild(i);
+            {
+                children[i] = childSlots[i]
+                    ?? throw new InvalidOperationException("Native node child enumeration returned a null child.");
+            }
             return children;
         }
+    }
+
+    /// <summary>Read local enabled state for a batch of nodes.</summary>
+    public static void GetEnabled(ReadOnlySpan<Node> nodes, Span<bool> enabled)
+    {
+        var count = nodes.Length;
+        if (enabled.Length < count)
+            throw new ArgumentException("Destination enabled-state span is shorter than the node batch.", nameof(enabled));
+        if (count == 0)
+            return;
+
+        var entities = new Entity[count];
+        var nativeValues = new byte[count];
+        FillEntityBatch(nodes, entities);
+
+        unsafe
+        {
+            fixed (Entity* entityPtr = entities)
+            fixed (byte* valuePtr = nativeValues)
+            {
+                var status = NativeMethods.acacia_entity_get_active_batch(
+                    (IntPtr)entityPtr,
+                    (IntPtr)valuePtr,
+                    (UIntPtr)count);
+                ThrowIfFailed(status, "Failed to read node enabled-state batch");
+            }
+        }
+
+        CopyBoolBatch(nativeValues, enabled, count);
+    }
+
+    /// <summary>Set local enabled state for a batch of nodes.</summary>
+    public static void SetEnabled(ReadOnlySpan<Node> nodes, ReadOnlySpan<bool> enabled)
+    {
+        if (nodes.Length != enabled.Length)
+            throw new ArgumentException("Node and enabled-state batches must have the same length.", nameof(enabled));
+
+        var count = nodes.Length;
+        if (count == 0)
+            return;
+
+        var entities = new Entity[count];
+        var nativeValues = new byte[count];
+        var statuses = new StatusCode[count];
+        FillEntityBatch(nodes, entities);
+        FillBoolBatch(enabled, nativeValues);
+
+        unsafe
+        {
+            fixed (Entity* entityPtr = entities)
+            fixed (byte* valuePtr = nativeValues)
+            fixed (StatusCode* statusPtr = statuses)
+            {
+                var status = NativeMethods.acacia_entity_set_active_batch(
+                    (IntPtr)entityPtr,
+                    (IntPtr)valuePtr,
+                    (IntPtr)statusPtr,
+                    (UIntPtr)count);
+                ThrowIfBatchFailed(status, statuses, "Failed to write node enabled-state batch");
+            }
+        }
+    }
+
+    /// <summary>Read effective enabled state after parent inheritance for a batch of nodes.</summary>
+    public static void GetEnabledInTree(ReadOnlySpan<Node> nodes, Span<bool> enabled)
+    {
+        var count = nodes.Length;
+        if (enabled.Length < count)
+            throw new ArgumentException("Destination enabled-state span is shorter than the node batch.", nameof(enabled));
+        if (count == 0)
+            return;
+
+        var entities = new Entity[count];
+        var nativeValues = new byte[count];
+        FillEntityBatch(nodes, entities);
+
+        unsafe
+        {
+            fixed (Entity* entityPtr = entities)
+            fixed (byte* valuePtr = nativeValues)
+            {
+                var status = NativeMethods.acacia_entity_get_active_in_hierarchy_batch(
+                    (IntPtr)entityPtr,
+                    (IntPtr)valuePtr,
+                    (UIntPtr)count);
+                ThrowIfFailed(status, "Failed to read node tree-enabled-state batch");
+            }
+        }
+
+        CopyBoolBatch(nativeValues, enabled, count);
+    }
+
+    /// <summary>Read parents for a batch of nodes.</summary>
+    public static void GetParents(ReadOnlySpan<Node> nodes, Span<Node?> parents)
+    {
+        var count = nodes.Length;
+        if (parents.Length < count)
+            throw new ArgumentException("Destination parent span is shorter than the node batch.", nameof(parents));
+        if (count == 0)
+            return;
+
+        var entities = new Entity[count];
+        var nativeParents = new Entity[count];
+        FillEntityBatch(nodes, entities);
+
+        unsafe
+        {
+            fixed (Entity* entityPtr = entities)
+            fixed (Entity* parentPtr = nativeParents)
+            {
+                var status = NativeMethods.acacia_entity_get_parent_batch(
+                    (IntPtr)entityPtr,
+                    (IntPtr)parentPtr,
+                    (UIntPtr)count);
+                ThrowIfFailed(status, "Failed to read node parent batch");
+            }
+        }
+
+        for (var i = 0; i < count; i++)
+            parents[i] = FromHierarchyEntity(nativeParents[i]);
+    }
+
+    /// <summary>Read direct child counts for a batch of nodes.</summary>
+    public static void GetChildCounts(ReadOnlySpan<Node> nodes, Span<int> counts)
+    {
+        var count = nodes.Length;
+        if (counts.Length < count)
+            throw new ArgumentException("Destination child-count span is shorter than the node batch.", nameof(counts));
+        if (count == 0)
+            return;
+
+        var entities = new Entity[count];
+        var nativeCounts = new int[count];
+        FillEntityBatch(nodes, entities);
+
+        unsafe
+        {
+            fixed (Entity* entityPtr = entities)
+            fixed (int* countPtr = nativeCounts)
+            {
+                var status = NativeMethods.acacia_entity_get_child_count_batch(
+                    (IntPtr)entityPtr,
+                    (IntPtr)countPtr,
+                    (UIntPtr)count);
+                ThrowIfFailed(status, "Failed to read node child-count batch");
+            }
+        }
+
+        for (var i = 0; i < count; i++)
+            counts[i] = nativeCounts[i];
+    }
+
+    /// <summary>Read direct children for a batch of parent/index pairs.</summary>
+    public static void GetChildrenAt(ReadOnlySpan<Node> nodes, ReadOnlySpan<int> indices, Span<Node?> children)
+    {
+        if (nodes.Length != indices.Length)
+            throw new ArgumentException("Node and child-index batches must have the same length.", nameof(indices));
+
+        var count = nodes.Length;
+        if (children.Length < count)
+            throw new ArgumentException("Destination child span is shorter than the node batch.", nameof(children));
+        if (count == 0)
+            return;
+
+        var entities = new Entity[count];
+        var nativeIndices = indices.ToArray();
+        var nativeChildren = new Entity[count];
+        FillEntityBatch(nodes, entities);
+
+        unsafe
+        {
+            fixed (Entity* entityPtr = entities)
+            fixed (int* indexPtr = nativeIndices)
+            fixed (Entity* childPtr = nativeChildren)
+            {
+                var status = NativeMethods.acacia_entity_get_child_batch(
+                    (IntPtr)entityPtr,
+                    (IntPtr)indexPtr,
+                    (IntPtr)childPtr,
+                    (UIntPtr)count);
+                ThrowIfFailed(status, "Failed to read node child batch");
+            }
+        }
+
+        for (var i = 0; i < count; i++)
+            children[i] = FromHierarchyEntity(nativeChildren[i]);
+    }
+
+    /// <summary>Read direct children for a batch of parents into fixed-stride output slots.</summary>
+    public static void GetChildren(
+        ReadOnlySpan<Node> nodes,
+        Span<int> counts,
+        Span<Node?> children,
+        int childrenPerNode)
+    {
+        var count = nodes.Length;
+        if (counts.Length < count)
+            throw new ArgumentException("Destination child-count span is shorter than the node batch.", nameof(counts));
+        if (count == 0)
+            return;
+
+        int requiredOutput = RequiredBatchOutputLength(count, childrenPerNode, children.Length, nameof(childrenPerNode), nameof(children));
+        var entities = new Entity[count];
+        var nativeChildren = new Entity[requiredOutput];
+        var nativeCounts = new int[count];
+        FillEntityBatch(nodes, entities);
+
+        unsafe
+        {
+            fixed (Entity* entityPtr = entities)
+            fixed (Entity* childPtr = nativeChildren)
+            fixed (int* countPtr = nativeCounts)
+            {
+                var status = NativeMethods.acacia_entity_get_children_batch(
+                    (IntPtr)entityPtr,
+                    (IntPtr)childPtr,
+                    (IntPtr)countPtr,
+                    childrenPerNode,
+                    (UIntPtr)count);
+                ThrowIfFailed(status, "Failed to enumerate node children batch");
+            }
+        }
+
+        CopyChildBatchResults(nativeCounts, nativeChildren, counts, children, count, childrenPerNode);
     }
 
     /// <summary>Advanced ECS reference for low-level systems.</summary>
@@ -378,6 +614,34 @@ public class Node : IEquatable<Node>
         NativeComponentCache.RemoveEntity(Inner);
     }
 
+    /// <summary>Destroy live nodes and their descendants in a batch.</summary>
+    public static unsafe void Destroy(ReadOnlySpan<Node> nodes)
+    {
+        int count = nodes.Length;
+        if (count == 0)
+            return;
+
+        var entities = new Entity[count];
+        var statuses = new StatusCode[count];
+        FillEntityBatch(nodes, entities);
+
+        fixed (Entity* entityPtr = entities)
+        fixed (StatusCode* statusPtr = statuses)
+        {
+            StatusCode status = NativeMethods.acacia_node_destroy_batch(
+                (IntPtr)entityPtr,
+                (IntPtr)statusPtr,
+                (UIntPtr)count);
+            ThrowIfDestroyBatchFailed(status, statuses, "Node destroy batch failed");
+        }
+
+        for (int i = 0; i < count; i++)
+        {
+            if (statuses[i] == StatusCode.Ok)
+                NativeComponentCache.RemoveEntity(entities[i]);
+        }
+    }
+
     /// <summary>Destroy this live node and its descendants on a later engine tick.</summary>
     public AcaciaAwaitable DestroyAsync(CancellationToken ct = default)
     {
@@ -515,7 +779,7 @@ public class Node : IEquatable<Node>
     }
 
     /// <summary>
-    /// Read this node's dimension for diagnostics, falling back to a placeholder
+    /// Read this node's dimension for diagnostics, returning a placeholder
     /// rather than throwing. Used only on the <see cref="Require{T}"/> failure path.
     /// </summary>
     private string TryGetDimension()
@@ -543,6 +807,99 @@ public class Node : IEquatable<Node>
 
         return null;
     }
+
+    private static void ThrowIfFailed(StatusCode status, string message)
+    {
+        if (status != StatusCode.Ok)
+            throw new InvalidOperationException(NativeErrors.Describe(message, status));
+    }
+
+    private static void ThrowIfBatchFailed(StatusCode status, StatusCode[] statuses, string message)
+    {
+        if (status == StatusCode.Ok)
+            return;
+
+        for (var i = 0; i < statuses.Length; i++)
+        {
+            if (statuses[i] != StatusCode.Ok)
+                throw new InvalidOperationException(NativeErrors.Describe($"{message} at index {i}", statuses[i]));
+        }
+
+        throw new InvalidOperationException(NativeErrors.Describe(message, status));
+    }
+
+    private static void ThrowIfDestroyBatchFailed(StatusCode status, StatusCode[] statuses, string message)
+    {
+        if (status == StatusCode.Ok)
+            return;
+
+        for (var i = 0; i < statuses.Length; i++)
+        {
+            if (statuses[i] != StatusCode.Ok && statuses[i] != StatusCode.EntityDead)
+                throw new InvalidOperationException(NativeErrors.Describe($"{message} at index {i}", statuses[i]));
+        }
+
+        if (status != StatusCode.EntityDead)
+            throw new InvalidOperationException(NativeErrors.Describe(message, status));
+    }
+
+    private static void FillEntityBatch(ReadOnlySpan<Node> nodes, Span<Entity> entities)
+    {
+        for (var i = 0; i < nodes.Length; i++)
+        {
+            var node = nodes[i];
+            if (node is null)
+                throw new ArgumentException("Node batch contains a null node.", nameof(nodes));
+            entities[i] = node.Inner;
+        }
+    }
+
+    private static void FillBoolBatch(ReadOnlySpan<bool> values, Span<byte> nativeValues)
+    {
+        for (var i = 0; i < values.Length; i++)
+            nativeValues[i] = (byte)(values[i] ? 1 : 0);
+    }
+
+    private static void CopyBoolBatch(ReadOnlySpan<byte> nativeValues, Span<bool> values, int count)
+    {
+        for (var i = 0; i < count; i++)
+            values[i] = nativeValues[i] != 0;
+    }
+
+    private static int RequiredBatchOutputLength(
+        int count,
+        int resultsPerNode,
+        int outputLength,
+        string resultsPerNodeName,
+        string outputName)
+    {
+        if (resultsPerNode <= 0)
+            throw new ArgumentOutOfRangeException(resultsPerNodeName, "Results per node must be greater than zero.");
+        if (count > outputLength / resultsPerNode)
+            throw new ArgumentException("Output span is shorter than the batched node stride.", outputName);
+        return count * resultsPerNode;
+    }
+
+    private static void CopyChildBatchResults(
+        int[] nativeCounts,
+        Entity[] nativeChildren,
+        Span<int> counts,
+        Span<Node?> children,
+        int queryCount,
+        int childrenPerNode)
+    {
+        for (var queryIndex = 0; queryIndex < queryCount; queryIndex++)
+        {
+            int written = Math.Clamp(nativeCounts[queryIndex], 0, childrenPerNode);
+            counts[queryIndex] = written;
+            int offset = queryIndex * childrenPerNode;
+            for (var childIndex = 0; childIndex < written; childIndex++)
+                children[offset + childIndex] = FromHierarchyEntity(nativeChildren[offset + childIndex]);
+        }
+    }
+
+    private static Node? FromHierarchyEntity(Entity entity) =>
+        entity.Bits == 0 ? null : new Node(entity);
 
     private static unsafe void WithUtf8(string value, Action<IntPtr, int> action)
     {

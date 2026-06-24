@@ -131,6 +131,10 @@ fn retain_managed_pinvoke_exports() {
         acacia_scripting::acacia_ffi_main_program_marker as extern "C" fn() -> u32,
     );
     std::hint::black_box(
+        acacia_scripting::acacia_get_last_error as unsafe extern "C" fn(*mut u8, i32) -> i32,
+    );
+    std::hint::black_box(acacia_scripting::acacia_clear_error as extern "C" fn());
+    std::hint::black_box(
         acacia_scripting::ffi::entity::acacia_entity_is_alive
             as extern "C" fn(FfiEntity) -> FfiBool,
     );
@@ -392,6 +396,7 @@ format_version = 1
 [[node]]
 id = "{node_id}"
 name = "Root"
+dimension = "general"
 "#
     );
 

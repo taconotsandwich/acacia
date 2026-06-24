@@ -235,7 +235,7 @@ fn cutscene_pass_blits_video_fullscreen_with_correct_color() {
         a: 1.0,
     });
     graph.import_texture("ldr", ldr);
-    VideoCutsceneFeature.build(&mut graph, &world);
+    VideoCutsceneFeature::ldr().build(&mut graph, &world);
     graph.set_output("ldr");
 
     graph
@@ -316,7 +316,7 @@ fn disabled_cutscene_does_not_blit_video() {
         a: 1.0,
     });
     graph.import_texture("ldr", ldr);
-    VideoCutsceneFeature.build(&mut graph, &world);
+    VideoCutsceneFeature::ldr().build(&mut graph, &world);
     graph.set_output("ldr");
 
     graph

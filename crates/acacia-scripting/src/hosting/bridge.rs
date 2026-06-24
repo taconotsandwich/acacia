@@ -63,8 +63,7 @@ impl CoreClrHost {
         let enter =
             resolve_callback::<ManagedPlayEnterFn>(&self.runtime, engine_dll, play_type, "Enter")?;
         let exit =
-            resolve_callback::<ManagedPlayExitFn>(&self.runtime, engine_dll, play_type, "Exit")
-                .ok();
+            resolve_callback::<ManagedPlayExitFn>(&self.runtime, engine_dll, play_type, "Exit")?;
         let free =
             resolve_callback::<ManagedPlayFreeFn>(&self.runtime, engine_dll, play_type, "Free")?;
         let apply_project_renderer = resolve_callback::<ManagedApplyProjectRendererFn>(
@@ -72,13 +71,12 @@ impl CoreClrHost {
             engine_dll,
             play_type,
             "ApplyProjectRenderer",
-        )
-        .ok();
+        )?;
         Ok(ManagedPlayDispatcher {
             enter,
-            exit,
+            exit: Some(exit),
             free,
-            apply_project_renderer,
+            apply_project_renderer: Some(apply_project_renderer),
         })
     }
 
@@ -205,16 +203,14 @@ impl CoreClrHost {
             &bootstrap_type,
             "NativePlayFree",
         )?;
-        // The additive startup-merge entry lives on the hand-written
-        // `PlayModeRuntime` (not the generated bootstrap), so resolve it there.
-        // `.ok()` keeps older managed assemblies that predate it loadable.
+        // The startup-merge entry lives on the hand-written `PlayModeRuntime`
+        // rather than the generated bootstrap, so resolve it there explicitly.
         let apply_project_renderer = resolve_callback::<ManagedApplyProjectRendererFn>(
             &self.runtime,
             assembly,
             "Acacia.Engine.PlayModeRuntime, Acacia.Engine",
             "ApplyProjectRenderer",
-        )
-        .ok();
+        )?;
 
         Ok((
             ScriptDispatcher {
@@ -241,7 +237,7 @@ impl CoreClrHost {
                 enter: play_enter,
                 exit: Some(play_exit),
                 free: play_free,
-                apply_project_renderer,
+                apply_project_renderer: Some(apply_project_renderer),
             },
         ))
     }

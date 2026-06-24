@@ -100,6 +100,23 @@ public class RuntimeReferenceApiValidationTests
         Assert.Throws<ArgumentException>(() => World.GetNode(NodePath.Self));
         Assert.False(World.TryGetNode(NodeId.Empty, out _));
         Assert.Throws<ArgumentException>(() => World.GetNodesInGroup(""));
+        Node.Destroy(ReadOnlySpan<Node>.Empty);
+        Assert.Throws<ArgumentException>(() => Node.Destroy(new Node[] { null! }));
+    }
+
+    [Fact]
+    public void EntityAndNodeBatchLifecycleApis_ExposePublicSurfaceAndValidateInputs()
+    {
+        Assert.NotNull(typeof(EntityRef).GetMethod(
+            nameof(EntityRef.GetAliveStates),
+            new[] { typeof(ReadOnlySpan<EntityRef>), typeof(Span<bool>) }));
+        Assert.NotNull(typeof(Node).GetMethod(
+            nameof(Node.Destroy),
+            new[] { typeof(ReadOnlySpan<Node>) }));
+
+        EntityRef.GetAliveStates(ReadOnlySpan<EntityRef>.Empty, Span<bool>.Empty);
+        Assert.Throws<ArgumentException>(() =>
+            EntityRef.GetAliveStates(new EntityRef[1], Span<bool>.Empty));
     }
 
     [Fact]

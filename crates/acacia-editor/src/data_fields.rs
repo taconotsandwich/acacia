@@ -275,7 +275,8 @@ mod tests {
 
     #[test]
     fn unsupported_version_is_rejected() {
-        let err = DataAssetManifest::from_json(r#"{"schemaVersion": 99, "types": []}"#).unwrap_err();
+        let err =
+            DataAssetManifest::from_json(r#"{"schemaVersion": 99, "types": []}"#).unwrap_err();
         assert!(matches!(err, DataManifestError::UnsupportedVersion(99)));
     }
 

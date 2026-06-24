@@ -113,7 +113,20 @@ impl Plugin for VideoPlugin {
 /// `tonemap + 2` -- after the overlay, so the video would cover the UI (it still
 /// renders; only the layering is wrong).
 #[cfg(feature = "world")]
-pub struct VideoCutsceneRenderPlugin;
+pub struct VideoCutsceneRenderPlugin {
+    target: &'static str,
+}
+
+#[cfg(feature = "world")]
+impl VideoCutsceneRenderPlugin {
+    pub fn new(target: &'static str) -> Self {
+        Self { target }
+    }
+
+    pub fn ldr() -> Self {
+        Self::new("ldr")
+    }
+}
 
 #[cfg(feature = "world")]
 impl Plugin for VideoCutsceneRenderPlugin {
@@ -137,7 +150,10 @@ impl Plugin for VideoCutsceneRenderPlugin {
                 let info = pipeline.feature_info();
                 if !info.iter().any(|f| f.id == "acacia::video_cutscene") {
                     let idx = cutscene_insert_index(&info, pipeline.feature_count());
-                    pipeline.insert_feature(idx, Box::new(acacia_material::VideoCutsceneFeature));
+                    pipeline.insert_feature(
+                        idx,
+                        Box::new(acacia_material::VideoCutsceneFeature::new(self.target)),
+                    );
                 }
             }
             // No RenderPipeline: a CameraNearPlane player would decode and publish
@@ -236,9 +252,9 @@ mod tests {
     fn render_plugin_splices_cutscene_feature_once() {
         let mut app = App::new();
         app.add_resource(acacia_render::RenderPipeline::new());
-        app.add_plugin(VideoCutsceneRenderPlugin);
+        app.add_plugin(VideoCutsceneRenderPlugin::ldr());
         // Adding it twice must not duplicate the feature.
-        app.add_plugin(VideoCutsceneRenderPlugin);
+        app.add_plugin(VideoCutsceneRenderPlugin::ldr());
 
         let pipeline = app.world.resource::<acacia_render::RenderPipeline>();
         let cutscene_features = pipeline
@@ -260,7 +276,7 @@ mod tests {
         // No RenderPipeline present: the plugin warns but does not panic, and the
         // cutscene resource is still inserted (so the world system has a sink).
         let mut app = App::new();
-        app.add_plugin(VideoCutsceneRenderPlugin);
+        app.add_plugin(VideoCutsceneRenderPlugin::ldr());
         assert!(app
             .world
             .get_resource::<acacia_render::RenderPipeline>()

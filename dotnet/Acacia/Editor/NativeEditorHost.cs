@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Numerics;
 using System.Text;
@@ -313,7 +314,7 @@ internal sealed class NativeEditorHostEntityMap
             : entity.ToString();
 }
 
-internal sealed class NativeEditorHostTransport : IEditorHostTransport, IDisposable
+internal sealed partial class NativeEditorHostTransport : IEditorHostTransport, IDisposable
 {
     private const string EditorLibName = "acacia_editor";
 
@@ -434,20 +435,24 @@ internal sealed class NativeEditorHostTransport : IEditorHostTransport, IDisposa
 
     private static partial class NativeMethods
     {
-        [DllImport(EditorLibName, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern nint acacia_editor_host_create();
+        [LibraryImport(EditorLibName)]
+        [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+        internal static partial nint acacia_editor_host_create();
 
-        [DllImport(EditorLibName, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern void acacia_editor_host_destroy(nint host);
+        [LibraryImport(EditorLibName)]
+        [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+        internal static partial void acacia_editor_host_destroy(nint host);
 
-        [DllImport(EditorLibName, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern NativeBuffer acacia_editor_host_dispatch_json(
+        [LibraryImport(EditorLibName)]
+        [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+        internal static partial NativeBuffer acacia_editor_host_dispatch_json(
             nint host,
             nint requestPtr,
             UIntPtr requestLen);
 
-        [DllImport(EditorLibName, CallingConvention = CallingConvention.Cdecl)]
-        internal static extern void acacia_editor_host_free_buffer(NativeBuffer buffer);
+        [LibraryImport(EditorLibName)]
+        [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+        internal static partial void acacia_editor_host_free_buffer(NativeBuffer buffer);
     }
 
     private sealed class RegisteredLibraryPath : IDisposable

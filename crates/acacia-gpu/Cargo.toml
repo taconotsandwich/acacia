@@ -22,6 +22,7 @@ wgpu = { workspace = true, features = ["metal", "dx12", "vulkan", "gles"] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 wgpu = { workspace = true, features = ["webgpu"] }
+web-sys = { workspace = true, features = ["HtmlCanvasElement"] }
 
 [dev-dependencies]
 insta.workspace = true

@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 namespace Acacia.Engine;
@@ -20,9 +21,11 @@ internal struct FfiParticleCollisionEvent
 
 internal static partial class NativeMethods
 {
-    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern int acacia_particle_death_events_read(IntPtr outEvents, int outCapacity);
+    [LibraryImport(BindgenLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial int acacia_particle_death_events_read(IntPtr outEvents, int outCapacity);
 
-    [DllImport(BindgenLibName, CallingConvention = CallingConvention.Cdecl)]
-    internal static extern int acacia_particle_collision_events_read(IntPtr outEvents, int outCapacity);
+    [LibraryImport(BindgenLibName)]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial int acacia_particle_collision_events_read(IntPtr outEvents, int outCapacity);
 }

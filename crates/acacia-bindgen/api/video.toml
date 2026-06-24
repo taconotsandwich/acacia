@@ -43,6 +43,7 @@ fields = [
 [[functions]]
 name = "acacia_video_player_get"
 returns = "StatusCode"
+skip_csharp = true
 params = [
     { name = "entity", type = "Entity" },
     { name = "out", type = "*mut VideoPlayer" },
@@ -52,6 +53,7 @@ doc = "Read the VideoPlayer component from an entity (time/length/frame metadata
 [[functions]]
 name = "acacia_video_player_set"
 returns = "StatusCode"
+skip_csharp = true
 params = [
     { name = "entity", type = "Entity" },
     { name = "data", type = "*const VideoPlayer" },
@@ -61,6 +63,7 @@ doc = "Write the VideoPlayer transport and render mode (looping, speed, render_m
 [[functions]]
 name = "acacia_video_player_set_clip"
 returns = "StatusCode"
+skip_csharp = true
 params = [
     { name = "entity", type = "Entity" },
     { name = "asset_handle", type = "u64" },
@@ -70,6 +73,7 @@ doc = "Assign the clip this player presents, by a loaded VideoClip asset handle.
 [[functions]]
 name = "acacia_video_player_clear_clip"
 returns = "StatusCode"
+skip_csharp = true
 params = [
     { name = "entity", type = "Entity" },
 ]
@@ -78,6 +82,7 @@ doc = "Clear the assigned clip; the player stops presenting and frees its textur
 [[functions]]
 name = "acacia_video_player_seek"
 returns = "StatusCode"
+skip_csharp = true
 params = [
     { name = "entity", type = "Entity" },
     { name = "seconds", type = "f64" },
@@ -87,6 +92,7 @@ doc = "Request a one-shot seek to the given position in seconds."
 [[functions]]
 name = "acacia_video_player_seek_frame"
 returns = "StatusCode"
+skip_csharp = true
 params = [
     { name = "entity", type = "Entity" },
     { name = "frame", type = "u32" },
@@ -96,6 +102,7 @@ doc = "Request a one-shot seek to the given decoded frame index."
 [[functions]]
 name = "acacia_video_events_read"
 returns = "i32"
+skip_csharp = true
 params = [
     { name = "out_events", type = "*mut VideoEvent" },
     { name = "out_capacity", type = "i32" },

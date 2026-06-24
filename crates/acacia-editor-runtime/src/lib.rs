@@ -438,7 +438,7 @@ impl RuntimePlayBackend {
         app.add_plugin(acacia_ui::UiPlugin);
         // After UiPlugin so the fullscreen cutscene splices before `ui_overlay`
         // (it draws over the rendered world, under the UI).
-        app.add_plugin(acacia_video::VideoCutsceneRenderPlugin);
+        app.add_plugin(acacia_video::VideoCutsceneRenderPlugin::ldr());
         // GlobalTransform3D is not auto-registered by the plugins above; the
         // renderer reads world-space transforms from it (registration is
         // idempotent if a plugin already did it).
@@ -2386,7 +2386,7 @@ path = "Mouse/LeftButton"
 
     #[test]
     fn authoring_world_drops_unknown_components_with_warnings() {
-        use acacia_node::{NodeData, NodeHeader, NodeSettings, Transform3DData};
+        use acacia_node::{NodeData, NodeDimension, NodeHeader, NodeSettings, Transform3DData};
 
         let mut components = toml::Table::new();
         components.insert(
@@ -2405,7 +2405,7 @@ path = "Mouse/LeftButton"
                 name: "Lonely".to_string(),
                 order: 0,
                 parent: None,
-                dimension: None,
+                dimension: Some(NodeDimension::D3.as_serialized_key().to_string()),
                 transform_3d: Some(Transform3DData::default()),
                 transform_2d: None,
                 components,
@@ -2430,7 +2430,7 @@ path = "Mouse/LeftButton"
 
     #[test]
     fn authored_scripts_require_compiled_script_output() {
-        use acacia_node::{NodeData, NodeHeader, NodeSettings, Transform3DData};
+        use acacia_node::{NodeData, NodeDimension, NodeHeader, NodeSettings, Transform3DData};
 
         let mut scripts = toml::Table::new();
         scripts.insert(
@@ -2449,7 +2449,7 @@ path = "Mouse/LeftButton"
                 name: "Scripted".to_string(),
                 order: 0,
                 parent: None,
-                dimension: None,
+                dimension: Some(NodeDimension::D3.as_serialized_key().to_string()),
                 transform_3d: Some(Transform3DData::default()),
                 transform_2d: None,
                 components: toml::Table::new(),

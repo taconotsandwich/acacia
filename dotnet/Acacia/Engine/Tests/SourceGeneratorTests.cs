@@ -365,7 +365,7 @@ value = "HandJoint"
             s => s.HintName == "GeneratedRuntimeBootstrap.g.cs");
         string source = bootstrap.SourceText.ToString();
 
-        // The module initializer installs the per-assembly plugin DllImport
+        // The module initializer installs the per-assembly plugin import
         // resolver on the user game assembly.
         Assert.Contains("[System.Runtime.CompilerServices.ModuleInitializer]", source);
         Assert.Contains(

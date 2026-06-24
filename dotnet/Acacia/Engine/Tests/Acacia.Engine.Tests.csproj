@@ -40,7 +40,7 @@
 
   <!--
     Build and stage the acacia-net FFI cdylib into the test output dir so
-    `[DllImport("acacia_net")]` resolves the same native ABI the C# surface
+    native imports for `acacia_net` resolve the same native ABI the C# surface
     declares. This prevents stale dylibs elsewhere on the loader path from
     masking missing exports.
   -->

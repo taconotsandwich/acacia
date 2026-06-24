@@ -87,8 +87,9 @@ pub struct ManagedPlayDispatcher {
     pub enter: ManagedPlayEnterFn,
     pub exit: Option<ManagedPlayExitFn>,
     pub free: ManagedPlayFreeFn,
-    /// Optional: absent on managed libraries built before the additive
-    /// startup-merge entry existed (or stripped test hosts).
+    /// Present for CoreCLR/NativeAOT play sessions. Explicitly `None` only for
+    /// hosts that do not own native project-renderer merging, such as web glue
+    /// and minimal test dispatchers.
     pub apply_project_renderer: Option<ManagedApplyProjectRendererFn>,
 }
 

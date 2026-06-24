@@ -274,30 +274,31 @@ impl NativeAotRuntime {
                 })?
         };
 
-        // Optional: managed libraries built before the additive startup-merge
-        // entry existed must still load, so resolve with `.ok()`.
-        let apply_project_renderer: Option<ManagedApplyProjectRendererFn> = unsafe {
-            library
+        let apply_project_renderer: ManagedApplyProjectRendererFn = unsafe {
+            *library
                 .get(b"managed_apply_project_renderer\0")
-                .ok()
-                .map(|s: libloading::Symbol<ManagedApplyProjectRendererFn>| *s)
+                .map_err(|e| ScriptingError::FunctionNotFound {
+                    type_name: "PlayModeRuntime".to_owned(),
+                    method_name: format!("managed_apply_project_renderer: {}", e),
+                })?
         };
 
-        // Safety: These plugin-registration exports are optional. A managed
-        // library built before they existed (or a stripped test host) must still
-        // load successfully, so resolve them with `.ok()` instead of erroring.
-        let register_plugin_library: Option<RegisterPluginLibraryFn> = unsafe {
-            library
+        let register_plugin_library: RegisterPluginLibraryFn = unsafe {
+            *library
                 .get(b"managed_register_plugin_library\0")
-                .ok()
-                .map(|s: libloading::Symbol<RegisterPluginLibraryFn>| *s)
+                .map_err(|e| ScriptingError::FunctionNotFound {
+                    type_name: "ScriptBridge".to_owned(),
+                    method_name: format!("managed_register_plugin_library: {}", e),
+                })?
         };
 
-        let unregister_plugin_library: Option<UnregisterPluginLibraryFn> = unsafe {
-            library
+        let unregister_plugin_library: UnregisterPluginLibraryFn = unsafe {
+            *library
                 .get(b"managed_unregister_plugin_library\0")
-                .ok()
-                .map(|s: libloading::Symbol<UnregisterPluginLibraryFn>| *s)
+                .map_err(|e| ScriptingError::FunctionNotFound {
+                    type_name: "ScriptBridge".to_owned(),
+                    method_name: format!("managed_unregister_plugin_library: {}", e),
+                })?
         };
 
         Ok(Self {
@@ -323,9 +324,9 @@ impl NativeAotRuntime {
             play_enter,
             play_exit,
             play_free,
-            apply_project_renderer,
-            register_plugin_library,
-            unregister_plugin_library,
+            apply_project_renderer: Some(apply_project_renderer),
+            register_plugin_library: Some(register_plugin_library),
+            unregister_plugin_library: Some(unregister_plugin_library),
         })
     }
 
@@ -424,8 +425,8 @@ impl NativeAotRuntime {
         }
     }
 
-    /// Return the optional managed plugin-library registration hooks resolved
-    /// at load time. Both are `None` when the managed library predates them.
+    /// Return the managed plugin-library registration hooks resolved at load
+    /// time. Both are `None` only on platforms without dynamic plugin loading.
     pub fn plugin_library_hooks(
         &self,
     ) -> (

@@ -41,7 +41,7 @@ pub fn build_editor_viewport_app() -> App {
     // After UiPlugin so the fullscreen cutscene splices at the `ui_overlay` slot
     // (tonemap -> 2D -> video_cutscene -> ui_overlay -> composite): the cutscene
     // draws over the scene but under the editor UI overlay.
-    app.add_plugin(acacia_video::VideoCutsceneRenderPlugin);
+    app.add_plugin(acacia_video::VideoCutsceneRenderPlugin::ldr());
     app.world
         .register_component::<GlobalTransform3D>("GlobalTransform3D");
     app

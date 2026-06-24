@@ -969,10 +969,8 @@ fn dispatch_string(host: &mut EditorHost, request: EditorHostRequest) -> String 
 }
 
 fn refresh_scan_only_request() -> EditorHostRequest {
-    EditorHostRequest::value("Acacia.Editor.Assets.EditorAssets.Refresh").with_argument(
-        "options",
-        object_value([("mode", "ScanOnly".into())]),
-    )
+    EditorHostRequest::value("Acacia.Editor.Assets.EditorAssets.Refresh")
+        .with_argument("options", object_value([("mode", "ScanOnly".into())]))
 }
 
 fn route_schema_inventory(response: &Value) -> Vec<Value> {

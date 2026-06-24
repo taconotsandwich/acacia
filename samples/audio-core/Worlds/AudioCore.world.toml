@@ -8,13 +8,14 @@ ambient_color = [0.0, 0.0, 0.0]
 id = "00000000-0000-0000-0000-0000000000a1"
 name = "Audio Core"
 order = 0
+dimension = "3d"
 
-[node.transform]
+[node.transform_3d]
 position = [0.0, 1.6, -6.0]
 rotation = [0.0, 0.0, 0.0, 1.0]
 scale = [1.0, 1.0, 1.0]
 
-[node.components.AudioListener]
+[node.components.AudioListener3D]
 volume = 1.0
 
 [node.scripts.Acacia.Samples.AudioCore.AudioCoreSample]

@@ -7,7 +7,7 @@ namespace Acacia.Engine.Tests;
 /// <summary>
 /// Module-load-time hook that lets the test process find and register
 /// <c>libacacia_runtime.{dylib,so,dll}</c> as the source of <c>acacia_ffi</c> symbols.
-/// Without this, every DllImport in <see cref="NativeMethods"/> resolves to the main
+/// Without this, every native import in <see cref="NativeMethods"/> resolves to the main
 /// program handle (the <c>dotnet test</c> host binary), which contains no FFI symbols
 /// and silently returns <see cref="IntPtr.Zero"/> for every export probe.
 /// </summary>
@@ -18,7 +18,7 @@ namespace Acacia.Engine.Tests;
 /// expected build profile subdirectories for the native library. Picks the most recently
 /// built variant. When the library is found, it is registered with
 /// <see cref="NativeLibraryResolver"/> under the name <c>"acacia_ffi"</c>; the resolver then
-/// returns the loaded handle for every DllImport instead of falling back to the symbol-less
+/// returns the loaded handle for every native import instead of falling back to the symbol-less
 /// main program handle.
 /// </para>
 /// <para>
@@ -37,7 +37,7 @@ internal static class AcaciaFfiTestHost
 
 #pragma warning disable CA2255   // ModuleInitializer is the right tool here: this hook must
                                  // run before any test code resolves an FFI symbol, and it
-                                 // owns its own no-op fallback when the library is absent.
+                                 // owns the no-runtime-library test path.
     [ModuleInitializer]
     internal static void Bootstrap()
     {
@@ -82,7 +82,7 @@ internal static class AcaciaFfiTestHost
         if (RuntimeInformation.IsOSPlatform(OSPlatform.OSX)) return "libacacia_runtime.dylib";
         if (RuntimeInformation.IsOSPlatform(OSPlatform.Linux)) return "libacacia_runtime.so";
         if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows)) return "acacia_runtime.dll";
-        return "libacacia_runtime";  // generic fallback
+        return "libacacia_runtime";  // generic candidate
     }
 
     private static string? FindMostRecent(string root, string fileName)

@@ -10,7 +10,7 @@ internal static class NativeLibraryResolver
     // Assemblies that already have the plugin `Resolve` callback installed.
     //
     // `NativeLibrary.SetDllImportResolver` is PER-ASSEMBLY: a resolver set on
-    // assembly A does not cover a `[DllImport("plugin")]` declared in assembly
+    // assembly A does not cover a native import declared in assembly
     // B. It also throws if called twice for the same assembly, so we track the
     // set of installed assemblies and only register once each.
     private static readonly HashSet<System.Reflection.Assembly> _installed = new();
@@ -92,9 +92,9 @@ internal static class NativeLibraryResolver
     /// <summary>
     /// Installs the plugin <see cref="Resolve"/> callback on <paramref name="assembly"/>,
     /// idempotently. Because <c>NativeLibrary.SetDllImportResolver</c> is scoped per
-    /// assembly, this MUST be called from EACH assembly that declares a
-    /// <c>[DllImport]</c> against a native plugin -- the engine assembly's resolver
-    /// does not cover <c>[DllImport]</c>s in test or user game/script assemblies.
+    /// assembly, this MUST be called from EACH assembly that declares native imports
+    /// against a native plugin -- the engine assembly's resolver does not cover imports
+    /// in test or user game/script assemblies.
     /// User game/script assemblies wire this through a source-generated module
     /// initializer (a follow-up).
     /// </summary>
@@ -167,7 +167,7 @@ internal static class NativeLibraryResolver
     // Looks up the absolute dylib path registered for a plugin via
     // `RegisterPluginLibrary`. Lets callers (e.g. `PluginError`) load the
     // plugin cdylib directly to read its thread-local error symbol without
-    // going through the `[DllImport]` resolver.
+    // going through the per-assembly import resolver.
     internal static bool TryGetPluginPath(string name, out string? path)
     {
         lock (Gate)
@@ -210,7 +210,7 @@ internal static class NativeLibraryResolver
             //      `acacia_get_last_error` -- a primitive shipped by
             //      `acacia-scripting-core` that every runtime FFI bundle
             //      exports -- as the canary.
-            //   2. `libacacia_net` cdylib fallback for non-runtime hosts (e.g.
+            //   2. `libacacia_net` cdylib candidate for non-runtime hosts (e.g.
             //      `dotnet test` running the NetworkingIntegrationTests subset);
             //      that cdylib statically links `acacia-scripting-core` and
             //      carries the network ABI.

@@ -341,7 +341,7 @@ public static class ScriptBridge
     }
 
     /// <summary>
-    /// Register a native plugin library path so DllImport can resolve it.
+    /// Register a native plugin library path so native imports can resolve it.
     /// Called from Rust after a plugin dylib is loaded.
     /// </summary>
     [UnmanagedCallersOnly(EntryPoint = "managed_register_plugin_library")]
@@ -365,7 +365,7 @@ public static class ScriptBridge
     }
 
     /// <summary>
-    /// Unregister a native plugin library so DllImport no longer resolves it.
+    /// Unregister a native plugin library so native imports no longer resolve it.
     /// Called from Rust when a plugin is unloaded.
     /// </summary>
     [UnmanagedCallersOnly(EntryPoint = "managed_unregister_plugin_library")]
@@ -388,9 +388,9 @@ public static class ScriptBridge
     }
 
     /// <summary>
-    /// Install the native-plugin DllImport resolver on <paramref name="assembly"/>.
+    /// Install the native-plugin import resolver on <paramref name="assembly"/>.
     /// Required because NativeLibrary.SetDllImportResolver is per-assembly, so each
-    /// assembly that declares [DllImport] against a native plugin must opt in. The
+    /// assembly that declares native imports against a native plugin must opt in. The
     /// generated GeneratedRuntimeBootstrap module initializer calls this for the
     /// user game assembly.
     /// </summary>
