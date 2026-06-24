@@ -925,10 +925,16 @@ expression: "normalize_snapshot(snapshot, None)"
       "schemaVersion": 1
     },
     {
-      "arguments": [],
-      "kind": "command",
+      "arguments": [
+        {
+          "name": "options",
+          "required": true,
+          "type": "object { mode: ScanOnly | ImportStale }"
+        }
+      ],
+      "kind": "command+value",
       "protocolVersion": "2026-06-18",
-      "returns": "command result",
+      "returns": "object { assetCount: i64, staleCount: i64, importedCount: i64 }",
       "routeId": "Acacia.Editor.Assets.EditorAssets.Refresh",
       "schemaVersion": 1
     },

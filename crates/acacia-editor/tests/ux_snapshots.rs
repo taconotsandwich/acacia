@@ -387,10 +387,7 @@ fn ui_document_style_route_validation_snapshot() {
         "<head>\n<link rel=\"stylesheet\" href=\"theme.css\" />",
     );
     std::fs::write(&document_file, markup).unwrap();
-    dispatch_ok(
-        &mut host,
-        EditorHostRequest::command("Acacia.Editor.Assets.EditorAssets.Refresh"),
-    );
+    dispatch_ok(&mut host, refresh_scan_only_request());
     let asset_id = asset_id_for_path(&host, &document_path);
 
     let stylesheet_edit = dispatch_json(
@@ -649,10 +646,7 @@ fn ui_document_structure_authoring_routes_ux_contract_snapshot() {
         "<!doctype html>\n<html><head><style>#play { background-image: url(\"play.png\"); }</style></head><body><div id=\"play\"><span>Play</span></div></body></html>\n",
     )
     .unwrap();
-    dispatch_ok(
-        &mut host,
-        EditorHostRequest::command("Acacia.Editor.Assets.EditorAssets.Refresh"),
-    );
+    dispatch_ok(&mut host, refresh_scan_only_request());
     let imported_id = asset_id_for_path(&host, imported_path);
     let prepared = dispatch_json(
         &mut host,
@@ -972,6 +966,13 @@ fn dispatch_string(host: &mut EditorHost, request: EditorHostRequest) -> String 
         .value
         .and_then(|value| value.as_str().map(str::to_string))
         .expect("expected string response value")
+}
+
+fn refresh_scan_only_request() -> EditorHostRequest {
+    EditorHostRequest::value("Acacia.Editor.Assets.EditorAssets.Refresh").with_argument(
+        "options",
+        object_value([("mode", "ScanOnly".into())]),
+    )
 }
 
 fn route_schema_inventory(response: &Value) -> Vec<Value> {
