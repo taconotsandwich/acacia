@@ -744,6 +744,7 @@ internal static class NativeEditorHostWire
             Enum typed => EditorHostWireValue.String(typed.ToString()),
             Type typed => EditorHostWireValue.String(typed.AssemblyQualifiedName ?? typed.FullName ?? typed.Name),
             AssetImportOptions typed => AssetImportOptionsValue(typed),
+            AssetRefreshOptions typed => AssetRefreshOptionsValue(typed),
             IReadOnlyDictionary<string, string> typed => EditorHostWireValue.Object(
                 typed.ToDictionary(
                     pair => pair.Key,
@@ -854,6 +855,13 @@ internal static class NativeEditorHostWire
 
         return EditorHostWireValue.Object(fields);
     }
+
+    private static EditorHostWireValue AssetRefreshOptionsValue(AssetRefreshOptions options) =>
+        EditorHostWireValue.Object(
+            new Dictionary<string, EditorHostWireValue>(StringComparer.Ordinal)
+            {
+                ["mode"] = EditorHostWireValue.String(options.Mode.ToString()),
+            });
 
     private static object? ToClrValue(
         EditorHostWireValue? value,
@@ -1014,6 +1022,11 @@ internal static class NativeEditorHostWire
         if (nonNullableExpectedType == typeof(AssetDependencyInfo))
         {
             return AssetDependencyInfoValue(value);
+        }
+
+        if (nonNullableExpectedType == typeof(AssetRefreshResult))
+        {
+            return AssetRefreshResultValue(value);
         }
 
         if (nonNullableExpectedType == typeof(ConsoleCommandResult))
@@ -1182,6 +1195,15 @@ internal static class NativeEditorHostWire
             RequiredList(fields, "referencedBy")
                 .Select(item => AssetId.Parse(item.AsString()))
                 .ToArray());
+    }
+
+    private static AssetRefreshResult AssetRefreshResultValue(EditorHostWireValue value)
+    {
+        var fields = value.AsObject();
+        return new AssetRefreshResult(
+            (int)RequiredI64(fields, "assetCount"),
+            (int)RequiredI64(fields, "staleCount"),
+            (int)RequiredI64(fields, "importedCount"));
     }
 
     private static EditorTransform EditorTransformValue(EditorHostWireValue value)

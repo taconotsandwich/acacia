@@ -1478,9 +1478,7 @@ impl EditorHost {
             "Acacia.Editor.Assets.ManagedAssetImporter.Commit" => {
                 self.commit_managed_import_route(&request)
             }
-            "Acacia.Editor.Assets.EditorAssets.Refresh" => {
-                command_response(self.service.refresh_assets(), None)
-            }
+            "Acacia.Editor.Assets.EditorAssets.Refresh" => self.refresh_assets_route(&request),
             "Acacia.Editor.Assets.EditorAssets.GetFolders" => self.asset_folders_route(&request),
             "Acacia.Editor.Assets.EditorAssets.GetAssets" => self.assets_in_folder_route(&request),
             "Acacia.Editor.Assets.EditorAssets.GetAsset" => self.asset_by_id_route(&request),
@@ -1895,6 +1893,16 @@ impl EditorHost {
         } else {
             asset_by_path(&self.service.snapshot(), &path).map(|asset| asset.id.into())
         };
+        command_response(result, value)
+    }
+
+    fn refresh_assets_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
+        let options = match asset_refresh_options_arg(request) {
+            Ok(options) => options,
+            Err(response) => return response,
+        };
+        let (result, outcome) = self.service.refresh_assets_with_options(options);
+        let value = outcome.map(asset_refresh_outcome_value);
         command_response(result, value)
     }
 
@@ -4607,6 +4615,40 @@ fn optional_string_arg(request: &EditorHostRequest, name: &str) -> Option<String
         .map(str::to_string)
 }
 
+fn asset_refresh_options_arg(
+    request: &EditorHostRequest,
+) -> Result<crate::project::ProjectAssetRefreshOptions, EditorHostResponse> {
+    let Some(options) = request.arguments.get("options").and_then(object_field) else {
+        return Err(EditorHostResponse::error(
+            EditorHostErrorKind::InvalidArguments,
+            format!(
+                "Route '{}' requires object argument 'options'.",
+                request.api
+            ),
+        ));
+    };
+    let Some(mode) = object_string_field(options, "mode") else {
+        return Err(EditorHostResponse::error(
+            EditorHostErrorKind::InvalidArguments,
+            format!("Route '{}' requires options.mode.", request.api),
+        ));
+    };
+    let mode = match mode.as_str() {
+        "ScanOnly" => crate::project::ProjectAssetRefreshMode::ScanOnly,
+        "ImportStale" => crate::project::ProjectAssetRefreshMode::ImportStale,
+        _ => {
+            return Err(EditorHostResponse::error(
+                EditorHostErrorKind::InvalidArguments,
+                format!(
+                    "Route '{}' received unknown asset refresh mode '{mode}'.",
+                    request.api
+                ),
+            ))
+        }
+    };
+    Ok(crate::project::ProjectAssetRefreshOptions { mode })
+}
+
 /// Parse an optional RGBA color argument (a list of exactly 4 numbers).
 /// Coerce a host value to an `f64` (`F64`/`I64`/`U64`), or `None`.
 fn host_number(value: &EditorHostValue) -> Option<f64> {
@@ -5473,6 +5515,25 @@ fn asset_value(asset: AssetEntry) -> EditorHostValue {
             ),
         ),
         ("lifecycleState", asset.lifecycle_state.label().into()),
+    ])
+}
+
+fn asset_refresh_outcome_value(
+    outcome: crate::project::ProjectAssetRefreshOutcome,
+) -> EditorHostValue {
+    object([
+        (
+            "assetCount",
+            EditorHostValue::I64(outcome.asset_count as i64),
+        ),
+        (
+            "staleCount",
+            EditorHostValue::I64(outcome.stale_count as i64),
+        ),
+        (
+            "importedCount",
+            EditorHostValue::I64(outcome.imported_count as i64),
+        ),
     ])
 }
 
@@ -6498,11 +6559,16 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
         ),
         "Acacia.Editor.Assets.EditorAssets.Refresh" => route_descriptor(
             route,
-            "command",
-            "Refresh asset registry state from disk.",
-            Vec::new(),
-            "command result",
-            Vec::new(),
+            "command+value",
+            "Refresh asset registry state from disk with explicit scan/import behavior.",
+            vec![route_arg(
+                "options",
+                "object { mode: ScanOnly | ImportStale }",
+                true,
+                "ScanOnly updates registry and lifecycle state. ImportStale also reimports stale assets.",
+            )],
+            "object { assetCount: i64, staleCount: i64, importedCount: i64 }",
+            vec!["The route rejects missing options and unknown modes."],
         ),
         "Acacia.Editor.Assets.EditorAssets.GetFolders" => route_descriptor(
             route,
@@ -8805,6 +8871,83 @@ mod tests {
     }
 
     #[test]
+    fn host_refresh_route_scan_only_then_import_stale() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let (mut service, _) =
+            EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+                .unwrap();
+        let asset_path = project_dir.join("assets/custom/refresh.txt");
+        std::fs::create_dir_all(asset_path.parent().unwrap()).unwrap();
+        std::fs::write(&asset_path, "v1").unwrap();
+        assert_eq!(
+            service.import_asset("assets/custom/refresh.txt").status,
+            EditorCommandStatus::Succeeded
+        );
+        let mut host = EditorHost::with_service(service);
+
+        std::fs::write(&asset_path, "v2").unwrap();
+        let scan = host.dispatch(
+            EditorHostRequest::value("Acacia.Editor.Assets.EditorAssets.Refresh")
+                .with_argument("options", object([("mode", "ScanOnly".to_string().into())])),
+        );
+
+        assert!(scan.is_success());
+        let scan_value = scan.value.as_ref().expect("refresh returns counts");
+        assert_eq!(i64_field(scan_value, "staleCount"), 1);
+        assert_eq!(i64_field(scan_value, "importedCount"), 0);
+        assert!(host
+            .service()
+            .snapshot()
+            .assets
+            .iter()
+            .any(|asset| asset.path == "assets/custom/refresh.txt"
+                && asset.lifecycle_state.label() == "Import Stale"));
+
+        let import = host.dispatch(
+            EditorHostRequest::value("Acacia.Editor.Assets.EditorAssets.Refresh").with_argument(
+                "options",
+                object([("mode", "ImportStale".to_string().into())]),
+            ),
+        );
+
+        assert!(import.is_success());
+        let import_value = import.value.as_ref().expect("refresh returns counts");
+        assert_eq!(i64_field(import_value, "staleCount"), 1);
+        assert_eq!(i64_field(import_value, "importedCount"), 1);
+        assert!(host
+            .service()
+            .snapshot()
+            .assets
+            .iter()
+            .any(|asset| asset.path == "assets/custom/refresh.txt"
+                && asset.lifecycle_state.label() == "Imported"));
+    }
+
+    #[test]
+    fn host_refresh_route_rejects_missing_or_unknown_mode() {
+        let mut host = EditorHost::new();
+
+        let missing = host.dispatch(EditorHostRequest::value(
+            "Acacia.Editor.Assets.EditorAssets.Refresh",
+        ));
+        assert_eq!(
+            missing.error.expect("missing options fails").kind,
+            EditorHostErrorKind::InvalidArguments
+        );
+
+        let unknown = host.dispatch(
+            EditorHostRequest::value("Acacia.Editor.Assets.EditorAssets.Refresh").with_argument(
+                "options",
+                object([("mode", "AutoImport".to_string().into())]),
+            ),
+        );
+        let error = unknown.error.expect("unknown mode fails");
+        assert_eq!(error.kind, EditorHostErrorKind::InvalidArguments);
+        assert!(error.message.contains("unknown asset refresh mode"));
+    }
+
+    #[test]
     fn host_routes_ui_document_element_field_edit() {
         let temp = tempfile::tempdir().unwrap();
         let project_dir = temp.path().join("sample-project");
@@ -9715,8 +9858,10 @@ mod tests {
         let mut host = EditorHost::with_service(service);
 
         let response = host.dispatch(
-            EditorHostRequest::value("Acacia.Editor.World.WorldNodes.CreateNode")
-                .with_argument("options", object([("dimension", "invalid".to_string().into())])),
+            EditorHostRequest::value("Acacia.Editor.World.WorldNodes.CreateNode").with_argument(
+                "options",
+                object([("dimension", "invalid".to_string().into())]),
+            ),
         );
 
         let error = response.error.expect("unknown dimension fails");

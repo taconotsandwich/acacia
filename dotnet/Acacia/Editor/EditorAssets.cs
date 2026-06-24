@@ -52,6 +52,20 @@ public readonly record struct AssetImportOptions(
     string? ImporterId = null,
     IReadOnlyDictionary<string, string>? Settings = null);
 
+public enum AssetRefreshMode
+{
+    ScanOnly,
+    ImportStale,
+}
+
+public readonly record struct AssetRefreshOptions(
+    AssetRefreshMode Mode);
+
+public sealed record AssetRefreshResult(
+    int AssetCount,
+    int StaleCount,
+    int ImportedCount);
+
 public sealed record AssetChangeEvent(
     AssetChangeKind Kind,
     AssetId Asset,
@@ -185,8 +199,8 @@ public static class EditorAssets
             EditorApi.Arg("path", path),
             EditorApi.Arg("options", options));
 
-    public static void Refresh() =>
-        EditorApi.NotReady();
+    public static AssetRefreshResult Refresh(AssetRefreshOptions options) =>
+        EditorApi.NotReady<AssetRefreshResult>(EditorApi.Arg("options", options));
 
     public static void Reimport(AssetId id) =>
         EditorApi.NotReady(EditorApi.Arg("id", id));

@@ -166,14 +166,18 @@ public sealed class EditorApiSurfaceTests
             PlayModeState.Edit);
         var importedAsset = new AssetId(Guid.NewGuid());
         var importOptions = new AssetImportOptions(Force: true, ImporterId: "texture");
+        var refreshOptions = new AssetRefreshOptions(AssetRefreshMode.ImportStale);
+        var refreshResult = new AssetRefreshResult(AssetCount: 4, StaleCount: 2, ImportedCount: 2);
         host.ReturnValues["Acacia.Editor.EditorApplication.Session"] = session;
         host.ReturnValues["Acacia.Editor.Assets.EditorAssets.Import"] = importedAsset;
+        host.ReturnValues["Acacia.Editor.Assets.EditorAssets.Refresh"] = refreshResult;
 
         using (EditorApi.InstallBridge(new EditorHostBridge(host)))
         {
             Assert.Equal(session, EditorApplication.Session);
             WorldNodes.Rename(default, "Player");
             Assert.Equal(importedAsset, EditorAssets.Import("assets/hero.png", importOptions));
+            Assert.Equal(refreshResult, EditorAssets.Refresh(refreshOptions));
             EditorUndo.Undo();
             EditorLauncher.OpenProject("/project");
         }
@@ -187,6 +191,10 @@ public sealed class EditorApiSurfaceTests
         var import = Assert.Single(host.Calls, call => call.Api == "Acacia.Editor.Assets.EditorAssets.Import");
         Assert.Equal("assets/hero.png", import.Arguments["path"]);
         Assert.Equal(importOptions, import.Arguments["options"]);
+
+        var refresh = Assert.Single(host.Calls, call => call.Api == "Acacia.Editor.Assets.EditorAssets.Refresh");
+        Assert.Equal(refreshOptions, refresh.Arguments["options"]);
+        Assert.Equal(typeof(AssetRefreshResult), refresh.ExpectedResultType);
 
         Assert.Contains(host.Calls, call => call.Api == "Acacia.Editor.Undo.EditorUndo.Undo");
         Assert.Contains(host.Calls, call => call.Api == "Acacia.Editor.Launcher.Launcher.OpenProject");
@@ -291,6 +299,34 @@ public sealed class EditorApiSurfaceTests
         Assert.Equal("assets/hero.png", arguments.GetProperty("path").GetProperty("String").GetString());
         Assert.True(arguments.GetProperty("force").GetProperty("Bool").GetBoolean());
         Assert.Equal("image", arguments.GetProperty("importerId").GetProperty("String").GetString());
+    }
+
+    [Fact]
+    public void NativeEditorHost_SerializesAssetRefreshOptionsForRustHost()
+    {
+        var transport = new RecordingTransport
+        {
+            ResponseJson = HostSuccessAssetRefreshResult(assetCount: 7, staleCount: 3, importedCount: 3),
+        };
+
+        using (EditorApi.InstallNativeHost(transport))
+        {
+            var result = EditorAssets.Refresh(new AssetRefreshOptions(AssetRefreshMode.ImportStale));
+
+            Assert.Equal(7, result.AssetCount);
+            Assert.Equal(3, result.StaleCount);
+            Assert.Equal(3, result.ImportedCount);
+        }
+
+        using var document = JsonDocument.Parse(transport.RequestJson!);
+        var root = document.RootElement;
+        Assert.Equal("Acacia.Editor.Assets.EditorAssets.Refresh", root.GetProperty("api").GetString());
+        Assert.True(root.GetProperty("expects_result").GetBoolean());
+        var options = root
+            .GetProperty("arguments")
+            .GetProperty("options")
+            .GetProperty("Object");
+        Assert.Equal("ImportStale", options.GetProperty("mode").GetProperty("String").GetString());
     }
 
     [Theory]
@@ -1548,7 +1584,17 @@ public sealed class EditorApiSurfaceTests
 
         Assert.Contains(methods, method => method.Name == "GetAssetAtPath");
         Assert.Contains(methods, method => method.Name == "GetPath");
-        Assert.Contains(methods, method => method.Name == "Refresh");
+        Assert.Contains(
+            methods,
+            method =>
+            {
+                var parameters = method.GetParameters();
+                return method.Name == "Refresh"
+                    && method.ReturnType == typeof(AssetRefreshResult)
+                    && parameters.Length == 1
+                    && parameters[0].ParameterType == typeof(AssetRefreshOptions);
+            });
+        Assert.DoesNotContain(methods, method => method.Name == "Refresh" && method.GetParameters().Length == 0);
     }
 
     [Fact]
@@ -1871,6 +1917,25 @@ public sealed class EditorApiSurfaceTests
         }
         """;
     }
+
+    private static string HostSuccessAssetRefreshResult(
+        int assetCount,
+        int staleCount,
+        int importedCount) =>
+        $$"""
+        {
+          "value": {
+            "Object": {
+              "assetCount": { "I64": {{assetCount}} },
+              "staleCount": { "I64": {{staleCount}} },
+              "importedCount": { "I64": {{importedCount}} }
+            }
+          },
+          "error": null,
+          "message": "",
+          "refresh_hints": []
+        }
+        """;
 
     private static string HostSuccessWorldDocument(string path, string name) =>
         $$"""

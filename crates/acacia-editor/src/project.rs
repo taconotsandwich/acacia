@@ -862,13 +862,86 @@ pub fn save_project_world_from_state(state: &EditorState) -> Result<(), EditorPr
     Ok(())
 }
 
-pub fn refresh_project_assets(state: &mut EditorState) -> Result<(), EditorProjectError> {
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ProjectAssetRefreshMode {
+    ScanOnly,
+    ImportStale,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct ProjectAssetRefreshOptions {
+    pub mode: ProjectAssetRefreshMode,
+}
+
+impl ProjectAssetRefreshOptions {
+    pub fn scan_only() -> Self {
+        Self {
+            mode: ProjectAssetRefreshMode::ScanOnly,
+        }
+    }
+
+    pub fn import_stale() -> Self {
+        Self {
+            mode: ProjectAssetRefreshMode::ImportStale,
+        }
+    }
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ProjectAssetRefreshOutcome {
+    pub asset_count: usize,
+    pub stale_count: usize,
+    pub imported_count: usize,
+}
+
+pub fn refresh_project_assets(
+    state: &mut EditorState,
+) -> Result<ProjectAssetRefreshOutcome, EditorProjectError> {
+    refresh_project_assets_with_options(state, ProjectAssetRefreshOptions::scan_only())
+}
+
+pub fn refresh_project_assets_with_options(
+    state: &mut EditorState,
+    options: ProjectAssetRefreshOptions,
+) -> Result<ProjectAssetRefreshOutcome, EditorProjectError> {
     let project_dir = open_project_dir_from_state(state)?;
     let assets = load_asset_registry_with_scan(&project_dir, AssetLifecycleScan::Full)?;
+    let stale_source_paths = stale_source_paths_from_assets(&assets);
+    let stale_count = stale_source_paths.len();
     state.set_assets(assets);
     refresh_data_asset_type_names(state, &project_dir);
-    state.report_info("Asset registry refreshed.", "assets");
-    Ok(())
+
+    let imported_count = match options.mode {
+        ProjectAssetRefreshMode::ScanOnly => 0,
+        ProjectAssetRefreshMode::ImportStale => {
+            import_project_asset_sources(state, stale_source_paths)?.len()
+        }
+    };
+    let asset_count = state.snapshot().assets.len();
+
+    match options.mode {
+        ProjectAssetRefreshMode::ScanOnly => {
+            state.report_info("Asset registry refreshed.", "assets");
+        }
+        ProjectAssetRefreshMode::ImportStale if imported_count == 0 => {
+            state.report_info(
+                "Asset registry refreshed; no stale assets to reimport.",
+                "assets",
+            );
+        }
+        ProjectAssetRefreshMode::ImportStale => {
+            state.report_info(
+                format!("Asset registry refreshed and reimported {imported_count} stale assets."),
+                "assets",
+            );
+        }
+    }
+
+    Ok(ProjectAssetRefreshOutcome {
+        asset_count,
+        stale_count,
+        imported_count,
+    })
 }
 
 /// Refresh asset rows after a successful script build without running a full
@@ -4787,19 +4860,12 @@ pub fn reimport_stale_project_assets(
     state: &mut EditorState,
 ) -> Result<Vec<AssetId>, EditorProjectError> {
     let project_dir = open_project_dir_from_state(state)?;
-    let mut stale_source_paths =
-        load_asset_registry_with_scan(&project_dir, AssetLifecycleScan::Full)?
-            .into_iter()
-            .filter(|asset| asset.lifecycle_state == AssetLifecycleState::ImportStale)
-            .map(|asset| source_path_from_registry_path(&asset.path))
-            .collect::<Vec<_>>();
-    stale_source_paths.sort();
-    stale_source_paths.dedup();
+    let assets = load_asset_registry_with_scan(&project_dir, AssetLifecycleScan::Full)?;
+    let stale_source_paths = stale_source_paths_from_assets(&assets);
+    state.set_assets(assets);
+    refresh_data_asset_type_names(state, &project_dir);
+    let imported = import_project_asset_sources(state, stale_source_paths)?;
 
-    let mut imported = Vec::new();
-    for source_path in stale_source_paths {
-        imported.push(import_project_asset(state, &source_path, true)?);
-    }
     if imported.is_empty() {
         state.report_info("No stale assets to reimport.", "assets");
     } else {
@@ -4807,6 +4873,28 @@ pub fn reimport_stale_project_assets(
             format!("Reimported {} stale assets.", imported.len()),
             "assets",
         );
+    }
+    Ok(imported)
+}
+
+fn stale_source_paths_from_assets(assets: &[AssetEntry]) -> Vec<String> {
+    let mut stale_source_paths = assets
+        .iter()
+        .filter(|asset| asset.lifecycle_state == AssetLifecycleState::ImportStale)
+        .map(|asset| source_path_from_registry_path(&asset.path))
+        .collect::<Vec<_>>();
+    stale_source_paths.sort();
+    stale_source_paths.dedup();
+    stale_source_paths
+}
+
+fn import_project_asset_sources(
+    state: &mut EditorState,
+    source_paths: Vec<String>,
+) -> Result<Vec<AssetId>, EditorProjectError> {
+    let mut imported = Vec::new();
+    for source_path in source_paths {
+        imported.push(import_project_asset(state, &source_path, true)?);
     }
     Ok(imported)
 }
