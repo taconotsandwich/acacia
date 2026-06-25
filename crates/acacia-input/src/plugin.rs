@@ -102,6 +102,7 @@ struct InputScratch {
     current_device_ids: hashbrown::HashSet<DeviceId>,
     active_maps_owned: Vec<String>,
     active_action_ids: Vec<ActionId>,
+    consume_all_action_ids: Vec<ActionId>,
 }
 
 impl InputResource {
@@ -499,12 +500,15 @@ impl InputResource {
         // 8. Enforce consume_all contexts
         for ctx in self.context_stack.iter() {
             if ctx.descriptor.consume_all {
-                let map_refs: Vec<&str> = ctx.descriptor.maps.iter().map(|s| s.as_str()).collect();
-                let action_ids = self.action_maps.active_action_ids(&map_refs);
+                self.action_maps.active_action_ids_for_map_names_into(
+                    &ctx.descriptor.maps,
+                    &mut self.scratch.consume_all_action_ids,
+                );
                 self.intent_log
-                    .consume_all_for_context(&action_ids, self.frame);
+                    .consume_all_for_context(&self.scratch.consume_all_action_ids, self.frame);
             }
         }
+        self.scratch.consume_all_action_ids.clear();
 
         // 9. Capture a frame snapshot and push to rolling history
         self.action_maps
@@ -580,12 +584,15 @@ impl InputResource {
 
         for ctx in self.context_stack.iter() {
             if ctx.descriptor.consume_all {
-                let map_refs: Vec<&str> = ctx.descriptor.maps.iter().map(|s| s.as_str()).collect();
-                let action_ids = self.action_maps.active_action_ids(&map_refs);
+                self.action_maps.active_action_ids_for_map_names_into(
+                    &ctx.descriptor.maps,
+                    &mut self.scratch.consume_all_action_ids,
+                );
                 self.intent_log
-                    .consume_all_for_context(&action_ids, self.frame);
+                    .consume_all_for_context(&self.scratch.consume_all_action_ids, self.frame);
             }
         }
+        self.scratch.consume_all_action_ids.clear();
 
         self.action_maps
             .active_action_ids_into(&active_map_refs, &mut self.scratch.active_action_ids);
@@ -1365,6 +1372,70 @@ path = "XRController/Left/Marker"
             .expect("presence marker should emit a pass-through event");
         assert_eq!(evt.phase, ActionPhase::Performed);
         assert!(evt.value.as_bool());
+    }
+
+    #[test]
+    fn consume_all_reuses_action_id_scratch() {
+        let config = crate::config::InputConfig::from_toml(
+            r#"
+[input]
+log_capacity = 64
+
+[input.maps.Gameplay.actions.Jump]
+type = "Button"
+
+[[input.maps.Gameplay.actions.Jump.bindings]]
+path = "Keyboard/Space"
+
+[input.maps.Gameplay.actions.Fire]
+type = "Button"
+
+[[input.maps.Gameplay.actions.Fire.bindings]]
+path = "Mouse/LeftButton"
+"#,
+        )
+        .unwrap();
+        let mut res = InputResource::with_config(&config).unwrap();
+        res.context_stack
+            .push(crate::context::InputContextDescriptor {
+                name: "Gameplay".to_string(),
+                priority: 0,
+                maps: vec!["Gameplay".to_string()],
+                consume_all: true,
+                modal: false,
+            });
+        let jump_id = ActionId(res.interner.lookup("Gameplay/Jump").unwrap());
+        let mut provider = MockProvider::with_keyboard_and_mouse();
+        provider.enqueue(RawInputEvent {
+            device_id: DeviceId(0),
+            control_path: "Keyboard/Space".to_string(),
+            value: ActionValue::Bool(true),
+        });
+        res.set_provider(Box::new(provider));
+
+        res.poll_tick();
+        let capacity = res.scratch.consume_all_action_ids.capacity();
+        assert!(capacity >= 2);
+        assert!(res.scratch.consume_all_action_ids.is_empty());
+        assert!(
+            !res.intent_log.was_pressed_this_frame(
+                jump_id,
+                res.frame,
+                Some(crate::intent_log::CONSUME_ALL_BIT)
+            ),
+            "consume_all context should mark this frame's intent with the reserved bit"
+        );
+
+        let mut provider = MockProvider::with_keyboard_and_mouse();
+        provider.enqueue(RawInputEvent {
+            device_id: DeviceId(0),
+            control_path: "Keyboard/Space".to_string(),
+            value: ActionValue::Bool(false),
+        });
+        res.set_provider(Box::new(provider));
+        res.poll_tick();
+        assert_eq!(res.scratch.consume_all_action_ids.capacity(), capacity);
+        assert!(res.scratch.consume_all_action_ids.is_empty());
     }
 
     #[test]

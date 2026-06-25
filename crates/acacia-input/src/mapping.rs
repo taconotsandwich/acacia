@@ -128,6 +128,21 @@ impl ActionMapSet {
         }
     }
 
+    pub(crate) fn active_action_ids_for_map_names_into(
+        &self,
+        active_maps: &[String],
+        ids: &mut Vec<ActionId>,
+    ) {
+        ids.clear();
+        for map_name in active_maps {
+            if let Some(map) = self.maps.get(map_name.as_str()) {
+                for action_def in map.actions.values() {
+                    ids.push(action_def.action_id);
+                }
+            }
+        }
+    }
+
     pub fn custom_value_schema(&self, type_id: u64) -> Option<&CustomValueSchema> {
         self.value_schemas.get(&type_id)
     }
