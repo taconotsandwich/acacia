@@ -1,4 +1,5 @@
 use std::collections::{HashMap, HashSet};
+use std::sync::Mutex;
 
 use acacia_ecs::Resource;
 use acacia_image::{Image, ImageFormat};
@@ -51,6 +52,19 @@ fn orthographic_2d(width: f32, height: f32) -> [f32; 16] {
     ]
 }
 
+fn view_matrix_key(matrix: &[f32; 16]) -> [u32; 16] {
+    matrix.map(f32::to_bits)
+}
+
+fn cache_bytes_changed(cache: &mut Vec<u8>, bytes: &[u8]) -> bool {
+    if cache.as_slice() == bytes {
+        return false;
+    }
+    cache.clear();
+    cache.extend_from_slice(bytes);
+    true
+}
+
 pub struct ImageTextureEntry {
     pub texture: wgpu::Texture,
     pub view: wgpu::TextureView,
@@ -91,6 +105,27 @@ pub struct UiGpuBuffers {
     /// keyed by texture key. Reused across frames; a texture is reallocated only
     /// when its dimensions change.
     pub video_surfaces: HashMap<u32, (wgpu::Texture, wgpu::TextureView)>,
+
+    upload_cache: Mutex<UiUploadCache>,
+}
+
+#[derive(Default)]
+struct UiUploadCache {
+    view_matrices: HashMap<usize, [u32; 16]>,
+    rect_bytes: Vec<u8>,
+    text_bytes: Vec<u8>,
+    shadow_bytes: Vec<u8>,
+    image_bytes: Vec<u8>,
+}
+
+impl UiUploadCache {
+    fn clear(&mut self) {
+        self.view_matrices.clear();
+        self.rect_bytes.clear();
+        self.text_bytes.clear();
+        self.shadow_bytes.clear();
+        self.image_bytes.clear();
+    }
 }
 
 impl Resource for UiGpuBuffers {}
@@ -126,6 +161,7 @@ impl UiGpuBuffers {
             view_stride: 0,
             image_textures: HashMap::new(),
             video_surfaces: HashMap::new(),
+            upload_cache: Mutex::new(UiUploadCache::default()),
         }
     }
 
@@ -213,6 +249,10 @@ impl UiGpuBuffers {
         }
 
         if changed {
+            self.upload_cache
+                .lock()
+                .expect("ui upload cache poisoned")
+                .clear();
             self.rebuild_rect_bind_group(device, pipeline_res);
             self.rebuild_text_bind_group(device, pipeline_res);
             self.rebuild_shadow_bind_group(device, pipeline_res);
@@ -643,6 +683,14 @@ impl UiGpuBuffers {
         let Some(buf) = &self.view_buffer else {
             return;
         };
+        let key = view_matrix_key(matrix);
+        {
+            let mut cache = self.upload_cache.lock().expect("ui upload cache poisoned");
+            if cache.view_matrices.get(&index) == Some(&key) {
+                return;
+            }
+            cache.view_matrices.insert(index, key);
+        }
         queue.write_buffer(
             buf,
             u64::from(self.view_dynamic_offset(index)),
@@ -673,7 +721,14 @@ impl UiGpuBuffers {
         if instances.is_empty() {
             return;
         }
-        queue.write_buffer(buf, 0, bytemuck::cast_slice(instances));
+        let bytes = bytemuck::cast_slice(instances);
+        let should_upload = {
+            let mut cache = self.upload_cache.lock().expect("ui upload cache poisoned");
+            cache_bytes_changed(&mut cache.rect_bytes, bytes)
+        };
+        if should_upload {
+            queue.write_buffer(buf, 0, bytes);
+        }
     }
 
     pub fn upload_shadow_instances(&self, queue: &wgpu::Queue, instances: &[UiShadowInstance]) {
@@ -683,7 +738,14 @@ impl UiGpuBuffers {
         if instances.is_empty() {
             return;
         }
-        queue.write_buffer(buf, 0, bytemuck::cast_slice(instances));
+        let bytes = bytemuck::cast_slice(instances);
+        let should_upload = {
+            let mut cache = self.upload_cache.lock().expect("ui upload cache poisoned");
+            cache_bytes_changed(&mut cache.shadow_bytes, bytes)
+        };
+        if should_upload {
+            queue.write_buffer(buf, 0, bytes);
+        }
     }
 
     pub fn upload_text_instances(&self, queue: &wgpu::Queue, instances: &[UiTextInstance]) {
@@ -693,7 +755,14 @@ impl UiGpuBuffers {
         if instances.is_empty() {
             return;
         }
-        queue.write_buffer(buf, 0, bytemuck::cast_slice(instances));
+        let bytes = bytemuck::cast_slice(instances);
+        let should_upload = {
+            let mut cache = self.upload_cache.lock().expect("ui upload cache poisoned");
+            cache_bytes_changed(&mut cache.text_bytes, bytes)
+        };
+        if should_upload {
+            queue.write_buffer(buf, 0, bytes);
+        }
     }
 
     pub fn upload_image_instances(&self, queue: &wgpu::Queue, instances: &[UiTextInstance]) {
@@ -703,7 +772,14 @@ impl UiGpuBuffers {
         if instances.is_empty() {
             return;
         }
-        queue.write_buffer(buf, 0, bytemuck::cast_slice(instances));
+        let bytes = bytemuck::cast_slice(instances);
+        let should_upload = {
+            let mut cache = self.upload_cache.lock().expect("ui upload cache poisoned");
+            cache_bytes_changed(&mut cache.image_bytes, bytes)
+        };
+        if should_upload {
+            queue.write_buffer(buf, 0, bytes);
+        }
     }
 
     pub fn upload_atlas(&self, queue: &wgpu::Queue, data: &[u8], width: u32, height: u32) {
@@ -738,5 +814,29 @@ impl UiGpuBuffers {
 impl Default for UiGpuBuffers {
     fn default() -> Self {
         Self::new()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn view_matrix_key_tracks_bitwise_matrix_changes() {
+        let first = orthographic_2d(800.0, 600.0);
+        let same = orthographic_2d(800.0, 600.0);
+        let resized = orthographic_2d(1024.0, 600.0);
+
+        assert_eq!(view_matrix_key(&first), view_matrix_key(&same));
+        assert_ne!(view_matrix_key(&first), view_matrix_key(&resized));
+    }
+
+    #[test]
+    fn cache_bytes_changed_skips_identical_payloads() {
+        let mut cache = Vec::new();
+        assert!(cache_bytes_changed(&mut cache, &[1, 2, 3]));
+        assert!(!cache_bytes_changed(&mut cache, &[1, 2, 3]));
+        assert!(cache_bytes_changed(&mut cache, &[1, 2, 4]));
+        assert_eq!(cache, vec![1, 2, 4]);
     }
 }

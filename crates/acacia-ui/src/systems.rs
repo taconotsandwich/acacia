@@ -1,7 +1,7 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::{hash_map::Entry, HashMap, HashSet};
 
 use acacia_app::Time;
-use acacia_ecs::World;
+use acacia_ecs::{Resource, World};
 use acacia_image::Image;
 use acacia_loader::{AssetServer, BinaryAsset, CatalogEntry, HandleState};
 use acacia_sprite::{Sprite, TextureAtlas};
@@ -23,8 +23,8 @@ use crate::transition;
 
 use crate::canvas::{CanvasScaleMode, CanvasScreenMatchMode, UICanvas};
 use crate::canvas_state::{
-    UICanvasState, UiDocumentAssets, UiDocumentStore, UiEvent, UiEventQueue, UiEventType,
-    UiFontAssets,
+    TextMeasureKey, UICanvasState, UiDocumentAssets, UiDocumentStore, UiEvent, UiEventQueue,
+    UiEventType, UiFontAssets,
 };
 use crate::css_loader::ExternalStylesheet;
 use crate::dom::{DomNode, DomTree};
@@ -34,6 +34,62 @@ use crate::geometry_cache::{GeometryCache, NodeGeometry};
 struct ResolvedUiImage {
     uv_min: [f32; 2],
     uv_max: [f32; 2],
+}
+
+#[derive(Default, Clone)]
+pub struct UiFrameContext {
+    window_sizes: HashMap<WindowId, (f32, f32)>,
+    window_scales: HashMap<WindowId, f32>,
+    camera_viewports: HashMap<acacia_core::Entity, [f32; 4]>,
+    authoring_preview: Option<UiScreenCameraAuthoringPreview>,
+}
+
+impl Resource for UiFrameContext {}
+
+#[derive(Default)]
+struct UiGpuUploadScratch {
+    image_keys: Vec<String>,
+    screen_view_matrices: Vec<(usize, [f32; 2])>,
+    resolved_image_instances: Vec<UiTextInstance>,
+}
+
+impl Resource for UiGpuUploadScratch {}
+
+impl UiFrameContext {
+    fn rebuild(&mut self, world: &World) {
+        window_logical_sizes_into(world, &mut self.window_sizes);
+        window_scale_factors_into(world, &mut self.window_scales);
+        screen_camera_viewports_into(world, &mut self.camera_viewports);
+        self.authoring_preview = world
+            .get_resource::<UiScreenCameraAuthoringPreview>()
+            .cloned();
+    }
+
+    fn from_world(world: &World) -> Self {
+        let mut context = Self::default();
+        context.rebuild(world);
+        context
+    }
+}
+
+pub fn ui_frame_context_system(world: &mut World) {
+    let mut context = world
+        .remove_resource::<UiFrameContext>()
+        .unwrap_or_default();
+    context.rebuild(world);
+    world.insert_resource(context);
+}
+
+fn ui_frame_context_ptr(
+    world: &World,
+    fallback: &mut Option<UiFrameContext>,
+) -> *const UiFrameContext {
+    if let Some(context) = world.get_resource::<UiFrameContext>() {
+        context as *const UiFrameContext
+    } else {
+        *fallback = Some(UiFrameContext::from_world(world));
+        fallback.as_ref().expect("fallback was just inserted") as *const UiFrameContext
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -198,7 +254,8 @@ fn mark_canvas_layout_dirty(state: &mut UICanvasState) {
         node.dirty.insert(DirtyFlags::PAINT_DIRTY);
     }
     state.shaped_text.clear();
-    state.measure_cache.clear();
+    state.shaped_text_keys.clear();
+    state.shaped_text_atlas_keys.clear();
     state.geometry_cache.clear();
 }
 
@@ -281,6 +338,8 @@ pub fn build_canvas_state_from_doc(
         layout_tree,
         paint_list: PaintList::new(),
         shaped_text: HashMap::new(),
+        shaped_text_keys: HashMap::new(),
+        shaped_text_atlas_keys: HashMap::new(),
         measure_cache: HashMap::new(),
         stylesheets: doc.stylesheets.clone(),
         pending_css_keys,
@@ -621,11 +680,8 @@ pub fn ui_transition_system(world: &mut World) {
 // ---------------------------------------------------------------------------
 
 pub fn ui_layout_system(world: &mut World) {
-    let window_sizes = window_logical_sizes(world);
-    let authoring_preview = world
-        .get_resource::<UiScreenCameraAuthoringPreview>()
-        .cloned();
-    let camera_viewports = screen_camera_viewports(world);
+    let mut fallback_context = None;
+    let frame_context_ptr = ui_frame_context_ptr(world, &mut fallback_context);
 
     // Text leaves shape themselves during layout via taffy's measure hook, so
     // the layout system borrows the FontSystem. It may be absent (e.g. before
@@ -639,12 +695,13 @@ pub fn ui_layout_system(world: &mut World) {
     let Some(store) = world.get_resource_mut::<UiDocumentStore>() else {
         return;
     };
+    let frame_context = unsafe { &*frame_context_ptr };
     for (_entity, state) in store.iter_mut() {
         let Some((vp_w, vp_h)) = canvas_viewport_size(
             state,
-            &window_sizes,
-            authoring_preview.as_ref(),
-            &camera_viewports,
+            &frame_context.window_sizes,
+            frame_context.authoring_preview.as_ref(),
+            &frame_context.camera_viewports,
         ) else {
             continue;
         };
@@ -662,21 +719,6 @@ pub fn ui_layout_system(world: &mut World) {
             continue;
         }
 
-        // Evict cached shapes for nodes whose layout is dirty: their text or
-        // style may have changed, so stale shapes must not be reused.
-        for i in 0..state.dom.nodes.len() {
-            if state.dom.nodes[i]
-                .dirty
-                .intersects(DirtyFlags::LAYOUT_DIRTY)
-            {
-                let idx = i as u32;
-                state
-                    .measure_cache
-                    .retain(|(node_idx, _), _| *node_idx != idx);
-                state.shaped_text.remove(&idx);
-            }
-        }
-
         // Run taffy, shaping text leaves on demand at the width taffy probes.
         // SAFETY: FontSystem and UiDocumentStore are disjoint resources; the
         // closure only touches the borrowed `state` plus the font system,
@@ -684,7 +726,6 @@ pub fn ui_layout_system(world: &mut World) {
         let UICanvasState {
             dom,
             layout_tree,
-            shaped_text,
             measure_cache,
             ..
         } = state;
@@ -692,15 +733,7 @@ pub fn ui_layout_system(world: &mut World) {
             canvas_w,
             canvas_h,
             |known, available, _id, ctx, _style| {
-                measure_text_node(
-                    dom,
-                    shaped_text,
-                    measure_cache,
-                    font_system_ptr,
-                    known,
-                    available,
-                    ctx,
-                )
+                measure_text_node(dom, measure_cache, font_system_ptr, known, available, ctx)
             },
         );
 
@@ -740,6 +773,23 @@ fn width_bucket(width: f32) -> u32 {
     width.round().max(0.0) as u32
 }
 
+fn text_measure_key(
+    node_index: u32,
+    width_bucket: u32,
+    text: &str,
+    style: &ComputedStyle,
+) -> TextMeasureKey {
+    TextMeasureKey {
+        node_index,
+        width_bucket,
+        text: text.to_string(),
+        font_family: style.font_family.clone(),
+        font_size_bits: style.font_size.to_bits(),
+        font_weight: style.font_weight,
+        line_height_bits: style.line_height.to_bits(),
+    }
+}
+
 /// taffy measure hook for a single leaf. Text leaves shape at the candidate
 /// width and report their intrinsic size; everything else reports `ZERO` so
 /// taffy uses the node's own style.
@@ -749,8 +799,7 @@ fn width_bucket(width: f32) -> u32 {
 #[allow(clippy::too_many_arguments)]
 fn measure_text_node(
     dom: &DomTree,
-    shaped_text: &mut HashMap<u32, ShapedText>,
-    measure_cache: &mut HashMap<(u32, u32), ShapedText>,
+    measure_cache: &mut HashMap<TextMeasureKey, ShapedText>,
     font_system_ptr: *mut FontSystem,
     known: taffy::Size<Option<f32>>,
     available: taffy::Size<taffy::AvailableSpace>,
@@ -785,22 +834,20 @@ fn measure_text_node(
     }
 
     let bucket = width_bucket(max_width);
-    let key = (idx, bucket);
-    if !measure_cache.contains_key(&key) {
-        // SAFETY: FontSystem and UiDocumentStore are disjoint resources; the
-        // layout system holds no other live borrow of the font system.
-        let fs = unsafe { &mut *font_system_ptr };
-        let shaped = shape_node_text(fs, &node.computed_style, text, max_width);
-        measure_cache.insert(key, shaped);
-    }
-    let shaped = &measure_cache[&key];
+    let key = text_measure_key(idx, bucket, text, &node.computed_style);
+    let shaped = match measure_cache.entry(key) {
+        Entry::Occupied(entry) => entry.into_mut(),
+        Entry::Vacant(entry) => {
+            // SAFETY: FontSystem and UiDocumentStore are disjoint resources; the
+            // layout system holds no other live borrow of the font system.
+            let fs = unsafe { &mut *font_system_ptr };
+            entry.insert(shape_node_text(fs, &node.computed_style, text, max_width))
+        }
+    };
     let size = taffy::Size {
         width: shaped.width.max(0.0),
         height: shaped.height.max(0.0),
     };
-    // Keep the paint-facing shape in sync with the most recent measure so the
-    // final-width reshape only re-runs when widths actually diverge.
-    shaped_text.insert(idx, shaped.clone());
     size
 }
 
@@ -845,8 +892,14 @@ fn reshape_text_at_final_widths(state: &mut UICanvasState, font_system_ptr: *mut
         };
         let final_width = state.layout_tree.layout(taffy_id).width;
         let bucket = width_bucket(final_width);
-        if let Some(shaped) = state.measure_cache.get(&(idx, bucket)) {
+        let key = text_measure_key(idx, bucket, &text, &state.dom.nodes[i].computed_style);
+        if state.shaped_text_keys.get(&idx) == Some(&key) {
+            continue;
+        }
+        if let Some(shaped) = state.measure_cache.get(&key) {
             // Already shaped at this width during measurement; reuse it.
+            state.shaped_text_keys.insert(idx, key);
+            state.shaped_text_atlas_keys.remove(&idx);
             state.shaped_text.insert(idx, shaped.clone());
             continue;
         }
@@ -854,7 +907,9 @@ fn reshape_text_at_final_widths(state: &mut UICanvasState, font_system_ptr: *mut
         // only by this system for the duration of the call.
         let fs = unsafe { &mut *font_system_ptr };
         let shaped = shape_node_text(fs, &state.dom.nodes[i].computed_style, &text, final_width);
-        state.measure_cache.insert((idx, bucket), shaped.clone());
+        state.measure_cache.insert(key.clone(), shaped.clone());
+        state.shaped_text_keys.insert(idx, key);
+        state.shaped_text_atlas_keys.remove(&idx);
         state.shaped_text.insert(idx, shaped);
     }
 }
@@ -867,8 +922,8 @@ fn logical_size_from_window_state(ws: &WindowState) -> (f32, f32) {
     )
 }
 
-fn window_logical_sizes(world: &World) -> HashMap<WindowId, (f32, f32)> {
-    let mut sizes = HashMap::new();
+fn window_logical_sizes_into(world: &World, sizes: &mut HashMap<WindowId, (f32, f32)>) {
+    sizes.clear();
     if let Some(windows) = world.get_resource::<Windows>() {
         for id in windows.ids() {
             if let Some(state) = windows.get(id) {
@@ -882,11 +937,10 @@ fn window_logical_sizes(world: &World) -> HashMap<WindowId, (f32, f32)> {
     if sizes.is_empty() {
         sizes.insert(PRIMARY_WINDOW_ID, (1920.0, 1080.0));
     }
-    sizes
 }
 
-fn window_scale_factors(world: &World) -> HashMap<WindowId, f32> {
-    let mut scales = HashMap::new();
+fn window_scale_factors_into(world: &World, scales: &mut HashMap<WindowId, f32>) {
+    scales.clear();
     if let Some(windows) = world.get_resource::<Windows>() {
         for id in windows.ids() {
             if let Some(state) = windows.get(id) {
@@ -897,21 +951,6 @@ fn window_scale_factors(world: &World) -> HashMap<WindowId, f32> {
     if let Some(ws) = world.get_resource::<WindowState>() {
         scales.insert(PRIMARY_WINDOW_ID, (ws.scale_factor as f32).max(0.0001));
     }
-    scales
-}
-
-fn window_scale(world: &World, id: WindowId) -> f32 {
-    if let Some(windows) = world.get_resource::<Windows>() {
-        if let Some(state) = windows.get(id) {
-            return (state.scale_factor as f32).max(0.0001);
-        }
-    }
-    if id == PRIMARY_WINDOW_ID {
-        if let Some(state) = world.get_resource::<WindowState>() {
-            return (state.scale_factor as f32).max(0.0001);
-        }
-    }
-    1.0
 }
 
 fn authoring_screen_camera_target(
@@ -945,8 +984,11 @@ fn sanitized_normalized_viewport(viewport: [f32; 4]) -> [f32; 4] {
     }
 }
 
-fn screen_camera_viewports(world: &World) -> HashMap<acacia_core::Entity, [f32; 4]> {
-    let mut viewports = HashMap::new();
+fn screen_camera_viewports_into(
+    world: &World,
+    viewports: &mut HashMap<acacia_core::Entity, [f32; 4]>,
+) {
+    viewports.clear();
     world.query_each::<(acacia_core::Entity, &acacia_render::Camera3D), ()>(|(entity, camera)| {
         viewports.insert(
             entity,
@@ -961,7 +1003,6 @@ fn screen_camera_viewports(world: &World) -> HashMap<acacia_core::Entity, [f32; 
     world.query_each::<(acacia_core::Entity, &acacia_sprite::Camera2D), ()>(|(entity, camera)| {
         viewports.insert(entity, sanitized_normalized_viewport(camera.viewport));
     });
-    viewports
 }
 
 fn screen_camera_viewport_for_state(
@@ -1081,11 +1122,14 @@ pub fn ui_font_asset_sync_system(world: &mut World) {
         };
         let server = unsafe { &*server_ptr };
 
-        for entry in server.iter_entries().into_iter().filter(is_font_entry) {
-            font_assets
-                .handles
-                .entry(entry.asset_id)
-                .or_insert_with(|| server.load::<BinaryAsset>(entry.asset_id));
+        if !font_assets.catalog_scanned {
+            for entry in server.iter_entries().into_iter().filter(is_font_entry) {
+                font_assets
+                    .handles
+                    .entry(entry.asset_id)
+                    .or_insert_with(|| server.load::<BinaryAsset>(entry.asset_id));
+            }
+            font_assets.catalog_scanned = true;
         }
 
         let mut loaded = Vec::new();
@@ -1142,6 +1186,8 @@ fn asset_extension(key: &str) -> Option<&str> {
 fn mark_all_text_dirty(store: &mut UiDocumentStore) {
     for (_entity, state) in store.iter_mut() {
         state.shaped_text.clear();
+        state.shaped_text_keys.clear();
+        state.shaped_text_atlas_keys.clear();
         state.geometry_cache.clear();
         for node in &mut state.dom.nodes {
             if node.text_content.is_some() {
@@ -1180,6 +1226,11 @@ pub fn ui_text_shaping_system(world: &mut World) {
                 continue;
             }
             let font_size = node.computed_style.font_size;
+            if let Some(shape_key) = state.shaped_text_keys.get(&idx) {
+                if state.shaped_text_atlas_keys.get(&idx) == Some(shape_key) {
+                    continue;
+                }
+            }
             let Some(shaped) = state.shaped_text.get_mut(&idx) else {
                 continue;
             };
@@ -1188,6 +1239,9 @@ pub fn ui_text_shaping_system(world: &mut World) {
             let fs = unsafe { &mut *font_system_ptr };
             let atlas = unsafe { &mut *atlas_ptr };
             populate_glyph_uvs(shaped, fs, atlas, font_size);
+            if let Some(shape_key) = state.shaped_text_keys.get(&idx) {
+                state.shaped_text_atlas_keys.insert(idx, shape_key.clone());
+            }
         }
     }
 }
@@ -1237,15 +1291,12 @@ fn populate_glyph_uvs(
 // ---------------------------------------------------------------------------
 
 pub fn ui_paint_system(world: &mut World) {
-    let window_sizes = window_logical_sizes(world);
-    let window_scales = window_scale_factors(world);
-    let authoring_preview = world
-        .get_resource::<UiScreenCameraAuthoringPreview>()
-        .cloned();
-    let camera_viewports = screen_camera_viewports(world);
+    let mut fallback_context = None;
+    let frame_context_ptr = ui_frame_context_ptr(world, &mut fallback_context);
     let Some(store) = world.get_resource_mut::<UiDocumentStore>() else {
         return;
     };
+    let frame_context = unsafe { &*frame_context_ptr };
 
     let mut overlay_builder = DrawListBuilder::new();
     let mut overlay_entries = Vec::new();
@@ -1300,17 +1351,23 @@ pub fn ui_paint_system(world: &mut World) {
             world_placement: state.world_placement,
             view_index,
             layout_size,
-            screen_rect: window_sizes.get(&state.target_window).copied().and_then(
-                |(vp_w, vp_h)| {
-                    let scale_factor = window_scales
+            screen_rect: frame_context
+                .window_sizes
+                .get(&state.target_window)
+                .copied()
+                .and_then(|(vp_w, vp_h)| {
+                    let scale_factor = frame_context
+                        .window_scales
                         .get(&state.target_window)
                         .copied()
                         .unwrap_or(1.0);
-                    let authoring_rect =
-                        authoring_screen_camera_target(state, authoring_preview.as_ref())
-                            .map(|target| target.rect);
+                    let authoring_rect = authoring_screen_camera_target(
+                        state,
+                        frame_context.authoring_preview.as_ref(),
+                    )
+                    .map(|target| target.rect);
                     let runtime_viewport =
-                        screen_camera_viewport_for_state(state, &camera_viewports);
+                        screen_camera_viewport_for_state(state, &frame_context.camera_viewports);
                     screen_space_rect(
                         state,
                         vp_w,
@@ -1319,8 +1376,7 @@ pub fn ui_paint_system(world: &mut World) {
                         authoring_rect,
                         runtime_viewport,
                     )
-                },
-            ),
+                }),
             pixels_per_unit: state.pixels_per_unit,
             world_size: state.world_size,
             depth_test: state.depth_test,
@@ -1881,6 +1937,8 @@ fn ui_pipeline_target_format(
 }
 
 pub fn ui_gpu_upload_system(world: &mut World) {
+    let mut fallback_context = None;
+    let frame_context_ptr = ui_frame_context_ptr(world, &mut fallback_context);
     let target_settings = world
         .get_resource::<acacia_render::RenderTargetSettings>()
         .copied()
@@ -1908,7 +1966,6 @@ pub fn ui_gpu_upload_system(world: &mut World) {
     if draw_list.batches.is_empty() {
         return;
     }
-    let image_keys = ui_image_keys(draw_list);
     let draw_list_ptr: *const UiDrawList = draw_list;
 
     let Some(gpu) = world.get_resource::<acacia_gpu::GpuDevice>() else {
@@ -1931,14 +1988,24 @@ pub fn ui_gpu_upload_system(world: &mut World) {
     };
     let atlas_ptr: *mut GlyphAtlas = atlas;
 
-    let (vp_w, vp_h) = window_logical_sizes(world)
+    let frame_context = unsafe { &*frame_context_ptr };
+    let (vp_w, vp_h) = frame_context
+        .window_sizes
         .get(&PRIMARY_WINDOW_ID)
         .copied()
         .unwrap_or((1920.0, 1080.0));
-    let screen_view_matrices = ui_screen_view_matrices(world);
     let view_matrix_count = ui_view_matrix_count(world);
 
+    let mut upload_scratch = world
+        .remove_resource::<UiGpuUploadScratch>()
+        .unwrap_or_default();
+    unsafe {
+        ui_image_keys_into(&*draw_list_ptr, &mut upload_scratch.image_keys);
+    }
+    ui_screen_view_matrices_into(world, &mut upload_scratch.screen_view_matrices);
+
     let Some(gpu_buffers) = world.get_resource_mut::<UiGpuBuffers>() else {
+        world.insert_resource(upload_scratch);
         return;
     };
 
@@ -1973,17 +2040,20 @@ pub fn ui_gpu_upload_system(world: &mut World) {
             device,
             queue,
             pipeline_res,
-            &image_keys,
+            &upload_scratch.image_keys,
         );
-        let resolved_image_instances;
         let image_instances = if sprite_uvs.is_empty() {
             &draw_list.image_instances
         } else {
-            resolved_image_instances = resolved_ui_image_instances(draw_list, &sprite_uvs);
-            &resolved_image_instances
+            resolved_ui_image_instances_into(
+                draw_list,
+                &sprite_uvs,
+                &mut upload_scratch.resolved_image_instances,
+            );
+            &upload_scratch.resolved_image_instances
         };
         gpu_buffers.upload_view_matrix(queue, vp_w, vp_h);
-        for (view_index, [width, height]) in &screen_view_matrices {
+        for (view_index, [width, height]) in &upload_scratch.screen_view_matrices {
             gpu_buffers.upload_orthographic_view_matrix_at(queue, *view_index, *width, *height);
         }
         gpu_buffers.upload_shadow_instances(queue, &draw_list.shadow_instances);
@@ -1996,6 +2066,7 @@ pub fn ui_gpu_upload_system(world: &mut World) {
             atlas.clear_dirty();
         }
     }
+    world.insert_resource(upload_scratch);
 }
 
 /// Like [`ui_gpu_upload_system`] but accepts an external GPU device reference
@@ -2003,6 +2074,8 @@ pub fn ui_gpu_upload_system(world: &mut World) {
 /// stored as a world resource (e.g. in the editor where it lives on the engine
 /// struct behind an `Arc`).
 pub fn ui_gpu_upload_with_device(world: &mut World, gpu: &acacia_gpu::GpuDevice) {
+    let mut fallback_context = None;
+    let frame_context_ptr = ui_frame_context_ptr(world, &mut fallback_context);
     let target_settings = world
         .get_resource::<acacia_render::RenderTargetSettings>()
         .copied()
@@ -2028,7 +2101,6 @@ pub fn ui_gpu_upload_with_device(world: &mut World, gpu: &acacia_gpu::GpuDevice)
     if draw_list.batches.is_empty() {
         return;
     }
-    let image_keys = ui_image_keys(draw_list);
     let draw_list_ptr: *const UiDrawList = draw_list;
 
     let asset_server_ptr = world
@@ -2046,14 +2118,24 @@ pub fn ui_gpu_upload_with_device(world: &mut World, gpu: &acacia_gpu::GpuDevice)
     };
     let atlas_ptr: *mut GlyphAtlas = atlas;
 
-    let (vp_w, vp_h) = window_logical_sizes(world)
+    let frame_context = unsafe { &*frame_context_ptr };
+    let (vp_w, vp_h) = frame_context
+        .window_sizes
         .get(&PRIMARY_WINDOW_ID)
         .copied()
         .unwrap_or((1920.0, 1080.0));
-    let screen_view_matrices = ui_screen_view_matrices(world);
     let view_matrix_count = ui_view_matrix_count(world);
 
+    let mut upload_scratch = world
+        .remove_resource::<UiGpuUploadScratch>()
+        .unwrap_or_default();
+    unsafe {
+        ui_image_keys_into(&*draw_list_ptr, &mut upload_scratch.image_keys);
+    }
+    ui_screen_view_matrices_into(world, &mut upload_scratch.screen_view_matrices);
+
     let Some(gpu_buffers) = world.get_resource_mut::<UiGpuBuffers>() else {
+        world.insert_resource(upload_scratch);
         return;
     };
 
@@ -2086,17 +2168,20 @@ pub fn ui_gpu_upload_with_device(world: &mut World, gpu: &acacia_gpu::GpuDevice)
             device,
             queue,
             pipeline_res,
-            &image_keys,
+            &upload_scratch.image_keys,
         );
-        let resolved_image_instances;
         let image_instances = if sprite_uvs.is_empty() {
             &draw_list.image_instances
         } else {
-            resolved_image_instances = resolved_ui_image_instances(draw_list, &sprite_uvs);
-            &resolved_image_instances
+            resolved_ui_image_instances_into(
+                draw_list,
+                &sprite_uvs,
+                &mut upload_scratch.resolved_image_instances,
+            );
+            &upload_scratch.resolved_image_instances
         };
         gpu_buffers.upload_view_matrix(queue, vp_w, vp_h);
-        for (view_index, [width, height]) in &screen_view_matrices {
+        for (view_index, [width, height]) in &upload_scratch.screen_view_matrices {
             gpu_buffers.upload_orthographic_view_matrix_at(queue, *view_index, *width, *height);
         }
         gpu_buffers.upload_shadow_instances(queue, &draw_list.shadow_instances);
@@ -2109,11 +2194,12 @@ pub fn ui_gpu_upload_with_device(world: &mut World, gpu: &acacia_gpu::GpuDevice)
             atlas.clear_dirty();
         }
     }
+    world.insert_resource(upload_scratch);
 }
 
-fn ui_image_keys(draw_list: &UiDrawList) -> Vec<String> {
+fn ui_image_keys_into(draw_list: &UiDrawList, keys: &mut Vec<String>) {
+    keys.clear();
     let mut seen = HashSet::new();
-    let mut keys = Vec::new();
     for batch in &draw_list.batches {
         if batch.kind != BatchKind::Image || batch.instance_count == 0 {
             continue;
@@ -2125,7 +2211,6 @@ fn ui_image_keys(draw_list: &UiDrawList) -> Vec<String> {
             keys.push(key.to_string());
         }
     }
-    keys
 }
 
 fn ui_view_matrix_count(world: &World) -> usize {
@@ -2150,15 +2235,14 @@ fn max_view_index(entries: &[UiCanvasDrawEntry]) -> u32 {
         .unwrap_or(0)
 }
 
-fn ui_screen_view_matrices(world: &World) -> Vec<(usize, [f32; 2])> {
-    let mut matrices = Vec::new();
+fn ui_screen_view_matrices_into(world: &World, matrices: &mut Vec<(usize, [f32; 2])>) {
+    matrices.clear();
     if let Some(list) = world.get_resource::<UiOverlayDrawList>() {
-        push_screen_view_matrices(&mut matrices, &list.entries);
+        push_screen_view_matrices(matrices, &list.entries);
     }
     if let Some(list) = world.get_resource::<UiScreenCameraDrawList>() {
-        push_screen_view_matrices(&mut matrices, &list.entries);
+        push_screen_view_matrices(matrices, &list.entries);
     }
-    matrices
 }
 
 fn push_screen_view_matrices(matrices: &mut Vec<(usize, [f32; 2])>, entries: &[UiCanvasDrawEntry]) {
@@ -2242,11 +2326,21 @@ fn sprite_ui_image_uv(sprite: &Sprite, atlas: &TextureAtlas) -> ResolvedUiImage 
     }
 }
 
-fn resolved_ui_image_instances(
+fn resolved_ui_image_instances_into(
     draw_list: &UiDrawList,
     sprite_uvs: &HashMap<String, ResolvedUiImage>,
-) -> Vec<UiTextInstance> {
-    let mut instances = draw_list.image_instances.clone();
+    output: &mut Vec<UiTextInstance>,
+) {
+    output.clear();
+    output.extend_from_slice(&draw_list.image_instances);
+    resolve_ui_image_instances_in_place(draw_list, sprite_uvs, output);
+}
+
+fn resolve_ui_image_instances_in_place(
+    draw_list: &UiDrawList,
+    sprite_uvs: &HashMap<String, ResolvedUiImage>,
+    instances: &mut [UiTextInstance],
+) {
     for batch in &draw_list.batches {
         if batch.kind != BatchKind::Image || batch.instance_count == 0 {
             continue;
@@ -2266,7 +2360,6 @@ fn resolved_ui_image_instances(
             instance.uv_max = resolved.uv_max;
         }
     }
-    instances
 }
 
 // ---------------------------------------------------------------------------
@@ -2364,20 +2457,23 @@ pub fn canvas_position_from_window(
     state: &UICanvasState,
     window_position: [f32; 2],
 ) -> Option<[f32; 2]> {
-    let sizes = window_logical_sizes(world);
+    let mut fallback_context = None;
+    let frame_context_ptr = ui_frame_context_ptr(world, &mut fallback_context);
+    let frame_context = unsafe { &*frame_context_ptr };
     if state.render_mode == crate::canvas::RenderMode::WorldSpace {
-        return world_space_canvas_position(world, state, window_position, &sizes);
+        return world_space_canvas_position(
+            world,
+            state,
+            window_position,
+            &frame_context.window_sizes,
+        );
     }
-    let authoring_preview = world
-        .get_resource::<UiScreenCameraAuthoringPreview>()
-        .cloned();
-    let camera_viewports = screen_camera_viewports(world);
-    let runtime_viewport = screen_camera_viewport_for_state(state, &camera_viewports);
+    let runtime_viewport = screen_camera_viewport_for_state(state, &frame_context.camera_viewports);
     canvas_pointer_position(
         state,
         window_position,
-        &sizes,
-        authoring_preview.as_ref(),
+        &frame_context.window_sizes,
+        frame_context.authoring_preview.as_ref(),
         runtime_viewport,
     )
 }
@@ -2582,7 +2678,14 @@ fn canvas_pointer_position(
 }
 
 pub fn ui_input_system(world: &mut World) {
-    let scale = window_scale(world, PRIMARY_WINDOW_ID);
+    let mut fallback_context = None;
+    let frame_context_ptr = ui_frame_context_ptr(world, &mut fallback_context);
+    let frame_context = unsafe { &*frame_context_ptr };
+    let scale = frame_context
+        .window_scales
+        .get(&PRIMARY_WINDOW_ID)
+        .copied()
+        .unwrap_or(1.0);
     let (window_mx, window_my, any_held, pointer_down, pointer_up, scroll_delta) = {
         let Some(input) = world.get_resource::<acacia_input::InputResource>() else {
             return;
@@ -2609,11 +2712,6 @@ pub fn ui_input_system(world: &mut World) {
         (mx, my, held, pointer_down, pointer_up, scroll)
     };
 
-    let window_sizes = window_logical_sizes(world);
-    let authoring_preview = world
-        .get_resource::<UiScreenCameraAuthoringPreview>()
-        .cloned();
-    let camera_viewports = screen_camera_viewports(world);
     let world_space_pointer_positions = {
         let mut positions = HashMap::new();
         if let Some(store) = world.get_resource::<UiDocumentStore>() {
@@ -2625,7 +2723,7 @@ pub fn ui_input_system(world: &mut World) {
                             world,
                             state,
                             [window_mx, window_my],
-                            &window_sizes,
+                            &frame_context.window_sizes,
                         ),
                     );
                 }
@@ -2656,9 +2754,9 @@ pub fn ui_input_system(world: &mut World) {
             canvas_pointer_position(
                 state,
                 [window_mx, window_my],
-                &window_sizes,
-                authoring_preview.as_ref(),
-                screen_camera_viewport_for_state(state, &camera_viewports),
+                &frame_context.window_sizes,
+                frame_context.authoring_preview.as_ref(),
+                screen_camera_viewport_for_state(state, &frame_context.camera_viewports),
             )
         };
         let event_position = canvas_position.unwrap_or([window_mx, window_my]);
@@ -2873,6 +2971,8 @@ mod tests {
             layout_tree,
             paint_list: PaintList::new(),
             shaped_text: HashMap::new(),
+            shaped_text_keys: HashMap::new(),
+            shaped_text_atlas_keys: HashMap::new(),
             measure_cache: HashMap::new(),
             stylesheets: Vec::new(),
             pending_css_keys: Vec::new(),
@@ -3037,16 +3137,23 @@ mod tests {
                 state.layout_tree.layout(taffy_id).width
             };
             let bucket = width_bucket(final_width);
+            let key = text_measure_key(
+                text_child_idx(),
+                bucket,
+                state.dom.nodes[text_child_idx() as usize]
+                    .text_content
+                    .as_deref()
+                    .unwrap(),
+                &state.dom.nodes[text_child_idx() as usize].computed_style,
+            );
             assert!(
-                state
-                    .measure_cache
-                    .contains_key(&(text_child_idx(), bucket)),
+                state.measure_cache.contains_key(&key),
                 "final-width shape should be cached at bucket {bucket}"
             );
             let entries_for_text = state
                 .measure_cache
                 .keys()
-                .filter(|(idx, _)| *idx == text_child_idx())
+                .filter(|key| key.node_index == text_child_idx())
                 .count();
             // The final reshape reuses the measure bucket (definite width path),
             // so only one bucket is stored for the text node.
@@ -3066,6 +3173,174 @@ mod tests {
             cache_len_before,
             "clean re-layout should not change the measure cache"
         );
+    }
+
+    #[test]
+    fn dirty_same_size_layout_reuses_existing_final_shape() {
+        let (mut world, entity) = world_with_text_in_container(60.0, "hello world wrapping text");
+        ui_layout_system(&mut world);
+
+        let (shape_ptr_before, key_before) = {
+            let store = world.get_resource::<UiDocumentStore>().unwrap();
+            let state = store.get(entity).unwrap();
+            let shaped = state.shaped_text.get(&text_child_idx()).unwrap();
+            (
+                shaped as *const ShapedText as usize,
+                state
+                    .shaped_text_keys
+                    .get(&text_child_idx())
+                    .expect("final shape key should be tracked")
+                    .clone(),
+            )
+        };
+
+        {
+            let store = world.get_resource_mut::<UiDocumentStore>().unwrap();
+            let state = store.get_mut(entity).unwrap();
+            for node in &mut state.dom.nodes {
+                node.dirty.insert(DirtyFlags::LAYOUT_DIRTY);
+                node.dirty.insert(DirtyFlags::PAINT_DIRTY);
+            }
+        }
+
+        ui_layout_system(&mut world);
+
+        let store = world.get_resource::<UiDocumentStore>().unwrap();
+        let state = store.get(entity).unwrap();
+        let shaped = state.shaped_text.get(&text_child_idx()).unwrap();
+        let shape_ptr_after = shaped as *const ShapedText as usize;
+        assert_eq!(
+            shape_ptr_after, shape_ptr_before,
+            "unchanged final-width text shape should stay in place across dirty layout"
+        );
+        assert_eq!(
+            state.shaped_text_keys.get(&text_child_idx()),
+            Some(&key_before),
+            "same final-width shape should retain the same cache key"
+        );
+    }
+
+    #[test]
+    fn text_shaping_skips_already_atlas_resolved_shape() {
+        let (mut world, entity) = world_with_text_in_container(120.0, "hello world");
+        world.insert_resource(GlyphAtlas::new());
+        ui_layout_system(&mut world);
+        ui_text_shaping_system(&mut world);
+
+        let first_glyph_x = {
+            let store = world.get_resource::<UiDocumentStore>().unwrap();
+            let state = store.get(entity).unwrap();
+            assert!(
+                state.shaped_text_atlas_keys.contains_key(&text_child_idx()),
+                "first shaping pass should mark atlas resolution"
+            );
+            state
+                .shaped_text
+                .get(&text_child_idx())
+                .unwrap()
+                .lines
+                .first()
+                .unwrap()
+                .glyphs
+                .first()
+                .unwrap()
+                .x
+        };
+
+        {
+            let store = world.get_resource_mut::<UiDocumentStore>().unwrap();
+            let state = store.get_mut(entity).unwrap();
+            state.dom.nodes[text_child_idx() as usize]
+                .dirty
+                .insert(DirtyFlags::PAINT_DIRTY);
+        }
+
+        ui_text_shaping_system(&mut world);
+
+        let store = world.get_resource::<UiDocumentStore>().unwrap();
+        let state = store.get(entity).unwrap();
+        let second_glyph_x = state
+            .shaped_text
+            .get(&text_child_idx())
+            .unwrap()
+            .lines
+            .first()
+            .unwrap()
+            .glyphs
+            .first()
+            .unwrap()
+            .x;
+        assert_eq!(
+            second_glyph_x, first_glyph_x,
+            "re-shaping an already atlas-resolved shape must not reapply glyph offsets"
+        );
+    }
+
+    #[test]
+    fn font_asset_sync_discovers_catalog_fonts_once() {
+        let first_font = acacia_core::AssetId::new();
+        let non_font = acacia_core::AssetId::new();
+        let second_font = acacia_core::AssetId::new();
+
+        let mut server = AssetServer::new();
+        let mut catalog = acacia_loader::DevelopmentCatalog::new();
+        catalog.register(
+            first_font,
+            "BinaryAsset",
+            ".acacia-cache/font.bin",
+            Some("assets/fonts/first.ttf"),
+        );
+        catalog.register(
+            non_font,
+            "BinaryAsset",
+            ".acacia-cache/not-font.bin",
+            Some("assets/data/not-font.bin"),
+        );
+        server.add_catalog(catalog);
+
+        let mut world = World::new();
+        world.insert_resource(server);
+        world.insert_resource(UiFontAssets::new());
+
+        ui_font_asset_sync_system(&mut world);
+
+        {
+            let fonts = world.get_resource::<UiFontAssets>().unwrap();
+            assert!(
+                fonts.catalog_scanned,
+                "font catalog should be marked scanned"
+            );
+            assert!(
+                fonts.handles.contains_key(&first_font),
+                "font entry should be requested"
+            );
+            assert_eq!(
+                fonts.handles.len(),
+                1,
+                "non-font binary entries should not be requested"
+            );
+        }
+
+        {
+            let server = world.get_resource_mut::<AssetServer>().unwrap();
+            let mut later_catalog = acacia_loader::DevelopmentCatalog::new();
+            later_catalog.register(
+                second_font,
+                "BinaryAsset",
+                ".acacia-cache/second-font.bin",
+                Some("assets/fonts/second.otf"),
+            );
+            server.add_catalog(later_catalog);
+        }
+
+        ui_font_asset_sync_system(&mut world);
+
+        let fonts = world.get_resource::<UiFontAssets>().unwrap();
+        assert!(
+            !fonts.handles.contains_key(&second_font),
+            "font discovery is cached and should not rescan every frame"
+        );
+        assert_eq!(fonts.handles.len(), 1);
     }
 
     #[test]
@@ -3355,7 +3630,8 @@ mod tests {
             },
         );
 
-        let instances = resolved_ui_image_instances(&draw_list, &sprite_uvs);
+        let mut instances = Vec::new();
+        resolved_ui_image_instances_into(&draw_list, &sprite_uvs, &mut instances);
         assert_eq!(instances[0].uv_min, [0.25, 0.5]);
         assert_eq!(instances[0].uv_max, [0.5, 0.75]);
         assert_eq!(instances[1].uv_min, [0.25, 0.5]);
