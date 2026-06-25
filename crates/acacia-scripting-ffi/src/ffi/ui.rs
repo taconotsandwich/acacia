@@ -1022,6 +1022,15 @@ pub unsafe extern "C" fn acacia_ui_element_set_text(
             set_last_error("dom node index out of bounds");
             return StatusCode::InvalidArgument;
         }
+        let current_text = state
+            .dom
+            .node(dom_index)
+            .text_content
+            .as_deref()
+            .unwrap_or("");
+        if current_text == text {
+            return StatusCode::Ok;
+        }
         state.dom.node_mut(dom_index).text_content =
             if text.is_empty() { None } else { Some(text) };
         state.dom.mark_dirty(
@@ -1093,23 +1102,58 @@ pub unsafe extern "C" fn acacia_ui_element_set_attribute(
         }
         let dirty = {
             let node = state.dom.node_mut(dom_index);
-            set_node_attribute(node, &name, value.clone());
+            let current_attr = node
+                .attributes
+                .iter()
+                .find(|(key, _)| key == &name)
+                .map(|(_, existing)| existing.clone());
             match name.as_str() {
                 "id" => {
-                    node.id = if value.is_empty() { None } else { Some(value) };
+                    let next_id = if value.is_empty() {
+                        None
+                    } else {
+                        Some(value.clone())
+                    };
+                    if current_attr.as_deref() == Some(value.as_str()) && node.id == next_id {
+                        return StatusCode::Ok;
+                    }
+                    set_node_attribute(node, &name, value.clone());
+                    node.id = next_id;
                     DirtyFlags::STYLE_DIRTY
                 }
                 "class" => {
-                    node.classes = value.split_whitespace().map(String::from).collect();
+                    let next_classes: Vec<String> =
+                        value.split_whitespace().map(String::from).collect();
+                    if current_attr.as_deref() == Some(value.as_str())
+                        && node.classes == next_classes
+                    {
+                        return StatusCode::Ok;
+                    }
+                    set_node_attribute(node, &name, value.clone());
+                    node.classes = next_classes;
                     DirtyFlags::STYLE_DIRTY
                 }
                 "style" => {
+                    if current_attr.as_deref() == Some(value.as_str()) {
+                        return StatusCode::Ok;
+                    }
+                    set_node_attribute(node, &name, value.clone());
                     DirtyFlags::STYLE_DIRTY | DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY
                 }
                 _ if name.starts_with("style:") => {
+                    if current_attr.as_deref() == Some(value.as_str()) {
+                        return StatusCode::Ok;
+                    }
+                    set_node_attribute(node, &name, value.clone());
                     DirtyFlags::STYLE_DIRTY | DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY
                 }
-                _ => DirtyFlags::empty(),
+                _ => {
+                    if current_attr.as_deref() == Some(value.as_str()) {
+                        return StatusCode::Ok;
+                    }
+                    set_node_attribute(node, &name, value.clone());
+                    DirtyFlags::empty()
+                }
             }
         };
         if !dirty.is_empty() {
@@ -1252,6 +1296,16 @@ pub unsafe extern "C" fn acacia_ui_element_set_style(
         }
         let node = state.dom.node_mut(dom_index);
         let style_attr_name = format!("style:{property}");
+        let current_attr = node
+            .attributes
+            .iter()
+            .find(|(key, _)| key == &style_attr_name)
+            .map(|(_, existing)| existing.clone());
+        if (value.is_empty() && current_attr.is_none())
+            || current_attr.as_deref() == Some(value.as_str())
+        {
+            return StatusCode::Ok;
+        }
         if value.is_empty() {
             remove_node_attribute(node, &style_attr_name);
         } else {
@@ -1388,10 +1442,11 @@ pub unsafe extern "C" fn acacia_ui_element_add_class(
             return StatusCode::InvalidArgument;
         }
         let node = state.dom.node_mut(dom_index);
-        if !node.classes.iter().any(|c| c == &class) {
-            node.classes.push(class);
-            sync_class_attribute(node);
+        if node.classes.iter().any(|c| c == &class) {
+            return StatusCode::Ok;
         }
+        node.classes.push(class);
+        sync_class_attribute(node);
         state.dom.mark_dirty(dom_index, DirtyFlags::STYLE_DIRTY);
         StatusCode::Ok
     }) {
@@ -1446,6 +1501,9 @@ pub unsafe extern "C" fn acacia_ui_element_remove_class(
             return StatusCode::InvalidArgument;
         }
         let node = state.dom.node_mut(dom_index);
+        if !node.classes.iter().any(|c| c == &class) {
+            return StatusCode::Ok;
+        }
         node.classes.retain(|c| c != &class);
         sync_class_attribute(node);
         state.dom.mark_dirty(dom_index, DirtyFlags::STYLE_DIRTY);
@@ -1691,6 +1749,8 @@ mod tests {
             layout_tree: acacia_ui_layout::LayoutTree::new(),
             paint_list: acacia_ui_paint::PaintList::new(),
             shaped_text: std::collections::HashMap::new(),
+            shaped_text_keys: std::collections::HashMap::new(),
+            shaped_text_atlas_keys: std::collections::HashMap::new(),
             measure_cache: std::collections::HashMap::new(),
             stylesheets: Vec::new(),
             pending_css_keys: Vec::new(),
@@ -1731,6 +1791,32 @@ mod tests {
         store.insert(e, state);
 
         (ffi_e, e)
+    }
+
+    fn query_div_handle(ffi_e: FfiEntity) -> u64 {
+        let selector = b"div";
+        let mut handle: u64 = 0;
+        let status = unsafe {
+            acacia_ui_query(ffi_e, selector.as_ptr(), selector.len() as i32, &mut handle)
+        };
+        assert_eq!(status, StatusCode::Ok);
+        handle
+    }
+
+    fn clear_dom_dirty(world: &mut World, entity: acacia_core::Entity) {
+        let store = world
+            .get_resource_mut::<acacia_ui::UiDocumentStore>()
+            .unwrap();
+        let state = store.get_mut(entity).unwrap();
+        for node in &mut state.dom.nodes {
+            node.dirty = DirtyFlags::empty();
+        }
+    }
+
+    fn node_dirty(world: &World, entity: acacia_core::Entity, dom_index: u32) -> DirtyFlags {
+        let store = world.get_resource::<acacia_ui::UiDocumentStore>().unwrap();
+        let state = store.get(entity).unwrap();
+        state.dom.node(dom_index).dirty
     }
 
     fn default_ffi_canvas() -> FfiUiCanvas {
@@ -2152,6 +2238,24 @@ mod tests {
     }
 
     #[test]
+    fn set_text_same_value_does_not_dirty_dom() {
+        let mut world = setup();
+        let (ffi_e, entity) = setup_with_canvas(&mut world);
+        set_world_ptr(&mut world as *mut World);
+
+        let handle = query_div_handle(ffi_e);
+        clear_dom_dirty(&mut world, entity);
+
+        let text = b"Hello";
+        let status =
+            unsafe { acacia_ui_element_set_text(handle, text.as_ptr(), text.len() as i32) };
+        assert_eq!(status, StatusCode::Ok);
+        assert!(node_dirty(&world, entity, 1).is_empty());
+
+        clear_world_ptr();
+    }
+
+    #[test]
     fn set_text_accepts_empty_null_pointer() {
         let mut world = setup();
         set_world_ptr(&mut world as *mut World);
@@ -2235,6 +2339,45 @@ mod tests {
     }
 
     #[test]
+    fn add_existing_class_does_not_dirty_dom() {
+        let mut world = setup();
+        let (ffi_e, entity) = setup_with_canvas(&mut world);
+        set_world_ptr(&mut world as *mut World);
+
+        let handle = query_div_handle(ffi_e);
+        let class = b"highlight";
+        let status =
+            unsafe { acacia_ui_element_add_class(handle, class.as_ptr(), class.len() as i32) };
+        assert_eq!(status, StatusCode::Ok);
+        clear_dom_dirty(&mut world, entity);
+
+        let status =
+            unsafe { acacia_ui_element_add_class(handle, class.as_ptr(), class.len() as i32) };
+        assert_eq!(status, StatusCode::Ok);
+        assert!(node_dirty(&world, entity, 1).is_empty());
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn remove_missing_class_does_not_dirty_dom() {
+        let mut world = setup();
+        let (ffi_e, entity) = setup_with_canvas(&mut world);
+        set_world_ptr(&mut world as *mut World);
+
+        let handle = query_div_handle(ffi_e);
+        clear_dom_dirty(&mut world, entity);
+
+        let class = b"missing";
+        let status =
+            unsafe { acacia_ui_element_remove_class(handle, class.as_ptr(), class.len() as i32) };
+        assert_eq!(status, StatusCode::Ok);
+        assert!(node_dirty(&world, entity, 1).is_empty());
+
+        clear_world_ptr();
+    }
+
+    #[test]
     fn set_and_get_attribute() {
         let mut world = setup();
         set_world_ptr(&mut world as *mut World);
@@ -2276,6 +2419,42 @@ mod tests {
         assert_eq!(val, "42");
 
         unsafe { acacia_ui_free_string(ptr, len) };
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn set_attribute_same_value_does_not_dirty_dom() {
+        let mut world = setup();
+        let (ffi_e, entity) = setup_with_canvas(&mut world);
+        set_world_ptr(&mut world as *mut World);
+
+        let handle = query_div_handle(ffi_e);
+        let name = b"class";
+        let value = b"primary disabled";
+        let status = unsafe {
+            acacia_ui_element_set_attribute(
+                handle,
+                name.as_ptr(),
+                name.len() as i32,
+                value.as_ptr(),
+                value.len() as i32,
+            )
+        };
+        assert_eq!(status, StatusCode::Ok);
+        clear_dom_dirty(&mut world, entity);
+
+        let status = unsafe {
+            acacia_ui_element_set_attribute(
+                handle,
+                name.as_ptr(),
+                name.len() as i32,
+                value.as_ptr(),
+                value.len() as i32,
+            )
+        };
+        assert_eq!(status, StatusCode::Ok);
+        assert!(node_dirty(&world, entity, 1).is_empty());
 
         clear_world_ptr();
     }
@@ -2373,6 +2552,42 @@ mod tests {
         assert_eq!(result, "red");
 
         unsafe { acacia_ui_free_string(ptr, len) };
+
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn set_style_same_value_does_not_dirty_dom() {
+        let mut world = setup();
+        let (ffi_e, entity) = setup_with_canvas(&mut world);
+        set_world_ptr(&mut world as *mut World);
+
+        let handle = query_div_handle(ffi_e);
+        let prop = b"color";
+        let value = b"red";
+        let status = unsafe {
+            acacia_ui_element_set_style(
+                handle,
+                prop.as_ptr(),
+                prop.len() as i32,
+                value.as_ptr(),
+                value.len() as i32,
+            )
+        };
+        assert_eq!(status, StatusCode::Ok);
+        clear_dom_dirty(&mut world, entity);
+
+        let status = unsafe {
+            acacia_ui_element_set_style(
+                handle,
+                prop.as_ptr(),
+                prop.len() as i32,
+                value.as_ptr(),
+                value.len() as i32,
+            )
+        };
+        assert_eq!(status, StatusCode::Ok);
+        assert!(node_dirty(&world, entity, 1).is_empty());
 
         clear_world_ptr();
     }
