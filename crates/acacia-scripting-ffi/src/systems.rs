@@ -565,10 +565,14 @@ pub fn script_fixed_update_parallel(world: &mut World, fixed_delta_time: f32) {
     let begin_script_frame = dispatcher.begin_script_frame;
     let end_script_frame = dispatcher.end_script_frame;
 
-    let slots = collect_sorted_slots(world);
+    let mut scratch = world
+        .remove_resource::<ScriptDispatchScratch>()
+        .unwrap_or_default();
+    collect_script_slots_into(world, true, &mut scratch.active_slots);
 
     {
         let Some(_world_guard) = world_ptr::enter_world_ptr(wp.0) else {
+            world.insert_resource(scratch);
             return;
         };
         let _deferred_guard = DeferredDispatchGuard::enter();
@@ -576,7 +580,7 @@ pub fn script_fixed_update_parallel(world: &mut World, fixed_delta_time: f32) {
             ManagedScriptFrameGuard::enter(begin_script_frame, end_script_frame);
         dispatch_slots_tick(
             wp,
-            &slots,
+            &scratch.active_slots,
             on_fixed,
             on_sync_from_ecs,
             on_sync_to_ecs,
@@ -584,6 +588,7 @@ pub fn script_fixed_update_parallel(world: &mut World, fixed_delta_time: f32) {
             CallbackMask::CB_FIXED,
         );
     }
+    world.insert_resource(scratch);
     script_commands::flush_core_commands(world);
     crate::domain_commands::flush_domain_commands(world);
     script_commands::flush_world_commands(world);
@@ -609,10 +614,14 @@ pub fn script_late_update_parallel(world: &mut World, delta_time: f32) {
     let begin_script_frame = dispatcher.begin_script_frame;
     let end_script_frame = dispatcher.end_script_frame;
 
-    let slots = collect_sorted_slots(world);
+    let mut scratch = world
+        .remove_resource::<ScriptDispatchScratch>()
+        .unwrap_or_default();
+    collect_script_slots_into(world, true, &mut scratch.active_slots);
 
     {
         let Some(_world_guard) = world_ptr::enter_world_ptr(wp.0) else {
+            world.insert_resource(scratch);
             return;
         };
         let _deferred_guard = DeferredDispatchGuard::enter();
@@ -620,7 +629,7 @@ pub fn script_late_update_parallel(world: &mut World, delta_time: f32) {
             ManagedScriptFrameGuard::enter(begin_script_frame, end_script_frame);
         dispatch_slots_tick(
             wp,
-            &slots,
+            &scratch.active_slots,
             on_late,
             on_sync_from_ecs,
             on_sync_to_ecs,
@@ -628,6 +637,7 @@ pub fn script_late_update_parallel(world: &mut World, delta_time: f32) {
             CallbackMask::CB_LATE,
         );
     }
+    world.insert_resource(scratch);
     script_commands::flush_core_commands(world);
     crate::domain_commands::flush_domain_commands(world);
     script_commands::flush_world_commands(world);
@@ -2256,6 +2266,58 @@ mod tests {
             6,
             "all 6 scripts must get on_late_update"
         );
+    }
+
+    #[test]
+    fn parallel_fixed_and_late_reuse_dispatch_scratch() {
+        let _guard = PAR_TEST_LOCK.lock().unwrap();
+        clear_world_ptr();
+        reset_par_counts();
+
+        let mut world = setup_world_with_par_dispatcher();
+        for i in 0..8u64 {
+            let tid = ScriptTypeId(590 + i);
+            let name = format!("ParScratch{}", i);
+            register_script_type(&mut world, tid, &name, CallbackMask::ALL);
+            let entity = world.spawn();
+            add_script(
+                &mut world,
+                entity,
+                tid,
+                5900 + i * 10,
+                CallbackMask::ALL,
+                true,
+                true,
+            );
+        }
+
+        script_fixed_update_parallel(&mut world, 0.02);
+        let capacity = world
+            .resource::<ScriptDispatchScratch>()
+            .active_slots
+            .capacity();
+        assert!(capacity >= 8);
+        assert_eq!(PAR_FIXED_COUNT.load(Ordering::SeqCst), 8);
+
+        script_fixed_update_parallel(&mut world, 0.02);
+        assert_eq!(
+            world
+                .resource::<ScriptDispatchScratch>()
+                .active_slots
+                .capacity(),
+            capacity
+        );
+        assert_eq!(PAR_FIXED_COUNT.load(Ordering::SeqCst), 16);
+
+        script_late_update_parallel(&mut world, 0.016);
+        assert_eq!(
+            world
+                .resource::<ScriptDispatchScratch>()
+                .active_slots
+                .capacity(),
+            capacity
+        );
+        assert_eq!(PAR_LATE_COUNT.load(Ordering::SeqCst), 8);
     }
 
     #[test]
