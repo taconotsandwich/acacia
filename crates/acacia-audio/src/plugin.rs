@@ -51,6 +51,15 @@ impl acacia_ecs::Resource for AudioAssetLoadersRegistered {}
 
 struct AudioSystemsRegistered;
 
+#[derive(Default)]
+struct AudioCleanupScratch {
+    alive_entities: HashSet<Entity>,
+    alive_sources: HashSet<AudioSourceKey>,
+    dead_entries: Vec<AudioSourceKey>,
+}
+
+impl acacia_ecs::Resource for AudioCleanupScratch {}
+
 struct AudioNoOutputSink {
     _command_rx: crossbeam_channel::Receiver<AudioCommand>,
 }
@@ -140,6 +149,10 @@ fn build_audio_plugin(app: &mut App, output_mode: AudioOutputMode) {
         .is_none()
     {
         app.add_resource(AudioSourceVelocityCache::default());
+    }
+
+    if app.world.get_resource::<AudioCleanupScratch>().is_none() {
+        app.add_resource(AudioCleanupScratch::default());
     }
 
     if app.schedule.insert_marker::<AudioSystemsRegistered>() {
@@ -545,39 +558,43 @@ fn play_on_start_source(state: &mut AudioState, key: AudioSourceKey, source: &Au
 fn audio_source_cleanup(
     alive_sources_3d: Query<'_, Entity, (With<AudioSource3D>, Active)>,
     alive_sources_2d: Query<'_, Entity, (With<AudioSource2D>, Active)>,
+    mut scratch: ResMut<'_, AudioCleanupScratch>,
     state: Option<ResMut<'_, AudioState>>,
     velocity_cache: Option<ResMut<'_, AudioSourceVelocityCache>>,
 ) {
+    let scratch = &mut *scratch;
+    scratch.alive_entities.clear();
+    scratch.alive_sources.clear();
+    scratch.dead_entries.clear();
+
     let Some(mut state) = state else { return };
 
-    let mut alive_entities: HashSet<Entity> = HashSet::new();
-    let alive: HashSet<AudioSourceKey> = {
-        let mut set = HashSet::new();
-        for entity in alive_sources_3d.iter() {
-            alive_entities.insert(entity);
-            set.insert(AudioSourceKey {
-                entity,
-                domain: AudioSourceDomain::Source3D,
-            });
-        }
-        for entity in alive_sources_2d.iter() {
-            alive_entities.insert(entity);
-            set.insert(AudioSourceKey {
-                entity,
-                domain: AudioSourceDomain::Source2D,
-            });
-        }
-        set
-    };
+    for entity in alive_sources_3d.iter() {
+        scratch.alive_entities.insert(entity);
+        scratch.alive_sources.insert(AudioSourceKey {
+            entity,
+            domain: AudioSourceDomain::Source3D,
+        });
+    }
+    for entity in alive_sources_2d.iter() {
+        scratch.alive_entities.insert(entity);
+        scratch.alive_sources.insert(AudioSourceKey {
+            entity,
+            domain: AudioSourceDomain::Source2D,
+        });
+    }
 
-    let dead_entries: Vec<AudioSourceKey> = state
-        .tracked_audio_sources
-        .keys()
-        .filter(|e| !alive.contains(e))
-        .copied()
-        .collect();
+    {
+        let alive_sources = &scratch.alive_sources;
+        let dead_entries = &mut scratch.dead_entries;
+        for key in state.tracked_audio_sources.keys() {
+            if !alive_sources.contains(key) {
+                dead_entries.push(*key);
+            }
+        }
+    }
 
-    for key in dead_entries {
+    for key in scratch.dead_entries.drain(..) {
         if let Some(voice_ids) = state.tracked_audio_sources.remove(&key) {
             for voice_id in voice_ids {
                 let _ = state.command_tx.send(AudioCommand::StopVoice {
@@ -594,8 +611,11 @@ fn audio_source_cleanup(
     if let Some(mut velocity_cache) = velocity_cache {
         velocity_cache
             .positions
-            .retain(|entity, _| alive_entities.contains(entity));
+            .retain(|entity, _| scratch.alive_entities.contains(entity));
     }
+
+    scratch.alive_entities.clear();
+    scratch.alive_sources.clear();
 }
 
 #[cfg(test)]
@@ -631,6 +651,7 @@ mod tests {
             tracked_audio_sources: HashMap::new(),
         });
         app.add_resource(AudioSourceVelocityCache::default());
+        app.add_resource(AudioCleanupScratch::default());
         app.add_system(Phase::LateUpdate, audio_source_cleanup);
         (app, rx)
     }
@@ -643,6 +664,7 @@ mod tests {
 
         assert!(app.world.get_resource::<AudioState>().is_some());
         assert!(app.world.get_resource::<ListenerState>().is_some());
+        assert!(app.world.get_resource::<AudioCleanupScratch>().is_some());
         assert!(app
             .world
             .get_resource::<AudioAssetLoadersRegistered>()
@@ -809,6 +831,7 @@ mod tests {
         let mut app = App::new();
         app.world
             .register_component::<AudioSource3D>("AudioSource3D");
+        app.add_resource(AudioCleanupScratch::default());
         app.add_system(Phase::LateUpdate, audio_source_cleanup);
         app.update();
     }
@@ -817,6 +840,49 @@ mod tests {
     fn cleanup_noop_with_no_tracked_audio_sources() {
         let (mut app, _rx) = setup_app();
         app.update();
+    }
+
+    #[test]
+    fn cleanup_reuses_scratch_buffers() {
+        let (mut app, _rx) = setup_app();
+        let live = app.world.spawn();
+        app.world.add_component(live, AudioSource3D::default());
+        let dead = app.world.spawn();
+
+        {
+            let state = app.world.resource_mut::<AudioState>();
+            state
+                .tracked_audio_sources
+                .insert(source3d_key(live), vec![VoiceId(10)]);
+            state
+                .tracked_audio_sources
+                .insert(source3d_key(dead), vec![VoiceId(11)]);
+        }
+
+        {
+            let scratch = app.world.resource_mut::<AudioCleanupScratch>();
+            scratch.alive_entities.reserve(4);
+            scratch.alive_sources.reserve(4);
+            scratch.dead_entries.reserve(4);
+        }
+        let capacities = {
+            let scratch = app.world.resource::<AudioCleanupScratch>();
+            (
+                scratch.alive_entities.capacity(),
+                scratch.alive_sources.capacity(),
+                scratch.dead_entries.capacity(),
+            )
+        };
+
+        app.update();
+
+        let scratch = app.world.resource::<AudioCleanupScratch>();
+        assert!(scratch.alive_entities.is_empty());
+        assert!(scratch.alive_sources.is_empty());
+        assert!(scratch.dead_entries.is_empty());
+        assert_eq!(scratch.alive_entities.capacity(), capacities.0);
+        assert_eq!(scratch.alive_sources.capacity(), capacities.1);
+        assert_eq!(scratch.dead_entries.capacity(), capacities.2);
     }
 
     #[test]
