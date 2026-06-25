@@ -30,6 +30,7 @@ use crate::resources::PhysicsWorld2D;
 #[derive(Default)]
 pub struct CharacterMotionBuffer2D {
     pub(crate) motions: Vec<(Entity, Vec2)>,
+    pub(crate) motion_map: HashMap<Entity, Vec2>,
 }
 
 impl CharacterMotionBuffer2D {
@@ -247,16 +248,19 @@ pub fn character_move_2d(
     mut motion_buffer: ResMut<CharacterMotionBuffer2D>,
     physics_worlds: ResMut<PhysicsWorlds2D>,
 ) {
-    let motions: Vec<(Entity, Vec2)> = motion_buffer.motions.drain(..).collect();
-
-    let mut motion_map: HashMap<Entity, Vec2> = HashMap::new();
-    for (entity, motion) in motions {
-        let entry = motion_map.entry(entity).or_insert(Vec2::ZERO);
+    motion_buffer.motion_map.clear();
+    let mut motions = std::mem::take(&mut motion_buffer.motions);
+    for (entity, motion) in motions.drain(..) {
+        let entry = motion_buffer.motion_map.entry(entity).or_insert(Vec2::ZERO);
         *entry += motion;
     }
+    motion_buffer.motions = motions;
 
     for (entity, controller, transform, rb) in query.iter_mut() {
-        let motion = motion_map.remove(&entity).unwrap_or(Vec2::ZERO);
+        let motion = motion_buffer
+            .motion_map
+            .remove(&entity)
+            .unwrap_or(Vec2::ZERO);
 
         // Route to the body's world. Default world 0 if no Rigidbody2D
         // (the controller can still resolve against an empty world).
