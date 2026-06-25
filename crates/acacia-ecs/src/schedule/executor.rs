@@ -74,6 +74,10 @@ pub struct PhaseExecutor {
     flat_systems: Vec<FlatSystem>,
     /// Dependency graph built from system access during `initialize()`.
     graph: Option<SystemGraph>,
+    parallel_remaining: Vec<AtomicUsize>,
+    parallel_scheduled: Vec<AtomicBool>,
+    flush_indices: Vec<usize>,
+    next_flush_indices: Vec<usize>,
     /// When true, use rayon-based parallel dispatch. When false, sequential.
     parallel: bool,
 }
@@ -92,6 +96,10 @@ impl PhaseExecutor {
             exclusive_systems: Vec::new(),
             flat_systems: Vec::new(),
             graph: None,
+            parallel_remaining: Vec::new(),
+            parallel_scheduled: Vec::new(),
+            flush_indices: Vec::new(),
+            next_flush_indices: Vec::new(),
             parallel: !cfg!(target_arch = "wasm32"),
         }
     }
@@ -383,6 +391,15 @@ impl PhaseExecutor {
                 entry: SyncCell::new(entry),
             })
             .collect();
+        let system_count = self.flat_systems.len();
+        self.parallel_remaining.clear();
+        self.parallel_scheduled.clear();
+        self.parallel_remaining
+            .extend((0..system_count).map(|_| AtomicUsize::new(0)));
+        self.parallel_scheduled
+            .extend((0..system_count).map(|_| AtomicBool::new(false)));
+        self.flush_indices.clear();
+        self.next_flush_indices.clear();
     }
 
     /// Run all systems, then flush all command queues.
@@ -488,28 +505,35 @@ impl PhaseExecutor {
             return;
         }
 
-        // Initialize atomic in-degree counters.
-        let remaining: Vec<AtomicUsize> = graph
-            .initial_in_degrees()
-            .into_iter()
-            .map(AtomicUsize::new)
-            .collect();
-        let scheduled: Vec<AtomicBool> = (0..n).map(|_| AtomicBool::new(false)).collect();
+        if self.parallel_remaining.len() != n {
+            self.parallel_remaining.clear();
+            self.parallel_remaining
+                .extend((0..n).map(|_| AtomicUsize::new(0)));
+        }
+        if self.parallel_scheduled.len() != n {
+            self.parallel_scheduled.clear();
+            self.parallel_scheduled
+                .extend((0..n).map(|_| AtomicBool::new(false)));
+        }
+        for i in 0..n {
+            self.parallel_remaining[i].store(graph.in_degree(i), Ordering::Release);
+            self.parallel_scheduled[i].store(false, Ordering::Release);
+        }
         let completed = AtomicUsize::new(0);
 
         let context = ParallelRunContext {
             systems: &self.flat_systems,
             cell: unsafe { UnsafeWorldCell::new(world) },
             graph,
-            remaining: &remaining,
-            scheduled: &scheduled,
+            remaining: &self.parallel_remaining,
+            scheduled: &self.parallel_scheduled,
             completed: &completed,
         };
 
         rayon::scope(|scope| {
             for i in 0..n {
-                if remaining[i].load(Ordering::Acquire) == 0
-                    && !scheduled[i].swap(true, Ordering::AcqRel)
+                if self.parallel_remaining[i].load(Ordering::Acquire) == 0
+                    && !self.parallel_scheduled[i].swap(true, Ordering::AcqRel)
                 {
                     spawn_system(scope, i, &context);
                 }
@@ -525,18 +549,25 @@ impl PhaseExecutor {
 
     /// Flush command queues from all systems, looping until no more work.
     fn flush_commands(&mut self, world: &mut World) {
+        self.flush_indices.clear();
+        self.flush_indices.extend(0..self.flat_systems.len());
+
         for iteration in 0..8 {
             let mut any_flushed = false;
-            for cell in &self.flat_systems {
+            self.next_flush_indices.clear();
+            for &index in &self.flush_indices {
+                let cell = &self.flat_systems[index];
                 let entry = unsafe { &mut *cell.entry.get() };
                 let system = &mut entry.system;
                 if system.flush_commands(world) {
                     any_flushed = true;
+                    self.next_flush_indices.push(index);
                 }
             }
             if !any_flushed {
                 break;
             }
+            std::mem::swap(&mut self.flush_indices, &mut self.next_flush_indices);
             if iteration == 7 {
                 panic!("command flush exceeded 8 iterations -- possible infinite loop");
             }
