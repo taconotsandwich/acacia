@@ -11,6 +11,7 @@ use crate::resources::PhysicsWorld;
 #[derive(Default)]
 pub struct CharacterMotionBuffer {
     pub(crate) motions: Vec<(Entity, Vec3)>,
+    motion_map: HashMap<Entity, Vec3>,
 }
 
 impl CharacterMotionBuffer {
@@ -36,6 +37,14 @@ impl CharacterMotionBuffer {
 }
 
 impl Resource for CharacterMotionBuffer {}
+
+fn aggregate_character_motions(buffer: &mut CharacterMotionBuffer) {
+    buffer.motion_map.clear();
+    for (entity, motion) in buffer.motions.drain(..) {
+        let entry = buffer.motion_map.entry(entity).or_insert(Vec3::ZERO);
+        *entry += motion;
+    }
+}
 
 fn shape_to_query(shape: &CharacterShape) -> QueryShape {
     match shape {
@@ -217,16 +226,13 @@ pub fn character_move(
     mut motion_buffer: ResMut<CharacterMotionBuffer>,
     physics_world: ResMut<PhysicsWorld>,
 ) {
-    let motions: Vec<(Entity, Vec3)> = motion_buffer.motions.drain(..).collect();
-
-    let mut motion_map: HashMap<Entity, Vec3> = HashMap::new();
-    for (entity, motion) in motions {
-        let entry = motion_map.entry(entity).or_insert(Vec3::ZERO);
-        *entry += motion;
-    }
+    aggregate_character_motions(&mut motion_buffer);
 
     for (entity, controller, transform) in query.iter_mut() {
-        let motion = motion_map.remove(&entity).unwrap_or(Vec3::ZERO);
+        let motion = motion_buffer
+            .motion_map
+            .remove(&entity)
+            .unwrap_or(Vec3::ZERO);
 
         let (new_position, flags, ground_entity, ground_normal) =
             resolve_motion(controller, transform.position, motion, &physics_world);
@@ -247,6 +253,7 @@ pub fn character_move(
 
         transform.position = new_position;
     }
+    motion_buffer.motion_map.clear();
 }
 
 #[cfg(test)]
@@ -267,6 +274,31 @@ mod tests {
         buffer.add_motion(e, Vec3::new(1.0, 0.0, 0.0));
         buffer.add_motion(e, Vec3::Y);
         assert_eq!(buffer.len(), 2);
+    }
+
+    #[test]
+    fn aggregate_character_motions_reuses_scratch_map() {
+        let mut buffer = CharacterMotionBuffer::new();
+        let first = Entity::new(1, 1);
+        let second = Entity::new(2, 1);
+        buffer.add_motion(first, Vec3::X);
+        buffer.add_motion(first, Vec3::Y);
+        buffer.add_motion(second, Vec3::Z);
+
+        aggregate_character_motions(&mut buffer);
+        let capacity = buffer.motion_map.capacity();
+        assert!(buffer.motions.is_empty());
+        assert!(capacity >= 2);
+        assert_eq!(buffer.motion_map.get(&first), Some(&(Vec3::X + Vec3::Y)));
+        assert_eq!(buffer.motion_map.get(&second), Some(&Vec3::Z));
+
+        buffer.motion_map.clear();
+        buffer.add_motion(first, Vec3::NEG_X);
+        buffer.add_motion(second, Vec3::NEG_Z);
+        aggregate_character_motions(&mut buffer);
+        assert_eq!(buffer.motion_map.capacity(), capacity);
+        assert_eq!(buffer.motion_map.get(&first), Some(&Vec3::NEG_X));
+        assert_eq!(buffer.motion_map.get(&second), Some(&Vec3::NEG_Z));
     }
 
     #[test]
