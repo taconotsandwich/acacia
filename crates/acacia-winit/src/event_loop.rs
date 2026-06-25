@@ -665,7 +665,7 @@ struct AcaciaApp {
     event_proxy: EventLoopProxy<AcaciaEvent>,
     input_queue: Arc<Mutex<Vec<RawInputEvent>>>,
     #[cfg(not(target_arch = "wasm32"))]
-    frame_start: Instant,
+    last_frame_start: Option<Instant>,
     /// Active when the `ACACIA_CAPTURE_*` env vars request a headless
     /// screenshot. Drives a CPU readback of the primary window's presented
     /// frame to a PNG, then exits. Native-only (the web path renders to a
@@ -707,7 +707,7 @@ impl AcaciaApp {
             event_proxy,
             input_queue,
             #[cfg(not(target_arch = "wasm32"))]
-            frame_start: Instant::now(),
+            last_frame_start: None,
             #[cfg(not(target_arch = "wasm32"))]
             capture: crate::capture::FrameCapture::from_env(),
             #[cfg(not(target_arch = "wasm32"))]
@@ -757,12 +757,63 @@ impl AcaciaApp {
     }
 
     #[cfg(not(target_arch = "wasm32"))]
-    fn target_frame_rate(&self) -> i32 {
+    fn native_frame_interval(&self) -> Option<Duration> {
+        let config = self.player_config();
+        let vsync = self.primary_window_vsync().unwrap_or(config.vsync);
+        native_frame_interval(
+            config.target_frame_rate,
+            vsync,
+            self.primary_monitor_refresh_rate_millihertz(),
+        )
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn native_frame_due(&self) -> bool {
+        native_frame_due(
+            self.last_frame_start,
+            Instant::now(),
+            self.native_frame_interval(),
+        )
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn primary_window_vsync(&self) -> Option<bool> {
         self.app
             .world
-            .get_resource::<PlayerConfig>()
-            .map(|c| c.target_frame_rate)
-            .unwrap_or(0)
+            .get_resource::<Windows>()
+            .and_then(|windows| windows.get(PRIMARY_WINDOW_ID))
+            .map(|state| state.vsync)
+            .or_else(|| {
+                self.app
+                    .world
+                    .get_resource::<WindowState>()
+                    .map(|state| state.vsync)
+            })
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn primary_window_minimized(&self) -> bool {
+        self.app
+            .world
+            .get_resource::<Windows>()
+            .and_then(|windows| windows.get(PRIMARY_WINDOW_ID))
+            .map(|state| state.minimized)
+            .or_else(|| {
+                self.app
+                    .world
+                    .get_resource::<WindowState>()
+                    .map(|state| state.minimized)
+            })
+            .unwrap_or(false)
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn primary_monitor_refresh_rate_millihertz(&self) -> Option<u32> {
+        self.windows
+            .get(&PRIMARY_WINDOW_ID)
+            .and_then(|window| window.current_monitor())
+            .and_then(|monitor| monitor.refresh_rate_millihertz())
+            .filter(|refresh_rate| *refresh_rate > 0)
     }
 
     fn push_input(&self, control_path: String, value: ActionValue) {
@@ -1159,6 +1210,14 @@ impl AcaciaApp {
     }
 
     fn redraw(&mut self, event_loop: &ActiveEventLoop) {
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            if !self.native_frame_due() {
+                return;
+            }
+            self.last_frame_start = Some(Instant::now());
+        }
+
         // On web the frame pump arms `web_frame_gate` once per animation frame and
         // emits both a `request_redraw()` and a user event; either may reach
         // `redraw()`, and `about_to_wait`/input handlers queue further redraws.
@@ -1266,19 +1325,6 @@ impl AcaciaApp {
             if exit_after_capture {
                 event_loop.exit();
             }
-        }
-
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            let target_frame_rate = self.target_frame_rate();
-            if target_frame_rate > 0 {
-                let target = Duration::from_secs_f64(1.0 / target_frame_rate as f64);
-                let elapsed = self.frame_start.elapsed();
-                if elapsed < target {
-                    std::thread::sleep(target - elapsed);
-                }
-            }
-            self.frame_start = Instant::now();
         }
 
         #[cfg(target_arch = "wasm32")]
@@ -1800,7 +1846,30 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
         }
     }
 
-    fn about_to_wait(&mut self, _event_loop: &ActiveEventLoop) {
+    fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            if self.primary_window_minimized() {
+                event_loop.set_control_flow(winit::event_loop::ControlFlow::Wait);
+                return;
+            }
+
+            if let Some(target) = self.native_frame_interval() {
+                if let Some(last_frame_start) = self.last_frame_start {
+                    let elapsed = last_frame_start.elapsed();
+                    if elapsed < target {
+                        event_loop.set_control_flow(winit::event_loop::ControlFlow::WaitUntil(
+                            Instant::now() + (target - elapsed),
+                        ));
+                        return;
+                    }
+                }
+                event_loop.set_control_flow(winit::event_loop::ControlFlow::Wait);
+            } else {
+                event_loop.set_control_flow(winit::event_loop::ControlFlow::Poll);
+            }
+        }
+
         for window in self.windows.values() {
             window.request_redraw();
         }
@@ -1928,7 +1997,7 @@ fn prepare_app(mut app: App) -> (App, Arc<Mutex<Vec<RawInputEvent>>>) {
 fn run_with_event_loop(app: App, event_loop: EventLoop<AcaciaEvent>) -> Result<(), WinitError> {
     let (app, input_queue) = prepare_app(app);
     let event_proxy = event_loop.create_proxy();
-    event_loop.set_control_flow(winit::event_loop::ControlFlow::Poll);
+    event_loop.set_control_flow(winit::event_loop::ControlFlow::Wait);
 
     let mut acacia_app = AcaciaApp::new(app, input_queue, event_proxy);
     event_loop.run_app(&mut acacia_app)?;
@@ -2041,6 +2110,39 @@ fn web_render_scale_from_values(
         WebRenderScaleMode::Fixed => fixed_scale,
         WebRenderScaleMode::Capped => dpr.min(max_scale),
     }
+}
+
+#[cfg(any(not(target_arch = "wasm32"), test))]
+fn native_frame_interval(
+    target_frame_rate: i32,
+    vsync: bool,
+    refresh_rate_millihertz: Option<u32>,
+) -> Option<Duration> {
+    if target_frame_rate > 0 {
+        return Some(Duration::from_secs_f64(1.0 / target_frame_rate as f64));
+    }
+    if vsync {
+        let refresh_rate_millihertz = refresh_rate_millihertz.unwrap_or(60_000);
+        return Some(Duration::from_secs_f64(
+            1000.0 / refresh_rate_millihertz as f64,
+        ));
+    }
+    None
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn native_frame_due(
+    last_frame_start: Option<Instant>,
+    now: Instant,
+    interval: Option<Duration>,
+) -> bool {
+    let Some(interval) = interval else {
+        return true;
+    };
+    let Some(last_frame_start) = last_frame_start else {
+        return true;
+    };
+    now.duration_since(last_frame_start) >= interval
 }
 
 #[cfg(any(target_arch = "wasm32", test))]
@@ -2255,6 +2357,75 @@ mod tests {
             web_render_scale_from_values(WebRenderScaleMode::Capped, 1.0, 1.5, 2.0),
             1.5
         );
+    }
+
+    #[test]
+    fn native_frame_interval_positive_target_wins() {
+        assert_eq!(
+            native_frame_interval(120, true, Some(144_000)),
+            Some(Duration::from_secs_f64(1.0 / 120.0))
+        );
+        assert_eq!(
+            native_frame_interval(30, false, None),
+            Some(Duration::from_secs_f64(1.0 / 30.0))
+        );
+    }
+
+    #[test]
+    fn native_frame_interval_uses_monitor_rate_for_vsync() {
+        assert_eq!(
+            native_frame_interval(-1, true, Some(144_000)),
+            Some(Duration::from_secs_f64(1000.0 / 144_000.0))
+        );
+        assert_eq!(
+            native_frame_interval(0, true, Some(120_000)),
+            Some(Duration::from_secs_f64(1000.0 / 120_000.0))
+        );
+    }
+
+    #[test]
+    fn native_frame_interval_uses_vsync_fallback_when_monitor_rate_is_missing() {
+        assert_eq!(
+            native_frame_interval(-1, true, None),
+            Some(Duration::from_secs_f64(1.0 / 60.0))
+        );
+        assert_eq!(
+            native_frame_interval(0, true, None),
+            Some(Duration::from_secs_f64(1.0 / 60.0))
+        );
+    }
+
+    #[test]
+    fn native_frame_interval_uncaps_only_when_vsync_is_disabled() {
+        assert_eq!(native_frame_interval(-1, false, Some(60_000)), None);
+        assert_eq!(native_frame_interval(0, false, None), None);
+    }
+
+    #[test]
+    fn native_frame_due_allows_first_or_uncapped_frame() {
+        let now = Instant::now();
+        assert!(native_frame_due(
+            None,
+            now,
+            Some(Duration::from_secs_f64(1.0 / 60.0))
+        ));
+        assert!(native_frame_due(Some(now), now, None));
+    }
+
+    #[test]
+    fn native_frame_due_throttles_duplicate_redraws() {
+        let start = Instant::now();
+        let interval = Some(Duration::from_secs_f64(1.0 / 60.0));
+        assert!(!native_frame_due(
+            Some(start),
+            start + Duration::from_millis(8),
+            interval
+        ));
+        assert!(native_frame_due(
+            Some(start),
+            start + Duration::from_millis(17),
+            interval
+        ));
     }
 
     #[test]

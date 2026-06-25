@@ -177,7 +177,10 @@ impl SettingsProvider for PlayerConfig {
                             key: "target_frame_rate".to_string(),
                             label: "Target Frame Rate".to_string(),
                             field_type: SettingsFieldType::Int,
-                            tooltip: Some("Target frame rate (-1 for unlimited)".to_string()),
+                            tooltip: Some(
+                                "Positive target frame rate; non-positive values follow VSync when enabled or run uncapped when disabled"
+                                    .to_string(),
+                            ),
                             range: None,
                             variants: None,
                         },
