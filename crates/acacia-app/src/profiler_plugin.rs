@@ -18,6 +18,9 @@ impl Resource for ProfilerStateRes {}
 struct ProfilerFrameCounter(u64);
 impl Resource for ProfilerFrameCounter {}
 
+struct ProfilerSchedulerState(bool);
+impl Resource for ProfilerSchedulerState {}
+
 /// Staging area: GPU pass timings resolved from the previous frame, waiting
 /// to be attached to the current `FrameRecord`.
 ///
@@ -43,20 +46,38 @@ pub struct ProfilerPlugin;
 impl Plugin for ProfilerPlugin {
     fn build(&self, app: &mut App) {
         let config = ProfilerConfig::default();
+        let enabled = config.enabled;
         let capacity = config.ring_buffer_capacity;
 
         app.add_resource(ProfilerConfigRes(config));
         app.add_resource(ProfilerStateRes(ProfilerState::new(capacity)));
         app.add_resource(ProfilerFrameCounter(0));
+        app.add_resource(ProfilerSchedulerState(enabled));
 
         #[cfg(feature = "profiler-gpu")]
         {
             app.add_resource(PendingGpuPassTimings(Vec::new()));
         }
 
-        enable_profiling(true);
+        enable_profiling(enabled);
+        if !enabled {
+            let _ = take_frame_timings();
+        }
 
+        app.add_exclusive_system(Phase::EarlyUpdate, profiler_sync_scheduler);
         app.add_exclusive_system(Phase::EarlyUpdate, profiler_finalize);
+    }
+}
+
+fn profiler_sync_scheduler(world: &mut acacia_ecs::World) {
+    let enabled = world.resource::<ProfilerConfigRes>().0.enabled;
+    let state = world.resource_mut::<ProfilerSchedulerState>();
+    if state.0 != enabled {
+        enable_profiling(enabled);
+        if !enabled {
+            let _ = take_frame_timings();
+        }
+        state.0 = enabled;
     }
 }
 
@@ -139,12 +160,28 @@ mod tests {
         assert!(app.world.get_resource::<ProfilerConfigRes>().is_some());
         assert!(app.world.get_resource::<ProfilerStateRes>().is_some());
         assert!(app.world.get_resource::<ProfilerFrameCounter>().is_some());
+        assert!(app.world.get_resource::<ProfilerSchedulerState>().is_some());
     }
 
     #[test]
-    fn collects_timing_after_frames() {
+    fn profiler_is_disabled_by_default() {
         let mut app = App::new();
         app.add_plugin(ProfilerPlugin);
+
+        app.update();
+        app.update();
+        app.update();
+
+        let state = &app.world.resource::<ProfilerStateRes>().0;
+        assert!(state.is_empty(), "expected no frames when disabled");
+    }
+
+    #[test]
+    fn collects_timing_after_enabled_frames() {
+        let mut app = App::new();
+        app.add_plugin(ProfilerPlugin);
+
+        app.world.resource_mut::<ProfilerConfigRes>().0.enabled = true;
 
         // Run a few frames so timing data is generated.
         app.update();
@@ -167,7 +204,11 @@ mod tests {
         let mut app = App::new();
         app.add_plugin(ProfilerPlugin);
 
-        // Disable profiling via config.
+        app.world.resource_mut::<ProfilerConfigRes>().0.enabled = true;
+        app.update();
+
+        app.world.resource_mut::<ProfilerStateRes>().0.clear();
+
         app.world.resource_mut::<ProfilerConfigRes>().0.enabled = false;
 
         app.update();
