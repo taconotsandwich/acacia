@@ -1,7 +1,7 @@
 use std::collections::{HashMap, HashSet};
 
 use acacia_core::{ComponentTypeId, Entity};
-use acacia_ecs::script_host::{CallbackMask, ScriptTypeId};
+use acacia_ecs::script_host::CallbackMask;
 use acacia_ecs::script_slot::ScriptSlot;
 use acacia_ecs::script_type_map::ScriptTypeMap;
 use acacia_ecs::world::World;
@@ -105,29 +105,23 @@ fn collect_script_slots(world: &World, active_only: bool) -> Vec<SlotSnapshot> {
 
 fn collect_script_slots_into(world: &World, active_only: bool, all_slots: &mut Vec<SlotSnapshot>) {
     all_slots.clear();
-    let stm = match world.get_resource::<ScriptTypeMap>() {
+    let script_types = match world.get_resource::<ScriptTypeMap>() {
         Some(m) => m,
         None => return,
     };
 
-    let pairs: Vec<(ComponentTypeId, ScriptTypeId)> =
-        stm.iter_script_components().copied().collect();
-
-    for (comp_id, script_type_id) in &pairs {
-        let stm = world.get_resource::<ScriptTypeMap>();
-        let execution_order = stm.map_or(0, |m| m.execution_order(*script_type_id));
-        let field_blob_component_id = stm.and_then(|m| m.field_blob_component_id(*script_type_id));
-        let field_blob_size = match stm {
-            Some(m) => {
-                let Ok(field_blob_size) = u32::try_from(m.field_blob_size(*script_type_id)) else {
-                    continue;
-                };
-                field_blob_size
-            }
-            None => 0,
+    for (comp_id, script_type_id) in script_types.iter_script_components().copied() {
+        let execution_order = script_types.execution_order(script_type_id);
+        let field_blob_component_id = script_types.field_blob_component_id(script_type_id);
+        let field_blob_size = {
+            let Ok(field_blob_size) = u32::try_from(script_types.field_blob_size(script_type_id))
+            else {
+                continue;
+            };
+            field_blob_size
         };
 
-        for (entity, ptr) in world.iter_component_by_id(*comp_id) {
+        for (entity, ptr) in world.iter_component_by_id(comp_id) {
             let active_in_hierarchy = world.is_active_in_hierarchy(entity);
             if active_only && !active_in_hierarchy {
                 continue;
@@ -140,7 +134,7 @@ fn collect_script_slots_into(world: &World, active_only: bool, all_slots: &mut V
                 callback_mask: slot.callback_mask,
                 enabled: slot.enabled,
                 started: slot.started,
-                component_id: *comp_id,
+                component_id: comp_id,
                 execution_order,
                 field_blob_component_id,
                 field_blob_size,
@@ -772,7 +766,7 @@ mod tests {
     use std::cell::Cell;
 
     use acacia_core::ComponentTypeId;
-    use acacia_ecs::script_host::{CallbackMask, GCHandle};
+    use acacia_ecs::script_host::{CallbackMask, GCHandle, ScriptTypeId};
     use acacia_ecs::world::World;
 
     use super::*;
