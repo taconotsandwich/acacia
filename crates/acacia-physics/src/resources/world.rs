@@ -71,6 +71,8 @@ pub struct PhysicsWorld {
     active_triggers: HashSet<[u64; 2]>,
     event_collision_pairs_scratch: HashSet<[u64; 2]>,
     event_trigger_pairs_scratch: HashSet<[u64; 2]>,
+    cleanup_live_entities: HashSet<Entity>,
+    cleanup_tracked_entities: HashSet<Entity>,
     /// Pending collision events, drained by the caller after each step.
     pub pending_collision_events: Vec<CollisionEvent>,
     /// Pending trigger events, drained by the caller after each step.
@@ -101,6 +103,8 @@ impl PhysicsWorld {
             active_triggers: HashSet::new(),
             event_collision_pairs_scratch: HashSet::new(),
             event_trigger_pairs_scratch: HashSet::new(),
+            cleanup_live_entities: HashSet::new(),
+            cleanup_tracked_entities: HashSet::new(),
             pending_collision_events: Vec::new(),
             pending_trigger_events: Vec::new(),
             pending_joint_broken_events: Vec::new(),
@@ -257,9 +261,30 @@ impl PhysicsWorld {
     }
 
     /// Return a snapshot of all entities currently tracked (i.e. that have a
-    /// Rapier rigid body). Used by the cleanup system to detect despawned entities.
+    /// Rapier rigid body).
     pub fn tracked_entities(&self) -> Vec<Entity> {
         self.entity_to_body.keys().copied().collect()
+    }
+
+    pub(crate) fn cleanup_dead_with_alive(
+        &mut self,
+        alive_entities: impl IntoIterator<Item = Entity>,
+    ) {
+        self.cleanup_live_entities.clear();
+        self.cleanup_live_entities.extend(alive_entities);
+
+        self.cleanup_tracked_entities.clear();
+        self.cleanup_tracked_entities
+            .extend(self.entity_to_body.keys().copied());
+
+        while let Some(entity) = self.cleanup_tracked_entities.iter().next().copied() {
+            self.cleanup_tracked_entities.remove(&entity);
+            if !self.cleanup_live_entities.contains(&entity) {
+                self.remove_body(entity);
+            }
+        }
+
+        self.cleanup_live_entities.clear();
     }
 
     /// Number of tracked rigid bodies.
@@ -2537,5 +2562,37 @@ mod tests {
         assert_eq!(tracked.len(), 2);
         assert!(tracked.contains(&e1));
         assert!(tracked.contains(&e2));
+    }
+
+    #[test]
+    fn cleanup_dead_reuses_live_and_tracked_scratch_sets() {
+        let mut world = PhysicsWorld::new();
+        let mut alive = Vec::new();
+        for index in 0..32 {
+            let entity = Entity::new(index, 1);
+            world.insert_body(entity, make_dynamic_body());
+            alive.push(entity);
+        }
+
+        world.cleanup_dead_with_alive(alive.iter().copied());
+        let live_capacity = world.cleanup_live_entities.capacity();
+        let tracked_capacity = world.cleanup_tracked_entities.capacity();
+        assert!(live_capacity >= 32);
+        assert!(tracked_capacity >= 32);
+        assert!(world.cleanup_live_entities.is_empty());
+        assert!(world.cleanup_tracked_entities.is_empty());
+
+        world.cleanup_dead_with_alive(alive.iter().copied());
+        assert_eq!(world.cleanup_live_entities.capacity(), live_capacity);
+        assert_eq!(world.cleanup_tracked_entities.capacity(), tracked_capacity);
+        assert!(world.cleanup_live_entities.is_empty());
+        assert!(world.cleanup_tracked_entities.is_empty());
+
+        world.cleanup_dead_with_alive(alive.iter().copied().take(16));
+        assert_eq!(world.body_count(), 16);
+        assert_eq!(world.cleanup_live_entities.capacity(), live_capacity);
+        assert_eq!(world.cleanup_tracked_entities.capacity(), tracked_capacity);
+        assert!(world.cleanup_live_entities.is_empty());
+        assert!(world.cleanup_tracked_entities.is_empty());
     }
 }

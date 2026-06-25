@@ -13,17 +13,7 @@ pub fn physics_cleanup(
     query: Query<(Entity, &Rigidbody3D), Active>,
     mut physics_world: ResMut<PhysicsWorld>,
 ) {
-    let tracked = physics_world.tracked_entities();
-    let mut alive: hashbrown::HashSet<Entity> = hashbrown::HashSet::new();
-    for (entity, _rb) in query.iter() {
-        alive.insert(entity);
-    }
-
-    for entity in tracked {
-        if !alive.contains(&entity) {
-            physics_world.remove_body(entity);
-        }
-    }
+    physics_world.cleanup_dead_with_alive(query.iter().map(|(entity, _rb)| entity));
 }
 
 #[cfg(test)]
