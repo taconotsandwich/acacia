@@ -1684,6 +1684,12 @@ namespace Acacia.SourceGenerator
             sb.AppendLine("        [UnmanagedCallersOnly(EntryPoint = \"managed_on_awake\")]");
             sb.AppendLine("        public static void NativeOnAwake(ulong gcHandle, ulong entityBits) => ScriptBridge.InvokeAwake(gcHandle, entityBits);");
             sb.AppendLine();
+            sb.AppendLine("        [UnmanagedCallersOnly(EntryPoint = \"managed_begin_script_frame\")]");
+            sb.AppendLine("        public static void NativeBeginScriptFrame() => ScriptBridge.InvokeBeginScriptFrame();");
+            sb.AppendLine();
+            sb.AppendLine("        [UnmanagedCallersOnly(EntryPoint = \"managed_end_script_frame\")]");
+            sb.AppendLine("        public static void NativeEndScriptFrame() => ScriptBridge.InvokeEndScriptFrame();");
+            sb.AppendLine();
             sb.AppendLine("        [UnmanagedCallersOnly(EntryPoint = \"managed_on_enable\")]");
             sb.AppendLine("        public static void NativeOnEnable(ulong gcHandle, ulong entityBits) => ScriptBridge.InvokeEnable(gcHandle, entityBits);");
             sb.AppendLine();

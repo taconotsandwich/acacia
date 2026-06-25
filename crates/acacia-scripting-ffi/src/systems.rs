@@ -7,7 +7,9 @@ use acacia_ecs::script_type_map::ScriptTypeMap;
 use acacia_ecs::world::World;
 use acacia_ecs::Resource;
 
-use acacia_scripting_core::dispatch::{OnSyncFromEcsFn, OnSyncToEcsFn, ScriptDispatcher};
+use acacia_scripting_core::dispatch::{
+    OnSyncFromEcsFn, OnSyncToEcsFn, ScriptDispatcher, ScriptFrameFn,
+};
 use acacia_scripting_core::ffi::world_ptr;
 use acacia_scripting_core::script_commands;
 
@@ -35,6 +37,27 @@ impl Drop for DeferredDispatchGuard {
     }
 }
 
+struct ManagedScriptFrameGuard {
+    end: Option<ScriptFrameFn>,
+}
+
+impl ManagedScriptFrameGuard {
+    fn enter(begin: Option<ScriptFrameFn>, end: Option<ScriptFrameFn>) -> Self {
+        if let Some(begin) = begin {
+            unsafe { begin() };
+        }
+        Self { end }
+    }
+}
+
+impl Drop for ManagedScriptFrameGuard {
+    fn drop(&mut self) {
+        if let Some(end) = self.end {
+            unsafe { end() };
+        }
+    }
+}
+
 /// Snapshot of a single script slot used for sorted dispatch.
 struct SlotSnapshot {
     entity: Entity,
@@ -59,21 +82,36 @@ pub struct ScriptActiveStates {
 
 impl Resource for ScriptActiveStates {}
 
+#[derive(Default)]
+struct ScriptDispatchScratch {
+    active_slots: Vec<SlotSnapshot>,
+    all_slots: Vec<SlotSnapshot>,
+    live: HashSet<(Entity, ComponentTypeId)>,
+    transitions: Vec<(u64, u64, u8, bool)>,
+}
+
+impl Resource for ScriptDispatchScratch {}
+
 /// Collect all script slots from ECS archetype storage, sorted by execution order.
 fn collect_sorted_slots(world: &World) -> Vec<SlotSnapshot> {
     collect_script_slots(world, true)
 }
 
 fn collect_script_slots(world: &World, active_only: bool) -> Vec<SlotSnapshot> {
+    let mut slots = Vec::new();
+    collect_script_slots_into(world, active_only, &mut slots);
+    slots
+}
+
+fn collect_script_slots_into(world: &World, active_only: bool, all_slots: &mut Vec<SlotSnapshot>) {
+    all_slots.clear();
     let stm = match world.get_resource::<ScriptTypeMap>() {
         Some(m) => m,
-        None => return Vec::new(),
+        None => return,
     };
 
     let pairs: Vec<(ComponentTypeId, ScriptTypeId)> =
         stm.iter_script_components().copied().collect();
-
-    let mut all_slots = Vec::new();
 
     for (comp_id, script_type_id) in &pairs {
         let stm = world.get_resource::<ScriptTypeMap>();
@@ -112,25 +150,27 @@ fn collect_script_slots(world: &World, active_only: bool) -> Vec<SlotSnapshot> {
     }
 
     all_slots.sort_by_key(|s| s.execution_order);
-    all_slots
 }
 
 pub fn dispatch_active_transitions(world: &mut World) {
-    let slots = collect_script_slots(world, false);
+    let mut scratch = world
+        .remove_resource::<ScriptDispatchScratch>()
+        .unwrap_or_default();
+    collect_script_slots_into(world, false, &mut scratch.all_slots);
     if world.get_resource::<ScriptActiveStates>().is_none() {
         world.insert_resource(ScriptActiveStates::default());
     }
 
-    let mut live = HashSet::with_capacity(slots.len());
-    let mut transitions = Vec::new();
+    scratch.live.clear();
+    scratch.transitions.clear();
     {
         let states = world.resource_mut::<ScriptActiveStates>();
-        for slot in &slots {
+        for slot in &scratch.all_slots {
             let key = (slot.entity, slot.component_id);
-            live.insert(key);
+            scratch.live.insert(key);
             match states.states.insert(key, slot.active_in_hierarchy) {
                 Some(previous) if previous != slot.active_in_hierarchy && slot.enabled != 0 => {
-                    transitions.push((
+                    scratch.transitions.push((
                         slot.gc_handle,
                         slot.entity_bits,
                         slot.callback_mask,
@@ -140,16 +180,17 @@ pub fn dispatch_active_transitions(world: &mut World) {
                 _ => {}
             }
         }
-        states.states.retain(|key, _| live.contains(key));
+        states.states.retain(|key, _| scratch.live.contains(key));
     }
 
-    if transitions.is_empty() {
+    if scratch.transitions.is_empty() {
+        world.insert_resource(scratch);
         return;
     }
     let dispatcher = world.resource::<ScriptDispatcher>();
     let on_enable = dispatcher.on_enable;
     let on_disable = dispatcher.on_disable;
-    for (gc_handle, entity_bits, callback_mask, active) in transitions {
+    for (gc_handle, entity_bits, callback_mask, active) in scratch.transitions.drain(..) {
         let mask = CallbackMask(callback_mask);
         if active && mask.has(CallbackMask::CB_ON_ENABLE) {
             if let Some(f) = on_enable {
@@ -165,6 +206,7 @@ pub fn dispatch_active_transitions(world: &mut World) {
             }
         }
     }
+    world.insert_resource(scratch);
 }
 
 // ---------------------------------------------------------------------------
@@ -176,7 +218,15 @@ pub fn dispatch_active_transitions(world: &mut World) {
 pub fn sync_all_from_ecs(world: &mut World) {
     let on_sync_from_ecs = world.resource::<ScriptDispatcher>().on_sync_from_ecs;
     let slots = collect_sorted_slots(world);
-    for s in &slots {
+    sync_all_from_ecs_slots(world, &slots, on_sync_from_ecs);
+}
+
+fn sync_all_from_ecs_slots(
+    world: &mut World,
+    slots: &[SlotSnapshot],
+    on_sync_from_ecs: Option<OnSyncFromEcsFn>,
+) {
+    for s in slots {
         if s.enabled != 0 && s.started != 0 {
             sync_one_from_ecs(world, s, on_sync_from_ecs);
         }
@@ -188,7 +238,15 @@ pub fn sync_all_from_ecs(world: &mut World) {
 pub fn sync_all_to_ecs(world: &mut World) {
     let on_sync_to_ecs = world.resource::<ScriptDispatcher>().on_sync_to_ecs;
     let slots = collect_sorted_slots(world);
-    for s in &slots {
+    sync_all_to_ecs_slots(world, &slots, on_sync_to_ecs);
+}
+
+fn sync_all_to_ecs_slots(
+    world: &mut World,
+    slots: &[SlotSnapshot],
+    on_sync_to_ecs: Option<OnSyncToEcsFn>,
+) {
+    for s in slots {
         if s.enabled != 0 && s.started != 0 {
             sync_one_to_ecs(world, s, on_sync_to_ecs);
         }
@@ -203,10 +261,19 @@ pub fn dispatch_update(world: &mut World, delta_time: f32) {
     let on_start = dispatcher.on_start;
     let on_update = dispatcher.on_update;
 
-    let slots = collect_sorted_slots(world);
+    let mut slots = collect_sorted_slots(world);
+    dispatch_update_slots(world, &mut slots, delta_time, on_start, on_update);
+}
 
+fn dispatch_update_slots(
+    world: &mut World,
+    slots: &mut [SlotSnapshot],
+    delta_time: f32,
+    on_start: Option<acacia_scripting_core::dispatch::OnStartFn>,
+    on_update: Option<acacia_scripting_core::dispatch::OnUpdateFn>,
+) {
     // Fire on_start for unstarted scripts.
-    for s in &slots {
+    for s in slots.iter() {
         if s.enabled != 0 && s.started == 0 {
             let mask = CallbackMask(s.callback_mask);
             if mask.has(CallbackMask::CB_START) {
@@ -220,21 +287,19 @@ pub fn dispatch_update(world: &mut World, delta_time: f32) {
     }
 
     // Mark scripts as started in ECS.
-    for s in &slots {
+    for s in slots.iter_mut() {
         if s.enabled != 0 && s.started == 0 {
             unsafe {
                 if let Some(ptr) = world.get_component_ptr_mut_by_id(s.entity, s.component_id) {
                     let slot = &mut *(ptr as *mut ScriptSlot);
                     slot.started = 1;
+                    s.started = 1;
                 }
             }
         }
     }
 
-    // Re-collect after marking started.
-    let slots2 = collect_sorted_slots(world);
-
-    for s in &slots2 {
+    for s in slots {
         if s.enabled != 0 && s.started != 0 {
             let mask = CallbackMask(s.callback_mask);
             if mask.has(CallbackMask::CB_UPDATE) {
@@ -253,8 +318,16 @@ pub fn dispatch_update(world: &mut World, delta_time: f32) {
 pub fn dispatch_fixed_update(world: &mut World, fixed_delta_time: f32) {
     let on_fixed_update = world.resource::<ScriptDispatcher>().on_fixed_update;
     let slots = collect_sorted_slots(world);
+    dispatch_fixed_update_slots(world, &slots, fixed_delta_time, on_fixed_update);
+}
 
-    for s in &slots {
+fn dispatch_fixed_update_slots(
+    _world: &mut World,
+    slots: &[SlotSnapshot],
+    fixed_delta_time: f32,
+    on_fixed_update: Option<acacia_scripting_core::dispatch::OnUpdateFn>,
+) {
+    for s in slots {
         if s.enabled != 0 && s.started != 0 {
             let mask = CallbackMask(s.callback_mask);
             if mask.has(CallbackMask::CB_FIXED) {
@@ -273,8 +346,16 @@ pub fn dispatch_fixed_update(world: &mut World, fixed_delta_time: f32) {
 pub fn dispatch_late_update(world: &mut World, delta_time: f32) {
     let on_late_update = world.resource::<ScriptDispatcher>().on_late_update;
     let slots = collect_sorted_slots(world);
+    dispatch_late_update_slots(world, &slots, delta_time, on_late_update);
+}
 
-    for s in &slots {
+fn dispatch_late_update_slots(
+    _world: &mut World,
+    slots: &[SlotSnapshot],
+    delta_time: f32,
+    on_late_update: Option<acacia_scripting_core::dispatch::OnUpdateFn>,
+) {
+    for s in slots {
         if s.enabled != 0 && s.started != 0 {
             let mask = CallbackMask(s.callback_mask);
             if mask.has(CallbackMask::CB_LATE) {
@@ -297,26 +378,52 @@ pub fn dispatch_late_update(world: &mut World, delta_time: f32) {
 /// Composes the three phases: SyncIn -> Dispatch(Start+Update) -> SyncOut.
 /// The thread-local World pointer is set for the duration of the call.
 pub fn script_update(world: &mut World, delta_time: f32) {
+    let mut scratch = world
+        .remove_resource::<ScriptDispatchScratch>()
+        .unwrap_or_default();
+    collect_script_slots_into(world, true, &mut scratch.active_slots);
+    let dispatcher = world.resource::<ScriptDispatcher>();
+    let on_start = dispatcher.on_start;
+    let on_update = dispatcher.on_update;
+    let on_sync_from_ecs = dispatcher.on_sync_from_ecs;
+    let on_sync_to_ecs = dispatcher.on_sync_to_ecs;
+    let begin_script_frame = dispatcher.begin_script_frame;
+    let end_script_frame = dispatcher.end_script_frame;
     {
         let Some(_world_guard) = world_ptr::enter_world_ptr(world as *mut World) else {
+            world.insert_resource(scratch);
             return;
         };
         let _deferred_guard = DeferredDispatchGuard::enter();
-        sync_all_from_ecs(world);
-        dispatch_update(world, delta_time);
-        sync_all_to_ecs(world);
+        let _managed_frame_guard =
+            ManagedScriptFrameGuard::enter(begin_script_frame, end_script_frame);
+        sync_all_from_ecs_slots(world, &scratch.active_slots, on_sync_from_ecs);
+        dispatch_update_slots(
+            world,
+            &mut scratch.active_slots,
+            delta_time,
+            on_start,
+            on_update,
+        );
+        sync_all_to_ecs_slots(world, &scratch.active_slots, on_sync_to_ecs);
     }
+    world.insert_resource(scratch);
     script_commands::flush_core_commands(world);
     crate::domain_commands::flush_domain_commands(world);
     script_commands::flush_world_commands(world);
 }
 
 pub fn script_active_transitions(world: &mut World) {
+    let dispatcher = world.resource::<ScriptDispatcher>();
+    let begin_script_frame = dispatcher.begin_script_frame;
+    let end_script_frame = dispatcher.end_script_frame;
     {
         let Some(_world_guard) = world_ptr::enter_world_ptr(world as *mut World) else {
             return;
         };
         let _deferred_guard = DeferredDispatchGuard::enter();
+        let _managed_frame_guard =
+            ManagedScriptFrameGuard::enter(begin_script_frame, end_script_frame);
         dispatch_active_transitions(world);
     }
     script_commands::flush_core_commands(world);
@@ -336,15 +443,34 @@ pub fn script_fixed_update(world: &mut World, fixed_delta_time: f32) {
     {
         return;
     }
+    let mut scratch = world
+        .remove_resource::<ScriptDispatchScratch>()
+        .unwrap_or_default();
+    collect_script_slots_into(world, true, &mut scratch.active_slots);
+    let dispatcher = world.resource::<ScriptDispatcher>();
+    let on_fixed_update = dispatcher.on_fixed_update;
+    let on_sync_from_ecs = dispatcher.on_sync_from_ecs;
+    let on_sync_to_ecs = dispatcher.on_sync_to_ecs;
+    let begin_script_frame = dispatcher.begin_script_frame;
+    let end_script_frame = dispatcher.end_script_frame;
     {
         let Some(_world_guard) = world_ptr::enter_world_ptr(world as *mut World) else {
+            world.insert_resource(scratch);
             return;
         };
         let _deferred_guard = DeferredDispatchGuard::enter();
-        sync_all_from_ecs(world);
-        dispatch_fixed_update(world, fixed_delta_time);
-        sync_all_to_ecs(world);
+        let _managed_frame_guard =
+            ManagedScriptFrameGuard::enter(begin_script_frame, end_script_frame);
+        sync_all_from_ecs_slots(world, &scratch.active_slots, on_sync_from_ecs);
+        dispatch_fixed_update_slots(
+            world,
+            &scratch.active_slots,
+            fixed_delta_time,
+            on_fixed_update,
+        );
+        sync_all_to_ecs_slots(world, &scratch.active_slots, on_sync_to_ecs);
     }
+    world.insert_resource(scratch);
     script_commands::flush_core_commands(world);
     crate::domain_commands::flush_domain_commands(world);
     script_commands::flush_world_commands(world);
@@ -362,15 +488,29 @@ pub fn script_late_update(world: &mut World, delta_time: f32) {
     {
         return;
     }
+    let mut scratch = world
+        .remove_resource::<ScriptDispatchScratch>()
+        .unwrap_or_default();
+    collect_script_slots_into(world, true, &mut scratch.active_slots);
+    let dispatcher = world.resource::<ScriptDispatcher>();
+    let on_late_update = dispatcher.on_late_update;
+    let on_sync_from_ecs = dispatcher.on_sync_from_ecs;
+    let on_sync_to_ecs = dispatcher.on_sync_to_ecs;
+    let begin_script_frame = dispatcher.begin_script_frame;
+    let end_script_frame = dispatcher.end_script_frame;
     {
         let Some(_world_guard) = world_ptr::enter_world_ptr(world as *mut World) else {
+            world.insert_resource(scratch);
             return;
         };
         let _deferred_guard = DeferredDispatchGuard::enter();
-        sync_all_from_ecs(world);
-        dispatch_late_update(world, delta_time);
-        sync_all_to_ecs(world);
+        let _managed_frame_guard =
+            ManagedScriptFrameGuard::enter(begin_script_frame, end_script_frame);
+        sync_all_from_ecs_slots(world, &scratch.active_slots, on_sync_from_ecs);
+        dispatch_late_update_slots(world, &scratch.active_slots, delta_time, on_late_update);
+        sync_all_to_ecs_slots(world, &scratch.active_slots, on_sync_to_ecs);
     }
+    world.insert_resource(scratch);
     script_commands::flush_core_commands(world);
     crate::domain_commands::flush_domain_commands(world);
     script_commands::flush_world_commands(world);
@@ -428,6 +568,8 @@ pub fn script_fixed_update_parallel(world: &mut World, fixed_delta_time: f32) {
     let on_fixed = dispatcher.on_fixed_update;
     let on_sync_from_ecs = dispatcher.on_sync_from_ecs;
     let on_sync_to_ecs = dispatcher.on_sync_to_ecs;
+    let begin_script_frame = dispatcher.begin_script_frame;
+    let end_script_frame = dispatcher.end_script_frame;
 
     let slots = collect_sorted_slots(world);
 
@@ -436,6 +578,8 @@ pub fn script_fixed_update_parallel(world: &mut World, fixed_delta_time: f32) {
             return;
         };
         let _deferred_guard = DeferredDispatchGuard::enter();
+        let _managed_frame_guard =
+            ManagedScriptFrameGuard::enter(begin_script_frame, end_script_frame);
         dispatch_slots_tick(
             wp,
             &slots,
@@ -468,6 +612,8 @@ pub fn script_late_update_parallel(world: &mut World, delta_time: f32) {
     let on_late = dispatcher.on_late_update;
     let on_sync_from_ecs = dispatcher.on_sync_from_ecs;
     let on_sync_to_ecs = dispatcher.on_sync_to_ecs;
+    let begin_script_frame = dispatcher.begin_script_frame;
+    let end_script_frame = dispatcher.end_script_frame;
 
     let slots = collect_sorted_slots(world);
 
@@ -476,6 +622,8 @@ pub fn script_late_update_parallel(world: &mut World, delta_time: f32) {
             return;
         };
         let _deferred_guard = DeferredDispatchGuard::enter();
+        let _managed_frame_guard =
+            ManagedScriptFrameGuard::enter(begin_script_frame, end_script_frame);
         dispatch_slots_tick(
             wp,
             &slots,
@@ -638,6 +786,10 @@ mod tests {
         static LATE_COUNT: Cell<u32> = const { Cell::new(0) };
         static ENABLE_COUNT: Cell<u32> = const { Cell::new(0) };
         static DISABLE_COUNT: Cell<u32> = const { Cell::new(0) };
+        static FRAME_BEGIN_COUNT: Cell<u32> = const { Cell::new(0) };
+        static FRAME_END_COUNT: Cell<u32> = const { Cell::new(0) };
+        static FRAME_DEPTH: Cell<u32> = const { Cell::new(0) };
+        static CALLBACKS_INSIDE_FRAME: Cell<u32> = const { Cell::new(0) };
     }
 
     fn reset_counts() {
@@ -647,6 +799,10 @@ mod tests {
         LATE_COUNT.with(|c| c.set(0));
         ENABLE_COUNT.with(|c| c.set(0));
         DISABLE_COUNT.with(|c| c.set(0));
+        FRAME_BEGIN_COUNT.with(|c| c.set(0));
+        FRAME_END_COUNT.with(|c| c.set(0));
+        FRAME_DEPTH.with(|c| c.set(0));
+        CALLBACKS_INSIDE_FRAME.with(|c| c.set(0));
     }
 
     fn start_count() -> u32 {
@@ -673,28 +829,68 @@ mod tests {
         DISABLE_COUNT.with(|c| c.get())
     }
 
+    fn frame_begin_count() -> u32 {
+        FRAME_BEGIN_COUNT.with(|c| c.get())
+    }
+
+    fn frame_end_count() -> u32 {
+        FRAME_END_COUNT.with(|c| c.get())
+    }
+
+    fn frame_depth() -> u32 {
+        FRAME_DEPTH.with(|c| c.get())
+    }
+
+    fn callbacks_inside_frame() -> u32 {
+        CALLBACKS_INSIDE_FRAME.with(|c| c.get())
+    }
+
+    fn record_callback_frame_presence() {
+        FRAME_DEPTH.with(|depth| {
+            if depth.get() > 0 {
+                CALLBACKS_INSIDE_FRAME.with(|c| c.set(c.get() + 1));
+            }
+        });
+    }
+
     unsafe extern "C" fn mock_on_start(_gc: u64, _entity: u64) {
+        record_callback_frame_presence();
         START_COUNT.with(|c| c.set(c.get() + 1));
     }
 
     unsafe extern "C" fn mock_on_update(_gc: u64, _entity: u64, _dt: f32) {
+        record_callback_frame_presence();
         UPDATE_COUNT.with(|c| c.set(c.get() + 1));
     }
 
     unsafe extern "C" fn mock_on_fixed(_gc: u64, _entity: u64, _dt: f32) {
+        record_callback_frame_presence();
         FIXED_COUNT.with(|c| c.set(c.get() + 1));
     }
 
     unsafe extern "C" fn mock_on_late(_gc: u64, _entity: u64, _dt: f32) {
+        record_callback_frame_presence();
         LATE_COUNT.with(|c| c.set(c.get() + 1));
     }
 
     unsafe extern "C" fn mock_on_enable(_gc: u64, _entity: u64) {
+        record_callback_frame_presence();
         ENABLE_COUNT.with(|c| c.set(c.get() + 1));
     }
 
     unsafe extern "C" fn mock_on_disable(_gc: u64, _entity: u64) {
+        record_callback_frame_presence();
         DISABLE_COUNT.with(|c| c.set(c.get() + 1));
+    }
+
+    unsafe extern "C" fn mock_begin_script_frame() {
+        FRAME_BEGIN_COUNT.with(|c| c.set(c.get() + 1));
+        FRAME_DEPTH.with(|c| c.set(c.get() + 1));
+    }
+
+    unsafe extern "C" fn mock_end_script_frame() {
+        FRAME_END_COUNT.with(|c| c.set(c.get() + 1));
+        FRAME_DEPTH.with(|c| c.set(c.get().saturating_sub(1)));
     }
 
     fn entity_bits(e: Entity) -> u64 {
@@ -784,6 +980,54 @@ mod tests {
         world.insert_resource(dispatcher);
         world.insert_resource(ScriptTypeMap::new());
         world
+    }
+
+    #[test]
+    fn script_update_brackets_all_callbacks_with_one_managed_frame() {
+        clear_world_ptr();
+        reset_counts();
+
+        let mut world = setup_world_with_dispatcher();
+        {
+            let dispatcher = world.resource_mut::<ScriptDispatcher>();
+            dispatcher.begin_script_frame = Some(mock_begin_script_frame);
+            dispatcher.end_script_frame = Some(mock_end_script_frame);
+        }
+        let tid = ScriptTypeId(1);
+        register_script_type(
+            &mut world,
+            tid,
+            "Test",
+            CallbackMask(CallbackMask::CB_UPDATE),
+        );
+        let a = world.spawn();
+        let b = world.spawn();
+        add_script(
+            &mut world,
+            a,
+            tid,
+            100,
+            CallbackMask(CallbackMask::CB_UPDATE),
+            true,
+            true,
+        );
+        add_script(
+            &mut world,
+            b,
+            tid,
+            101,
+            CallbackMask(CallbackMask::CB_UPDATE),
+            true,
+            true,
+        );
+
+        script_update(&mut world, 0.016);
+
+        assert_eq!(update_count(), 2);
+        assert_eq!(callbacks_inside_frame(), 2);
+        assert_eq!(frame_begin_count(), 1);
+        assert_eq!(frame_end_count(), 1);
+        assert_eq!(frame_depth(), 0);
     }
 
     #[test]

@@ -86,17 +86,26 @@ pub extern "C" fn acacia_entity_set_active(entity: FfiEntity, active: FfiBool) -
     let e = acacia_core::Entity::from(entity);
     let active = bool::from(active);
     if is_deferred() {
-        match access::is_alive(e) {
-            Ok(true) => {
-                crate::script_commands::overlay_record_active(e, active);
-                access::enqueue(CoreCommand::SetActive { entity: e, active });
+        match with_world(|world| {
+            if !world.is_alive(e) {
+                return StatusCode::EntityDead;
+            }
+            let current = crate::script_commands::overlay_get_active(e)
+                .unwrap_or_else(|| world.get::<acacia_ecs::disable::Disabled>(e).is_none());
+            if current == active {
                 return StatusCode::Ok;
             }
-            Ok(false) => {
+            crate::script_commands::overlay_record_active(e, active);
+            access::enqueue(CoreCommand::SetActive { entity: e, active });
+            StatusCode::Ok
+        }) {
+            Some(StatusCode::Ok) => return StatusCode::Ok,
+            Some(StatusCode::EntityDead) => {
                 set_last_error("entity is not alive");
                 return StatusCode::EntityDead;
             }
-            Err(_) => {
+            Some(status) => return status,
+            None => {
                 set_last_error("no world pointer set");
                 return StatusCode::InternalError;
             }
@@ -224,9 +233,14 @@ mod tests {
     use crate::ffi::entity::acacia_entity_create;
     use crate::ffi::hierarchy::acacia_entity_set_parent;
     use crate::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
+    use crate::script_commands::{
+        begin_script_overlay, enter_deferred, exit_deferred, take_commands,
+    };
 
     fn setup() -> World {
         clear_world_ptr();
+        exit_deferred();
+        let _ = take_commands();
         let mut world = World::new();
         world.register_component::<acacia_ecs::hierarchy::Parent>("Parent");
         world.register_component::<acacia_ecs::hierarchy::Children>("Children");
@@ -270,6 +284,37 @@ mod tests {
         acacia_entity_set_active(entity, FfiBool::TRUE);
         assert_eq!(acacia_entity_get_active(entity), FfiBool::TRUE);
 
+        clear_world_ptr();
+    }
+
+    #[test]
+    fn deferred_set_active_same_value_does_not_enqueue_command() {
+        let mut world = setup();
+        set_world_ptr(&mut world as *mut World);
+
+        let entity = acacia_entity_create();
+        enter_deferred();
+        begin_script_overlay();
+
+        assert_eq!(
+            acacia_entity_set_active(entity, FfiBool::TRUE),
+            StatusCode::Ok
+        );
+        assert!(take_commands().is_empty());
+
+        assert_eq!(
+            acacia_entity_set_active(entity, FfiBool::FALSE),
+            StatusCode::Ok
+        );
+        assert_eq!(take_commands().len(), 1);
+
+        assert_eq!(
+            acacia_entity_set_active(entity, FfiBool::FALSE),
+            StatusCode::Ok
+        );
+        assert!(take_commands().is_empty());
+
+        exit_deferred();
         clear_world_ptr();
     }
 

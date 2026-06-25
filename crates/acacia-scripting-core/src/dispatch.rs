@@ -60,6 +60,9 @@ pub type OnSyncToEcsFn = unsafe extern "C" fn(gc_handle: u64, blob_ptr: *mut u8,
 /// continuations.
 pub type SwapEventsFn = unsafe extern "C" fn();
 
+/// Callback invoked before and after a native-owned managed script phase.
+pub type ScriptFrameFn = unsafe extern "C" fn();
+
 /// Callback invoked once after node load to instantiate managed scripts authored
 /// in scene/node data.
 pub type ManagedPlayEnterFn = unsafe extern "C" fn(
@@ -112,6 +115,8 @@ pub struct ScriptDispatcher {
     pub on_sync_from_ecs: Option<OnSyncFromEcsFn>,
     pub on_sync_to_ecs: Option<OnSyncToEcsFn>,
     pub swap_events: Option<SwapEventsFn>,
+    pub begin_script_frame: Option<ScriptFrameFn>,
+    pub end_script_frame: Option<ScriptFrameFn>,
 }
 
 impl ScriptDispatcher {
@@ -130,6 +135,8 @@ impl ScriptDispatcher {
             on_sync_from_ecs: None,
             on_sync_to_ecs: None,
             swap_events: None,
+            begin_script_frame: None,
+            end_script_frame: None,
         }
     }
 }
@@ -162,6 +169,8 @@ mod tests {
         assert!(d.on_sync_from_ecs.is_none());
         assert!(d.on_sync_to_ecs.is_none());
         assert!(d.swap_events.is_none());
+        assert!(d.begin_script_frame.is_none());
+        assert!(d.end_script_frame.is_none());
     }
 
     #[test]
@@ -177,6 +186,8 @@ mod tests {
         assert!(d.on_sync_from_ecs.is_none());
         assert!(d.on_sync_to_ecs.is_none());
         assert!(d.swap_events.is_none());
+        assert!(d.begin_script_frame.is_none());
+        assert!(d.end_script_frame.is_none());
     }
 
     #[test]

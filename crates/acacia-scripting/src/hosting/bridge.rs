@@ -8,7 +8,7 @@ use crate::dispatch::{
     ManagedApplyProjectRendererFn, ManagedPlayDispatcher, ManagedPlayEnterFn, ManagedPlayExitFn,
     ManagedPlayFreeFn, OnAwakeFn, OnCollisionFn, OnDestroyFn, OnDisableFn, OnEnableFn,
     OnFixedUpdateFn, OnLateUpdateFn, OnStartFn, OnSyncFromEcsFn, OnSyncToEcsFn, OnTriggerFn,
-    OnUpdateFn, ScriptDispatcher, SwapEventsFn,
+    OnUpdateFn, ScriptDispatcher, ScriptFrameFn, SwapEventsFn,
 };
 
 type ManagedBootstrapFn = unsafe extern "C" fn() -> i32;
@@ -92,6 +92,18 @@ impl CoreClrHost {
             assembly,
             &bootstrap_type,
             "NativeOnAwake",
+        )?;
+        let begin_script_frame = resolve_callback::<ScriptFrameFn>(
+            &self.runtime,
+            assembly,
+            &bootstrap_type,
+            "NativeBeginScriptFrame",
+        )?;
+        let end_script_frame = resolve_callback::<ScriptFrameFn>(
+            &self.runtime,
+            assembly,
+            &bootstrap_type,
+            "NativeEndScriptFrame",
         )?;
         let on_enable = resolve_callback::<OnEnableFn>(
             &self.runtime,
@@ -227,6 +239,8 @@ impl CoreClrHost {
                 on_sync_from_ecs: Some(on_sync_from_ecs),
                 on_sync_to_ecs: Some(on_sync_to_ecs),
                 swap_events: Some(swap_events),
+                begin_script_frame: Some(begin_script_frame),
+                end_script_frame: Some(end_script_frame),
             },
             DataDispatcher {
                 load: Some(data_load),
@@ -337,6 +351,10 @@ fn resolve_dispatchers(
     let on_destroy =
         resolve_callback::<OnDestroyFn>(runtime, engine_dll, bridge_type, "OnDestroy")?;
     let on_awake = resolve_callback::<OnAwakeFn>(runtime, engine_dll, bridge_type, "OnAwake")?;
+    let begin_script_frame =
+        resolve_callback::<ScriptFrameFn>(runtime, engine_dll, bridge_type, "BeginScriptFrame")?;
+    let end_script_frame =
+        resolve_callback::<ScriptFrameFn>(runtime, engine_dll, bridge_type, "EndScriptFrame")?;
     let on_enable = resolve_callback::<OnEnableFn>(runtime, engine_dll, bridge_type, "OnEnable")?;
     let on_disable =
         resolve_callback::<OnDisableFn>(runtime, engine_dll, bridge_type, "OnDisable")?;
@@ -369,6 +387,8 @@ fn resolve_dispatchers(
             on_sync_from_ecs: Some(on_sync_from_ecs),
             on_sync_to_ecs: Some(on_sync_to_ecs),
             swap_events: Some(swap_events),
+            begin_script_frame: Some(begin_script_frame),
+            end_script_frame: Some(end_script_frame),
             ..ScriptDispatcher::new()
         },
         DataDispatcher {

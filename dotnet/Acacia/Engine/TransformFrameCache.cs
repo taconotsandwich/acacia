@@ -74,6 +74,11 @@ internal static class TransformFrameCache
             return false;
 
         ulong key = entity.Bits;
+        if (state.DirtyLocal2D.TryGetValue(key, out var dirty) && Same(dirty, transform))
+            return true;
+        if (state.Local2D.TryGetValue(key, out var current) && Same(current, transform))
+            return true;
+
         state.DirtyLocal2D[key] = transform;
         state.Local2D[key] = transform;
         state.World2D.Remove(key);
@@ -123,6 +128,11 @@ internal static class TransformFrameCache
             return false;
 
         ulong key = entity.Bits;
+        if (state.DirtyLocal3D.TryGetValue(key, out var dirty) && Same(dirty, transform))
+            return true;
+        if (state.Local3D.TryGetValue(key, out var current) && Same(current, transform))
+            return true;
+
         state.DirtyLocal3D[key] = transform;
         state.Local3D[key] = transform;
         state.World3D.Remove(key);
@@ -143,6 +153,10 @@ internal static class TransformFrameCache
     {
         t_state?.World3D.TryAdd(entity.Bits, transform);
     }
+
+    internal static int PendingLocal2DWriteCountForTests => t_state?.DirtyLocal2D.Count ?? 0;
+
+    internal static int PendingLocal3DWriteCountForTests => t_state?.DirtyLocal3D.Count ?? 0;
 
     private static void Flush(FrameState state)
     {
@@ -192,5 +206,28 @@ internal static class TransformFrameCache
         internal readonly Dictionary<ulong, FfiTransform3D> Local3D = new();
         internal readonly Dictionary<ulong, FfiTransform3D> World3D = new();
         internal readonly Dictionary<ulong, FfiTransform3D> DirtyLocal3D = new();
+    }
+
+    private static bool Same(FfiTransform2D a, FfiTransform2D b)
+    {
+        return a.Position.X == b.Position.X
+            && a.Position.Y == b.Position.Y
+            && a.Rotation == b.Rotation
+            && a.Scale.X == b.Scale.X
+            && a.Scale.Y == b.Scale.Y;
+    }
+
+    private static bool Same(FfiTransform3D a, FfiTransform3D b)
+    {
+        return a.Position.X == b.Position.X
+            && a.Position.Y == b.Position.Y
+            && a.Position.Z == b.Position.Z
+            && a.Rotation.X == b.Rotation.X
+            && a.Rotation.Y == b.Rotation.Y
+            && a.Rotation.Z == b.Rotation.Z
+            && a.Rotation.W == b.Rotation.W
+            && a.Scale.X == b.Scale.X
+            && a.Scale.Y == b.Scale.Y
+            && a.Scale.Z == b.Scale.Z;
     }
 }

@@ -10,6 +10,28 @@ namespace Acacia.Engine;
 [EditorBrowsable(EditorBrowsableState.Never)]
 public static class ScriptBridge
 {
+    [UnmanagedCallersOnly(EntryPoint = "managed_begin_script_frame")]
+    public static void BeginScriptFrame()
+    {
+        InvokeBeginScriptFrame();
+    }
+
+    public static void InvokeBeginScriptFrame()
+    {
+        EntityFrameCache.Begin();
+    }
+
+    [UnmanagedCallersOnly(EntryPoint = "managed_end_script_frame")]
+    public static void EndScriptFrame()
+    {
+        InvokeEndScriptFrame();
+    }
+
+    public static void InvokeEndScriptFrame()
+    {
+        EntityFrameCache.End();
+    }
+
     /// <summary>
     /// Runs a callback dispatch with exception containment.
     ///
@@ -23,6 +45,7 @@ public static class ScriptBridge
     /// </summary>
     internal static void Guard(string operation, ulong gcHandle, Action body)
     {
+        EntityFrameCache.Begin();
         TransformFrameCache.Begin();
         try
         {
@@ -38,9 +61,11 @@ public static class ScriptBridge
             try
             {
                 TransformFrameCache.End();
+                EntityFrameCache.End();
             }
             catch (Exception ex)
             {
+                EntityFrameCache.Discard();
                 TransformFrameCache.Discard();
                 Console.Error.WriteLine(
                     $"[Acacia] Script callback '{operation}' transform flush threw and was contained: {ex}");

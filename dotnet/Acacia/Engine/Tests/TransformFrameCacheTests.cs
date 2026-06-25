@@ -45,4 +45,72 @@ public class TransformFrameCacheTests
             TransformFrameCache.Discard();
         }
     }
+
+    [Fact]
+    public void TransformFrameCache_SkipsQueued2DWriteWhenValueMatchesCachedLocal()
+    {
+        TransformFrameCache.Discard();
+        var entity = new Entity { Bits = 0x0000000100000300UL };
+        var transform = new FfiTransform2D
+        {
+            Position = new Vec2 { X = 8f, Y = 9f },
+            Rotation = 1.25f,
+            Scale = new Vec2 { X = 1f, Y = 1f },
+        };
+
+        TransformFrameCache.Begin();
+        try
+        {
+            TransformFrameCache.StoreLocal2D(entity, transform);
+
+            Assert.True(TransformFrameCache.TryQueueLocal2D(entity, transform));
+            Assert.Equal(0, TransformFrameCache.PendingLocal2DWriteCountForTests);
+
+            var changed = transform;
+            changed.Position.X = 10f;
+            Assert.True(TransformFrameCache.TryQueueLocal2D(entity, changed));
+            Assert.Equal(1, TransformFrameCache.PendingLocal2DWriteCountForTests);
+
+            Assert.True(TransformFrameCache.TryQueueLocal2D(entity, changed));
+            Assert.Equal(1, TransformFrameCache.PendingLocal2DWriteCountForTests);
+        }
+        finally
+        {
+            TransformFrameCache.Discard();
+        }
+    }
+
+    [Fact]
+    public void TransformFrameCache_SkipsQueued3DWriteWhenValueMatchesCachedLocal()
+    {
+        TransformFrameCache.Discard();
+        var entity = new Entity { Bits = 0x0000000100000400UL };
+        var transform = new FfiTransform3D
+        {
+            Position = new Vec3 { X = 1f, Y = 2f, Z = 3f },
+            Rotation = new Quat { X = 0f, Y = 0f, Z = 0f, W = 1f },
+            Scale = new Vec3 { X = 1f, Y = 1f, Z = 1f },
+        };
+
+        TransformFrameCache.Begin();
+        try
+        {
+            TransformFrameCache.StoreLocal3D(entity, transform);
+
+            Assert.True(TransformFrameCache.TryQueueLocal3D(entity, transform));
+            Assert.Equal(0, TransformFrameCache.PendingLocal3DWriteCountForTests);
+
+            var changed = transform;
+            changed.Position.Z = 7f;
+            Assert.True(TransformFrameCache.TryQueueLocal3D(entity, changed));
+            Assert.Equal(1, TransformFrameCache.PendingLocal3DWriteCountForTests);
+
+            Assert.True(TransformFrameCache.TryQueueLocal3D(entity, changed));
+            Assert.Equal(1, TransformFrameCache.PendingLocal3DWriteCountForTests);
+        }
+        finally
+        {
+            TransformFrameCache.Discard();
+        }
+    }
 }

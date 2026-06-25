@@ -7,7 +7,7 @@ use crate::dispatch::{
     ManagedApplyProjectRendererFn, ManagedPlayDispatcher, ManagedPlayEnterFn, ManagedPlayExitFn,
     ManagedPlayFreeFn, OnAwakeFn, OnCollisionFn, OnDestroyFn, OnDisableFn, OnEnableFn,
     OnFixedUpdateFn, OnLateUpdateFn, OnStartFn, OnSyncFromEcsFn, OnSyncToEcsFn, OnTriggerFn,
-    OnUpdateFn, ScriptDispatcher, SwapEventsFn,
+    OnUpdateFn, ScriptDispatcher, ScriptFrameFn, SwapEventsFn,
 };
 
 /// Function pointer type for the NativeAOT managed init entry point.
@@ -36,6 +36,8 @@ pub struct NativeAotRuntime {
     pub on_late_update: OnLateUpdateFn,
     pub on_destroy: OnDestroyFn,
     pub on_awake: OnAwakeFn,
+    pub begin_script_frame: ScriptFrameFn,
+    pub end_script_frame: ScriptFrameFn,
     pub on_enable: OnEnableFn,
     pub on_disable: OnDisableFn,
     pub on_collision: OnCollisionFn,
@@ -155,6 +157,24 @@ impl NativeAotRuntime {
                     type_name: "ScriptBridge".to_owned(),
                     method_name: format!("managed_on_awake: {}", e),
                 })?
+        };
+
+        let begin_script_frame: ScriptFrameFn = unsafe {
+            *library.get(b"managed_begin_script_frame\0").map_err(|e| {
+                ScriptingError::FunctionNotFound {
+                    type_name: "ScriptBridge".to_owned(),
+                    method_name: format!("managed_begin_script_frame: {}", e),
+                }
+            })?
+        };
+
+        let end_script_frame: ScriptFrameFn = unsafe {
+            *library.get(b"managed_end_script_frame\0").map_err(|e| {
+                ScriptingError::FunctionNotFound {
+                    type_name: "ScriptBridge".to_owned(),
+                    method_name: format!("managed_end_script_frame: {}", e),
+                }
+            })?
         };
 
         let on_enable: OnEnableFn = unsafe {
@@ -311,6 +331,8 @@ impl NativeAotRuntime {
             on_late_update,
             on_destroy,
             on_awake,
+            begin_script_frame,
+            end_script_frame,
             on_enable,
             on_disable,
             on_collision,
@@ -359,6 +381,8 @@ impl NativeAotRuntime {
             fn managed_on_late_update();
             fn managed_on_destroy();
             fn managed_on_awake();
+            fn managed_begin_script_frame();
+            fn managed_end_script_frame();
             fn managed_on_enable();
             fn managed_on_disable();
             fn managed_on_collision();
@@ -399,6 +423,8 @@ impl NativeAotRuntime {
                 on_late_update: bind!(managed_on_late_update as OnLateUpdateFn),
                 on_destroy: bind!(managed_on_destroy as OnDestroyFn),
                 on_awake: bind!(managed_on_awake as OnAwakeFn),
+                begin_script_frame: bind!(managed_begin_script_frame as ScriptFrameFn),
+                end_script_frame: bind!(managed_end_script_frame as ScriptFrameFn),
                 on_enable: bind!(managed_on_enable as OnEnableFn),
                 on_disable: bind!(managed_on_disable as OnDisableFn),
                 on_collision: bind!(managed_on_collision as OnCollisionFn),
@@ -461,6 +487,8 @@ impl NativeAotRuntime {
                 on_late_update: Some(self.on_late_update),
                 on_destroy: Some(self.on_destroy),
                 on_awake: Some(self.on_awake),
+                begin_script_frame: Some(self.begin_script_frame),
+                end_script_frame: Some(self.end_script_frame),
                 on_enable: Some(self.on_enable),
                 on_disable: Some(self.on_disable),
                 on_collision: Some(self.on_collision),
@@ -489,6 +517,7 @@ mod tests {
     unsafe extern "C" fn mock_late_update(_gc: u64, _e: u64, _dt: f32) {}
     unsafe extern "C" fn mock_destroy(_gc: u64, _e: u64) {}
     unsafe extern "C" fn mock_awake(_gc: u64, _e: u64) {}
+    unsafe extern "C" fn mock_script_frame() {}
     unsafe extern "C" fn mock_enable(_gc: u64, _e: u64) {}
     unsafe extern "C" fn mock_disable(_gc: u64, _e: u64) {}
     unsafe extern "C" fn mock_collision(
@@ -514,6 +543,8 @@ mod tests {
             on_late_update: Some(mock_late_update),
             on_destroy: Some(mock_destroy),
             on_awake: Some(mock_awake),
+            begin_script_frame: Some(mock_script_frame),
+            end_script_frame: Some(mock_script_frame),
             on_enable: Some(mock_enable),
             on_disable: Some(mock_disable),
             on_collision: Some(mock_collision),
@@ -528,6 +559,8 @@ mod tests {
         assert!(d.on_late_update.is_some());
         assert!(d.on_destroy.is_some());
         assert!(d.on_awake.is_some());
+        assert!(d.begin_script_frame.is_some());
+        assert!(d.end_script_frame.is_some());
         assert!(d.on_enable.is_some());
         assert!(d.on_disable.is_some());
         assert!(d.on_collision.is_some());
