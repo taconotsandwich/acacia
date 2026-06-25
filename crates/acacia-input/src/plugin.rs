@@ -11,7 +11,7 @@ use crate::context::ContextStack;
 use crate::control_path::{ActionId, ControlId, ControlPathInterner, DeviceId};
 use crate::intent_log::IntentLog;
 use crate::interaction::{Interaction, InteractionDescriptor};
-use crate::mapping::{resolve_bindings, ActionMapSet};
+use crate::mapping::{resolve_bindings_for_map_names, ActionMapSet};
 use crate::provider::{InputProvider, InputProviderRegistry, RawInputEvent};
 use crate::raw::RawDeviceState;
 use crate::rebind::RebindState;
@@ -461,23 +461,12 @@ impl InputResource {
         apply_detected_scheme(detected_scheme, self);
 
         // 7. Resolve bindings into the intent log
-        self.scratch.active_maps_owned.clear();
-        self.scratch.active_maps_owned.extend(
-            self.context_stack
-                .active_maps()
-                .iter()
-                .map(|s| s.to_string()),
-        );
-        let active_map_refs: Vec<&str> = self
-            .scratch
-            .active_maps_owned
-            .iter()
-            .map(|s| s.as_str())
-            .collect();
+        self.context_stack
+            .active_maps_into(&mut self.scratch.active_maps_owned);
 
-        resolve_bindings(
+        resolve_bindings_for_map_names(
             &self.action_maps,
-            &active_map_refs,
+            &self.scratch.active_maps_owned,
             &self.raw_state,
             &self.interner,
             &mut self.intent_log,
@@ -511,8 +500,10 @@ impl InputResource {
         self.scratch.consume_all_action_ids.clear();
 
         // 9. Capture a frame snapshot and push to rolling history
-        self.action_maps
-            .active_action_ids_into(&active_map_refs, &mut self.scratch.active_action_ids);
+        self.action_maps.active_action_ids_for_map_names_into(
+            &self.scratch.active_maps_owned,
+            &mut self.scratch.active_action_ids,
+        );
         let snapshot = capture(
             &self.intent_log,
             &self.scratch.active_action_ids,
@@ -553,23 +544,12 @@ impl InputResource {
             self.last_rebind_status = None;
         }
 
-        self.scratch.active_maps_owned.clear();
-        self.scratch.active_maps_owned.extend(
-            self.context_stack
-                .active_maps()
-                .iter()
-                .map(|s| s.to_string()),
-        );
-        let active_map_refs: Vec<&str> = self
-            .scratch
-            .active_maps_owned
-            .iter()
-            .map(|s| s.as_str())
-            .collect();
+        self.context_stack
+            .active_maps_into(&mut self.scratch.active_maps_owned);
 
-        resolve_bindings(
+        resolve_bindings_for_map_names(
             &self.action_maps,
-            &active_map_refs,
+            &self.scratch.active_maps_owned,
             &self.raw_state,
             &self.interner,
             &mut self.intent_log,
@@ -594,8 +574,10 @@ impl InputResource {
         }
         self.scratch.consume_all_action_ids.clear();
 
-        self.action_maps
-            .active_action_ids_into(&active_map_refs, &mut self.scratch.active_action_ids);
+        self.action_maps.active_action_ids_for_map_names_into(
+            &self.scratch.active_maps_owned,
+            &mut self.scratch.active_action_ids,
+        );
         let snapshot = capture(
             &self.intent_log,
             &self.scratch.active_action_ids,
@@ -1771,7 +1753,7 @@ path = "Keyboard/Space"
             .collect();
         let active_map_refs: Vec<&str> = active_maps_owned.iter().map(|s| s.as_str()).collect();
 
-        resolve_bindings(
+        crate::mapping::resolve_bindings(
             &res.action_maps,
             &active_map_refs,
             &res.raw_state,
@@ -1784,6 +1766,30 @@ path = "Keyboard/Space"
             &mut res.pending_action_events,
             &mut res.interaction_states,
             res.tick_rate,
+        );
+    }
+
+    #[test]
+    fn resolve_current_raw_state_reuses_active_map_scratch() {
+        let mut res = setup_action_event_resource();
+        res.scratch.active_maps_owned.reserve(4);
+        let active_maps_capacity = res.scratch.active_maps_owned.capacity();
+
+        res.resolve_current_raw_state();
+        assert_eq!(
+            res.scratch.active_maps_owned.capacity(),
+            active_maps_capacity
+        );
+        let active_action_capacity = res.scratch.active_action_ids.capacity();
+
+        res.resolve_current_raw_state();
+        assert_eq!(
+            res.scratch.active_maps_owned.capacity(),
+            active_maps_capacity
+        );
+        assert_eq!(
+            res.scratch.active_action_ids.capacity(),
+            active_action_capacity
         );
     }
 

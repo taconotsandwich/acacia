@@ -268,10 +268,72 @@ pub fn resolve_bindings(
     interaction_states: &mut HashMap<ActionId, (InteractionDescriptor, Box<dyn Interaction>)>,
     dt: f64,
 ) {
+    resolve_bindings_impl(
+        action_maps,
+        active_map_names.iter().copied(),
+        raw_state,
+        interner,
+        intent_log,
+        accessibility,
+        current_time,
+        current_frame,
+        prev_values,
+        pending_action_events,
+        interaction_states,
+        dt,
+    );
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn resolve_bindings_for_map_names(
+    action_maps: &ActionMapSet,
+    active_map_names: &[String],
+    raw_state: &RawDeviceState,
+    interner: &ControlPathInterner,
+    intent_log: &mut IntentLog,
+    accessibility: &mut AccessibilityState,
+    current_time: f64,
+    current_frame: u64,
+    prev_values: &mut HashMap<ActionId, ActionValue>,
+    pending_action_events: &mut Vec<ActionEvent>,
+    interaction_states: &mut HashMap<ActionId, (InteractionDescriptor, Box<dyn Interaction>)>,
+    dt: f64,
+) {
+    resolve_bindings_impl(
+        action_maps,
+        active_map_names.iter().map(String::as_str),
+        raw_state,
+        interner,
+        intent_log,
+        accessibility,
+        current_time,
+        current_frame,
+        prev_values,
+        pending_action_events,
+        interaction_states,
+        dt,
+    );
+}
+
+#[allow(clippy::too_many_arguments)]
+fn resolve_bindings_impl<'a>(
+    action_maps: &ActionMapSet,
+    active_map_names: impl IntoIterator<Item = &'a str>,
+    raw_state: &RawDeviceState,
+    interner: &ControlPathInterner,
+    intent_log: &mut IntentLog,
+    accessibility: &mut AccessibilityState,
+    current_time: f64,
+    current_frame: u64,
+    prev_values: &mut HashMap<ActionId, ActionValue>,
+    pending_action_events: &mut Vec<ActionEvent>,
+    interaction_states: &mut HashMap<ActionId, (InteractionDescriptor, Box<dyn Interaction>)>,
+    dt: f64,
+) {
     let active_scheme = action_maps.active_scheme.as_deref().unwrap_or("");
 
     for map_name in active_map_names {
-        let Some(map) = action_maps.maps.get(*map_name) else {
+        let Some(map) = action_maps.maps.get(map_name) else {
             continue;
         };
 

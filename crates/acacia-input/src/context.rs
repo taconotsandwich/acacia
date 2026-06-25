@@ -85,6 +85,13 @@ impl ContextStack {
             .collect()
     }
 
+    pub(crate) fn active_maps_into(&self, maps: &mut Vec<String>) {
+        maps.clear();
+        for context in self.contexts.iter().filter(|c| !self.is_blocked(c.id)) {
+            maps.extend(context.descriptor.maps.iter().cloned());
+        }
+    }
+
     pub fn consumer_bit_for(&self, context_id: u32) -> Option<u8> {
         self.contexts
             .iter()
@@ -222,6 +229,24 @@ mod tests {
         let maps = stack.active_maps();
         assert!(maps.contains(&"map_a"));
         assert!(maps.contains(&"map_b"));
+    }
+
+    #[test]
+    fn active_maps_into_reuses_storage_and_matches_active_maps() {
+        let mut stack = ContextStack::new();
+        stack.push(descriptor("a", 0, &["map_a"], false));
+        stack.push(descriptor("b", 5, &["map_b"], false));
+
+        let expected = stack.active_maps();
+        let mut maps = Vec::with_capacity(4);
+        let capacity = maps.capacity();
+        stack.active_maps_into(&mut maps);
+
+        assert_eq!(maps.capacity(), capacity);
+        assert_eq!(maps.len(), expected.len());
+        for expected_map in expected {
+            assert!(maps.iter().any(|map| map == expected_map));
+        }
     }
 
     #[test]
