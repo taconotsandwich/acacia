@@ -242,6 +242,13 @@ struct WebInputBridge {
 }
 
 #[cfg(target_arch = "wasm32")]
+#[derive(Clone, Copy)]
+struct WebCanvasMetrics {
+    size: PhysicalSize<u32>,
+    scale_factor: f64,
+}
+
+#[cfg(target_arch = "wasm32")]
 impl WebInputBridge {
     fn install(
         canvas: &web_sys::HtmlCanvasElement,
@@ -291,14 +298,13 @@ impl WebInputBridge {
             &mut listeners,
         );
         install_keyboard_listener(
-            canvas,
             "keydown",
             true,
             input_queue.clone(),
             window.clone(),
             &mut listeners,
         );
-        install_keyboard_listener(canvas, "keyup", false, input_queue, window, &mut listeners);
+        install_keyboard_listener("keyup", false, input_queue, window, &mut listeners);
 
         Self {
             _listeners: listeners,
@@ -417,7 +423,6 @@ fn install_pointer_listener(
 
 #[cfg(target_arch = "wasm32")]
 fn install_keyboard_listener(
-    canvas: &web_sys::HtmlCanvasElement,
     event_name: &'static str,
     pressed: bool,
     input_queue: Arc<Mutex<Vec<RawInputEvent>>>,
@@ -441,8 +446,14 @@ fn install_keyboard_listener(
         window.request_redraw();
     });
 
+    let Some(document) = web_sys::window().and_then(|window| window.document()) else {
+        eprintln!(
+            "failed to install web keyboard input listener for {event_name}: document not found"
+        );
+        return;
+    };
     if let Err(err) =
-        canvas.add_event_listener_with_callback(event_name, listener.as_ref().unchecked_ref())
+        document.add_event_listener_with_callback(event_name, listener.as_ref().unchecked_ref())
     {
         eprintln!("failed to install web keyboard input listener for {event_name}: {err:?}");
         return;
@@ -989,11 +1000,11 @@ impl AcaciaApp {
         };
 
         #[cfg(target_arch = "wasm32")]
-        let canvas_size = self
+        let canvas_metrics = self
             .canvas
             .clone()
             .or_else(|| window.canvas())
-            .map(|canvas| sync_canvas_backing_size(&canvas, &config));
+            .map(|canvas| sync_canvas_backing_metrics(&canvas, &config));
 
         window.set_cursor_visible(descriptor.cursor_visible);
         let grab = match descriptor.cursor_grab {
@@ -1013,7 +1024,9 @@ impl AcaciaApp {
             #[cfg(not(target_arch = "wasm32"))]
             let size = window.inner_size();
             #[cfg(target_arch = "wasm32")]
-            let size = canvas_size.unwrap_or_else(|| window.inner_size());
+            let size = canvas_metrics
+                .map(|metrics| metrics.size)
+                .unwrap_or_else(|| window.inner_size());
             let extra_usage = self.surface_extra_usage(id);
             #[cfg(target_arch = "wasm32")]
             let reused_primary_surface = if id == PRIMARY_WINDOW_ID {
@@ -1050,8 +1063,15 @@ impl AcaciaApp {
         #[cfg(not(target_arch = "wasm32"))]
         let size = window.inner_size();
         #[cfg(target_arch = "wasm32")]
-        let size = canvas_size.unwrap_or_else(|| window.inner_size());
+        let size = canvas_metrics
+            .map(|metrics| metrics.size)
+            .unwrap_or_else(|| window.inner_size());
+        #[cfg(not(target_arch = "wasm32"))]
         let scale_factor = window.scale_factor();
+        #[cfg(target_arch = "wasm32")]
+        let scale_factor = canvas_metrics
+            .map(|metrics| metrics.scale_factor)
+            .unwrap_or_else(|| window.scale_factor());
         self.native_window_ids.insert(window.id(), id);
         self.windows.insert(id, window);
         self.update_window_state(id, |state| {
@@ -1127,7 +1147,7 @@ impl AcaciaApp {
             self.canvas
                 .clone()
                 .or_else(|| window.canvas())
-                .map(|canvas| sync_canvas_backing_size(&canvas, &config))
+                .map(|canvas| sync_canvas_backing_metrics(&canvas, &config).size)
                 .unwrap_or_else(|| window.inner_size())
         };
         if let Some(gpu) = self.app.world.get_resource::<GpuDevice>() {
@@ -1178,22 +1198,28 @@ impl AcaciaApp {
             return;
         };
         let config = self.player_config();
-        let size = sync_canvas_backing_size(&canvas, &config);
-        let width = size.width.max(1);
-        let height = size.height.max(1);
-        let current_size = self
+        let metrics = sync_canvas_backing_metrics(&canvas, &config);
+        let width = metrics.size.width.max(1);
+        let height = metrics.size.height.max(1);
+        let scale_factor = metrics.scale_factor;
+        let current_state = self
             .app
             .world
             .get_resource::<WindowState>()
-            .map(|state| (state.width, state.height));
+            .map(|state| (state.width, state.height, state.scale_factor));
 
-        if current_size == Some((width, height)) {
+        if current_state.is_some_and(|(current_width, current_height, current_scale)| {
+            current_width == width
+                && current_height == height
+                && (current_scale - scale_factor).abs() <= f64::EPSILON
+        }) {
             return;
         }
 
         self.update_window_state(PRIMARY_WINDOW_ID, |state| {
             state.width = width;
             state.height = height;
+            state.scale_factor = scale_factor;
             state.minimized = false;
             state.resized = true;
         });
@@ -1625,18 +1651,32 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
         match event {
             WindowEvent::Resized(size) if size.width > 0 && size.height > 0 => {
                 #[cfg(target_arch = "wasm32")]
-                let size = {
+                let (size, scale_factor) = {
                     let config = self.player_config();
                     self.canvas
                         .clone()
                         .or_else(|| self.windows.get(&id).and_then(|window| window.canvas()))
-                        .map(|canvas| sync_canvas_backing_size(&canvas, &config))
-                        .unwrap_or(size)
+                        .map(|canvas| {
+                            let metrics = sync_canvas_backing_metrics(&canvas, &config);
+                            (metrics.size, metrics.scale_factor)
+                        })
+                        .unwrap_or_else(|| {
+                            let scale = self
+                                .windows
+                                .get(&id)
+                                .map(|window| window.scale_factor())
+                                .unwrap_or(1.0);
+                            (size, scale)
+                        })
                 };
 
                 self.update_window_state(id, |ws| {
                     ws.width = size.width;
                     ws.height = size.height;
+                    #[cfg(target_arch = "wasm32")]
+                    {
+                        ws.scale_factor = scale_factor;
+                    }
                     ws.minimized = false;
                     ws.resized = true;
                 });
@@ -1671,14 +1711,21 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
                     .map(|window| window.inner_size())
                     .unwrap_or_else(|| PhysicalSize::new(1, 1));
                 #[cfg(target_arch = "wasm32")]
-                let size = {
+                let (size, scale_factor) = {
                     let config = self.player_config();
                     self.canvas
                         .clone()
                         .or_else(|| self.windows.get(&id).and_then(|window| window.canvas()))
-                        .map(|canvas| sync_canvas_backing_size(&canvas, &config))
-                        .or_else(|| self.windows.get(&id).map(|window| window.inner_size()))
-                        .unwrap_or_else(|| PhysicalSize::new(1, 1))
+                        .map(|canvas| {
+                            let metrics = sync_canvas_backing_metrics(&canvas, &config);
+                            (metrics.size, metrics.scale_factor)
+                        })
+                        .or_else(|| {
+                            self.windows
+                                .get(&id)
+                                .map(|window| (window.inner_size(), scale_factor))
+                        })
+                        .unwrap_or_else(|| (PhysicalSize::new(1, 1), scale_factor))
                 };
 
                 self.update_window_state(id, |ws| {
@@ -2022,26 +2069,47 @@ fn run_with_event_loop_and_canvas(
 }
 
 #[cfg(target_arch = "wasm32")]
-fn sync_canvas_backing_size(
+fn sync_canvas_backing_metrics(
     canvas: &web_sys::HtmlCanvasElement,
     config: &PlayerConfig,
-) -> PhysicalSize<u32> {
+) -> WebCanvasMetrics {
     let fallback_width = canvas.width().max(1);
     let fallback_height = canvas.height().max(1);
+    let fallback_size = PhysicalSize::new(fallback_width, fallback_height);
+    let rect = canvas.get_bounding_client_rect();
+    let rect_css_width = positive_f64(rect.width());
+    let rect_css_height = positive_f64(rect.height());
 
     if matches!(
         config.web_canvas_resize_policy,
         WebCanvasResizePolicy::Manual
     ) {
-        return PhysicalSize::new(fallback_width, fallback_height);
+        return WebCanvasMetrics {
+            size: fallback_size,
+            scale_factor: canvas_scale_factor_from_extents(
+                rect_css_width,
+                rect_css_height,
+                fallback_width,
+                fallback_height,
+            )
+            .unwrap_or(1.0),
+        };
     }
 
     let Some(window) = web_sys::window() else {
-        return PhysicalSize::new(fallback_width, fallback_height);
+        return WebCanvasMetrics {
+            size: fallback_size,
+            scale_factor: canvas_scale_factor_from_extents(
+                rect_css_width,
+                rect_css_height,
+                fallback_width,
+                fallback_height,
+            )
+            .unwrap_or(1.0),
+        };
     };
 
-    let rect = canvas.get_bounding_client_rect();
-    let css_width = positive_f64(rect.width())
+    let css_width = rect_css_width
         .or_else(|| {
             window
                 .inner_width()
@@ -2071,10 +2139,19 @@ fn sync_canvas_backing_size(
         canvas.set_height(height);
     }
 
-    size
+    WebCanvasMetrics {
+        size,
+        scale_factor: canvas_scale_factor_from_extents(
+            Some(css_width),
+            Some(css_height),
+            width,
+            height,
+        )
+        .unwrap_or(scale),
+    }
 }
 
-#[cfg(target_arch = "wasm32")]
+#[cfg(any(target_arch = "wasm32", test))]
 fn positive_f64(value: f64) -> Option<f64> {
     value
         .is_finite()
@@ -2156,6 +2233,28 @@ fn physical_canvas_size(css_width: f64, css_height: f64, scale: f64) -> Physical
         physical_canvas_extent(css_width, scale),
         physical_canvas_extent(css_height, scale),
     )
+}
+
+#[cfg(any(target_arch = "wasm32", test))]
+fn canvas_scale_factor_from_extents(
+    css_width: Option<f64>,
+    css_height: Option<f64>,
+    backing_width: u32,
+    backing_height: u32,
+) -> Option<f64> {
+    let width_scale = css_width
+        .and_then(positive_f64)
+        .map(|width| f64::from(backing_width.max(1)) / width);
+    let height_scale = css_height
+        .and_then(positive_f64)
+        .map(|height| f64::from(backing_height.max(1)) / height);
+    let scale = match (width_scale, height_scale) {
+        (Some(width), Some(height)) => Some((width + height) * 0.5),
+        (Some(width), None) => Some(width),
+        (None, Some(height)) => Some(height),
+        (None, None) => None,
+    }?;
+    (scale.is_finite() && scale > 0.0).then_some(scale)
 }
 
 fn is_text_input(text: &str) -> bool {
@@ -2340,6 +2439,26 @@ mod tests {
             size,
             PhysicalSize::new(300, 150),
             "web redraw must not keep the browser canvas default backing size"
+        );
+    }
+
+    #[test]
+    fn web_canvas_scale_factor_tracks_backing_to_css_rect() {
+        assert_eq!(
+            canvas_scale_factor_from_extents(Some(1280.0), Some(720.0), 2560, 1440),
+            Some(2.0)
+        );
+    }
+
+    #[test]
+    fn web_canvas_scale_factor_uses_available_axis() {
+        assert_eq!(
+            canvas_scale_factor_from_extents(Some(640.0), None, 960, 720),
+            Some(1.5)
+        );
+        assert_eq!(
+            canvas_scale_factor_from_extents(None, Some(480.0), 960, 720),
+            Some(1.5)
         );
     }
 
