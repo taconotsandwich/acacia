@@ -6,44 +6,44 @@ namespace Acacia.Engine.Tests;
 public class NodeBatchApiTests
 {
     [Fact]
-    public void Node_BatchApis_ArePublic()
+    public void Node_BulkHelpers_AreNotPublic()
     {
-        AssertPublicStaticMethod(
+        AssertNoPublicStaticMethod(
             typeof(Node),
             nameof(Node.GetEnabled),
             typeof(void),
             typeof(ReadOnlySpan<Node>),
             typeof(Span<bool>));
 
-        AssertPublicStaticMethod(
+        AssertNoPublicStaticMethod(
             typeof(Node),
             nameof(Node.SetEnabled),
             typeof(void),
             typeof(ReadOnlySpan<Node>),
             typeof(ReadOnlySpan<bool>));
 
-        AssertPublicStaticMethod(
+        AssertNoPublicStaticMethod(
             typeof(Node),
             nameof(Node.GetEnabledInTree),
             typeof(void),
             typeof(ReadOnlySpan<Node>),
             typeof(Span<bool>));
 
-        AssertPublicStaticMethod(
+        AssertNoPublicStaticMethod(
             typeof(Node),
             nameof(Node.GetParents),
             typeof(void),
             typeof(ReadOnlySpan<Node>),
             typeof(Span<Node>));
 
-        AssertPublicStaticMethod(
+        AssertNoPublicStaticMethod(
             typeof(Node),
             nameof(Node.GetChildCounts),
             typeof(void),
             typeof(ReadOnlySpan<Node>),
             typeof(Span<int>));
 
-        AssertPublicStaticMethod(
+        AssertNoPublicStaticMethod(
             typeof(Node),
             nameof(Node.GetChildrenAt),
             typeof(void),
@@ -51,16 +51,16 @@ public class NodeBatchApiTests
             typeof(ReadOnlySpan<int>),
             typeof(Span<Node>));
 
-        AssertPublicStaticMethod(
+        AssertNoPublicStaticMethod(
             typeof(Node),
-            nameof(Node.GetChildren),
+            nameof(Node.GetChildrenInternal),
             typeof(void),
             typeof(ReadOnlySpan<Node>),
             typeof(Span<int>),
             typeof(Span<Node>),
             typeof(int));
 
-        AssertPublicStaticMethod(
+        AssertNoPublicStaticMethod(
             typeof(World),
             nameof(World.GetNodesInGroups),
             typeof(void),
@@ -88,10 +88,10 @@ public class NodeBatchApiTests
         Assert.Throws<ArgumentException>(() => Node.GetParents(new Node[] { null! }, new Node?[1]));
         Assert.Throws<ArgumentException>(() => Node.GetChildCounts(new Node[] { null! }, new int[1]));
         Assert.Throws<ArgumentException>(() => Node.GetChildrenAt(new Node[] { null! }, new[] { 0 }, new Node?[1]));
-        Assert.Throws<ArgumentException>(() => Node.GetChildren(nodes, Array.Empty<int>(), new Node?[1], 1));
-        Assert.Throws<ArgumentException>(() => Node.GetChildren(nodes, new int[1], Array.Empty<Node?>(), 1));
-        Assert.Throws<ArgumentOutOfRangeException>(() => Node.GetChildren(nodes, new int[1], new Node?[1], 0));
-        Assert.Throws<ArgumentException>(() => Node.GetChildren(new Node[] { null! }, new int[1], new Node?[1], 1));
+        Assert.Throws<ArgumentException>(() => Node.GetChildrenInternal(nodes, Array.Empty<int>(), new Node?[1], 1));
+        Assert.Throws<ArgumentException>(() => Node.GetChildrenInternal(nodes, new int[1], Array.Empty<Node?>(), 1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Node.GetChildrenInternal(nodes, new int[1], new Node?[1], 0));
+        Assert.Throws<ArgumentException>(() => Node.GetChildrenInternal(new Node[] { null! }, new int[1], new Node?[1], 1));
         Assert.Throws<ArgumentException>(() => World.GetNodesInGroups(new[] { "Enemies" }, Array.Empty<int>(), new Node?[1], 1));
         Assert.Throws<ArgumentException>(() => World.GetNodesInGroups(new[] { "Enemies" }, new int[1], Array.Empty<Node?>(), 1));
         Assert.Throws<ArgumentOutOfRangeException>(() => World.GetNodesInGroups(new[] { "Enemies" }, new int[1], Array.Empty<Node?>(), -1));
@@ -108,11 +108,11 @@ public class NodeBatchApiTests
         Node.GetParents(Array.Empty<Node>(), Array.Empty<Node?>());
         Node.GetChildCounts(Array.Empty<Node>(), Array.Empty<int>());
         Node.GetChildrenAt(Array.Empty<Node>(), Array.Empty<int>(), Array.Empty<Node?>());
-        Node.GetChildren(Array.Empty<Node>(), Array.Empty<int>(), Array.Empty<Node?>(), 0);
+        Node.GetChildrenInternal(Array.Empty<Node>(), Array.Empty<int>(), Array.Empty<Node?>(), 0);
         World.GetNodesInGroups(Array.Empty<string>(), Array.Empty<int>(), Array.Empty<Node?>(), 0);
     }
 
-    private static void AssertPublicStaticMethod(Type hostType, string name, Type returnType, params Type[] parameterTypes)
+    private static void AssertNoPublicStaticMethod(Type hostType, string name, Type returnType, params Type[] parameterTypes)
     {
         var method = hostType
             .GetMethods(BindingFlags.Public | BindingFlags.Static)
@@ -123,6 +123,6 @@ public class NodeBatchApiTests
                     .Select(parameter => parameter.ParameterType)
                     .SequenceEqual(parameterTypes));
 
-        Assert.NotNull(method);
+        Assert.Null(method);
     }
 }

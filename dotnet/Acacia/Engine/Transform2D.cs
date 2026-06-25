@@ -41,24 +41,13 @@ public sealed class Transform2D : Component2D
     {
         get
         {
-            EnsureAlive();
-            unsafe
-            {
-                Vec2 v;
-                var status = NativeMethods.acacia_entity_get_position_2d(_entity, (IntPtr)(&v));
-                ThrowIfFailed(status, "Failed to read local position");
-                return new Vector2(v.X, v.Y);
-            }
+            var (position, _, _) = GetLocalTransform();
+            return position;
         }
         set
         {
-            EnsureAlive();
-            unsafe
-            {
-                var v = new Vec2 { X = value.X, Y = value.Y };
-                var status = NativeMethods.acacia_entity_set_position_2d(_entity, (IntPtr)(&v));
-                ThrowIfFailed(status, "Failed to write local position");
-            }
+            var (_, rotation, scale) = GetLocalTransform();
+            SetLocalTransform(value, rotation, scale);
         }
     }
 
@@ -67,14 +56,8 @@ public sealed class Transform2D : Component2D
     {
         get
         {
-            EnsureAlive();
-            unsafe
-            {
-                Vec2 v;
-                var status = NativeMethods.acacia_entity_get_global_position_2d(_entity, (IntPtr)(&v));
-                ThrowIfFailed(status, "Failed to read world position");
-                return new Vector2(v.X, v.Y);
-            }
+            var (position, _, _) = GetWorldTransform();
+            return position;
         }
         set
         {
@@ -94,23 +77,13 @@ public sealed class Transform2D : Component2D
     {
         get
         {
-            EnsureAlive();
-            unsafe
-            {
-                float value;
-                var status = NativeMethods.acacia_entity_get_rotation_2d(_entity, (IntPtr)(&value));
-                ThrowIfFailed(status, "Failed to read local rotation");
-                return value;
-            }
+            var (_, rotation, _) = GetLocalTransform();
+            return rotation;
         }
         set
         {
-            EnsureAlive();
-            unsafe
-            {
-                var status = NativeMethods.acacia_entity_set_rotation_2d(_entity, (IntPtr)(&value));
-                ThrowIfFailed(status, "Failed to write local rotation");
-            }
+            var (position, _, scale) = GetLocalTransform();
+            SetLocalTransform(position, value, scale);
         }
     }
 
@@ -119,14 +92,8 @@ public sealed class Transform2D : Component2D
     {
         get
         {
-            EnsureAlive();
-            unsafe
-            {
-                float value;
-                var status = NativeMethods.acacia_entity_get_global_rotation_2d(_entity, (IntPtr)(&value));
-                ThrowIfFailed(status, "Failed to read world rotation");
-                return value;
-            }
+            var (_, rotation, _) = GetWorldTransform();
+            return rotation;
         }
         set
         {
@@ -179,11 +146,15 @@ public sealed class Transform2D : Component2D
     public (Vector2 Position, float Rotation, Vector2 Scale) GetLocalTransform()
     {
         EnsureAlive();
+        if (TransformFrameCache.TryReadLocal2D(_entity, out var cached))
+            return FromFfiTransform(cached);
+
         unsafe
         {
             FfiTransform2D t;
             var status = NativeMethods.acacia_entity_get_transform_2d(_entity, (IntPtr)(&t));
             ThrowIfFailed(status, "Failed to read local transform");
+            TransformFrameCache.StoreLocal2D(_entity, t);
             return FromFfiTransform(t);
         }
     }
@@ -195,13 +166,16 @@ public sealed class Transform2D : Component2D
         unsafe
         {
             var t = ToFfiTransform(position, rotation, scale);
+            if (TransformFrameCache.TryQueueLocal2D(_entity, t))
+                return;
+
             var status = NativeMethods.acacia_entity_set_transform_2d(_entity, (IntPtr)(&t));
             ThrowIfFailed(status, "Failed to write local transform");
         }
     }
 
     /// <summary>Read local-space positions for a batch of 2D transforms.</summary>
-    public static void GetLocalPositions(ReadOnlySpan<Transform2D> transforms, Span<Vector2> positions)
+    internal static void GetLocalPositions(ReadOnlySpan<Transform2D> transforms, Span<Vector2> positions)
     {
         var count = transforms.Length;
         if (positions.Length < count)
@@ -243,7 +217,7 @@ public sealed class Transform2D : Component2D
     }
 
     /// <summary>Set local-space positions for a batch of 2D transforms.</summary>
-    public static void SetLocalPositions(ReadOnlySpan<Transform2D> transforms, ReadOnlySpan<Vector2> positions)
+    internal static void SetLocalPositions(ReadOnlySpan<Transform2D> transforms, ReadOnlySpan<Vector2> positions)
     {
         if (transforms.Length != positions.Length)
             throw new ArgumentException("Transform and position batches must have the same length.", nameof(positions));
@@ -285,7 +259,7 @@ public sealed class Transform2D : Component2D
     }
 
     /// <summary>Read local-space rotations for a batch of 2D transforms.</summary>
-    public static void GetLocalRotations(ReadOnlySpan<Transform2D> transforms, Span<float> rotations)
+    internal static void GetLocalRotations(ReadOnlySpan<Transform2D> transforms, Span<float> rotations)
     {
         var count = transforms.Length;
         if (rotations.Length < count)
@@ -322,7 +296,7 @@ public sealed class Transform2D : Component2D
     }
 
     /// <summary>Set local-space rotations for a batch of 2D transforms.</summary>
-    public static void SetLocalRotations(ReadOnlySpan<Transform2D> transforms, ReadOnlySpan<float> rotations)
+    internal static void SetLocalRotations(ReadOnlySpan<Transform2D> transforms, ReadOnlySpan<float> rotations)
     {
         if (transforms.Length != rotations.Length)
             throw new ArgumentException("Transform and rotation batches must have the same length.", nameof(rotations));
@@ -363,7 +337,7 @@ public sealed class Transform2D : Component2D
     }
 
     /// <summary>Read world-space positions for a batch of 2D transforms.</summary>
-    public static void GetWorldPositions(ReadOnlySpan<Transform2D> transforms, Span<Vector2> positions)
+    internal static void GetWorldPositions(ReadOnlySpan<Transform2D> transforms, Span<Vector2> positions)
     {
         var count = transforms.Length;
         if (positions.Length < count)
@@ -405,7 +379,7 @@ public sealed class Transform2D : Component2D
     }
 
     /// <summary>Read world-space rotations for a batch of 2D transforms.</summary>
-    public static void GetWorldRotations(ReadOnlySpan<Transform2D> transforms, Span<float> rotations)
+    internal static void GetWorldRotations(ReadOnlySpan<Transform2D> transforms, Span<float> rotations)
     {
         var count = transforms.Length;
         if (rotations.Length < count)
@@ -442,7 +416,7 @@ public sealed class Transform2D : Component2D
     }
 
     /// <summary>Set full local-space transforms for a batch of 2D transforms.</summary>
-    public static void SetLocalTransforms(
+    internal static void SetLocalTransforms(
         ReadOnlySpan<Transform2D> transforms,
         ReadOnlySpan<(Vector2 Position, float Rotation, Vector2 Scale)> poses)
     {
@@ -507,7 +481,7 @@ public sealed class Transform2D : Component2D
     }
 
     /// <summary>Read full world-space transforms for a batch of 2D transforms.</summary>
-    public static void GetWorldTransforms(
+    internal static void GetWorldTransforms(
         ReadOnlySpan<Transform2D> transforms,
         Span<(Vector2 Position, float Rotation, Vector2 Scale)> poses)
     {
@@ -560,11 +534,15 @@ public sealed class Transform2D : Component2D
     public (Vector2 Position, float Rotation, Vector2 Scale) GetWorldTransform()
     {
         EnsureAlive();
+        if (TransformFrameCache.TryReadWorld2D(_entity, out var cached))
+            return FromFfiTransform(cached);
+
         unsafe
         {
             FfiTransform2D t;
             var status = NativeMethods.acacia_entity_get_global_transform_2d(_entity, (IntPtr)(&t));
             ThrowIfFailed(status, "Failed to read world transform");
+            TransformFrameCache.StoreWorld2D(_entity, t);
             return FromFfiTransform(t);
         }
     }
@@ -586,8 +564,15 @@ public sealed class Transform2D : Component2D
         unsafe
         {
             FfiTransform2D t;
+            if (TransformFrameCache.TryReadWorld2D(parent, out t))
+            {
+                (position, rotation, scale) = FromFfiTransform(t);
+                return true;
+            }
+
             var status = NativeMethods.acacia_entity_get_global_transform_2d(parent, (IntPtr)(&t));
             ThrowIfFailed(status, "Failed to read parent world transform");
+            TransformFrameCache.StoreWorld2D(parent, t);
             (position, rotation, scale) = FromFfiTransform(t);
             return true;
         }

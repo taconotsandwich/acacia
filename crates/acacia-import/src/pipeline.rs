@@ -334,7 +334,12 @@ impl ImportPipeline {
                         let key = source_key
                             .with_subasset(fragment)
                             .map_err(|err| AssetRegistryError::InvalidAssetKey(err.to_string()))?;
-                        let subasset_path = format!("{relative_path}#{fragment}");
+                        let default_subasset_path = format!("{relative_path}#{fragment}");
+                        let subasset_path = self
+                            .registry
+                            .lookup_by_key(&key)
+                            .map(|entry| entry.path.clone())
+                            .unwrap_or(default_subasset_path);
                         self.registry.register_with_id_key_and_type(
                             output.asset_id,
                             &subasset_path,
@@ -949,6 +954,58 @@ mod tests {
 
         fs::remove_dir_all(&asset_dir).ok();
         fs::remove_dir_all(&cache_dir).ok();
+    }
+
+    #[test]
+    fn import_file_reuses_assets_prefixed_registry_subasset_identity() {
+        let asset_dir = make_temp_dir();
+        let cache_dir = make_temp_dir();
+        let state_dir = make_temp_dir();
+
+        let source_id = acacia_core::AssetId::new();
+        let subasset_id = acacia_core::AssetId::new();
+        let source_path = asset_dir.join("hero.multi");
+        fs::write(&source_path, b"source").expect("write source");
+
+        let registry_toml = format!(
+            r#"
+[[assets]]
+id = "{source_id}"
+path = "assets/hero.multi"
+type_name = "Mesh"
+
+[[assets]]
+id = "{subasset_id}"
+path = "assets/hero.multi#material/0.acaciadata"
+type_name = "Material"
+"#
+        );
+        let registry_path = state_dir.join("assets.registry");
+        let manifest_path = state_dir.join("import.manifest");
+        fs::write(&registry_path, registry_toml).expect("write registry");
+
+        let mut pipeline = ImportPipeline::new(&asset_dir, &cache_dir);
+        pipeline.register_importer(MultiOutputImporter);
+        pipeline
+            .load_state_from_paths(&registry_path, &manifest_path)
+            .expect("load registry state");
+
+        let imported_id = pipeline.import_file(&source_path).expect("import_file");
+        assert_eq!(imported_id, source_id);
+
+        let material_entry = pipeline
+            .registry()
+            .lookup_by_path("assets/hero.multi#material/0.acaciadata")
+            .expect("material subasset registry entry");
+        assert_eq!(material_entry.id, subasset_id);
+        assert!(cache_dir
+            .join("desktop")
+            .join(format!("{subasset_id}.bin"))
+            .exists());
+
+        fs::remove_dir_all(&asset_dir).ok();
+        fs::remove_dir_all(&cache_dir).ok();
+        fs::remove_dir_all(&state_dir).ok();
     }
 
     #[test]

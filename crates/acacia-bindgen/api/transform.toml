@@ -1,6 +1,9 @@
+ffi_group = "Transform"
+
 [[functions]]
 name = "acacia_entity_get_transform_3d"
 returns = "StatusCode"
+ffi_mode = "snapshot_read"
 params = [
     { name = "entity", type = "Entity" },
     { name = "out", type = "*mut Transform3D" },
@@ -10,6 +13,7 @@ doc = "Read the entity's local 3D transform into the output pointer."
 [[functions]]
 name = "acacia_entity_set_transform_3d"
 returns = "StatusCode"
+ffi_mode = "command_write"
 params = [
     { name = "entity", type = "Entity" },
     { name = "transform", type = "*const Transform3D" },
@@ -19,6 +23,7 @@ doc = "Write a new local 3D transform to the entity."
 [[functions]]
 name = "acacia_entity_set_transform_3d_batch"
 returns = "StatusCode"
+ffi_mode = "command_write"
 params = [
     { name = "entities", type = "*const Entity" },
     { name = "transforms", type = "*const Transform3D" },
@@ -30,6 +35,7 @@ doc = "Write local 3D transforms for a batch of entities."
 [[functions]]
 name = "acacia_entity_get_position_3d"
 returns = "StatusCode"
+ffi_mode = "snapshot_read"
 params = [
     { name = "entity", type = "Entity" },
     { name = "out", type = "*mut Vec3" },
@@ -39,6 +45,7 @@ doc = "Read just the position component of the entity's local 3D transform."
 [[functions]]
 name = "acacia_entity_get_position_3d_batch"
 returns = "StatusCode"
+ffi_mode = "snapshot_read"
 params = [
     { name = "entities", type = "*const Entity" },
     { name = "out", type = "*mut Vec3" },
@@ -50,6 +57,7 @@ doc = "Read local 3D positions for a batch of entities."
 [[functions]]
 name = "acacia_entity_set_position_3d"
 returns = "StatusCode"
+ffi_mode = "command_write"
 params = [
     { name = "entity", type = "Entity" },
     { name = "position", type = "*const Vec3" },
@@ -59,6 +67,7 @@ doc = "Write just the position component of the entity's local 3D transform."
 [[functions]]
 name = "acacia_entity_set_position_3d_batch"
 returns = "StatusCode"
+ffi_mode = "command_write"
 params = [
     { name = "entities", type = "*const Entity" },
     { name = "positions", type = "*const Vec3" },
@@ -70,6 +79,7 @@ doc = "Write local 3D positions for a batch of entities."
 [[functions]]
 name = "acacia_entity_get_global_transform_3d"
 returns = "StatusCode"
+ffi_mode = "snapshot_read"
 params = [
     { name = "entity", type = "Entity" },
     { name = "out", type = "*mut Transform3D" },
@@ -79,6 +89,7 @@ doc = "Read the entity's computed world-space 3D transform."
 [[functions]]
 name = "acacia_entity_get_global_transform_3d_batch"
 returns = "StatusCode"
+ffi_mode = "snapshot_read"
 params = [
     { name = "entities", type = "*const Entity" },
     { name = "out", type = "*mut Transform3D" },
@@ -90,6 +101,7 @@ doc = "Read computed world-space 3D transforms for a batch of entities."
 [[functions]]
 name = "acacia_entity_get_global_position_3d"
 returns = "StatusCode"
+ffi_mode = "snapshot_read"
 params = [
     { name = "entity", type = "Entity" },
     { name = "out", type = "*mut Vec3" },
@@ -99,6 +111,7 @@ doc = "Read the entity's world-space 3D position."
 [[functions]]
 name = "acacia_entity_get_global_position_3d_batch"
 returns = "StatusCode"
+ffi_mode = "snapshot_read"
 params = [
     { name = "entities", type = "*const Entity" },
     { name = "out", type = "*mut Vec3" },
@@ -110,6 +123,7 @@ doc = "Read world-space 3D positions for a batch of entities."
 [[functions]]
 name = "acacia_entity_get_global_rotation_3d"
 returns = "StatusCode"
+ffi_mode = "snapshot_read"
 params = [
     { name = "entity", type = "Entity" },
     { name = "out", type = "*mut Quat" },
@@ -119,6 +133,7 @@ doc = "Read the entity's world-space 3D rotation."
 [[functions]]
 name = "acacia_entity_get_global_rotation_3d_batch"
 returns = "StatusCode"
+ffi_mode = "snapshot_read"
 params = [
     { name = "entities", type = "*const Entity" },
     { name = "out", type = "*mut Quat" },

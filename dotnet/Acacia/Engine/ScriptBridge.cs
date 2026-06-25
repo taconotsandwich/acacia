@@ -23,6 +23,7 @@ public static class ScriptBridge
     /// </summary>
     internal static void Guard(string operation, ulong gcHandle, Action body)
     {
+        TransformFrameCache.Begin();
         try
         {
             body();
@@ -31,6 +32,19 @@ public static class ScriptBridge
         {
             Console.Error.WriteLine(
                 $"[Acacia] Script callback '{operation}' (gcHandle {gcHandle:X}) threw and was contained: {ex}");
+        }
+        finally
+        {
+            try
+            {
+                TransformFrameCache.End();
+            }
+            catch (Exception ex)
+            {
+                TransformFrameCache.Discard();
+                Console.Error.WriteLine(
+                    $"[Acacia] Script callback '{operation}' transform flush threw and was contained: {ex}");
+            }
         }
     }
 

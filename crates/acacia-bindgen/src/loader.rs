@@ -102,6 +102,7 @@ impl ApiModel {
 
     fn merge(&mut self, file: ApiFile) {
         let ns = file.namespace.unwrap_or_default();
+        let ffi_group = file.ffi_group;
         self.types.extend(file.types.into_iter().map(|mut t| {
             if t.namespace.is_empty() {
                 t.namespace = ns.clone();
@@ -112,6 +113,9 @@ impl ApiModel {
             .extend(file.functions.into_iter().map(|mut f| {
                 if f.namespace.is_empty() {
                     f.namespace = ns.clone();
+                }
+                if f.ffi_group.is_empty() {
+                    f.ffi_group = ffi_group.clone();
                 }
                 f
             }));
@@ -528,6 +532,21 @@ mod tests {
         )
         .unwrap();
         assert_eq!(model.types[0].namespace, "");
+    }
+
+    #[test]
+    fn ffi_group_stamps_functions_from_file() {
+        let model = ApiModel::load_str(
+            r#"
+            ffi_group = "Transform"
+
+            [[functions]]
+            name = "acacia_entity_get_transform_3d"
+            returns = "void"
+        "#,
+        )
+        .unwrap();
+        assert_eq!(model.functions[0].ffi_group, "Transform");
     }
 
     #[test]

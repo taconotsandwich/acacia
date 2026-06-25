@@ -7,30 +7,30 @@ namespace Acacia.Engine.Tests;
 public class TransformBatchApiTests
 {
     [Fact]
-    public void Transform3D_PositionBatchApis_ArePublic()
+    public void Transform3D_BulkHelpers_AreNotPublic()
     {
-        AssertPublicStaticMethod(
+        AssertNoPublicStaticMethod(
             typeof(Transform3D),
             nameof(Transform3D.GetLocalPositions),
             typeof(void),
             typeof(ReadOnlySpan<Transform3D>),
             typeof(Span<Vector3>));
 
-        AssertPublicStaticMethod(
+        AssertNoPublicStaticMethod(
             typeof(Transform3D),
             nameof(Transform3D.SetLocalPositions),
             typeof(void),
             typeof(ReadOnlySpan<Transform3D>),
             typeof(ReadOnlySpan<Vector3>));
 
-        AssertPublicStaticMethod(
+        AssertNoPublicStaticMethod(
             typeof(Transform3D),
             nameof(Transform3D.GetWorldPositions),
             typeof(void),
             typeof(ReadOnlySpan<Transform3D>),
             typeof(Span<Vector3>));
 
-        AssertPublicStaticMethod(
+        AssertNoPublicStaticMethod(
             typeof(Transform3D),
             nameof(Transform3D.GetWorldRotations),
             typeof(void),
@@ -39,44 +39,44 @@ public class TransformBatchApiTests
     }
 
     [Fact]
-    public void Transform2D_PositionAndRotationBatchApis_ArePublic()
+    public void Transform2D_BulkHelpers_AreNotPublic()
     {
-        AssertPublicStaticMethod(
+        AssertNoPublicStaticMethod(
             typeof(Transform2D),
             nameof(Transform2D.GetLocalPositions),
             typeof(void),
             typeof(ReadOnlySpan<Transform2D>),
             typeof(Span<Vector2>));
 
-        AssertPublicStaticMethod(
+        AssertNoPublicStaticMethod(
             typeof(Transform2D),
             nameof(Transform2D.SetLocalPositions),
             typeof(void),
             typeof(ReadOnlySpan<Transform2D>),
             typeof(ReadOnlySpan<Vector2>));
 
-        AssertPublicStaticMethod(
+        AssertNoPublicStaticMethod(
             typeof(Transform2D),
             nameof(Transform2D.GetLocalRotations),
             typeof(void),
             typeof(ReadOnlySpan<Transform2D>),
             typeof(Span<float>));
 
-        AssertPublicStaticMethod(
+        AssertNoPublicStaticMethod(
             typeof(Transform2D),
             nameof(Transform2D.SetLocalRotations),
             typeof(void),
             typeof(ReadOnlySpan<Transform2D>),
             typeof(ReadOnlySpan<float>));
 
-        AssertPublicStaticMethod(
+        AssertNoPublicStaticMethod(
             typeof(Transform2D),
             nameof(Transform2D.GetWorldPositions),
             typeof(void),
             typeof(ReadOnlySpan<Transform2D>),
             typeof(Span<Vector2>));
 
-        AssertPublicStaticMethod(
+        AssertNoPublicStaticMethod(
             typeof(Transform2D),
             nameof(Transform2D.GetWorldRotations),
             typeof(void),
@@ -116,7 +116,7 @@ public class TransformBatchApiTests
         Assert.Throws<ArgumentException>(() => Transform2D.SetLocalRotations(new Transform2D[] { null! }, new float[1]));
     }
 
-    private static void AssertPublicStaticMethod(Type hostType, string name, Type returnType, params Type[] parameterTypes)
+    private static void AssertNoPublicStaticMethod(Type hostType, string name, Type returnType, params Type[] parameterTypes)
     {
         var method = hostType
             .GetMethods(BindingFlags.Public | BindingFlags.Static)
@@ -127,6 +127,6 @@ public class TransformBatchApiTests
                     .Select(parameter => parameter.ParameterType)
                     .SequenceEqual(parameterTypes));
 
-        Assert.NotNull(method);
+        Assert.Null(method);
     }
 }

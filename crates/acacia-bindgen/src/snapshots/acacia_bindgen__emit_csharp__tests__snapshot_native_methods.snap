@@ -18,16 +18,67 @@ internal static partial class NativeMethods
 #endif
 
     /// <summary>Create entity.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_create")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial Entity acacia_entity_create();
+    private static partial Entity acacia_entity_create_native();
 
-    [LibraryImport(BindgenLibName)]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_entity_destroy(Entity entity);
+    internal static Entity acacia_entity_create()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_entity_create_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_entity_create_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_entity_create", __ffiStart);
+        }
+    }
 
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_destroy")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_get_last_error(IntPtr buf, int buf_len);
+    private static partial StatusCode acacia_entity_destroy_native(Entity entity);
+
+    internal static StatusCode acacia_entity_destroy(Entity entity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_entity_destroy_native(entity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_entity_destroy_native(entity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_entity_destroy", __ffiStart);
+        }
+    }
+
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_get_last_error")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_get_last_error_native(IntPtr buf, int buf_len);
+
+    internal static int acacia_get_last_error(IntPtr buf, int buf_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_get_last_error_native(buf, buf_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_get_last_error_native(buf, buf_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_get_last_error", __ffiStart);
+        }
+    }
 
 }

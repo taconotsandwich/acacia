@@ -14,4233 +14,18629 @@ internal static partial class NativeMethods
 #endif
 
     /// <summary>Check whether an entity is active.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_get_active")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_entity_get_active(Entity entity);
+    private static partial byte acacia_entity_get_active_native(Entity entity);
+
+    internal static byte acacia_entity_get_active(Entity entity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_entity_get_active_native(entity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_entity_get_active_native(entity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_entity_get_active", __ffiStart);
+        }
+    }
 
     /// <summary>Check whether each entity in a batch is active.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_get_active_batch")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_entity_get_active_batch(IntPtr entities, IntPtr out_values, UIntPtr count);
+    private static partial StatusCode acacia_entity_get_active_batch_native(IntPtr entities, IntPtr out_values, UIntPtr count);
+
+    internal static StatusCode acacia_entity_get_active_batch(IntPtr entities, IntPtr out_values, UIntPtr count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_entity_get_active_batch_native(entities, out_values, count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_entity_get_active_batch_native(entities, out_values, count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_entity_get_active_batch", __ffiStart);
+        }
+    }
 
     /// <summary>Set an entity's active state.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_set_active")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_entity_set_active(Entity entity, byte active);
+    private static partial StatusCode acacia_entity_set_active_native(Entity entity, byte active);
+
+    internal static StatusCode acacia_entity_set_active(Entity entity, byte active)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_entity_set_active_native(entity, active);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_entity_set_active_native(entity, active);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_entity_set_active", __ffiStart);
+        }
+    }
 
     /// <summary>Set active state for a batch of entities.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_set_active_batch")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_entity_set_active_batch(IntPtr entities, IntPtr active_values, IntPtr statuses, UIntPtr count);
+    private static partial StatusCode acacia_entity_set_active_batch_native(IntPtr entities, IntPtr active_values, IntPtr statuses, UIntPtr count);
+
+    internal static StatusCode acacia_entity_set_active_batch(IntPtr entities, IntPtr active_values, IntPtr statuses, UIntPtr count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_entity_set_active_batch_native(entities, active_values, statuses, count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_entity_set_active_batch_native(entities, active_values, statuses, count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_entity_set_active_batch", __ffiStart);
+        }
+    }
 
     /// <summary>Check whether an entity is active in the hierarchy.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_get_active_in_hierarchy")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_entity_get_active_in_hierarchy(Entity entity);
+    private static partial byte acacia_entity_get_active_in_hierarchy_native(Entity entity);
+
+    internal static byte acacia_entity_get_active_in_hierarchy(Entity entity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_entity_get_active_in_hierarchy_native(entity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_entity_get_active_in_hierarchy_native(entity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_entity_get_active_in_hierarchy", __ffiStart);
+        }
+    }
 
     /// <summary>Check whether each entity in a batch is active in the hierarchy.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_get_active_in_hierarchy_batch")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_entity_get_active_in_hierarchy_batch(IntPtr entities, IntPtr out_values, UIntPtr count);
+    private static partial StatusCode acacia_entity_get_active_in_hierarchy_batch_native(IntPtr entities, IntPtr out_values, UIntPtr count);
+
+    internal static StatusCode acacia_entity_get_active_in_hierarchy_batch(IntPtr entities, IntPtr out_values, UIntPtr count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_entity_get_active_in_hierarchy_batch_native(entities, out_values, count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_entity_get_active_in_hierarchy_batch_native(entities, out_values, count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_entity_get_active_in_hierarchy_batch", __ffiStart);
+        }
+    }
 
     /// <summary>Set a float animation parameter by name.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator3d_set_float")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_animator3d_set_float(Entity entity, IntPtr name_ptr, int name_len, float value);
+    private static partial StatusCode acacia_animator3d_set_float_native(Entity entity, IntPtr name_ptr, int name_len, float value);
+
+    internal static StatusCode acacia_animator3d_set_float(Entity entity, IntPtr name_ptr, int name_len, float value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_animator3d_set_float_native(entity, name_ptr, name_len, value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_animator3d_set_float_native(entity, name_ptr, name_len, value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator3d_set_float", __ffiStart);
+        }
+    }
 
     /// <summary>Set a bool animation parameter by name (0 = false, non-zero = true).</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator3d_set_bool")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_animator3d_set_bool(Entity entity, IntPtr name_ptr, int name_len, byte value);
+    private static partial StatusCode acacia_animator3d_set_bool_native(Entity entity, IntPtr name_ptr, int name_len, byte value);
+
+    internal static StatusCode acacia_animator3d_set_bool(Entity entity, IntPtr name_ptr, int name_len, byte value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_animator3d_set_bool_native(entity, name_ptr, name_len, value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_animator3d_set_bool_native(entity, name_ptr, name_len, value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator3d_set_bool", __ffiStart);
+        }
+    }
 
     /// <summary>Set an int animation parameter by name.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator3d_set_int")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_animator3d_set_int(Entity entity, IntPtr name_ptr, int name_len, int value);
+    private static partial StatusCode acacia_animator3d_set_int_native(Entity entity, IntPtr name_ptr, int name_len, int value);
+
+    internal static StatusCode acacia_animator3d_set_int(Entity entity, IntPtr name_ptr, int name_len, int value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_animator3d_set_int_native(entity, name_ptr, name_len, value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_animator3d_set_int_native(entity, name_ptr, name_len, value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator3d_set_int", __ffiStart);
+        }
+    }
 
     /// <summary>Fire a trigger animation parameter by name.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator3d_set_trigger")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_animator3d_set_trigger(Entity entity, IntPtr name_ptr, int name_len);
+    private static partial StatusCode acacia_animator3d_set_trigger_native(Entity entity, IntPtr name_ptr, int name_len);
+
+    internal static StatusCode acacia_animator3d_set_trigger(Entity entity, IntPtr name_ptr, int name_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_animator3d_set_trigger_native(entity, name_ptr, name_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_animator3d_set_trigger_native(entity, name_ptr, name_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator3d_set_trigger", __ffiStart);
+        }
+    }
 
     /// <summary>Read a float animation parameter by name.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator3d_get_float")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_animator3d_get_float(Entity entity, IntPtr name_ptr, int name_len, IntPtr @out);
+    private static partial StatusCode acacia_animator3d_get_float_native(Entity entity, IntPtr name_ptr, int name_len, IntPtr @out);
+
+    internal static StatusCode acacia_animator3d_get_float(Entity entity, IntPtr name_ptr, int name_len, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_animator3d_get_float_native(entity, name_ptr, name_len, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_animator3d_get_float_native(entity, name_ptr, name_len, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator3d_get_float", __ffiStart);
+        }
+    }
 
     /// <summary>Read a bool animation parameter by name (writes 0 or 1).</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator3d_get_bool")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_animator3d_get_bool(Entity entity, IntPtr name_ptr, int name_len, IntPtr @out);
+    private static partial StatusCode acacia_animator3d_get_bool_native(Entity entity, IntPtr name_ptr, int name_len, IntPtr @out);
+
+    internal static StatusCode acacia_animator3d_get_bool(Entity entity, IntPtr name_ptr, int name_len, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_animator3d_get_bool_native(entity, name_ptr, name_len, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_animator3d_get_bool_native(entity, name_ptr, name_len, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator3d_get_bool", __ffiStart);
+        }
+    }
 
     /// <summary>Read an int animation parameter by name.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator3d_get_int")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_animator3d_get_int(Entity entity, IntPtr name_ptr, int name_len, IntPtr @out);
+    private static partial StatusCode acacia_animator3d_get_int_native(Entity entity, IntPtr name_ptr, int name_len, IntPtr @out);
+
+    internal static StatusCode acacia_animator3d_get_int(Entity entity, IntPtr name_ptr, int name_len, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_animator3d_get_int_native(entity, name_ptr, name_len, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_animator3d_get_int_native(entity, name_ptr, name_len, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator3d_get_int", __ffiStart);
+        }
+    }
 
     /// <summary>Set a Vec3 animation parameter by name.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator3d_set_vec3")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_animator3d_set_vec3(Entity entity, IntPtr name_ptr, int name_len, IntPtr value);
+    private static partial StatusCode acacia_animator3d_set_vec3_native(Entity entity, IntPtr name_ptr, int name_len, IntPtr value);
+
+    internal static StatusCode acacia_animator3d_set_vec3(Entity entity, IntPtr name_ptr, int name_len, IntPtr value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_animator3d_set_vec3_native(entity, name_ptr, name_len, value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_animator3d_set_vec3_native(entity, name_ptr, name_len, value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator3d_set_vec3", __ffiStart);
+        }
+    }
 
     /// <summary>Read a Vec3 animation parameter by name.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator3d_get_vec3")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_animator3d_get_vec3(Entity entity, IntPtr name_ptr, int name_len, IntPtr @out);
+    private static partial StatusCode acacia_animator3d_get_vec3_native(Entity entity, IntPtr name_ptr, int name_len, IntPtr @out);
+
+    internal static StatusCode acacia_animator3d_get_vec3(Entity entity, IntPtr name_ptr, int name_len, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_animator3d_get_vec3_native(entity, name_ptr, name_len, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_animator3d_get_vec3_native(entity, name_ptr, name_len, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator3d_get_vec3", __ffiStart);
+        }
+    }
 
     /// <summary>Get the playback speed multiplier of the Animator3D.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator3d_get_speed")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_animator3d_get_speed(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_animator3d_get_speed_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_animator3d_get_speed(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_animator3d_get_speed_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_animator3d_get_speed_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator3d_get_speed", __ffiStart);
+        }
+    }
 
     /// <summary>Set the playback speed multiplier of the Animator3D.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator3d_set_speed")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_animator3d_set_speed(Entity entity, float speed);
+    private static partial StatusCode acacia_animator3d_set_speed_native(Entity entity, float speed);
+
+    internal static StatusCode acacia_animator3d_set_speed(Entity entity, float speed)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_animator3d_set_speed_native(entity, speed);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_animator3d_set_speed_native(entity, speed);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator3d_set_speed", __ffiStart);
+        }
+    }
 
     /// <summary>Get whether the Animator3D is enabled (writes 0 or 1).</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator3d_get_enabled")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_animator3d_get_enabled(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_animator3d_get_enabled_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_animator3d_get_enabled(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_animator3d_get_enabled_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_animator3d_get_enabled_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator3d_get_enabled", __ffiStart);
+        }
+    }
 
     /// <summary>Enable or disable the Animator3D (0 = disabled, non-zero = enabled).</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator3d_set_enabled")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_animator3d_set_enabled(Entity entity, byte enabled);
+    private static partial StatusCode acacia_animator3d_set_enabled_native(Entity entity, byte enabled);
+
+    internal static StatusCode acacia_animator3d_set_enabled(Entity entity, byte enabled)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_animator3d_set_enabled_native(entity, enabled);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_animator3d_set_enabled_native(entity, enabled);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator3d_set_enabled", __ffiStart);
+        }
+    }
 
     /// <summary>Get the root motion mode as a RootMotionMode enum value.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator3d_get_root_motion_mode")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_animator3d_get_root_motion_mode(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_animator3d_get_root_motion_mode_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_animator3d_get_root_motion_mode(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_animator3d_get_root_motion_mode_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_animator3d_get_root_motion_mode_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator3d_get_root_motion_mode", __ffiStart);
+        }
+    }
 
     /// <summary>Set the root motion mode from a RootMotionMode enum value.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator3d_set_root_motion_mode")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_animator3d_set_root_motion_mode(Entity entity, byte mode);
+    private static partial StatusCode acacia_animator3d_set_root_motion_mode_native(Entity entity, byte mode);
+
+    internal static StatusCode acacia_animator3d_set_root_motion_mode(Entity entity, byte mode)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_animator3d_set_root_motion_mode_native(entity, mode);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_animator3d_set_root_motion_mode_native(entity, mode);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator3d_set_root_motion_mode", __ffiStart);
+        }
+    }
 
     /// <summary>Read the root motion delta (translation + rotation) from the current frame.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator3d_get_root_motion_delta")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_animator3d_get_root_motion_delta(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_animator3d_get_root_motion_delta_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_animator3d_get_root_motion_delta(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_animator3d_get_root_motion_delta_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_animator3d_get_root_motion_delta_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator3d_get_root_motion_delta", __ffiStart);
+        }
+    }
 
     /// <summary>Check if a named animation tag is currently active (writes 0 or 1).</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator3d_is_tag_active")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_animator3d_is_tag_active(Entity entity, IntPtr name_ptr, int name_len, IntPtr @out);
+    private static partial StatusCode acacia_animator3d_is_tag_active_native(Entity entity, IntPtr name_ptr, int name_len, IntPtr @out);
+
+    internal static StatusCode acacia_animator3d_is_tag_active(Entity entity, IntPtr name_ptr, int name_len, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_animator3d_is_tag_active_native(entity, name_ptr, name_len, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_animator3d_is_tag_active_native(entity, name_ptr, name_len, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator3d_is_tag_active", __ffiStart);
+        }
+    }
 
     /// <summary>Play a montage on the entity's Animator3D. Returns a MontageHandle.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator3d_play_montage")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_animator3d_play_montage(Entity entity, ulong montage_handle, float speed, IntPtr @out);
+    private static partial StatusCode acacia_animator3d_play_montage_native(Entity entity, ulong montage_handle, float speed, IntPtr @out);
+
+    internal static StatusCode acacia_animator3d_play_montage(Entity entity, ulong montage_handle, float speed, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_animator3d_play_montage_native(entity, montage_handle, speed, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_animator3d_play_montage_native(entity, montage_handle, speed, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator3d_play_montage", __ffiStart);
+        }
+    }
 
     /// <summary>Stop a playing montage, initiating its blend-out phase.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator3d_stop_montage")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_animator3d_stop_montage(Entity entity, FfiMontageHandle handle);
+    private static partial StatusCode acacia_animator3d_stop_montage_native(Entity entity, FfiMontageHandle handle);
+
+    internal static StatusCode acacia_animator3d_stop_montage(Entity entity, FfiMontageHandle handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_animator3d_stop_montage_native(entity, handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_animator3d_stop_montage_native(entity, handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator3d_stop_montage", __ffiStart);
+        }
+    }
 
     /// <summary>Check if a montage is active on the given slot (writes 0 or 1).</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator3d_is_montage_active")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_animator3d_is_montage_active(Entity entity, IntPtr slot_ptr, int slot_len, IntPtr @out);
+    private static partial StatusCode acacia_animator3d_is_montage_active_native(Entity entity, IntPtr slot_ptr, int slot_len, IntPtr @out);
+
+    internal static StatusCode acacia_animator3d_is_montage_active(Entity entity, IntPtr slot_ptr, int slot_len, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_animator3d_is_montage_active_native(entity, slot_ptr, slot_len, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_animator3d_is_montage_active_native(entity, slot_ptr, slot_len, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator3d_is_montage_active", __ffiStart);
+        }
+    }
 
     /// <summary>Jump to a named section within an active montage.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator3d_montage_jump")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_animator3d_montage_jump(Entity entity, FfiMontageHandle handle, IntPtr section_ptr, int section_len);
+    private static partial StatusCode acacia_animator3d_montage_jump_native(Entity entity, FfiMontageHandle handle, IntPtr section_ptr, int section_len);
+
+    internal static StatusCode acacia_animator3d_montage_jump(Entity entity, FfiMontageHandle handle, IntPtr section_ptr, int section_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_animator3d_montage_jump_native(entity, handle, section_ptr, section_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_animator3d_montage_jump_native(entity, handle, section_ptr, section_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator3d_montage_jump", __ffiStart);
+        }
+    }
 
     /// <summary>Get the number of bones in the entity's skeleton.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_skeleton_bone_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_skeleton_bone_count(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_skeleton_bone_count_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_skeleton_bone_count(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_skeleton_bone_count_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_skeleton_bone_count_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_skeleton_bone_count", __ffiStart);
+        }
+    }
 
     /// <summary>Get the index of a bone by name. Writes -1 if not found.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_skeleton_get_bone_index")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_skeleton_get_bone_index(Entity entity, IntPtr name_ptr, int name_len, IntPtr @out);
+    private static partial StatusCode acacia_skeleton_get_bone_index_native(Entity entity, IntPtr name_ptr, int name_len, IntPtr @out);
+
+    internal static StatusCode acacia_skeleton_get_bone_index(Entity entity, IntPtr name_ptr, int name_len, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_skeleton_get_bone_index_native(entity, name_ptr, name_len, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_skeleton_get_bone_index_native(entity, name_ptr, name_len, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_skeleton_get_bone_index", __ffiStart);
+        }
+    }
 
     /// <summary>Bind an AnimationClip2D clip (by asset id) to an entity's Animator2D and start playback from time 0. Inserts the native Animator2D component when absent.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator2d_play")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_animator2d_play(Entity entity, IntPtr asset_id_ptr);
+    private static partial StatusCode acacia_animator2d_play_native(Entity entity, IntPtr asset_id_ptr);
+
+    internal static StatusCode acacia_animator2d_play(Entity entity, IntPtr asset_id_ptr)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_animator2d_play_native(entity, asset_id_ptr);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_animator2d_play_native(entity, asset_id_ptr);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator2d_play", __ffiStart);
+        }
+    }
 
     /// <summary>Pause playback on an entity's Animator2D. Playhead time is preserved.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator2d_pause")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_animator2d_pause(Entity entity);
+    private static partial StatusCode acacia_animator2d_pause_native(Entity entity);
+
+    internal static StatusCode acacia_animator2d_pause(Entity entity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_animator2d_pause_native(entity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_animator2d_pause_native(entity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator2d_pause", __ffiStart);
+        }
+    }
 
     /// <summary>Resume playback on an entity's Animator2D from the current playhead time.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator2d_resume")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_animator2d_resume(Entity entity);
+    private static partial StatusCode acacia_animator2d_resume_native(Entity entity);
+
+    internal static StatusCode acacia_animator2d_resume(Entity entity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_animator2d_resume_native(entity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_animator2d_resume_native(entity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator2d_resume", __ffiStart);
+        }
+    }
 
     /// <summary>Set playback speed on an entity's Animator2D. 1.0 = forward normal, negative = reverse, 0.0 = freeze.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator2d_set_speed")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_animator2d_set_speed(Entity entity, float speed);
+    private static partial StatusCode acacia_animator2d_set_speed_native(Entity entity, float speed);
+
+    internal static StatusCode acacia_animator2d_set_speed(Entity entity, float speed)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_animator2d_set_speed_native(entity, speed);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_animator2d_set_speed_native(entity, speed);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator2d_set_speed", __ffiStart);
+        }
+    }
 
     /// <summary>Write 1 to out when a LoopMode::Once clip completed on the most recent tick, 0 otherwise.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator2d_just_finished")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_animator2d_just_finished(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_animator2d_just_finished_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_animator2d_just_finished(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_animator2d_just_finished_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_animator2d_just_finished_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator2d_just_finished", __ffiStart);
+        }
+    }
 
     /// <summary>Write the currently-resolved frame index to out, or -1 when the bound animation has not finished loading.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator2d_current_frame")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_animator2d_current_frame(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_animator2d_current_frame_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_animator2d_current_frame(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_animator2d_current_frame_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_animator2d_current_frame_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animator2d_current_frame", __ffiStart);
+        }
+    }
 
     /// <summary>Load an asset by key string. Returns a handle via out_handle.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_asset_load")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_asset_load(IntPtr key_ptr, int key_len, IntPtr out_handle);
+    private static partial StatusCode acacia_asset_load_native(IntPtr key_ptr, int key_len, IntPtr out_handle);
+
+    internal static StatusCode acacia_asset_load(IntPtr key_ptr, int key_len, IntPtr out_handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_asset_load_native(key_ptr, key_len, out_handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_asset_load_native(key_ptr, key_len, out_handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_asset_load", __ffiStart);
+        }
+    }
 
     /// <summary>Load an asset by stable asset ID. Returns a handle via out_handle.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_asset_load_ref")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_asset_load_ref(IntPtr asset_id_ptr, IntPtr out_handle);
+    private static partial StatusCode acacia_asset_load_ref_native(IntPtr asset_id_ptr, IntPtr out_handle);
+
+    internal static StatusCode acacia_asset_load_ref(IntPtr asset_id_ptr, IntPtr out_handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_asset_load_ref_native(asset_id_ptr, out_handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_asset_load_ref_native(asset_id_ptr, out_handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_asset_load_ref", __ffiStart);
+        }
+    }
 
     /// <summary>Get the catalog type name for an asset ID.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_asset_type_name_ref")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_asset_type_name_ref(IntPtr asset_id_ptr, IntPtr out_ptr, int out_len);
+    private static partial int acacia_asset_type_name_ref_native(IntPtr asset_id_ptr, IntPtr out_ptr, int out_len);
+
+    internal static int acacia_asset_type_name_ref(IntPtr asset_id_ptr, IntPtr out_ptr, int out_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_asset_type_name_ref_native(asset_id_ptr, out_ptr, out_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_asset_type_name_ref_native(asset_id_ptr, out_ptr, out_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_asset_type_name_ref", __ffiStart);
+        }
+    }
 
     /// <summary>Check whether an asset ID's catalog type is compatible with a C# asset wrapper type.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_asset_type_compatible_ref")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_asset_type_compatible_ref(IntPtr asset_id_ptr, IntPtr type_name_ptr, int type_name_len);
+    private static partial int acacia_asset_type_compatible_ref_native(IntPtr asset_id_ptr, IntPtr type_name_ptr, int type_name_len);
+
+    internal static int acacia_asset_type_compatible_ref(IntPtr asset_id_ptr, IntPtr type_name_ptr, int type_name_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_asset_type_compatible_ref_native(asset_id_ptr, type_name_ptr, type_name_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_asset_type_compatible_ref_native(asset_id_ptr, type_name_ptr, type_name_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_asset_type_compatible_ref", __ffiStart);
+        }
+    }
 
     /// <summary>Count resident (tracked) assets of a given catalog type name (authored and script-created).</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_asset_resident_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_asset_resident_count(IntPtr type_name_ptr, int type_name_len);
+    private static partial int acacia_asset_resident_count_native(IntPtr type_name_ptr, int type_name_len);
+
+    internal static int acacia_asset_resident_count(IntPtr type_name_ptr, int type_name_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_asset_resident_count_native(type_name_ptr, type_name_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_asset_resident_count_native(type_name_ptr, type_name_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_asset_resident_count", __ffiStart);
+        }
+    }
 
     /// <summary>Get the first catalog path/key for an asset ID.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_asset_path_ref")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_asset_path_ref(IntPtr asset_id_ptr, IntPtr out_ptr, int out_len);
+    private static partial int acacia_asset_path_ref_native(IntPtr asset_id_ptr, IntPtr out_ptr, int out_len);
+
+    internal static int acacia_asset_path_ref(IntPtr asset_id_ptr, IntPtr out_ptr, int out_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_asset_path_ref_native(asset_id_ptr, out_ptr, out_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_asset_path_ref_native(asset_id_ptr, out_ptr, out_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_asset_path_ref", __ffiStart);
+        }
+    }
 
     /// <summary>Return the number of catalog dependencies declared for an asset ID.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_asset_dependency_count_ref")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_asset_dependency_count_ref(IntPtr asset_id_ptr);
+    private static partial int acacia_asset_dependency_count_ref_native(IntPtr asset_id_ptr);
+
+    internal static int acacia_asset_dependency_count_ref(IntPtr asset_id_ptr)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_asset_dependency_count_ref_native(asset_id_ptr);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_asset_dependency_count_ref_native(asset_id_ptr);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_asset_dependency_count_ref", __ffiStart);
+        }
+    }
 
     /// <summary>Copy one catalog dependency asset ID into a 16-byte UUID buffer.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_asset_dependency_ref")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_asset_dependency_ref(IntPtr asset_id_ptr, int index, IntPtr out_asset_id_ptr);
+    private static partial StatusCode acacia_asset_dependency_ref_native(IntPtr asset_id_ptr, int index, IntPtr out_asset_id_ptr);
+
+    internal static StatusCode acacia_asset_dependency_ref(IntPtr asset_id_ptr, int index, IntPtr out_asset_id_ptr)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_asset_dependency_ref_native(asset_id_ptr, index, out_asset_id_ptr);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_asset_dependency_ref_native(asset_id_ptr, index, out_asset_id_ptr);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_asset_dependency_ref", __ffiStart);
+        }
+    }
 
     /// <summary>Return the number of catalog assets that depend on an asset ID.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_asset_dependent_count_ref")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_asset_dependent_count_ref(IntPtr asset_id_ptr);
+    private static partial int acacia_asset_dependent_count_ref_native(IntPtr asset_id_ptr);
+
+    internal static int acacia_asset_dependent_count_ref(IntPtr asset_id_ptr)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_asset_dependent_count_ref_native(asset_id_ptr);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_asset_dependent_count_ref_native(asset_id_ptr);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_asset_dependent_count_ref", __ffiStart);
+        }
+    }
 
     /// <summary>Copy one dependent asset ID into a 16-byte UUID buffer.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_asset_dependent_ref")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_asset_dependent_ref(IntPtr asset_id_ptr, int index, IntPtr out_asset_id_ptr);
+    private static partial StatusCode acacia_asset_dependent_ref_native(IntPtr asset_id_ptr, int index, IntPtr out_asset_id_ptr);
+
+    internal static StatusCode acacia_asset_dependent_ref(IntPtr asset_id_ptr, int index, IntPtr out_asset_id_ptr)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_asset_dependent_ref_native(asset_id_ptr, index, out_asset_id_ptr);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_asset_dependent_ref_native(asset_id_ptr, index, out_asset_id_ptr);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_asset_dependent_ref", __ffiStart);
+        }
+    }
 
     /// <summary>Reload an already tracked asset from raw bytes using its registered loader.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_asset_reload_ref")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_asset_reload_ref(IntPtr asset_id_ptr, IntPtr data_ptr, int data_len);
+    private static partial StatusCode acacia_asset_reload_ref_native(IntPtr asset_id_ptr, IntPtr data_ptr, int data_len);
+
+    internal static StatusCode acacia_asset_reload_ref(IntPtr asset_id_ptr, IntPtr data_ptr, int data_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_asset_reload_ref_native(asset_id_ptr, data_ptr, data_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_asset_reload_ref_native(asset_id_ptr, data_ptr, data_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_asset_reload_ref", __ffiStart);
+        }
+    }
 
     /// <summary>Load all assets with a label. Returns a group handle via out_handle.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_asset_load_label")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_asset_load_label(IntPtr label_ptr, int label_len, IntPtr out_handle);
+    private static partial StatusCode acacia_asset_load_label_native(IntPtr label_ptr, int label_len, IntPtr out_handle);
+
+    internal static StatusCode acacia_asset_load_label(IntPtr label_ptr, int label_len, IntPtr out_handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_asset_load_label_native(label_ptr, label_len, out_handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_asset_load_label_native(label_ptr, label_len, out_handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_asset_load_label", __ffiStart);
+        }
+    }
 
     /// <summary>Get the loading state of an asset handle.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_handle_state")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_handle_state(ulong handle);
+    private static partial byte acacia_handle_state_native(ulong handle);
+
+    internal static byte acacia_handle_state(ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_handle_state_native(handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_handle_state_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_handle_state", __ffiStart);
+        }
+    }
 
     /// <summary>Get the loading progress of a group handle (0.0 to 1.0).</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_handle_progress")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial float acacia_handle_progress(ulong handle);
+    private static partial float acacia_handle_progress_native(ulong handle);
+
+    internal static float acacia_handle_progress(ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_handle_progress_native(handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_handle_progress_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_handle_progress", __ffiStart);
+        }
+    }
 
     /// <summary>Get the loading error message for an asset handle.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_handle_error")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_handle_error(ulong handle, IntPtr out_ptr, int out_len);
+    private static partial int acacia_handle_error_native(ulong handle, IntPtr out_ptr, int out_len);
+
+    internal static int acacia_handle_error(ulong handle, IntPtr out_ptr, int out_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_handle_error_native(handle, out_ptr, out_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_handle_error_native(handle, out_ptr, out_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_handle_error", __ffiStart);
+        }
+    }
 
     /// <summary>Get the byte length of a loaded BinaryAsset.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_binary_asset_len")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_binary_asset_len(ulong handle);
+    private static partial int acacia_binary_asset_len_native(ulong handle);
+
+    internal static int acacia_binary_asset_len(ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_binary_asset_len_native(handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_binary_asset_len_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_binary_asset_len", __ffiStart);
+        }
+    }
 
     /// <summary>Copy loaded BinaryAsset bytes.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_binary_asset_bytes")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_binary_asset_bytes(ulong handle, IntPtr out_ptr, int out_len);
+    private static partial int acacia_binary_asset_bytes_native(ulong handle, IntPtr out_ptr, int out_len);
+
+    internal static int acacia_binary_asset_bytes(ulong handle, IntPtr out_ptr, int out_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_binary_asset_bytes_native(handle, out_ptr, out_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_binary_asset_bytes_native(handle, out_ptr, out_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_binary_asset_bytes", __ffiStart);
+        }
+    }
 
     /// <summary>Copy loaded TextAsset UTF-8 text.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_text_asset_text")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_text_asset_text(ulong handle, IntPtr out_ptr, int out_len);
+    private static partial int acacia_text_asset_text_native(ulong handle, IntPtr out_ptr, int out_len);
+
+    internal static int acacia_text_asset_text(ulong handle, IntPtr out_ptr, int out_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_text_asset_text_native(handle, out_ptr, out_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_text_asset_text_native(handle, out_ptr, out_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_text_asset_text", __ffiStart);
+        }
+    }
 
     /// <summary>Width of a loaded TextureAsset.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_texture_asset_width")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_texture_asset_width(ulong handle);
+    private static partial int acacia_texture_asset_width_native(ulong handle);
+
+    internal static int acacia_texture_asset_width(ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_texture_asset_width_native(handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_texture_asset_width_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_texture_asset_width", __ffiStart);
+        }
+    }
 
     /// <summary>Height of a loaded TextureAsset.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_texture_asset_height")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_texture_asset_height(ulong handle);
+    private static partial int acacia_texture_asset_height_native(ulong handle);
+
+    internal static int acacia_texture_asset_height(ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_texture_asset_height_native(handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_texture_asset_height_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_texture_asset_height", __ffiStart);
+        }
+    }
 
     /// <summary>Format of a loaded TextureAsset.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_texture_asset_format")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_texture_asset_format(ulong handle);
+    private static partial int acacia_texture_asset_format_native(ulong handle);
+
+    internal static int acacia_texture_asset_format(ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_texture_asset_format_native(handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_texture_asset_format_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_texture_asset_format", __ffiStart);
+        }
+    }
 
     /// <summary>Mip count of a loaded TextureAsset.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_texture_asset_mip_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_texture_asset_mip_count(ulong handle);
+    private static partial int acacia_texture_asset_mip_count_native(ulong handle);
+
+    internal static int acacia_texture_asset_mip_count(ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_texture_asset_mip_count_native(handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_texture_asset_mip_count_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_texture_asset_mip_count", __ffiStart);
+        }
+    }
 
     /// <summary>Vertex count of a loaded MeshAsset.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_mesh_asset_vertex_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_mesh_asset_vertex_count(ulong handle);
+    private static partial int acacia_mesh_asset_vertex_count_native(ulong handle);
+
+    internal static int acacia_mesh_asset_vertex_count(ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_mesh_asset_vertex_count_native(handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_mesh_asset_vertex_count_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_mesh_asset_vertex_count", __ffiStart);
+        }
+    }
 
     /// <summary>Index count of a loaded MeshAsset.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_mesh_asset_index_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_mesh_asset_index_count(ulong handle);
+    private static partial int acacia_mesh_asset_index_count_native(ulong handle);
+
+    internal static int acacia_mesh_asset_index_count(ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_mesh_asset_index_count_native(handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_mesh_asset_index_count_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_mesh_asset_index_count", __ffiStart);
+        }
+    }
 
     /// <summary>Copy loaded MeshAsset bounds as min xyz followed by max xyz.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_mesh_asset_bounds")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_mesh_asset_bounds(ulong handle, IntPtr out_ptr);
+    private static partial StatusCode acacia_mesh_asset_bounds_native(ulong handle, IntPtr out_ptr);
+
+    internal static StatusCode acacia_mesh_asset_bounds(ulong handle, IntPtr out_ptr)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_mesh_asset_bounds_native(handle, out_ptr);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_mesh_asset_bounds_native(handle, out_ptr);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_mesh_asset_bounds", __ffiStart);
+        }
+    }
 
     /// <summary>Duration of a loaded AudioClipAsset.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_clip_duration")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial double acacia_audio_clip_duration(ulong handle);
+    private static partial double acacia_audio_clip_duration_native(ulong handle);
+
+    internal static double acacia_audio_clip_duration(ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_clip_duration_native(handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_clip_duration_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_clip_duration", __ffiStart);
+        }
+    }
 
     /// <summary>Channel count of a loaded AudioClipAsset.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_clip_channels")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_audio_clip_channels(ulong handle);
+    private static partial int acacia_audio_clip_channels_native(ulong handle);
+
+    internal static int acacia_audio_clip_channels(ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_clip_channels_native(handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_clip_channels_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_clip_channels", __ffiStart);
+        }
+    }
 
     /// <summary>Sample rate of a loaded AudioClipAsset.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_clip_sample_rate")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_audio_clip_sample_rate(ulong handle);
+    private static partial int acacia_audio_clip_sample_rate_native(ulong handle);
+
+    internal static int acacia_audio_clip_sample_rate(ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_clip_sample_rate_native(handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_clip_sample_rate_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_clip_sample_rate", __ffiStart);
+        }
+    }
 
     /// <summary>Load type of a loaded AudioClipAsset: 0 buffer, 1 streaming.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_clip_load_type")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_audio_clip_load_type(ulong handle);
+    private static partial int acacia_audio_clip_load_type_native(ulong handle);
+
+    internal static int acacia_audio_clip_load_type(ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_clip_load_type_native(handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_clip_load_type_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_clip_load_type", __ffiStart);
+        }
+    }
 
     /// <summary>Copy loaded ShaderAsset name.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_shader_asset_name")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_shader_asset_name(ulong handle, IntPtr out_ptr, int out_len);
+    private static partial int acacia_shader_asset_name_native(ulong handle, IntPtr out_ptr, int out_len);
+
+    internal static int acacia_shader_asset_name(ulong handle, IntPtr out_ptr, int out_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_shader_asset_name_native(handle, out_ptr, out_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_shader_asset_name_native(handle, out_ptr, out_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_shader_asset_name", __ffiStart);
+        }
+    }
 
     /// <summary>Entry point count of a loaded ShaderAsset.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_shader_asset_entry_point_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_shader_asset_entry_point_count(ulong handle);
+    private static partial int acacia_shader_asset_entry_point_count_native(ulong handle);
+
+    internal static int acacia_shader_asset_entry_point_count(ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_shader_asset_entry_point_count_native(handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_shader_asset_entry_point_count_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_shader_asset_entry_point_count", __ffiStart);
+        }
+    }
 
     /// <summary>Copy loaded MaterialAsset base color as RGBA floats.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_asset_base_color")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_material_asset_base_color(ulong handle, IntPtr out_ptr);
+    private static partial StatusCode acacia_material_asset_base_color_native(ulong handle, IntPtr out_ptr);
+
+    internal static StatusCode acacia_material_asset_base_color(ulong handle, IntPtr out_ptr)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_material_asset_base_color_native(handle, out_ptr);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_material_asset_base_color_native(handle, out_ptr);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_material_asset_base_color", __ffiStart);
+        }
+    }
 
     /// <summary>Metallic value of a loaded MaterialAsset.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_asset_metallic")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial float acacia_material_asset_metallic(ulong handle);
+    private static partial float acacia_material_asset_metallic_native(ulong handle);
+
+    internal static float acacia_material_asset_metallic(ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_material_asset_metallic_native(handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_material_asset_metallic_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_material_asset_metallic", __ffiStart);
+        }
+    }
 
     /// <summary>Roughness value of a loaded MaterialAsset.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_asset_roughness")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial float acacia_material_asset_roughness(ulong handle);
+    private static partial float acacia_material_asset_roughness_native(ulong handle);
+
+    internal static float acacia_material_asset_roughness(ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_material_asset_roughness_native(handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_material_asset_roughness_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_material_asset_roughness", __ffiStart);
+        }
+    }
 
     /// <summary>Duration of a loaded AnimationClip3D.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animation_clip_duration")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial float acacia_animation_clip_duration(ulong handle);
+    private static partial float acacia_animation_clip_duration_native(ulong handle);
+
+    internal static float acacia_animation_clip_duration(ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_animation_clip_duration_native(handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_animation_clip_duration_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animation_clip_duration", __ffiStart);
+        }
+    }
 
     /// <summary>Sample rate of a loaded AnimationClip3D.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animation_clip_sample_rate")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial float acacia_animation_clip_sample_rate(ulong handle);
+    private static partial float acacia_animation_clip_sample_rate_native(ulong handle);
+
+    internal static float acacia_animation_clip_sample_rate(ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_animation_clip_sample_rate_native(handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_animation_clip_sample_rate_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animation_clip_sample_rate", __ffiStart);
+        }
+    }
 
     /// <summary>Track count of a loaded AnimationClip3D.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_animation_clip_track_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_animation_clip_track_count(ulong handle);
+    private static partial int acacia_animation_clip_track_count_native(ulong handle);
+
+    internal static int acacia_animation_clip_track_count(ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_animation_clip_track_count_native(handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_animation_clip_track_count_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Animation", FfiCallMode.Direct, "acacia_animation_clip_track_count", __ffiStart);
+        }
+    }
 
     /// <summary>Sprite-entry count of a loaded TextureAtlas.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_texture_atlas_sprite_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_texture_atlas_sprite_count(ulong handle);
+    private static partial int acacia_texture_atlas_sprite_count_native(ulong handle);
+
+    internal static int acacia_texture_atlas_sprite_count(ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_texture_atlas_sprite_count_native(handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_texture_atlas_sprite_count_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_texture_atlas_sprite_count", __ffiStart);
+        }
+    }
 
     /// <summary>Copy the UTF-8 name of the TextureAtlas sprite at the given index.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_texture_atlas_sprite_name_at")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_texture_atlas_sprite_name_at(ulong handle, int index, IntPtr out_ptr, int out_len);
+    private static partial int acacia_texture_atlas_sprite_name_at_native(ulong handle, int index, IntPtr out_ptr, int out_len);
+
+    internal static int acacia_texture_atlas_sprite_name_at(ulong handle, int index, IntPtr out_ptr, int out_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_texture_atlas_sprite_name_at_native(handle, index, out_ptr, out_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_texture_atlas_sprite_name_at_native(handle, index, out_ptr, out_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_texture_atlas_sprite_name_at", __ffiStart);
+        }
+    }
 
     /// <summary>Copy the TextureAtlas sprite id at the given index as a 16-byte UUID.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_texture_atlas_sprite_id_at")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_texture_atlas_sprite_id_at(ulong handle, int index, IntPtr out_asset_id_ptr);
+    private static partial StatusCode acacia_texture_atlas_sprite_id_at_native(ulong handle, int index, IntPtr out_asset_id_ptr);
+
+    internal static StatusCode acacia_texture_atlas_sprite_id_at(ulong handle, int index, IntPtr out_asset_id_ptr)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_texture_atlas_sprite_id_at_native(handle, index, out_asset_id_ptr);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_texture_atlas_sprite_id_at_native(handle, index, out_asset_id_ptr);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_texture_atlas_sprite_id_at", __ffiStart);
+        }
+    }
 
     /// <summary>Look up a TextureAtlas sprite by name and copy its id as a 16-byte UUID.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_texture_atlas_sprite_id_for_name")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_texture_atlas_sprite_id_for_name(ulong handle, IntPtr name_ptr, int name_len, IntPtr out_asset_id_ptr);
+    private static partial StatusCode acacia_texture_atlas_sprite_id_for_name_native(ulong handle, IntPtr name_ptr, int name_len, IntPtr out_asset_id_ptr);
+
+    internal static StatusCode acacia_texture_atlas_sprite_id_for_name(ulong handle, IntPtr name_ptr, int name_len, IntPtr out_asset_id_ptr)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_texture_atlas_sprite_id_for_name_native(handle, name_ptr, name_len, out_asset_id_ptr);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_texture_atlas_sprite_id_for_name_native(handle, name_ptr, name_len, out_asset_id_ptr);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_texture_atlas_sprite_id_for_name", __ffiStart);
+        }
+    }
 
     /// <summary>Copy the underlying image asset id of a loaded TextureAtlas as a 16-byte UUID.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_texture_atlas_image_id")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_texture_atlas_image_id(ulong handle, IntPtr out_asset_id_ptr);
+    private static partial StatusCode acacia_texture_atlas_image_id_native(ulong handle, IntPtr out_asset_id_ptr);
+
+    internal static StatusCode acacia_texture_atlas_image_id(ulong handle, IntPtr out_asset_id_ptr)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_texture_atlas_image_id_native(handle, out_asset_id_ptr);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_texture_atlas_image_id_native(handle, out_asset_id_ptr);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_texture_atlas_image_id", __ffiStart);
+        }
+    }
 
     /// <summary>Copy the parent atlas id of a loaded Sprite as a 16-byte UUID.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_atlas_id")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_sprite_atlas_id(ulong handle, IntPtr out_asset_id_ptr);
+    private static partial StatusCode acacia_sprite_atlas_id_native(ulong handle, IntPtr out_asset_id_ptr);
+
+    internal static StatusCode acacia_sprite_atlas_id(ulong handle, IntPtr out_asset_id_ptr)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_sprite_atlas_id_native(handle, out_asset_id_ptr);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_sprite_atlas_id_native(handle, out_asset_id_ptr);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_sprite_atlas_id", __ffiStart);
+        }
+    }
 
     /// <summary>Pixels-per-unit baked into a loaded Sprite.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_pixels_per_unit")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial float acacia_sprite_pixels_per_unit(ulong handle);
+    private static partial float acacia_sprite_pixels_per_unit_native(ulong handle);
+
+    internal static float acacia_sprite_pixels_per_unit(ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_sprite_pixels_per_unit_native(handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_sprite_pixels_per_unit_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_sprite_pixels_per_unit", __ffiStart);
+        }
+    }
 
     /// <summary>Release an asset handle, decrementing its reference count.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_handle_release")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_handle_release(ulong handle);
+    private static partial StatusCode acacia_handle_release_native(ulong handle);
+
+    internal static StatusCode acacia_handle_release(ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_handle_release_native(handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_handle_release_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_handle_release", __ffiStart);
+        }
+    }
 
     /// <summary>Add a reference to an asset handle.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_handle_add_ref")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_handle_add_ref(ulong handle);
+    private static partial StatusCode acacia_handle_add_ref_native(ulong handle);
+
+    internal static StatusCode acacia_handle_add_ref(ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_handle_add_ref_native(handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_handle_add_ref_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_handle_add_ref", __ffiStart);
+        }
+    }
 
     /// <summary>Check if all assets in a group are loaded. Returns 1 if complete.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_group_is_complete")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_group_is_complete(ulong handle);
+    private static partial int acacia_group_is_complete_native(ulong handle);
+
+    internal static int acacia_group_is_complete(ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_group_is_complete_native(handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_group_is_complete_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_group_is_complete", __ffiStart);
+        }
+    }
 
     /// <summary>Check if any asset in a group has failed. Returns 1 if failed.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_group_has_failed")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_group_has_failed(ulong handle);
+    private static partial int acacia_group_has_failed_native(ulong handle);
+
+    internal static int acacia_group_has_failed(ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_group_has_failed_native(handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_group_has_failed_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_group_has_failed", __ffiStart);
+        }
+    }
 
     /// <summary>Number of assets in a group.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_group_total_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_group_total_count(ulong handle);
+    private static partial int acacia_group_total_count_native(ulong handle);
+
+    internal static int acacia_group_total_count(ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_group_total_count_native(handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_group_total_count_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_group_total_count", __ffiStart);
+        }
+    }
 
     /// <summary>Number of successfully loaded assets in a group.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_group_loaded_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_group_loaded_count(ulong handle);
+    private static partial int acacia_group_loaded_count_native(ulong handle);
+
+    internal static int acacia_group_loaded_count(ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_group_loaded_count_native(handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_group_loaded_count_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_group_loaded_count", __ffiStart);
+        }
+    }
 
     /// <summary>Number of failed assets in a group.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_group_failed_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_group_failed_count(ulong handle);
+    private static partial int acacia_group_failed_count_native(ulong handle);
+
+    internal static int acacia_group_failed_count(ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_group_failed_count_native(handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_group_failed_count_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_group_failed_count", __ffiStart);
+        }
+    }
 
     /// <summary>Number of detailed errors currently available for a group.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_group_error_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_group_error_count(ulong handle);
+    private static partial int acacia_group_error_count_native(ulong handle);
+
+    internal static int acacia_group_error_count(ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_group_error_count_native(handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_group_error_count_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_group_error_count", __ffiStart);
+        }
+    }
 
     /// <summary>Copy the failed asset ID for a group error into a 16-byte UUID buffer.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_group_error_id")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_group_error_id(ulong handle, int index, IntPtr out_asset_id_ptr);
+    private static partial StatusCode acacia_group_error_id_native(ulong handle, int index, IntPtr out_asset_id_ptr);
+
+    internal static StatusCode acacia_group_error_id(ulong handle, int index, IntPtr out_asset_id_ptr)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_group_error_id_native(handle, index, out_asset_id_ptr);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_group_error_id_native(handle, index, out_asset_id_ptr);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_group_error_id", __ffiStart);
+        }
+    }
 
     /// <summary>Get the loading error message for a failed asset in a group.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_group_error_message")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_group_error_message(ulong handle, int index, IntPtr out_ptr, int out_len);
+    private static partial int acacia_group_error_message_native(ulong handle, int index, IntPtr out_ptr, int out_len);
+
+    internal static int acacia_group_error_message(ulong handle, int index, IntPtr out_ptr, int out_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_group_error_message_native(handle, index, out_ptr, out_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_group_error_message_native(handle, index, out_ptr, out_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_group_error_message", __ffiStart);
+        }
+    }
 
     /// <summary>Dispose a group handle, releasing all asset references.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_group_dispose")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_group_dispose(ulong handle);
+    private static partial StatusCode acacia_group_dispose_native(ulong handle);
+
+    internal static StatusCode acacia_group_dispose(ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_group_dispose_native(handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_group_dispose_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_group_dispose", __ffiStart);
+        }
+    }
 
     /// <summary>Preload all assets matching a label at critical priority. Returns a group handle via out_handle.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_asset_preload")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_asset_preload(IntPtr label_ptr, int label_len, IntPtr out_handle);
+    private static partial StatusCode acacia_asset_preload_native(IntPtr label_ptr, int label_len, IntPtr out_handle);
+
+    internal static StatusCode acacia_asset_preload(IntPtr label_ptr, int label_len, IntPtr out_handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_asset_preload_native(label_ptr, label_len, out_handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_asset_preload_native(label_ptr, label_len, out_handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_asset_preload", __ffiStart);
+        }
+    }
 
     /// <summary>Load all assets in a content group by group ID. Returns a group handle via out_handle.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_asset_load_group")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_asset_load_group(uint group_id, IntPtr out_handle);
+    private static partial StatusCode acacia_asset_load_group_native(uint group_id, IntPtr out_handle);
+
+    internal static StatusCode acacia_asset_load_group(uint group_id, IntPtr out_handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_asset_load_group_native(group_id, out_handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_asset_load_group_native(group_id, out_handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_asset_load_group", __ffiStart);
+        }
+    }
 
     /// <summary>Add a DLC catalog from binary data to the asset server.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_asset_add_catalog")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_asset_add_catalog(IntPtr data_ptr, int data_len);
+    private static partial StatusCode acacia_asset_add_catalog_native(IntPtr data_ptr, int data_len);
+
+    internal static StatusCode acacia_asset_add_catalog(IntPtr data_ptr, int data_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_asset_add_catalog_native(data_ptr, data_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_asset_add_catalog_native(data_ptr, data_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_asset_add_catalog", __ffiStart);
+        }
+    }
 
     /// <summary>Unload all cached assets matching a label. Returns the number of assets unloaded.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_asset_unload_label")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_asset_unload_label(IntPtr label_ptr, int label_len);
+    private static partial int acacia_asset_unload_label_native(IntPtr label_ptr, int label_len);
+
+    internal static int acacia_asset_unload_label(IntPtr label_ptr, int label_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_asset_unload_label_native(label_ptr, label_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_asset_unload_label_native(label_ptr, label_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_asset_unload_label", __ffiStart);
+        }
+    }
 
     /// <summary>Get the master volume (0.0 to 1.0).</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_get_master_volume")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial float acacia_audio_get_master_volume();
+    private static partial float acacia_audio_get_master_volume_native();
+
+    internal static float acacia_audio_get_master_volume()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_get_master_volume_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_get_master_volume_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_get_master_volume", __ffiStart);
+        }
+    }
 
     /// <summary>Set the master volume.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_set_master_volume")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_audio_set_master_volume(float volume);
+    private static partial StatusCode acacia_audio_set_master_volume_native(float volume);
+
+    internal static StatusCode acacia_audio_set_master_volume(float volume)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_set_master_volume_native(volume);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_set_master_volume_native(volume);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_set_master_volume", __ffiStart);
+        }
+    }
 
     /// <summary>Check if the audio DSP clock is paused.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_get_paused")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_audio_get_paused();
+    private static partial byte acacia_audio_get_paused_native();
+
+    internal static byte acacia_audio_get_paused()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_get_paused_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_get_paused_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_get_paused", __ffiStart);
+        }
+    }
 
     /// <summary>Pause or resume the audio DSP clock.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_set_paused")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_audio_set_paused(byte paused);
+    private static partial StatusCode acacia_audio_set_paused_native(byte paused);
+
+    internal static StatusCode acacia_audio_set_paused(byte paused)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_set_paused_native(paused);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_set_paused_native(paused);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_set_paused", __ffiStart);
+        }
+    }
 
     /// <summary>Get the speed of sound in m/s.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_get_speed_of_sound")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial float acacia_audio_get_speed_of_sound();
+    private static partial float acacia_audio_get_speed_of_sound_native();
+
+    internal static float acacia_audio_get_speed_of_sound()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_get_speed_of_sound_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_get_speed_of_sound_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_get_speed_of_sound", __ffiStart);
+        }
+    }
 
     /// <summary>Set the speed of sound.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_set_speed_of_sound")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_audio_set_speed_of_sound(float speed);
+    private static partial StatusCode acacia_audio_set_speed_of_sound_native(float speed);
+
+    internal static StatusCode acacia_audio_set_speed_of_sound(float speed)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_set_speed_of_sound_native(speed);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_set_speed_of_sound_native(speed);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_set_speed_of_sound", __ffiStart);
+        }
+    }
 
     /// <summary>Get the current DSP time in seconds.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_get_dsp_time")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial double acacia_audio_get_dsp_time();
+    private static partial double acacia_audio_get_dsp_time_native();
+
+    internal static double acacia_audio_get_dsp_time()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_get_dsp_time_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_get_dsp_time_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_get_dsp_time", __ffiStart);
+        }
+    }
 
     /// <summary>Stop a voice with optional fade-out.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_voice_stop")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_audio_voice_stop(uint voice_id, uint fade_ms);
+    private static partial StatusCode acacia_audio_voice_stop_native(uint voice_id, uint fade_ms);
+
+    internal static StatusCode acacia_audio_voice_stop(uint voice_id, uint fade_ms)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_voice_stop_native(voice_id, fade_ms);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_voice_stop_native(voice_id, fade_ms);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_voice_stop", __ffiStart);
+        }
+    }
 
     /// <summary>Pause a voice.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_voice_pause")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_audio_voice_pause(uint voice_id);
+    private static partial StatusCode acacia_audio_voice_pause_native(uint voice_id);
+
+    internal static StatusCode acacia_audio_voice_pause(uint voice_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_voice_pause_native(voice_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_voice_pause_native(voice_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_voice_pause", __ffiStart);
+        }
+    }
 
     /// <summary>Resume a paused voice.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_voice_resume")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_audio_voice_resume(uint voice_id);
+    private static partial StatusCode acacia_audio_voice_resume_native(uint voice_id);
+
+    internal static StatusCode acacia_audio_voice_resume(uint voice_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_voice_resume_native(voice_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_voice_resume_native(voice_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_voice_resume", __ffiStart);
+        }
+    }
 
     /// <summary>Set voice volume.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_voice_set_volume")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_audio_voice_set_volume(uint voice_id, float volume);
+    private static partial StatusCode acacia_audio_voice_set_volume_native(uint voice_id, float volume);
+
+    internal static StatusCode acacia_audio_voice_set_volume(uint voice_id, float volume)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_voice_set_volume_native(voice_id, volume);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_voice_set_volume_native(voice_id, volume);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_voice_set_volume", __ffiStart);
+        }
+    }
 
     /// <summary>Set voice pitch multiplier.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_voice_set_pitch")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_audio_voice_set_pitch(uint voice_id, float pitch);
+    private static partial StatusCode acacia_audio_voice_set_pitch_native(uint voice_id, float pitch);
+
+    internal static StatusCode acacia_audio_voice_set_pitch(uint voice_id, float pitch)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_voice_set_pitch_native(voice_id, pitch);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_voice_set_pitch_native(voice_id, pitch);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_voice_set_pitch", __ffiStart);
+        }
+    }
 
     /// <summary>Get voice volume.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_voice_get_volume")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial float acacia_audio_voice_get_volume(uint voice_id);
+    private static partial float acacia_audio_voice_get_volume_native(uint voice_id);
+
+    internal static float acacia_audio_voice_get_volume(uint voice_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_voice_get_volume_native(voice_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_voice_get_volume_native(voice_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_voice_get_volume", __ffiStart);
+        }
+    }
 
     /// <summary>Get voice pitch multiplier.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_voice_get_pitch")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial float acacia_audio_voice_get_pitch(uint voice_id);
+    private static partial float acacia_audio_voice_get_pitch_native(uint voice_id);
+
+    internal static float acacia_audio_voice_get_pitch(uint voice_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_voice_get_pitch_native(voice_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_voice_get_pitch_native(voice_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_voice_get_pitch", __ffiStart);
+        }
+    }
 
     /// <summary>Check if a voice has finished playback.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_voice_is_finished")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_audio_voice_is_finished(uint voice_id);
+    private static partial byte acacia_audio_voice_is_finished_native(uint voice_id);
+
+    internal static byte acacia_audio_voice_is_finished(uint voice_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_voice_is_finished_native(voice_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_voice_is_finished_native(voice_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_voice_is_finished", __ffiStart);
+        }
+    }
 
     /// <summary>Set the volume of a bus.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_mixer_set_bus_volume")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_audio_mixer_set_bus_volume(uint bus_id, float volume);
+    private static partial StatusCode acacia_audio_mixer_set_bus_volume_native(uint bus_id, float volume);
+
+    internal static StatusCode acacia_audio_mixer_set_bus_volume(uint bus_id, float volume)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_mixer_set_bus_volume_native(bus_id, volume);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_mixer_set_bus_volume_native(bus_id, volume);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_mixer_set_bus_volume", __ffiStart);
+        }
+    }
 
     /// <summary>Get the volume of a bus.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_mixer_get_bus_volume")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial float acacia_audio_mixer_get_bus_volume(uint bus_id);
+    private static partial float acacia_audio_mixer_get_bus_volume_native(uint bus_id);
+
+    internal static float acacia_audio_mixer_get_bus_volume(uint bus_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_mixer_get_bus_volume_native(bus_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_mixer_get_bus_volume_native(bus_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_mixer_get_bus_volume", __ffiStart);
+        }
+    }
 
     /// <summary>Mute or unmute a bus.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_mixer_set_bus_muted")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_audio_mixer_set_bus_muted(uint bus_id, byte muted);
+    private static partial StatusCode acacia_audio_mixer_set_bus_muted_native(uint bus_id, byte muted);
+
+    internal static StatusCode acacia_audio_mixer_set_bus_muted(uint bus_id, byte muted)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_mixer_set_bus_muted_native(bus_id, muted);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_mixer_set_bus_muted_native(bus_id, muted);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_mixer_set_bus_muted", __ffiStart);
+        }
+    }
 
     /// <summary>Check if a bus is muted.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_mixer_get_bus_muted")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_audio_mixer_get_bus_muted(uint bus_id);
+    private static partial byte acacia_audio_mixer_get_bus_muted_native(uint bus_id);
+
+    internal static byte acacia_audio_mixer_get_bus_muted(uint bus_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_mixer_get_bus_muted_native(bus_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_mixer_get_bus_muted_native(bus_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_mixer_get_bus_muted", __ffiStart);
+        }
+    }
 
     /// <summary>Stop all voices on an entity's AudioSource3D.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_source3d_stop_all")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_audio_source3d_stop_all(Entity entity, uint fade_ms);
+    private static partial StatusCode acacia_audio_source3d_stop_all_native(Entity entity, uint fade_ms);
+
+    internal static StatusCode acacia_audio_source3d_stop_all(Entity entity, uint fade_ms)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_source3d_stop_all_native(entity, fade_ms);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_source3d_stop_all_native(entity, fade_ms);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_source3d_stop_all", __ffiStart);
+        }
+    }
 
     /// <summary>Stop all voices on an entity's AudioSource2D.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_source2d_stop_all")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_audio_source2d_stop_all(Entity entity, uint fade_ms);
+    private static partial StatusCode acacia_audio_source2d_stop_all_native(Entity entity, uint fade_ms);
+
+    internal static StatusCode acacia_audio_source2d_stop_all(Entity entity, uint fade_ms)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_source2d_stop_all_native(entity, fade_ms);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_source2d_stop_all_native(entity, fade_ms);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_source2d_stop_all", __ffiStart);
+        }
+    }
 
     /// <summary>Get the AudioListener3D volume for an entity.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_listener3d_get_volume")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial float acacia_audio_listener3d_get_volume(Entity entity);
+    private static partial float acacia_audio_listener3d_get_volume_native(Entity entity);
+
+    internal static float acacia_audio_listener3d_get_volume(Entity entity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_listener3d_get_volume_native(entity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_listener3d_get_volume_native(entity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_listener3d_get_volume", __ffiStart);
+        }
+    }
 
     /// <summary>Set the AudioListener3D volume for an entity.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_listener3d_set_volume")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_audio_listener3d_set_volume(Entity entity, float volume);
+    private static partial StatusCode acacia_audio_listener3d_set_volume_native(Entity entity, float volume);
+
+    internal static StatusCode acacia_audio_listener3d_set_volume(Entity entity, float volume)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_listener3d_set_volume_native(entity, volume);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_listener3d_set_volume_native(entity, volume);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_listener3d_set_volume", __ffiStart);
+        }
+    }
 
     /// <summary>Get the AudioListener2D volume for an entity.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_listener2d_get_volume")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial float acacia_audio_listener2d_get_volume(Entity entity);
+    private static partial float acacia_audio_listener2d_get_volume_native(Entity entity);
+
+    internal static float acacia_audio_listener2d_get_volume(Entity entity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_listener2d_get_volume_native(entity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_listener2d_get_volume_native(entity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_listener2d_get_volume", __ffiStart);
+        }
+    }
 
     /// <summary>Set the AudioListener2D volume for an entity.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_listener2d_set_volume")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_audio_listener2d_set_volume(Entity entity, float volume);
+    private static partial StatusCode acacia_audio_listener2d_set_volume_native(Entity entity, float volume);
+
+    internal static StatusCode acacia_audio_listener2d_set_volume(Entity entity, float volume)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_listener2d_set_volume_native(entity, volume);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_listener2d_set_volume_native(entity, volume);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_listener2d_set_volume", __ffiStart);
+        }
+    }
 
     /// <summary>Read the AudioSource3D properties from an entity.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_source3d_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_audio_source3d_get(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_audio_source3d_get_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_audio_source3d_get(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_source3d_get_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_source3d_get_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_source3d_get", __ffiStart);
+        }
+    }
 
     /// <summary>Write the AudioSource3D properties to an entity.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_source3d_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_audio_source3d_set(Entity entity, IntPtr data);
+    private static partial StatusCode acacia_audio_source3d_set_native(Entity entity, IntPtr data);
+
+    internal static StatusCode acacia_audio_source3d_set(Entity entity, IntPtr data)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_source3d_set_native(entity, data);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_source3d_set_native(entity, data);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_source3d_set", __ffiStart);
+        }
+    }
 
     /// <summary>Read the AudioSource2D properties from an entity.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_source2d_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_audio_source2d_get(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_audio_source2d_get_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_audio_source2d_get(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_source2d_get_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_source2d_get_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_source2d_get", __ffiStart);
+        }
+    }
 
     /// <summary>Write the AudioSource2D properties to an entity.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_source2d_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_audio_source2d_set(Entity entity, IntPtr data);
+    private static partial StatusCode acacia_audio_source2d_set_native(Entity entity, IntPtr data);
+
+    internal static StatusCode acacia_audio_source2d_set(Entity entity, IntPtr data)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_audio_source2d_set_native(entity, data);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_audio_source2d_set_native(entity, data);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_source2d_set", __ffiStart);
+        }
+    }
 
     /// <summary>Read the Camera3D component from an entity.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_camera3d_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_camera3d_get(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_camera3d_get_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_camera3d_get(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_camera3d_get_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_camera3d_get_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_camera3d_get", __ffiStart);
+        }
+    }
 
     /// <summary>Write the Camera3D component on an entity.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_camera3d_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_camera3d_set(Entity entity, IntPtr data);
+    private static partial StatusCode acacia_camera3d_set_native(Entity entity, IntPtr data);
+
+    internal static StatusCode acacia_camera3d_set(Entity entity, IntPtr data)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_camera3d_set_native(entity, data);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_camera3d_set_native(entity, data);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_camera3d_set", __ffiStart);
+        }
+    }
 
     /// <summary>Get the main camera entity (highest priority enabled camera).</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_camera3d_get_main")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_camera3d_get_main(IntPtr @out);
+    private static partial StatusCode acacia_camera3d_get_main_native(IntPtr @out);
+
+    internal static StatusCode acacia_camera3d_get_main(IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_camera3d_get_main_native(@out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_camera3d_get_main_native(@out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_camera3d_get_main", __ffiStart);
+        }
+    }
 
     /// <summary>Get the number of overlay cameras assigned to a base camera.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_camera3d_get_overlay_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_camera3d_get_overlay_count(Entity entity);
+    private static partial int acacia_camera3d_get_overlay_count_native(Entity entity);
+
+    internal static int acacia_camera3d_get_overlay_count(Entity entity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_camera3d_get_overlay_count_native(entity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_camera3d_get_overlay_count_native(entity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_camera3d_get_overlay_count", __ffiStart);
+        }
+    }
 
     /// <summary>Get an overlay camera entity assigned to a base camera stack.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_camera3d_get_overlay")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_camera3d_get_overlay(Entity entity, int index, IntPtr @out);
+    private static partial StatusCode acacia_camera3d_get_overlay_native(Entity entity, int index, IntPtr @out);
+
+    internal static StatusCode acacia_camera3d_get_overlay(Entity entity, int index, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_camera3d_get_overlay_native(entity, index, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_camera3d_get_overlay_native(entity, index, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_camera3d_get_overlay", __ffiStart);
+        }
+    }
 
     /// <summary>Append an overlay camera to a base camera stack.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_camera3d_add_overlay")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_camera3d_add_overlay(Entity entity, Entity overlay);
+    private static partial StatusCode acacia_camera3d_add_overlay_native(Entity entity, Entity overlay);
+
+    internal static StatusCode acacia_camera3d_add_overlay(Entity entity, Entity overlay)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_camera3d_add_overlay_native(entity, overlay);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_camera3d_add_overlay_native(entity, overlay);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_camera3d_add_overlay", __ffiStart);
+        }
+    }
 
     /// <summary>Remove an overlay camera from a base camera stack.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_camera3d_remove_overlay")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_camera3d_remove_overlay(Entity entity, Entity overlay);
+    private static partial StatusCode acacia_camera3d_remove_overlay_native(Entity entity, Entity overlay);
+
+    internal static StatusCode acacia_camera3d_remove_overlay(Entity entity, Entity overlay)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_camera3d_remove_overlay_native(entity, overlay);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_camera3d_remove_overlay_native(entity, overlay);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_camera3d_remove_overlay", __ffiStart);
+        }
+    }
 
     /// <summary>Clear all overlay cameras from a base camera stack.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_camera3d_clear_overlays")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_camera3d_clear_overlays(Entity entity);
+    private static partial StatusCode acacia_camera3d_clear_overlays_native(Entity entity);
+
+    internal static StatusCode acacia_camera3d_clear_overlays(Entity entity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_camera3d_clear_overlays_native(entity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_camera3d_clear_overlays_native(entity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_camera3d_clear_overlays", __ffiStart);
+        }
+    }
 
     /// <summary>Project a world-space point to screen pixels; the result's z is the view-space depth in world units.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_camera3d_world_to_screen")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_camera3d_world_to_screen(Entity entity, IntPtr world_point, float viewport_w, float viewport_h, IntPtr @out);
+    private static partial StatusCode acacia_camera3d_world_to_screen_native(Entity entity, IntPtr world_point, float viewport_w, float viewport_h, IntPtr @out);
+
+    internal static StatusCode acacia_camera3d_world_to_screen(Entity entity, IntPtr world_point, float viewport_w, float viewport_h, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_camera3d_world_to_screen_native(entity, world_point, viewport_w, viewport_h, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_camera3d_world_to_screen_native(entity, world_point, viewport_w, viewport_h, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_camera3d_world_to_screen", __ffiStart);
+        }
+    }
 
     /// <summary>Unproject a screen point to world space; the screen point's z is the view-space depth in world units.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_camera3d_screen_to_world")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_camera3d_screen_to_world(Entity entity, IntPtr screen_point, float viewport_w, float viewport_h, IntPtr @out);
+    private static partial StatusCode acacia_camera3d_screen_to_world_native(Entity entity, IntPtr screen_point, float viewport_w, float viewport_h, IntPtr @out);
+
+    internal static StatusCode acacia_camera3d_screen_to_world(Entity entity, IntPtr screen_point, float viewport_w, float viewport_h, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_camera3d_screen_to_world_native(entity, screen_point, viewport_w, viewport_h, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_camera3d_screen_to_world_native(entity, screen_point, viewport_w, viewport_h, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_camera3d_screen_to_world", __ffiStart);
+        }
+    }
 
     /// <summary>Build a world-space picking ray through a screen point: origin on the near plane, normalized direction into the world.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_camera3d_screen_point_to_ray")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_camera3d_screen_point_to_ray(Entity entity, float screen_x, float screen_y, float viewport_w, float viewport_h, IntPtr out_origin, IntPtr out_direction);
+    private static partial StatusCode acacia_camera3d_screen_point_to_ray_native(Entity entity, float screen_x, float screen_y, float viewport_w, float viewport_h, IntPtr out_origin, IntPtr out_direction);
+
+    internal static StatusCode acacia_camera3d_screen_point_to_ray(Entity entity, float screen_x, float screen_y, float viewport_w, float viewport_h, IntPtr out_origin, IntPtr out_direction)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_camera3d_screen_point_to_ray_native(entity, screen_x, screen_y, viewport_w, viewport_h, out_origin, out_direction);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_camera3d_screen_point_to_ray_native(entity, screen_x, screen_y, viewport_w, viewport_h, out_origin, out_direction);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_camera3d_screen_point_to_ray", __ffiStart);
+        }
+    }
 
     /// <summary>Get the camera's culling mask bitmask.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_camera3d_get_culling_mask")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial uint acacia_camera3d_get_culling_mask(Entity entity);
+    private static partial uint acacia_camera3d_get_culling_mask_native(Entity entity);
+
+    internal static uint acacia_camera3d_get_culling_mask(Entity entity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_camera3d_get_culling_mask_native(entity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_camera3d_get_culling_mask_native(entity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_camera3d_get_culling_mask", __ffiStart);
+        }
+    }
 
     /// <summary>Set the camera's culling mask bitmask.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_camera3d_set_culling_mask")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_camera3d_set_culling_mask(Entity entity, uint mask);
+    private static partial StatusCode acacia_camera3d_set_culling_mask_native(Entity entity, uint mask);
+
+    internal static StatusCode acacia_camera3d_set_culling_mask(Entity entity, uint mask)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_camera3d_set_culling_mask_native(entity, mask);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_camera3d_set_culling_mask_native(entity, mask);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_camera3d_set_culling_mask", __ffiStart);
+        }
+    }
 
     /// <summary>Read the entity's Camera2D component.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_camera2d_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_camera2d_get(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_camera2d_get_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_camera2d_get(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_camera2d_get_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_camera2d_get_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_camera2d_get", __ffiStart);
+        }
+    }
 
     /// <summary>Write the entity's Camera2D component.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_camera2d_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_camera2d_set(Entity entity, IntPtr data);
+    private static partial StatusCode acacia_camera2d_set_native(Entity entity, IntPtr data);
+
+    internal static StatusCode acacia_camera2d_set(Entity entity, IntPtr data)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_camera2d_set_native(entity, data);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_camera2d_set_native(entity, data);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_camera2d_set", __ffiStart);
+        }
+    }
 
     /// <summary>Convert a screen-space point (pixels, +Y down) into a world-space point using the entity's Camera2D and active ScreenSize/PixelsPerUnit resources.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_camera2d_screen_to_world")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_camera2d_screen_to_world(Entity entity, IntPtr screen_point, IntPtr @out);
+    private static partial StatusCode acacia_camera2d_screen_to_world_native(Entity entity, IntPtr screen_point, IntPtr @out);
+
+    internal static StatusCode acacia_camera2d_screen_to_world(Entity entity, IntPtr screen_point, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_camera2d_screen_to_world_native(entity, screen_point, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_camera2d_screen_to_world_native(entity, screen_point, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_camera2d_screen_to_world", __ffiStart);
+        }
+    }
 
     /// <summary>Convert a world-space point into screen-space pixels (+Y down).</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_camera2d_world_to_screen")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_camera2d_world_to_screen(Entity entity, IntPtr world_point, IntPtr @out);
+    private static partial StatusCode acacia_camera2d_world_to_screen_native(Entity entity, IntPtr world_point, IntPtr @out);
+
+    internal static StatusCode acacia_camera2d_world_to_screen(Entity entity, IntPtr world_point, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_camera2d_world_to_screen_native(entity, world_point, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_camera2d_world_to_screen_native(entity, world_point, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_camera2d_world_to_screen", __ffiStart);
+        }
+    }
 
     /// <summary>Queue a character movement for the current frame.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_character_controller3d_move")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_character_controller3d_move(Entity entity, float x, float y, float z);
+    private static partial StatusCode acacia_character_controller3d_move_native(Entity entity, float x, float y, float z);
+
+    internal static StatusCode acacia_character_controller3d_move(Entity entity, float x, float y, float z)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_character_controller3d_move_native(entity, x, y, z);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_character_controller3d_move_native(entity, x, y, z);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_character_controller3d_move", __ffiStart);
+        }
+    }
 
     /// <summary>Check whether the character controller is currently grounded.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_character_controller3d_get_is_grounded")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_character_controller3d_get_is_grounded(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_character_controller3d_get_is_grounded_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_character_controller3d_get_is_grounded(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_character_controller3d_get_is_grounded_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_character_controller3d_get_is_grounded_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_character_controller3d_get_is_grounded", __ffiStart);
+        }
+    }
 
     /// <summary>Get the ground surface normal under the character controller.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_character_controller3d_get_ground_normal")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_character_controller3d_get_ground_normal(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_character_controller3d_get_ground_normal_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_character_controller3d_get_ground_normal(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_character_controller3d_get_ground_normal_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_character_controller3d_get_ground_normal_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_character_controller3d_get_ground_normal", __ffiStart);
+        }
+    }
 
     /// <summary>Get the displacement from the last character move resolution.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_character_controller3d_get_velocity")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_character_controller3d_get_velocity(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_character_controller3d_get_velocity_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_character_controller3d_get_velocity(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_character_controller3d_get_velocity_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_character_controller3d_get_velocity_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_character_controller3d_get_velocity", __ffiStart);
+        }
+    }
 
     /// <summary>Set how close the character can get to colliders before being pushed back.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_character_controller3d_set_skin_width")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_character_controller3d_set_skin_width(Entity entity, float value);
+    private static partial StatusCode acacia_character_controller3d_set_skin_width_native(Entity entity, float value);
+
+    internal static StatusCode acacia_character_controller3d_set_skin_width(Entity entity, float value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_character_controller3d_set_skin_width_native(entity, value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_character_controller3d_set_skin_width_native(entity, value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_character_controller3d_set_skin_width", __ffiStart);
+        }
+    }
 
     /// <summary>Set the maximum slope angle in radians the character can walk up.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_character_controller3d_set_slope_limit")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_character_controller3d_set_slope_limit(Entity entity, float value);
+    private static partial StatusCode acacia_character_controller3d_set_slope_limit_native(Entity entity, float value);
+
+    internal static StatusCode acacia_character_controller3d_set_slope_limit(Entity entity, float value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_character_controller3d_set_slope_limit_native(entity, value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_character_controller3d_set_slope_limit_native(entity, value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_character_controller3d_set_slope_limit", __ffiStart);
+        }
+    }
 
     /// <summary>Set the maximum height of obstacles the character can step over.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_character_controller3d_set_step_height")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_character_controller3d_set_step_height(Entity entity, float value);
+    private static partial StatusCode acacia_character_controller3d_set_step_height_native(Entity entity, float value);
+
+    internal static StatusCode acacia_character_controller3d_set_step_height(Entity entity, float value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_character_controller3d_set_step_height_native(entity, value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_character_controller3d_set_step_height_native(entity, value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_character_controller3d_set_step_height", __ffiStart);
+        }
+    }
 
     /// <summary>Queue a 2D character movement for the current frame.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_character_controller2d_move")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_character_controller2d_move(Entity entity, float x, float y);
+    private static partial StatusCode acacia_character_controller2d_move_native(Entity entity, float x, float y);
+
+    internal static StatusCode acacia_character_controller2d_move(Entity entity, float x, float y)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_character_controller2d_move_native(entity, x, y);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_character_controller2d_move_native(entity, x, y);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_character_controller2d_move", __ffiStart);
+        }
+    }
 
     /// <summary>Check whether the 2D character controller is currently grounded.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_character_controller2d_get_is_grounded")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_character_controller2d_get_is_grounded(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_character_controller2d_get_is_grounded_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_character_controller2d_get_is_grounded(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_character_controller2d_get_is_grounded_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_character_controller2d_get_is_grounded_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_character_controller2d_get_is_grounded", __ffiStart);
+        }
+    }
 
     /// <summary>Get the ground surface normal under the 2D character controller.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_character_controller2d_get_ground_normal")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_character_controller2d_get_ground_normal(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_character_controller2d_get_ground_normal_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_character_controller2d_get_ground_normal(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_character_controller2d_get_ground_normal_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_character_controller2d_get_ground_normal_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_character_controller2d_get_ground_normal", __ffiStart);
+        }
+    }
 
     /// <summary>Get the displacement from the last 2D character move resolution.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_character_controller2d_get_velocity")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_character_controller2d_get_velocity(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_character_controller2d_get_velocity_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_character_controller2d_get_velocity(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_character_controller2d_get_velocity_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_character_controller2d_get_velocity_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_character_controller2d_get_velocity", __ffiStart);
+        }
+    }
 
     /// <summary>Set how close the 2D character can get to colliders before being pushed back.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_character_controller2d_set_skin_width")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_character_controller2d_set_skin_width(Entity entity, float value);
+    private static partial StatusCode acacia_character_controller2d_set_skin_width_native(Entity entity, float value);
+
+    internal static StatusCode acacia_character_controller2d_set_skin_width(Entity entity, float value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_character_controller2d_set_skin_width_native(entity, value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_character_controller2d_set_skin_width_native(entity, value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_character_controller2d_set_skin_width", __ffiStart);
+        }
+    }
 
     /// <summary>Set the maximum slope angle in radians the 2D character can walk up.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_character_controller2d_set_slope_limit")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_character_controller2d_set_slope_limit(Entity entity, float value);
+    private static partial StatusCode acacia_character_controller2d_set_slope_limit_native(Entity entity, float value);
+
+    internal static StatusCode acacia_character_controller2d_set_slope_limit(Entity entity, float value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_character_controller2d_set_slope_limit_native(entity, value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_character_controller2d_set_slope_limit_native(entity, value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_character_controller2d_set_slope_limit", __ffiStart);
+        }
+    }
 
     /// <summary>Set the maximum height of obstacles the 2D character can step over.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_character_controller2d_set_step_height")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_character_controller2d_set_step_height(Entity entity, float value);
+    private static partial StatusCode acacia_character_controller2d_set_step_height_native(Entity entity, float value);
+
+    internal static StatusCode acacia_character_controller2d_set_step_height(Entity entity, float value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_character_controller2d_set_step_height_native(entity, value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_character_controller2d_set_step_height_native(entity, value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_character_controller2d_set_step_height", __ffiStart);
+        }
+    }
 
     /// <summary>Set the stretch stiffness of the cloth (0..1).</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_cloth_set_stretch_stiffness")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_cloth_set_stretch_stiffness(Entity entity, float value);
+    private static partial StatusCode acacia_cloth_set_stretch_stiffness_native(Entity entity, float value);
+
+    internal static StatusCode acacia_cloth_set_stretch_stiffness(Entity entity, float value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_cloth_set_stretch_stiffness_native(entity, value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_cloth_set_stretch_stiffness_native(entity, value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_cloth_set_stretch_stiffness", __ffiStart);
+        }
+    }
 
     /// <summary>Set the bend stiffness of the cloth (0..1).</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_cloth_set_bend_stiffness")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_cloth_set_bend_stiffness(Entity entity, float value);
+    private static partial StatusCode acacia_cloth_set_bend_stiffness_native(Entity entity, float value);
+
+    internal static StatusCode acacia_cloth_set_bend_stiffness(Entity entity, float value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_cloth_set_bend_stiffness_native(entity, value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_cloth_set_bend_stiffness_native(entity, value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_cloth_set_bend_stiffness", __ffiStart);
+        }
+    }
 
     /// <summary>Set the damping factor of the cloth (0..1).</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_cloth_set_damping")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_cloth_set_damping(Entity entity, float value);
+    private static partial StatusCode acacia_cloth_set_damping_native(Entity entity, float value);
+
+    internal static StatusCode acacia_cloth_set_damping(Entity entity, float value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_cloth_set_damping_native(entity, value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_cloth_set_damping_native(entity, value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_cloth_set_damping", __ffiStart);
+        }
+    }
 
     /// <summary>Set the external acceleration vector applied to the cloth.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_cloth_set_external_acceleration")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_cloth_set_external_acceleration(Entity entity, float x, float y, float z);
+    private static partial StatusCode acacia_cloth_set_external_acceleration_native(Entity entity, float x, float y, float z);
+
+    internal static StatusCode acacia_cloth_set_external_acceleration(Entity entity, float x, float y, float z)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_cloth_set_external_acceleration_native(entity, x, y, z);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_cloth_set_external_acceleration_native(entity, x, y, z);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_cloth_set_external_acceleration", __ffiStart);
+        }
+    }
 
     /// <summary>Set whether gravity is applied to the cloth.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_cloth_set_use_gravity")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_cloth_set_use_gravity(Entity entity, byte use_gravity);
+    private static partial StatusCode acacia_cloth_set_use_gravity_native(Entity entity, byte use_gravity);
+
+    internal static StatusCode acacia_cloth_set_use_gravity(Entity entity, byte use_gravity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_cloth_set_use_gravity_native(entity, use_gravity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_cloth_set_use_gravity_native(entity, use_gravity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_cloth_set_use_gravity", __ffiStart);
+        }
+    }
 
     /// <summary>Set the friction coefficient of the cloth (0..1).</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_cloth_set_friction")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_cloth_set_friction(Entity entity, float value);
+    private static partial StatusCode acacia_cloth_set_friction_native(Entity entity, float value);
+
+    internal static StatusCode acacia_cloth_set_friction(Entity entity, float value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_cloth_set_friction_native(entity, value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_cloth_set_friction_native(entity, value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_cloth_set_friction", __ffiStart);
+        }
+    }
 
     /// <summary>Set the self-collision distance. 0 disables self-collision.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_cloth_set_self_collision_distance")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_cloth_set_self_collision_distance(Entity entity, float value);
+    private static partial StatusCode acacia_cloth_set_self_collision_distance_native(Entity entity, float value);
+
+    internal static StatusCode acacia_cloth_set_self_collision_distance(Entity entity, float value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_cloth_set_self_collision_distance_native(entity, value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_cloth_set_self_collision_distance_native(entity, value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_cloth_set_self_collision_distance", __ffiStart);
+        }
+    }
 
     /// <summary>Set the world collision skin thickness.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_cloth_set_world_collision_distance")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_cloth_set_world_collision_distance(Entity entity, float value);
+    private static partial StatusCode acacia_cloth_set_world_collision_distance_native(Entity entity, float value);
+
+    internal static StatusCode acacia_cloth_set_world_collision_distance(Entity entity, float value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_cloth_set_world_collision_distance_native(entity, value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_cloth_set_world_collision_distance_native(entity, value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_cloth_set_world_collision_distance", __ffiStart);
+        }
+    }
 
     /// <summary>Set the solver frequency (number of substeps per simulation tick).</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_cloth_set_solver_frequency")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_cloth_set_solver_frequency(Entity entity, uint freq);
+    private static partial StatusCode acacia_cloth_set_solver_frequency_native(Entity entity, uint freq);
+
+    internal static StatusCode acacia_cloth_set_solver_frequency(Entity entity, uint freq)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_cloth_set_solver_frequency_native(entity, freq);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_cloth_set_solver_frequency_native(entity, freq);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_cloth_set_solver_frequency", __ffiStart);
+        }
+    }
 
     /// <summary>Set per-vertex skinning coefficients. Each coefficient is 2 f32 values (max_distance, collision_sphere_distance).</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_cloth_set_coefficients")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_cloth_set_coefficients(Entity entity, IntPtr data_ptr, int count);
+    private static partial StatusCode acacia_cloth_set_coefficients_native(Entity entity, IntPtr data_ptr, int count);
+
+    internal static StatusCode acacia_cloth_set_coefficients(Entity entity, IntPtr data_ptr, int count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_cloth_set_coefficients_native(entity, data_ptr, count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_cloth_set_coefficients_native(entity, data_ptr, count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_cloth_set_coefficients", __ffiStart);
+        }
+    }
 
     /// <summary>Add a capsule collider to the cloth for body collision.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_cloth_add_capsule_collider")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_cloth_add_capsule_collider(Entity entity, float start_x, float start_y, float start_z, float end_x, float end_y, float end_z, float radius);
+    private static partial StatusCode acacia_cloth_add_capsule_collider_native(Entity entity, float start_x, float start_y, float start_z, float end_x, float end_y, float end_z, float radius);
+
+    internal static StatusCode acacia_cloth_add_capsule_collider(Entity entity, float start_x, float start_y, float start_z, float end_x, float end_y, float end_z, float radius)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_cloth_add_capsule_collider_native(entity, start_x, start_y, start_z, end_x, end_y, end_z, radius);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_cloth_add_capsule_collider_native(entity, start_x, start_y, start_z, end_x, end_y, end_z, radius);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_cloth_add_capsule_collider", __ffiStart);
+        }
+    }
 
     /// <summary>Add a sphere collider to the cloth for body collision.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_cloth_add_sphere_collider")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_cloth_add_sphere_collider(Entity entity, float x, float y, float z, float radius);
+    private static partial StatusCode acacia_cloth_add_sphere_collider_native(Entity entity, float x, float y, float z, float radius);
+
+    internal static StatusCode acacia_cloth_add_sphere_collider(Entity entity, float x, float y, float z, float radius)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_cloth_add_sphere_collider_native(entity, x, y, z, radius);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_cloth_add_sphere_collider_native(entity, x, y, z, radius);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_cloth_add_sphere_collider", __ffiStart);
+        }
+    }
 
     /// <summary>Allocate a new SpatialMap with the given root bounds and subdivision configuration. Returns an opaque handle; dispose with acacia_collections_spatial_map_dispose.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_spatial_map_new")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial IntPtr acacia_collections_spatial_map_new(FfiAabb bounds, uint max_leaf_elements, uint max_depth);
+    private static partial IntPtr acacia_collections_spatial_map_new_native(FfiAabb bounds, uint max_leaf_elements, uint max_depth);
+
+    internal static IntPtr acacia_collections_spatial_map_new(FfiAabb bounds, uint max_leaf_elements, uint max_depth)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_collections_spatial_map_new_native(bounds, max_leaf_elements, max_depth);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_collections_spatial_map_new_native(bounds, max_leaf_elements, max_depth);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_collections_spatial_map_new", __ffiStart);
+        }
+    }
 
     /// <summary>Free a SpatialMap previously returned by acacia_collections_spatial_map_new.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_spatial_map_dispose")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial void acacia_collections_spatial_map_dispose(IntPtr map);
+    private static partial void acacia_collections_spatial_map_dispose_native(IntPtr map);
+
+    internal static void acacia_collections_spatial_map_dispose(IntPtr map)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            acacia_collections_spatial_map_dispose_native(map);
+            return;
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            acacia_collections_spatial_map_dispose_native(map);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_collections_spatial_map_dispose", __ffiStart);
+        }
+    }
 
     /// <summary>Insert an element with its bounding box. Returns true on success; out_handle receives the stable handle.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_spatial_map_insert")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_collections_spatial_map_insert(IntPtr map, FfiAabb aabb, ulong value, IntPtr out_handle);
+    private static partial byte acacia_collections_spatial_map_insert_native(IntPtr map, FfiAabb aabb, ulong value, IntPtr out_handle);
+
+    internal static byte acacia_collections_spatial_map_insert(IntPtr map, FfiAabb aabb, ulong value, IntPtr out_handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_collections_spatial_map_insert_native(map, aabb, value, out_handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_collections_spatial_map_insert_native(map, aabb, value, out_handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_collections_spatial_map_insert", __ffiStart);
+        }
+    }
 
     /// <summary>Remove an element by handle. Returns true if removed; out_value receives the removed value when true.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_spatial_map_remove")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_collections_spatial_map_remove(IntPtr map, FfiSpatialHandle handle, IntPtr out_value);
+    private static partial byte acacia_collections_spatial_map_remove_native(IntPtr map, FfiSpatialHandle handle, IntPtr out_value);
+
+    internal static byte acacia_collections_spatial_map_remove(IntPtr map, FfiSpatialHandle handle, IntPtr out_value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_collections_spatial_map_remove_native(map, handle, out_value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_collections_spatial_map_remove_native(map, handle, out_value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_collections_spatial_map_remove", __ffiStart);
+        }
+    }
 
     /// <summary>Update the AABB of an existing element. No-op for stale handles.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_spatial_map_update")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial void acacia_collections_spatial_map_update(IntPtr map, FfiSpatialHandle handle, FfiAabb new_aabb);
+    private static partial void acacia_collections_spatial_map_update_native(IntPtr map, FfiSpatialHandle handle, FfiAabb new_aabb);
+
+    internal static void acacia_collections_spatial_map_update(IntPtr map, FfiSpatialHandle handle, FfiAabb new_aabb)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            acacia_collections_spatial_map_update_native(map, handle, new_aabb);
+            return;
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            acacia_collections_spatial_map_update_native(map, handle, new_aabb);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_collections_spatial_map_update", __ffiStart);
+        }
+    }
 
     /// <summary>Remove all elements from the SpatialMap.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_spatial_map_clear")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial void acacia_collections_spatial_map_clear(IntPtr map);
+    private static partial void acacia_collections_spatial_map_clear_native(IntPtr map);
+
+    internal static void acacia_collections_spatial_map_clear(IntPtr map)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            acacia_collections_spatial_map_clear_native(map);
+            return;
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            acacia_collections_spatial_map_clear_native(map);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_collections_spatial_map_clear", __ffiStart);
+        }
+    }
 
     /// <summary>Rebuild the SpatialMap from its current live element set. Invalidates all outstanding handles.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_spatial_map_rebuild")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial void acacia_collections_spatial_map_rebuild(IntPtr map);
+    private static partial void acacia_collections_spatial_map_rebuild_native(IntPtr map);
+
+    internal static void acacia_collections_spatial_map_rebuild(IntPtr map)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            acacia_collections_spatial_map_rebuild_native(map);
+            return;
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            acacia_collections_spatial_map_rebuild_native(map);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_collections_spatial_map_rebuild", __ffiStart);
+        }
+    }
 
     /// <summary>Number of elements currently stored in the SpatialMap.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_spatial_map_len")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_collections_spatial_map_len(IntPtr map);
+    private static partial int acacia_collections_spatial_map_len_native(IntPtr map);
+
+    internal static int acacia_collections_spatial_map_len(IntPtr map)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_collections_spatial_map_len_native(map);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_collections_spatial_map_len_native(map);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_collections_spatial_map_len", __ffiStart);
+        }
+    }
 
     /// <summary>Find all elements whose AABBs overlap the query AABB. Returns the number written (capped at buf_len).</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_spatial_map_query_aabb")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_collections_spatial_map_query_aabb(IntPtr map, FfiAabb query, IntPtr out_buf, int buf_len);
+    private static partial int acacia_collections_spatial_map_query_aabb_native(IntPtr map, FfiAabb query, IntPtr out_buf, int buf_len);
+
+    internal static int acacia_collections_spatial_map_query_aabb(IntPtr map, FfiAabb query, IntPtr out_buf, int buf_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_collections_spatial_map_query_aabb_native(map, query, out_buf, buf_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_collections_spatial_map_query_aabb_native(map, query, out_buf, buf_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_collections_spatial_map_query_aabb", __ffiStart);
+        }
+    }
 
     /// <summary>Find all elements whose AABBs overlap a sphere. Returns the number written (capped at buf_len).</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_spatial_map_query_sphere")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_collections_spatial_map_query_sphere(IntPtr map, Vec3 center, float radius, IntPtr out_buf, int buf_len);
+    private static partial int acacia_collections_spatial_map_query_sphere_native(IntPtr map, Vec3 center, float radius, IntPtr out_buf, int buf_len);
+
+    internal static int acacia_collections_spatial_map_query_sphere(IntPtr map, Vec3 center, float radius, IntPtr out_buf, int buf_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_collections_spatial_map_query_sphere_native(map, center, radius, out_buf, buf_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_collections_spatial_map_query_sphere_native(map, center, radius, out_buf, buf_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_collections_spatial_map_query_sphere", __ffiStart);
+        }
+    }
 
     /// <summary>Build a KdTree from parallel arrays of points and values of the given length. Returns an opaque handle; dispose with acacia_collections_kd_tree_dispose.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_kd_tree_build")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial IntPtr acacia_collections_kd_tree_build(IntPtr points, IntPtr values, int count);
+    private static partial IntPtr acacia_collections_kd_tree_build_native(IntPtr points, IntPtr values, int count);
+
+    internal static IntPtr acacia_collections_kd_tree_build(IntPtr points, IntPtr values, int count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_collections_kd_tree_build_native(points, values, count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_collections_kd_tree_build_native(points, values, count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_collections_kd_tree_build", __ffiStart);
+        }
+    }
 
     /// <summary>Free a KdTree previously returned by acacia_collections_kd_tree_build.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_kd_tree_dispose")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial void acacia_collections_kd_tree_dispose(IntPtr tree);
+    private static partial void acacia_collections_kd_tree_dispose_native(IntPtr tree);
+
+    internal static void acacia_collections_kd_tree_dispose(IntPtr tree)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            acacia_collections_kd_tree_dispose_native(tree);
+            return;
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            acacia_collections_kd_tree_dispose_native(tree);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_collections_kd_tree_dispose", __ffiStart);
+        }
+    }
 
     /// <summary>Number of points stored in the KdTree.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_kd_tree_len")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_collections_kd_tree_len(IntPtr tree);
+    private static partial int acacia_collections_kd_tree_len_native(IntPtr tree);
+
+    internal static int acacia_collections_kd_tree_len(IntPtr tree)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_collections_kd_tree_len_native(tree);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_collections_kd_tree_len_native(tree);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_collections_kd_tree_len", __ffiStart);
+        }
+    }
 
     /// <summary>Find the nearest point to query. Returns true if a result was written (false if the tree is empty).</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_kd_tree_nearest")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_collections_kd_tree_nearest(IntPtr tree, Vec3 query, IntPtr out_result);
+    private static partial byte acacia_collections_kd_tree_nearest_native(IntPtr tree, Vec3 query, IntPtr out_result);
+
+    internal static byte acacia_collections_kd_tree_nearest(IntPtr tree, Vec3 query, IntPtr out_result)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_collections_kd_tree_nearest_native(tree, query, out_result);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_collections_kd_tree_nearest_native(tree, query, out_result);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_collections_kd_tree_nearest", __ffiStart);
+        }
+    }
 
     /// <summary>Find the k nearest points to query, ordered by ascending squared distance. Returns the number written (capped at min(k, buf_len)).</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_kd_tree_k_nearest")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_collections_kd_tree_k_nearest(IntPtr tree, Vec3 query, int k, IntPtr out_buf, int buf_len);
+    private static partial int acacia_collections_kd_tree_k_nearest_native(IntPtr tree, Vec3 query, int k, IntPtr out_buf, int buf_len);
+
+    internal static int acacia_collections_kd_tree_k_nearest(IntPtr tree, Vec3 query, int k, IntPtr out_buf, int buf_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_collections_kd_tree_k_nearest_native(tree, query, k, out_buf, buf_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_collections_kd_tree_k_nearest_native(tree, query, k, out_buf, buf_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_collections_kd_tree_k_nearest", __ffiStart);
+        }
+    }
 
     /// <summary>Find all points within radius of query. Returns the number written (capped at buf_len).</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_kd_tree_within_radius")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_collections_kd_tree_within_radius(IntPtr tree, Vec3 query, float radius, IntPtr out_buf, int buf_len);
+    private static partial int acacia_collections_kd_tree_within_radius_native(IntPtr tree, Vec3 query, float radius, IntPtr out_buf, int buf_len);
+
+    internal static int acacia_collections_kd_tree_within_radius(IntPtr tree, Vec3 query, float radius, IntPtr out_buf, int buf_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_collections_kd_tree_within_radius_native(tree, query, radius, out_buf, buf_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_collections_kd_tree_within_radius_native(tree, query, radius, out_buf, buf_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_collections_kd_tree_within_radius", __ffiStart);
+        }
+    }
 
     /// <summary>Build a BvhTree from parallel arrays of AABBs and values of the given length. Returns an opaque handle; dispose with acacia_collections_bvh_tree_dispose.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_bvh_tree_build")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial IntPtr acacia_collections_bvh_tree_build(IntPtr aabbs, IntPtr values, int count);
+    private static partial IntPtr acacia_collections_bvh_tree_build_native(IntPtr aabbs, IntPtr values, int count);
+
+    internal static IntPtr acacia_collections_bvh_tree_build(IntPtr aabbs, IntPtr values, int count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_collections_bvh_tree_build_native(aabbs, values, count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_collections_bvh_tree_build_native(aabbs, values, count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_collections_bvh_tree_build", __ffiStart);
+        }
+    }
 
     /// <summary>Free a BvhTree previously returned by acacia_collections_bvh_tree_build.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_bvh_tree_dispose")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial void acacia_collections_bvh_tree_dispose(IntPtr tree);
+    private static partial void acacia_collections_bvh_tree_dispose_native(IntPtr tree);
+
+    internal static void acacia_collections_bvh_tree_dispose(IntPtr tree)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            acacia_collections_bvh_tree_dispose_native(tree);
+            return;
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            acacia_collections_bvh_tree_dispose_native(tree);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_collections_bvh_tree_dispose", __ffiStart);
+        }
+    }
 
     /// <summary>Number of elements currently stored in the BvhTree.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_bvh_tree_len")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_collections_bvh_tree_len(IntPtr tree);
+    private static partial int acacia_collections_bvh_tree_len_native(IntPtr tree);
+
+    internal static int acacia_collections_bvh_tree_len(IntPtr tree)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_collections_bvh_tree_len_native(tree);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_collections_bvh_tree_len_native(tree);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_collections_bvh_tree_len", __ffiStart);
+        }
+    }
 
     /// <summary>Insert an element with its bounding box. Returns true on success; out_handle receives the stable handle. Triggers a BVH rebuild.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_bvh_tree_insert")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_collections_bvh_tree_insert(IntPtr tree, FfiAabb aabb, ulong value, IntPtr out_handle);
+    private static partial byte acacia_collections_bvh_tree_insert_native(IntPtr tree, FfiAabb aabb, ulong value, IntPtr out_handle);
+
+    internal static byte acacia_collections_bvh_tree_insert(IntPtr tree, FfiAabb aabb, ulong value, IntPtr out_handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_collections_bvh_tree_insert_native(tree, aabb, value, out_handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_collections_bvh_tree_insert_native(tree, aabb, value, out_handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_collections_bvh_tree_insert", __ffiStart);
+        }
+    }
 
     /// <summary>Remove an element by handle. Returns true if removed; out_value receives the removed value when true. Triggers a BVH rebuild.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_bvh_tree_remove")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_collections_bvh_tree_remove(IntPtr tree, FfiBvhHandle handle, IntPtr out_value);
+    private static partial byte acacia_collections_bvh_tree_remove_native(IntPtr tree, FfiBvhHandle handle, IntPtr out_value);
+
+    internal static byte acacia_collections_bvh_tree_remove(IntPtr tree, FfiBvhHandle handle, IntPtr out_value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_collections_bvh_tree_remove_native(tree, handle, out_value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_collections_bvh_tree_remove_native(tree, handle, out_value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_collections_bvh_tree_remove", __ffiStart);
+        }
+    }
 
     /// <summary>Update the AABB of an existing element. No-op for stale handles. Triggers a BVH rebuild.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_bvh_tree_update")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial void acacia_collections_bvh_tree_update(IntPtr tree, FfiBvhHandle handle, FfiAabb new_aabb);
+    private static partial void acacia_collections_bvh_tree_update_native(IntPtr tree, FfiBvhHandle handle, FfiAabb new_aabb);
+
+    internal static void acacia_collections_bvh_tree_update(IntPtr tree, FfiBvhHandle handle, FfiAabb new_aabb)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            acacia_collections_bvh_tree_update_native(tree, handle, new_aabb);
+            return;
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            acacia_collections_bvh_tree_update_native(tree, handle, new_aabb);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_collections_bvh_tree_update", __ffiStart);
+        }
+    }
 
     /// <summary>Remove all elements from the BvhTree.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_bvh_tree_clear")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial void acacia_collections_bvh_tree_clear(IntPtr tree);
+    private static partial void acacia_collections_bvh_tree_clear_native(IntPtr tree);
+
+    internal static void acacia_collections_bvh_tree_clear(IntPtr tree)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            acacia_collections_bvh_tree_clear_native(tree);
+            return;
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            acacia_collections_bvh_tree_clear_native(tree);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_collections_bvh_tree_clear", __ffiStart);
+        }
+    }
 
     /// <summary>Rebuild the BvhTree from its current live element set.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_bvh_tree_rebuild")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial void acacia_collections_bvh_tree_rebuild(IntPtr tree);
+    private static partial void acacia_collections_bvh_tree_rebuild_native(IntPtr tree);
+
+    internal static void acacia_collections_bvh_tree_rebuild(IntPtr tree)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            acacia_collections_bvh_tree_rebuild_native(tree);
+            return;
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            acacia_collections_bvh_tree_rebuild_native(tree);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_collections_bvh_tree_rebuild", __ffiStart);
+        }
+    }
 
     /// <summary>Find all elements whose AABBs overlap the query AABB. Returns the number written (capped at buf_len).</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_bvh_tree_query_aabb")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_collections_bvh_tree_query_aabb(IntPtr tree, FfiAabb query, IntPtr out_buf, int buf_len);
+    private static partial int acacia_collections_bvh_tree_query_aabb_native(IntPtr tree, FfiAabb query, IntPtr out_buf, int buf_len);
+
+    internal static int acacia_collections_bvh_tree_query_aabb(IntPtr tree, FfiAabb query, IntPtr out_buf, int buf_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_collections_bvh_tree_query_aabb_native(tree, query, out_buf, buf_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_collections_bvh_tree_query_aabb_native(tree, query, out_buf, buf_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_collections_bvh_tree_query_aabb", __ffiStart);
+        }
+    }
 
     /// <summary>Cast a ray through the BvhTree and return hit elements ordered by ascending entry distance. Returns the number written (capped at buf_len).</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_bvh_tree_raycast")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_collections_bvh_tree_raycast(IntPtr tree, Vec3 origin, Vec3 direction, float max_distance, IntPtr out_buf, int buf_len);
+    private static partial int acacia_collections_bvh_tree_raycast_native(IntPtr tree, Vec3 origin, Vec3 direction, float max_distance, IntPtr out_buf, int buf_len);
+
+    internal static int acacia_collections_bvh_tree_raycast(IntPtr tree, Vec3 origin, Vec3 direction, float max_distance, IntPtr out_buf, int buf_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_collections_bvh_tree_raycast_native(tree, origin, direction, max_distance, out_buf, buf_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_collections_bvh_tree_raycast_native(tree, origin, direction, max_distance, out_buf, buf_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_collections_bvh_tree_raycast", __ffiStart);
+        }
+    }
 
     /// <summary>Read the ColliderProps companion component for a Collider3D entity.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collider_props_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_collider_props_get(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_collider_props_get_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_collider_props_get(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_collider_props_get_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_collider_props_get_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_collider_props_get", __ffiStart);
+        }
+    }
 
     /// <summary>Write the ColliderProps companion component for a Collider3D entity.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collider_props_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_collider_props_set(Entity entity, IntPtr data);
+    private static partial StatusCode acacia_collider_props_set_native(Entity entity, IntPtr data);
+
+    internal static StatusCode acacia_collider_props_set(Entity entity, IntPtr data)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_collider_props_set_native(entity, data);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_collider_props_set_native(entity, data);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_collider_props_set", __ffiStart);
+        }
+    }
 
     /// <summary>Get the collider shape type discriminant.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collider_get_type")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_collider_get_type(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_collider_get_type_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_collider_get_type(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_collider_get_type_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_collider_get_type_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_collider_get_type", __ffiStart);
+        }
+    }
 
     /// <summary>Read box collider shape data.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_box_collider_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_box_collider_get(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_box_collider_get_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_box_collider_get(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_box_collider_get_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_box_collider_get_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_box_collider_get", __ffiStart);
+        }
+    }
 
     /// <summary>Write box collider shape data.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_box_collider_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_box_collider_set(Entity entity, IntPtr data);
+    private static partial StatusCode acacia_box_collider_set_native(Entity entity, IntPtr data);
+
+    internal static StatusCode acacia_box_collider_set(Entity entity, IntPtr data)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_box_collider_set_native(entity, data);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_box_collider_set_native(entity, data);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_box_collider_set", __ffiStart);
+        }
+    }
 
     /// <summary>Read sphere collider shape data.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sphere_collider_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_sphere_collider_get(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_sphere_collider_get_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_sphere_collider_get(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_sphere_collider_get_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_sphere_collider_get_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_sphere_collider_get", __ffiStart);
+        }
+    }
 
     /// <summary>Write sphere collider shape data.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sphere_collider_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_sphere_collider_set(Entity entity, IntPtr data);
+    private static partial StatusCode acacia_sphere_collider_set_native(Entity entity, IntPtr data);
+
+    internal static StatusCode acacia_sphere_collider_set(Entity entity, IntPtr data)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_sphere_collider_set_native(entity, data);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_sphere_collider_set_native(entity, data);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_sphere_collider_set", __ffiStart);
+        }
+    }
 
     /// <summary>Read capsule collider shape data.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_capsule_collider_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_capsule_collider_get(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_capsule_collider_get_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_capsule_collider_get(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_capsule_collider_get_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_capsule_collider_get_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_capsule_collider_get", __ffiStart);
+        }
+    }
 
     /// <summary>Write capsule collider shape data.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_capsule_collider_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_capsule_collider_set(Entity entity, IntPtr data);
+    private static partial StatusCode acacia_capsule_collider_set_native(Entity entity, IntPtr data);
+
+    internal static StatusCode acacia_capsule_collider_set(Entity entity, IntPtr data)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_capsule_collider_set_native(entity, data);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_capsule_collider_set_native(entity, data);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_capsule_collider_set", __ffiStart);
+        }
+    }
 
     /// <summary>Read cylinder collider shape data.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_cylinder_collider_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_cylinder_collider_get(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_cylinder_collider_get_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_cylinder_collider_get(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_cylinder_collider_get_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_cylinder_collider_get_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_cylinder_collider_get", __ffiStart);
+        }
+    }
 
     /// <summary>Write cylinder collider shape data.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_cylinder_collider_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_cylinder_collider_set(Entity entity, IntPtr data);
+    private static partial StatusCode acacia_cylinder_collider_set_native(Entity entity, IntPtr data);
+
+    internal static StatusCode acacia_cylinder_collider_set(Entity entity, IntPtr data)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_cylinder_collider_set_native(entity, data);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_cylinder_collider_set_native(entity, data);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_cylinder_collider_set", __ffiStart);
+        }
+    }
 
     /// <summary>Read cone collider shape data.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_cone_collider_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_cone_collider_get(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_cone_collider_get_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_cone_collider_get(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_cone_collider_get_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_cone_collider_get_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_cone_collider_get", __ffiStart);
+        }
+    }
 
     /// <summary>Write cone collider shape data.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_cone_collider_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_cone_collider_set(Entity entity, IntPtr data);
+    private static partial StatusCode acacia_cone_collider_set_native(Entity entity, IntPtr data);
+
+    internal static StatusCode acacia_cone_collider_set(Entity entity, IntPtr data)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_cone_collider_set_native(entity, data);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_cone_collider_set_native(entity, data);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_cone_collider_set", __ffiStart);
+        }
+    }
 
     /// <summary>Set a triangle mesh collider from raw vertex and index data.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_trimesh_collider_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_trimesh_collider_set(Entity entity, IntPtr vertices_ptr, int vertex_count, IntPtr indices_ptr, int triangle_count);
+    private static partial StatusCode acacia_trimesh_collider_set_native(Entity entity, IntPtr vertices_ptr, int vertex_count, IntPtr indices_ptr, int triangle_count);
+
+    internal static StatusCode acacia_trimesh_collider_set(Entity entity, IntPtr vertices_ptr, int vertex_count, IntPtr indices_ptr, int triangle_count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_trimesh_collider_set_native(entity, vertices_ptr, vertex_count, indices_ptr, triangle_count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_trimesh_collider_set_native(entity, vertices_ptr, vertex_count, indices_ptr, triangle_count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_trimesh_collider_set", __ffiStart);
+        }
+    }
 
     /// <summary>Set a heightfield collider from a grid of height samples.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_heightfield_collider_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_heightfield_collider_set(Entity entity, IntPtr heights_ptr, int rows, int cols, float scale_x, float scale_y, float scale_z);
+    private static partial StatusCode acacia_heightfield_collider_set_native(Entity entity, IntPtr heights_ptr, int rows, int cols, float scale_x, float scale_y, float scale_z);
+
+    internal static StatusCode acacia_heightfield_collider_set(Entity entity, IntPtr heights_ptr, int rows, int cols, float scale_x, float scale_y, float scale_z)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_heightfield_collider_set_native(entity, heights_ptr, rows, cols, scale_x, scale_y, scale_z);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_heightfield_collider_set_native(entity, heights_ptr, rows, cols, scale_x, scale_y, scale_z);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_heightfield_collider_set", __ffiStart);
+        }
+    }
 
     /// <summary>Get the 2D collider shape discriminant (0 = Circle, 1 = Box, 2 = Capsule, 3 = Polygon, 4 = Edge).</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collider_2d_get_type")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_collider_2d_get_type(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_collider_2d_get_type_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_collider_2d_get_type(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_collider_2d_get_type_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_collider_2d_get_type_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_collider_2d_get_type", __ffiStart);
+        }
+    }
 
     /// <summary>Read the ColliderProps2D component from an entity.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collider_props_2d_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_collider_props_2d_get(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_collider_props_2d_get_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_collider_props_2d_get(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_collider_props_2d_get_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_collider_props_2d_get_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_collider_props_2d_get", __ffiStart);
+        }
+    }
 
     /// <summary>Write the ColliderProps2D component on an entity.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collider_props_2d_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_collider_props_2d_set(Entity entity, IntPtr data);
+    private static partial StatusCode acacia_collider_props_2d_set_native(Entity entity, IntPtr data);
+
+    internal static StatusCode acacia_collider_props_2d_set(Entity entity, IntPtr data)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_collider_props_2d_set_native(entity, data);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_collider_props_2d_set_native(entity, data);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_collider_props_2d_set", __ffiStart);
+        }
+    }
 
     /// <summary>Read circle collider shape data.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_circle_collider_2d_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_circle_collider_2d_get(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_circle_collider_2d_get_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_circle_collider_2d_get(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_circle_collider_2d_get_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_circle_collider_2d_get_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_circle_collider_2d_get", __ffiStart);
+        }
+    }
 
     /// <summary>Write circle collider shape data.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_circle_collider_2d_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_circle_collider_2d_set(Entity entity, IntPtr data);
+    private static partial StatusCode acacia_circle_collider_2d_set_native(Entity entity, IntPtr data);
+
+    internal static StatusCode acacia_circle_collider_2d_set(Entity entity, IntPtr data)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_circle_collider_2d_set_native(entity, data);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_circle_collider_2d_set_native(entity, data);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_circle_collider_2d_set", __ffiStart);
+        }
+    }
 
     /// <summary>Read box collider shape data.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_box_collider_2d_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_box_collider_2d_get(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_box_collider_2d_get_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_box_collider_2d_get(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_box_collider_2d_get_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_box_collider_2d_get_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_box_collider_2d_get", __ffiStart);
+        }
+    }
 
     /// <summary>Write box collider shape data.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_box_collider_2d_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_box_collider_2d_set(Entity entity, IntPtr data);
+    private static partial StatusCode acacia_box_collider_2d_set_native(Entity entity, IntPtr data);
+
+    internal static StatusCode acacia_box_collider_2d_set(Entity entity, IntPtr data)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_box_collider_2d_set_native(entity, data);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_box_collider_2d_set_native(entity, data);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_box_collider_2d_set", __ffiStart);
+        }
+    }
 
     /// <summary>Read capsule collider shape data (capsule axis is local Y).</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_capsule_collider_2d_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_capsule_collider_2d_get(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_capsule_collider_2d_get_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_capsule_collider_2d_get(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_capsule_collider_2d_get_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_capsule_collider_2d_get_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_capsule_collider_2d_get", __ffiStart);
+        }
+    }
 
     /// <summary>Write capsule collider shape data (capsule axis is local Y).</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_capsule_collider_2d_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_capsule_collider_2d_set(Entity entity, IntPtr data);
+    private static partial StatusCode acacia_capsule_collider_2d_set_native(Entity entity, IntPtr data);
+
+    internal static StatusCode acacia_capsule_collider_2d_set(Entity entity, IntPtr data)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_capsule_collider_2d_set_native(entity, data);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_capsule_collider_2d_set_native(entity, data);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_capsule_collider_2d_set", __ffiStart);
+        }
+    }
 
     /// <summary>Set a convex polygon collider from a contiguous (x, y) f32 vertex buffer. Vertices must be convex and supplied in counter-clockwise order.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_polygon_collider_2d_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_polygon_collider_2d_set(Entity entity, IntPtr vertices_ptr, int vertex_count);
+    private static partial StatusCode acacia_polygon_collider_2d_set_native(Entity entity, IntPtr vertices_ptr, int vertex_count);
+
+    internal static StatusCode acacia_polygon_collider_2d_set(Entity entity, IntPtr vertices_ptr, int vertex_count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_polygon_collider_2d_set_native(entity, vertices_ptr, vertex_count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_polygon_collider_2d_set_native(entity, vertices_ptr, vertex_count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_polygon_collider_2d_set", __ffiStart);
+        }
+    }
 
     /// <summary>Query the number of vertices on the entity's polygon collider; writes 0 when the collider is not a polygon.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_polygon_collider_2d_get_vertex_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_polygon_collider_2d_get_vertex_count(Entity entity, IntPtr out_count);
+    private static partial StatusCode acacia_polygon_collider_2d_get_vertex_count_native(Entity entity, IntPtr out_count);
+
+    internal static StatusCode acacia_polygon_collider_2d_get_vertex_count(Entity entity, IntPtr out_count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_polygon_collider_2d_get_vertex_count_native(entity, out_count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_polygon_collider_2d_get_vertex_count_native(entity, out_count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_polygon_collider_2d_get_vertex_count", __ffiStart);
+        }
+    }
 
     /// <summary>Copy up to max_vertex_count (x, y) vertex pairs into out_buf and return the number of vertices written (or 0 when the collider is not a polygon).</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_polygon_collider_2d_get_vertices")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_polygon_collider_2d_get_vertices(Entity entity, IntPtr out_buf, int max_vertex_count);
+    private static partial int acacia_polygon_collider_2d_get_vertices_native(Entity entity, IntPtr out_buf, int max_vertex_count);
+
+    internal static int acacia_polygon_collider_2d_get_vertices(Entity entity, IntPtr out_buf, int max_vertex_count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_polygon_collider_2d_get_vertices_native(entity, out_buf, max_vertex_count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_polygon_collider_2d_get_vertices_native(entity, out_buf, max_vertex_count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_polygon_collider_2d_get_vertices", __ffiStart);
+        }
+    }
 
     /// <summary>Read edge (line-segment) collider shape data.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_edge_collider_2d_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_edge_collider_2d_get(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_edge_collider_2d_get_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_edge_collider_2d_get(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_edge_collider_2d_get_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_edge_collider_2d_get_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_edge_collider_2d_get", __ffiStart);
+        }
+    }
 
     /// <summary>Write edge (line-segment) collider shape data.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_edge_collider_2d_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_edge_collider_2d_set(Entity entity, IntPtr data);
+    private static partial StatusCode acacia_edge_collider_2d_set_native(Entity entity, IntPtr data);
+
+    internal static StatusCode acacia_edge_collider_2d_set(Entity entity, IntPtr data)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_edge_collider_2d_set_native(entity, data);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_edge_collider_2d_set_native(entity, data);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_edge_collider_2d_set", __ffiStart);
+        }
+    }
 
     /// <summary>Register the collision event callback function pointer.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_script_register_collision_callback")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_script_register_collision_callback(ulong callback);
+    private static partial StatusCode acacia_script_register_collision_callback_native(ulong callback);
+
+    internal static StatusCode acacia_script_register_collision_callback(ulong callback)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_script_register_collision_callback_native(callback);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_script_register_collision_callback_native(callback);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_script_register_collision_callback", __ffiStart);
+        }
+    }
 
     /// <summary>Register the trigger event callback function pointer.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_script_register_trigger_callback")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_script_register_trigger_callback(ulong callback);
+    private static partial StatusCode acacia_script_register_trigger_callback_native(ulong callback);
+
+    internal static StatusCode acacia_script_register_trigger_callback(ulong callback)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_script_register_trigger_callback_native(callback);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_script_register_trigger_callback_native(callback);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_script_register_trigger_callback", __ffiStart);
+        }
+    }
 
     /// <summary>Probe whether an entity has a managed component wrapper's native component.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_component_exists")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_component_exists(Entity entity, uint kind);
+    private static partial StatusCode acacia_component_exists_native(Entity entity, uint kind);
+
+    internal static StatusCode acacia_component_exists(Entity entity, uint kind)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_component_exists_native(entity, kind);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_component_exists_native(entity, kind);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_component_exists", __ffiStart);
+        }
+    }
 
     /// <summary>Return the first native managed-component kind on an entity within a generated category.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_component_first")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_component_first(Entity entity, uint category, IntPtr out_kind);
+    private static partial StatusCode acacia_component_first_native(Entity entity, uint category, IntPtr out_kind);
+
+    internal static StatusCode acacia_component_first(Entity entity, uint category, IntPtr out_kind)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_component_first_native(entity, category, out_kind);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_component_first_native(entity, category, out_kind);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_component_first", __ffiStart);
+        }
+    }
 
     /// <summary>Return the native managed-component count on an entity within a generated category.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_component_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_component_count(Entity entity, uint category, IntPtr out_count);
+    private static partial StatusCode acacia_component_count_native(Entity entity, uint category, IntPtr out_count);
+
+    internal static StatusCode acacia_component_count(Entity entity, uint category, IntPtr out_count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_component_count_native(entity, category, out_count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_component_count_native(entity, category, out_count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_component_count", __ffiStart);
+        }
+    }
 
     /// <summary>Return one native managed-component kind by category-local index.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_component_at")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_component_at(Entity entity, uint category, uint index, IntPtr out_kind);
+    private static partial StatusCode acacia_component_at_native(Entity entity, uint category, uint index, IntPtr out_kind);
+
+    internal static StatusCode acacia_component_at(Entity entity, uint category, uint index, IntPtr out_kind)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_component_at_native(entity, category, index, out_kind);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_component_at_native(entity, category, index, out_kind);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_component_at", __ffiStart);
+        }
+    }
 
     /// <summary>Check whether an entity has a component of the given type.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_has_component")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_entity_has_component(Entity entity, ComponentTypeId type_id);
+    private static partial byte acacia_entity_has_component_native(Entity entity, ComponentTypeId type_id);
+
+    internal static byte acacia_entity_has_component(Entity entity, ComponentTypeId type_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_entity_has_component_native(entity, type_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_entity_has_component_native(entity, type_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_entity_has_component", __ffiStart);
+        }
+    }
 
     /// <summary>Add a component to the entity by copying raw bytes.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_add_component")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_entity_add_component(Entity entity, ComponentTypeId type_id, IntPtr data, UIntPtr data_len);
+    private static partial StatusCode acacia_entity_add_component_native(Entity entity, ComponentTypeId type_id, IntPtr data, UIntPtr data_len);
+
+    internal static StatusCode acacia_entity_add_component(Entity entity, ComponentTypeId type_id, IntPtr data, UIntPtr data_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_entity_add_component_native(entity, type_id, data, data_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_entity_add_component_native(entity, type_id, data, data_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_entity_add_component", __ffiStart);
+        }
+    }
 
     /// <summary>Remove a component from the entity.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_remove_component")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_entity_remove_component(Entity entity, ComponentTypeId type_id);
+    private static partial StatusCode acacia_entity_remove_component_native(Entity entity, ComponentTypeId type_id);
+
+    internal static StatusCode acacia_entity_remove_component(Entity entity, ComponentTypeId type_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_entity_remove_component_native(entity, type_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_entity_remove_component_native(entity, type_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_entity_remove_component", __ffiStart);
+        }
+    }
 
     /// <summary>Read a component from the entity into the caller-provided buffer.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_get_component")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_entity_get_component(Entity entity, ComponentTypeId type_id, IntPtr out_buf, uint buf_len);
+    private static partial StatusCode acacia_entity_get_component_native(Entity entity, ComponentTypeId type_id, IntPtr out_buf, uint buf_len);
+
+    internal static StatusCode acacia_entity_get_component(Entity entity, ComponentTypeId type_id, IntPtr out_buf, uint buf_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_entity_get_component_native(entity, type_id, out_buf, buf_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_entity_get_component_native(entity, type_id, out_buf, buf_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_entity_get_component", __ffiStart);
+        }
+    }
 
     /// <summary>Add another instance of a component to an entity. Returns instance index via out_index.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_add_instance")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_entity_add_instance(Entity entity, ComponentTypeId type_id, IntPtr data, UIntPtr data_len, IntPtr out_index);
+    private static partial StatusCode acacia_entity_add_instance_native(Entity entity, ComponentTypeId type_id, IntPtr data, UIntPtr data_len, IntPtr out_index);
+
+    internal static StatusCode acacia_entity_add_instance(Entity entity, ComponentTypeId type_id, IntPtr data, UIntPtr data_len, IntPtr out_index)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_entity_add_instance_native(entity, type_id, data, data_len, out_index);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_entity_add_instance_native(entity, type_id, data, data_len, out_index);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_entity_add_instance", __ffiStart);
+        }
+    }
 
     /// <summary>Get the total number of instances of a component on an entity (base + extras).</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_get_instance_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_entity_get_instance_count(Entity entity, ComponentTypeId type_id);
+    private static partial int acacia_entity_get_instance_count_native(Entity entity, ComponentTypeId type_id);
+
+    internal static int acacia_entity_get_instance_count(Entity entity, ComponentTypeId type_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_entity_get_instance_count_native(entity, type_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_entity_get_instance_count_native(entity, type_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_entity_get_instance_count", __ffiStart);
+        }
+    }
 
     /// <summary>Read a specific instance of a component into the caller-provided buffer.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_get_instance")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_entity_get_instance(Entity entity, ComponentTypeId type_id, int instance_index, IntPtr out_buf, uint buf_len);
+    private static partial StatusCode acacia_entity_get_instance_native(Entity entity, ComponentTypeId type_id, int instance_index, IntPtr out_buf, uint buf_len);
+
+    internal static StatusCode acacia_entity_get_instance(Entity entity, ComponentTypeId type_id, int instance_index, IntPtr out_buf, uint buf_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_entity_get_instance_native(entity, type_id, instance_index, out_buf, buf_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_entity_get_instance_native(entity, type_id, instance_index, out_buf, buf_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_entity_get_instance", __ffiStart);
+        }
+    }
 
     /// <summary>Remove an extra instance of a component by extra-index (0-based among extras).</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_remove_instance")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_entity_remove_instance(Entity entity, ComponentTypeId type_id, int extra_index);
+    private static partial StatusCode acacia_entity_remove_instance_native(Entity entity, ComponentTypeId type_id, int extra_index);
+
+    internal static StatusCode acacia_entity_remove_instance(Entity entity, ComponentTypeId type_id, int extra_index)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_entity_remove_instance_native(entity, type_id, extra_index);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_entity_remove_instance_native(entity, type_id, extra_index);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_entity_remove_instance", __ffiStart);
+        }
+    }
 
     /// <summary>Load a compute shader from WGSL source string.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_compute_shader_load")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_compute_shader_load(IntPtr source_ptr, int source_len, IntPtr out_handle);
+    private static partial StatusCode acacia_compute_shader_load_native(IntPtr source_ptr, int source_len, IntPtr out_handle);
+
+    internal static StatusCode acacia_compute_shader_load(IntPtr source_ptr, int source_len, IntPtr out_handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_compute_shader_load_native(source_ptr, source_len, out_handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_compute_shader_load_native(source_ptr, source_len, out_handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_compute_shader_load", __ffiStart);
+        }
+    }
 
     /// <summary>Find a kernel index by entry point name.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_compute_shader_find_kernel")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_compute_shader_find_kernel(ulong handle, IntPtr name_ptr, int name_len, IntPtr out_index);
+    private static partial StatusCode acacia_compute_shader_find_kernel_native(ulong handle, IntPtr name_ptr, int name_len, IntPtr out_index);
+
+    internal static StatusCode acacia_compute_shader_find_kernel(ulong handle, IntPtr name_ptr, int name_len, IntPtr out_index)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_compute_shader_find_kernel_native(handle, name_ptr, name_len, out_index);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_compute_shader_find_kernel_native(handle, name_ptr, name_len, out_index);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_compute_shader_find_kernel", __ffiStart);
+        }
+    }
 
     /// <summary>Set a scalar float uniform parameter by name.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_compute_shader_set_float")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_compute_shader_set_float(ulong handle, IntPtr name_ptr, int name_len, float value);
+    private static partial StatusCode acacia_compute_shader_set_float_native(ulong handle, IntPtr name_ptr, int name_len, float value);
+
+    internal static StatusCode acacia_compute_shader_set_float(ulong handle, IntPtr name_ptr, int name_len, float value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_compute_shader_set_float_native(handle, name_ptr, name_len, value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_compute_shader_set_float_native(handle, name_ptr, name_len, value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_compute_shader_set_float", __ffiStart);
+        }
+    }
 
     /// <summary>Set a scalar int uniform parameter by name.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_compute_shader_set_int")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_compute_shader_set_int(ulong handle, IntPtr name_ptr, int name_len, int value);
+    private static partial StatusCode acacia_compute_shader_set_int_native(ulong handle, IntPtr name_ptr, int name_len, int value);
+
+    internal static StatusCode acacia_compute_shader_set_int(ulong handle, IntPtr name_ptr, int name_len, int value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_compute_shader_set_int_native(handle, name_ptr, name_len, value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_compute_shader_set_int_native(handle, name_ptr, name_len, value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_compute_shader_set_int", __ffiStart);
+        }
+    }
 
     /// <summary>Set a vec4 uniform parameter by name.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_compute_shader_set_vector")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_compute_shader_set_vector(ulong handle, IntPtr name_ptr, int name_len, float x, float y, float z, float w);
+    private static partial StatusCode acacia_compute_shader_set_vector_native(ulong handle, IntPtr name_ptr, int name_len, float x, float y, float z, float w);
+
+    internal static StatusCode acacia_compute_shader_set_vector(ulong handle, IntPtr name_ptr, int name_len, float x, float y, float z, float w)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_compute_shader_set_vector_native(handle, name_ptr, name_len, x, y, z, w);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_compute_shader_set_vector_native(handle, name_ptr, name_len, x, y, z, w);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_compute_shader_set_vector", __ffiStart);
+        }
+    }
 
     /// <summary>Bind a compute buffer resource by name for the next dispatch.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_compute_shader_set_buffer")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_compute_shader_set_buffer(ulong handle, IntPtr name_ptr, int name_len, ulong buffer_handle);
+    private static partial StatusCode acacia_compute_shader_set_buffer_native(ulong handle, IntPtr name_ptr, int name_len, ulong buffer_handle);
+
+    internal static StatusCode acacia_compute_shader_set_buffer(ulong handle, IntPtr name_ptr, int name_len, ulong buffer_handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_compute_shader_set_buffer_native(handle, name_ptr, name_len, buffer_handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_compute_shader_set_buffer_native(handle, name_ptr, name_len, buffer_handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_compute_shader_set_buffer", __ffiStart);
+        }
+    }
 
     /// <summary>Bind a runtime texture resource by name for the next dispatch.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_compute_shader_set_texture")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_compute_shader_set_texture(ulong handle, IntPtr name_ptr, int name_len, ulong texture_handle);
+    private static partial StatusCode acacia_compute_shader_set_texture_native(ulong handle, IntPtr name_ptr, int name_len, ulong texture_handle);
+
+    internal static StatusCode acacia_compute_shader_set_texture(ulong handle, IntPtr name_ptr, int name_len, ulong texture_handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_compute_shader_set_texture_native(handle, name_ptr, name_len, texture_handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_compute_shader_set_texture_native(handle, name_ptr, name_len, texture_handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_compute_shader_set_texture", __ffiStart);
+        }
+    }
 
     /// <summary>Queue a compute shader kernel dispatch with the supplied workgroup counts.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_compute_shader_dispatch")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_compute_shader_dispatch(ulong handle, int kernel_index, int x, int y, int z);
+    private static partial StatusCode acacia_compute_shader_dispatch_native(ulong handle, int kernel_index, int x, int y, int z);
+
+    internal static StatusCode acacia_compute_shader_dispatch(ulong handle, int kernel_index, int x, int y, int z)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_compute_shader_dispatch_native(handle, kernel_index, x, y, z);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_compute_shader_dispatch_native(handle, kernel_index, x, y, z);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_compute_shader_dispatch", __ffiStart);
+        }
+    }
 
     /// <summary>Destroy a compute shader.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_compute_shader_destroy")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_compute_shader_destroy(ulong handle);
+    private static partial StatusCode acacia_compute_shader_destroy_native(ulong handle);
+
+    internal static StatusCode acacia_compute_shader_destroy(ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_compute_shader_destroy_native(handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_compute_shader_destroy_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_compute_shader_destroy", __ffiStart);
+        }
+    }
 
     /// <summary>Create a new compute buffer with the given element count, stride, and type.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_compute_buffer_create")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_compute_buffer_create(int count, int stride, int buffer_type, IntPtr out_handle);
+    private static partial StatusCode acacia_compute_buffer_create_native(int count, int stride, int buffer_type, IntPtr out_handle);
+
+    internal static StatusCode acacia_compute_buffer_create(int count, int stride, int buffer_type, IntPtr out_handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_compute_buffer_create_native(count, stride, buffer_type, out_handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_compute_buffer_create_native(count, stride, buffer_type, out_handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_compute_buffer_create", __ffiStart);
+        }
+    }
 
     /// <summary>Set the CPU-side data of a compute buffer.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_compute_buffer_set_data")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_compute_buffer_set_data(ulong handle, IntPtr data_ptr, int data_len);
+    private static partial StatusCode acacia_compute_buffer_set_data_native(ulong handle, IntPtr data_ptr, int data_len);
+
+    internal static StatusCode acacia_compute_buffer_set_data(ulong handle, IntPtr data_ptr, int data_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_compute_buffer_set_data_native(handle, data_ptr, data_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_compute_buffer_set_data_native(handle, data_ptr, data_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_compute_buffer_set_data", __ffiStart);
+        }
+    }
 
     /// <summary>Copy the CPU-side data of a compute buffer into a caller-provided buffer.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_compute_buffer_get_data")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_compute_buffer_get_data(ulong handle, IntPtr out_ptr, int buf_len);
+    private static partial StatusCode acacia_compute_buffer_get_data_native(ulong handle, IntPtr out_ptr, int buf_len);
+
+    internal static StatusCode acacia_compute_buffer_get_data(ulong handle, IntPtr out_ptr, int buf_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_compute_buffer_get_data_native(handle, out_ptr, buf_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_compute_buffer_get_data_native(handle, out_ptr, buf_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_compute_buffer_get_data", __ffiStart);
+        }
+    }
 
     /// <summary>Get the element count of a compute buffer.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_compute_buffer_get_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_compute_buffer_get_count(ulong handle, IntPtr out_count);
+    private static partial StatusCode acacia_compute_buffer_get_count_native(ulong handle, IntPtr out_count);
+
+    internal static StatusCode acacia_compute_buffer_get_count(ulong handle, IntPtr out_count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_compute_buffer_get_count_native(handle, out_count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_compute_buffer_get_count_native(handle, out_count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_compute_buffer_get_count", __ffiStart);
+        }
+    }
 
     /// <summary>Get the stride (bytes per element) of a compute buffer.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_compute_buffer_get_stride")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_compute_buffer_get_stride(ulong handle, IntPtr out_stride);
+    private static partial StatusCode acacia_compute_buffer_get_stride_native(ulong handle, IntPtr out_stride);
+
+    internal static StatusCode acacia_compute_buffer_get_stride(ulong handle, IntPtr out_stride)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_compute_buffer_get_stride_native(handle, out_stride);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_compute_buffer_get_stride_native(handle, out_stride);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_compute_buffer_get_stride", __ffiStart);
+        }
+    }
 
     /// <summary>Destroy a compute buffer.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_compute_buffer_destroy")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_compute_buffer_destroy(ulong handle);
+    private static partial StatusCode acacia_compute_buffer_destroy_native(ulong handle);
+
+    internal static StatusCode acacia_compute_buffer_destroy(ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_compute_buffer_destroy_native(handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_compute_buffer_destroy_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_compute_buffer_destroy", __ffiStart);
+        }
+    }
 
     /// <summary>Request an async readback from a compute buffer.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_readback_request_buffer")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_readback_request_buffer(ulong buffer_handle, IntPtr out_handle);
+    private static partial StatusCode acacia_readback_request_buffer_native(ulong buffer_handle, IntPtr out_handle);
+
+    internal static StatusCode acacia_readback_request_buffer(ulong buffer_handle, IntPtr out_handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_readback_request_buffer_native(buffer_handle, out_handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_readback_request_buffer_native(buffer_handle, out_handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_readback_request_buffer", __ffiStart);
+        }
+    }
 
     /// <summary>Poll the status of a readback request (0=Pending, 1=Done, 2=Error).</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_readback_poll")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_readback_poll(ulong handle, IntPtr out_status);
+    private static partial StatusCode acacia_readback_poll_native(ulong handle, IntPtr out_status);
+
+    internal static StatusCode acacia_readback_poll(ulong handle, IntPtr out_status)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_readback_poll_native(handle, out_status);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_readback_poll_native(handle, out_status);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_readback_poll", __ffiStart);
+        }
+    }
 
     /// <summary>Get the data from a completed readback request.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_readback_get_data")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_readback_get_data(ulong handle, IntPtr out_ptr, int buf_len);
+    private static partial StatusCode acacia_readback_get_data_native(ulong handle, IntPtr out_ptr, int buf_len);
+
+    internal static StatusCode acacia_readback_get_data(ulong handle, IntPtr out_ptr, int buf_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_readback_get_data_native(handle, out_ptr, buf_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_readback_get_data_native(handle, out_ptr, buf_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_readback_get_data", __ffiStart);
+        }
+    }
 
     /// <summary>Release a readback request, freeing its data.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_readback_release")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_readback_release(ulong handle);
+    private static partial StatusCode acacia_readback_release_native(ulong handle);
+
+    internal static StatusCode acacia_readback_release(ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_readback_release_native(handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_readback_release_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_readback_release", __ffiStart);
+        }
+    }
 
     /// <summary>Register a data asset type from C#.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_data_register_type")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_data_register_type(ulong type_id, IntPtr name_ptr, int name_len);
+    private static partial StatusCode acacia_data_register_type_native(ulong type_id, IntPtr name_ptr, int name_len);
+
+    internal static StatusCode acacia_data_register_type(ulong type_id, IntPtr name_ptr, int name_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_data_register_type_native(type_id, name_ptr, name_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_data_register_type_native(type_id, name_ptr, name_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_data_register_type", __ffiStart);
+        }
+    }
 
     /// <summary>Load a .acaciadata file by passing its TOML contents to the managed runtime.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_data_load")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_data_load(IntPtr asset_id_ptr, int asset_id_len, IntPtr toml_ptr, int toml_len);
+    private static partial StatusCode acacia_data_load_native(IntPtr asset_id_ptr, int asset_id_len, IntPtr toml_ptr, int toml_len);
+
+    internal static StatusCode acacia_data_load(IntPtr asset_id_ptr, int asset_id_len, IntPtr toml_ptr, int toml_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_data_load_native(asset_id_ptr, asset_id_len, toml_ptr, toml_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_data_load_native(asset_id_ptr, asset_id_len, toml_ptr, toml_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_data_load", __ffiStart);
+        }
+    }
 
     /// <summary>Load a .acaciadata file by stable asset ID.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_data_load_ref")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_data_load_ref(IntPtr asset_id_ptr);
+    private static partial StatusCode acacia_data_load_ref_native(IntPtr asset_id_ptr);
+
+    internal static StatusCode acacia_data_load_ref(IntPtr asset_id_ptr)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_data_load_ref_native(asset_id_ptr);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_data_load_ref_native(asset_id_ptr);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_data_load_ref", __ffiStart);
+        }
+    }
 
     /// <summary>Evict a data asset from both Rust and managed caches.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_data_evict")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_data_evict(IntPtr asset_id_ptr, int asset_id_len);
+    private static partial StatusCode acacia_data_evict_native(IntPtr asset_id_ptr, int asset_id_len);
+
+    internal static StatusCode acacia_data_evict(IntPtr asset_id_ptr, int asset_id_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_data_evict_native(asset_id_ptr, asset_id_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_data_evict_native(asset_id_ptr, asset_id_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_data_evict", __ffiStart);
+        }
+    }
 
     /// <summary>Hot-reload a data asset by re-parsing TOML into the existing managed instance.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_data_reload")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_data_reload(IntPtr asset_id_ptr, int asset_id_len, IntPtr toml_ptr, int toml_len);
+    private static partial StatusCode acacia_data_reload_native(IntPtr asset_id_ptr, int asset_id_len, IntPtr toml_ptr, int toml_len);
+
+    internal static StatusCode acacia_data_reload(IntPtr asset_id_ptr, int asset_id_len, IntPtr toml_ptr, int toml_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_data_reload_native(asset_id_ptr, asset_id_len, toml_ptr, toml_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_data_reload_native(asset_id_ptr, asset_id_len, toml_ptr, toml_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_data_reload", __ffiStart);
+        }
+    }
 
     /// <summary>Log a message at the given severity level with category, source location, and optional context entity.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_debug_log")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial void acacia_debug_log(byte level, IntPtr msg_ptr, int msg_len, IntPtr category_ptr, int category_len, IntPtr file_ptr, int file_len, uint line, ulong context_entity);
+    private static partial void acacia_debug_log_native(byte level, IntPtr msg_ptr, int msg_len, IntPtr category_ptr, int category_len, IntPtr file_ptr, int file_len, uint line, ulong context_entity);
+
+    internal static void acacia_debug_log(byte level, IntPtr msg_ptr, int msg_len, IntPtr category_ptr, int category_len, IntPtr file_ptr, int file_len, uint line, ulong context_entity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            acacia_debug_log_native(level, msg_ptr, msg_len, category_ptr, category_len, file_ptr, file_len, line, context_entity);
+            return;
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            acacia_debug_log_native(level, msg_ptr, msg_len, category_ptr, category_len, file_ptr, file_len, line, context_entity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_debug_log", __ffiStart);
+        }
+    }
 
     /// <summary>Draw a debug line in the world.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_debug_draw_line")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_debug_draw_line(Vec3 from, Vec3 to, FfiColor color, float duration);
+    private static partial StatusCode acacia_debug_draw_line_native(Vec3 from, Vec3 to, FfiColor color, float duration);
+
+    internal static StatusCode acacia_debug_draw_line(Vec3 from, Vec3 to, FfiColor color, float duration)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_debug_draw_line_native(from, to, color, duration);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_debug_draw_line_native(from, to, color, duration);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_debug_draw_line", __ffiStart);
+        }
+    }
 
     /// <summary>Create a new entity and return its handle.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_create")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial Entity acacia_entity_create();
+    private static partial Entity acacia_entity_create_native();
+
+    internal static Entity acacia_entity_create()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_entity_create_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_entity_create_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_entity_create", __ffiStart);
+        }
+    }
 
     /// <summary>Create a batch of new entities and write their handles into the caller-provided buffer.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_create_batch")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_entity_create_batch(IntPtr out_entities, UIntPtr count);
+    private static partial StatusCode acacia_entity_create_batch_native(IntPtr out_entities, UIntPtr count);
+
+    internal static StatusCode acacia_entity_create_batch(IntPtr out_entities, UIntPtr count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_entity_create_batch_native(out_entities, count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_entity_create_batch_native(out_entities, count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_entity_create_batch", __ffiStart);
+        }
+    }
 
     /// <summary>Destroy an entity. Returns EntityDead if already dead.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_destroy")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_entity_destroy(Entity entity);
+    private static partial StatusCode acacia_entity_destroy_native(Entity entity);
+
+    internal static StatusCode acacia_entity_destroy(Entity entity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_entity_destroy_native(entity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_entity_destroy_native(entity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_entity_destroy", __ffiStart);
+        }
+    }
 
     /// <summary>Destroy a batch of entities, returning per-entity statuses when requested.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_destroy_batch")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_entity_destroy_batch(IntPtr entities, IntPtr statuses, UIntPtr count);
+    private static partial StatusCode acacia_entity_destroy_batch_native(IntPtr entities, IntPtr statuses, UIntPtr count);
+
+    internal static StatusCode acacia_entity_destroy_batch(IntPtr entities, IntPtr statuses, UIntPtr count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_entity_destroy_batch_native(entities, statuses, count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_entity_destroy_batch_native(entities, statuses, count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_entity_destroy_batch", __ffiStart);
+        }
+    }
 
     /// <summary>Check whether an entity is still alive.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_is_alive")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_entity_is_alive(Entity entity);
+    private static partial byte acacia_entity_is_alive_native(Entity entity);
+
+    internal static byte acacia_entity_is_alive(Entity entity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_entity_is_alive_native(entity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_entity_is_alive_native(entity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_entity_is_alive", __ffiStart);
+        }
+    }
 
     /// <summary>Check whether each entity in a batch is still alive.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_is_alive_batch")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_entity_is_alive_batch(IntPtr entities, IntPtr out_values, UIntPtr count);
+    private static partial StatusCode acacia_entity_is_alive_batch_native(IntPtr entities, IntPtr out_values, UIntPtr count);
+
+    internal static StatusCode acacia_entity_is_alive_batch(IntPtr entities, IntPtr out_values, UIntPtr count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_entity_is_alive_batch_native(entities, out_values, count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_entity_is_alive_batch_native(entities, out_values, count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_entity_is_alive_batch", __ffiStart);
+        }
+    }
 
     /// <summary>Read the entity's tag into a UTF-8 buffer. Returns bytes written or negative if buffer too small.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_get_tag")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_entity_get_tag(Entity entity, IntPtr out_buf, int buf_len);
+    private static partial int acacia_entity_get_tag_native(Entity entity, IntPtr out_buf, int buf_len);
+
+    internal static int acacia_entity_get_tag(Entity entity, IntPtr out_buf, int buf_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_entity_get_tag_native(entity, out_buf, buf_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_entity_get_tag_native(entity, out_buf, buf_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_entity_get_tag", __ffiStart);
+        }
+    }
 
     /// <summary>Set the entity's tag string.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_set_tag")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_entity_set_tag(Entity entity, IntPtr tag_ptr, int tag_len);
+    private static partial StatusCode acacia_entity_set_tag_native(Entity entity, IntPtr tag_ptr, int tag_len);
+
+    internal static StatusCode acacia_entity_set_tag(Entity entity, IntPtr tag_ptr, int tag_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_entity_set_tag_native(entity, tag_ptr, tag_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_entity_set_tag_native(entity, tag_ptr, tag_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_entity_set_tag", __ffiStart);
+        }
+    }
 
     /// <summary>Get the entity's physics/rendering layer index.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_get_layer")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_entity_get_layer(Entity entity);
+    private static partial int acacia_entity_get_layer_native(Entity entity);
+
+    internal static int acacia_entity_get_layer(Entity entity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_entity_get_layer_native(entity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_entity_get_layer_native(entity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_entity_get_layer", __ffiStart);
+        }
+    }
 
     /// <summary>Set the entity's physics/rendering layer index.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_set_layer")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_entity_set_layer(Entity entity, int layer);
+    private static partial StatusCode acacia_entity_set_layer_native(Entity entity, int layer);
+
+    internal static StatusCode acacia_entity_set_layer(Entity entity, int layer)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_entity_set_layer_native(entity, layer);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_entity_set_layer_native(entity, layer);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_entity_set_layer", __ffiStart);
+        }
+    }
 
     /// <summary>Destroy the entity after a delay in seconds.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_destroy_deferred")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_entity_destroy_deferred(Entity entity, float delay_seconds);
+    private static partial StatusCode acacia_entity_destroy_deferred_native(Entity entity, float delay_seconds);
+
+    internal static StatusCode acacia_entity_destroy_deferred(Entity entity, float delay_seconds)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_entity_destroy_deferred_native(entity, delay_seconds);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_entity_destroy_deferred_native(entity, delay_seconds);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_entity_destroy_deferred", __ffiStart);
+        }
+    }
 
     /// <summary>Copy the last error message into the caller-provided buffer.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_get_last_error")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_get_last_error(IntPtr buf, int buf_len);
+    private static partial int acacia_get_last_error_native(IntPtr buf, int buf_len);
+
+    internal static int acacia_get_last_error(IntPtr buf, int buf_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_get_last_error_native(buf, buf_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_get_last_error_native(buf, buf_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_get_last_error", __ffiStart);
+        }
+    }
 
     /// <summary>Clear the thread-local error message.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_clear_error")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial void acacia_clear_error();
+    private static partial void acacia_clear_error_native();
+
+    internal static void acacia_clear_error()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            acacia_clear_error_native();
+            return;
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            acacia_clear_error_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_clear_error", __ffiStart);
+        }
+    }
 
     /// <summary>Find an entity by name. Returns a null entity if not found.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_find_entity_by_name")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial Entity acacia_find_entity_by_name(IntPtr name_ptr, int name_len);
+    private static partial Entity acacia_find_entity_by_name_native(IntPtr name_ptr, int name_len);
+
+    internal static Entity acacia_find_entity_by_name(IntPtr name_ptr, int name_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_find_entity_by_name_native(name_ptr, name_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_find_entity_by_name_native(name_ptr, name_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_find_entity_by_name", __ffiStart);
+        }
+    }
 
     /// <summary>Find all entities with the given tag. Returns the number of entities found.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_find_entities_by_tag")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_find_entities_by_tag(IntPtr tag_ptr, int tag_len, IntPtr out_buf, int buf_len);
+    private static partial int acacia_find_entities_by_tag_native(IntPtr tag_ptr, int tag_len, IntPtr out_buf, int buf_len);
+
+    internal static int acacia_find_entities_by_tag(IntPtr tag_ptr, int tag_len, IntPtr out_buf, int buf_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_find_entities_by_tag_native(tag_ptr, tag_len, out_buf, buf_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_find_entities_by_tag_native(tag_ptr, tag_len, out_buf, buf_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_find_entities_by_tag", __ffiStart);
+        }
+    }
 
     /// <summary>Get the parent of an entity. Returns a null entity if none.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_get_parent")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial Entity acacia_entity_get_parent(Entity entity);
+    private static partial Entity acacia_entity_get_parent_native(Entity entity);
+
+    internal static Entity acacia_entity_get_parent(Entity entity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_entity_get_parent_native(entity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_entity_get_parent_native(entity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_entity_get_parent", __ffiStart);
+        }
+    }
 
     /// <summary>Get parents for a batch of entities.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_get_parent_batch")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_entity_get_parent_batch(IntPtr entities, IntPtr out_values, UIntPtr count);
+    private static partial StatusCode acacia_entity_get_parent_batch_native(IntPtr entities, IntPtr out_values, UIntPtr count);
+
+    internal static StatusCode acacia_entity_get_parent_batch(IntPtr entities, IntPtr out_values, UIntPtr count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_entity_get_parent_batch_native(entities, out_values, count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_entity_get_parent_batch_native(entities, out_values, count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_entity_get_parent_batch", __ffiStart);
+        }
+    }
 
     /// <summary>Set the parent of an entity.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_set_parent")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_entity_set_parent(Entity child, Entity parent);
+    private static partial StatusCode acacia_entity_set_parent_native(Entity child, Entity parent);
+
+    internal static StatusCode acacia_entity_set_parent(Entity child, Entity parent)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_entity_set_parent_native(child, parent);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_entity_set_parent_native(child, parent);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_entity_set_parent", __ffiStart);
+        }
+    }
 
     /// <summary>Set parents for a batch of entities.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_set_parent_batch")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_entity_set_parent_batch(IntPtr children, IntPtr parents, IntPtr statuses, UIntPtr count);
+    private static partial StatusCode acacia_entity_set_parent_batch_native(IntPtr children, IntPtr parents, IntPtr statuses, UIntPtr count);
+
+    internal static StatusCode acacia_entity_set_parent_batch(IntPtr children, IntPtr parents, IntPtr statuses, UIntPtr count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_entity_set_parent_batch_native(children, parents, statuses, count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_entity_set_parent_batch_native(children, parents, statuses, count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_entity_set_parent_batch", __ffiStart);
+        }
+    }
 
     /// <summary>Remove the parent from an entity, making it a root entity.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_remove_parent")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_entity_remove_parent(Entity child);
+    private static partial StatusCode acacia_entity_remove_parent_native(Entity child);
+
+    internal static StatusCode acacia_entity_remove_parent(Entity child)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_entity_remove_parent_native(child);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_entity_remove_parent_native(child);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_entity_remove_parent", __ffiStart);
+        }
+    }
 
     /// <summary>Remove parents from a batch of entities, making them root entities.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_remove_parent_batch")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_entity_remove_parent_batch(IntPtr children, IntPtr statuses, UIntPtr count);
+    private static partial StatusCode acacia_entity_remove_parent_batch_native(IntPtr children, IntPtr statuses, UIntPtr count);
+
+    internal static StatusCode acacia_entity_remove_parent_batch(IntPtr children, IntPtr statuses, UIntPtr count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_entity_remove_parent_batch_native(children, statuses, count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_entity_remove_parent_batch_native(children, statuses, count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_entity_remove_parent_batch", __ffiStart);
+        }
+    }
 
     /// <summary>Get the number of children of an entity.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_get_child_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_entity_get_child_count(Entity entity);
+    private static partial int acacia_entity_get_child_count_native(Entity entity);
+
+    internal static int acacia_entity_get_child_count(Entity entity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_entity_get_child_count_native(entity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_entity_get_child_count_native(entity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_entity_get_child_count", __ffiStart);
+        }
+    }
 
     /// <summary>Get child counts for a batch of entities.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_get_child_count_batch")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_entity_get_child_count_batch(IntPtr entities, IntPtr out_counts, UIntPtr count);
+    private static partial StatusCode acacia_entity_get_child_count_batch_native(IntPtr entities, IntPtr out_counts, UIntPtr count);
+
+    internal static StatusCode acacia_entity_get_child_count_batch(IntPtr entities, IntPtr out_counts, UIntPtr count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_entity_get_child_count_batch_native(entities, out_counts, count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_entity_get_child_count_batch_native(entities, out_counts, count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_entity_get_child_count_batch", __ffiStart);
+        }
+    }
 
     /// <summary>Get a child entity by index.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_get_child")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial Entity acacia_entity_get_child(Entity entity, int index);
+    private static partial Entity acacia_entity_get_child_native(Entity entity, int index);
+
+    internal static Entity acacia_entity_get_child(Entity entity, int index)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_entity_get_child_native(entity, index);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_entity_get_child_native(entity, index);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_entity_get_child", __ffiStart);
+        }
+    }
 
     /// <summary>Get indexed child entities for a batch of parent/index pairs.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_get_child_batch")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_entity_get_child_batch(IntPtr entities, IntPtr indices, IntPtr out_values, UIntPtr count);
+    private static partial StatusCode acacia_entity_get_child_batch_native(IntPtr entities, IntPtr indices, IntPtr out_values, UIntPtr count);
+
+    internal static StatusCode acacia_entity_get_child_batch(IntPtr entities, IntPtr indices, IntPtr out_values, UIntPtr count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_entity_get_child_batch_native(entities, indices, out_values, count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_entity_get_child_batch_native(entities, indices, out_values, count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_entity_get_child_batch", __ffiStart);
+        }
+    }
 
     /// <summary>Enumerate direct children for a batch of parents into fixed-stride output slots.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_get_children_batch")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_entity_get_children_batch(IntPtr entities, IntPtr out_children, IntPtr out_counts, int children_per_entity, UIntPtr count);
+    private static partial StatusCode acacia_entity_get_children_batch_native(IntPtr entities, IntPtr out_children, IntPtr out_counts, int children_per_entity, UIntPtr count);
+
+    internal static StatusCode acacia_entity_get_children_batch(IntPtr entities, IntPtr out_children, IntPtr out_counts, int children_per_entity, UIntPtr count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_entity_get_children_batch_native(entities, out_children, out_counts, children_per_entity, count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_entity_get_children_batch_native(entities, out_children, out_counts, children_per_entity, count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_entity_get_children_batch", __ffiStart);
+        }
+    }
 
     /// <summary>Find an input action by name. Returns action ID or 0 if not found.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_find_action")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial ulong acacia_input_find_action(IntPtr name_ptr, int name_len);
+    private static partial ulong acacia_input_find_action_native(IntPtr name_ptr, int name_len);
+
+    internal static ulong acacia_input_find_action(IntPtr name_ptr, int name_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_find_action_native(name_ptr, name_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_find_action_native(name_ptr, name_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_find_action", __ffiStart);
+        }
+    }
 
     /// <summary>Get the declared managed InputValueKind for an action. Returns 0 if unknown.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_action_value_kind")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_input_action_value_kind(ulong action_id);
+    private static partial byte acacia_input_action_value_kind_native(ulong action_id);
+
+    internal static byte acacia_input_action_value_kind(ulong action_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_action_value_kind_native(action_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_action_value_kind_native(action_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_action_value_kind", __ffiStart);
+        }
+    }
 
     /// <summary>Get the stable custom value type id for an action. Returns 0 for built-in or unknown actions.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_action_value_type_id")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial ulong acacia_input_action_value_type_id(ulong action_id);
+    private static partial ulong acacia_input_action_value_type_id_native(ulong action_id);
+
+    internal static ulong acacia_input_action_value_type_id(ulong action_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_action_value_type_id_native(action_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_action_value_type_id_native(action_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_action_value_type_id", __ffiStart);
+        }
+    }
 
     /// <summary>Get the editor schema hash for a custom action value. Returns 0 for built-in or unknown actions.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_action_value_schema_hash")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial ulong acacia_input_action_value_schema_hash(ulong action_id);
+    private static partial ulong acacia_input_action_value_schema_hash_native(ulong action_id);
+
+    internal static ulong acacia_input_action_value_schema_hash(ulong action_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_action_value_schema_hash_native(action_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_action_value_schema_hash_native(action_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_action_value_schema_hash", __ffiStart);
+        }
+    }
 
     /// <summary>Check whether an input action is currently pressed.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_is_pressed")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_input_is_pressed(ulong action_id);
+    private static partial byte acacia_input_is_pressed_native(ulong action_id);
+
+    internal static byte acacia_input_is_pressed(ulong action_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_is_pressed_native(action_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_is_pressed_native(action_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_is_pressed", __ffiStart);
+        }
+    }
 
     /// <summary>Check whether an input action was pressed this frame.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_was_pressed")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_input_was_pressed(ulong action_id);
+    private static partial byte acacia_input_was_pressed_native(ulong action_id);
+
+    internal static byte acacia_input_was_pressed(ulong action_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_was_pressed_native(action_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_was_pressed_native(action_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_was_pressed", __ffiStart);
+        }
+    }
 
     /// <summary>Check whether an input action was released this frame.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_was_released")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_input_was_released(ulong action_id);
+    private static partial byte acacia_input_was_released_native(ulong action_id);
+
+    internal static byte acacia_input_was_released(ulong action_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_was_released_native(action_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_was_released_native(action_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_was_released", __ffiStart);
+        }
+    }
 
     /// <summary>Check whether an input action was performed this frame.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_was_performed")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_input_was_performed(ulong action_id);
+    private static partial byte acacia_input_was_performed_native(ulong action_id);
+
+    internal static byte acacia_input_was_performed(ulong action_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_was_performed_native(action_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_was_performed_native(action_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_was_performed", __ffiStart);
+        }
+    }
 
     /// <summary>Get the analog value of an input action.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_get_value")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_input_get_value(ulong action_id, IntPtr out_value);
+    private static partial StatusCode acacia_input_get_value_native(ulong action_id, IntPtr out_value);
+
+    internal static StatusCode acacia_input_get_value(ulong action_id, IntPtr out_value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_get_value_native(action_id, out_value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_get_value_native(action_id, out_value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_get_value", __ffiStart);
+        }
+    }
 
     /// <summary>Get the boolean value of an input action.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_get_value_bool")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_input_get_value_bool(ulong action_id);
+    private static partial byte acacia_input_get_value_bool_native(ulong action_id);
+
+    internal static byte acacia_input_get_value_bool(ulong action_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_get_value_bool_native(action_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_get_value_bool_native(action_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_get_value_bool", __ffiStart);
+        }
+    }
 
     /// <summary>Get the Vector2 value of an input action.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_get_value_vec2")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_input_get_value_vec2(ulong action_id, IntPtr out_value);
+    private static partial StatusCode acacia_input_get_value_vec2_native(ulong action_id, IntPtr out_value);
+
+    internal static StatusCode acacia_input_get_value_vec2(ulong action_id, IntPtr out_value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_get_value_vec2_native(action_id, out_value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_get_value_vec2_native(action_id, out_value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_get_value_vec2", __ffiStart);
+        }
+    }
 
     /// <summary>Get the tagged current value of an input action.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_get_value_tagged")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_input_get_value_tagged(ulong action_id, IntPtr out_value);
+    private static partial StatusCode acacia_input_get_value_tagged_native(ulong action_id, IntPtr out_value);
+
+    internal static StatusCode acacia_input_get_value_tagged(ulong action_id, IntPtr out_value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_get_value_tagged_native(action_id, out_value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_get_value_tagged_native(action_id, out_value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_get_value_tagged", __ffiStart);
+        }
+    }
 
     /// <summary>Copy the custom payload for an input action and write the required byte length. Returns Ok for valid zero-byte payloads.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_get_value_custom")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_input_get_value_custom(ulong action_id, ulong type_id, ulong schema_hash, IntPtr out_ptr, int out_capacity, IntPtr out_required);
+    private static partial StatusCode acacia_input_get_value_custom_native(ulong action_id, ulong type_id, ulong schema_hash, IntPtr out_ptr, int out_capacity, IntPtr out_required);
+
+    internal static StatusCode acacia_input_get_value_custom(ulong action_id, ulong type_id, ulong schema_hash, IntPtr out_ptr, int out_capacity, IntPtr out_required)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_get_value_custom_native(action_id, type_id, schema_hash, out_ptr, out_capacity, out_required);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_get_value_custom_native(action_id, type_id, schema_hash, out_ptr, out_capacity, out_required);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_get_value_custom", __ffiStart);
+        }
+    }
 
     /// <summary>Get the current phase of an input action.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_get_phase")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial ActionPhase acacia_input_get_phase(ulong action_id);
+    private static partial ActionPhase acacia_input_get_phase_native(ulong action_id);
+
+    internal static ActionPhase acacia_input_get_phase(ulong action_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_get_phase_native(action_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_get_phase_native(action_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_get_phase", __ffiStart);
+        }
+    }
 
     /// <summary>Check whether an action was performed within a time window.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_was_performed_within")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_input_was_performed_within(ulong action_id, double window_secs);
+    private static partial byte acacia_input_was_performed_within_native(ulong action_id, double window_secs);
+
+    internal static byte acacia_input_was_performed_within(ulong action_id, double window_secs)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_was_performed_within_native(action_id, window_secs);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_was_performed_within_native(action_id, window_secs);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_was_performed_within", __ffiStart);
+        }
+    }
 
     /// <summary>Check whether an action was released within a time window.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_was_released_within")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_input_was_released_within(ulong action_id, double window_secs);
+    private static partial byte acacia_input_was_released_within_native(ulong action_id, double window_secs);
+
+    internal static byte acacia_input_was_released_within(ulong action_id, double window_secs)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_was_released_within_native(action_id, window_secs);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_was_released_within_native(action_id, window_secs);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_was_released_within", __ffiStart);
+        }
+    }
 
     /// <summary>Get the duration the action has been in its current phase.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_phase_duration")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial double acacia_input_phase_duration(ulong action_id);
+    private static partial double acacia_input_phase_duration_native(ulong action_id);
+
+    internal static double acacia_input_phase_duration(ulong action_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_phase_duration_native(action_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_phase_duration_native(action_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_phase_duration", __ffiStart);
+        }
+    }
 
     /// <summary>Count how many times an action was pressed within a time window.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_press_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial uint acacia_input_press_count(ulong action_id, double window_secs);
+    private static partial uint acacia_input_press_count_native(ulong action_id, double window_secs);
+
+    internal static uint acacia_input_press_count(ulong action_id, double window_secs)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_press_count_native(action_id, window_secs);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_press_count_native(action_id, window_secs);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_press_count", __ffiStart);
+        }
+    }
 
     /// <summary>Read action intent history within a time window. Returns count.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_read_history")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_input_read_history(ulong action_id, double window_secs, IntPtr out_ptr, int out_capacity);
+    private static partial int acacia_input_read_history_native(ulong action_id, double window_secs, IntPtr out_ptr, int out_capacity);
+
+    internal static int acacia_input_read_history(ulong action_id, double window_secs, IntPtr out_ptr, int out_capacity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_read_history_native(action_id, window_secs, out_ptr, out_capacity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_read_history_native(action_id, window_secs, out_ptr, out_capacity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_read_history", __ffiStart);
+        }
+    }
 
     /// <summary>Read action intent history and copy custom payload bytes into a caller-owned payload buffer. Returns count.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_read_history_with_payloads")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_input_read_history_with_payloads(ulong action_id, double window_secs, IntPtr out_ptr, int out_capacity, IntPtr payload_ptr, int payload_capacity, IntPtr out_payload_required);
+    private static partial int acacia_input_read_history_with_payloads_native(ulong action_id, double window_secs, IntPtr out_ptr, int out_capacity, IntPtr payload_ptr, int payload_capacity, IntPtr out_payload_required);
+
+    internal static int acacia_input_read_history_with_payloads(ulong action_id, double window_secs, IntPtr out_ptr, int out_capacity, IntPtr payload_ptr, int payload_capacity, IntPtr out_payload_required)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_read_history_with_payloads_native(action_id, window_secs, out_ptr, out_capacity, payload_ptr, payload_capacity, out_payload_required);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_read_history_with_payloads_native(action_id, window_secs, out_ptr, out_capacity, payload_ptr, payload_capacity, out_payload_required);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_read_history_with_payloads", __ffiStart);
+        }
+    }
 
     /// <summary>Consume an action for a given consumer bit.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_consume")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_input_consume(ulong action_id, byte consumer_bit);
+    private static partial StatusCode acacia_input_consume_native(ulong action_id, byte consumer_bit);
+
+    internal static StatusCode acacia_input_consume(ulong action_id, byte consumer_bit)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_consume_native(action_id, consumer_bit);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_consume_native(action_id, consumer_bit);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_consume", __ffiStart);
+        }
+    }
 
     /// <summary>Check whether a keyboard key was pressed this frame.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_keyboard_is_down")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_input_keyboard_is_down(IntPtr key_ptr, int key_len);
+    private static partial byte acacia_input_keyboard_is_down_native(IntPtr key_ptr, int key_len);
+
+    internal static byte acacia_input_keyboard_is_down(IntPtr key_ptr, int key_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_keyboard_is_down_native(key_ptr, key_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_keyboard_is_down_native(key_ptr, key_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_keyboard_is_down", __ffiStart);
+        }
+    }
 
     /// <summary>Check whether a keyboard key is currently held.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_keyboard_is_held")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_input_keyboard_is_held(IntPtr key_ptr, int key_len);
+    private static partial byte acacia_input_keyboard_is_held_native(IntPtr key_ptr, int key_len);
+
+    internal static byte acacia_input_keyboard_is_held(IntPtr key_ptr, int key_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_keyboard_is_held_native(key_ptr, key_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_keyboard_is_held_native(key_ptr, key_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_keyboard_is_held", __ffiStart);
+        }
+    }
 
     /// <summary>Check whether a keyboard key was released this frame.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_keyboard_is_up")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_input_keyboard_is_up(IntPtr key_ptr, int key_len);
+    private static partial byte acacia_input_keyboard_is_up_native(IntPtr key_ptr, int key_len);
+
+    internal static byte acacia_input_keyboard_is_up(IntPtr key_ptr, int key_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_keyboard_is_up_native(key_ptr, key_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_keyboard_is_up_native(key_ptr, key_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_keyboard_is_up", __ffiStart);
+        }
+    }
 
     /// <summary>Copy ordered text input received by the keyboard this frame. Returns required UTF-8 byte count.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_keyboard_text")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_input_keyboard_text(IntPtr out_ptr, int out_capacity);
+    private static partial int acacia_input_keyboard_text_native(IntPtr out_ptr, int out_capacity);
+
+    internal static int acacia_input_keyboard_text(IntPtr out_ptr, int out_capacity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_keyboard_text_native(out_ptr, out_capacity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_keyboard_text_native(out_ptr, out_capacity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_keyboard_text", __ffiStart);
+        }
+    }
 
     /// <summary>Check whether a mouse button was pressed this frame.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_mouse_is_down")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_input_mouse_is_down(IntPtr button_ptr, int button_len);
+    private static partial byte acacia_input_mouse_is_down_native(IntPtr button_ptr, int button_len);
+
+    internal static byte acacia_input_mouse_is_down(IntPtr button_ptr, int button_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_mouse_is_down_native(button_ptr, button_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_mouse_is_down_native(button_ptr, button_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_mouse_is_down", __ffiStart);
+        }
+    }
 
     /// <summary>Check whether a mouse button is currently held.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_mouse_is_held")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_input_mouse_is_held(IntPtr button_ptr, int button_len);
+    private static partial byte acacia_input_mouse_is_held_native(IntPtr button_ptr, int button_len);
+
+    internal static byte acacia_input_mouse_is_held(IntPtr button_ptr, int button_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_mouse_is_held_native(button_ptr, button_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_mouse_is_held_native(button_ptr, button_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_mouse_is_held", __ffiStart);
+        }
+    }
 
     /// <summary>Check whether a mouse button was released this frame.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_mouse_is_up")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_input_mouse_is_up(IntPtr button_ptr, int button_len);
+    private static partial byte acacia_input_mouse_is_up_native(IntPtr button_ptr, int button_len);
+
+    internal static byte acacia_input_mouse_is_up(IntPtr button_ptr, int button_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_mouse_is_up_native(button_ptr, button_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_mouse_is_up_native(button_ptr, button_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_mouse_is_up", __ffiStart);
+        }
+    }
 
     /// <summary>Get the current mouse position.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_mouse_position")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_input_mouse_position(IntPtr @out);
+    private static partial StatusCode acacia_input_mouse_position_native(IntPtr @out);
+
+    internal static StatusCode acacia_input_mouse_position(IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_mouse_position_native(@out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_mouse_position_native(@out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_mouse_position", __ffiStart);
+        }
+    }
 
     /// <summary>Get the mouse movement delta for this frame.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_mouse_delta")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_input_mouse_delta(IntPtr @out);
+    private static partial StatusCode acacia_input_mouse_delta_native(IntPtr @out);
+
+    internal static StatusCode acacia_input_mouse_delta(IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_mouse_delta_native(@out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_mouse_delta_native(@out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_mouse_delta", __ffiStart);
+        }
+    }
 
     /// <summary>Get the mouse scroll delta for this frame.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_mouse_scroll_delta")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_input_mouse_scroll_delta(IntPtr @out);
+    private static partial StatusCode acacia_input_mouse_scroll_delta_native(IntPtr @out);
+
+    internal static StatusCode acacia_input_mouse_scroll_delta(IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_mouse_scroll_delta_native(@out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_mouse_scroll_delta_native(@out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_mouse_scroll_delta", __ffiStart);
+        }
+    }
 
     /// <summary>Check whether the mouse cursor is locked.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_mouse_locked")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_input_mouse_locked();
+    private static partial byte acacia_input_mouse_locked_native();
+
+    internal static byte acacia_input_mouse_locked()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_mouse_locked_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_mouse_locked_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_mouse_locked", __ffiStart);
+        }
+    }
 
     /// <summary>Check whether the mouse cursor is visible.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_mouse_visible")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_input_mouse_visible();
+    private static partial byte acacia_input_mouse_visible_native();
+
+    internal static byte acacia_input_mouse_visible()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_mouse_visible_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_mouse_visible_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_mouse_visible", __ffiStart);
+        }
+    }
 
     /// <summary>Get the number of connected gamepads.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_gamepad_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_input_gamepad_count();
+    private static partial int acacia_input_gamepad_count_native();
+
+    internal static int acacia_input_gamepad_count()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_gamepad_count_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_gamepad_count_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_gamepad_count", __ffiStart);
+        }
+    }
 
     /// <summary>Check whether a gamepad at the given index is connected.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_gamepad_is_connected")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_input_gamepad_is_connected(int index);
+    private static partial byte acacia_input_gamepad_is_connected_native(int index);
+
+    internal static byte acacia_input_gamepad_is_connected(int index)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_gamepad_is_connected_native(index);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_gamepad_is_connected_native(index);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_gamepad_is_connected", __ffiStart);
+        }
+    }
 
     /// <summary>Get the name of a gamepad. Returns byte count.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_gamepad_name")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_input_gamepad_name(int index, IntPtr out_ptr, int out_capacity);
+    private static partial int acacia_input_gamepad_name_native(int index, IntPtr out_ptr, int out_capacity);
+
+    internal static int acacia_input_gamepad_name(int index, IntPtr out_ptr, int out_capacity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_gamepad_name_native(index, out_ptr, out_capacity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_gamepad_name_native(index, out_ptr, out_capacity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_gamepad_name", __ffiStart);
+        }
+    }
 
     /// <summary>Get the model of a gamepad.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_gamepad_model")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial GamepadModel acacia_input_gamepad_model(int index);
+    private static partial GamepadModel acacia_input_gamepad_model_native(int index);
+
+    internal static GamepadModel acacia_input_gamepad_model(int index)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_gamepad_model_native(index);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_gamepad_model_native(index);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_gamepad_model", __ffiStart);
+        }
+    }
 
     /// <summary>Check whether a gamepad button was pressed this frame.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_gamepad_is_down")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_input_gamepad_is_down(int index, IntPtr button_ptr, int button_len);
+    private static partial byte acacia_input_gamepad_is_down_native(int index, IntPtr button_ptr, int button_len);
+
+    internal static byte acacia_input_gamepad_is_down(int index, IntPtr button_ptr, int button_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_gamepad_is_down_native(index, button_ptr, button_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_gamepad_is_down_native(index, button_ptr, button_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_gamepad_is_down", __ffiStart);
+        }
+    }
 
     /// <summary>Check whether a gamepad button is currently held.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_gamepad_is_held")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_input_gamepad_is_held(int index, IntPtr button_ptr, int button_len);
+    private static partial byte acacia_input_gamepad_is_held_native(int index, IntPtr button_ptr, int button_len);
+
+    internal static byte acacia_input_gamepad_is_held(int index, IntPtr button_ptr, int button_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_gamepad_is_held_native(index, button_ptr, button_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_gamepad_is_held_native(index, button_ptr, button_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_gamepad_is_held", __ffiStart);
+        }
+    }
 
     /// <summary>Check whether a gamepad button was released this frame.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_gamepad_is_up")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_input_gamepad_is_up(int index, IntPtr button_ptr, int button_len);
+    private static partial byte acacia_input_gamepad_is_up_native(int index, IntPtr button_ptr, int button_len);
+
+    internal static byte acacia_input_gamepad_is_up(int index, IntPtr button_ptr, int button_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_gamepad_is_up_native(index, button_ptr, button_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_gamepad_is_up_native(index, button_ptr, button_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_gamepad_is_up", __ffiStart);
+        }
+    }
 
     /// <summary>Get the value of a gamepad axis.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_gamepad_axis")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial float acacia_input_gamepad_axis(int index, IntPtr axis_ptr, int axis_len);
+    private static partial float acacia_input_gamepad_axis_native(int index, IntPtr axis_ptr, int axis_len);
+
+    internal static float acacia_input_gamepad_axis(int index, IntPtr axis_ptr, int axis_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_gamepad_axis_native(index, axis_ptr, axis_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_gamepad_axis_native(index, axis_ptr, axis_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_gamepad_axis", __ffiStart);
+        }
+    }
 
     /// <summary>Get the number of devices currently reported by input providers.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_device_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_input_device_count();
+    private static partial int acacia_input_device_count_native();
+
+    internal static int acacia_input_device_count()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_device_count_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_device_count_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_device_count", __ffiStart);
+        }
+    }
 
     /// <summary>Get the stable provider device ID at an index. Returns u32::MAX if not found.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_device_id")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial uint acacia_input_device_id(int index);
+    private static partial uint acacia_input_device_id_native(int index);
+
+    internal static uint acacia_input_device_id(int index)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_device_id_native(index);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_device_id_native(index);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_device_id", __ffiStart);
+        }
+    }
 
     /// <summary>Get a provider device type string. Returns byte count.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_device_type")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_input_device_type(uint device_id, IntPtr out_ptr, int out_capacity);
+    private static partial int acacia_input_device_type_native(uint device_id, IntPtr out_ptr, int out_capacity);
+
+    internal static int acacia_input_device_type(uint device_id, IntPtr out_ptr, int out_capacity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_device_type_native(device_id, out_ptr, out_capacity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_device_type_native(device_id, out_ptr, out_capacity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_device_type", __ffiStart);
+        }
+    }
 
     /// <summary>Get a provider device display name. Returns byte count.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_device_name")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_input_device_name(uint device_id, IntPtr out_ptr, int out_capacity);
+    private static partial int acacia_input_device_name_native(uint device_id, IntPtr out_ptr, int out_capacity);
+
+    internal static int acacia_input_device_name(uint device_id, IntPtr out_ptr, int out_capacity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_device_name_native(device_id, out_ptr, out_capacity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_device_name_native(device_id, out_ptr, out_capacity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_device_name", __ffiStart);
+        }
+    }
 
     /// <summary>Get the number of controls reported for a provider device.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_device_control_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_input_device_control_count(uint device_id);
+    private static partial int acacia_input_device_control_count_native(uint device_id);
+
+    internal static int acacia_input_device_control_count(uint device_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_device_control_count_native(device_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_device_control_count_native(device_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_device_control_count", __ffiStart);
+        }
+    }
 
     /// <summary>Get a provider device control name. Returns byte count.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_device_control_name")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_input_device_control_name(uint device_id, int control_index, IntPtr out_ptr, int out_capacity);
+    private static partial int acacia_input_device_control_name_native(uint device_id, int control_index, IntPtr out_ptr, int out_capacity);
+
+    internal static int acacia_input_device_control_name(uint device_id, int control_index, IntPtr out_ptr, int out_capacity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_device_control_name_native(device_id, control_index, out_ptr, out_capacity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_device_control_name_native(device_id, control_index, out_ptr, out_capacity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_device_control_name", __ffiStart);
+        }
+    }
 
     /// <summary>Get the managed InputValueKind for a provider device control.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_device_control_value_kind")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_input_device_control_value_kind(uint device_id, int control_index);
+    private static partial byte acacia_input_device_control_value_kind_native(uint device_id, int control_index);
+
+    internal static byte acacia_input_device_control_value_kind(uint device_id, int control_index)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_device_control_value_kind_native(device_id, control_index);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_device_control_value_kind_native(device_id, control_index);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_device_control_value_kind", __ffiStart);
+        }
+    }
 
     /// <summary>Get the rebind/listening kind for a provider device control. Returns 0 for controls that are readable but not rebindable.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_device_control_binding_kind")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_input_device_control_binding_kind(uint device_id, int control_index);
+    private static partial byte acacia_input_device_control_binding_kind_native(uint device_id, int control_index);
+
+    internal static byte acacia_input_device_control_binding_kind(uint device_id, int control_index)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_device_control_binding_kind_native(device_id, control_index);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_device_control_binding_kind_native(device_id, control_index);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_device_control_binding_kind", __ffiStart);
+        }
+    }
 
     /// <summary>Get the stable custom value type id for a provider device control. Returns 0 for built-in or unknown controls.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_device_control_value_type_id")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial ulong acacia_input_device_control_value_type_id(uint device_id, int control_index);
+    private static partial ulong acacia_input_device_control_value_type_id_native(uint device_id, int control_index);
+
+    internal static ulong acacia_input_device_control_value_type_id(uint device_id, int control_index)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_device_control_value_type_id_native(device_id, control_index);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_device_control_value_type_id_native(device_id, control_index);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_device_control_value_type_id", __ffiStart);
+        }
+    }
 
     /// <summary>Get the editor schema hash for a provider device custom control. Returns 0 for built-in or unknown controls.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_device_control_value_schema_hash")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial ulong acacia_input_device_control_value_schema_hash(uint device_id, int control_index);
+    private static partial ulong acacia_input_device_control_value_schema_hash_native(uint device_id, int control_index);
+
+    internal static ulong acacia_input_device_control_value_schema_hash(uint device_id, int control_index)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_device_control_value_schema_hash_native(device_id, control_index);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_device_control_value_schema_hash_native(device_id, control_index);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_device_control_value_schema_hash", __ffiStart);
+        }
+    }
 
     /// <summary>Read a raw control by provider path into a tagged control value.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_read_control")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_input_read_control(IntPtr path_ptr, int path_len, IntPtr out_value);
+    private static partial StatusCode acacia_input_read_control_native(IntPtr path_ptr, int path_len, IntPtr out_value);
+
+    internal static StatusCode acacia_input_read_control(IntPtr path_ptr, int path_len, IntPtr out_value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_read_control_native(path_ptr, path_len, out_value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_read_control_native(path_ptr, path_len, out_value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_read_control", __ffiStart);
+        }
+    }
 
     /// <summary>Read custom payload bytes for a raw provider control and write the required byte length. Returns Ok for valid zero-byte payloads.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_read_control_custom")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_input_read_control_custom(IntPtr path_ptr, int path_len, ulong type_id, ulong schema_hash, IntPtr out_ptr, int out_capacity, IntPtr out_required);
+    private static partial StatusCode acacia_input_read_control_custom_native(IntPtr path_ptr, int path_len, ulong type_id, ulong schema_hash, IntPtr out_ptr, int out_capacity, IntPtr out_required);
+
+    internal static StatusCode acacia_input_read_control_custom(IntPtr path_ptr, int path_len, ulong type_id, ulong schema_hash, IntPtr out_ptr, int out_capacity, IntPtr out_required)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_read_control_custom_native(path_ptr, path_len, type_id, schema_hash, out_ptr, out_capacity, out_required);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_read_control_custom_native(path_ptr, path_len, type_id, schema_hash, out_ptr, out_capacity, out_required);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_read_control_custom", __ffiStart);
+        }
+    }
 
     /// <summary>Get the active input scheme name. Returns byte count.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_active_scheme")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_input_active_scheme(IntPtr out_ptr, int out_capacity);
+    private static partial int acacia_input_active_scheme_native(IntPtr out_ptr, int out_capacity);
+
+    internal static int acacia_input_active_scheme(IntPtr out_ptr, int out_capacity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_active_scheme_native(out_ptr, out_capacity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_active_scheme_native(out_ptr, out_capacity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_active_scheme", __ffiStart);
+        }
+    }
 
     /// <summary>Check whether a keyboard is available.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_has_keyboard")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_input_has_keyboard();
+    private static partial byte acacia_input_has_keyboard_native();
+
+    internal static byte acacia_input_has_keyboard()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_has_keyboard_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_has_keyboard_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_has_keyboard", __ffiStart);
+        }
+    }
 
     /// <summary>Check whether a mouse is available.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_has_mouse")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_input_has_mouse();
+    private static partial byte acacia_input_has_mouse_native();
+
+    internal static byte acacia_input_has_mouse()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_has_mouse_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_has_mouse_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_has_mouse", __ffiStart);
+        }
+    }
 
     /// <summary>Push an input context. Returns context ID or u32::MAX on error.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_push_context")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial uint acacia_input_push_context(IntPtr name_ptr, int name_len, int priority, IntPtr maps_ptr, int maps_len, byte consume_all, byte modal);
+    private static partial uint acacia_input_push_context_native(IntPtr name_ptr, int name_len, int priority, IntPtr maps_ptr, int maps_len, byte consume_all, byte modal);
+
+    internal static uint acacia_input_push_context(IntPtr name_ptr, int name_len, int priority, IntPtr maps_ptr, int maps_len, byte consume_all, byte modal)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_push_context_native(name_ptr, name_len, priority, maps_ptr, maps_len, consume_all, modal);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_push_context_native(name_ptr, name_len, priority, maps_ptr, maps_len, consume_all, modal);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_push_context", __ffiStart);
+        }
+    }
 
     /// <summary>Pop an input context by ID.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_pop_context")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_input_pop_context(uint context_id);
+    private static partial StatusCode acacia_input_pop_context_native(uint context_id);
+
+    internal static StatusCode acacia_input_pop_context(uint context_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_pop_context_native(context_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_pop_context_native(context_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_pop_context", __ffiStart);
+        }
+    }
 
     /// <summary>Get the consumer bit for a context. Returns -1 if not found.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_context_consumer_bit")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_input_context_consumer_bit(uint context_id);
+    private static partial int acacia_input_context_consumer_bit_native(uint context_id);
+
+    internal static int acacia_input_context_consumer_bit(uint context_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_context_consumer_bit_native(context_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_context_consumer_bit_native(context_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_context_consumer_bit", __ffiStart);
+        }
+    }
 
     /// <summary>Get the current input frame number.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_get_frame_number")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial ulong acacia_input_get_frame_number();
+    private static partial ulong acacia_input_get_frame_number_native();
+
+    internal static ulong acacia_input_get_frame_number()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_get_frame_number_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_get_frame_number_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_get_frame_number", __ffiStart);
+        }
+    }
 
     /// <summary>Get the current input frame timestamp.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_get_frame_timestamp")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial double acacia_input_get_frame_timestamp();
+    private static partial double acacia_input_get_frame_timestamp_native();
+
+    internal static double acacia_input_get_frame_timestamp()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_get_frame_timestamp_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_get_frame_timestamp_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_get_frame_timestamp", __ffiStart);
+        }
+    }
 
     /// <summary>Set the active input scheme. Returns Ok on success.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_set_scheme")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_input_set_scheme(IntPtr scheme_ptr, int scheme_len);
+    private static partial StatusCode acacia_input_set_scheme_native(IntPtr scheme_ptr, int scheme_len);
+
+    internal static StatusCode acacia_input_set_scheme(IntPtr scheme_ptr, int scheme_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_set_scheme_native(scheme_ptr, scheme_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_set_scheme_native(scheme_ptr, scheme_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_set_scheme", __ffiStart);
+        }
+    }
 
     /// <summary>Drain action events for this frame. Returns count.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_drain_events")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_input_drain_events(IntPtr out_ptr, int out_capacity);
+    private static partial int acacia_input_drain_events_native(IntPtr out_ptr, int out_capacity);
+
+    internal static int acacia_input_drain_events(IntPtr out_ptr, int out_capacity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_drain_events_native(out_ptr, out_capacity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_drain_events_native(out_ptr, out_capacity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_drain_events", __ffiStart);
+        }
+    }
 
     /// <summary>Drain action events and copy custom payload bytes into a caller-owned payload buffer. Returns count.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_drain_events_with_payloads")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_input_drain_events_with_payloads(IntPtr out_ptr, int out_capacity, IntPtr payload_ptr, int payload_capacity, IntPtr out_payload_required);
+    private static partial int acacia_input_drain_events_with_payloads_native(IntPtr out_ptr, int out_capacity, IntPtr payload_ptr, int payload_capacity, IntPtr out_payload_required);
+
+    internal static int acacia_input_drain_events_with_payloads(IntPtr out_ptr, int out_capacity, IntPtr payload_ptr, int payload_capacity, IntPtr out_payload_required)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_drain_events_with_payloads_native(out_ptr, out_capacity, payload_ptr, payload_capacity, out_payload_required);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_drain_events_with_payloads_native(out_ptr, out_capacity, payload_ptr, payload_capacity, out_payload_required);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_drain_events_with_payloads", __ffiStart);
+        }
+    }
 
     /// <summary>Returns byte length of the latest new scheme name if a scheme change occurred, or 0.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_input_drain_scheme_changes")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_input_drain_scheme_changes(IntPtr out_new_ptr, int out_new_capacity);
+    private static partial int acacia_input_drain_scheme_changes_native(IntPtr out_new_ptr, int out_new_capacity);
+
+    internal static int acacia_input_drain_scheme_changes(IntPtr out_new_ptr, int out_new_capacity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_input_drain_scheme_changes_native(out_new_ptr, out_new_capacity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_input_drain_scheme_changes_native(out_new_ptr, out_new_capacity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_input_drain_scheme_changes", __ffiStart);
+        }
+    }
 
     /// <summary>Set a custom cursor texture. Pass texture_handle = 0 to restore the default OS cursor.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_cursor_set_custom")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_cursor_set_custom(ulong texture_handle, float hotspot_x, float hotspot_y, byte mode);
+    private static partial StatusCode acacia_cursor_set_custom_native(ulong texture_handle, float hotspot_x, float hotspot_y, byte mode);
+
+    internal static StatusCode acacia_cursor_set_custom(ulong texture_handle, float hotspot_x, float hotspot_y, byte mode)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_cursor_set_custom_native(texture_handle, hotspot_x, hotspot_y, mode);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_cursor_set_custom_native(texture_handle, hotspot_x, hotspot_y, mode);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_cursor_set_custom", __ffiStart);
+        }
+    }
 
     /// <summary>Set cursor visibility. 1 = visible, 0 = hidden.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_cursor_set_visible")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_cursor_set_visible(byte visible);
+    private static partial StatusCode acacia_cursor_set_visible_native(byte visible);
+
+    internal static StatusCode acacia_cursor_set_visible(byte visible)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_cursor_set_visible_native(visible);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_cursor_set_visible_native(visible);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_cursor_set_visible", __ffiStart);
+        }
+    }
 
     /// <summary>Set cursor lock mode. 0 = None, 1 = Locked, 2 = Confined.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_cursor_set_lock_mode")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_cursor_set_lock_mode(byte mode);
+    private static partial StatusCode acacia_cursor_set_lock_mode_native(byte mode);
+
+    internal static StatusCode acacia_cursor_set_lock_mode(byte mode)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_cursor_set_lock_mode_native(mode);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_cursor_set_lock_mode_native(mode);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_cursor_set_lock_mode", __ffiStart);
+        }
+    }
 
     /// <summary>Read the Joint3D component from an entity.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_joint_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_joint_get(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_joint_get_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_joint_get(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_joint_get_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_joint_get_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_joint_get", __ffiStart);
+        }
+    }
 
     /// <summary>Write the Joint3D component on an entity.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_joint_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_joint_set(Entity entity, IntPtr data);
+    private static partial StatusCode acacia_joint_set_native(Entity entity, IntPtr data);
+
+    internal static StatusCode acacia_joint_set(Entity entity, IntPtr data)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_joint_set_native(entity, data);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_joint_set_native(entity, data);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_joint_set", __ffiStart);
+        }
+    }
 
     /// <summary>Remove the Joint3D component from an entity.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_joint_remove")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_joint_remove(Entity entity);
+    private static partial StatusCode acacia_joint_remove_native(Entity entity);
+
+    internal static StatusCode acacia_joint_remove(Entity entity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_joint_remove_native(entity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_joint_remove_native(entity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_joint_remove", __ffiStart);
+        }
+    }
 
     /// <summary>Read the Joint2D component from an entity.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_joint_2d_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_joint_2d_get(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_joint_2d_get_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_joint_2d_get(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_joint_2d_get_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_joint_2d_get_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_joint_2d_get", __ffiStart);
+        }
+    }
 
     /// <summary>Write the Joint2D component on an entity.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_joint_2d_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_joint_2d_set(Entity entity, IntPtr data);
+    private static partial StatusCode acacia_joint_2d_set_native(Entity entity, IntPtr data);
+
+    internal static StatusCode acacia_joint_2d_set(Entity entity, IntPtr data)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_joint_2d_set_native(entity, data);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_joint_2d_set_native(entity, data);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_joint_2d_set", __ffiStart);
+        }
+    }
 
     /// <summary>Remove the Joint2D component from an entity.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_joint_2d_remove")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_joint_2d_remove(Entity entity);
+    private static partial StatusCode acacia_joint_2d_remove_native(Entity entity);
+
+    internal static StatusCode acacia_joint_2d_remove(Entity entity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_joint_2d_remove_native(entity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_joint_2d_remove_native(entity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_joint_2d_remove", __ffiStart);
+        }
+    }
 
     /// <summary>Get a layer index by name. Returns -1 if not found.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_layer_get_by_name")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_layer_get_by_name(IntPtr name_ptr, int name_len);
+    private static partial int acacia_layer_get_by_name_native(IntPtr name_ptr, int name_len);
+
+    internal static int acacia_layer_get_by_name(IntPtr name_ptr, int name_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_layer_get_by_name_native(name_ptr, name_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_layer_get_by_name_native(name_ptr, name_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_layer_get_by_name", __ffiStart);
+        }
+    }
 
     /// <summary>Get the name of a layer by index. Returns bytes written, 0 if not found, or negative required length when the buffer is too small.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_layer_get_name")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_layer_get_name(int layer, IntPtr out_buf, int buf_len);
+    private static partial int acacia_layer_get_name_native(int layer, IntPtr out_buf, int buf_len);
+
+    internal static int acacia_layer_get_name(int layer, IntPtr out_buf, int buf_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_layer_get_name_native(layer, out_buf, buf_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_layer_get_name_native(layer, out_buf, buf_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_layer_get_name", __ffiStart);
+        }
+    }
 
     /// <summary>Read the entity's `Layers2D` component.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_get_layers_2d")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_entity_get_layers_2d(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_entity_get_layers_2d_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_entity_get_layers_2d(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_entity_get_layers_2d_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_entity_get_layers_2d_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_entity_get_layers_2d", __ffiStart);
+        }
+    }
 
     /// <summary>Write the entity's `Layers2D` component.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_set_layers_2d")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_entity_set_layers_2d(Entity entity, IntPtr data);
+    private static partial StatusCode acacia_entity_set_layers_2d_native(Entity entity, IntPtr data);
+
+    internal static StatusCode acacia_entity_set_layers_2d(Entity entity, IntPtr data)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_entity_set_layers_2d_native(entity, data);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_entity_set_layers_2d_native(entity, data);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_entity_set_layers_2d", __ffiStart);
+        }
+    }
 
     /// <summary>Query whether two 2D layers can collide. Writes 0 or 1 to `out`.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collision_matrix_2d_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_collision_matrix_2d_get(byte layer_a, byte layer_b, IntPtr @out);
+    private static partial StatusCode acacia_collision_matrix_2d_get_native(byte layer_a, byte layer_b, IntPtr @out);
+
+    internal static StatusCode acacia_collision_matrix_2d_get(byte layer_a, byte layer_b, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_collision_matrix_2d_get_native(layer_a, layer_b, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_collision_matrix_2d_get_native(layer_a, layer_b, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_collision_matrix_2d_get", __ffiStart);
+        }
+    }
 
     /// <summary>Enable or disable collisions between two 2D layers.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collision_matrix_2d_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_collision_matrix_2d_set(byte layer_a, byte layer_b, byte can_collide);
+    private static partial StatusCode acacia_collision_matrix_2d_set_native(byte layer_a, byte layer_b, byte can_collide);
+
+    internal static StatusCode acacia_collision_matrix_2d_set(byte layer_a, byte layer_b, byte can_collide)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_collision_matrix_2d_set_native(layer_a, layer_b, can_collide);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_collision_matrix_2d_set_native(layer_a, layer_b, can_collide);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_collision_matrix_2d_set", __ffiStart);
+        }
+    }
 
     /// <summary>Enable collisions between two 2D layers (sets both directions).</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collision_matrix_2d_enable")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_collision_matrix_2d_enable(byte layer_a, byte layer_b);
+    private static partial StatusCode acacia_collision_matrix_2d_enable_native(byte layer_a, byte layer_b);
+
+    internal static StatusCode acacia_collision_matrix_2d_enable(byte layer_a, byte layer_b)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_collision_matrix_2d_enable_native(layer_a, layer_b);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_collision_matrix_2d_enable_native(layer_a, layer_b);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_collision_matrix_2d_enable", __ffiStart);
+        }
+    }
 
     /// <summary>Disable collisions between two 2D layers (clears both directions).</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_collision_matrix_2d_disable")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_collision_matrix_2d_disable(byte layer_a, byte layer_b);
+    private static partial StatusCode acacia_collision_matrix_2d_disable_native(byte layer_a, byte layer_b);
+
+    internal static StatusCode acacia_collision_matrix_2d_disable(byte layer_a, byte layer_b)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_collision_matrix_2d_disable_native(layer_a, layer_b);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_collision_matrix_2d_disable_native(layer_a, layer_b);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_collision_matrix_2d_disable", __ffiStart);
+        }
+    }
 
     /// <summary>Read the Light component from an entity.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_light_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_light_get(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_light_get_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_light_get(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_light_get_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_light_get_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_light_get", __ffiStart);
+        }
+    }
 
     /// <summary>Write the Light component on an entity.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_light_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_light_set(Entity entity, IntPtr data);
+    private static partial StatusCode acacia_light_set_native(Entity entity, IntPtr data);
+
+    internal static StatusCode acacia_light_set(Entity entity, IntPtr data)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_light_set_native(entity, data);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_light_set_native(entity, data);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_light_set", __ffiStart);
+        }
+    }
 
     /// <summary>Read whether the LineRenderer3D emits draw commands.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_line_renderer3d_get_enabled")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_line_renderer3d_get_enabled(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_line_renderer3d_get_enabled_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_line_renderer3d_get_enabled(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_line_renderer3d_get_enabled_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_line_renderer3d_get_enabled_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_line_renderer3d_get_enabled", __ffiStart);
+        }
+    }
 
     /// <summary>Set whether the LineRenderer3D emits draw commands.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_line_renderer3d_set_enabled")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_line_renderer3d_set_enabled(Entity entity, byte value);
+    private static partial StatusCode acacia_line_renderer3d_set_enabled_native(Entity entity, byte value);
+
+    internal static StatusCode acacia_line_renderer3d_set_enabled(Entity entity, byte value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_line_renderer3d_set_enabled_native(entity, value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_line_renderer3d_set_enabled_native(entity, value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_line_renderer3d_set_enabled", __ffiStart);
+        }
+    }
 
     /// <summary>Set the number of points in the LineRenderer3D component.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_line_renderer3d_set_point_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_line_renderer3d_set_point_count(Entity entity, int count);
+    private static partial StatusCode acacia_line_renderer3d_set_point_count_native(Entity entity, int count);
+
+    internal static StatusCode acacia_line_renderer3d_set_point_count(Entity entity, int count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_line_renderer3d_set_point_count_native(entity, count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_line_renderer3d_set_point_count_native(entity, count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_line_renderer3d_set_point_count", __ffiStart);
+        }
+    }
 
     /// <summary>Set a single point position by index.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_line_renderer3d_set_position")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_line_renderer3d_set_position(Entity entity, int index, float x, float y, float z);
+    private static partial StatusCode acacia_line_renderer3d_set_position_native(Entity entity, int index, float x, float y, float z);
+
+    internal static StatusCode acacia_line_renderer3d_set_position(Entity entity, int index, float x, float y, float z)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_line_renderer3d_set_position_native(entity, index, x, y, z);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_line_renderer3d_set_position_native(entity, index, x, y, z);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_line_renderer3d_set_position", __ffiStart);
+        }
+    }
 
     /// <summary>Get a single point position by index.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_line_renderer3d_get_position")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_line_renderer3d_get_position(Entity entity, int index, IntPtr out_x, IntPtr out_y, IntPtr out_z);
+    private static partial StatusCode acacia_line_renderer3d_get_position_native(Entity entity, int index, IntPtr out_x, IntPtr out_y, IntPtr out_z);
+
+    internal static StatusCode acacia_line_renderer3d_get_position(Entity entity, int index, IntPtr out_x, IntPtr out_y, IntPtr out_z)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_line_renderer3d_get_position_native(entity, index, out_x, out_y, out_z);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_line_renderer3d_get_position_native(entity, index, out_x, out_y, out_z);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_line_renderer3d_get_position", __ffiStart);
+        }
+    }
 
     /// <summary>Replace all line points from a contiguous float array (3 floats per point).</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_line_renderer3d_set_positions")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_line_renderer3d_set_positions(Entity entity, IntPtr positions, int count);
+    private static partial StatusCode acacia_line_renderer3d_set_positions_native(Entity entity, IntPtr positions, int count);
+
+    internal static StatusCode acacia_line_renderer3d_set_positions(Entity entity, IntPtr positions, int count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_line_renderer3d_set_positions_native(entity, positions, count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_line_renderer3d_set_positions_native(entity, positions, count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_line_renderer3d_set_positions", __ffiStart);
+        }
+    }
 
     /// <summary>Set the line start width.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_line_renderer3d_set_start_width")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_line_renderer3d_set_start_width(Entity entity, float width);
+    private static partial StatusCode acacia_line_renderer3d_set_start_width_native(Entity entity, float width);
+
+    internal static StatusCode acacia_line_renderer3d_set_start_width(Entity entity, float width)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_line_renderer3d_set_start_width_native(entity, width);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_line_renderer3d_set_start_width_native(entity, width);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_line_renderer3d_set_start_width", __ffiStart);
+        }
+    }
 
     /// <summary>Set the line end width.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_line_renderer3d_set_end_width")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_line_renderer3d_set_end_width(Entity entity, float width);
+    private static partial StatusCode acacia_line_renderer3d_set_end_width_native(Entity entity, float width);
+
+    internal static StatusCode acacia_line_renderer3d_set_end_width(Entity entity, float width)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_line_renderer3d_set_end_width_native(entity, width);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_line_renderer3d_set_end_width_native(entity, width);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_line_renderer3d_set_end_width", __ffiStart);
+        }
+    }
 
     /// <summary>Set the start color of the line (RGBA).</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_line_renderer3d_set_start_color")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_line_renderer3d_set_start_color(Entity entity, float r, float g, float b, float a);
+    private static partial StatusCode acacia_line_renderer3d_set_start_color_native(Entity entity, float r, float g, float b, float a);
+
+    internal static StatusCode acacia_line_renderer3d_set_start_color(Entity entity, float r, float g, float b, float a)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_line_renderer3d_set_start_color_native(entity, r, g, b, a);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_line_renderer3d_set_start_color_native(entity, r, g, b, a);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_line_renderer3d_set_start_color", __ffiStart);
+        }
+    }
 
     /// <summary>Set the end color of the line (RGBA).</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_line_renderer3d_set_end_color")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_line_renderer3d_set_end_color(Entity entity, float r, float g, float b, float a);
+    private static partial StatusCode acacia_line_renderer3d_set_end_color_native(Entity entity, float r, float g, float b, float a);
+
+    internal static StatusCode acacia_line_renderer3d_set_end_color(Entity entity, float r, float g, float b, float a)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_line_renderer3d_set_end_color_native(entity, r, g, b, a);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_line_renderer3d_set_end_color_native(entity, r, g, b, a);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_line_renderer3d_set_end_color", __ffiStart);
+        }
+    }
 
     /// <summary>Set the number of corner smoothing subdivisions.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_line_renderer3d_set_corner_vertices")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_line_renderer3d_set_corner_vertices(Entity entity, int count);
+    private static partial StatusCode acacia_line_renderer3d_set_corner_vertices_native(Entity entity, int count);
+
+    internal static StatusCode acacia_line_renderer3d_set_corner_vertices(Entity entity, int count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_line_renderer3d_set_corner_vertices_native(entity, count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_line_renderer3d_set_corner_vertices_native(entity, count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_line_renderer3d_set_corner_vertices", __ffiStart);
+        }
+    }
 
     /// <summary>Set the number of end cap subdivisions.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_line_renderer3d_set_end_cap_vertices")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_line_renderer3d_set_end_cap_vertices(Entity entity, int count);
+    private static partial StatusCode acacia_line_renderer3d_set_end_cap_vertices_native(Entity entity, int count);
+
+    internal static StatusCode acacia_line_renderer3d_set_end_cap_vertices(Entity entity, int count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_line_renderer3d_set_end_cap_vertices_native(entity, count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_line_renderer3d_set_end_cap_vertices_native(entity, count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_line_renderer3d_set_end_cap_vertices", __ffiStart);
+        }
+    }
 
     /// <summary>Set whether points are in world space (1) or local space (0).</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_line_renderer3d_set_use_world_space")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_line_renderer3d_set_use_world_space(Entity entity, byte value);
+    private static partial StatusCode acacia_line_renderer3d_set_use_world_space_native(Entity entity, byte value);
+
+    internal static StatusCode acacia_line_renderer3d_set_use_world_space(Entity entity, byte value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_line_renderer3d_set_use_world_space_native(entity, value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_line_renderer3d_set_use_world_space_native(entity, value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_line_renderer3d_set_use_world_space", __ffiStart);
+        }
+    }
 
     /// <summary>Set the line alignment mode (0 = View, 1 = TransformZ).</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_line_renderer3d_set_alignment")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_line_renderer3d_set_alignment(Entity entity, int value);
+    private static partial StatusCode acacia_line_renderer3d_set_alignment_native(Entity entity, int value);
+
+    internal static StatusCode acacia_line_renderer3d_set_alignment(Entity entity, int value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_line_renderer3d_set_alignment_native(entity, value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_line_renderer3d_set_alignment_native(entity, value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_line_renderer3d_set_alignment", __ffiStart);
+        }
+    }
 
     /// <summary>Set the texture mapping mode (0 = Stretch, 1 = Tile, 2 = DistributePerSegment).</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_line_renderer3d_set_texture_mode")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_line_renderer3d_set_texture_mode(Entity entity, int value);
+    private static partial StatusCode acacia_line_renderer3d_set_texture_mode_native(Entity entity, int value);
+
+    internal static StatusCode acacia_line_renderer3d_set_texture_mode(Entity entity, int value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_line_renderer3d_set_texture_mode_native(entity, value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_line_renderer3d_set_texture_mode_native(entity, value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_line_renderer3d_set_texture_mode", __ffiStart);
+        }
+    }
 
     /// <summary>Insert an unlit material into the MaterialStore with the given UUID and base color.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_create_unlit")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_material_create_unlit(ulong id_lo, ulong id_hi, float r, float g, float b, float a);
+    private static partial StatusCode acacia_material_create_unlit_native(ulong id_lo, ulong id_hi, float r, float g, float b, float a);
+
+    internal static StatusCode acacia_material_create_unlit(ulong id_lo, ulong id_hi, float r, float g, float b, float a)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_material_create_unlit_native(id_lo, id_hi, r, g, b, a);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_material_create_unlit_native(id_lo, id_hi, r, g, b, a);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_material_create_unlit", __ffiStart);
+        }
+    }
 
     /// <summary>Insert a lit material into the MaterialStore with the given UUID, base color, and shininess.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_create_lit")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_material_create_lit(ulong id_lo, ulong id_hi, float r, float g, float b, float a, float shininess);
+    private static partial StatusCode acacia_material_create_lit_native(ulong id_lo, ulong id_hi, float r, float g, float b, float a, float shininess);
+
+    internal static StatusCode acacia_material_create_lit(ulong id_lo, ulong id_hi, float r, float g, float b, float a, float shininess)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_material_create_lit_native(id_lo, id_hi, r, g, b, a, shininess);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_material_create_lit_native(id_lo, id_hi, r, g, b, a, shininess);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_material_create_lit", __ffiStart);
+        }
+    }
 
     /// <summary>Insert a stylized material into the MaterialStore with the given UUID and base color.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_create_stylized")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_material_create_stylized(ulong id_lo, ulong id_hi, float r, float g, float b, float a);
+    private static partial StatusCode acacia_material_create_stylized_native(ulong id_lo, ulong id_hi, float r, float g, float b, float a);
+
+    internal static StatusCode acacia_material_create_stylized(ulong id_lo, ulong id_hi, float r, float g, float b, float a)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_material_create_stylized_native(id_lo, id_hi, r, g, b, a);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_material_create_stylized_native(id_lo, id_hi, r, g, b, a);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_material_create_stylized", __ffiStart);
+        }
+    }
 
     /// <summary>Read the base color of a material.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_get_color")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_material_get_color(ulong id_lo, ulong id_hi, IntPtr out_r, IntPtr out_g, IntPtr out_b, IntPtr out_a);
+    private static partial StatusCode acacia_material_get_color_native(ulong id_lo, ulong id_hi, IntPtr out_r, IntPtr out_g, IntPtr out_b, IntPtr out_a);
+
+    internal static StatusCode acacia_material_get_color(ulong id_lo, ulong id_hi, IntPtr out_r, IntPtr out_g, IntPtr out_b, IntPtr out_a)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_material_get_color_native(id_lo, id_hi, out_r, out_g, out_b, out_a);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_material_get_color_native(id_lo, id_hi, out_r, out_g, out_b, out_a);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_material_get_color", __ffiStart);
+        }
+    }
 
     /// <summary>Set the base color of a material.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_set_color")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_material_set_color(ulong id_lo, ulong id_hi, float r, float g, float b, float a);
+    private static partial StatusCode acacia_material_set_color_native(ulong id_lo, ulong id_hi, float r, float g, float b, float a);
+
+    internal static StatusCode acacia_material_set_color(ulong id_lo, ulong id_hi, float r, float g, float b, float a)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_material_set_color_native(id_lo, id_hi, r, g, b, a);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_material_set_color_native(id_lo, id_hi, r, g, b, a);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_material_set_color", __ffiStart);
+        }
+    }
 
     /// <summary>Read the base texture asset ID of a material. Writes an all-zero ID when no texture is assigned.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_get_base_texture")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_material_get_base_texture(ulong id_lo, ulong id_hi, IntPtr out_asset_id);
+    private static partial StatusCode acacia_material_get_base_texture_native(ulong id_lo, ulong id_hi, IntPtr out_asset_id);
+
+    internal static StatusCode acacia_material_get_base_texture(ulong id_lo, ulong id_hi, IntPtr out_asset_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_material_get_base_texture_native(id_lo, id_hi, out_asset_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_material_get_base_texture_native(id_lo, id_hi, out_asset_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_material_get_base_texture", __ffiStart);
+        }
+    }
 
     /// <summary>Set the base texture asset ID of a material. Pass an all-zero ID to clear it.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_set_base_texture")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_material_set_base_texture(ulong id_lo, ulong id_hi, IntPtr asset_id_ptr);
+    private static partial StatusCode acacia_material_set_base_texture_native(ulong id_lo, ulong id_hi, IntPtr asset_id_ptr);
+
+    internal static StatusCode acacia_material_set_base_texture(ulong id_lo, ulong id_hi, IntPtr asset_id_ptr)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_material_set_base_texture_native(id_lo, id_hi, asset_id_ptr);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_material_set_base_texture_native(id_lo, id_hi, asset_id_ptr);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_material_set_base_texture", __ffiStart);
+        }
+    }
 
     /// <summary>Read the normal texture asset ID of a PBR material. Writes an all-zero ID when no texture is assigned.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_get_normal_texture")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_material_get_normal_texture(ulong id_lo, ulong id_hi, IntPtr out_asset_id);
+    private static partial StatusCode acacia_material_get_normal_texture_native(ulong id_lo, ulong id_hi, IntPtr out_asset_id);
+
+    internal static StatusCode acacia_material_get_normal_texture(ulong id_lo, ulong id_hi, IntPtr out_asset_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_material_get_normal_texture_native(id_lo, id_hi, out_asset_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_material_get_normal_texture_native(id_lo, id_hi, out_asset_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_material_get_normal_texture", __ffiStart);
+        }
+    }
 
     /// <summary>Set the normal texture asset ID of a PBR material. Pass an all-zero ID to clear it.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_set_normal_texture")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_material_set_normal_texture(ulong id_lo, ulong id_hi, IntPtr asset_id_ptr);
+    private static partial StatusCode acacia_material_set_normal_texture_native(ulong id_lo, ulong id_hi, IntPtr asset_id_ptr);
+
+    internal static StatusCode acacia_material_set_normal_texture(ulong id_lo, ulong id_hi, IntPtr asset_id_ptr)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_material_set_normal_texture_native(id_lo, id_hi, asset_id_ptr);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_material_set_normal_texture_native(id_lo, id_hi, asset_id_ptr);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_material_set_normal_texture", __ffiStart);
+        }
+    }
 
     /// <summary>Read the metallic-roughness texture asset ID of a PBR material. Writes an all-zero ID when no texture is assigned.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_get_metallic_roughness_texture")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_material_get_metallic_roughness_texture(ulong id_lo, ulong id_hi, IntPtr out_asset_id);
+    private static partial StatusCode acacia_material_get_metallic_roughness_texture_native(ulong id_lo, ulong id_hi, IntPtr out_asset_id);
+
+    internal static StatusCode acacia_material_get_metallic_roughness_texture(ulong id_lo, ulong id_hi, IntPtr out_asset_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_material_get_metallic_roughness_texture_native(id_lo, id_hi, out_asset_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_material_get_metallic_roughness_texture_native(id_lo, id_hi, out_asset_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_material_get_metallic_roughness_texture", __ffiStart);
+        }
+    }
 
     /// <summary>Set the metallic-roughness texture asset ID of a PBR material. Pass an all-zero ID to clear it.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_set_metallic_roughness_texture")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_material_set_metallic_roughness_texture(ulong id_lo, ulong id_hi, IntPtr asset_id_ptr);
+    private static partial StatusCode acacia_material_set_metallic_roughness_texture_native(ulong id_lo, ulong id_hi, IntPtr asset_id_ptr);
+
+    internal static StatusCode acacia_material_set_metallic_roughness_texture(ulong id_lo, ulong id_hi, IntPtr asset_id_ptr)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_material_set_metallic_roughness_texture_native(id_lo, id_hi, asset_id_ptr);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_material_set_metallic_roughness_texture_native(id_lo, id_hi, asset_id_ptr);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_material_set_metallic_roughness_texture", __ffiStart);
+        }
+    }
 
     /// <summary>Read the occlusion texture asset ID of a PBR material. Writes an all-zero ID when no texture is assigned.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_get_occlusion_texture")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_material_get_occlusion_texture(ulong id_lo, ulong id_hi, IntPtr out_asset_id);
+    private static partial StatusCode acacia_material_get_occlusion_texture_native(ulong id_lo, ulong id_hi, IntPtr out_asset_id);
+
+    internal static StatusCode acacia_material_get_occlusion_texture(ulong id_lo, ulong id_hi, IntPtr out_asset_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_material_get_occlusion_texture_native(id_lo, id_hi, out_asset_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_material_get_occlusion_texture_native(id_lo, id_hi, out_asset_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_material_get_occlusion_texture", __ffiStart);
+        }
+    }
 
     /// <summary>Set the occlusion texture asset ID of a PBR material. Pass an all-zero ID to clear it.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_set_occlusion_texture")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_material_set_occlusion_texture(ulong id_lo, ulong id_hi, IntPtr asset_id_ptr);
+    private static partial StatusCode acacia_material_set_occlusion_texture_native(ulong id_lo, ulong id_hi, IntPtr asset_id_ptr);
+
+    internal static StatusCode acacia_material_set_occlusion_texture(ulong id_lo, ulong id_hi, IntPtr asset_id_ptr)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_material_set_occlusion_texture_native(id_lo, id_hi, asset_id_ptr);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_material_set_occlusion_texture_native(id_lo, id_hi, asset_id_ptr);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_material_set_occlusion_texture", __ffiStart);
+        }
+    }
 
     /// <summary>Read the emissive texture asset ID of a PBR material. Writes an all-zero ID when no texture is assigned.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_get_emissive_texture")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_material_get_emissive_texture(ulong id_lo, ulong id_hi, IntPtr out_asset_id);
+    private static partial StatusCode acacia_material_get_emissive_texture_native(ulong id_lo, ulong id_hi, IntPtr out_asset_id);
+
+    internal static StatusCode acacia_material_get_emissive_texture(ulong id_lo, ulong id_hi, IntPtr out_asset_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_material_get_emissive_texture_native(id_lo, id_hi, out_asset_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_material_get_emissive_texture_native(id_lo, id_hi, out_asset_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_material_get_emissive_texture", __ffiStart);
+        }
+    }
 
     /// <summary>Set the emissive texture asset ID of a PBR material. Pass an all-zero ID to clear it.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_set_emissive_texture")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_material_set_emissive_texture(ulong id_lo, ulong id_hi, IntPtr asset_id_ptr);
+    private static partial StatusCode acacia_material_set_emissive_texture_native(ulong id_lo, ulong id_hi, IntPtr asset_id_ptr);
+
+    internal static StatusCode acacia_material_set_emissive_texture(ulong id_lo, ulong id_hi, IntPtr asset_id_ptr)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_material_set_emissive_texture_native(id_lo, id_hi, asset_id_ptr);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_material_set_emissive_texture_native(id_lo, id_hi, asset_id_ptr);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_material_set_emissive_texture", __ffiStart);
+        }
+    }
 
     /// <summary>Read the normal texture scale of a PBR material.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_get_normal_scale")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_material_get_normal_scale(ulong id_lo, ulong id_hi, IntPtr out_value);
+    private static partial StatusCode acacia_material_get_normal_scale_native(ulong id_lo, ulong id_hi, IntPtr out_value);
+
+    internal static StatusCode acacia_material_get_normal_scale(ulong id_lo, ulong id_hi, IntPtr out_value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_material_get_normal_scale_native(id_lo, id_hi, out_value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_material_get_normal_scale_native(id_lo, id_hi, out_value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_material_get_normal_scale", __ffiStart);
+        }
+    }
 
     /// <summary>Set the normal texture scale of a PBR material.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_set_normal_scale")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_material_set_normal_scale(ulong id_lo, ulong id_hi, float value);
+    private static partial StatusCode acacia_material_set_normal_scale_native(ulong id_lo, ulong id_hi, float value);
+
+    internal static StatusCode acacia_material_set_normal_scale(ulong id_lo, ulong id_hi, float value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_material_set_normal_scale_native(id_lo, id_hi, value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_material_set_normal_scale_native(id_lo, id_hi, value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_material_set_normal_scale", __ffiStart);
+        }
+    }
 
     /// <summary>Read the occlusion texture strength of a PBR material.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_get_occlusion_strength")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_material_get_occlusion_strength(ulong id_lo, ulong id_hi, IntPtr out_value);
+    private static partial StatusCode acacia_material_get_occlusion_strength_native(ulong id_lo, ulong id_hi, IntPtr out_value);
+
+    internal static StatusCode acacia_material_get_occlusion_strength(ulong id_lo, ulong id_hi, IntPtr out_value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_material_get_occlusion_strength_native(id_lo, id_hi, out_value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_material_get_occlusion_strength_native(id_lo, id_hi, out_value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_material_get_occlusion_strength", __ffiStart);
+        }
+    }
 
     /// <summary>Set the occlusion texture strength of a PBR material.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_set_occlusion_strength")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_material_set_occlusion_strength(ulong id_lo, ulong id_hi, float value);
+    private static partial StatusCode acacia_material_set_occlusion_strength_native(ulong id_lo, ulong id_hi, float value);
+
+    internal static StatusCode acacia_material_set_occlusion_strength(ulong id_lo, ulong id_hi, float value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_material_set_occlusion_strength_native(id_lo, id_hi, value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_material_set_occlusion_strength_native(id_lo, id_hi, value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_material_set_occlusion_strength", __ffiStart);
+        }
+    }
 
     /// <summary>Read the emissive texture strength of a PBR material.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_get_emissive_strength")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_material_get_emissive_strength(ulong id_lo, ulong id_hi, IntPtr out_value);
+    private static partial StatusCode acacia_material_get_emissive_strength_native(ulong id_lo, ulong id_hi, IntPtr out_value);
+
+    internal static StatusCode acacia_material_get_emissive_strength(ulong id_lo, ulong id_hi, IntPtr out_value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_material_get_emissive_strength_native(id_lo, id_hi, out_value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_material_get_emissive_strength_native(id_lo, id_hi, out_value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_material_get_emissive_strength", __ffiStart);
+        }
+    }
 
     /// <summary>Set the emissive texture strength of a PBR material.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_set_emissive_strength")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_material_set_emissive_strength(ulong id_lo, ulong id_hi, float value);
+    private static partial StatusCode acacia_material_set_emissive_strength_native(ulong id_lo, ulong id_hi, float value);
+
+    internal static StatusCode acacia_material_set_emissive_strength(ulong id_lo, ulong id_hi, float value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_material_set_emissive_strength_native(id_lo, id_hi, value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_material_set_emissive_strength_native(id_lo, id_hi, value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_material_set_emissive_strength", __ffiStart);
+        }
+    }
 
     /// <summary>Read a stylized material texture slot. Slot 0=Normal, 1=Shade, 2=ShadeMask, 3=Matcap, 4=MatcapMask.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_get_stylized_texture")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_material_get_stylized_texture(ulong id_lo, ulong id_hi, byte slot, IntPtr out_asset_id);
+    private static partial StatusCode acacia_material_get_stylized_texture_native(ulong id_lo, ulong id_hi, byte slot, IntPtr out_asset_id);
+
+    internal static StatusCode acacia_material_get_stylized_texture(ulong id_lo, ulong id_hi, byte slot, IntPtr out_asset_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_material_get_stylized_texture_native(id_lo, id_hi, slot, out_asset_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_material_get_stylized_texture_native(id_lo, id_hi, slot, out_asset_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_material_get_stylized_texture", __ffiStart);
+        }
+    }
 
     /// <summary>Set a stylized material texture slot. Pass an all-zero ID to clear it.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_set_stylized_texture")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_material_set_stylized_texture(ulong id_lo, ulong id_hi, byte slot, IntPtr asset_id_ptr);
+    private static partial StatusCode acacia_material_set_stylized_texture_native(ulong id_lo, ulong id_hi, byte slot, IntPtr asset_id_ptr);
+
+    internal static StatusCode acacia_material_set_stylized_texture(ulong id_lo, ulong id_hi, byte slot, IntPtr asset_id_ptr)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_material_set_stylized_texture_native(id_lo, id_hi, slot, asset_id_ptr);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_material_set_stylized_texture_native(id_lo, id_hi, slot, asset_id_ptr);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_material_set_stylized_texture", __ffiStart);
+        }
+    }
 
     /// <summary>Read a stylized material color slot. Slot 0=Shade, 1=Rim, 2=Outline.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_get_stylized_color")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_material_get_stylized_color(ulong id_lo, ulong id_hi, byte slot, IntPtr out_r, IntPtr out_g, IntPtr out_b, IntPtr out_a);
+    private static partial StatusCode acacia_material_get_stylized_color_native(ulong id_lo, ulong id_hi, byte slot, IntPtr out_r, IntPtr out_g, IntPtr out_b, IntPtr out_a);
+
+    internal static StatusCode acacia_material_get_stylized_color(ulong id_lo, ulong id_hi, byte slot, IntPtr out_r, IntPtr out_g, IntPtr out_b, IntPtr out_a)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_material_get_stylized_color_native(id_lo, id_hi, slot, out_r, out_g, out_b, out_a);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_material_get_stylized_color_native(id_lo, id_hi, slot, out_r, out_g, out_b, out_a);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_material_get_stylized_color", __ffiStart);
+        }
+    }
 
     /// <summary>Set a stylized material color slot.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_set_stylized_color")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_material_set_stylized_color(ulong id_lo, ulong id_hi, byte slot, float r, float g, float b, float a);
+    private static partial StatusCode acacia_material_set_stylized_color_native(ulong id_lo, ulong id_hi, byte slot, float r, float g, float b, float a);
+
+    internal static StatusCode acacia_material_set_stylized_color(ulong id_lo, ulong id_hi, byte slot, float r, float g, float b, float a)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_material_set_stylized_color_native(id_lo, id_hi, slot, r, g, b, a);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_material_set_stylized_color_native(id_lo, id_hi, slot, r, g, b, a);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_material_set_stylized_color", __ffiStart);
+        }
+    }
 
     /// <summary>Read a stylized material scalar slot.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_get_stylized_scalar")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_material_get_stylized_scalar(ulong id_lo, ulong id_hi, byte slot, IntPtr out_value);
+    private static partial StatusCode acacia_material_get_stylized_scalar_native(ulong id_lo, ulong id_hi, byte slot, IntPtr out_value);
+
+    internal static StatusCode acacia_material_get_stylized_scalar(ulong id_lo, ulong id_hi, byte slot, IntPtr out_value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_material_get_stylized_scalar_native(id_lo, id_hi, slot, out_value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_material_get_stylized_scalar_native(id_lo, id_hi, slot, out_value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_material_get_stylized_scalar", __ffiStart);
+        }
+    }
 
     /// <summary>Set a stylized material scalar slot.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_set_stylized_scalar")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_material_set_stylized_scalar(ulong id_lo, ulong id_hi, byte slot, float value);
+    private static partial StatusCode acacia_material_set_stylized_scalar_native(ulong id_lo, ulong id_hi, byte slot, float value);
+
+    internal static StatusCode acacia_material_set_stylized_scalar(ulong id_lo, ulong id_hi, byte slot, float value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_material_set_stylized_scalar_native(id_lo, id_hi, slot, value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_material_set_stylized_scalar_native(id_lo, id_hi, slot, value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_material_set_stylized_scalar", __ffiStart);
+        }
+    }
 
     /// <summary>Read whether a stylized material renders double sided.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_get_stylized_double_sided")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_material_get_stylized_double_sided(ulong id_lo, ulong id_hi, IntPtr out_value);
+    private static partial StatusCode acacia_material_get_stylized_double_sided_native(ulong id_lo, ulong id_hi, IntPtr out_value);
+
+    internal static StatusCode acacia_material_get_stylized_double_sided(ulong id_lo, ulong id_hi, IntPtr out_value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_material_get_stylized_double_sided_native(id_lo, id_hi, out_value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_material_get_stylized_double_sided_native(id_lo, id_hi, out_value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_material_get_stylized_double_sided", __ffiStart);
+        }
+    }
 
     /// <summary>Set whether a stylized material renders double sided.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_set_stylized_double_sided")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_material_set_stylized_double_sided(ulong id_lo, ulong id_hi, byte value);
+    private static partial StatusCode acacia_material_set_stylized_double_sided_native(ulong id_lo, ulong id_hi, byte value);
+
+    internal static StatusCode acacia_material_set_stylized_double_sided(ulong id_lo, ulong id_hi, byte value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_material_set_stylized_double_sided_native(id_lo, id_hi, value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_material_set_stylized_double_sided_native(id_lo, id_hi, value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_material_set_stylized_double_sided", __ffiStart);
+        }
+    }
 
     /// <summary>Read the runtime Texture2D handle assigned as the base texture. Writes zero when no runtime texture is assigned.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_get_base_runtime_texture")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_material_get_base_runtime_texture(ulong id_lo, ulong id_hi, IntPtr out_handle);
+    private static partial StatusCode acacia_material_get_base_runtime_texture_native(ulong id_lo, ulong id_hi, IntPtr out_handle);
+
+    internal static StatusCode acacia_material_get_base_runtime_texture(ulong id_lo, ulong id_hi, IntPtr out_handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_material_get_base_runtime_texture_native(id_lo, id_hi, out_handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_material_get_base_runtime_texture_native(id_lo, id_hi, out_handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_material_get_base_runtime_texture", __ffiStart);
+        }
+    }
 
     /// <summary>Set the runtime Texture2D handle assigned as the base texture. Passing zero clears it.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_set_base_runtime_texture")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_material_set_base_runtime_texture(ulong id_lo, ulong id_hi, ulong handle);
+    private static partial StatusCode acacia_material_set_base_runtime_texture_native(ulong id_lo, ulong id_hi, ulong handle);
+
+    internal static StatusCode acacia_material_set_base_runtime_texture(ulong id_lo, ulong id_hi, ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_material_set_base_runtime_texture_native(id_lo, id_hi, handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_material_set_base_runtime_texture_native(id_lo, id_hi, handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_material_set_base_runtime_texture", __ffiStart);
+        }
+    }
 
     /// <summary>Read the alpha mode (0=Opaque, 1=Cutoff, 2=Blend) and cutoff value of a material.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_get_alpha_mode")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_material_get_alpha_mode(ulong id_lo, ulong id_hi, IntPtr out_mode, IntPtr out_cutoff);
+    private static partial StatusCode acacia_material_get_alpha_mode_native(ulong id_lo, ulong id_hi, IntPtr out_mode, IntPtr out_cutoff);
+
+    internal static StatusCode acacia_material_get_alpha_mode(ulong id_lo, ulong id_hi, IntPtr out_mode, IntPtr out_cutoff)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_material_get_alpha_mode_native(id_lo, id_hi, out_mode, out_cutoff);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_material_get_alpha_mode_native(id_lo, id_hi, out_mode, out_cutoff);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_material_get_alpha_mode", __ffiStart);
+        }
+    }
 
     /// <summary>Set the alpha mode of a material.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_set_alpha_mode")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_material_set_alpha_mode(ulong id_lo, ulong id_hi, byte mode, float cutoff);
+    private static partial StatusCode acacia_material_set_alpha_mode_native(ulong id_lo, ulong id_hi, byte mode, float cutoff);
+
+    internal static StatusCode acacia_material_set_alpha_mode(ulong id_lo, ulong id_hi, byte mode, float cutoff)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_material_set_alpha_mode_native(id_lo, id_hi, mode, cutoff);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_material_set_alpha_mode_native(id_lo, id_hi, mode, cutoff);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_material_set_alpha_mode", __ffiStart);
+        }
+    }
 
     /// <summary>Check whether a material exists in the MaterialStore. Returns 1 if present, 0 otherwise.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_exists")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_material_exists(ulong id_lo, ulong id_hi);
+    private static partial byte acacia_material_exists_native(ulong id_lo, ulong id_hi);
+
+    internal static byte acacia_material_exists(ulong id_lo, ulong id_hi)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_material_exists_native(id_lo, id_hi);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_material_exists_native(id_lo, id_hi);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_material_exists", __ffiStart);
+        }
+    }
 
     /// <summary>Read the material pipeline kind: 0=Unlit, 1=Lit, 2=Pbr, 3=Stylized.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_get_pipeline_kind")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_material_get_pipeline_kind(ulong id_lo, ulong id_hi, IntPtr out_kind);
+    private static partial StatusCode acacia_material_get_pipeline_kind_native(ulong id_lo, ulong id_hi, IntPtr out_kind);
+
+    internal static StatusCode acacia_material_get_pipeline_kind(ulong id_lo, ulong id_hi, IntPtr out_kind)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_material_get_pipeline_kind_native(id_lo, id_hi, out_kind);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_material_get_pipeline_kind_native(id_lo, id_hi, out_kind);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_material_get_pipeline_kind", __ffiStart);
+        }
+    }
 
     /// <summary>Remove a material from the MaterialStore.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_destroy")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_material_destroy(ulong id_lo, ulong id_hi);
+    private static partial StatusCode acacia_material_destroy_native(ulong id_lo, ulong id_hi);
+
+    internal static StatusCode acacia_material_destroy(ulong id_lo, ulong id_hi)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_material_destroy_native(id_lo, id_hi);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_material_destroy_native(id_lo, id_hi);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_material_destroy", __ffiStart);
+        }
+    }
 
     /// <summary>Read the UV tiling of an unlit material.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_get_tiling")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_material_get_tiling(ulong id_lo, ulong id_hi, IntPtr out_x, IntPtr out_y);
+    private static partial StatusCode acacia_material_get_tiling_native(ulong id_lo, ulong id_hi, IntPtr out_x, IntPtr out_y);
+
+    internal static StatusCode acacia_material_get_tiling(ulong id_lo, ulong id_hi, IntPtr out_x, IntPtr out_y)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_material_get_tiling_native(id_lo, id_hi, out_x, out_y);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_material_get_tiling_native(id_lo, id_hi, out_x, out_y);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_material_get_tiling", __ffiStart);
+        }
+    }
 
     /// <summary>Set the UV tiling of an unlit material.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_set_tiling")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_material_set_tiling(ulong id_lo, ulong id_hi, float x, float y);
+    private static partial StatusCode acacia_material_set_tiling_native(ulong id_lo, ulong id_hi, float x, float y);
+
+    internal static StatusCode acacia_material_set_tiling(ulong id_lo, ulong id_hi, float x, float y)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_material_set_tiling_native(id_lo, id_hi, x, y);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_material_set_tiling_native(id_lo, id_hi, x, y);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_material_set_tiling", __ffiStart);
+        }
+    }
 
     /// <summary>Read the UV offset of an unlit material.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_get_offset")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_material_get_offset(ulong id_lo, ulong id_hi, IntPtr out_x, IntPtr out_y);
+    private static partial StatusCode acacia_material_get_offset_native(ulong id_lo, ulong id_hi, IntPtr out_x, IntPtr out_y);
+
+    internal static StatusCode acacia_material_get_offset(ulong id_lo, ulong id_hi, IntPtr out_x, IntPtr out_y)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_material_get_offset_native(id_lo, id_hi, out_x, out_y);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_material_get_offset_native(id_lo, id_hi, out_x, out_y);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_material_get_offset", __ffiStart);
+        }
+    }
 
     /// <summary>Set the UV offset of an unlit material.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_set_offset")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_material_set_offset(ulong id_lo, ulong id_hi, float x, float y);
+    private static partial StatusCode acacia_material_set_offset_native(ulong id_lo, ulong id_hi, float x, float y);
+
+    internal static StatusCode acacia_material_set_offset(ulong id_lo, ulong id_hi, float x, float y)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_material_set_offset_native(id_lo, id_hi, x, y);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_material_set_offset_native(id_lo, id_hi, x, y);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_material_set_offset", __ffiStart);
+        }
+    }
 
     /// <summary>Insert a PBR material with the given UUID, base color, metallic, and roughness.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_create_pbr")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_material_create_pbr(ulong id_lo, ulong id_hi, float r, float g, float b, float a, float metallic, float roughness);
+    private static partial StatusCode acacia_material_create_pbr_native(ulong id_lo, ulong id_hi, float r, float g, float b, float a, float metallic, float roughness);
+
+    internal static StatusCode acacia_material_create_pbr(ulong id_lo, ulong id_hi, float r, float g, float b, float a, float metallic, float roughness)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_material_create_pbr_native(id_lo, id_hi, r, g, b, a, metallic, roughness);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_material_create_pbr_native(id_lo, id_hi, r, g, b, a, metallic, roughness);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_material_create_pbr", __ffiStart);
+        }
+    }
 
     /// <summary>Read the shininess value of a lit material.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_get_shininess")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_material_get_shininess(ulong id_lo, ulong id_hi, IntPtr out_shininess);
+    private static partial StatusCode acacia_material_get_shininess_native(ulong id_lo, ulong id_hi, IntPtr out_shininess);
+
+    internal static StatusCode acacia_material_get_shininess(ulong id_lo, ulong id_hi, IntPtr out_shininess)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_material_get_shininess_native(id_lo, id_hi, out_shininess);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_material_get_shininess_native(id_lo, id_hi, out_shininess);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_material_get_shininess", __ffiStart);
+        }
+    }
 
     /// <summary>Set the shininess value of a lit material.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_set_shininess")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_material_set_shininess(ulong id_lo, ulong id_hi, float shininess);
+    private static partial StatusCode acacia_material_set_shininess_native(ulong id_lo, ulong id_hi, float shininess);
+
+    internal static StatusCode acacia_material_set_shininess(ulong id_lo, ulong id_hi, float shininess)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_material_set_shininess_native(id_lo, id_hi, shininess);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_material_set_shininess_native(id_lo, id_hi, shininess);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_material_set_shininess", __ffiStart);
+        }
+    }
 
     /// <summary>Read the metallic value of a PBR material.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_get_metallic")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_material_get_metallic(ulong id_lo, ulong id_hi, IntPtr out_metallic);
+    private static partial StatusCode acacia_material_get_metallic_native(ulong id_lo, ulong id_hi, IntPtr out_metallic);
+
+    internal static StatusCode acacia_material_get_metallic(ulong id_lo, ulong id_hi, IntPtr out_metallic)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_material_get_metallic_native(id_lo, id_hi, out_metallic);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_material_get_metallic_native(id_lo, id_hi, out_metallic);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_material_get_metallic", __ffiStart);
+        }
+    }
 
     /// <summary>Set the metallic value of a PBR material.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_set_metallic")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_material_set_metallic(ulong id_lo, ulong id_hi, float metallic);
+    private static partial StatusCode acacia_material_set_metallic_native(ulong id_lo, ulong id_hi, float metallic);
+
+    internal static StatusCode acacia_material_set_metallic(ulong id_lo, ulong id_hi, float metallic)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_material_set_metallic_native(id_lo, id_hi, metallic);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_material_set_metallic_native(id_lo, id_hi, metallic);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_material_set_metallic", __ffiStart);
+        }
+    }
 
     /// <summary>Read the roughness value of a PBR material.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_get_roughness")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_material_get_roughness(ulong id_lo, ulong id_hi, IntPtr out_roughness);
+    private static partial StatusCode acacia_material_get_roughness_native(ulong id_lo, ulong id_hi, IntPtr out_roughness);
+
+    internal static StatusCode acacia_material_get_roughness(ulong id_lo, ulong id_hi, IntPtr out_roughness)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_material_get_roughness_native(id_lo, id_hi, out_roughness);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_material_get_roughness_native(id_lo, id_hi, out_roughness);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_material_get_roughness", __ffiStart);
+        }
+    }
 
     /// <summary>Set the roughness value of a PBR material.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_set_roughness")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_material_set_roughness(ulong id_lo, ulong id_hi, float roughness);
+    private static partial StatusCode acacia_material_set_roughness_native(ulong id_lo, ulong id_hi, float roughness);
+
+    internal static StatusCode acacia_material_set_roughness(ulong id_lo, ulong id_hi, float roughness)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_material_set_roughness_native(id_lo, id_hi, roughness);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_material_set_roughness_native(id_lo, id_hi, roughness);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_material_set_roughness", __ffiStart);
+        }
+    }
 
     /// <summary>Read the emissive color of a PBR material.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_get_emissive")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_material_get_emissive(ulong id_lo, ulong id_hi, IntPtr out_r, IntPtr out_g, IntPtr out_b);
+    private static partial StatusCode acacia_material_get_emissive_native(ulong id_lo, ulong id_hi, IntPtr out_r, IntPtr out_g, IntPtr out_b);
+
+    internal static StatusCode acacia_material_get_emissive(ulong id_lo, ulong id_hi, IntPtr out_r, IntPtr out_g, IntPtr out_b)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_material_get_emissive_native(id_lo, id_hi, out_r, out_g, out_b);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_material_get_emissive_native(id_lo, id_hi, out_r, out_g, out_b);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_material_get_emissive", __ffiStart);
+        }
+    }
 
     /// <summary>Set the emissive color of a PBR material.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_set_emissive")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_material_set_emissive(ulong id_lo, ulong id_hi, float r, float g, float b);
+    private static partial StatusCode acacia_material_set_emissive_native(ulong id_lo, ulong id_hi, float r, float g, float b);
+
+    internal static StatusCode acacia_material_set_emissive(ulong id_lo, ulong id_hi, float r, float g, float b)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_material_set_emissive_native(id_lo, id_hi, r, g, b);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_material_set_emissive_native(id_lo, id_hi, r, g, b);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_material_set_emissive", __ffiStart);
+        }
+    }
 
     /// <summary>Build a primitive mesh (0=cube, 1=plane, 2=sphere, 3=capsule) and register it with the AssetServer under the given UUID. param0/param1 are subdivision counts for sphere (sectors, rings) and capsule (sectors, half_stacks).</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_mesh_create_primitive")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_mesh_create_primitive(byte kind, uint param0, uint param1, IntPtr asset_id_ptr);
+    private static partial StatusCode acacia_mesh_create_primitive_native(byte kind, uint param0, uint param1, IntPtr asset_id_ptr);
+
+    internal static StatusCode acacia_mesh_create_primitive(byte kind, uint param0, uint param1, IntPtr asset_id_ptr)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_mesh_create_primitive_native(kind, param0, param1, asset_id_ptr);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_mesh_create_primitive_native(kind, param0, param1, asset_id_ptr);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_mesh_create_primitive", __ffiStart);
+        }
+    }
 
     /// <summary>Create a mesh asset from caller-supplied vertex channels and a triangle-list index buffer, register it with the AssetServer under the given UUID. Positions and indices are required; normals/uvs/colors are optional (null pointer + zero count to omit, otherwise count must equal vertex_count). The vertex format is derived from which channels are present; bounds are computed engine-side.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_mesh_create_from_data")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_mesh_create_from_data(IntPtr asset_id_ptr, IntPtr positions_ptr, uint vertex_count, IntPtr normals_ptr, uint normal_count, IntPtr uvs_ptr, uint uv_count, IntPtr colors_ptr, uint color_count, IntPtr indices_ptr, uint index_count);
+    private static partial StatusCode acacia_mesh_create_from_data_native(IntPtr asset_id_ptr, IntPtr positions_ptr, uint vertex_count, IntPtr normals_ptr, uint normal_count, IntPtr uvs_ptr, uint uv_count, IntPtr colors_ptr, uint color_count, IntPtr indices_ptr, uint index_count);
+
+    internal static StatusCode acacia_mesh_create_from_data(IntPtr asset_id_ptr, IntPtr positions_ptr, uint vertex_count, IntPtr normals_ptr, uint normal_count, IntPtr uvs_ptr, uint uv_count, IntPtr colors_ptr, uint color_count, IntPtr indices_ptr, uint index_count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_mesh_create_from_data_native(asset_id_ptr, positions_ptr, vertex_count, normals_ptr, normal_count, uvs_ptr, uv_count, colors_ptr, color_count, indices_ptr, index_count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_mesh_create_from_data_native(asset_id_ptr, positions_ptr, vertex_count, normals_ptr, normal_count, uvs_ptr, uv_count, colors_ptr, color_count, indices_ptr, index_count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_mesh_create_from_data", __ffiStart);
+        }
+    }
 
     /// <summary>Replace the geometry of an already-registered mesh asset in place. Re-encodes and reloads the asset (emitting AssetEvent::Reloaded), so the GPU mesh cache evicts and re-uploads next frame and frustum-cull bounds refresh automatically. Updating an unregistered or released id fails.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_mesh_update_from_data")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_mesh_update_from_data(IntPtr asset_id_ptr, IntPtr positions_ptr, uint vertex_count, IntPtr normals_ptr, uint normal_count, IntPtr uvs_ptr, uint uv_count, IntPtr colors_ptr, uint color_count, IntPtr indices_ptr, uint index_count);
+    private static partial StatusCode acacia_mesh_update_from_data_native(IntPtr asset_id_ptr, IntPtr positions_ptr, uint vertex_count, IntPtr normals_ptr, uint normal_count, IntPtr uvs_ptr, uint uv_count, IntPtr colors_ptr, uint color_count, IntPtr indices_ptr, uint index_count);
+
+    internal static StatusCode acacia_mesh_update_from_data(IntPtr asset_id_ptr, IntPtr positions_ptr, uint vertex_count, IntPtr normals_ptr, uint normal_count, IntPtr uvs_ptr, uint uv_count, IntPtr colors_ptr, uint color_count, IntPtr indices_ptr, uint index_count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_mesh_update_from_data_native(asset_id_ptr, positions_ptr, vertex_count, normals_ptr, normal_count, uvs_ptr, uv_count, colors_ptr, color_count, indices_ptr, index_count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_mesh_update_from_data_native(asset_id_ptr, positions_ptr, vertex_count, normals_ptr, normal_count, uvs_ptr, uv_count, colors_ptr, color_count, indices_ptr, index_count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_mesh_update_from_data", __ffiStart);
+        }
+    }
 
     /// <summary>Release a script-created mesh asset: drop its CPU entry and emit the Removed event the GPU mesh cache evicts on. The caller must detach the mesh from renderers first. Using the id afterwards fails.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_mesh_release")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_mesh_release(IntPtr asset_id_ptr);
+    private static partial StatusCode acacia_mesh_release_native(IntPtr asset_id_ptr);
+
+    internal static StatusCode acacia_mesh_release(IntPtr asset_id_ptr)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_mesh_release_native(asset_id_ptr);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_mesh_release_native(asset_id_ptr);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_mesh_release", __ffiStart);
+        }
+    }
 
     /// <summary>Read the MeshRenderer3D component from an entity.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_mesh_renderer_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_mesh_renderer_get(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_mesh_renderer_get_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_mesh_renderer_get(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_mesh_renderer_get_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_mesh_renderer_get_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_mesh_renderer_get", __ffiStart);
+        }
+    }
 
     /// <summary>Write the MeshRenderer3D component on an entity.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_mesh_renderer_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_mesh_renderer_set(Entity entity, IntPtr data);
+    private static partial StatusCode acacia_mesh_renderer_set_native(Entity entity, IntPtr data);
+
+    internal static StatusCode acacia_mesh_renderer_set(Entity entity, IntPtr data)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_mesh_renderer_set_native(entity, data);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_mesh_renderer_set_native(entity, data);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_mesh_renderer_set", __ffiStart);
+        }
+    }
 
     /// <summary>Set the base color of the entity's unlit material.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_mesh_renderer_set_color")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_mesh_renderer_set_color(Entity entity, float r, float g, float b, float a);
+    private static partial StatusCode acacia_mesh_renderer_set_color_native(Entity entity, float r, float g, float b, float a);
+
+    internal static StatusCode acacia_mesh_renderer_set_color(Entity entity, float r, float g, float b, float a)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_mesh_renderer_set_color_native(entity, r, g, b, a);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_mesh_renderer_set_color_native(entity, r, g, b, a);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_mesh_renderer_set_color", __ffiStart);
+        }
+    }
 
     /// <summary>Set column-major skin matrices on a SkinnedMeshRenderer.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_skinned_mesh_renderer_set_skin_matrices")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_skinned_mesh_renderer_set_skin_matrices(Entity entity, IntPtr matrices, uint matrix_count);
+    private static partial StatusCode acacia_skinned_mesh_renderer_set_skin_matrices_native(Entity entity, IntPtr matrices, uint matrix_count);
+
+    internal static StatusCode acacia_skinned_mesh_renderer_set_skin_matrices(Entity entity, IntPtr matrices, uint matrix_count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_skinned_mesh_renderer_set_skin_matrices_native(entity, matrices, matrix_count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_skinned_mesh_renderer_set_skin_matrices_native(entity, matrices, matrix_count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_skinned_mesh_renderer_set_skin_matrices", __ffiStart);
+        }
+    }
 
     /// <summary>Read the skin matrix count from a SkinnedMeshRenderer.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_skinned_mesh_renderer_get_skin_matrix_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_skinned_mesh_renderer_get_skin_matrix_count(Entity entity, IntPtr out_count);
+    private static partial StatusCode acacia_skinned_mesh_renderer_get_skin_matrix_count_native(Entity entity, IntPtr out_count);
+
+    internal static StatusCode acacia_skinned_mesh_renderer_get_skin_matrix_count(Entity entity, IntPtr out_count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_skinned_mesh_renderer_get_skin_matrix_count_native(entity, out_count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_skinned_mesh_renderer_get_skin_matrix_count_native(entity, out_count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_skinned_mesh_renderer_get_skin_matrix_count", __ffiStart);
+        }
+    }
 
     /// <summary>Set per-vertex skin influences on a SkinnedMeshRenderer.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_skinned_mesh_renderer_set_skin_influences")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_skinned_mesh_renderer_set_skin_influences(Entity entity, IntPtr influences, uint influence_count);
+    private static partial StatusCode acacia_skinned_mesh_renderer_set_skin_influences_native(Entity entity, IntPtr influences, uint influence_count);
+
+    internal static StatusCode acacia_skinned_mesh_renderer_set_skin_influences(Entity entity, IntPtr influences, uint influence_count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_skinned_mesh_renderer_set_skin_influences_native(entity, influences, influence_count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_skinned_mesh_renderer_set_skin_influences_native(entity, influences, influence_count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_skinned_mesh_renderer_set_skin_influences", __ffiStart);
+        }
+    }
 
     /// <summary>Read the skin influence count from a SkinnedMeshRenderer.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_skinned_mesh_renderer_get_skin_influence_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_skinned_mesh_renderer_get_skin_influence_count(Entity entity, IntPtr out_count);
+    private static partial StatusCode acacia_skinned_mesh_renderer_get_skin_influence_count_native(Entity entity, IntPtr out_count);
+
+    internal static StatusCode acacia_skinned_mesh_renderer_get_skin_influence_count(Entity entity, IntPtr out_count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_skinned_mesh_renderer_get_skin_influence_count_native(entity, out_count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_skinned_mesh_renderer_get_skin_influence_count_native(entity, out_count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_skinned_mesh_renderer_get_skin_influence_count", __ffiStart);
+        }
+    }
 
     /// <summary>Set a named blend shape weight on a SkinnedMeshRenderer.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_skinned_mesh_renderer_set_blend_shape_weight")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_skinned_mesh_renderer_set_blend_shape_weight(Entity entity, IntPtr name_ptr, int name_len, float weight);
+    private static partial StatusCode acacia_skinned_mesh_renderer_set_blend_shape_weight_native(Entity entity, IntPtr name_ptr, int name_len, float weight);
+
+    internal static StatusCode acacia_skinned_mesh_renderer_set_blend_shape_weight(Entity entity, IntPtr name_ptr, int name_len, float weight)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_skinned_mesh_renderer_set_blend_shape_weight_native(entity, name_ptr, name_len, weight);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_skinned_mesh_renderer_set_blend_shape_weight_native(entity, name_ptr, name_len, weight);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_skinned_mesh_renderer_set_blend_shape_weight", __ffiStart);
+        }
+    }
 
     /// <summary>Read a named blend shape weight from a SkinnedMeshRenderer.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_skinned_mesh_renderer_get_blend_shape_weight")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_skinned_mesh_renderer_get_blend_shape_weight(Entity entity, IntPtr name_ptr, int name_len, IntPtr out_weight);
+    private static partial StatusCode acacia_skinned_mesh_renderer_get_blend_shape_weight_native(Entity entity, IntPtr name_ptr, int name_len, IntPtr out_weight);
+
+    internal static StatusCode acacia_skinned_mesh_renderer_get_blend_shape_weight(Entity entity, IntPtr name_ptr, int name_len, IntPtr out_weight)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_skinned_mesh_renderer_get_blend_shape_weight_native(entity, name_ptr, name_len, out_weight);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_skinned_mesh_renderer_get_blend_shape_weight_native(entity, name_ptr, name_len, out_weight);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_skinned_mesh_renderer_get_blend_shape_weight", __ffiStart);
+        }
+    }
 
     /// <summary>Clear all explicit blend shape weights on a SkinnedMeshRenderer.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_skinned_mesh_renderer_clear_blend_shape_weights")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_skinned_mesh_renderer_clear_blend_shape_weights(Entity entity);
+    private static partial StatusCode acacia_skinned_mesh_renderer_clear_blend_shape_weights_native(Entity entity);
+
+    internal static StatusCode acacia_skinned_mesh_renderer_clear_blend_shape_weights(Entity entity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_skinned_mesh_renderer_clear_blend_shape_weights_native(entity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_skinned_mesh_renderer_clear_blend_shape_weights_native(entity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_skinned_mesh_renderer_clear_blend_shape_weights", __ffiStart);
+        }
+    }
 
     /// <summary>Read the blend shape target count from a SkinnedMeshRenderer.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_skinned_mesh_renderer_get_blend_shape_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_skinned_mesh_renderer_get_blend_shape_count(Entity entity, IntPtr out_count);
+    private static partial StatusCode acacia_skinned_mesh_renderer_get_blend_shape_count_native(Entity entity, IntPtr out_count);
+
+    internal static StatusCode acacia_skinned_mesh_renderer_get_blend_shape_count(Entity entity, IntPtr out_count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_skinned_mesh_renderer_get_blend_shape_count_native(entity, out_count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_skinned_mesh_renderer_get_blend_shape_count_native(entity, out_count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_skinned_mesh_renderer_get_blend_shape_count", __ffiStart);
+        }
+    }
 
     /// <summary>Copy a blend shape target name by index. Returns required or written byte count.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_skinned_mesh_renderer_get_blend_shape_name")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_skinned_mesh_renderer_get_blend_shape_name(Entity entity, uint index, IntPtr out_buf, int out_len);
+    private static partial int acacia_skinned_mesh_renderer_get_blend_shape_name_native(Entity entity, uint index, IntPtr out_buf, int out_len);
+
+    internal static int acacia_skinned_mesh_renderer_get_blend_shape_name(Entity entity, uint index, IntPtr out_buf, int out_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_skinned_mesh_renderer_get_blend_shape_name_native(entity, index, out_buf, out_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_skinned_mesh_renderer_get_blend_shape_name_native(entity, index, out_buf, out_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_skinned_mesh_renderer_get_blend_shape_name", __ffiStart);
+        }
+    }
 
     /// <summary>Find a blend shape target by name. Writes -1 when not found.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_skinned_mesh_renderer_find_blend_shape")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_skinned_mesh_renderer_find_blend_shape(Entity entity, IntPtr name_ptr, int name_len, IntPtr out_index);
+    private static partial StatusCode acacia_skinned_mesh_renderer_find_blend_shape_native(Entity entity, IntPtr name_ptr, int name_len, IntPtr out_index);
+
+    internal static StatusCode acacia_skinned_mesh_renderer_find_blend_shape(Entity entity, IntPtr name_ptr, int name_len, IntPtr out_index)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_skinned_mesh_renderer_find_blend_shape_native(entity, name_ptr, name_len, out_index);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_skinned_mesh_renderer_find_blend_shape_native(entity, name_ptr, name_len, out_index);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_skinned_mesh_renderer_find_blend_shape", __ffiStart);
+        }
+    }
 
     /// <summary>Set a blend shape weight by target index on a SkinnedMeshRenderer.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_skinned_mesh_renderer_set_blend_shape_weight_index")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_skinned_mesh_renderer_set_blend_shape_weight_index(Entity entity, uint index, float weight);
+    private static partial StatusCode acacia_skinned_mesh_renderer_set_blend_shape_weight_index_native(Entity entity, uint index, float weight);
+
+    internal static StatusCode acacia_skinned_mesh_renderer_set_blend_shape_weight_index(Entity entity, uint index, float weight)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_skinned_mesh_renderer_set_blend_shape_weight_index_native(entity, index, weight);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_skinned_mesh_renderer_set_blend_shape_weight_index_native(entity, index, weight);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_skinned_mesh_renderer_set_blend_shape_weight_index", __ffiStart);
+        }
+    }
 
     /// <summary>Read a blend shape weight by target index from a SkinnedMeshRenderer.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_skinned_mesh_renderer_get_blend_shape_weight_index")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_skinned_mesh_renderer_get_blend_shape_weight_index(Entity entity, uint index, IntPtr out_weight);
+    private static partial StatusCode acacia_skinned_mesh_renderer_get_blend_shape_weight_index_native(Entity entity, uint index, IntPtr out_weight);
+
+    internal static StatusCode acacia_skinned_mesh_renderer_get_blend_shape_weight_index(Entity entity, uint index, IntPtr out_weight)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_skinned_mesh_renderer_get_blend_shape_weight_index_native(entity, index, out_weight);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_skinned_mesh_renderer_get_blend_shape_weight_index_native(entity, index, out_weight);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_skinned_mesh_renderer_get_blend_shape_weight_index", __ffiStart);
+        }
+    }
 
     /// <summary>Read the MeshFilter3D component from an entity.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_mesh_filter_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_mesh_filter_get(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_mesh_filter_get_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_mesh_filter_get(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_mesh_filter_get_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_mesh_filter_get_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_mesh_filter_get", __ffiStart);
+        }
+    }
 
     /// <summary>Write the MeshFilter3D component on an entity.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_mesh_filter_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_mesh_filter_set(Entity entity, IntPtr data);
+    private static partial StatusCode acacia_mesh_filter_set_native(Entity entity, IntPtr data);
+
+    internal static StatusCode acacia_mesh_filter_set(Entity entity, IntPtr data)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_mesh_filter_set_native(entity, data);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_mesh_filter_set_native(entity, data);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_mesh_filter_set", __ffiStart);
+        }
+    }
 
     /// <summary>Read the Decal component from an entity.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_decal_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_decal_get(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_decal_get_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_decal_get(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_decal_get_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_decal_get_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_decal_get", __ffiStart);
+        }
+    }
 
     /// <summary>Write the Decal component on an entity.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_decal_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_decal_set(Entity entity, IntPtr data);
+    private static partial StatusCode acacia_decal_set_native(Entity entity, IntPtr data);
+
+    internal static StatusCode acacia_decal_set(Entity entity, IntPtr data)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_decal_set_native(entity, data);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_decal_set_native(entity, data);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_decal_set", __ffiStart);
+        }
+    }
 
     /// <summary>Read the BillboardRenderer component from an entity.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_billboard_renderer_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_billboard_renderer_get(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_billboard_renderer_get_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_billboard_renderer_get(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_billboard_renderer_get_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_billboard_renderer_get_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_billboard_renderer_get", __ffiStart);
+        }
+    }
 
     /// <summary>Write the BillboardRenderer component on an entity.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_billboard_renderer_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_billboard_renderer_set(Entity entity, IntPtr data);
+    private static partial StatusCode acacia_billboard_renderer_set_native(Entity entity, IntPtr data);
+
+    internal static StatusCode acacia_billboard_renderer_set(Entity entity, IntPtr data)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_billboard_renderer_set_native(entity, data);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_billboard_renderer_set_native(entity, data);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_billboard_renderer_set", __ffiStart);
+        }
+    }
 
     /// <summary>Read the entity's name into the caller-provided buffer. Returns bytes written.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_get_name")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_entity_get_name(Entity entity, IntPtr out_buf, int buf_len);
+    private static partial int acacia_entity_get_name_native(Entity entity, IntPtr out_buf, int buf_len);
+
+    internal static int acacia_entity_get_name(Entity entity, IntPtr out_buf, int buf_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_entity_get_name_native(entity, out_buf, buf_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_entity_get_name_native(entity, out_buf, buf_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_entity_get_name", __ffiStart);
+        }
+    }
 
     /// <summary>Set the entity's name from a UTF-8 string.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_set_name")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_entity_set_name(Entity entity, IntPtr name_ptr, int name_len);
+    private static partial StatusCode acacia_entity_set_name_native(Entity entity, IntPtr name_ptr, int name_len);
+
+    internal static StatusCode acacia_entity_set_name(Entity entity, IntPtr name_ptr, int name_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_entity_set_name_native(entity, name_ptr, name_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_entity_set_name_native(entity, name_ptr, name_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_entity_set_name", __ffiStart);
+        }
+    }
 
     /// <summary>Synchronously compute a path. Returns the number of waypoints written, or a negative status code on error. Truncates silently when the path exceeds out_capacity (out_count is still set to the total point count).</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_find_path")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_nav_find_path(Vec3 start, Vec3 goal, uint agent_type_id, IntPtr out_waypoints, uint out_capacity, IntPtr out_count, IntPtr out_is_complete, IntPtr out_total_length);
+    private static partial int acacia_nav_find_path_native(Vec3 start, Vec3 goal, uint agent_type_id, IntPtr out_waypoints, uint out_capacity, IntPtr out_count, IntPtr out_is_complete, IntPtr out_total_length);
+
+    internal static int acacia_nav_find_path(Vec3 start, Vec3 goal, uint agent_type_id, IntPtr out_waypoints, uint out_capacity, IntPtr out_count, IntPtr out_is_complete, IntPtr out_total_length)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_nav_find_path_native(start, goal, agent_type_id, out_waypoints, out_capacity, out_count, out_is_complete, out_total_length);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_nav_find_path_native(start, goal, agent_type_id, out_waypoints, out_capacity, out_count, out_is_complete, out_total_length);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_find_path", __ffiStart);
+        }
+    }
 
     /// <summary>Begin an asynchronous pathfind. Returns an opaque handle (0 on error).</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_find_path_async")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial ulong acacia_nav_find_path_async(Vec3 start, Vec3 goal, uint agent_type_id);
+    private static partial ulong acacia_nav_find_path_async_native(Vec3 start, Vec3 goal, uint agent_type_id);
+
+    internal static ulong acacia_nav_find_path_async(Vec3 start, Vec3 goal, uint agent_type_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_nav_find_path_async_native(start, goal, agent_type_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_nav_find_path_async_native(start, goal, agent_type_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_find_path_async", __ffiStart);
+        }
+    }
 
     /// <summary>Whether the asynchronous pathfind handle has completed.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_path_handle_is_complete")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_nav_path_handle_is_complete(ulong handle);
+    private static partial byte acacia_nav_path_handle_is_complete_native(ulong handle);
+
+    internal static byte acacia_nav_path_handle_is_complete(ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_nav_path_handle_is_complete_native(handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_nav_path_handle_is_complete_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_path_handle_is_complete", __ffiStart);
+        }
+    }
 
     /// <summary>Consume an async path handle. Returns the number of waypoints written, or a negative status code if the handle is invalid or still pending.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_path_handle_try_take")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_nav_path_handle_try_take(ulong handle, IntPtr out_waypoints, uint out_capacity, IntPtr out_count, IntPtr out_is_complete, IntPtr out_total_length);
+    private static partial int acacia_nav_path_handle_try_take_native(ulong handle, IntPtr out_waypoints, uint out_capacity, IntPtr out_count, IntPtr out_is_complete, IntPtr out_total_length);
+
+    internal static int acacia_nav_path_handle_try_take(ulong handle, IntPtr out_waypoints, uint out_capacity, IntPtr out_count, IntPtr out_is_complete, IntPtr out_total_length)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_nav_path_handle_try_take_native(handle, out_waypoints, out_capacity, out_count, out_is_complete, out_total_length);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_nav_path_handle_try_take_native(handle, out_waypoints, out_capacity, out_count, out_is_complete, out_total_length);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_path_handle_try_take", __ffiStart);
+        }
+    }
 
     /// <summary>Release an async path handle without consuming its result.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_path_handle_destroy")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial void acacia_nav_path_handle_destroy(ulong handle);
+    private static partial void acacia_nav_path_handle_destroy_native(ulong handle);
+
+    internal static void acacia_nav_path_handle_destroy(ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            acacia_nav_path_handle_destroy_native(handle);
+            return;
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            acacia_nav_path_handle_destroy_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_path_handle_destroy", __ffiStart);
+        }
+    }
 
     /// <summary>Find the nearest point on the navmesh within max_distance of world_pos. Returns 1 for hit, 0 for no hit, 255 for invalid runtime state.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_sample_position")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_nav_sample_position(Vec3 world_pos, float max_distance, uint agent_type_id, IntPtr out_hit);
+    private static partial byte acacia_nav_sample_position_native(Vec3 world_pos, float max_distance, uint agent_type_id, IntPtr out_hit);
+
+    internal static byte acacia_nav_sample_position(Vec3 world_pos, float max_distance, uint agent_type_id, IntPtr out_hit)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_nav_sample_position_native(world_pos, max_distance, agent_type_id, out_hit);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_nav_sample_position_native(world_pos, max_distance, agent_type_id, out_hit);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_sample_position", __ffiStart);
+        }
+    }
 
     /// <summary>Trace a ray across the navmesh surface. Returns 1 if the ray exited the mesh, 0 if it did not, 255 for invalid runtime state.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_raycast")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_nav_raycast(Vec3 start, Vec3 end, uint agent_type_id, IntPtr out_hit);
+    private static partial byte acacia_nav_raycast_native(Vec3 start, Vec3 end, uint agent_type_id, IntPtr out_hit);
+
+    internal static byte acacia_nav_raycast(Vec3 start, Vec3 end, uint agent_type_id, IntPtr out_hit)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_nav_raycast_native(start, end, agent_type_id, out_hit);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_nav_raycast_native(start, end, agent_type_id, out_hit);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_raycast", __ffiStart);
+        }
+    }
 
     /// <summary>Whether the goal polygon is reachable from the start polygon for the given agent type. Returns 1 for reachable, 0 for unreachable, 255 for invalid runtime state.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_is_reachable")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_nav_is_reachable(Vec3 start, Vec3 goal, uint agent_type_id);
+    private static partial byte acacia_nav_is_reachable_native(Vec3 start, Vec3 goal, uint agent_type_id);
+
+    internal static byte acacia_nav_is_reachable(Vec3 start, Vec3 goal, uint agent_type_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_nav_is_reachable_native(start, goal, agent_type_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_nav_is_reachable_native(start, goal, agent_type_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_is_reachable", __ffiStart);
+        }
+    }
 
     /// <summary>Override the traversal cost for the given navmesh area on the given agent type's query.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_set_area_cost")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_nav_set_area_cost(uint agent_type_id, uint area_index, float cost);
+    private static partial StatusCode acacia_nav_set_area_cost_native(uint agent_type_id, uint area_index, float cost);
+
+    internal static StatusCode acacia_nav_set_area_cost(uint agent_type_id, uint area_index, float cost)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_nav_set_area_cost_native(agent_type_id, area_index, cost);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_nav_set_area_cost_native(agent_type_id, area_index, cost);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_set_area_cost", __ffiStart);
+        }
+    }
 
     /// <summary>Read the current traversal cost for the given navmesh area on the given agent type's query.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_get_area_cost")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial float acacia_nav_get_area_cost(uint agent_type_id, uint area_index);
+    private static partial float acacia_nav_get_area_cost_native(uint agent_type_id, uint area_index);
+
+    internal static float acacia_nav_get_area_cost(uint agent_type_id, uint area_index)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_nav_get_area_cost_native(agent_type_id, area_index);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_nav_get_area_cost_native(agent_type_id, area_index);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_get_area_cost", __ffiStart);
+        }
+    }
 
     /// <summary>Set a new destination on the entity's NavMeshAgent. Returns 1 if the destination changed, 0 if unchanged, 255 for invalid runtime state.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent_set_destination")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_nav_agent_set_destination(Entity entity, Vec3 target);
+    private static partial byte acacia_nav_agent_set_destination_native(Entity entity, Vec3 target);
+
+    internal static byte acacia_nav_agent_set_destination(Entity entity, Vec3 target)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_nav_agent_set_destination_native(entity, target);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_nav_agent_set_destination_native(entity, target);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_agent_set_destination", __ffiStart);
+        }
+    }
 
     /// <summary>Cancel the active path on the entity's NavMeshAgent.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent_reset_path")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_nav_agent_reset_path(Entity entity);
+    private static partial StatusCode acacia_nav_agent_reset_path_native(Entity entity);
+
+    internal static StatusCode acacia_nav_agent_reset_path(Entity entity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_nav_agent_reset_path_native(entity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_nav_agent_reset_path_native(entity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_agent_reset_path", __ffiStart);
+        }
+    }
 
     /// <summary>Teleport the entity's NavMeshAgent and invalidate its cached path.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent_warp")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_nav_agent_warp(Entity entity, Vec3 position);
+    private static partial StatusCode acacia_nav_agent_warp_native(Entity entity, Vec3 position);
+
+    internal static StatusCode acacia_nav_agent_warp(Entity entity, Vec3 position)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_nav_agent_warp_native(entity, position);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_nav_agent_warp_native(entity, position);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_agent_warp", __ffiStart);
+        }
+    }
 
     /// <summary>Move the entity's NavMeshAgent by a relative offset (does not touch the destination or cached path).</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent_move")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_nav_agent_move(Entity entity, Vec3 offset);
+    private static partial StatusCode acacia_nav_agent_move_native(Entity entity, Vec3 offset);
+
+    internal static StatusCode acacia_nav_agent_move(Entity entity, Vec3 offset)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_nav_agent_move_native(entity, offset);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_nav_agent_move_native(entity, offset);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_agent_move", __ffiStart);
+        }
+    }
 
     /// <summary>Mark the active off-mesh link traversal complete on the entity's NavMeshAgent.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent_complete_off_mesh_link")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_nav_agent_complete_off_mesh_link(Entity entity);
+    private static partial StatusCode acacia_nav_agent_complete_off_mesh_link_native(Entity entity);
+
+    internal static StatusCode acacia_nav_agent_complete_off_mesh_link(Entity entity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_nav_agent_complete_off_mesh_link_native(entity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_nav_agent_complete_off_mesh_link_native(entity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_nav_agent_complete_off_mesh_link", __ffiStart);
+        }
+    }
 
     /// <summary>Read the current velocity of the entity's NavMeshAgent. Returns 1 on success, 255 on invalid runtime state.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent_get_velocity")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_nav_agent_get_velocity(Entity entity, IntPtr @out);
+    private static partial byte acacia_nav_agent_get_velocity_native(Entity entity, IntPtr @out);
+
+    internal static byte acacia_nav_agent_get_velocity(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_nav_agent_get_velocity_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_nav_agent_get_velocity_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_agent_get_velocity", __ffiStart);
+        }
+    }
 
     /// <summary>Read the pre-RVO preferred velocity of the entity's NavMeshAgent. Returns 1 on success, 255 on invalid runtime state.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent_get_desired_velocity")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_nav_agent_get_desired_velocity(Entity entity, IntPtr @out);
+    private static partial byte acacia_nav_agent_get_desired_velocity_native(Entity entity, IntPtr @out);
+
+    internal static byte acacia_nav_agent_get_desired_velocity(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_nav_agent_get_desired_velocity_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_nav_agent_get_desired_velocity_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_agent_get_desired_velocity", __ffiStart);
+        }
+    }
 
     /// <summary>Whether the entity's NavMeshAgent currently has a computed path. Returns 1 for true, 0 for false, 255 for invalid runtime state.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent_has_path")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_nav_agent_has_path(Entity entity);
+    private static partial byte acacia_nav_agent_has_path_native(Entity entity);
+
+    internal static byte acacia_nav_agent_has_path(Entity entity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_nav_agent_has_path_native(entity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_nav_agent_has_path_native(entity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_agent_has_path", __ffiStart);
+        }
+    }
 
     /// <summary>Whether the entity's NavMeshAgent has an active destination but no computed path yet. Returns 1 for true, 0 for false, 255 for invalid runtime state.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent_path_pending")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_nav_agent_path_pending(Entity entity);
+    private static partial byte acacia_nav_agent_path_pending_native(Entity entity);
+
+    internal static byte acacia_nav_agent_path_pending(Entity entity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_nav_agent_path_pending_native(entity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_nav_agent_path_pending_native(entity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_agent_path_pending", __ffiStart);
+        }
+    }
 
     /// <summary>Whether the entity's NavMeshAgent is currently paused at an off-mesh link. Returns 1 for true, 0 for false, 255 for invalid runtime state.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent_is_on_off_mesh_link")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_nav_agent_is_on_off_mesh_link(Entity entity);
+    private static partial byte acacia_nav_agent_is_on_off_mesh_link_native(Entity entity);
+
+    internal static byte acacia_nav_agent_is_on_off_mesh_link(Entity entity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_nav_agent_is_on_off_mesh_link_native(entity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_nav_agent_is_on_off_mesh_link_native(entity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_nav_agent_is_on_off_mesh_link", __ffiStart);
+        }
+    }
 
     /// <summary>Read the active off-mesh link an entity's NavMeshAgent is traversing. Returns 1 when data was written, 0 when the agent has no active link, 255 for invalid runtime state. Use acacia_nav_agent_get_current_off_mesh_link_tag to read the tag bytes.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent_get_current_off_mesh_link")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_nav_agent_get_current_off_mesh_link(Entity entity, IntPtr out_data);
+    private static partial byte acacia_nav_agent_get_current_off_mesh_link_native(Entity entity, IntPtr out_data);
+
+    internal static byte acacia_nav_agent_get_current_off_mesh_link(Entity entity, IntPtr out_data)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_nav_agent_get_current_off_mesh_link_native(entity, out_data);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_nav_agent_get_current_off_mesh_link_native(entity, out_data);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_nav_agent_get_current_off_mesh_link", __ffiStart);
+        }
+    }
 
     /// <summary>Copy the UTF-8 tag bytes of the entity's current off-mesh link into out_tag. Returns the number of bytes written, or the required buffer size (negative for truncation) following the same convention as acacia_nav_find_path.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent_get_current_off_mesh_link_tag")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_nav_agent_get_current_off_mesh_link_tag(Entity entity, IntPtr out_tag, uint out_capacity);
+    private static partial int acacia_nav_agent_get_current_off_mesh_link_tag_native(Entity entity, IntPtr out_tag, uint out_capacity);
+
+    internal static int acacia_nav_agent_get_current_off_mesh_link_tag(Entity entity, IntPtr out_tag, uint out_capacity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_nav_agent_get_current_off_mesh_link_tag_native(entity, out_tag, out_capacity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_nav_agent_get_current_off_mesh_link_tag_native(entity, out_tag, out_capacity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_nav_agent_get_current_off_mesh_link_tag", __ffiStart);
+        }
+    }
 
     /// <summary>Whether the entity's NavMeshAgent has reached its destination. Returns 1 for true, 0 for false, 255 for invalid runtime state.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent_has_reached")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_nav_agent_has_reached(Entity entity);
+    private static partial byte acacia_nav_agent_has_reached_native(Entity entity);
+
+    internal static byte acacia_nav_agent_has_reached(Entity entity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_nav_agent_has_reached_native(entity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_nav_agent_has_reached_native(entity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_agent_has_reached", __ffiStart);
+        }
+    }
 
     /// <summary>Read the current destination of the entity's NavMeshAgent. Returns 1 if a destination is set, 0 if no destination is set, 255 for invalid runtime state.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent_get_destination")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_nav_agent_get_destination(Entity entity, IntPtr @out);
+    private static partial byte acacia_nav_agent_get_destination_native(Entity entity, IntPtr @out);
+
+    internal static byte acacia_nav_agent_get_destination(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_nav_agent_get_destination_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_nav_agent_get_destination_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_agent_get_destination", __ffiStart);
+        }
+    }
 
     /// <summary>Distance from the next waypoint through the remaining path on the entity's NavMeshAgent.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent_remaining_distance")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial float acacia_nav_agent_remaining_distance(Entity entity);
+    private static partial float acacia_nav_agent_remaining_distance_native(Entity entity);
+
+    internal static float acacia_nav_agent_remaining_distance(Entity entity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_nav_agent_remaining_distance_native(entity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_nav_agent_remaining_distance_native(entity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_agent_remaining_distance", __ffiStart);
+        }
+    }
 
     /// <summary>Copy the current path of the entity's NavMeshAgent into the caller buffer.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent_get_path")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_nav_agent_get_path(Entity entity, IntPtr out_waypoints, uint out_capacity, IntPtr out_count, IntPtr out_is_complete, IntPtr out_total_length);
+    private static partial int acacia_nav_agent_get_path_native(Entity entity, IntPtr out_waypoints, uint out_capacity, IntPtr out_count, IntPtr out_is_complete, IntPtr out_total_length);
+
+    internal static int acacia_nav_agent_get_path(Entity entity, IntPtr out_waypoints, uint out_capacity, IntPtr out_count, IntPtr out_is_complete, IntPtr out_total_length)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_nav_agent_get_path_native(entity, out_waypoints, out_capacity, out_count, out_is_complete, out_total_length);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_nav_agent_get_path_native(entity, out_waypoints, out_capacity, out_count, out_is_complete, out_total_length);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_agent_get_path", __ffiStart);
+        }
+    }
 
     /// <summary>Set a new destination on the entity's NavMeshAgent2D. Returns 1 if the destination changed, 0 if unchanged, 255 for invalid runtime state.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent2d_set_destination")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_nav_agent2d_set_destination(Entity entity, Vec2 target);
+    private static partial byte acacia_nav_agent2d_set_destination_native(Entity entity, Vec2 target);
+
+    internal static byte acacia_nav_agent2d_set_destination(Entity entity, Vec2 target)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_nav_agent2d_set_destination_native(entity, target);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_nav_agent2d_set_destination_native(entity, target);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_agent2d_set_destination", __ffiStart);
+        }
+    }
 
     /// <summary>Cancel the active path on the entity's NavMeshAgent2D.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent2d_reset_path")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_nav_agent2d_reset_path(Entity entity);
+    private static partial StatusCode acacia_nav_agent2d_reset_path_native(Entity entity);
+
+    internal static StatusCode acacia_nav_agent2d_reset_path(Entity entity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_nav_agent2d_reset_path_native(entity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_nav_agent2d_reset_path_native(entity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_agent2d_reset_path", __ffiStart);
+        }
+    }
 
     /// <summary>Teleport the entity's NavMeshAgent2D and invalidate its cached path.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent2d_warp")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_nav_agent2d_warp(Entity entity, Vec2 position);
+    private static partial StatusCode acacia_nav_agent2d_warp_native(Entity entity, Vec2 position);
+
+    internal static StatusCode acacia_nav_agent2d_warp(Entity entity, Vec2 position)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_nav_agent2d_warp_native(entity, position);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_nav_agent2d_warp_native(entity, position);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_agent2d_warp", __ffiStart);
+        }
+    }
 
     /// <summary>Move the entity's NavMeshAgent2D by a relative offset.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent2d_move")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_nav_agent2d_move(Entity entity, Vec2 offset);
+    private static partial StatusCode acacia_nav_agent2d_move_native(Entity entity, Vec2 offset);
+
+    internal static StatusCode acacia_nav_agent2d_move(Entity entity, Vec2 offset)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_nav_agent2d_move_native(entity, offset);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_nav_agent2d_move_native(entity, offset);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_agent2d_move", __ffiStart);
+        }
+    }
 
     /// <summary>Read the current velocity of the entity's NavMeshAgent2D. Returns 1 on success, 255 on invalid runtime state.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent2d_get_velocity")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_nav_agent2d_get_velocity(Entity entity, IntPtr @out);
+    private static partial byte acacia_nav_agent2d_get_velocity_native(Entity entity, IntPtr @out);
+
+    internal static byte acacia_nav_agent2d_get_velocity(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_nav_agent2d_get_velocity_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_nav_agent2d_get_velocity_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_agent2d_get_velocity", __ffiStart);
+        }
+    }
 
     /// <summary>Read the pre-RVO preferred velocity of the entity's NavMeshAgent2D. Returns 1 on success, 255 on invalid runtime state.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent2d_get_desired_velocity")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_nav_agent2d_get_desired_velocity(Entity entity, IntPtr @out);
+    private static partial byte acacia_nav_agent2d_get_desired_velocity_native(Entity entity, IntPtr @out);
+
+    internal static byte acacia_nav_agent2d_get_desired_velocity(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_nav_agent2d_get_desired_velocity_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_nav_agent2d_get_desired_velocity_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_agent2d_get_desired_velocity", __ffiStart);
+        }
+    }
 
     /// <summary>Whether the entity's NavMeshAgent2D currently has a computed path. Returns 1 for true, 0 for false, 255 for invalid runtime state.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent2d_has_path")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_nav_agent2d_has_path(Entity entity);
+    private static partial byte acacia_nav_agent2d_has_path_native(Entity entity);
+
+    internal static byte acacia_nav_agent2d_has_path(Entity entity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_nav_agent2d_has_path_native(entity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_nav_agent2d_has_path_native(entity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_agent2d_has_path", __ffiStart);
+        }
+    }
 
     /// <summary>Whether the entity's NavMeshAgent2D has an active destination but no computed path yet. Returns 1 for true, 0 for false, 255 for invalid runtime state.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent2d_path_pending")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_nav_agent2d_path_pending(Entity entity);
+    private static partial byte acacia_nav_agent2d_path_pending_native(Entity entity);
+
+    internal static byte acacia_nav_agent2d_path_pending(Entity entity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_nav_agent2d_path_pending_native(entity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_nav_agent2d_path_pending_native(entity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_agent2d_path_pending", __ffiStart);
+        }
+    }
 
     /// <summary>Whether the entity's NavMeshAgent2D has reached its destination. Returns 1 for true, 0 for false, 255 for invalid runtime state.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent2d_has_reached")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_nav_agent2d_has_reached(Entity entity);
+    private static partial byte acacia_nav_agent2d_has_reached_native(Entity entity);
+
+    internal static byte acacia_nav_agent2d_has_reached(Entity entity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_nav_agent2d_has_reached_native(entity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_nav_agent2d_has_reached_native(entity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_agent2d_has_reached", __ffiStart);
+        }
+    }
 
     /// <summary>Read the current destination of the entity's NavMeshAgent2D. Returns 1 if a destination is set, 0 if no destination is set, 255 for invalid runtime state.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent2d_get_destination")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_nav_agent2d_get_destination(Entity entity, IntPtr @out);
+    private static partial byte acacia_nav_agent2d_get_destination_native(Entity entity, IntPtr @out);
+
+    internal static byte acacia_nav_agent2d_get_destination(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_nav_agent2d_get_destination_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_nav_agent2d_get_destination_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_agent2d_get_destination", __ffiStart);
+        }
+    }
 
     /// <summary>Distance from the next waypoint through the remaining path on the entity's NavMeshAgent2D.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent2d_remaining_distance")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial float acacia_nav_agent2d_remaining_distance(Entity entity);
+    private static partial float acacia_nav_agent2d_remaining_distance_native(Entity entity);
+
+    internal static float acacia_nav_agent2d_remaining_distance(Entity entity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_nav_agent2d_remaining_distance_native(entity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_nav_agent2d_remaining_distance_native(entity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_agent2d_remaining_distance", __ffiStart);
+        }
+    }
 
     /// <summary>Copy the current path of the entity's NavMeshAgent2D into the caller buffer.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent2d_get_path")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_nav_agent2d_get_path(Entity entity, IntPtr out_waypoints, uint out_capacity, IntPtr out_count, IntPtr out_is_complete, IntPtr out_total_length);
+    private static partial int acacia_nav_agent2d_get_path_native(Entity entity, IntPtr out_waypoints, uint out_capacity, IntPtr out_count, IntPtr out_is_complete, IntPtr out_total_length);
+
+    internal static int acacia_nav_agent2d_get_path(Entity entity, IntPtr out_waypoints, uint out_capacity, IntPtr out_count, IntPtr out_is_complete, IntPtr out_total_length)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_nav_agent2d_get_path_native(entity, out_waypoints, out_capacity, out_count, out_is_complete, out_total_length);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_nav_agent2d_get_path_native(entity, out_waypoints, out_capacity, out_count, out_is_complete, out_total_length);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_agent2d_get_path", __ffiStart);
+        }
+    }
 
     /// <summary>Allocate a new tiled navmesh and return an opaque handle (0 on error).</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tiled_nav_create")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial ulong acacia_tiled_nav_create(float tile_size, uint agent_type_id);
+    private static partial ulong acacia_tiled_nav_create_native(float tile_size, uint agent_type_id);
+
+    internal static ulong acacia_tiled_nav_create(float tile_size, uint agent_type_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tiled_nav_create_native(tile_size, agent_type_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tiled_nav_create_native(tile_size, agent_type_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tiled_nav_create", __ffiStart);
+        }
+    }
 
     /// <summary>Release a tiled navmesh handle. No-op on invalid handles.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tiled_nav_destroy")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial void acacia_tiled_nav_destroy(ulong handle);
+    private static partial void acacia_tiled_nav_destroy_native(ulong handle);
+
+    internal static void acacia_tiled_nav_destroy(ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            acacia_tiled_nav_destroy_native(handle);
+            return;
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            acacia_tiled_nav_destroy_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tiled_nav_destroy", __ffiStart);
+        }
+    }
 
     /// <summary>Load an ATIL-encoded tile blob into the tiled navmesh. Returns the loaded tile's x coordinate on success, or a negative status code on error.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tiled_nav_load_tile_from_bytes")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_tiled_nav_load_tile_from_bytes(ulong handle, IntPtr bytes, uint len);
+    private static partial int acacia_tiled_nav_load_tile_from_bytes_native(ulong handle, IntPtr bytes, uint len);
+
+    internal static int acacia_tiled_nav_load_tile_from_bytes(ulong handle, IntPtr bytes, uint len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tiled_nav_load_tile_from_bytes_native(handle, bytes, len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tiled_nav_load_tile_from_bytes_native(handle, bytes, len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tiled_nav_load_tile_from_bytes", __ffiStart);
+        }
+    }
 
     /// <summary>Unload the tile at (x, z). Returns 1 when the tile was loaded and is now removed, 0 when absent, 255 for invalid handle.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tiled_nav_unload_tile")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_tiled_nav_unload_tile(ulong handle, int x, int z);
+    private static partial byte acacia_tiled_nav_unload_tile_native(ulong handle, int x, int z);
+
+    internal static byte acacia_tiled_nav_unload_tile(ulong handle, int x, int z)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tiled_nav_unload_tile_native(handle, x, z);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tiled_nav_unload_tile_native(handle, x, z);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tiled_nav_unload_tile", __ffiStart);
+        }
+    }
 
     /// <summary>Synchronously compute a path across the tiled navmesh. Follows the same return-code conventions as acacia_nav_find_path.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tiled_nav_find_path")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_tiled_nav_find_path(ulong handle, Vec3 start, Vec3 goal, IntPtr out_waypoints, uint out_capacity, IntPtr out_count, IntPtr out_is_complete, IntPtr out_total_length);
+    private static partial int acacia_tiled_nav_find_path_native(ulong handle, Vec3 start, Vec3 goal, IntPtr out_waypoints, uint out_capacity, IntPtr out_count, IntPtr out_is_complete, IntPtr out_total_length);
+
+    internal static int acacia_tiled_nav_find_path(ulong handle, Vec3 start, Vec3 goal, IntPtr out_waypoints, uint out_capacity, IntPtr out_count, IntPtr out_is_complete, IntPtr out_total_length)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tiled_nav_find_path_native(handle, start, goal, out_waypoints, out_capacity, out_count, out_is_complete, out_total_length);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tiled_nav_find_path_native(handle, start, goal, out_waypoints, out_capacity, out_count, out_is_complete, out_total_length);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tiled_nav_find_path", __ffiStart);
+        }
+    }
 
     /// <summary>Register the tiled navmesh identified by `tiled_handle` with the world's NavigationWorld so spawned NavMeshAgents of `agent_type_id` path against it. Returns 1 on success, 255 on invalid handle or missing world.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_world_register_tiled")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_nav_world_register_tiled(uint agent_type_id, ulong tiled_handle);
+    private static partial byte acacia_nav_world_register_tiled_native(uint agent_type_id, ulong tiled_handle);
+
+    internal static byte acacia_nav_world_register_tiled(uint agent_type_id, ulong tiled_handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_nav_world_register_tiled_native(agent_type_id, tiled_handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_nav_world_register_tiled_native(agent_type_id, tiled_handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_world_register_tiled", __ffiStart);
+        }
+    }
 
     /// <summary>Unregister the tiled navmesh previously registered for `agent_type_id`. Returns 1 if an entry was removed, 0 if none was registered, 255 for invalid runtime state.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_world_unregister_tiled")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_nav_world_unregister_tiled(uint agent_type_id);
+    private static partial byte acacia_nav_world_unregister_tiled_native(uint agent_type_id);
+
+    internal static byte acacia_nav_world_unregister_tiled(uint agent_type_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_nav_world_unregister_tiled_native(agent_type_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_nav_world_unregister_tiled_native(agent_type_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_world_unregister_tiled", __ffiStart);
+        }
+    }
 
     /// <summary>Bake a tile-aware navmesh (wrap-and-split) from the supplied triangle surface and return an iterator handle (0 on error).</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_bake_tiled")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial ulong acacia_nav_bake_tiled(IntPtr vertices, uint vertex_count, IntPtr indices, uint index_count, FfiNavMeshBakeSettings settings, float tile_size, uint agent_type_id);
+    private static partial ulong acacia_nav_bake_tiled_native(IntPtr vertices, uint vertex_count, IntPtr indices, uint index_count, FfiNavMeshBakeSettings settings, float tile_size, uint agent_type_id);
+
+    internal static ulong acacia_nav_bake_tiled(IntPtr vertices, uint vertex_count, IntPtr indices, uint index_count, FfiNavMeshBakeSettings settings, float tile_size, uint agent_type_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_nav_bake_tiled_native(vertices, vertex_count, indices, index_count, settings, tile_size, agent_type_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_nav_bake_tiled_native(vertices, vertex_count, indices, index_count, settings, tile_size, agent_type_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_bake_tiled", __ffiStart);
+        }
+    }
 
     /// <summary>Number of tiles produced by a bake_tiled handle, or -1 when the handle is invalid.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_bake_tiled_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_nav_bake_tiled_count(ulong handle);
+    private static partial int acacia_nav_bake_tiled_count_native(ulong handle);
+
+    internal static int acacia_nav_bake_tiled_count(ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_nav_bake_tiled_count_native(handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_nav_bake_tiled_count_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_bake_tiled_count", __ffiStart);
+        }
+    }
 
     /// <summary>Fetch the tile coordinate and required buffer length for the tile at iterator slot `index`. Returns false when the handle is invalid or the index is out of range.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_bake_tiled_get_tile")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_nav_bake_tiled_get_tile(ulong handle, uint index, IntPtr out_x, IntPtr out_z, IntPtr out_byte_len);
+    private static partial byte acacia_nav_bake_tiled_get_tile_native(ulong handle, uint index, IntPtr out_x, IntPtr out_z, IntPtr out_byte_len);
+
+    internal static byte acacia_nav_bake_tiled_get_tile(ulong handle, uint index, IntPtr out_x, IntPtr out_z, IntPtr out_byte_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_nav_bake_tiled_get_tile_native(handle, index, out_x, out_z, out_byte_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_nav_bake_tiled_get_tile_native(handle, index, out_x, out_z, out_byte_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_bake_tiled_get_tile", __ffiStart);
+        }
+    }
 
     /// <summary>Copy the ATIL bytes for the tile at iterator slot `index` into the caller buffer. Returns the number of bytes written, or a negative status code (-1 truncated, -2 invalid handle / index).</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_bake_tiled_copy_bytes")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_nav_bake_tiled_copy_bytes(ulong handle, uint index, IntPtr out_buf, uint buf_cap);
+    private static partial int acacia_nav_bake_tiled_copy_bytes_native(ulong handle, uint index, IntPtr out_buf, uint buf_cap);
+
+    internal static int acacia_nav_bake_tiled_copy_bytes(ulong handle, uint index, IntPtr out_buf, uint buf_cap)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_nav_bake_tiled_copy_bytes_native(handle, index, out_buf, buf_cap);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_nav_bake_tiled_copy_bytes_native(handle, index, out_buf, buf_cap);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_bake_tiled_copy_bytes", __ffiStart);
+        }
+    }
 
     /// <summary>Release the iterator slab entry identified by `handle`. Returns true when an entry was removed.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_bake_tiled_destroy")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_nav_bake_tiled_destroy(ulong handle);
+    private static partial byte acacia_nav_bake_tiled_destroy_native(ulong handle);
+
+    internal static byte acacia_nav_bake_tiled_destroy(ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_nav_bake_tiled_destroy_native(handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_nav_bake_tiled_destroy_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_bake_tiled_destroy", __ffiStart);
+        }
+    }
 
     /// <summary>Allocate a fresh empty NavMeshBuilder and return its non-zero handle.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_builder_create")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial ulong acacia_nav_builder_create();
+    private static partial ulong acacia_nav_builder_create_native();
+
+    internal static ulong acacia_nav_builder_create()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_nav_builder_create_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_nav_builder_create_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_nav_builder_create", __ffiStart);
+        }
+    }
 
     /// <summary>Release the builder identified by `handle`. Returns true when an entry was removed.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_builder_destroy")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_nav_builder_destroy(ulong handle);
+    private static partial byte acacia_nav_builder_destroy_native(ulong handle);
+
+    internal static byte acacia_nav_builder_destroy(ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_nav_builder_destroy_native(handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_nav_builder_destroy_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_nav_builder_destroy", __ffiStart);
+        }
+    }
 
     /// <summary>Clear the builder's staged input without destroying the handle. Returns false for invalid handles.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_builder_clear")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_nav_builder_clear(ulong handle);
+    private static partial byte acacia_nav_builder_clear_native(ulong handle);
+
+    internal static byte acacia_nav_builder_clear(ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_nav_builder_clear_native(handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_nav_builder_clear_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_nav_builder_clear", __ffiStart);
+        }
+    }
 
     /// <summary>Append a triangle surface to the builder. `area_id` is the per-surface area override; pass 0xFF to keep the bake's default Walkable area.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_builder_add_surface")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_nav_builder_add_surface(ulong handle, IntPtr vertices, uint vertex_count, IntPtr indices, uint index_count, byte area_id);
+    private static partial byte acacia_nav_builder_add_surface_native(ulong handle, IntPtr vertices, uint vertex_count, IntPtr indices, uint index_count, byte area_id);
+
+    internal static byte acacia_nav_builder_add_surface(ulong handle, IntPtr vertices, uint vertex_count, IntPtr indices, uint index_count, byte area_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_nav_builder_add_surface_native(handle, vertices, vertex_count, indices, index_count, area_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_nav_builder_add_surface_native(handle, vertices, vertex_count, indices, index_count, area_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_nav_builder_add_surface", __ffiStart);
+        }
+    }
 
     /// <summary>Append a box obstacle to the builder. `rotation_y` is a rotation around the world Y axis (radians).</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_builder_add_obstacle_box")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_nav_builder_add_obstacle_box(ulong handle, Vec3 center, Vec3 half_extents, float rotation_y);
+    private static partial byte acacia_nav_builder_add_obstacle_box_native(ulong handle, Vec3 center, Vec3 half_extents, float rotation_y);
+
+    internal static byte acacia_nav_builder_add_obstacle_box(ulong handle, Vec3 center, Vec3 half_extents, float rotation_y)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_nav_builder_add_obstacle_box_native(handle, center, half_extents, rotation_y);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_nav_builder_add_obstacle_box_native(handle, center, half_extents, rotation_y);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_nav_builder_add_obstacle_box", __ffiStart);
+        }
+    }
 
     /// <summary>Append a cylinder (capsule) obstacle to the builder. Requires positive finite height and radius.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_builder_add_obstacle_capsule")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_nav_builder_add_obstacle_capsule(ulong handle, Vec3 @base, float height, float radius);
+    private static partial byte acacia_nav_builder_add_obstacle_capsule_native(ulong handle, Vec3 @base, float height, float radius);
+
+    internal static byte acacia_nav_builder_add_obstacle_capsule(ulong handle, Vec3 @base, float height, float radius)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_nav_builder_add_obstacle_capsule_native(handle, @base, height, radius);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_nav_builder_add_obstacle_capsule_native(handle, @base, height, radius);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_nav_builder_add_obstacle_capsule", __ffiStart);
+        }
+    }
 
     /// <summary>Append a box area modifier volume to the builder. `min` / `max` are the world-space AABB corners; cells inside the volume are rewritten to `area_id` during bake.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_builder_add_area_modifier")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_nav_builder_add_area_modifier(ulong handle, Vec3 min, Vec3 max, byte area_id);
+    private static partial byte acacia_nav_builder_add_area_modifier_native(ulong handle, Vec3 min, Vec3 max, byte area_id);
+
+    internal static byte acacia_nav_builder_add_area_modifier(ulong handle, Vec3 min, Vec3 max, byte area_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_nav_builder_add_area_modifier_native(handle, min, max, area_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_nav_builder_add_area_modifier_native(handle, min, max, area_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_nav_builder_add_area_modifier", __ffiStart);
+        }
+    }
 
     /// <summary>Append an off-mesh link to the builder. `radius` is the link's traversal half-width.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_builder_add_off_mesh_link")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_nav_builder_add_off_mesh_link(ulong handle, Vec3 start, Vec3 end, float radius, byte bidirectional, byte area_id);
+    private static partial byte acacia_nav_builder_add_off_mesh_link_native(ulong handle, Vec3 start, Vec3 end, float radius, byte bidirectional, byte area_id);
+
+    internal static byte acacia_nav_builder_add_off_mesh_link(ulong handle, Vec3 start, Vec3 end, float radius, byte bidirectional, byte area_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_nav_builder_add_off_mesh_link_native(handle, start, end, radius, bidirectional, area_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_nav_builder_add_off_mesh_link_native(handle, start, end, radius, bidirectional, area_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_nav_builder_add_off_mesh_link", __ffiStart);
+        }
+    }
 
     /// <summary>Bake a tile-aware navmesh through the builder. Returns an iterator handle compatible with acacia_nav_bake_tiled_count / _get_tile / _copy_bytes / _destroy. Returns 0 on error.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_builder_bake_tiled")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial ulong acacia_nav_builder_bake_tiled(ulong handle, FfiNavMeshBakeSettings settings, float tile_size, uint agent_type_id);
+    private static partial ulong acacia_nav_builder_bake_tiled_native(ulong handle, FfiNavMeshBakeSettings settings, float tile_size, uint agent_type_id);
+
+    internal static ulong acacia_nav_builder_bake_tiled(ulong handle, FfiNavMeshBakeSettings settings, float tile_size, uint agent_type_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_nav_builder_bake_tiled_native(handle, settings, tile_size, agent_type_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_nav_builder_bake_tiled_native(handle, settings, tile_size, agent_type_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_nav_builder_bake_tiled", __ffiStart);
+        }
+    }
 
     /// <summary>Install a streaming policy (anchor, prefetch radius, max loaded tile count) on the tiled navmesh `handle` with default retry behaviour (no retries). The policy is consulted on each acacia_tiled_nav_tick_streaming call. Returns false on invalid handle or non-finite arguments.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tiled_nav_set_streaming_policy")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_tiled_nav_set_streaming_policy(ulong handle, float anchor_x, float anchor_y, float anchor_z, float radius, uint max_tiles);
+    private static partial byte acacia_tiled_nav_set_streaming_policy_native(ulong handle, float anchor_x, float anchor_y, float anchor_z, float radius, uint max_tiles);
+
+    internal static byte acacia_tiled_nav_set_streaming_policy(ulong handle, float anchor_x, float anchor_y, float anchor_z, float radius, uint max_tiles)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tiled_nav_set_streaming_policy_native(handle, anchor_x, anchor_y, anchor_z, radius, max_tiles);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tiled_nav_set_streaming_policy_native(handle, anchor_x, anchor_y, anchor_z, radius, max_tiles);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tiled_nav_set_streaming_policy", __ffiStart);
+        }
+    }
 
     /// <summary>Install a streaming policy with an explicit retry policy. Mirrors acacia_tiled_nav_set_streaming_policy but exposes exponential-backoff retry fields. Returns false on invalid handle, non-finite arguments, or backoff_multiplier below 1.0.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tiled_nav_set_streaming_policy_with_retry")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_tiled_nav_set_streaming_policy_with_retry(ulong handle, float anchor_x, float anchor_y, float anchor_z, float radius, uint max_tiles, uint max_retries, uint initial_backoff_ms, float backoff_multiplier, uint max_backoff_ms);
+    private static partial byte acacia_tiled_nav_set_streaming_policy_with_retry_native(ulong handle, float anchor_x, float anchor_y, float anchor_z, float radius, uint max_tiles, uint max_retries, uint initial_backoff_ms, float backoff_multiplier, uint max_backoff_ms);
+
+    internal static byte acacia_tiled_nav_set_streaming_policy_with_retry(ulong handle, float anchor_x, float anchor_y, float anchor_z, float radius, uint max_tiles, uint max_retries, uint initial_backoff_ms, float backoff_multiplier, uint max_backoff_ms)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tiled_nav_set_streaming_policy_with_retry_native(handle, anchor_x, anchor_y, anchor_z, radius, max_tiles, max_retries, initial_backoff_ms, backoff_multiplier, max_backoff_ms);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tiled_nav_set_streaming_policy_with_retry_native(handle, anchor_x, anchor_y, anchor_z, radius, max_tiles, max_retries, initial_backoff_ms, backoff_multiplier, max_backoff_ms);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tiled_nav_set_streaming_policy_with_retry", __ffiStart);
+        }
+    }
 
     /// <summary>Install a filesystem-backed TileSource on the tiled navmesh `handle`. Tiles are looked up under `tile_dir/tile_{x}_{z}.atil`. `tile_dir` must be a NUL-terminated UTF-8 string (passed as a C-style `*const c_char`, marshalled here as `*const u8`). Returns false on invalid handle or invalid path.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tiled_nav_set_filesystem_source")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_tiled_nav_set_filesystem_source(ulong handle, IntPtr tile_dir);
+    private static partial byte acacia_tiled_nav_set_filesystem_source_native(ulong handle, IntPtr tile_dir);
+
+    internal static byte acacia_tiled_nav_set_filesystem_source(ulong handle, IntPtr tile_dir)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tiled_nav_set_filesystem_source_native(handle, tile_dir);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tiled_nav_set_filesystem_source_native(handle, tile_dir);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tiled_nav_set_filesystem_source", __ffiStart);
+        }
+    }
 
     /// <summary>Drive the streaming subsystem one tick. Counts are written into the out-pointer arguments (null skips). out_excess_in_range reports how many in-range tiles exceed max_loaded_tiles (the eviction pass cannot drop in-range tiles, so a non-zero value signals an unsatisfiable budget). Returns false on invalid handle; counters remain at their input values in that case.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tiled_nav_tick_streaming")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_tiled_nav_tick_streaming(ulong handle, IntPtr out_loaded, IntPtr out_unloaded, IntPtr out_pending, IntPtr out_failed, IntPtr out_excess_in_range);
+    private static partial byte acacia_tiled_nav_tick_streaming_native(ulong handle, IntPtr out_loaded, IntPtr out_unloaded, IntPtr out_pending, IntPtr out_failed, IntPtr out_excess_in_range);
+
+    internal static byte acacia_tiled_nav_tick_streaming(ulong handle, IntPtr out_loaded, IntPtr out_unloaded, IntPtr out_pending, IntPtr out_failed, IntPtr out_excess_in_range)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tiled_nav_tick_streaming_native(handle, out_loaded, out_unloaded, out_pending, out_failed, out_excess_in_range);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tiled_nav_tick_streaming_native(handle, out_loaded, out_unloaded, out_pending, out_failed, out_excess_in_range);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tiled_nav_tick_streaming", __ffiStart);
+        }
+    }
 
     /// <summary>Enable or disable navigation debug visualization.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_debug_set_enabled")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_nav_debug_set_enabled(byte enabled);
+    private static partial StatusCode acacia_nav_debug_set_enabled_native(byte enabled);
+
+    internal static StatusCode acacia_nav_debug_set_enabled(byte enabled)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_nav_debug_set_enabled_native(enabled);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_nav_debug_set_enabled_native(enabled);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_debug_set_enabled", __ffiStart);
+        }
+    }
 
     /// <summary>Set which navigation debug visualization layers are drawn (bitmask).</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_debug_set_flags")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_nav_debug_set_flags(uint flags);
+    private static partial StatusCode acacia_nav_debug_set_flags_native(uint flags);
+
+    internal static StatusCode acacia_nav_debug_set_flags(uint flags)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_nav_debug_set_flags_native(flags);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_nav_debug_set_flags_native(flags);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_debug_set_flags", __ffiStart);
+        }
+    }
 
     /// <summary>Read which navigation debug visualization layers are currently active.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_debug_get_flags")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_nav_debug_get_flags(IntPtr out_flags);
+    private static partial StatusCode acacia_nav_debug_get_flags_native(IntPtr out_flags);
+
+    internal static StatusCode acacia_nav_debug_get_flags(IntPtr out_flags)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_nav_debug_get_flags_native(out_flags);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_nav_debug_get_flags_native(out_flags);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_debug_get_flags", __ffiStart);
+        }
+    }
 
     /// <summary>Set the alpha multiplier applied to the polygon fill in the navigation overlay.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_debug_set_overlay_alpha")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_nav_debug_set_overlay_alpha(float alpha);
+    private static partial StatusCode acacia_nav_debug_set_overlay_alpha_native(float alpha);
+
+    internal static StatusCode acacia_nav_debug_set_overlay_alpha(float alpha)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_nav_debug_set_overlay_alpha_native(alpha);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_nav_debug_set_overlay_alpha_native(alpha);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_debug_set_overlay_alpha", __ffiStart);
+        }
+    }
 
     /// <summary>Read the alpha multiplier applied to the polygon fill in the navigation overlay.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_debug_get_overlay_alpha")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_nav_debug_get_overlay_alpha(IntPtr out_alpha);
+    private static partial StatusCode acacia_nav_debug_get_overlay_alpha_native(IntPtr out_alpha);
+
+    internal static StatusCode acacia_nav_debug_get_overlay_alpha(IntPtr out_alpha)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_nav_debug_get_overlay_alpha_native(out_alpha);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_nav_debug_get_overlay_alpha_native(out_alpha);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_debug_get_overlay_alpha", __ffiStart);
+        }
+    }
 
     /// <summary>Copy the loaded navmesh agent type ids into the caller buffer. Returns the number of ids written, or the required count when capacity is too small (negative).</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_debug_loaded_agent_types")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_nav_debug_loaded_agent_types(IntPtr out_ids, uint out_capacity);
+    private static partial int acacia_nav_debug_loaded_agent_types_native(IntPtr out_ids, uint out_capacity);
+
+    internal static int acacia_nav_debug_loaded_agent_types(IntPtr out_ids, uint out_capacity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_nav_debug_loaded_agent_types_native(out_ids, out_capacity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_nav_debug_loaded_agent_types_native(out_ids, out_capacity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_debug_loaded_agent_types", __ffiStart);
+        }
+    }
 
     /// <summary>Read the bake statistics for the navmesh loaded for `agent_type_id`. Returns 1 on success, 0 when no navmesh is loaded.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_debug_get_stats")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_nav_debug_get_stats(uint agent_type_id, IntPtr out_stats);
+    private static partial byte acacia_nav_debug_get_stats_native(uint agent_type_id, IntPtr out_stats);
+
+    internal static byte acacia_nav_debug_get_stats(uint agent_type_id, IntPtr out_stats)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_nav_debug_get_stats_native(agent_type_id, out_stats);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_nav_debug_get_stats_native(agent_type_id, out_stats);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_nav_debug_get_stats", __ffiStart);
+        }
+    }
 
     /// <summary>Create a user-facing Node entity with an explicit dimension (0 general, 1 2D, 2 3D).</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_node_create_with_dimension")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial Entity acacia_node_create_with_dimension(byte dimension);
+    private static partial Entity acacia_node_create_with_dimension_native(byte dimension);
+
+    internal static Entity acacia_node_create_with_dimension(byte dimension)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_node_create_with_dimension_native(dimension);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_node_create_with_dimension_native(dimension);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_node_create_with_dimension", __ffiStart);
+        }
+    }
 
     /// <summary>Get the dimension marker of a node entity as a wire code (0 general, 1 2D, 2 3D).</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_node_get_dimension")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_node_get_dimension(Entity entity, IntPtr out_dimension);
+    private static partial StatusCode acacia_node_get_dimension_native(Entity entity, IntPtr out_dimension);
+
+    internal static StatusCode acacia_node_get_dimension(Entity entity, IntPtr out_dimension)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_node_get_dimension_native(entity, out_dimension);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_node_get_dimension_native(entity, out_dimension);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_node_get_dimension", __ffiStart);
+        }
+    }
 
     /// <summary>Return whether an entity is a user-facing Node.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_node_is_node")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_node_is_node(Entity entity);
+    private static partial byte acacia_node_is_node_native(Entity entity);
+
+    internal static byte acacia_node_is_node(Entity entity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_node_is_node_native(entity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_node_is_node_native(entity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_node_is_node", __ffiStart);
+        }
+    }
 
     /// <summary>Return whether an entity is the root of a loaded node graph.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_node_is_loaded_root")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_node_is_loaded_root(Entity entity);
+    private static partial byte acacia_node_is_loaded_root_native(Entity entity);
+
+    internal static byte acacia_node_is_loaded_root(Entity entity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_node_is_loaded_root_native(entity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_node_is_loaded_root_native(entity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_node_is_loaded_root", __ffiStart);
+        }
+    }
 
     /// <summary>Get the loaded node UUID for a loaded root entity.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_node_get_loaded_root_id")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_node_get_loaded_root_id(Entity entity, IntPtr out_node_id);
+    private static partial StatusCode acacia_node_get_loaded_root_id_native(Entity entity, IntPtr out_node_id);
+
+    internal static StatusCode acacia_node_get_loaded_root_id(Entity entity, IntPtr out_node_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_node_get_loaded_root_id_native(entity, out_node_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_node_get_loaded_root_id_native(entity, out_node_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_node_get_loaded_root_id", __ffiStart);
+        }
+    }
 
     /// <summary>Get the stable UUID assigned to a live Node entity.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_node_get_id")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_node_get_id(Entity entity, IntPtr out_node_id);
+    private static partial StatusCode acacia_node_get_id_native(Entity entity, IntPtr out_node_id);
+
+    internal static StatusCode acacia_node_get_id(Entity entity, IntPtr out_node_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_node_get_id_native(entity, out_node_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_node_get_id_native(entity, out_node_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_node_get_id", __ffiStart);
+        }
+    }
 
     /// <summary>Destroy a runtime node and its descendants.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_node_destroy")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_node_destroy(Entity entity);
+    private static partial StatusCode acacia_node_destroy_native(Entity entity);
+
+    internal static StatusCode acacia_node_destroy(Entity entity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_node_destroy_native(entity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_node_destroy_native(entity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_node_destroy", __ffiStart);
+        }
+    }
 
     /// <summary>Destroy runtime nodes and their descendants in a batch.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_node_destroy_batch")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_node_destroy_batch(IntPtr entities, IntPtr statuses, UIntPtr count);
+    private static partial StatusCode acacia_node_destroy_batch_native(IntPtr entities, IntPtr statuses, UIntPtr count);
+
+    internal static StatusCode acacia_node_destroy_batch(IntPtr entities, IntPtr statuses, UIntPtr count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_node_destroy_batch_native(entities, statuses, count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_node_destroy_batch_native(entities, statuses, count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_node_destroy_batch", __ffiStart);
+        }
+    }
 
     /// <summary>Destroy a runtime node and its current descendants after a delay.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_node_destroy_deferred")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_node_destroy_deferred(Entity entity, float delay_seconds);
+    private static partial StatusCode acacia_node_destroy_deferred_native(Entity entity, float delay_seconds);
+
+    internal static StatusCode acacia_node_destroy_deferred(Entity entity, float delay_seconds)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_node_destroy_deferred_native(entity, delay_seconds);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_node_destroy_deferred_native(entity, delay_seconds);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_node_destroy_deferred", __ffiStart);
+        }
+    }
 
     /// <summary>Find a user-facing Node by name. Returns a null entity if not found.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_node_find_by_name")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial Entity acacia_node_find_by_name(IntPtr name_ptr, int name_len);
+    private static partial Entity acacia_node_find_by_name_native(IntPtr name_ptr, int name_len);
+
+    internal static Entity acacia_node_find_by_name(IntPtr name_ptr, int name_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_node_find_by_name_native(name_ptr, name_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_node_find_by_name_native(name_ptr, name_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_node_find_by_name", __ffiStart);
+        }
+    }
 
     /// <summary>Find all user-facing Nodes with the given tag. Returns the number of nodes found.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_node_find_by_tag")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_node_find_by_tag(IntPtr tag_ptr, int tag_len, IntPtr out_buf, int buf_len);
+    private static partial int acacia_node_find_by_tag_native(IntPtr tag_ptr, int tag_len, IntPtr out_buf, int buf_len);
+
+    internal static int acacia_node_find_by_tag(IntPtr tag_ptr, int tag_len, IntPtr out_buf, int buf_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_node_find_by_tag_native(tag_ptr, tag_len, out_buf, buf_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_node_find_by_tag_native(tag_ptr, tag_len, out_buf, buf_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_node_find_by_tag", __ffiStart);
+        }
+    }
 
     /// <summary>Find a live user-facing Node by its 16-byte UUID.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_node_find_by_id")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_node_find_by_id(IntPtr node_id_ptr, IntPtr out_entity);
+    private static partial StatusCode acacia_node_find_by_id_native(IntPtr node_id_ptr, IntPtr out_entity);
+
+    internal static StatusCode acacia_node_find_by_id(IntPtr node_id_ptr, IntPtr out_entity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_node_find_by_id_native(node_id_ptr, out_entity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_node_find_by_id_native(node_id_ptr, out_entity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_node_find_by_id", __ffiStart);
+        }
+    }
 
     /// <summary>Get the number of live root Nodes.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_node_get_root_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_node_get_root_count();
+    private static partial int acacia_node_get_root_count_native();
+
+    internal static int acacia_node_get_root_count()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_node_get_root_count_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_node_get_root_count_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_node_get_root_count", __ffiStart);
+        }
+    }
 
     /// <summary>Write live root Node entities into a buffer. Returns the total root count.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_node_get_roots")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_node_get_roots(IntPtr out_buf, int buf_len);
+    private static partial int acacia_node_get_roots_native(IntPtr out_buf, int buf_len);
+
+    internal static int acacia_node_get_roots(IntPtr out_buf, int buf_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_node_get_roots_native(out_buf, buf_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_node_get_roots_native(out_buf, buf_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_node_get_roots", __ffiStart);
+        }
+    }
 
     /// <summary>Add a live Node to a named group.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_node_group_add")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_node_group_add(Entity entity, IntPtr group_ptr, int group_len);
+    private static partial StatusCode acacia_node_group_add_native(Entity entity, IntPtr group_ptr, int group_len);
+
+    internal static StatusCode acacia_node_group_add(Entity entity, IntPtr group_ptr, int group_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_node_group_add_native(entity, group_ptr, group_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_node_group_add_native(entity, group_ptr, group_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_node_group_add", __ffiStart);
+        }
+    }
 
     /// <summary>Remove a live Node from a named group.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_node_group_remove")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_node_group_remove(Entity entity, IntPtr group_ptr, int group_len);
+    private static partial StatusCode acacia_node_group_remove_native(Entity entity, IntPtr group_ptr, int group_len);
+
+    internal static StatusCode acacia_node_group_remove(Entity entity, IntPtr group_ptr, int group_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_node_group_remove_native(entity, group_ptr, group_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_node_group_remove_native(entity, group_ptr, group_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_node_group_remove", __ffiStart);
+        }
+    }
 
     /// <summary>Return whether a live Node belongs to a named group.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_node_group_contains")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_node_group_contains(Entity entity, IntPtr group_ptr, int group_len);
+    private static partial byte acacia_node_group_contains_native(Entity entity, IntPtr group_ptr, int group_len);
+
+    internal static byte acacia_node_group_contains(Entity entity, IntPtr group_ptr, int group_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_node_group_contains_native(entity, group_ptr, group_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_node_group_contains_native(entity, group_ptr, group_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_node_group_contains", __ffiStart);
+        }
+    }
 
     /// <summary>Find all live Nodes in a named group. Returns the total match count.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_node_find_by_group")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_node_find_by_group(IntPtr group_ptr, int group_len, IntPtr out_buf, int buf_len);
+    private static partial int acacia_node_find_by_group_native(IntPtr group_ptr, int group_len, IntPtr out_buf, int buf_len);
+
+    internal static int acacia_node_find_by_group(IntPtr group_ptr, int group_len, IntPtr out_buf, int buf_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_node_find_by_group_native(group_ptr, group_len, out_buf, buf_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_node_find_by_group_native(group_ptr, group_len, out_buf, buf_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_node_find_by_group", __ffiStart);
+        }
+    }
 
     /// <summary>Find live Nodes for several groups in one world scan. Writes total match counts and up to nodes_per_group entities per group into fixed-stride slots.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_node_find_by_group_batch")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_node_find_by_group_batch(IntPtr group_bytes, int group_bytes_len, IntPtr group_offsets, IntPtr group_lens, IntPtr out_buf, IntPtr out_counts, int nodes_per_group, UIntPtr group_count);
+    private static partial StatusCode acacia_node_find_by_group_batch_native(IntPtr group_bytes, int group_bytes_len, IntPtr group_offsets, IntPtr group_lens, IntPtr out_buf, IntPtr out_counts, int nodes_per_group, UIntPtr group_count);
+
+    internal static StatusCode acacia_node_find_by_group_batch(IntPtr group_bytes, int group_bytes_len, IntPtr group_offsets, IntPtr group_lens, IntPtr out_buf, IntPtr out_counts, int nodes_per_group, UIntPtr group_count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_node_find_by_group_batch_native(group_bytes, group_bytes_len, group_offsets, group_lens, out_buf, out_counts, nodes_per_group, group_count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_node_find_by_group_batch_native(group_bytes, group_bytes_len, group_offsets, group_lens, out_buf, out_counts, nodes_per_group, group_count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_node_find_by_group_batch", __ffiStart);
+        }
+    }
 
     /// <summary>Load a node synchronously. Writes the root entity and 16-byte loaded node UUID.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_node_load")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_node_load(IntPtr path_ptr, int path_len, IntPtr out_root_entity, IntPtr out_node_id);
+    private static partial StatusCode acacia_node_load_native(IntPtr path_ptr, int path_len, IntPtr out_root_entity, IntPtr out_node_id);
+
+    internal static StatusCode acacia_node_load(IntPtr path_ptr, int path_len, IntPtr out_root_entity, IntPtr out_node_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_node_load_native(path_ptr, path_len, out_root_entity, out_node_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_node_load_native(path_ptr, path_len, out_root_entity, out_node_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_node_load", __ffiStart);
+        }
+    }
 
     /// <summary>Start loading a node asynchronously. Returns a handle.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_node_load_async")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial ulong acacia_node_load_async(IntPtr path_ptr, int path_len);
+    private static partial ulong acacia_node_load_async_native(IntPtr path_ptr, int path_len);
+
+    internal static ulong acacia_node_load_async(IntPtr path_ptr, int path_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_node_load_async_native(path_ptr, path_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_node_load_async_native(path_ptr, path_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_node_load_async", __ffiStart);
+        }
+    }
 
     /// <summary>Unload a node by its 16-byte UUID.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_node_unload")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_node_unload(IntPtr node_id_ptr);
+    private static partial StatusCode acacia_node_unload_native(IntPtr node_id_ptr);
+
+    internal static StatusCode acacia_node_unload(IntPtr node_id_ptr)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_node_unload_native(node_id_ptr);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_node_unload_native(node_id_ptr);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_node_unload", __ffiStart);
+        }
+    }
 
     /// <summary>Get the number of currently loaded nodes.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_node_get_loaded_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_node_get_loaded_count();
+    private static partial int acacia_node_get_loaded_count_native();
+
+    internal static int acacia_node_get_loaded_count()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_node_get_loaded_count_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_node_get_loaded_count_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_node_get_loaded_count", __ffiStart);
+        }
+    }
 
     /// <summary>Write UUIDs of all loaded nodes into buffer. Returns count written.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_node_get_loaded_ids")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_node_get_loaded_ids(IntPtr out_buf, int buf_capacity);
+    private static partial int acacia_node_get_loaded_ids_native(IntPtr out_buf, int buf_capacity);
+
+    internal static int acacia_node_get_loaded_ids(IntPtr out_buf, int buf_capacity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_node_get_loaded_ids_native(out_buf, buf_capacity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_node_get_loaded_ids_native(out_buf, buf_capacity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_node_get_loaded_ids", __ffiStart);
+        }
+    }
 
     /// <summary>Get the progress (0.0 to 1.0) of a node load operation.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_node_load_progress")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial float acacia_node_load_progress(ulong handle);
+    private static partial float acacia_node_load_progress_native(ulong handle);
+
+    internal static float acacia_node_load_progress(ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_node_load_progress_native(handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_node_load_progress_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_node_load_progress", __ffiStart);
+        }
+    }
 
     /// <summary>Check if a node load operation is ready for activation.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_node_load_is_ready")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_node_load_is_ready(ulong handle);
+    private static partial int acacia_node_load_is_ready_native(ulong handle);
+
+    internal static int acacia_node_load_is_ready(ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_node_load_is_ready_native(handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_node_load_is_ready_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_node_load_is_ready", __ffiStart);
+        }
+    }
 
     /// <summary>Check if a node load operation is complete.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_node_load_is_complete")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_node_load_is_complete(ulong handle);
+    private static partial int acacia_node_load_is_complete_native(ulong handle);
+
+    internal static int acacia_node_load_is_complete(ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_node_load_is_complete_native(handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_node_load_is_complete_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_node_load_is_complete", __ffiStart);
+        }
+    }
 
     /// <summary>Allow activation of a ready node load operation.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_node_load_allow_activation")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_node_load_allow_activation(ulong handle);
+    private static partial StatusCode acacia_node_load_allow_activation_native(ulong handle);
+
+    internal static StatusCode acacia_node_load_allow_activation(ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_node_load_allow_activation_native(handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_node_load_allow_activation_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_node_load_allow_activation", __ffiStart);
+        }
+    }
 
     /// <summary>Cancel a node load operation.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_node_load_cancel")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_node_load_cancel(ulong handle);
+    private static partial StatusCode acacia_node_load_cancel_native(ulong handle);
+
+    internal static StatusCode acacia_node_load_cancel(ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_node_load_cancel_native(handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_node_load_cancel_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_node_load_cancel", __ffiStart);
+        }
+    }
 
     /// <summary>Dispose a node load operation handle.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_node_load_dispose")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_node_load_dispose(ulong handle);
+    private static partial StatusCode acacia_node_load_dispose_native(ulong handle);
+
+    internal static StatusCode acacia_node_load_dispose(ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_node_load_dispose_native(handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_node_load_dispose_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_node_load_dispose", __ffiStart);
+        }
+    }
 
     /// <summary>Get the node ID of a node load operation. Writes 16 bytes to out.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_node_load_get_node_id")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_node_load_get_node_id(ulong handle, IntPtr @out);
+    private static partial StatusCode acacia_node_load_get_node_id_native(ulong handle, IntPtr @out);
+
+    internal static StatusCode acacia_node_load_get_node_id(ulong handle, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_node_load_get_node_id_native(handle, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_node_load_get_node_id_native(handle, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_node_load_get_node_id", __ffiStart);
+        }
+    }
 
     /// <summary>Get the root entity for a loaded node UUID.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_node_load_get_root")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_node_load_get_root(IntPtr node_id_ptr, IntPtr out_root_entity);
+    private static partial StatusCode acacia_node_load_get_root_native(IntPtr node_id_ptr, IntPtr out_root_entity);
+
+    internal static StatusCode acacia_node_load_get_root(IntPtr node_id_ptr, IntPtr out_root_entity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_node_load_get_root_native(node_id_ptr, out_root_entity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_node_load_get_root_native(node_id_ptr, out_root_entity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_node_load_get_root", __ffiStart);
+        }
+    }
 
     /// <summary>Clone a node and its entire subtree. Writes the cloned root entity to out_entity.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_node_clone")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_node_clone(ulong source_entity, ulong parent_entity, byte has_parent, float pos_x, float pos_y, float pos_z, float rot_x, float rot_y, float rot_z, float rot_w, byte has_transform_3d, IntPtr out_entity);
+    private static partial StatusCode acacia_node_clone_native(ulong source_entity, ulong parent_entity, byte has_parent, float pos_x, float pos_y, float pos_z, float rot_x, float rot_y, float rot_z, float rot_w, byte has_transform_3d, IntPtr out_entity);
+
+    internal static StatusCode acacia_node_clone(ulong source_entity, ulong parent_entity, byte has_parent, float pos_x, float pos_y, float pos_z, float rot_x, float rot_y, float rot_z, float rot_w, byte has_transform_3d, IntPtr out_entity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_node_clone_native(source_entity, parent_entity, has_parent, pos_x, pos_y, pos_z, rot_x, rot_y, rot_z, rot_w, has_transform_3d, out_entity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_node_clone_native(source_entity, parent_entity, has_parent, pos_x, pos_y, pos_z, rot_x, rot_y, rot_z, rot_w, has_transform_3d, out_entity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_node_clone", __ffiStart);
+        }
+    }
 
     /// <summary>Load a node asset from a 16-byte asset UUID. Returns a handle.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_node_asset_load_ref")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial ulong acacia_node_asset_load_ref(IntPtr asset_id_ptr);
+    private static partial ulong acacia_node_asset_load_ref_native(IntPtr asset_id_ptr);
+
+    internal static ulong acacia_node_asset_load_ref(IntPtr asset_id_ptr)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_node_asset_load_ref_native(asset_id_ptr);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_node_asset_load_ref_native(asset_id_ptr);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_node_asset_load_ref", __ffiStart);
+        }
+    }
 
     /// <summary>Unload a node asset handle.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_node_asset_unload")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_node_asset_unload(ulong handle);
+    private static partial StatusCode acacia_node_asset_unload_native(ulong handle);
+
+    internal static StatusCode acacia_node_asset_unload(ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_node_asset_unload_native(handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_node_asset_unload_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_node_asset_unload", __ffiStart);
+        }
+    }
 
     /// <summary>Get the single reusable-node-asset root dimension. Writes the NodeDimension wire code to out_dimension.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_node_asset_root_dimension")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_node_asset_root_dimension(ulong handle, IntPtr out_dimension);
+    private static partial StatusCode acacia_node_asset_root_dimension_native(ulong handle, IntPtr out_dimension);
+
+    internal static StatusCode acacia_node_asset_root_dimension(ulong handle, IntPtr out_dimension)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_node_asset_root_dimension_native(handle, out_dimension);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_node_asset_root_dimension_native(handle, out_dimension);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_node_asset_root_dimension", __ffiStart);
+        }
+    }
 
     /// <summary>Instantiate a node asset. When has_transform is non-zero the 3D root transform places the root (a 3D-rooted-asset affordance); when zero no root placement is requested and the asset spawns at its authored transforms.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_node_asset_instantiate")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial Entity acacia_node_asset_instantiate(ulong handle, FfiTransform3D transform, byte has_transform);
+    private static partial Entity acacia_node_asset_instantiate_native(ulong handle, FfiTransform3D transform, byte has_transform);
+
+    internal static Entity acacia_node_asset_instantiate(ulong handle, FfiTransform3D transform, byte has_transform)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_node_asset_instantiate_native(handle, transform, has_transform);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_node_asset_instantiate_native(handle, transform, has_transform);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_node_asset_instantiate", __ffiStart);
+        }
+    }
 
     /// <summary>Read the ParticleEmitter component from an entity.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_emitter_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_particle_emitter_get(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_particle_emitter_get_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_particle_emitter_get(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_particle_emitter_get_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_particle_emitter_get_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_particle_emitter_get", __ffiStart);
+        }
+    }
 
     /// <summary>Write the ParticleEmitter component on an entity.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_emitter_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_particle_emitter_set(Entity entity, IntPtr data);
+    private static partial StatusCode acacia_particle_emitter_set_native(Entity entity, IntPtr data);
+
+    internal static StatusCode acacia_particle_emitter_set(Entity entity, IntPtr data)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_particle_emitter_set_native(entity, data);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_particle_emitter_set_native(entity, data);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_particle_emitter_set", __ffiStart);
+        }
+    }
 
     /// <summary>Transition a ParticleEmitter to the playing state.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_emitter_play")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_particle_emitter_play(Entity entity);
+    private static partial StatusCode acacia_particle_emitter_play_native(Entity entity);
+
+    internal static StatusCode acacia_particle_emitter_play(Entity entity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_particle_emitter_play_native(entity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_particle_emitter_play_native(entity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_particle_emitter_play", __ffiStart);
+        }
+    }
 
     /// <summary>Pause a ParticleEmitter, retaining its live particles.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_emitter_pause")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_particle_emitter_pause(Entity entity);
+    private static partial StatusCode acacia_particle_emitter_pause_native(Entity entity);
+
+    internal static StatusCode acacia_particle_emitter_pause(Entity entity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_particle_emitter_pause_native(entity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_particle_emitter_pause_native(entity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_particle_emitter_pause", __ffiStart);
+        }
+    }
 
     /// <summary>Stop a ParticleEmitter and clear all live particles.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_emitter_stop")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_particle_emitter_stop(Entity entity);
+    private static partial StatusCode acacia_particle_emitter_stop_native(Entity entity);
+
+    internal static StatusCode acacia_particle_emitter_stop(Entity entity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_particle_emitter_stop_native(entity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_particle_emitter_stop_native(entity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_particle_emitter_stop", __ffiStart);
+        }
+    }
 
     /// <summary>Clear particles, reset playback time, and start a ParticleEmitter playing again.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_emitter_restart")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_particle_emitter_restart(Entity entity);
+    private static partial StatusCode acacia_particle_emitter_restart_native(Entity entity);
+
+    internal static StatusCode acacia_particle_emitter_restart(Entity entity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_particle_emitter_restart_native(entity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_particle_emitter_restart_native(entity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_particle_emitter_restart", __ffiStart);
+        }
+    }
 
     /// <summary>Queue particles to spawn from a ParticleEmitter on the next simulate step.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_emitter_emit")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_particle_emitter_emit(Entity entity, uint count);
+    private static partial StatusCode acacia_particle_emitter_emit_native(Entity entity, uint count);
+
+    internal static StatusCode acacia_particle_emitter_emit(Entity entity, uint count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_particle_emitter_emit_native(entity, count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_particle_emitter_emit_native(entity, count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_particle_emitter_emit", __ffiStart);
+        }
+    }
 
     /// <summary>Clear all live particles from a ParticleEmitter.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_emitter_clear")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_particle_emitter_clear(Entity entity);
+    private static partial StatusCode acacia_particle_emitter_clear_native(Entity entity);
+
+    internal static StatusCode acacia_particle_emitter_clear(Entity entity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_particle_emitter_clear_native(entity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_particle_emitter_clear_native(entity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_particle_emitter_clear", __ffiStart);
+        }
+    }
 
     /// <summary>Read whether a ParticleEmitter is currently playing.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_emitter_is_playing")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_particle_emitter_is_playing(Entity entity, IntPtr out_playing);
+    private static partial StatusCode acacia_particle_emitter_is_playing_native(Entity entity, IntPtr out_playing);
+
+    internal static StatusCode acacia_particle_emitter_is_playing(Entity entity, IntPtr out_playing)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_particle_emitter_is_playing_native(entity, out_playing);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_particle_emitter_is_playing_native(entity, out_playing);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_particle_emitter_is_playing", __ffiStart);
+        }
+    }
 
     /// <summary>Read the live particle count from a ParticleEmitter.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_emitter_get_particle_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_particle_emitter_get_particle_count(Entity entity, IntPtr out_count);
+    private static partial StatusCode acacia_particle_emitter_get_particle_count_native(Entity entity, IntPtr out_count);
+
+    internal static StatusCode acacia_particle_emitter_get_particle_count(Entity entity, IntPtr out_count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_particle_emitter_get_particle_count_native(entity, out_count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_particle_emitter_get_particle_count_native(entity, out_count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_particle_emitter_get_particle_count", __ffiStart);
+        }
+    }
 
     /// <summary>Read the ParticleEmitter2D component from an entity.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_emitter_2d_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_particle_emitter_2d_get(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_particle_emitter_2d_get_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_particle_emitter_2d_get(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_particle_emitter_2d_get_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_particle_emitter_2d_get_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_particle_emitter_2d_get", __ffiStart);
+        }
+    }
 
     /// <summary>Write the ParticleEmitter2D component on an entity.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_emitter_2d_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_particle_emitter_2d_set(Entity entity, IntPtr data);
+    private static partial StatusCode acacia_particle_emitter_2d_set_native(Entity entity, IntPtr data);
+
+    internal static StatusCode acacia_particle_emitter_2d_set(Entity entity, IntPtr data)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_particle_emitter_2d_set_native(entity, data);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_particle_emitter_2d_set_native(entity, data);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_particle_emitter_2d_set", __ffiStart);
+        }
+    }
 
     /// <summary>Transition a ParticleEmitter2D to the playing state.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_emitter_2d_play")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_particle_emitter_2d_play(Entity entity);
+    private static partial StatusCode acacia_particle_emitter_2d_play_native(Entity entity);
+
+    internal static StatusCode acacia_particle_emitter_2d_play(Entity entity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_particle_emitter_2d_play_native(entity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_particle_emitter_2d_play_native(entity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_particle_emitter_2d_play", __ffiStart);
+        }
+    }
 
     /// <summary>Pause a ParticleEmitter2D, retaining its live particles.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_emitter_2d_pause")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_particle_emitter_2d_pause(Entity entity);
+    private static partial StatusCode acacia_particle_emitter_2d_pause_native(Entity entity);
+
+    internal static StatusCode acacia_particle_emitter_2d_pause(Entity entity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_particle_emitter_2d_pause_native(entity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_particle_emitter_2d_pause_native(entity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_particle_emitter_2d_pause", __ffiStart);
+        }
+    }
 
     /// <summary>Stop a ParticleEmitter2D and clear all live particles.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_emitter_2d_stop")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_particle_emitter_2d_stop(Entity entity);
+    private static partial StatusCode acacia_particle_emitter_2d_stop_native(Entity entity);
+
+    internal static StatusCode acacia_particle_emitter_2d_stop(Entity entity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_particle_emitter_2d_stop_native(entity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_particle_emitter_2d_stop_native(entity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_particle_emitter_2d_stop", __ffiStart);
+        }
+    }
 
     /// <summary>Clear particles, reset playback time, and start a ParticleEmitter2D playing again.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_emitter_2d_restart")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_particle_emitter_2d_restart(Entity entity);
+    private static partial StatusCode acacia_particle_emitter_2d_restart_native(Entity entity);
+
+    internal static StatusCode acacia_particle_emitter_2d_restart(Entity entity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_particle_emitter_2d_restart_native(entity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_particle_emitter_2d_restart_native(entity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_particle_emitter_2d_restart", __ffiStart);
+        }
+    }
 
     /// <summary>Queue particles to spawn from a ParticleEmitter2D on the next simulate step.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_emitter_2d_emit")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_particle_emitter_2d_emit(Entity entity, uint count);
+    private static partial StatusCode acacia_particle_emitter_2d_emit_native(Entity entity, uint count);
+
+    internal static StatusCode acacia_particle_emitter_2d_emit(Entity entity, uint count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_particle_emitter_2d_emit_native(entity, count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_particle_emitter_2d_emit_native(entity, count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_particle_emitter_2d_emit", __ffiStart);
+        }
+    }
 
     /// <summary>Clear all live particles from a ParticleEmitter2D.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_emitter_2d_clear")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_particle_emitter_2d_clear(Entity entity);
+    private static partial StatusCode acacia_particle_emitter_2d_clear_native(Entity entity);
+
+    internal static StatusCode acacia_particle_emitter_2d_clear(Entity entity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_particle_emitter_2d_clear_native(entity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_particle_emitter_2d_clear_native(entity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_particle_emitter_2d_clear", __ffiStart);
+        }
+    }
 
     /// <summary>Read whether a ParticleEmitter2D is currently playing.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_emitter_2d_is_playing")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_particle_emitter_2d_is_playing(Entity entity, IntPtr out_playing);
+    private static partial StatusCode acacia_particle_emitter_2d_is_playing_native(Entity entity, IntPtr out_playing);
+
+    internal static StatusCode acacia_particle_emitter_2d_is_playing(Entity entity, IntPtr out_playing)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_particle_emitter_2d_is_playing_native(entity, out_playing);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_particle_emitter_2d_is_playing_native(entity, out_playing);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_particle_emitter_2d_is_playing", __ffiStart);
+        }
+    }
 
     /// <summary>Read the live particle count from a ParticleEmitter2D.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_emitter_2d_get_particle_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_particle_emitter_2d_get_particle_count(Entity entity, IntPtr out_count);
+    private static partial StatusCode acacia_particle_emitter_2d_get_particle_count_native(Entity entity, IntPtr out_count);
+
+    internal static StatusCode acacia_particle_emitter_2d_get_particle_count(Entity entity, IntPtr out_count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_particle_emitter_2d_get_particle_count_native(entity, out_count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_particle_emitter_2d_get_particle_count_native(entity, out_count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_particle_emitter_2d_get_particle_count", __ffiStart);
+        }
+    }
 
     /// <summary>Load persisted options for a generated options type.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_options_load")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_options_load(uint type_id, IntPtr out_buf, uint buf_len, IntPtr out_written);
+    private static partial StatusCode acacia_options_load_native(uint type_id, IntPtr out_buf, uint buf_len, IntPtr out_written);
+
+    internal static StatusCode acacia_options_load(uint type_id, IntPtr out_buf, uint buf_len, IntPtr out_written)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_options_load_native(type_id, out_buf, buf_len, out_written);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_options_load_native(type_id, out_buf, buf_len, out_written);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_options_load", __ffiStart);
+        }
+    }
 
     /// <summary>Persist options for a generated options type.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_options_save")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_options_save(uint type_id, IntPtr data, uint data_len);
+    private static partial StatusCode acacia_options_save_native(uint type_id, IntPtr data, uint data_len);
+
+    internal static StatusCode acacia_options_save(uint type_id, IntPtr data, uint data_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_options_save_native(type_id, data, data_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_options_save_native(type_id, data, data_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_options_save", __ffiStart);
+        }
+    }
 
     /// <summary>Remove persisted options for a generated options type.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_options_reset")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_options_reset(uint type_id);
+    private static partial StatusCode acacia_options_reset_native(uint type_id);
+
+    internal static StatusCode acacia_options_reset(uint type_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_options_reset_native(type_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_options_reset_native(type_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_options_reset", __ffiStart);
+        }
+    }
 
     /// <summary>Write a typed save payload to a save slot.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_save_write")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_save_write(uint slot_index, uint schema_version, IntPtr data, uint data_len, IntPtr metadata_keys, IntPtr metadata_values, uint metadata_count);
+    private static partial StatusCode acacia_save_write_native(uint slot_index, uint schema_version, IntPtr data, uint data_len, IntPtr metadata_keys, IntPtr metadata_values, uint metadata_count);
+
+    internal static StatusCode acacia_save_write(uint slot_index, uint schema_version, IntPtr data, uint data_len, IntPtr metadata_keys, IntPtr metadata_values, uint metadata_count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_save_write_native(slot_index, schema_version, data, data_len, metadata_keys, metadata_values, metadata_count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_save_write_native(slot_index, schema_version, data, data_len, metadata_keys, metadata_values, metadata_count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_save_write", __ffiStart);
+        }
+    }
 
     /// <summary>Read a typed save payload from a save slot.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_save_read")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_save_read(uint slot_index, IntPtr out_buf, uint buf_len, IntPtr out_written, IntPtr out_schema_version);
+    private static partial StatusCode acacia_save_read_native(uint slot_index, IntPtr out_buf, uint buf_len, IntPtr out_written, IntPtr out_schema_version);
+
+    internal static StatusCode acacia_save_read(uint slot_index, IntPtr out_buf, uint buf_len, IntPtr out_written, IntPtr out_schema_version)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_save_read_native(slot_index, out_buf, buf_len, out_written, out_schema_version);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_save_read_native(slot_index, out_buf, buf_len, out_written, out_schema_version);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_save_read", __ffiStart);
+        }
+    }
 
     /// <summary>List occupied save slots as UTF-8 JSON.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_save_list_slots")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_save_list_slots(IntPtr out_buf, uint buf_len, IntPtr out_written);
+    private static partial StatusCode acacia_save_list_slots_native(IntPtr out_buf, uint buf_len, IntPtr out_written);
+
+    internal static StatusCode acacia_save_list_slots(IntPtr out_buf, uint buf_len, IntPtr out_written)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_save_list_slots_native(out_buf, buf_len, out_written);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_save_list_slots_native(out_buf, buf_len, out_written);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_save_list_slots", __ffiStart);
+        }
+    }
 
     /// <summary>Delete a save slot if present.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_save_delete")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_save_delete(uint slot_index);
+    private static partial StatusCode acacia_save_delete_native(uint slot_index);
+
+    internal static StatusCode acacia_save_delete(uint slot_index)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_save_delete_native(slot_index);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_save_delete_native(slot_index);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_save_delete", __ffiStart);
+        }
+    }
 
     /// <summary>Check whether a save slot exists.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_save_exists")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_save_exists(uint slot_index, IntPtr out_exists);
+    private static partial StatusCode acacia_save_exists_native(uint slot_index, IntPtr out_exists);
+
+    internal static StatusCode acacia_save_exists(uint slot_index, IntPtr out_exists)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_save_exists_native(slot_index, out_exists);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_save_exists_native(slot_index, out_exists);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_save_exists", __ffiStart);
+        }
+    }
 
     /// <summary>Start an asynchronous save slot write and return an operation handle.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_save_write_async")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial ulong acacia_save_write_async(uint slot_index, uint schema_version, IntPtr data, uint data_len, IntPtr metadata_keys, IntPtr metadata_values, uint metadata_count);
+    private static partial ulong acacia_save_write_async_native(uint slot_index, uint schema_version, IntPtr data, uint data_len, IntPtr metadata_keys, IntPtr metadata_values, uint metadata_count);
+
+    internal static ulong acacia_save_write_async(uint slot_index, uint schema_version, IntPtr data, uint data_len, IntPtr metadata_keys, IntPtr metadata_values, uint metadata_count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_save_write_async_native(slot_index, schema_version, data, data_len, metadata_keys, metadata_values, metadata_count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_save_write_async_native(slot_index, schema_version, data, data_len, metadata_keys, metadata_values, metadata_count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_save_write_async", __ffiStart);
+        }
+    }
 
     /// <summary>Start an asynchronous save slot read and return an operation handle.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_save_read_async")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial ulong acacia_save_read_async(uint slot_index);
+    private static partial ulong acacia_save_read_async_native(uint slot_index);
+
+    internal static ulong acacia_save_read_async(uint slot_index)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_save_read_async_native(slot_index);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_save_read_async_native(slot_index);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_save_read_async", __ffiStart);
+        }
+    }
 
     /// <summary>Start an asynchronous save slot listing and return an operation handle.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_save_list_slots_async")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial ulong acacia_save_list_slots_async();
+    private static partial ulong acacia_save_list_slots_async_native();
+
+    internal static ulong acacia_save_list_slots_async()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_save_list_slots_async_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_save_list_slots_async_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_save_list_slots_async", __ffiStart);
+        }
+    }
 
     /// <summary>Start an asynchronous save slot deletion and return an operation handle.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_save_delete_async")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial ulong acacia_save_delete_async(uint slot_index);
+    private static partial ulong acacia_save_delete_async_native(uint slot_index);
+
+    internal static ulong acacia_save_delete_async(uint slot_index)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_save_delete_async_native(slot_index);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_save_delete_async_native(slot_index);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_save_delete_async", __ffiStart);
+        }
+    }
 
     /// <summary>Start an asynchronous save slot existence check and return an operation handle.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_save_exists_async")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial ulong acacia_save_exists_async(uint slot_index);
+    private static partial ulong acacia_save_exists_async_native(uint slot_index);
+
+    internal static ulong acacia_save_exists_async(uint slot_index)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_save_exists_async_native(slot_index);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_save_exists_async_native(slot_index);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_save_exists_async", __ffiStart);
+        }
+    }
 
     /// <summary>Return non-zero when a save async operation has completed.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_save_async_is_complete")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_save_async_is_complete(ulong handle);
+    private static partial byte acacia_save_async_is_complete_native(ulong handle);
+
+    internal static byte acacia_save_async_is_complete(ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_save_async_is_complete_native(handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_save_async_is_complete_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_save_async_is_complete", __ffiStart);
+        }
+    }
 
     /// <summary>Dispose a save async operation handle.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_save_async_dispose")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_save_async_dispose(ulong handle);
+    private static partial StatusCode acacia_save_async_dispose_native(ulong handle);
+
+    internal static StatusCode acacia_save_async_dispose(ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_save_async_dispose_native(handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_save_async_dispose_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_save_async_dispose", __ffiStart);
+        }
+    }
 
     /// <summary>Take a completed save async operation result.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_save_async_take")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_save_async_take(ulong handle, IntPtr out_buf, uint buf_len, IntPtr out_written, IntPtr out_schema_version, IntPtr out_bool);
+    private static partial StatusCode acacia_save_async_take_native(ulong handle, IntPtr out_buf, uint buf_len, IntPtr out_written, IntPtr out_schema_version, IntPtr out_bool);
+
+    internal static StatusCode acacia_save_async_take(ulong handle, IntPtr out_buf, uint buf_len, IntPtr out_written, IntPtr out_schema_version, IntPtr out_bool)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_save_async_take_native(handle, out_buf, buf_len, out_written, out_schema_version, out_bool);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_save_async_take_native(handle, out_buf, buf_len, out_written, out_schema_version, out_bool);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_save_async_take", __ffiStart);
+        }
+    }
 
     /// <summary>Get the current physics gravity vector.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics_get_gravity")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_physics_get_gravity(IntPtr out_gravity);
+    private static partial StatusCode acacia_physics_get_gravity_native(IntPtr out_gravity);
+
+    internal static StatusCode acacia_physics_get_gravity(IntPtr out_gravity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_physics_get_gravity_native(out_gravity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_physics_get_gravity_native(out_gravity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_physics_get_gravity", __ffiStart);
+        }
+    }
 
     /// <summary>Set the current physics gravity vector.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics_set_gravity")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_physics_set_gravity(Vec3 gravity);
+    private static partial StatusCode acacia_physics_set_gravity_native(Vec3 gravity);
+
+    internal static StatusCode acacia_physics_set_gravity(Vec3 gravity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_physics_set_gravity_native(gravity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_physics_set_gravity_native(gravity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_physics_set_gravity", __ffiStart);
+        }
+    }
 
     /// <summary>Cast a ray and return the closest hit.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics_raycast")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_physics_raycast(Vec3 origin, Vec3 direction, float max_dist, FfiPhysicsQuery query, IntPtr out_hit);
+    private static partial byte acacia_physics_raycast_native(Vec3 origin, Vec3 direction, float max_dist, FfiPhysicsQuery query, IntPtr out_hit);
+
+    internal static byte acacia_physics_raycast(Vec3 origin, Vec3 direction, float max_dist, FfiPhysicsQuery query, IntPtr out_hit)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_physics_raycast_native(origin, direction, max_dist, query, out_hit);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_physics_raycast_native(origin, direction, max_dist, query, out_hit);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_physics_raycast", __ffiStart);
+        }
+    }
 
     /// <summary>Cast a ray and return all hits. Returns the number of hits.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics_raycast_all")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_physics_raycast_all(Vec3 origin, Vec3 direction, float max_dist, FfiPhysicsQuery query, IntPtr out_buf, int buf_len);
+    private static partial int acacia_physics_raycast_all_native(Vec3 origin, Vec3 direction, float max_dist, FfiPhysicsQuery query, IntPtr out_buf, int buf_len);
+
+    internal static int acacia_physics_raycast_all(Vec3 origin, Vec3 direction, float max_dist, FfiPhysicsQuery query, IntPtr out_buf, int buf_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_physics_raycast_all_native(origin, direction, max_dist, query, out_buf, buf_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_physics_raycast_all_native(origin, direction, max_dist, query, out_buf, buf_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_physics_raycast_all", __ffiStart);
+        }
+    }
 
     /// <summary>Find all entities overlapping a sphere. Returns the number found.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics_overlap_sphere")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_physics_overlap_sphere(Vec3 center, float radius, FfiPhysicsQuery query, IntPtr out_buf, int buf_len);
+    private static partial int acacia_physics_overlap_sphere_native(Vec3 center, float radius, FfiPhysicsQuery query, IntPtr out_buf, int buf_len);
+
+    internal static int acacia_physics_overlap_sphere(Vec3 center, float radius, FfiPhysicsQuery query, IntPtr out_buf, int buf_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_physics_overlap_sphere_native(center, radius, query, out_buf, buf_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_physics_overlap_sphere_native(center, radius, query, out_buf, buf_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_physics_overlap_sphere", __ffiStart);
+        }
+    }
 
     /// <summary>Cast a sphere and return the closest hit.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics_spherecast")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_physics_spherecast(Vec3 origin, float radius, Vec3 direction, float max_dist, FfiPhysicsQuery query, IntPtr out_hit);
+    private static partial byte acacia_physics_spherecast_native(Vec3 origin, float radius, Vec3 direction, float max_dist, FfiPhysicsQuery query, IntPtr out_hit);
+
+    internal static byte acacia_physics_spherecast(Vec3 origin, float radius, Vec3 direction, float max_dist, FfiPhysicsQuery query, IntPtr out_hit)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_physics_spherecast_native(origin, radius, direction, max_dist, query, out_hit);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_physics_spherecast_native(origin, radius, direction, max_dist, query, out_hit);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_physics_spherecast", __ffiStart);
+        }
+    }
 
     /// <summary>Cast a box and return the closest hit.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics_boxcast")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_physics_boxcast(Vec3 center, Vec3 half_extents, Quat rotation, Vec3 direction, float max_dist, FfiPhysicsQuery query, IntPtr out_hit);
+    private static partial byte acacia_physics_boxcast_native(Vec3 center, Vec3 half_extents, Quat rotation, Vec3 direction, float max_dist, FfiPhysicsQuery query, IntPtr out_hit);
+
+    internal static byte acacia_physics_boxcast(Vec3 center, Vec3 half_extents, Quat rotation, Vec3 direction, float max_dist, FfiPhysicsQuery query, IntPtr out_hit)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_physics_boxcast_native(center, half_extents, rotation, direction, max_dist, query, out_hit);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_physics_boxcast_native(center, half_extents, rotation, direction, max_dist, query, out_hit);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_physics_boxcast", __ffiStart);
+        }
+    }
 
     /// <summary>Cast a capsule defined by two points and a radius, and return the closest hit.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics_capsulecast")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_physics_capsulecast(Vec3 point_a, Vec3 point_b, float radius, Vec3 direction, float max_dist, FfiPhysicsQuery query, IntPtr out_hit);
+    private static partial byte acacia_physics_capsulecast_native(Vec3 point_a, Vec3 point_b, float radius, Vec3 direction, float max_dist, FfiPhysicsQuery query, IntPtr out_hit);
+
+    internal static byte acacia_physics_capsulecast(Vec3 point_a, Vec3 point_b, float radius, Vec3 direction, float max_dist, FfiPhysicsQuery query, IntPtr out_hit)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_physics_capsulecast_native(point_a, point_b, radius, direction, max_dist, query, out_hit);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_physics_capsulecast_native(point_a, point_b, radius, direction, max_dist, query, out_hit);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_physics_capsulecast", __ffiStart);
+        }
+    }
 
     /// <summary>Find all entities overlapping a box. Returns the number found.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics_overlap_box")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_physics_overlap_box(Vec3 center, Vec3 half_extents, Quat rotation, FfiPhysicsQuery query, IntPtr out_buf, int buf_len);
+    private static partial int acacia_physics_overlap_box_native(Vec3 center, Vec3 half_extents, Quat rotation, FfiPhysicsQuery query, IntPtr out_buf, int buf_len);
+
+    internal static int acacia_physics_overlap_box(Vec3 center, Vec3 half_extents, Quat rotation, FfiPhysicsQuery query, IntPtr out_buf, int buf_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_physics_overlap_box_native(center, half_extents, rotation, query, out_buf, buf_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_physics_overlap_box_native(center, half_extents, rotation, query, out_buf, buf_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_physics_overlap_box", __ffiStart);
+        }
+    }
 
     /// <summary>Find all entities overlapping a capsule defined by two points and radius. Returns the number found.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics_overlap_capsule")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_physics_overlap_capsule(Vec3 point_a, Vec3 point_b, float radius, FfiPhysicsQuery query, IntPtr out_buf, int buf_len);
+    private static partial int acacia_physics_overlap_capsule_native(Vec3 point_a, Vec3 point_b, float radius, FfiPhysicsQuery query, IntPtr out_buf, int buf_len);
+
+    internal static int acacia_physics_overlap_capsule(Vec3 point_a, Vec3 point_b, float radius, FfiPhysicsQuery query, IntPtr out_buf, int buf_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_physics_overlap_capsule_native(point_a, point_b, radius, query, out_buf, buf_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_physics_overlap_capsule_native(point_a, point_b, radius, query, out_buf, buf_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_physics_overlap_capsule", __ffiStart);
+        }
+    }
 
     /// <summary>Find all colliders containing a world-space point.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics_point_inside")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_physics_point_inside(Vec3 point, FfiPhysicsQuery query, IntPtr out_buf, int buf_len);
+    private static partial int acacia_physics_point_inside_native(Vec3 point, FfiPhysicsQuery query, IntPtr out_buf, int buf_len);
+
+    internal static int acacia_physics_point_inside(Vec3 point, FfiPhysicsQuery query, IntPtr out_buf, int buf_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_physics_point_inside_native(point, query, out_buf, buf_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_physics_point_inside_native(point, query, out_buf, buf_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_physics_point_inside", __ffiStart);
+        }
+    }
 
     /// <summary>Get the current physics gravity vector for the given world id (0 = default world).</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics_2d_get_gravity")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_physics_2d_get_gravity(uint world_id, IntPtr out_gravity);
+    private static partial StatusCode acacia_physics_2d_get_gravity_native(uint world_id, IntPtr out_gravity);
+
+    internal static StatusCode acacia_physics_2d_get_gravity(uint world_id, IntPtr out_gravity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_physics_2d_get_gravity_native(world_id, out_gravity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_physics_2d_get_gravity_native(world_id, out_gravity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_physics_2d_get_gravity", __ffiStart);
+        }
+    }
 
     /// <summary>Set the physics gravity vector for the given world id (0 = default world). Also updates `Physics2DConfig.gravity` when world_id is 0.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics_2d_set_gravity")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_physics_2d_set_gravity(uint world_id, IntPtr gravity);
+    private static partial StatusCode acacia_physics_2d_set_gravity_native(uint world_id, IntPtr gravity);
+
+    internal static StatusCode acacia_physics_2d_set_gravity(uint world_id, IntPtr gravity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_physics_2d_set_gravity_native(world_id, gravity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_physics_2d_set_gravity_native(world_id, gravity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_physics_2d_set_gravity", __ffiStart);
+        }
+    }
 
     /// <summary>Cast a 2D ray in the given world and return the closest hit.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics_2d_raycast")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_physics_2d_raycast(uint world_id, Vec2 origin, Vec2 direction, float max_dist, FfiPhysicsQuery2D query, IntPtr out_hit);
+    private static partial byte acacia_physics_2d_raycast_native(uint world_id, Vec2 origin, Vec2 direction, float max_dist, FfiPhysicsQuery2D query, IntPtr out_hit);
+
+    internal static byte acacia_physics_2d_raycast(uint world_id, Vec2 origin, Vec2 direction, float max_dist, FfiPhysicsQuery2D query, IntPtr out_hit)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_physics_2d_raycast_native(world_id, origin, direction, max_dist, query, out_hit);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_physics_2d_raycast_native(world_id, origin, direction, max_dist, query, out_hit);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_physics_2d_raycast", __ffiStart);
+        }
+    }
 
     /// <summary>Cast a 2D ray and return all hits. Returns the number of hits written (capped at buf_len).</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics_2d_raycast_all")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_physics_2d_raycast_all(uint world_id, Vec2 origin, Vec2 direction, float max_dist, FfiPhysicsQuery2D query, IntPtr out_buf, int buf_len);
+    private static partial int acacia_physics_2d_raycast_all_native(uint world_id, Vec2 origin, Vec2 direction, float max_dist, FfiPhysicsQuery2D query, IntPtr out_buf, int buf_len);
+
+    internal static int acacia_physics_2d_raycast_all(uint world_id, Vec2 origin, Vec2 direction, float max_dist, FfiPhysicsQuery2D query, IntPtr out_buf, int buf_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_physics_2d_raycast_all_native(world_id, origin, direction, max_dist, query, out_buf, buf_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_physics_2d_raycast_all_native(world_id, origin, direction, max_dist, query, out_buf, buf_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_physics_2d_raycast_all", __ffiStart);
+        }
+    }
 
     /// <summary>Cast a 2D circle along a direction and return the closest hit.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics_2d_shapecast_circle")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_physics_2d_shapecast_circle(uint world_id, Vec2 origin, float angle, float radius, Vec2 direction, float max_dist, FfiPhysicsQuery2D query, IntPtr out_hit);
+    private static partial byte acacia_physics_2d_shapecast_circle_native(uint world_id, Vec2 origin, float angle, float radius, Vec2 direction, float max_dist, FfiPhysicsQuery2D query, IntPtr out_hit);
+
+    internal static byte acacia_physics_2d_shapecast_circle(uint world_id, Vec2 origin, float angle, float radius, Vec2 direction, float max_dist, FfiPhysicsQuery2D query, IntPtr out_hit)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_physics_2d_shapecast_circle_native(world_id, origin, angle, radius, direction, max_dist, query, out_hit);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_physics_2d_shapecast_circle_native(world_id, origin, angle, radius, direction, max_dist, query, out_hit);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_physics_2d_shapecast_circle", __ffiStart);
+        }
+    }
 
     /// <summary>Cast a 2D box along a direction and return the closest hit.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics_2d_shapecast_box")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_physics_2d_shapecast_box(uint world_id, Vec2 origin, float angle, Vec2 half_extents, Vec2 direction, float max_dist, FfiPhysicsQuery2D query, IntPtr out_hit);
+    private static partial byte acacia_physics_2d_shapecast_box_native(uint world_id, Vec2 origin, float angle, Vec2 half_extents, Vec2 direction, float max_dist, FfiPhysicsQuery2D query, IntPtr out_hit);
+
+    internal static byte acacia_physics_2d_shapecast_box(uint world_id, Vec2 origin, float angle, Vec2 half_extents, Vec2 direction, float max_dist, FfiPhysicsQuery2D query, IntPtr out_hit)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_physics_2d_shapecast_box_native(world_id, origin, angle, half_extents, direction, max_dist, query, out_hit);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_physics_2d_shapecast_box_native(world_id, origin, angle, half_extents, direction, max_dist, query, out_hit);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_physics_2d_shapecast_box", __ffiStart);
+        }
+    }
 
     /// <summary>Find all entities whose colliders overlap a circle. Returns the number written (capped at buf_len).</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics_2d_overlap_circle")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_physics_2d_overlap_circle(uint world_id, Vec2 center, float radius, FfiPhysicsQuery2D query, IntPtr out_buf, int buf_len);
+    private static partial int acacia_physics_2d_overlap_circle_native(uint world_id, Vec2 center, float radius, FfiPhysicsQuery2D query, IntPtr out_buf, int buf_len);
+
+    internal static int acacia_physics_2d_overlap_circle(uint world_id, Vec2 center, float radius, FfiPhysicsQuery2D query, IntPtr out_buf, int buf_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_physics_2d_overlap_circle_native(world_id, center, radius, query, out_buf, buf_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_physics_2d_overlap_circle_native(world_id, center, radius, query, out_buf, buf_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_physics_2d_overlap_circle", __ffiStart);
+        }
+    }
 
     /// <summary>Find all entities whose colliders overlap a (rotated) box. Returns the number written (capped at buf_len).</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics_2d_overlap_box")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_physics_2d_overlap_box(uint world_id, Vec2 center, float angle, Vec2 half_extents, FfiPhysicsQuery2D query, IntPtr out_buf, int buf_len);
+    private static partial int acacia_physics_2d_overlap_box_native(uint world_id, Vec2 center, float angle, Vec2 half_extents, FfiPhysicsQuery2D query, IntPtr out_buf, int buf_len);
+
+    internal static int acacia_physics_2d_overlap_box(uint world_id, Vec2 center, float angle, Vec2 half_extents, FfiPhysicsQuery2D query, IntPtr out_buf, int buf_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_physics_2d_overlap_box_native(world_id, center, angle, half_extents, query, out_buf, buf_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_physics_2d_overlap_box_native(world_id, center, angle, half_extents, query, out_buf, buf_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_physics_2d_overlap_box", __ffiStart);
+        }
+    }
 
     /// <summary>Find all entities whose colliders contain the given 2D point. Returns the number written (capped at buf_len).</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics_2d_point_inside")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_physics_2d_point_inside(uint world_id, Vec2 point, FfiPhysicsQuery2D query, IntPtr out_buf, int buf_len);
+    private static partial int acacia_physics_2d_point_inside_native(uint world_id, Vec2 point, FfiPhysicsQuery2D query, IntPtr out_buf, int buf_len);
+
+    internal static int acacia_physics_2d_point_inside(uint world_id, Vec2 point, FfiPhysicsQuery2D query, IntPtr out_buf, int buf_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_physics_2d_point_inside_native(world_id, point, query, out_buf, buf_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_physics_2d_point_inside_native(world_id, point, query, out_buf, buf_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_physics_2d_point_inside", __ffiStart);
+        }
+    }
 
     /// <summary>Enable or disable physics debug visualization.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics_debug_set_enabled")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_physics_debug_set_enabled(byte enabled);
+    private static partial StatusCode acacia_physics_debug_set_enabled_native(byte enabled);
+
+    internal static StatusCode acacia_physics_debug_set_enabled(byte enabled)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_physics_debug_set_enabled_native(enabled);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_physics_debug_set_enabled_native(enabled);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_physics_debug_set_enabled", __ffiStart);
+        }
+    }
 
     /// <summary>Set which debug visualization categories are drawn (bitmask).</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics_debug_set_flags")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_physics_debug_set_flags(uint flags);
+    private static partial StatusCode acacia_physics_debug_set_flags_native(uint flags);
+
+    internal static StatusCode acacia_physics_debug_set_flags(uint flags)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_physics_debug_set_flags_native(flags);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_physics_debug_set_flags_native(flags);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_physics_debug_set_flags", __ffiStart);
+        }
+    }
 
     /// <summary>Begin a named profiling scope.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_profiler_begin_scope")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_profiler_begin_scope(IntPtr name_ptr, uint name_len);
+    private static partial StatusCode acacia_profiler_begin_scope_native(IntPtr name_ptr, uint name_len);
+
+    internal static StatusCode acacia_profiler_begin_scope(IntPtr name_ptr, uint name_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_profiler_begin_scope_native(name_ptr, name_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_profiler_begin_scope_native(name_ptr, name_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_profiler_begin_scope", __ffiStart);
+        }
+    }
 
     /// <summary>End the most recent profiling scope on this thread.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_profiler_end_scope")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_profiler_end_scope();
+    private static partial StatusCode acacia_profiler_end_scope_native();
+
+    internal static StatusCode acacia_profiler_end_scope()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_profiler_end_scope_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_profiler_end_scope_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_profiler_end_scope", __ffiStart);
+        }
+    }
 
     /// <summary>Begin a batched query over all archetypes matching the given component types. Writes the opaque query handle to out_handle. The world must not be structurally modified (no entity spawns/destroys that create new archetypes) between begin and end.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_query_begin")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_query_begin(IntPtr type_ids, uint type_count, IntPtr out_handle);
+    private static partial StatusCode acacia_query_begin_native(IntPtr type_ids, uint type_count, IntPtr out_handle);
+
+    internal static StatusCode acacia_query_begin(IntPtr type_ids, uint type_count, IntPtr out_handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_query_begin_native(type_ids, type_count, out_handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_query_begin_native(type_ids, type_count, out_handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_query_begin", __ffiStart);
+        }
+    }
 
     /// <summary>Advance to the next matching archetype. Writes column base pointers into out_ptrs, item byte sizes into out_sizes, and row count into out_count. Returns false when exhausted.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_query_next_archetype")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_query_next_archetype(uint handle, IntPtr out_ptrs, IntPtr out_sizes, IntPtr out_count);
+    private static partial byte acacia_query_next_archetype_native(uint handle, IntPtr out_ptrs, IntPtr out_sizes, IntPtr out_count);
+
+    internal static byte acacia_query_next_archetype(uint handle, IntPtr out_ptrs, IntPtr out_sizes, IntPtr out_count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_query_next_archetype_native(handle, out_ptrs, out_sizes, out_count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_query_next_archetype_native(handle, out_ptrs, out_sizes, out_count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_query_next_archetype", __ffiStart);
+        }
+    }
 
     /// <summary>End a batched query and free its resources.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_query_end")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial void acacia_query_end(uint handle);
+    private static partial void acacia_query_end_native(uint handle);
+
+    internal static void acacia_query_end(uint handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            acacia_query_end_native(handle);
+            return;
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            acacia_query_end_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_query_end", __ffiStart);
+        }
+    }
 
     /// <summary>Get the number of features in the render pipeline.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_pipeline_get_feature_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_render_pipeline_get_feature_count();
+    private static partial int acacia_render_pipeline_get_feature_count_native();
+
+    internal static int acacia_render_pipeline_get_feature_count()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_render_pipeline_get_feature_count_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_render_pipeline_get_feature_count_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_render_pipeline_get_feature_count", __ffiStart);
+        }
+    }
 
     /// <summary>Read the feature ID at the given index into a buffer. Returns bytes written, negative required size, or 0 if out of range.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_pipeline_get_feature_id")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_render_pipeline_get_feature_id(int index, IntPtr out_buf, int buf_len);
+    private static partial int acacia_render_pipeline_get_feature_id_native(int index, IntPtr out_buf, int buf_len);
+
+    internal static int acacia_render_pipeline_get_feature_id(int index, IntPtr out_buf, int buf_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_render_pipeline_get_feature_id_native(index, out_buf, buf_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_render_pipeline_get_feature_id_native(index, out_buf, buf_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_render_pipeline_get_feature_id", __ffiStart);
+        }
+    }
 
     /// <summary>Read the feature display name at the given index into a buffer. Returns bytes written, negative required size, or 0 if out of range.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_pipeline_get_feature_name")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_render_pipeline_get_feature_name(int index, IntPtr out_buf, int buf_len);
+    private static partial int acacia_render_pipeline_get_feature_name_native(int index, IntPtr out_buf, int buf_len);
+
+    internal static int acacia_render_pipeline_get_feature_name(int index, IntPtr out_buf, int buf_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_render_pipeline_get_feature_name_native(index, out_buf, buf_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_render_pipeline_get_feature_name_native(index, out_buf, buf_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_render_pipeline_get_feature_name", __ffiStart);
+        }
+    }
 
     /// <summary>Get whether the feature at the given index is enabled (1) or disabled (0).</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_pipeline_get_feature_enabled")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_render_pipeline_get_feature_enabled(int index);
+    private static partial byte acacia_render_pipeline_get_feature_enabled_native(int index);
+
+    internal static byte acacia_render_pipeline_get_feature_enabled(int index)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_render_pipeline_get_feature_enabled_native(index);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_render_pipeline_get_feature_enabled_native(index);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_render_pipeline_get_feature_enabled", __ffiStart);
+        }
+    }
 
     /// <summary>Set a feature's enabled state by its stable ID string.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_pipeline_set_feature_enabled")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_render_pipeline_set_feature_enabled(IntPtr id_ptr, int id_len, byte enabled);
+    private static partial StatusCode acacia_render_pipeline_set_feature_enabled_native(IntPtr id_ptr, int id_len, byte enabled);
+
+    internal static StatusCode acacia_render_pipeline_set_feature_enabled(IntPtr id_ptr, int id_len, byte enabled)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_render_pipeline_set_feature_enabled_native(id_ptr, id_len, enabled);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_render_pipeline_set_feature_enabled_native(id_ptr, id_len, enabled);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_render_pipeline_set_feature_enabled", __ffiStart);
+        }
+    }
 
     /// <summary>Replace the native render pipeline from a TOML PipelineConfig.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_pipeline_apply_config")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_render_pipeline_apply_config(IntPtr config_ptr, int config_len);
+    private static partial StatusCode acacia_render_pipeline_apply_config_native(IntPtr config_ptr, int config_len);
+
+    internal static StatusCode acacia_render_pipeline_apply_config(IntPtr config_ptr, int config_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_render_pipeline_apply_config_native(config_ptr, config_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_render_pipeline_apply_config_native(config_ptr, config_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_render_pipeline_apply_config", __ffiStart);
+        }
+    }
 
     /// <summary>Merge an authored renderer config additively into the live pipeline. Preserves the plugin-assembled baseline features, lets authored config win for features already present, inserts absent-but-known features at their canonical position, and loudly errors on unknown ids or a rendering_path that does not match the baseline.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_pipeline_apply_config_additive")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_render_pipeline_apply_config_additive(IntPtr config_ptr, int config_len);
+    private static partial StatusCode acacia_render_pipeline_apply_config_additive_native(IntPtr config_ptr, int config_len);
+
+    internal static StatusCode acacia_render_pipeline_apply_config_additive(IntPtr config_ptr, int config_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_render_pipeline_apply_config_additive_native(config_ptr, config_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_render_pipeline_apply_config_additive_native(config_ptr, config_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_render_pipeline_apply_config_additive", __ffiStart);
+        }
+    }
 
     /// <summary>Read the Rigidbody3D component from an entity.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody3d_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_rigidbody3d_get(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_rigidbody3d_get_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_rigidbody3d_get(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_rigidbody3d_get_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_rigidbody3d_get_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_rigidbody3d_get", __ffiStart);
+        }
+    }
 
     /// <summary>Write the Rigidbody3D component on an entity.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody3d_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_rigidbody3d_set(Entity entity, IntPtr data);
+    private static partial StatusCode acacia_rigidbody3d_set_native(Entity entity, IntPtr data);
+
+    internal static StatusCode acacia_rigidbody3d_set(Entity entity, IntPtr data)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_rigidbody3d_set_native(entity, data);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_rigidbody3d_set_native(entity, data);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_rigidbody3d_set", __ffiStart);
+        }
+    }
 
     /// <summary>Apply a continuous force to the rigidbody.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody3d_add_force")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_rigidbody3d_add_force(Entity entity, IntPtr force);
+    private static partial StatusCode acacia_rigidbody3d_add_force_native(Entity entity, IntPtr force);
+
+    internal static StatusCode acacia_rigidbody3d_add_force(Entity entity, IntPtr force)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_rigidbody3d_add_force_native(entity, force);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_rigidbody3d_add_force_native(entity, force);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_rigidbody3d_add_force", __ffiStart);
+        }
+    }
 
     /// <summary>Apply an instant impulse to the rigidbody.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody3d_add_impulse")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_rigidbody3d_add_impulse(Entity entity, IntPtr impulse);
+    private static partial StatusCode acacia_rigidbody3d_add_impulse_native(Entity entity, IntPtr impulse);
+
+    internal static StatusCode acacia_rigidbody3d_add_impulse(Entity entity, IntPtr impulse)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_rigidbody3d_add_impulse_native(entity, impulse);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_rigidbody3d_add_impulse_native(entity, impulse);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_rigidbody3d_add_impulse", __ffiStart);
+        }
+    }
 
     /// <summary>Apply a continuous torque to the rigidbody.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody3d_add_torque")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_rigidbody3d_add_torque(Entity entity, IntPtr torque);
+    private static partial StatusCode acacia_rigidbody3d_add_torque_native(Entity entity, IntPtr torque);
+
+    internal static StatusCode acacia_rigidbody3d_add_torque(Entity entity, IntPtr torque)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_rigidbody3d_add_torque_native(entity, torque);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_rigidbody3d_add_torque_native(entity, torque);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_rigidbody3d_add_torque", __ffiStart);
+        }
+    }
 
     /// <summary>Apply an instant torque impulse to the rigidbody.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody3d_add_torque_impulse")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_rigidbody3d_add_torque_impulse(Entity entity, IntPtr impulse);
+    private static partial StatusCode acacia_rigidbody3d_add_torque_impulse_native(Entity entity, IntPtr impulse);
+
+    internal static StatusCode acacia_rigidbody3d_add_torque_impulse(Entity entity, IntPtr impulse)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_rigidbody3d_add_torque_impulse_native(entity, impulse);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_rigidbody3d_add_torque_impulse_native(entity, impulse);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_rigidbody3d_add_torque_impulse", __ffiStart);
+        }
+    }
 
     /// <summary>Apply a continuous force at a world-space point on the rigidbody.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody3d_add_force_at_point")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_rigidbody3d_add_force_at_point(Entity entity, IntPtr force, IntPtr point);
+    private static partial StatusCode acacia_rigidbody3d_add_force_at_point_native(Entity entity, IntPtr force, IntPtr point);
+
+    internal static StatusCode acacia_rigidbody3d_add_force_at_point(Entity entity, IntPtr force, IntPtr point)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_rigidbody3d_add_force_at_point_native(entity, force, point);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_rigidbody3d_add_force_at_point_native(entity, force, point);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_rigidbody3d_add_force_at_point", __ffiStart);
+        }
+    }
 
     /// <summary>Apply an instant impulse at a world-space point on the rigidbody.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody3d_add_impulse_at_point")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_rigidbody3d_add_impulse_at_point(Entity entity, IntPtr impulse, IntPtr point);
+    private static partial StatusCode acacia_rigidbody3d_add_impulse_at_point_native(Entity entity, IntPtr impulse, IntPtr point);
+
+    internal static StatusCode acacia_rigidbody3d_add_impulse_at_point(Entity entity, IntPtr impulse, IntPtr point)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_rigidbody3d_add_impulse_at_point_native(entity, impulse, point);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_rigidbody3d_add_impulse_at_point_native(entity, impulse, point);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_rigidbody3d_add_impulse_at_point", __ffiStart);
+        }
+    }
 
     /// <summary>Read the linear velocity of the rigidbody.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody3d_get_velocity")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_rigidbody3d_get_velocity(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_rigidbody3d_get_velocity_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_rigidbody3d_get_velocity(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_rigidbody3d_get_velocity_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_rigidbody3d_get_velocity_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_rigidbody3d_get_velocity", __ffiStart);
+        }
+    }
 
     /// <summary>Set the linear velocity of the rigidbody.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody3d_set_velocity")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_rigidbody3d_set_velocity(Entity entity, IntPtr velocity);
+    private static partial StatusCode acacia_rigidbody3d_set_velocity_native(Entity entity, IntPtr velocity);
+
+    internal static StatusCode acacia_rigidbody3d_set_velocity(Entity entity, IntPtr velocity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_rigidbody3d_set_velocity_native(entity, velocity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_rigidbody3d_set_velocity_native(entity, velocity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_rigidbody3d_set_velocity", __ffiStart);
+        }
+    }
 
     /// <summary>Read the angular velocity of the rigidbody.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody3d_get_angular_velocity")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_rigidbody3d_get_angular_velocity(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_rigidbody3d_get_angular_velocity_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_rigidbody3d_get_angular_velocity(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_rigidbody3d_get_angular_velocity_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_rigidbody3d_get_angular_velocity_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_rigidbody3d_get_angular_velocity", __ffiStart);
+        }
+    }
 
     /// <summary>Set the angular velocity of the rigidbody.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody3d_set_angular_velocity")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_rigidbody3d_set_angular_velocity(Entity entity, IntPtr velocity);
+    private static partial StatusCode acacia_rigidbody3d_set_angular_velocity_native(Entity entity, IntPtr velocity);
+
+    internal static StatusCode acacia_rigidbody3d_set_angular_velocity(Entity entity, IntPtr velocity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_rigidbody3d_set_angular_velocity_native(entity, velocity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_rigidbody3d_set_angular_velocity_native(entity, velocity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_rigidbody3d_set_angular_velocity", __ffiStart);
+        }
+    }
 
     /// <summary>Move a kinematic rigidbody to a target position on the next physics step.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody3d_move_position")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_rigidbody3d_move_position(Entity entity, IntPtr target);
+    private static partial StatusCode acacia_rigidbody3d_move_position_native(Entity entity, IntPtr target);
+
+    internal static StatusCode acacia_rigidbody3d_move_position(Entity entity, IntPtr target)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_rigidbody3d_move_position_native(entity, target);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_rigidbody3d_move_position_native(entity, target);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_rigidbody3d_move_position", __ffiStart);
+        }
+    }
 
     /// <summary>Rotate a kinematic rigidbody to a target rotation on the next physics step.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody3d_move_rotation")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_rigidbody3d_move_rotation(Entity entity, IntPtr target);
+    private static partial StatusCode acacia_rigidbody3d_move_rotation_native(Entity entity, IntPtr target);
+
+    internal static StatusCode acacia_rigidbody3d_move_rotation(Entity entity, IntPtr target)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_rigidbody3d_move_rotation_native(entity, target);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_rigidbody3d_move_rotation_native(entity, target);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_rigidbody3d_move_rotation", __ffiStart);
+        }
+    }
 
     /// <summary>Get the computed mass of the rigidbody (auto-computed or overridden).</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody3d_get_mass")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial float acacia_rigidbody3d_get_mass(Entity entity);
+    private static partial float acacia_rigidbody3d_get_mass_native(Entity entity);
+
+    internal static float acacia_rigidbody3d_get_mass(Entity entity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_rigidbody3d_get_mass_native(entity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_rigidbody3d_get_mass_native(entity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_rigidbody3d_get_mass", __ffiStart);
+        }
+    }
 
     /// <summary>Get the world-space center of mass of the rigidbody.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody3d_get_center_of_mass")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_rigidbody3d_get_center_of_mass(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_rigidbody3d_get_center_of_mass_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_rigidbody3d_get_center_of_mass(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_rigidbody3d_get_center_of_mass_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_rigidbody3d_get_center_of_mass_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_rigidbody3d_get_center_of_mass", __ffiStart);
+        }
+    }
 
     /// <summary>Check whether the rigidbody is currently sleeping.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody3d_is_sleeping")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_rigidbody3d_is_sleeping(Entity entity);
+    private static partial byte acacia_rigidbody3d_is_sleeping_native(Entity entity);
+
+    internal static byte acacia_rigidbody3d_is_sleeping(Entity entity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_rigidbody3d_is_sleeping_native(entity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_rigidbody3d_is_sleeping_native(entity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_rigidbody3d_is_sleeping", __ffiStart);
+        }
+    }
 
     /// <summary>Wake up a sleeping rigidbody.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody3d_wake_up")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_rigidbody3d_wake_up(Entity entity);
+    private static partial StatusCode acacia_rigidbody3d_wake_up_native(Entity entity);
+
+    internal static StatusCode acacia_rigidbody3d_wake_up(Entity entity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_rigidbody3d_wake_up_native(entity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_rigidbody3d_wake_up_native(entity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_rigidbody3d_wake_up", __ffiStart);
+        }
+    }
 
     /// <summary>Put a rigidbody to sleep.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody3d_sleep")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_rigidbody3d_sleep(Entity entity);
+    private static partial StatusCode acacia_rigidbody3d_sleep_native(Entity entity);
+
+    internal static StatusCode acacia_rigidbody3d_sleep(Entity entity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_rigidbody3d_sleep_native(entity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_rigidbody3d_sleep_native(entity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_rigidbody3d_sleep", __ffiStart);
+        }
+    }
 
     /// <summary>Read the Rigidbody2D component from an entity.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody2d_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_rigidbody2d_get(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_rigidbody2d_get_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_rigidbody2d_get(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_rigidbody2d_get_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_rigidbody2d_get_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_rigidbody2d_get", __ffiStart);
+        }
+    }
 
     /// <summary>Write the Rigidbody2D component on an entity.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody2d_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_rigidbody2d_set(Entity entity, IntPtr data);
+    private static partial StatusCode acacia_rigidbody2d_set_native(Entity entity, IntPtr data);
+
+    internal static StatusCode acacia_rigidbody2d_set(Entity entity, IntPtr data)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_rigidbody2d_set_native(entity, data);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_rigidbody2d_set_native(entity, data);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_rigidbody2d_set", __ffiStart);
+        }
+    }
 
     /// <summary>Push a force or impulse into the 2D force buffer. `mode` is 0 for ForceMode2D::Force, 1 for ForceMode2D::Impulse.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody2d_apply_force")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_rigidbody2d_apply_force(Entity entity, IntPtr force, byte mode);
+    private static partial StatusCode acacia_rigidbody2d_apply_force_native(Entity entity, IntPtr force, byte mode);
+
+    internal static StatusCode acacia_rigidbody2d_apply_force(Entity entity, IntPtr force, byte mode)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_rigidbody2d_apply_force_native(entity, force, mode);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_rigidbody2d_apply_force_native(entity, force, mode);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_rigidbody2d_apply_force", __ffiStart);
+        }
+    }
 
     /// <summary>Apply an instant impulse to the rigidbody (shorthand for apply_force with mode = Impulse).</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody2d_apply_impulse")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_rigidbody2d_apply_impulse(Entity entity, IntPtr impulse);
+    private static partial StatusCode acacia_rigidbody2d_apply_impulse_native(Entity entity, IntPtr impulse);
+
+    internal static StatusCode acacia_rigidbody2d_apply_impulse(Entity entity, IntPtr impulse)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_rigidbody2d_apply_impulse_native(entity, impulse);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_rigidbody2d_apply_impulse_native(entity, impulse);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_rigidbody2d_apply_impulse", __ffiStart);
+        }
+    }
 
     /// <summary>Apply a continuous torque to the rigidbody (scalar in 2D).</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody2d_apply_torque")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_rigidbody2d_apply_torque(Entity entity, float torque);
+    private static partial StatusCode acacia_rigidbody2d_apply_torque_native(Entity entity, float torque);
+
+    internal static StatusCode acacia_rigidbody2d_apply_torque(Entity entity, float torque)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_rigidbody2d_apply_torque_native(entity, torque);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_rigidbody2d_apply_torque_native(entity, torque);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_rigidbody2d_apply_torque", __ffiStart);
+        }
+    }
 
     /// <summary>Apply an instant torque impulse to the rigidbody (scalar in 2D).</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody2d_apply_torque_impulse")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_rigidbody2d_apply_torque_impulse(Entity entity, float impulse);
+    private static partial StatusCode acacia_rigidbody2d_apply_torque_impulse_native(Entity entity, float impulse);
+
+    internal static StatusCode acacia_rigidbody2d_apply_torque_impulse(Entity entity, float impulse)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_rigidbody2d_apply_torque_impulse_native(entity, impulse);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_rigidbody2d_apply_torque_impulse_native(entity, impulse);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_rigidbody2d_apply_torque_impulse", __ffiStart);
+        }
+    }
 
     /// <summary>Apply a continuous force at a world-space point on the 2D rigidbody.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody2d_apply_force_at_point")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_rigidbody2d_apply_force_at_point(Entity entity, IntPtr force, IntPtr point);
+    private static partial StatusCode acacia_rigidbody2d_apply_force_at_point_native(Entity entity, IntPtr force, IntPtr point);
+
+    internal static StatusCode acacia_rigidbody2d_apply_force_at_point(Entity entity, IntPtr force, IntPtr point)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_rigidbody2d_apply_force_at_point_native(entity, force, point);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_rigidbody2d_apply_force_at_point_native(entity, force, point);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_rigidbody2d_apply_force_at_point", __ffiStart);
+        }
+    }
 
     /// <summary>Apply an instant impulse at a world-space point on the 2D rigidbody.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody2d_apply_impulse_at_point")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_rigidbody2d_apply_impulse_at_point(Entity entity, IntPtr impulse, IntPtr point);
+    private static partial StatusCode acacia_rigidbody2d_apply_impulse_at_point_native(Entity entity, IntPtr impulse, IntPtr point);
+
+    internal static StatusCode acacia_rigidbody2d_apply_impulse_at_point(Entity entity, IntPtr impulse, IntPtr point)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_rigidbody2d_apply_impulse_at_point_native(entity, impulse, point);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_rigidbody2d_apply_impulse_at_point_native(entity, impulse, point);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_rigidbody2d_apply_impulse_at_point", __ffiStart);
+        }
+    }
 
     /// <summary>Read the linear velocity of the rigidbody from the live rapier body.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody2d_get_linear_velocity")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_rigidbody2d_get_linear_velocity(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_rigidbody2d_get_linear_velocity_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_rigidbody2d_get_linear_velocity(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_rigidbody2d_get_linear_velocity_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_rigidbody2d_get_linear_velocity_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_rigidbody2d_get_linear_velocity", __ffiStart);
+        }
+    }
 
     /// <summary>Set the linear velocity of the rigidbody on the live rapier body.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody2d_set_linear_velocity")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_rigidbody2d_set_linear_velocity(Entity entity, IntPtr velocity);
+    private static partial StatusCode acacia_rigidbody2d_set_linear_velocity_native(Entity entity, IntPtr velocity);
+
+    internal static StatusCode acacia_rigidbody2d_set_linear_velocity(Entity entity, IntPtr velocity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_rigidbody2d_set_linear_velocity_native(entity, velocity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_rigidbody2d_set_linear_velocity_native(entity, velocity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_rigidbody2d_set_linear_velocity", __ffiStart);
+        }
+    }
 
     /// <summary>Read the angular velocity of the rigidbody (scalar in 2D).</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody2d_get_angular_velocity")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_rigidbody2d_get_angular_velocity(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_rigidbody2d_get_angular_velocity_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_rigidbody2d_get_angular_velocity(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_rigidbody2d_get_angular_velocity_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_rigidbody2d_get_angular_velocity_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_rigidbody2d_get_angular_velocity", __ffiStart);
+        }
+    }
 
     /// <summary>Set the angular velocity of the rigidbody (scalar in 2D).</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody2d_set_angular_velocity")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_rigidbody2d_set_angular_velocity(Entity entity, float velocity);
+    private static partial StatusCode acacia_rigidbody2d_set_angular_velocity_native(Entity entity, float velocity);
+
+    internal static StatusCode acacia_rigidbody2d_set_angular_velocity(Entity entity, float velocity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_rigidbody2d_set_angular_velocity_native(entity, velocity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_rigidbody2d_set_angular_velocity_native(entity, velocity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_rigidbody2d_set_angular_velocity", __ffiStart);
+        }
+    }
 
     /// <summary>Wake up a sleeping rigidbody.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody2d_wake_up")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_rigidbody2d_wake_up(Entity entity);
+    private static partial StatusCode acacia_rigidbody2d_wake_up_native(Entity entity);
+
+    internal static StatusCode acacia_rigidbody2d_wake_up(Entity entity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_rigidbody2d_wake_up_native(entity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_rigidbody2d_wake_up_native(entity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Physics", FfiCallMode.Direct, "acacia_rigidbody2d_wake_up", __ffiStart);
+        }
+    }
 
     /// <summary>Register a script type with the engine.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_script_register_type")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_script_register_type(ScriptTypeId type_id, IntPtr name_ptr, int name_len, byte callback_mask);
+    private static partial StatusCode acacia_script_register_type_native(ScriptTypeId type_id, IntPtr name_ptr, int name_len, byte callback_mask);
+
+    internal static StatusCode acacia_script_register_type(ScriptTypeId type_id, IntPtr name_ptr, int name_len, byte callback_mask)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_script_register_type_native(type_id, name_ptr, name_len, callback_mask);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_script_register_type_native(type_id, name_ptr, name_len, callback_mask);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_script_register_type", __ffiStart);
+        }
+    }
 
     /// <summary>Register a script field blob layout with the engine.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_script_register_field_blob")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_script_register_field_blob(ScriptTypeId type_id, uint blob_size, uint blob_alignment);
+    private static partial StatusCode acacia_script_register_field_blob_native(ScriptTypeId type_id, uint blob_size, uint blob_alignment);
+
+    internal static StatusCode acacia_script_register_field_blob(ScriptTypeId type_id, uint blob_size, uint blob_alignment)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_script_register_field_blob_native(type_id, blob_size, blob_alignment);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_script_register_field_blob_native(type_id, blob_size, blob_alignment);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_script_register_field_blob", __ffiStart);
+        }
+    }
 
     /// <summary>Set a variable-size serialized script field.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_script_set_dynamic_field")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_script_set_dynamic_field(Entity entity, ScriptTypeId type_id, IntPtr field_name_ptr, int field_name_len, byte encoding, IntPtr data_ptr, int data_len);
+    private static partial StatusCode acacia_script_set_dynamic_field_native(Entity entity, ScriptTypeId type_id, IntPtr field_name_ptr, int field_name_len, byte encoding, IntPtr data_ptr, int data_len);
+
+    internal static StatusCode acacia_script_set_dynamic_field(Entity entity, ScriptTypeId type_id, IntPtr field_name_ptr, int field_name_len, byte encoding, IntPtr data_ptr, int data_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_script_set_dynamic_field_native(entity, type_id, field_name_ptr, field_name_len, encoding, data_ptr, data_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_script_set_dynamic_field_native(entity, type_id, field_name_ptr, field_name_len, encoding, data_ptr, data_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_script_set_dynamic_field", __ffiStart);
+        }
+    }
 
     /// <summary>Get a variable-size serialized script field.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_script_get_dynamic_field")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_script_get_dynamic_field(Entity entity, ScriptTypeId type_id, IntPtr field_name_ptr, int field_name_len, IntPtr out_encoding, IntPtr out_buf, int buf_len, IntPtr out_len);
+    private static partial StatusCode acacia_script_get_dynamic_field_native(Entity entity, ScriptTypeId type_id, IntPtr field_name_ptr, int field_name_len, IntPtr out_encoding, IntPtr out_buf, int buf_len, IntPtr out_len);
+
+    internal static StatusCode acacia_script_get_dynamic_field(Entity entity, ScriptTypeId type_id, IntPtr field_name_ptr, int field_name_len, IntPtr out_encoding, IntPtr out_buf, int buf_len, IntPtr out_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_script_get_dynamic_field_native(entity, type_id, field_name_ptr, field_name_len, out_encoding, out_buf, buf_len, out_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_script_get_dynamic_field_native(entity, type_id, field_name_ptr, field_name_len, out_encoding, out_buf, buf_len, out_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_script_get_dynamic_field", __ffiStart);
+        }
+    }
 
     /// <summary>Attach a script instance to an entity.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_script_attach")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_script_attach(Entity entity, ScriptTypeId type_id, GCHandle gc_handle);
+    private static partial StatusCode acacia_script_attach_native(Entity entity, ScriptTypeId type_id, GCHandle gc_handle);
+
+    internal static StatusCode acacia_script_attach(Entity entity, ScriptTypeId type_id, GCHandle gc_handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_script_attach_native(entity, type_id, gc_handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_script_attach_native(entity, type_id, gc_handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_script_attach", __ffiStart);
+        }
+    }
 
     /// <summary>Detach a script from an entity.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_script_detach")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_script_detach(Entity entity, ScriptTypeId type_id);
+    private static partial StatusCode acacia_script_detach_native(Entity entity, ScriptTypeId type_id);
+
+    internal static StatusCode acacia_script_detach(Entity entity, ScriptTypeId type_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_script_detach_native(entity, type_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_script_detach_native(entity, type_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_script_detach", __ffiStart);
+        }
+    }
 
     /// <summary>Enable or disable a script on an entity.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_script_set_enabled")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_script_set_enabled(Entity entity, ScriptTypeId type_id, byte enabled);
+    private static partial StatusCode acacia_script_set_enabled_native(Entity entity, ScriptTypeId type_id, byte enabled);
+
+    internal static StatusCode acacia_script_set_enabled(Entity entity, ScriptTypeId type_id, byte enabled)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_script_set_enabled_native(entity, type_id, enabled);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_script_set_enabled_native(entity, type_id, enabled);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_script_set_enabled", __ffiStart);
+        }
+    }
 
     /// <summary>Set the execution order for a script type.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_script_set_execution_order")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_script_set_execution_order(ScriptTypeId type_id, int order);
+    private static partial StatusCode acacia_script_set_execution_order_native(ScriptTypeId type_id, int order);
+
+    internal static StatusCode acacia_script_set_execution_order(ScriptTypeId type_id, int order)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_script_set_execution_order_native(type_id, order);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_script_set_execution_order_native(type_id, order);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_script_set_execution_order", __ffiStart);
+        }
+    }
 
     /// <summary>Set the required component type IDs for a script type.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_script_set_required_components")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_script_set_required_components(ScriptTypeId type_id, IntPtr component_ids, int count);
+    private static partial StatusCode acacia_script_set_required_components_native(ScriptTypeId type_id, IntPtr component_ids, int count);
+
+    internal static StatusCode acacia_script_set_required_components(ScriptTypeId type_id, IntPtr component_ids, int count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_script_set_required_components_native(type_id, component_ids, count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_script_set_required_components_native(type_id, component_ids, count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_script_set_required_components", __ffiStart);
+        }
+    }
 
     /// <summary>Set whether a script type disallows multiple instances on the same entity.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_script_set_disallow_multiple")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_script_set_disallow_multiple(ScriptTypeId type_id, byte disallow);
+    private static partial StatusCode acacia_script_set_disallow_multiple_native(ScriptTypeId type_id, byte disallow);
+
+    internal static StatusCode acacia_script_set_disallow_multiple(ScriptTypeId type_id, byte disallow)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_script_set_disallow_multiple_native(type_id, disallow);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_script_set_disallow_multiple_native(type_id, disallow);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_script_set_disallow_multiple", __ffiStart);
+        }
+    }
 
     /// <summary>Load and cache `field_map.bin` metadata for script field blobs.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_field_map_load")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_field_map_load(IntPtr path_ptr, int path_len);
+    private static partial StatusCode acacia_field_map_load_native(IntPtr path_ptr, int path_len);
+
+    internal static StatusCode acacia_field_map_load(IntPtr path_ptr, int path_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_field_map_load_native(path_ptr, path_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_field_map_load_native(path_ptr, path_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_field_map_load", __ffiStart);
+        }
+    }
 
     /// <summary>Replace the Sprite handle on an entity's SpriteRenderer2D component.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_renderer2d_set_sprite")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_sprite_renderer2d_set_sprite(Entity entity, IntPtr asset_id_ptr);
+    private static partial StatusCode acacia_sprite_renderer2d_set_sprite_native(Entity entity, IntPtr asset_id_ptr);
+
+    internal static StatusCode acacia_sprite_renderer2d_set_sprite(Entity entity, IntPtr asset_id_ptr)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_sprite_renderer2d_set_sprite_native(entity, asset_id_ptr);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_sprite_renderer2d_set_sprite_native(entity, asset_id_ptr);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_sprite_renderer2d_set_sprite", __ffiStart);
+        }
+    }
 
     /// <summary>Read the current Sprite asset id from an entity's SpriteRenderer2D component.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_renderer2d_get_sprite")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_sprite_renderer2d_get_sprite(Entity entity, IntPtr out_asset_id_ptr);
+    private static partial StatusCode acacia_sprite_renderer2d_get_sprite_native(Entity entity, IntPtr out_asset_id_ptr);
+
+    internal static StatusCode acacia_sprite_renderer2d_get_sprite(Entity entity, IntPtr out_asset_id_ptr)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_sprite_renderer2d_get_sprite_native(entity, out_asset_id_ptr);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_sprite_renderer2d_get_sprite_native(entity, out_asset_id_ptr);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_sprite_renderer2d_get_sprite", __ffiStart);
+        }
+    }
 
     /// <summary>Try to sample terrain height at a world-space XZ position.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain_try_sample_height")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_terrain_try_sample_height(Entity entity, float world_x, float world_z, IntPtr out_height);
+    private static partial StatusCode acacia_terrain_try_sample_height_native(Entity entity, float world_x, float world_z, IntPtr out_height);
+
+    internal static StatusCode acacia_terrain_try_sample_height(Entity entity, float world_x, float world_z, IntPtr out_height)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_terrain_try_sample_height_native(entity, world_x, world_z, out_height);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_terrain_try_sample_height_native(entity, world_x, world_z, out_height);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_terrain_try_sample_height", __ffiStart);
+        }
+    }
 
     /// <summary>Probe whether a world-space XZ position is a terrain hole.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain_is_hole")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_terrain_is_hole(Entity entity, float world_x, float world_z);
+    private static partial int acacia_terrain_is_hole_native(Entity entity, float world_x, float world_z);
+
+    internal static int acacia_terrain_is_hole(Entity entity, float world_x, float world_z)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_terrain_is_hole_native(entity, world_x, world_z);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_terrain_is_hole_native(entity, world_x, world_z);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_terrain_is_hole", __ffiStart);
+        }
+    }
 
     /// <summary>Sample the terrain surface normal at a world-space XZ position.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain_sample_normal")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_terrain_sample_normal(Entity entity, float world_x, float world_z, IntPtr out_nx, IntPtr out_ny, IntPtr out_nz);
+    private static partial StatusCode acacia_terrain_sample_normal_native(Entity entity, float world_x, float world_z, IntPtr out_nx, IntPtr out_ny, IntPtr out_nz);
+
+    internal static StatusCode acacia_terrain_sample_normal(Entity entity, float world_x, float world_z, IntPtr out_nx, IntPtr out_ny, IntPtr out_nz)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_terrain_sample_normal_native(entity, world_x, world_z, out_nx, out_ny, out_nz);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_terrain_sample_normal_native(entity, world_x, world_z, out_nx, out_ny, out_nz);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_terrain_sample_normal", __ffiStart);
+        }
+    }
 
     /// <summary>Sample terrain splat weights at a world-space XZ position.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain_sample_splat")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_terrain_sample_splat(Entity entity, float world_x, float world_z, IntPtr out_weights, int max_weights);
+    private static partial int acacia_terrain_sample_splat_native(Entity entity, float world_x, float world_z, IntPtr out_weights, int max_weights);
+
+    internal static int acacia_terrain_sample_splat(Entity entity, float world_x, float world_z, IntPtr out_weights, int max_weights)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_terrain_sample_splat_native(entity, world_x, world_z, out_weights, max_weights);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_terrain_sample_splat_native(entity, world_x, world_z, out_weights, max_weights);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_terrain_sample_splat", __ffiStart);
+        }
+    }
 
     /// <summary>Raycast against terrain and write hit position, normal, and distance.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain_raycast")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_terrain_raycast(Entity entity, float origin_x, float origin_y, float origin_z, float direction_x, float direction_y, float direction_z, float max_distance, float step_size, IntPtr out_hit_x, IntPtr out_hit_y, IntPtr out_hit_z, IntPtr out_normal_x, IntPtr out_normal_y, IntPtr out_normal_z, IntPtr out_distance);
+    private static partial int acacia_terrain_raycast_native(Entity entity, float origin_x, float origin_y, float origin_z, float direction_x, float direction_y, float direction_z, float max_distance, float step_size, IntPtr out_hit_x, IntPtr out_hit_y, IntPtr out_hit_z, IntPtr out_normal_x, IntPtr out_normal_y, IntPtr out_normal_z, IntPtr out_distance);
+
+    internal static int acacia_terrain_raycast(Entity entity, float origin_x, float origin_y, float origin_z, float direction_x, float direction_y, float direction_z, float max_distance, float step_size, IntPtr out_hit_x, IntPtr out_hit_y, IntPtr out_hit_z, IntPtr out_normal_x, IntPtr out_normal_y, IntPtr out_normal_z, IntPtr out_distance)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_terrain_raycast_native(entity, origin_x, origin_y, origin_z, direction_x, direction_y, direction_z, max_distance, step_size, out_hit_x, out_hit_y, out_hit_z, out_normal_x, out_normal_y, out_normal_z, out_distance);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_terrain_raycast_native(entity, origin_x, origin_y, origin_z, direction_x, direction_y, direction_z, max_distance, step_size, out_hit_x, out_hit_y, out_hit_z, out_normal_x, out_normal_y, out_normal_z, out_distance);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_terrain_raycast", __ffiStart);
+        }
+    }
 
     /// <summary>Read the terrain height range.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain_get_height_range")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_terrain_get_height_range(Entity entity, IntPtr out_min, IntPtr out_max);
+    private static partial StatusCode acacia_terrain_get_height_range_native(Entity entity, IntPtr out_min, IntPtr out_max);
+
+    internal static StatusCode acacia_terrain_get_height_range(Entity entity, IntPtr out_min, IntPtr out_max)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_terrain_get_height_range_native(entity, out_min, out_max);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_terrain_get_height_range_native(entity, out_min, out_max);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_terrain_get_height_range", __ffiStart);
+        }
+    }
 
     /// <summary>Read the terrain grid size.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain_get_grid_size")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_terrain_get_grid_size(Entity entity, IntPtr out_width, IntPtr out_height);
+    private static partial StatusCode acacia_terrain_get_grid_size_native(Entity entity, IntPtr out_width, IntPtr out_height);
+
+    internal static StatusCode acacia_terrain_get_grid_size(Entity entity, IntPtr out_width, IntPtr out_height)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_terrain_get_grid_size_native(entity, out_width, out_height);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_terrain_get_grid_size_native(entity, out_width, out_height);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_terrain_get_grid_size", __ffiStart);
+        }
+    }
 
     /// <summary>Read the terrain layer count.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain_get_layer_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_terrain_get_layer_count(Entity entity);
+    private static partial int acacia_terrain_get_layer_count_native(Entity entity);
+
+    internal static int acacia_terrain_get_layer_count(Entity entity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_terrain_get_layer_count_native(entity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_terrain_get_layer_count_native(entity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_terrain_get_layer_count", __ffiStart);
+        }
+    }
 
     /// <summary>Read the terrain tile world size.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain_get_tile_world_size")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial float acacia_terrain_get_tile_world_size(Entity entity);
+    private static partial float acacia_terrain_get_tile_world_size_native(Entity entity);
+
+    internal static float acacia_terrain_get_tile_world_size(Entity entity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_terrain_get_tile_world_size_native(entity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_terrain_get_tile_world_size_native(entity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_terrain_get_tile_world_size", __ffiStart);
+        }
+    }
 
     /// <summary>Set terrain height inside an editor brush footprint.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain_editor_set_height")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_terrain_editor_set_height(Entity entity, float world_x, float world_z, float brush_radius, float target_height, float falloff);
+    private static partial StatusCode acacia_terrain_editor_set_height_native(Entity entity, float world_x, float world_z, float brush_radius, float target_height, float falloff);
+
+    internal static StatusCode acacia_terrain_editor_set_height(Entity entity, float world_x, float world_z, float brush_radius, float target_height, float falloff)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_terrain_editor_set_height_native(entity, world_x, world_z, brush_radius, target_height, falloff);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_terrain_editor_set_height_native(entity, world_x, world_z, brush_radius, target_height, falloff);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_terrain_editor_set_height", __ffiStart);
+        }
+    }
 
     /// <summary>Add terrain height inside an editor brush footprint.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain_editor_add_height")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_terrain_editor_add_height(Entity entity, float world_x, float world_z, float brush_radius, float delta_height, float falloff);
+    private static partial StatusCode acacia_terrain_editor_add_height_native(Entity entity, float world_x, float world_z, float brush_radius, float delta_height, float falloff);
+
+    internal static StatusCode acacia_terrain_editor_add_height(Entity entity, float world_x, float world_z, float brush_radius, float delta_height, float falloff)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_terrain_editor_add_height_native(entity, world_x, world_z, brush_radius, delta_height, falloff);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_terrain_editor_add_height_native(entity, world_x, world_z, brush_radius, delta_height, falloff);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_terrain_editor_add_height", __ffiStart);
+        }
+    }
 
     /// <summary>Smooth terrain height inside an editor brush footprint.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain_editor_smooth")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_terrain_editor_smooth(Entity entity, float world_x, float world_z, float brush_radius, float strength, float falloff);
+    private static partial StatusCode acacia_terrain_editor_smooth_native(Entity entity, float world_x, float world_z, float brush_radius, float strength, float falloff);
+
+    internal static StatusCode acacia_terrain_editor_smooth(Entity entity, float world_x, float world_z, float brush_radius, float strength, float falloff)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_terrain_editor_smooth_native(entity, world_x, world_z, brush_radius, strength, falloff);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_terrain_editor_smooth_native(entity, world_x, world_z, brush_radius, strength, falloff);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_terrain_editor_smooth", __ffiStart);
+        }
+    }
 
     /// <summary>Flatten terrain inside an editor brush footprint.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain_editor_flatten")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_terrain_editor_flatten(Entity entity, float world_x, float world_z, float brush_radius, float target_height, float falloff);
+    private static partial StatusCode acacia_terrain_editor_flatten_native(Entity entity, float world_x, float world_z, float brush_radius, float target_height, float falloff);
+
+    internal static StatusCode acacia_terrain_editor_flatten(Entity entity, float world_x, float world_z, float brush_radius, float target_height, float falloff)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_terrain_editor_flatten_native(entity, world_x, world_z, brush_radius, target_height, falloff);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_terrain_editor_flatten_native(entity, world_x, world_z, brush_radius, target_height, falloff);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_terrain_editor_flatten", __ffiStart);
+        }
+    }
 
     /// <summary>Paint a terrain splat layer inside an editor brush footprint.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain_editor_paint")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_terrain_editor_paint(Entity entity, float world_x, float world_z, float brush_radius, int layer_index, float strength, float falloff);
+    private static partial StatusCode acacia_terrain_editor_paint_native(Entity entity, float world_x, float world_z, float brush_radius, int layer_index, float strength, float falloff);
+
+    internal static StatusCode acacia_terrain_editor_paint(Entity entity, float world_x, float world_z, float brush_radius, int layer_index, float strength, float falloff)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_terrain_editor_paint_native(entity, world_x, world_z, brush_radius, layer_index, strength, falloff);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_terrain_editor_paint_native(entity, world_x, world_z, brush_radius, layer_index, strength, falloff);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_terrain_editor_paint", __ffiStart);
+        }
+    }
 
     /// <summary>Set or clear terrain hole bits inside an editor brush footprint.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain_editor_set_hole")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_terrain_editor_set_hole(Entity entity, float world_x, float world_z, float brush_radius, byte punch);
+    private static partial StatusCode acacia_terrain_editor_set_hole_native(Entity entity, float world_x, float world_z, float brush_radius, byte punch);
+
+    internal static StatusCode acacia_terrain_editor_set_hole(Entity entity, float world_x, float world_z, float brush_radius, byte punch)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_terrain_editor_set_hole_native(entity, world_x, world_z, brush_radius, punch);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_terrain_editor_set_hole_native(entity, world_x, world_z, brush_radius, punch);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_terrain_editor_set_hole", __ffiStart);
+        }
+    }
 
     /// <summary>Fill an empty terrain grid cell with caller-supplied tile content; the new tile becomes resident immediately. Returns AlreadyExists if the cell is occupied.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain_create_tile")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_terrain_create_tile(Entity entity, uint x, uint y, IntPtr heights_ptr, uint heights_len, IntPtr splats_ptr, uint splats_len, IntPtr holes_ptr, uint holes_len);
+    private static partial StatusCode acacia_terrain_create_tile_native(Entity entity, uint x, uint y, IntPtr heights_ptr, uint heights_len, IntPtr splats_ptr, uint splats_len, IntPtr holes_ptr, uint holes_len);
+
+    internal static StatusCode acacia_terrain_create_tile(Entity entity, uint x, uint y, IntPtr heights_ptr, uint heights_len, IntPtr splats_ptr, uint splats_len, IntPtr holes_ptr, uint holes_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_terrain_create_tile_native(entity, x, y, heights_ptr, heights_len, splats_ptr, splats_len, holes_ptr, holes_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_terrain_create_tile_native(entity, x, y, heights_ptr, heights_len, splats_ptr, splats_len, holes_ptr, holes_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_terrain_create_tile", __ffiStart);
+        }
+    }
 
     /// <summary>Whole-tile replace of a resident tile's content. Returns InvalidHandle if the tile is not resident.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain_update_tile")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_terrain_update_tile(Entity entity, uint x, uint y, IntPtr heights_ptr, uint heights_len, IntPtr splats_ptr, uint splats_len, IntPtr holes_ptr, uint holes_len);
+    private static partial StatusCode acacia_terrain_update_tile_native(Entity entity, uint x, uint y, IntPtr heights_ptr, uint heights_len, IntPtr splats_ptr, uint splats_len, IntPtr holes_ptr, uint holes_len);
+
+    internal static StatusCode acacia_terrain_update_tile(Entity entity, uint x, uint y, IntPtr heights_ptr, uint heights_len, IntPtr splats_ptr, uint splats_len, IntPtr holes_ptr, uint holes_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_terrain_update_tile_native(entity, x, y, heights_ptr, heights_len, splats_ptr, splats_len, holes_ptr, holes_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_terrain_update_tile_native(entity, x, y, heights_ptr, heights_len, splats_ptr, splats_len, holes_ptr, holes_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_terrain_update_tile", __ffiStart);
+        }
+    }
 
     /// <summary>Write a sub-rectangle of world-space heights into a resident tile's heightmap, row-major.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain_write_heights")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_terrain_write_heights(Entity entity, uint x, uint y, uint region_x, uint region_y, uint region_w, uint region_h, IntPtr heights_ptr, uint heights_len);
+    private static partial StatusCode acacia_terrain_write_heights_native(Entity entity, uint x, uint y, uint region_x, uint region_y, uint region_w, uint region_h, IntPtr heights_ptr, uint heights_len);
+
+    internal static StatusCode acacia_terrain_write_heights(Entity entity, uint x, uint y, uint region_x, uint region_y, uint region_w, uint region_h, IntPtr heights_ptr, uint heights_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_terrain_write_heights_native(entity, x, y, region_x, region_y, region_w, region_h, heights_ptr, heights_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_terrain_write_heights_native(entity, x, y, region_x, region_y, region_w, region_h, heights_ptr, heights_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_terrain_write_heights", __ffiStart);
+        }
+    }
 
     /// <summary>Read a sub-rectangle of a resident tile's heightmap into the caller's buffer as world-space floats, row-major.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain_read_heights")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_terrain_read_heights(Entity entity, uint x, uint y, uint region_x, uint region_y, uint region_w, uint region_h, IntPtr out_heights_ptr, uint out_heights_len);
+    private static partial StatusCode acacia_terrain_read_heights_native(Entity entity, uint x, uint y, uint region_x, uint region_y, uint region_w, uint region_h, IntPtr out_heights_ptr, uint out_heights_len);
+
+    internal static StatusCode acacia_terrain_read_heights(Entity entity, uint x, uint y, uint region_x, uint region_y, uint region_w, uint region_h, IntPtr out_heights_ptr, uint out_heights_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_terrain_read_heights_native(entity, x, y, region_x, region_y, region_w, region_h, out_heights_ptr, out_heights_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_terrain_read_heights_native(entity, x, y, region_x, region_y, region_w, region_h, out_heights_ptr, out_heights_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_terrain_read_heights", __ffiStart);
+        }
+    }
 
     /// <summary>Evict a script-created tile: drop its CPU data, release its GPU slot, remove its collider. Returns InvalidHandle for a streamed tile or an empty cell.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain_release_tile")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_terrain_release_tile(Entity entity, uint x, uint y);
+    private static partial StatusCode acacia_terrain_release_tile_native(Entity entity, uint x, uint y);
+
+    internal static StatusCode acacia_terrain_release_tile(Entity entity, uint x, uint y)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_terrain_release_tile_native(entity, x, y);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_terrain_release_tile_native(entity, x, y);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_terrain_release_tile", __ffiStart);
+        }
+    }
 
     /// <summary>Write the tile state at (x, y) as a u32: 0 = Unloaded, 1 = Loading, 2 = Loaded, 3 = Active.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain_get_tile_state")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_terrain_get_tile_state(Entity entity, uint x, uint y, IntPtr out_state);
+    private static partial StatusCode acacia_terrain_get_tile_state_native(Entity entity, uint x, uint y, IntPtr out_state);
+
+    internal static StatusCode acacia_terrain_get_tile_state(Entity entity, uint x, uint y, IntPtr out_state)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_terrain_get_tile_state_native(entity, x, y, out_state);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_terrain_get_tile_state_native(entity, x, y, out_state);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_terrain_get_tile_state", __ffiStart);
+        }
+    }
 
     /// <summary>Create a new runtime Texture2D with the given dimensions and format.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_texture2d_create")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_texture2d_create(uint width, uint height, byte format, IntPtr out_handle);
+    private static partial StatusCode acacia_texture2d_create_native(uint width, uint height, byte format, IntPtr out_handle);
+
+    internal static StatusCode acacia_texture2d_create(uint width, uint height, byte format, IntPtr out_handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_texture2d_create_native(width, height, format, out_handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_texture2d_create_native(width, height, format, out_handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_texture2d_create", __ffiStart);
+        }
+    }
 
     /// <summary>Destroy a runtime Texture2D, freeing its CPU buffer and GPU texture.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_texture2d_destroy")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_texture2d_destroy(ulong handle);
+    private static partial StatusCode acacia_texture2d_destroy_native(ulong handle);
+
+    internal static StatusCode acacia_texture2d_destroy(ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_texture2d_destroy_native(handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_texture2d_destroy_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_texture2d_destroy", __ffiStart);
+        }
+    }
 
     /// <summary>Set a single pixel in the Texture2D CPU buffer.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_texture2d_set_pixel")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_texture2d_set_pixel(ulong handle, int x, int y, float r, float g, float b, float a);
+    private static partial StatusCode acacia_texture2d_set_pixel_native(ulong handle, int x, int y, float r, float g, float b, float a);
+
+    internal static StatusCode acacia_texture2d_set_pixel(ulong handle, int x, int y, float r, float g, float b, float a)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_texture2d_set_pixel_native(handle, x, y, r, g, b, a);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_texture2d_set_pixel_native(handle, x, y, r, g, b, a);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_texture2d_set_pixel", __ffiStart);
+        }
+    }
 
     /// <summary>Get a single pixel from the Texture2D CPU buffer.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_texture2d_get_pixel")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_texture2d_get_pixel(ulong handle, int x, int y, IntPtr out_r, IntPtr out_g, IntPtr out_b, IntPtr out_a);
+    private static partial StatusCode acacia_texture2d_get_pixel_native(ulong handle, int x, int y, IntPtr out_r, IntPtr out_g, IntPtr out_b, IntPtr out_a);
+
+    internal static StatusCode acacia_texture2d_get_pixel(ulong handle, int x, int y, IntPtr out_r, IntPtr out_g, IntPtr out_b, IntPtr out_a)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_texture2d_get_pixel_native(handle, x, y, out_r, out_g, out_b, out_a);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_texture2d_get_pixel_native(handle, x, y, out_r, out_g, out_b, out_a);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_texture2d_get_pixel", __ffiStart);
+        }
+    }
 
     /// <summary>Replace the entire CPU pixel buffer of a Texture2D.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_texture2d_set_pixels")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_texture2d_set_pixels(ulong handle, IntPtr data, int len);
+    private static partial StatusCode acacia_texture2d_set_pixels_native(ulong handle, IntPtr data, int len);
+
+    internal static StatusCode acacia_texture2d_set_pixels(ulong handle, IntPtr data, int len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_texture2d_set_pixels_native(handle, data, len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_texture2d_set_pixels_native(handle, data, len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_texture2d_set_pixels", __ffiStart);
+        }
+    }
 
     /// <summary>Copy the CPU pixel buffer of a Texture2D into a caller-provided buffer.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_texture2d_get_pixels")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_texture2d_get_pixels(ulong handle, IntPtr out_data, int buf_len);
+    private static partial StatusCode acacia_texture2d_get_pixels_native(ulong handle, IntPtr out_data, int buf_len);
+
+    internal static StatusCode acacia_texture2d_get_pixels(ulong handle, IntPtr out_data, int buf_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_texture2d_get_pixels_native(handle, out_data, buf_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_texture2d_get_pixels_native(handle, out_data, buf_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_texture2d_get_pixels", __ffiStart);
+        }
+    }
 
     /// <summary>Upload the CPU buffer to the GPU texture. Currently marks dirty flag.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_texture2d_apply")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_texture2d_apply(ulong handle, byte update_mipmaps);
+    private static partial StatusCode acacia_texture2d_apply_native(ulong handle, byte update_mipmaps);
+
+    internal static StatusCode acacia_texture2d_apply(ulong handle, byte update_mipmaps)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_texture2d_apply_native(handle, update_mipmaps);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_texture2d_apply_native(handle, update_mipmaps);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_texture2d_apply", __ffiStart);
+        }
+    }
 
     /// <summary>Get the width of a Texture2D.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_texture2d_get_width")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_texture2d_get_width(ulong handle, IntPtr @out);
+    private static partial StatusCode acacia_texture2d_get_width_native(ulong handle, IntPtr @out);
+
+    internal static StatusCode acacia_texture2d_get_width(ulong handle, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_texture2d_get_width_native(handle, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_texture2d_get_width_native(handle, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_texture2d_get_width", __ffiStart);
+        }
+    }
 
     /// <summary>Get the height of a Texture2D.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_texture2d_get_height")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_texture2d_get_height(ulong handle, IntPtr @out);
+    private static partial StatusCode acacia_texture2d_get_height_native(ulong handle, IntPtr @out);
+
+    internal static StatusCode acacia_texture2d_get_height(ulong handle, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_texture2d_get_height_native(handle, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_texture2d_get_height_native(handle, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_texture2d_get_height", __ffiStart);
+        }
+    }
 
     /// <summary>Set the filter mode of a Texture2D.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_texture2d_set_filter_mode")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_texture2d_set_filter_mode(ulong handle, byte mode);
+    private static partial StatusCode acacia_texture2d_set_filter_mode_native(ulong handle, byte mode);
+
+    internal static StatusCode acacia_texture2d_set_filter_mode(ulong handle, byte mode)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_texture2d_set_filter_mode_native(handle, mode);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_texture2d_set_filter_mode_native(handle, mode);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_texture2d_set_filter_mode", __ffiStart);
+        }
+    }
 
     /// <summary>Set the wrap mode of a Texture2D.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_texture2d_set_wrap_mode")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_texture2d_set_wrap_mode(ulong handle, byte mode);
+    private static partial StatusCode acacia_texture2d_set_wrap_mode_native(ulong handle, byte mode);
+
+    internal static StatusCode acacia_texture2d_set_wrap_mode(ulong handle, byte mode)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_texture2d_set_wrap_mode_native(handle, mode);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_texture2d_set_wrap_mode_native(handle, mode);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_texture2d_set_wrap_mode", __ffiStart);
+        }
+    }
 
     /// <summary>Create a new RenderTexture with the given dimensions and format.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_texture_create")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_render_texture_create(uint width, uint height, byte format, IntPtr out_handle);
+    private static partial StatusCode acacia_render_texture_create_native(uint width, uint height, byte format, IntPtr out_handle);
+
+    internal static StatusCode acacia_render_texture_create(uint width, uint height, byte format, IntPtr out_handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_render_texture_create_native(width, height, format, out_handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_render_texture_create_native(width, height, format, out_handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_render_texture_create", __ffiStart);
+        }
+    }
 
     /// <summary>Destroy a RenderTexture.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_texture_destroy")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_render_texture_destroy(ulong handle);
+    private static partial StatusCode acacia_render_texture_destroy_native(ulong handle);
+
+    internal static StatusCode acacia_render_texture_destroy(ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_render_texture_destroy_native(handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_render_texture_destroy_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_render_texture_destroy", __ffiStart);
+        }
+    }
 
     /// <summary>Get the width of a RenderTexture.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_texture_get_width")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_render_texture_get_width(ulong handle, IntPtr @out);
+    private static partial StatusCode acacia_render_texture_get_width_native(ulong handle, IntPtr @out);
+
+    internal static StatusCode acacia_render_texture_get_width(ulong handle, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_render_texture_get_width_native(handle, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_render_texture_get_width_native(handle, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_render_texture_get_width", __ffiStart);
+        }
+    }
 
     /// <summary>Get the height of a RenderTexture.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_texture_get_height")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_render_texture_get_height(ulong handle, IntPtr @out);
+    private static partial StatusCode acacia_render_texture_get_height_native(ulong handle, IntPtr @out);
+
+    internal static StatusCode acacia_render_texture_get_height(ulong handle, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_render_texture_get_height_native(handle, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_render_texture_get_height_native(handle, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_render_texture_get_height", __ffiStart);
+        }
+    }
 
     /// <summary>Blit a source runtime texture to a destination render texture.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_graphics_blit")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_graphics_blit(ulong src, ulong dst);
+    private static partial StatusCode acacia_graphics_blit_native(ulong src, ulong dst);
+
+    internal static StatusCode acacia_graphics_blit(ulong src, ulong dst)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_graphics_blit_native(src, dst);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_graphics_blit_native(src, dst);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_graphics_blit", __ffiStart);
+        }
+    }
 
     /// <summary>Read the grid dimensions of an entity's Tilemap component.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_get_size")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_tilemap_get_size(Entity entity, IntPtr out_width, IntPtr out_height);
+    private static partial StatusCode acacia_tilemap_get_size_native(Entity entity, IntPtr out_width, IntPtr out_height);
+
+    internal static StatusCode acacia_tilemap_get_size(Entity entity, IntPtr out_width, IntPtr out_height)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap_get_size_native(entity, out_width, out_height);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap_get_size_native(entity, out_width, out_height);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap_get_size", __ffiStart);
+        }
+    }
 
     /// <summary>Read the Tilemap projection: 0 = Orthogonal, 1 = Isometric.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_get_projection")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_tilemap_get_projection(Entity entity, IntPtr out_projection);
+    private static partial StatusCode acacia_tilemap_get_projection_native(Entity entity, IntPtr out_projection);
+
+    internal static StatusCode acacia_tilemap_get_projection(Entity entity, IntPtr out_projection)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap_get_projection_native(entity, out_projection);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap_get_projection_native(entity, out_projection);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap_get_projection", __ffiStart);
+        }
+    }
 
     /// <summary>Read the tile id at a cell (-1 = empty). Out-of-bounds coordinates fail with InvalidArgument.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_get_tile")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_tilemap_get_tile(Entity entity, int x, int y, IntPtr out_tile);
+    private static partial StatusCode acacia_tilemap_get_tile_native(Entity entity, int x, int y, IntPtr out_tile);
+
+    internal static StatusCode acacia_tilemap_get_tile(Entity entity, int x, int y, IntPtr out_tile)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap_get_tile_native(entity, x, y, out_tile);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap_get_tile_native(entity, x, y, out_tile);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap_get_tile", __ffiStart);
+        }
+    }
 
     /// <summary>Write the tile id at a cell (-1 clears). The id is validated against the loaded tileset; out-of-bounds coordinates or unknown ids fail with InvalidArgument.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_set_tile")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_tilemap_set_tile(Entity entity, int x, int y, int tile_id);
+    private static partial StatusCode acacia_tilemap_set_tile_native(Entity entity, int x, int y, int tile_id);
+
+    internal static StatusCode acacia_tilemap_set_tile(Entity entity, int x, int y, int tile_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap_set_tile_native(entity, x, y, tile_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap_set_tile_native(entity, x, y, tile_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap_set_tile", __ffiStart);
+        }
+    }
 
     /// <summary>Whether the cell holds a tile whose tileset definition carries a collision shape. Requires the tileset asset to be loaded.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_cell_has_collision")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_tilemap_cell_has_collision(Entity entity, int x, int y, IntPtr out_has_collision);
+    private static partial StatusCode acacia_tilemap_cell_has_collision_native(Entity entity, int x, int y, IntPtr out_has_collision);
+
+    internal static StatusCode acacia_tilemap_cell_has_collision(Entity entity, int x, int y, IntPtr out_has_collision)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap_cell_has_collision_native(entity, x, y, out_has_collision);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap_cell_has_collision_native(entity, x, y, out_has_collision);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap_cell_has_collision", __ffiStart);
+        }
+    }
 
     /// <summary>Whether a tileset tile definition carries a collision shape. Requires the tileset asset to be loaded; out-of-range ids fail with InvalidArgument.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_tile_has_collision")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_tilemap_tile_has_collision(Entity entity, int tile_id, IntPtr out_has_collision);
+    private static partial StatusCode acacia_tilemap_tile_has_collision_native(Entity entity, int tile_id, IntPtr out_has_collision);
+
+    internal static StatusCode acacia_tilemap_tile_has_collision(Entity entity, int tile_id, IntPtr out_has_collision)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap_tile_has_collision_native(entity, tile_id, out_has_collision);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap_tile_has_collision_native(entity, tile_id, out_has_collision);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap_tile_has_collision", __ffiStart);
+        }
+    }
 
     /// <summary>Look up a boolean tile property. Missing key or non-boolean value sets out_found = 0 and still returns Ok.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_tile_property_bool")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_tilemap_tile_property_bool(Entity entity, int tile_id, IntPtr key_ptr, int key_len, IntPtr out_value, IntPtr out_found);
+    private static partial StatusCode acacia_tilemap_tile_property_bool_native(Entity entity, int tile_id, IntPtr key_ptr, int key_len, IntPtr out_value, IntPtr out_found);
+
+    internal static StatusCode acacia_tilemap_tile_property_bool(Entity entity, int tile_id, IntPtr key_ptr, int key_len, IntPtr out_value, IntPtr out_found)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap_tile_property_bool_native(entity, tile_id, key_ptr, key_len, out_value, out_found);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap_tile_property_bool_native(entity, tile_id, key_ptr, key_len, out_value, out_found);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap_tile_property_bool", __ffiStart);
+        }
+    }
 
     /// <summary>Look up an integer tile property. Missing key or non-integer value sets out_found = 0 and still returns Ok.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_tile_property_i64")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_tilemap_tile_property_i64(Entity entity, int tile_id, IntPtr key_ptr, int key_len, IntPtr out_value, IntPtr out_found);
+    private static partial StatusCode acacia_tilemap_tile_property_i64_native(Entity entity, int tile_id, IntPtr key_ptr, int key_len, IntPtr out_value, IntPtr out_found);
+
+    internal static StatusCode acacia_tilemap_tile_property_i64(Entity entity, int tile_id, IntPtr key_ptr, int key_len, IntPtr out_value, IntPtr out_found)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap_tile_property_i64_native(entity, tile_id, key_ptr, key_len, out_value, out_found);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap_tile_property_i64_native(entity, tile_id, key_ptr, key_len, out_value, out_found);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap_tile_property_i64", __ffiStart);
+        }
+    }
 
     /// <summary>Look up a float tile property. Missing key or non-float value sets out_found = 0 and still returns Ok.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_tile_property_f64")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_tilemap_tile_property_f64(Entity entity, int tile_id, IntPtr key_ptr, int key_len, IntPtr out_value, IntPtr out_found);
+    private static partial StatusCode acacia_tilemap_tile_property_f64_native(Entity entity, int tile_id, IntPtr key_ptr, int key_len, IntPtr out_value, IntPtr out_found);
+
+    internal static StatusCode acacia_tilemap_tile_property_f64(Entity entity, int tile_id, IntPtr key_ptr, int key_len, IntPtr out_value, IntPtr out_found)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap_tile_property_f64_native(entity, tile_id, key_ptr, key_len, out_value, out_found);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap_tile_property_f64_native(entity, tile_id, key_ptr, key_len, out_value, out_found);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap_tile_property_f64", __ffiStart);
+        }
+    }
 
     /// <summary>Look up a string tile property. out_len always receives the UTF-8 byte length; the bytes are copied into out_buf only when buf_len is large enough. Missing key or non-string value sets out_found = 0 and still returns Ok.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_tile_property_string")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_tilemap_tile_property_string(Entity entity, int tile_id, IntPtr key_ptr, int key_len, IntPtr out_buf, int buf_len, IntPtr out_len, IntPtr out_found);
+    private static partial StatusCode acacia_tilemap_tile_property_string_native(Entity entity, int tile_id, IntPtr key_ptr, int key_len, IntPtr out_buf, int buf_len, IntPtr out_len, IntPtr out_found);
+
+    internal static StatusCode acacia_tilemap_tile_property_string(Entity entity, int tile_id, IntPtr key_ptr, int key_len, IntPtr out_buf, int buf_len, IntPtr out_len, IntPtr out_found)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap_tile_property_string_native(entity, tile_id, key_ptr, key_len, out_buf, buf_len, out_len, out_found);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap_tile_property_string_native(entity, tile_id, key_ptr, key_len, out_buf, buf_len, out_len, out_found);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap_tile_property_string", __ffiStart);
+        }
+    }
 
     /// <summary>Convert a world position to the containing cell using the tilemap's global transform, projection, and tile size. Pure math: out-of-range cells are returned, not clamped.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_world_to_tile")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_tilemap_world_to_tile(Entity entity, Vec2 world_position, IntPtr out_x, IntPtr out_y);
+    private static partial StatusCode acacia_tilemap_world_to_tile_native(Entity entity, Vec2 world_position, IntPtr out_x, IntPtr out_y);
+
+    internal static StatusCode acacia_tilemap_world_to_tile(Entity entity, Vec2 world_position, IntPtr out_x, IntPtr out_y)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap_world_to_tile_native(entity, world_position, out_x, out_y);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap_world_to_tile_native(entity, world_position, out_x, out_y);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap_world_to_tile", __ffiStart);
+        }
+    }
 
     /// <summary>Convert a cell to its world-space centre using the tilemap's global transform, projection, and tile size. Pure math: out-of-range cells are accepted.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_tile_to_world")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_tilemap_tile_to_world(Entity entity, int cell_x, int cell_y, IntPtr out_world_position);
+    private static partial StatusCode acacia_tilemap_tile_to_world_native(Entity entity, int cell_x, int cell_y, IntPtr out_world_position);
+
+    internal static StatusCode acacia_tilemap_tile_to_world(Entity entity, int cell_x, int cell_y, IntPtr out_world_position)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap_tile_to_world_native(entity, cell_x, cell_y, out_world_position);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap_tile_to_world_native(entity, cell_x, cell_y, out_world_position);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap_tile_to_world", __ffiStart);
+        }
+    }
 
     /// <summary>Get elapsed time in seconds since engine start.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_time_get_elapsed")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial double acacia_time_get_elapsed();
+    private static partial double acacia_time_get_elapsed_native();
+
+    internal static double acacia_time_get_elapsed()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_time_get_elapsed_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_time_get_elapsed_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_time_get_elapsed", __ffiStart);
+        }
+    }
 
     /// <summary>Get the current time scale.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_time_get_scale")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial float acacia_time_get_scale();
+    private static partial float acacia_time_get_scale_native();
+
+    internal static float acacia_time_get_scale()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_time_get_scale_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_time_get_scale_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_time_get_scale", __ffiStart);
+        }
+    }
 
     /// <summary>Set the time scale.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_time_set_scale")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_time_set_scale(float scale);
+    private static partial StatusCode acacia_time_set_scale_native(float scale);
+
+    internal static StatusCode acacia_time_set_scale(float scale)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_time_set_scale_native(scale);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_time_set_scale_native(scale);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_time_set_scale", __ffiStart);
+        }
+    }
 
     /// <summary>Read whether the TrailRenderer3D updates and emits draw data.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_trail_renderer3d_get_enabled")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_trail_renderer3d_get_enabled(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_trail_renderer3d_get_enabled_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_trail_renderer3d_get_enabled(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_trail_renderer3d_get_enabled_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_trail_renderer3d_get_enabled_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_trail_renderer3d_get_enabled", __ffiStart);
+        }
+    }
 
     /// <summary>Set whether the TrailRenderer3D updates and emits draw data.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_trail_renderer3d_set_enabled")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_trail_renderer3d_set_enabled(Entity entity, byte value);
+    private static partial StatusCode acacia_trail_renderer3d_set_enabled_native(Entity entity, byte value);
+
+    internal static StatusCode acacia_trail_renderer3d_set_enabled(Entity entity, byte value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_trail_renderer3d_set_enabled_native(entity, value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_trail_renderer3d_set_enabled_native(entity, value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_trail_renderer3d_set_enabled", __ffiStart);
+        }
+    }
 
     /// <summary>Set the TrailRenderer3D lifetime in seconds.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_trail_renderer3d_set_time")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_trail_renderer3d_set_time(Entity entity, float time);
+    private static partial StatusCode acacia_trail_renderer3d_set_time_native(Entity entity, float time);
+
+    internal static StatusCode acacia_trail_renderer3d_set_time(Entity entity, float time)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_trail_renderer3d_set_time_native(entity, time);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_trail_renderer3d_set_time_native(entity, time);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_trail_renderer3d_set_time", __ffiStart);
+        }
+    }
 
     /// <summary>Set the minimum distance before a new TrailRenderer3D point is recorded.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_trail_renderer3d_set_min_vertex_distance")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_trail_renderer3d_set_min_vertex_distance(Entity entity, float distance);
+    private static partial StatusCode acacia_trail_renderer3d_set_min_vertex_distance_native(Entity entity, float distance);
+
+    internal static StatusCode acacia_trail_renderer3d_set_min_vertex_distance(Entity entity, float distance)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_trail_renderer3d_set_min_vertex_distance_native(entity, distance);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_trail_renderer3d_set_min_vertex_distance_native(entity, distance);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_trail_renderer3d_set_min_vertex_distance", __ffiStart);
+        }
+    }
 
     /// <summary>Set the TrailRenderer3D start width.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_trail_renderer3d_set_start_width")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_trail_renderer3d_set_start_width(Entity entity, float width);
+    private static partial StatusCode acacia_trail_renderer3d_set_start_width_native(Entity entity, float width);
+
+    internal static StatusCode acacia_trail_renderer3d_set_start_width(Entity entity, float width)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_trail_renderer3d_set_start_width_native(entity, width);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_trail_renderer3d_set_start_width_native(entity, width);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_trail_renderer3d_set_start_width", __ffiStart);
+        }
+    }
 
     /// <summary>Set the TrailRenderer3D end width.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_trail_renderer3d_set_end_width")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_trail_renderer3d_set_end_width(Entity entity, float width);
+    private static partial StatusCode acacia_trail_renderer3d_set_end_width_native(Entity entity, float width);
+
+    internal static StatusCode acacia_trail_renderer3d_set_end_width(Entity entity, float width)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_trail_renderer3d_set_end_width_native(entity, width);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_trail_renderer3d_set_end_width_native(entity, width);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_trail_renderer3d_set_end_width", __ffiStart);
+        }
+    }
 
     /// <summary>Set the start color of the TrailRenderer3D (RGBA).</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_trail_renderer3d_set_start_color")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_trail_renderer3d_set_start_color(Entity entity, float r, float g, float b, float a);
+    private static partial StatusCode acacia_trail_renderer3d_set_start_color_native(Entity entity, float r, float g, float b, float a);
+
+    internal static StatusCode acacia_trail_renderer3d_set_start_color(Entity entity, float r, float g, float b, float a)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_trail_renderer3d_set_start_color_native(entity, r, g, b, a);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_trail_renderer3d_set_start_color_native(entity, r, g, b, a);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_trail_renderer3d_set_start_color", __ffiStart);
+        }
+    }
 
     /// <summary>Set the end color of the TrailRenderer3D (RGBA).</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_trail_renderer3d_set_end_color")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_trail_renderer3d_set_end_color(Entity entity, float r, float g, float b, float a);
+    private static partial StatusCode acacia_trail_renderer3d_set_end_color_native(Entity entity, float r, float g, float b, float a);
+
+    internal static StatusCode acacia_trail_renderer3d_set_end_color(Entity entity, float r, float g, float b, float a)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_trail_renderer3d_set_end_color_native(entity, r, g, b, a);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_trail_renderer3d_set_end_color_native(entity, r, g, b, a);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_trail_renderer3d_set_end_color", __ffiStart);
+        }
+    }
 
     /// <summary>Set whether the entity is destroyed when the TrailRenderer3D fully fades.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_trail_renderer3d_set_autodestruct")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_trail_renderer3d_set_autodestruct(Entity entity, byte value);
+    private static partial StatusCode acacia_trail_renderer3d_set_autodestruct_native(Entity entity, byte value);
+
+    internal static StatusCode acacia_trail_renderer3d_set_autodestruct(Entity entity, byte value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_trail_renderer3d_set_autodestruct_native(entity, value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_trail_renderer3d_set_autodestruct_native(entity, value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_trail_renderer3d_set_autodestruct", __ffiStart);
+        }
+    }
 
     /// <summary>Set whether the TrailRenderer3D records new points.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_trail_renderer3d_set_emitting")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_trail_renderer3d_set_emitting(Entity entity, byte value);
+    private static partial StatusCode acacia_trail_renderer3d_set_emitting_native(Entity entity, byte value);
+
+    internal static StatusCode acacia_trail_renderer3d_set_emitting(Entity entity, byte value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_trail_renderer3d_set_emitting_native(entity, value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_trail_renderer3d_set_emitting_native(entity, value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_trail_renderer3d_set_emitting", __ffiStart);
+        }
+    }
 
     /// <summary>Read the entity's local 3D transform into the output pointer.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_get_transform_3d")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_entity_get_transform_3d(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_entity_get_transform_3d_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_entity_get_transform_3d(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_entity_get_transform_3d_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_entity_get_transform_3d_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Transform", FfiCallMode.SnapshotRead, "acacia_entity_get_transform_3d", __ffiStart);
+        }
+    }
 
     /// <summary>Write a new local 3D transform to the entity.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_set_transform_3d")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_entity_set_transform_3d(Entity entity, IntPtr transform);
+    private static partial StatusCode acacia_entity_set_transform_3d_native(Entity entity, IntPtr transform);
+
+    internal static StatusCode acacia_entity_set_transform_3d(Entity entity, IntPtr transform)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_entity_set_transform_3d_native(entity, transform);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_entity_set_transform_3d_native(entity, transform);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Transform", FfiCallMode.CommandWrite, "acacia_entity_set_transform_3d", __ffiStart);
+        }
+    }
 
     /// <summary>Write local 3D transforms for a batch of entities.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_set_transform_3d_batch")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_entity_set_transform_3d_batch(IntPtr entities, IntPtr transforms, IntPtr statuses, UIntPtr count);
+    private static partial StatusCode acacia_entity_set_transform_3d_batch_native(IntPtr entities, IntPtr transforms, IntPtr statuses, UIntPtr count);
+
+    internal static StatusCode acacia_entity_set_transform_3d_batch(IntPtr entities, IntPtr transforms, IntPtr statuses, UIntPtr count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_entity_set_transform_3d_batch_native(entities, transforms, statuses, count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_entity_set_transform_3d_batch_native(entities, transforms, statuses, count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Transform", FfiCallMode.CommandWrite, "acacia_entity_set_transform_3d_batch", __ffiStart);
+        }
+    }
 
     /// <summary>Read just the position component of the entity's local 3D transform.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_get_position_3d")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_entity_get_position_3d(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_entity_get_position_3d_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_entity_get_position_3d(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_entity_get_position_3d_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_entity_get_position_3d_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Transform", FfiCallMode.SnapshotRead, "acacia_entity_get_position_3d", __ffiStart);
+        }
+    }
 
     /// <summary>Read local 3D positions for a batch of entities.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_get_position_3d_batch")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_entity_get_position_3d_batch(IntPtr entities, IntPtr @out, IntPtr statuses, UIntPtr count);
+    private static partial StatusCode acacia_entity_get_position_3d_batch_native(IntPtr entities, IntPtr @out, IntPtr statuses, UIntPtr count);
+
+    internal static StatusCode acacia_entity_get_position_3d_batch(IntPtr entities, IntPtr @out, IntPtr statuses, UIntPtr count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_entity_get_position_3d_batch_native(entities, @out, statuses, count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_entity_get_position_3d_batch_native(entities, @out, statuses, count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Transform", FfiCallMode.SnapshotRead, "acacia_entity_get_position_3d_batch", __ffiStart);
+        }
+    }
 
     /// <summary>Write just the position component of the entity's local 3D transform.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_set_position_3d")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_entity_set_position_3d(Entity entity, IntPtr position);
+    private static partial StatusCode acacia_entity_set_position_3d_native(Entity entity, IntPtr position);
+
+    internal static StatusCode acacia_entity_set_position_3d(Entity entity, IntPtr position)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_entity_set_position_3d_native(entity, position);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_entity_set_position_3d_native(entity, position);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Transform", FfiCallMode.CommandWrite, "acacia_entity_set_position_3d", __ffiStart);
+        }
+    }
 
     /// <summary>Write local 3D positions for a batch of entities.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_set_position_3d_batch")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_entity_set_position_3d_batch(IntPtr entities, IntPtr positions, IntPtr statuses, UIntPtr count);
+    private static partial StatusCode acacia_entity_set_position_3d_batch_native(IntPtr entities, IntPtr positions, IntPtr statuses, UIntPtr count);
+
+    internal static StatusCode acacia_entity_set_position_3d_batch(IntPtr entities, IntPtr positions, IntPtr statuses, UIntPtr count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_entity_set_position_3d_batch_native(entities, positions, statuses, count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_entity_set_position_3d_batch_native(entities, positions, statuses, count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Transform", FfiCallMode.CommandWrite, "acacia_entity_set_position_3d_batch", __ffiStart);
+        }
+    }
 
     /// <summary>Read the entity's computed world-space 3D transform.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_get_global_transform_3d")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_entity_get_global_transform_3d(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_entity_get_global_transform_3d_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_entity_get_global_transform_3d(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_entity_get_global_transform_3d_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_entity_get_global_transform_3d_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Transform", FfiCallMode.SnapshotRead, "acacia_entity_get_global_transform_3d", __ffiStart);
+        }
+    }
 
     /// <summary>Read computed world-space 3D transforms for a batch of entities.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_get_global_transform_3d_batch")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_entity_get_global_transform_3d_batch(IntPtr entities, IntPtr @out, IntPtr statuses, UIntPtr count);
+    private static partial StatusCode acacia_entity_get_global_transform_3d_batch_native(IntPtr entities, IntPtr @out, IntPtr statuses, UIntPtr count);
+
+    internal static StatusCode acacia_entity_get_global_transform_3d_batch(IntPtr entities, IntPtr @out, IntPtr statuses, UIntPtr count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_entity_get_global_transform_3d_batch_native(entities, @out, statuses, count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_entity_get_global_transform_3d_batch_native(entities, @out, statuses, count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Transform", FfiCallMode.SnapshotRead, "acacia_entity_get_global_transform_3d_batch", __ffiStart);
+        }
+    }
 
     /// <summary>Read the entity's world-space 3D position.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_get_global_position_3d")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_entity_get_global_position_3d(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_entity_get_global_position_3d_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_entity_get_global_position_3d(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_entity_get_global_position_3d_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_entity_get_global_position_3d_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Transform", FfiCallMode.SnapshotRead, "acacia_entity_get_global_position_3d", __ffiStart);
+        }
+    }
 
     /// <summary>Read world-space 3D positions for a batch of entities.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_get_global_position_3d_batch")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_entity_get_global_position_3d_batch(IntPtr entities, IntPtr @out, IntPtr statuses, UIntPtr count);
+    private static partial StatusCode acacia_entity_get_global_position_3d_batch_native(IntPtr entities, IntPtr @out, IntPtr statuses, UIntPtr count);
+
+    internal static StatusCode acacia_entity_get_global_position_3d_batch(IntPtr entities, IntPtr @out, IntPtr statuses, UIntPtr count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_entity_get_global_position_3d_batch_native(entities, @out, statuses, count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_entity_get_global_position_3d_batch_native(entities, @out, statuses, count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Transform", FfiCallMode.SnapshotRead, "acacia_entity_get_global_position_3d_batch", __ffiStart);
+        }
+    }
 
     /// <summary>Read the entity's world-space 3D rotation.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_get_global_rotation_3d")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_entity_get_global_rotation_3d(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_entity_get_global_rotation_3d_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_entity_get_global_rotation_3d(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_entity_get_global_rotation_3d_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_entity_get_global_rotation_3d_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Transform", FfiCallMode.SnapshotRead, "acacia_entity_get_global_rotation_3d", __ffiStart);
+        }
+    }
 
     /// <summary>Read world-space 3D rotations for a batch of entities.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_get_global_rotation_3d_batch")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_entity_get_global_rotation_3d_batch(IntPtr entities, IntPtr @out, IntPtr statuses, UIntPtr count);
+    private static partial StatusCode acacia_entity_get_global_rotation_3d_batch_native(IntPtr entities, IntPtr @out, IntPtr statuses, UIntPtr count);
+
+    internal static StatusCode acacia_entity_get_global_rotation_3d_batch(IntPtr entities, IntPtr @out, IntPtr statuses, UIntPtr count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_entity_get_global_rotation_3d_batch_native(entities, @out, statuses, count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_entity_get_global_rotation_3d_batch_native(entities, @out, statuses, count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Transform", FfiCallMode.SnapshotRead, "acacia_entity_get_global_rotation_3d_batch", __ffiStart);
+        }
+    }
 
     /// <summary>Read the entity's local 2D transform into the output pointer.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_get_transform_2d")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_entity_get_transform_2d(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_entity_get_transform_2d_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_entity_get_transform_2d(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_entity_get_transform_2d_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_entity_get_transform_2d_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Transform", FfiCallMode.SnapshotRead, "acacia_entity_get_transform_2d", __ffiStart);
+        }
+    }
 
     /// <summary>Write a new local 2D transform to the entity.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_set_transform_2d")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_entity_set_transform_2d(Entity entity, IntPtr transform);
+    private static partial StatusCode acacia_entity_set_transform_2d_native(Entity entity, IntPtr transform);
+
+    internal static StatusCode acacia_entity_set_transform_2d(Entity entity, IntPtr transform)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_entity_set_transform_2d_native(entity, transform);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_entity_set_transform_2d_native(entity, transform);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Transform", FfiCallMode.CommandWrite, "acacia_entity_set_transform_2d", __ffiStart);
+        }
+    }
 
     /// <summary>Write local 2D transforms for a batch of entities.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_set_transform_2d_batch")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_entity_set_transform_2d_batch(IntPtr entities, IntPtr transforms, IntPtr statuses, UIntPtr count);
+    private static partial StatusCode acacia_entity_set_transform_2d_batch_native(IntPtr entities, IntPtr transforms, IntPtr statuses, UIntPtr count);
+
+    internal static StatusCode acacia_entity_set_transform_2d_batch(IntPtr entities, IntPtr transforms, IntPtr statuses, UIntPtr count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_entity_set_transform_2d_batch_native(entities, transforms, statuses, count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_entity_set_transform_2d_batch_native(entities, transforms, statuses, count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Transform", FfiCallMode.CommandWrite, "acacia_entity_set_transform_2d_batch", __ffiStart);
+        }
+    }
 
     /// <summary>Read just the position component of the entity's local 2D transform.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_get_position_2d")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_entity_get_position_2d(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_entity_get_position_2d_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_entity_get_position_2d(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_entity_get_position_2d_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_entity_get_position_2d_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Transform", FfiCallMode.SnapshotRead, "acacia_entity_get_position_2d", __ffiStart);
+        }
+    }
 
     /// <summary>Read local 2D positions for a batch of entities.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_get_position_2d_batch")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_entity_get_position_2d_batch(IntPtr entities, IntPtr @out, IntPtr statuses, UIntPtr count);
+    private static partial StatusCode acacia_entity_get_position_2d_batch_native(IntPtr entities, IntPtr @out, IntPtr statuses, UIntPtr count);
+
+    internal static StatusCode acacia_entity_get_position_2d_batch(IntPtr entities, IntPtr @out, IntPtr statuses, UIntPtr count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_entity_get_position_2d_batch_native(entities, @out, statuses, count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_entity_get_position_2d_batch_native(entities, @out, statuses, count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Transform", FfiCallMode.SnapshotRead, "acacia_entity_get_position_2d_batch", __ffiStart);
+        }
+    }
 
     /// <summary>Write just the position component of the entity's local 2D transform.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_set_position_2d")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_entity_set_position_2d(Entity entity, IntPtr position);
+    private static partial StatusCode acacia_entity_set_position_2d_native(Entity entity, IntPtr position);
+
+    internal static StatusCode acacia_entity_set_position_2d(Entity entity, IntPtr position)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_entity_set_position_2d_native(entity, position);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_entity_set_position_2d_native(entity, position);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Transform", FfiCallMode.CommandWrite, "acacia_entity_set_position_2d", __ffiStart);
+        }
+    }
 
     /// <summary>Write local 2D positions for a batch of entities.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_set_position_2d_batch")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_entity_set_position_2d_batch(IntPtr entities, IntPtr positions, IntPtr statuses, UIntPtr count);
+    private static partial StatusCode acacia_entity_set_position_2d_batch_native(IntPtr entities, IntPtr positions, IntPtr statuses, UIntPtr count);
+
+    internal static StatusCode acacia_entity_set_position_2d_batch(IntPtr entities, IntPtr positions, IntPtr statuses, UIntPtr count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_entity_set_position_2d_batch_native(entities, positions, statuses, count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_entity_set_position_2d_batch_native(entities, positions, statuses, count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Transform", FfiCallMode.CommandWrite, "acacia_entity_set_position_2d_batch", __ffiStart);
+        }
+    }
 
     /// <summary>Read the entity's local 2D rotation (radians).</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_get_rotation_2d")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_entity_get_rotation_2d(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_entity_get_rotation_2d_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_entity_get_rotation_2d(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_entity_get_rotation_2d_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_entity_get_rotation_2d_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Transform", FfiCallMode.SnapshotRead, "acacia_entity_get_rotation_2d", __ffiStart);
+        }
+    }
 
     /// <summary>Read local 2D rotations for a batch of entities.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_get_rotation_2d_batch")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_entity_get_rotation_2d_batch(IntPtr entities, IntPtr @out, IntPtr statuses, UIntPtr count);
+    private static partial StatusCode acacia_entity_get_rotation_2d_batch_native(IntPtr entities, IntPtr @out, IntPtr statuses, UIntPtr count);
+
+    internal static StatusCode acacia_entity_get_rotation_2d_batch(IntPtr entities, IntPtr @out, IntPtr statuses, UIntPtr count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_entity_get_rotation_2d_batch_native(entities, @out, statuses, count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_entity_get_rotation_2d_batch_native(entities, @out, statuses, count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Transform", FfiCallMode.SnapshotRead, "acacia_entity_get_rotation_2d_batch", __ffiStart);
+        }
+    }
 
     /// <summary>Write the entity's local 2D rotation (radians).</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_set_rotation_2d")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_entity_set_rotation_2d(Entity entity, IntPtr rotation);
+    private static partial StatusCode acacia_entity_set_rotation_2d_native(Entity entity, IntPtr rotation);
+
+    internal static StatusCode acacia_entity_set_rotation_2d(Entity entity, IntPtr rotation)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_entity_set_rotation_2d_native(entity, rotation);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_entity_set_rotation_2d_native(entity, rotation);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Transform", FfiCallMode.CommandWrite, "acacia_entity_set_rotation_2d", __ffiStart);
+        }
+    }
 
     /// <summary>Write local 2D rotations for a batch of entities.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_set_rotation_2d_batch")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_entity_set_rotation_2d_batch(IntPtr entities, IntPtr rotations, IntPtr statuses, UIntPtr count);
+    private static partial StatusCode acacia_entity_set_rotation_2d_batch_native(IntPtr entities, IntPtr rotations, IntPtr statuses, UIntPtr count);
+
+    internal static StatusCode acacia_entity_set_rotation_2d_batch(IntPtr entities, IntPtr rotations, IntPtr statuses, UIntPtr count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_entity_set_rotation_2d_batch_native(entities, rotations, statuses, count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_entity_set_rotation_2d_batch_native(entities, rotations, statuses, count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Transform", FfiCallMode.CommandWrite, "acacia_entity_set_rotation_2d_batch", __ffiStart);
+        }
+    }
 
     /// <summary>Read the entity's computed world-space 2D transform.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_get_global_transform_2d")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_entity_get_global_transform_2d(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_entity_get_global_transform_2d_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_entity_get_global_transform_2d(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_entity_get_global_transform_2d_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_entity_get_global_transform_2d_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Transform", FfiCallMode.SnapshotRead, "acacia_entity_get_global_transform_2d", __ffiStart);
+        }
+    }
 
     /// <summary>Read computed world-space 2D transforms for a batch of entities.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_get_global_transform_2d_batch")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_entity_get_global_transform_2d_batch(IntPtr entities, IntPtr @out, IntPtr statuses, UIntPtr count);
+    private static partial StatusCode acacia_entity_get_global_transform_2d_batch_native(IntPtr entities, IntPtr @out, IntPtr statuses, UIntPtr count);
+
+    internal static StatusCode acacia_entity_get_global_transform_2d_batch(IntPtr entities, IntPtr @out, IntPtr statuses, UIntPtr count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_entity_get_global_transform_2d_batch_native(entities, @out, statuses, count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_entity_get_global_transform_2d_batch_native(entities, @out, statuses, count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Transform", FfiCallMode.SnapshotRead, "acacia_entity_get_global_transform_2d_batch", __ffiStart);
+        }
+    }
 
     /// <summary>Read the entity's world-space 2D position.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_get_global_position_2d")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_entity_get_global_position_2d(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_entity_get_global_position_2d_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_entity_get_global_position_2d(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_entity_get_global_position_2d_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_entity_get_global_position_2d_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Transform", FfiCallMode.SnapshotRead, "acacia_entity_get_global_position_2d", __ffiStart);
+        }
+    }
 
     /// <summary>Read world-space 2D positions for a batch of entities.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_get_global_position_2d_batch")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_entity_get_global_position_2d_batch(IntPtr entities, IntPtr @out, IntPtr statuses, UIntPtr count);
+    private static partial StatusCode acacia_entity_get_global_position_2d_batch_native(IntPtr entities, IntPtr @out, IntPtr statuses, UIntPtr count);
+
+    internal static StatusCode acacia_entity_get_global_position_2d_batch(IntPtr entities, IntPtr @out, IntPtr statuses, UIntPtr count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_entity_get_global_position_2d_batch_native(entities, @out, statuses, count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_entity_get_global_position_2d_batch_native(entities, @out, statuses, count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Transform", FfiCallMode.SnapshotRead, "acacia_entity_get_global_position_2d_batch", __ffiStart);
+        }
+    }
 
     /// <summary>Read the entity's world-space 2D rotation (radians).</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_get_global_rotation_2d")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_entity_get_global_rotation_2d(Entity entity, IntPtr @out);
+    private static partial StatusCode acacia_entity_get_global_rotation_2d_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_entity_get_global_rotation_2d(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_entity_get_global_rotation_2d_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_entity_get_global_rotation_2d_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Transform", FfiCallMode.SnapshotRead, "acacia_entity_get_global_rotation_2d", __ffiStart);
+        }
+    }
 
     /// <summary>Read world-space 2D rotations for a batch of entities.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_get_global_rotation_2d_batch")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_entity_get_global_rotation_2d_batch(IntPtr entities, IntPtr @out, IntPtr statuses, UIntPtr count);
+    private static partial StatusCode acacia_entity_get_global_rotation_2d_batch_native(IntPtr entities, IntPtr @out, IntPtr statuses, UIntPtr count);
+
+    internal static StatusCode acacia_entity_get_global_rotation_2d_batch(IntPtr entities, IntPtr @out, IntPtr statuses, UIntPtr count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_entity_get_global_rotation_2d_batch_native(entities, @out, statuses, count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_entity_get_global_rotation_2d_batch_native(entities, @out, statuses, count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Transform", FfiCallMode.SnapshotRead, "acacia_entity_get_global_rotation_2d_batch", __ffiStart);
+        }
+    }
 
     /// <summary>Initialize the tween pool, registry, completion table, and FFI queue resources. Idempotent.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tween_init")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_tween_init(uint capacity);
+    private static partial StatusCode acacia_tween_init_native(uint capacity);
+
+    internal static StatusCode acacia_tween_init(uint capacity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tween_init_native(capacity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tween_init_native(capacity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tween_init", __ffiStart);
+        }
+    }
 
     /// <summary>Create a position tween from the entity's current LocalTransform3D.position to (to_x, to_y, to_z).</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tween_create_position")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_tween_create_position(Entity entity, float to_x, float to_y, float to_z, float duration, IntPtr out_index, IntPtr out_generation);
+    private static partial StatusCode acacia_tween_create_position_native(Entity entity, float to_x, float to_y, float to_z, float duration, IntPtr out_index, IntPtr out_generation);
+
+    internal static StatusCode acacia_tween_create_position(Entity entity, float to_x, float to_y, float to_z, float duration, IntPtr out_index, IntPtr out_generation)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tween_create_position_native(entity, to_x, to_y, to_z, duration, out_index, out_generation);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tween_create_position_native(entity, to_x, to_y, to_z, duration, out_index, out_generation);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tween_create_position", __ffiStart);
+        }
+    }
 
     /// <summary>Create a rotation tween (slerp) from the entity's current rotation to the given quaternion.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tween_create_rotation")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_tween_create_rotation(Entity entity, float to_x, float to_y, float to_z, float to_w, float duration, IntPtr out_index, IntPtr out_generation);
+    private static partial StatusCode acacia_tween_create_rotation_native(Entity entity, float to_x, float to_y, float to_z, float to_w, float duration, IntPtr out_index, IntPtr out_generation);
+
+    internal static StatusCode acacia_tween_create_rotation(Entity entity, float to_x, float to_y, float to_z, float to_w, float duration, IntPtr out_index, IntPtr out_generation)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tween_create_rotation_native(entity, to_x, to_y, to_z, to_w, duration, out_index, out_generation);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tween_create_rotation_native(entity, to_x, to_y, to_z, to_w, duration, out_index, out_generation);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tween_create_rotation", __ffiStart);
+        }
+    }
 
     /// <summary>Create a non-uniform scale tween from the entity's current LocalTransform3D.scale to (to_x, to_y, to_z).</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tween_create_scale")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_tween_create_scale(Entity entity, float to_x, float to_y, float to_z, float duration, IntPtr out_index, IntPtr out_generation);
+    private static partial StatusCode acacia_tween_create_scale_native(Entity entity, float to_x, float to_y, float to_z, float duration, IntPtr out_index, IntPtr out_generation);
+
+    internal static StatusCode acacia_tween_create_scale(Entity entity, float to_x, float to_y, float to_z, float duration, IntPtr out_index, IntPtr out_generation)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tween_create_scale_native(entity, to_x, to_y, to_z, duration, out_index, out_generation);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tween_create_scale_native(entity, to_x, to_y, to_z, duration, out_index, out_generation);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tween_create_scale", __ffiStart);
+        }
+    }
 
     /// <summary>Create a uniform scale tween broadcast to every component of LocalTransform3D.scale.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tween_create_uniform_scale")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_tween_create_uniform_scale(Entity entity, float to, float duration, IntPtr out_index, IntPtr out_generation);
+    private static partial StatusCode acacia_tween_create_uniform_scale_native(Entity entity, float to, float duration, IntPtr out_index, IntPtr out_generation);
+
+    internal static StatusCode acacia_tween_create_uniform_scale(Entity entity, float to, float duration, IntPtr out_index, IntPtr out_generation)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tween_create_uniform_scale_native(entity, to, duration, out_index, out_generation);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tween_create_uniform_scale_native(entity, to, duration, out_index, out_generation);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tween_create_uniform_scale", __ffiStart);
+        }
+    }
 
     /// <summary>Create an f32 tween at byte_offset inside the named component.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tween_create_float")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_tween_create_float(Entity entity, uint component_type, uint byte_offset, float to, float duration, IntPtr out_index, IntPtr out_generation);
+    private static partial StatusCode acacia_tween_create_float_native(Entity entity, uint component_type, uint byte_offset, float to, float duration, IntPtr out_index, IntPtr out_generation);
+
+    internal static StatusCode acacia_tween_create_float(Entity entity, uint component_type, uint byte_offset, float to, float duration, IntPtr out_index, IntPtr out_generation)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tween_create_float_native(entity, component_type, byte_offset, to, duration, out_index, out_generation);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tween_create_float_native(entity, component_type, byte_offset, to, duration, out_index, out_generation);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tween_create_float", __ffiStart);
+        }
+    }
 
     /// <summary>Create a Vec4 color tween at byte_offset inside the named component.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tween_create_color")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_tween_create_color(Entity entity, uint component_type, uint byte_offset, float to_r, float to_g, float to_b, float to_a, float duration, IntPtr out_index, IntPtr out_generation);
+    private static partial StatusCode acacia_tween_create_color_native(Entity entity, uint component_type, uint byte_offset, float to_r, float to_g, float to_b, float to_a, float duration, IntPtr out_index, IntPtr out_generation);
+
+    internal static StatusCode acacia_tween_create_color(Entity entity, uint component_type, uint byte_offset, float to_r, float to_g, float to_b, float to_a, float duration, IntPtr out_index, IntPtr out_generation)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tween_create_color_native(entity, component_type, byte_offset, to_r, to_g, to_b, to_a, duration, out_index, out_generation);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tween_create_color_native(entity, component_type, byte_offset, to_r, to_g, to_b, to_a, duration, out_index, out_generation);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tween_create_color", __ffiStart);
+        }
+    }
 
     /// <summary>Set the easing function for a live tween. `ease` must be a valid EaseKind discriminant.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tween_set_ease")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_tween_set_ease(uint index, uint generation, byte ease);
+    private static partial StatusCode acacia_tween_set_ease_native(uint index, uint generation, byte ease);
+
+    internal static StatusCode acacia_tween_set_ease(uint index, uint generation, byte ease)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tween_set_ease_native(index, generation, ease);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tween_set_ease_native(index, generation, ease);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tween_set_ease", __ffiStart);
+        }
+    }
 
     /// <summary>Set the initial delay (seconds) before interpolation begins.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tween_set_delay")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_tween_set_delay(uint index, uint generation, float delay);
+    private static partial StatusCode acacia_tween_set_delay_native(uint index, uint generation, float delay);
+
+    internal static StatusCode acacia_tween_set_delay(uint index, uint generation, float delay)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tween_set_delay_native(index, generation, delay);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tween_set_delay_native(index, generation, delay);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tween_set_delay", __ffiStart);
+        }
+    }
 
     /// <summary>Configure loop behaviour. mode: 0=Once, 1=Loop, 2=PingPong. count=0 means infinite for Loop and PingPong.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tween_set_loops")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_tween_set_loops(uint index, uint generation, uint count, byte mode);
+    private static partial StatusCode acacia_tween_set_loops_native(uint index, uint generation, uint count, byte mode);
+
+    internal static StatusCode acacia_tween_set_loops(uint index, uint generation, uint count, byte mode)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tween_set_loops_native(index, generation, count, mode);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tween_set_loops_native(index, generation, count, mode);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tween_set_loops", __ffiStart);
+        }
+    }
 
     /// <summary>Override the tween's start value. The four floats are reinterpreted to match the tween's property variant.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tween_set_from")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_tween_set_from(uint index, uint generation, float x, float y, float z, float w);
+    private static partial StatusCode acacia_tween_set_from_native(uint index, uint generation, float x, float y, float z, float w);
+
+    internal static StatusCode acacia_tween_set_from(uint index, uint generation, float x, float y, float z, float w)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tween_set_from_native(index, generation, x, y, z, w);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tween_set_from_native(index, generation, x, y, z, w);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tween_set_from", __ffiStart);
+        }
+    }
 
     /// <summary>Pause a running tween. The tween system stops advancing elapsed time.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tween_pause")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_tween_pause(uint index, uint generation);
+    private static partial StatusCode acacia_tween_pause_native(uint index, uint generation);
+
+    internal static StatusCode acacia_tween_pause(uint index, uint generation)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tween_pause_native(index, generation);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tween_pause_native(index, generation);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tween_pause", __ffiStart);
+        }
+    }
 
     /// <summary>Resume a paused tween.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tween_resume")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_tween_resume(uint index, uint generation);
+    private static partial StatusCode acacia_tween_resume_native(uint index, uint generation);
+
+    internal static StatusCode acacia_tween_resume(uint index, uint generation)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tween_resume_native(index, generation);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tween_resume_native(index, generation);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tween_resume", __ffiStart);
+        }
+    }
 
     /// <summary>Free the slot immediately. Does not write the target component and does not fire OnComplete.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tween_kill")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_tween_kill(uint index, uint generation);
+    private static partial StatusCode acacia_tween_kill_native(uint index, uint generation);
+
+    internal static StatusCode acacia_tween_kill(uint index, uint generation)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tween_kill_native(index, generation);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tween_kill_native(index, generation);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tween_kill", __ffiStart);
+        }
+    }
 
     /// <summary>Jump the tween to t=1.0, fire OnComplete if registered, and free the slot.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tween_complete")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_tween_complete(uint index, uint generation);
+    private static partial StatusCode acacia_tween_complete_native(uint index, uint generation);
+
+    internal static StatusCode acacia_tween_complete(uint index, uint generation)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tween_complete_native(index, generation);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tween_complete_native(index, generation);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tween_complete", __ffiStart);
+        }
+    }
 
     /// <summary>Write 1 to out_active when the slot is allocated (paused tweens count as active), 0 otherwise.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tween_is_active")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_tween_is_active(uint index, uint generation, IntPtr out_active);
+    private static partial StatusCode acacia_tween_is_active_native(uint index, uint generation, IntPtr out_active);
+
+    internal static StatusCode acacia_tween_is_active(uint index, uint generation, IntPtr out_active)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tween_is_active_native(index, generation, out_active);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tween_is_active_native(index, generation, out_active);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tween_is_active", __ffiStart);
+        }
+    }
 
     /// <summary>Register an opaque callback id surfaced via acacia_tween_drain_completions when the tween finishes.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tween_set_on_complete")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_tween_set_on_complete(uint index, uint generation, ulong callback_id);
+    private static partial StatusCode acacia_tween_set_on_complete_native(uint index, uint generation, ulong callback_id);
+
+    internal static StatusCode acacia_tween_set_on_complete(uint index, uint generation, ulong callback_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tween_set_on_complete_native(index, generation, callback_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tween_set_on_complete_native(index, generation, callback_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tween_set_on_complete", __ffiStart);
+        }
+    }
 
     /// <summary>Kill every live tween targeting the given entity. Returns Ok even when nothing was killed.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tween_kill_all_for_entity")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_tween_kill_all_for_entity(Entity entity);
+    private static partial StatusCode acacia_tween_kill_all_for_entity_native(Entity entity);
+
+    internal static StatusCode acacia_tween_kill_all_for_entity(Entity entity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tween_kill_all_for_entity_native(entity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tween_kill_all_for_entity_native(entity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Node", FfiCallMode.Direct, "acacia_tween_kill_all_for_entity", __ffiStart);
+        }
+    }
 
     /// <summary>Write the number of currently-live tweens into out_count.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tween_active_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_tween_active_count(IntPtr out_count);
+    private static partial StatusCode acacia_tween_active_count_native(IntPtr out_count);
+
+    internal static StatusCode acacia_tween_active_count(IntPtr out_count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tween_active_count_native(out_count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tween_active_count_native(out_count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tween_active_count", __ffiStart);
+        }
+    }
 
     /// <summary>Drain up to buffer_capacity completion records into out_buffer. Writes the actual count into out_count.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tween_drain_completions")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_tween_drain_completions(IntPtr out_buffer, uint buffer_capacity, IntPtr out_count);
+    private static partial StatusCode acacia_tween_drain_completions_native(IntPtr out_buffer, uint buffer_capacity, IntPtr out_count);
+
+    internal static StatusCode acacia_tween_drain_completions(IntPtr out_buffer, uint buffer_capacity, IntPtr out_count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tween_drain_completions_native(out_buffer, buffer_capacity, out_count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tween_drain_completions_native(out_buffer, buffer_capacity, out_count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tween_drain_completions", __ffiStart);
+        }
+    }
 
     /// <summary>Fill out_buffer with debug snapshots for up to buffer_capacity live tweens. Writes the actual count into out_count.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tween_debug_list")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_tween_debug_list(IntPtr out_buffer, uint buffer_capacity, IntPtr out_count);
+    private static partial StatusCode acacia_tween_debug_list_native(IntPtr out_buffer, uint buffer_capacity, IntPtr out_count);
+
+    internal static StatusCode acacia_tween_debug_list(IntPtr out_buffer, uint buffer_capacity, IntPtr out_count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tween_debug_list_native(out_buffer, buffer_capacity, out_count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tween_debug_list_native(out_buffer, buffer_capacity, out_count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tween_debug_list", __ffiStart);
+        }
+    }
 
     /// <summary>Get UICanvas data for an entity.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_canvas_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_ui_canvas_get(Entity entity, IntPtr out_data);
+    private static partial StatusCode acacia_ui_canvas_get_native(Entity entity, IntPtr out_data);
+
+    internal static StatusCode acacia_ui_canvas_get(Entity entity, IntPtr out_data)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_canvas_get_native(entity, out_data);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_canvas_get_native(entity, out_data);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_canvas_get", __ffiStart);
+        }
+    }
 
     /// <summary>Set UICanvas data on an entity.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_canvas_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_ui_canvas_set(Entity entity, IntPtr data);
+    private static partial StatusCode acacia_ui_canvas_set_native(Entity entity, IntPtr data);
+
+    internal static StatusCode acacia_ui_canvas_set(Entity entity, IntPtr data)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_canvas_set_native(entity, data);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_canvas_set_native(entity, data);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_canvas_set", __ffiStart);
+        }
+    }
 
     /// <summary>Add a UICanvas component to an entity.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_canvas_add")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_ui_canvas_add(Entity entity, IntPtr data);
+    private static partial StatusCode acacia_ui_canvas_add_native(Entity entity, IntPtr data);
+
+    internal static StatusCode acacia_ui_canvas_add(Entity entity, IntPtr data)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_canvas_add_native(entity, data);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_canvas_add_native(entity, data);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_canvas_add", __ffiStart);
+        }
+    }
 
     /// <summary>Remove the UICanvas component from an entity.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_canvas_remove")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_ui_canvas_remove(Entity entity);
+    private static partial StatusCode acacia_ui_canvas_remove_native(Entity entity);
+
+    internal static StatusCode acacia_ui_canvas_remove(Entity entity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_canvas_remove_native(entity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_canvas_remove_native(entity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_canvas_remove", __ffiStart);
+        }
+    }
 
     /// <summary>Replace a canvas document with UTF-8 UI markup.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_canvas_set_markup")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_ui_canvas_set_markup(Entity entity, IntPtr markup_ptr, int markup_len);
+    private static partial StatusCode acacia_ui_canvas_set_markup_native(Entity entity, IntPtr markup_ptr, int markup_len);
+
+    internal static StatusCode acacia_ui_canvas_set_markup(Entity entity, IntPtr markup_ptr, int markup_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_canvas_set_markup_native(entity, markup_ptr, markup_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_canvas_set_markup_native(entity, markup_ptr, markup_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_canvas_set_markup", __ffiStart);
+        }
+    }
 
     /// <summary>Query the UI DOM of a canvas by CSS selector. Returns an opaque element handle.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_query")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_ui_query(Entity entity, IntPtr selector_ptr, int selector_len, IntPtr out_handle);
+    private static partial StatusCode acacia_ui_query_native(Entity entity, IntPtr selector_ptr, int selector_len, IntPtr out_handle);
+
+    internal static StatusCode acacia_ui_query(Entity entity, IntPtr selector_ptr, int selector_len, IntPtr out_handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_query_native(entity, selector_ptr, selector_len, out_handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_query_native(entity, selector_ptr, selector_len, out_handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_query", __ffiStart);
+        }
+    }
 
     /// <summary>Query a specific canvas entity's UI document by CSS selector.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_query_on")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_ui_query_on(Entity canvas_entity, IntPtr selector_ptr, int selector_len, IntPtr out_handle);
+    private static partial StatusCode acacia_ui_query_on_native(Entity canvas_entity, IntPtr selector_ptr, int selector_len, IntPtr out_handle);
+
+    internal static StatusCode acacia_ui_query_on(Entity canvas_entity, IntPtr selector_ptr, int selector_len, IntPtr out_handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_query_on_native(canvas_entity, selector_ptr, selector_len, out_handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_query_on_native(canvas_entity, selector_ptr, selector_len, out_handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_query_on", __ffiStart);
+        }
+    }
 
     /// <summary>Hit-test a specific canvas in canvas layout coordinates. Returns zero handle when no element is hit.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_hit_test")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_ui_hit_test(Entity canvas_entity, float x, float y, IntPtr out_handle);
+    private static partial StatusCode acacia_ui_hit_test_native(Entity canvas_entity, float x, float y, IntPtr out_handle);
+
+    internal static StatusCode acacia_ui_hit_test(Entity canvas_entity, float x, float y, IntPtr out_handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_hit_test_native(canvas_entity, x, y, out_handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_hit_test_native(canvas_entity, x, y, out_handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_hit_test", __ffiStart);
+        }
+    }
 
     /// <summary>Hit-test a specific canvas in window coordinates using the same mapping as runtime UI input. Returns zero handle when no element is hit.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_hit_test_window")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_ui_hit_test_window(Entity canvas_entity, float x, float y, IntPtr out_handle);
+    private static partial StatusCode acacia_ui_hit_test_window_native(Entity canvas_entity, float x, float y, IntPtr out_handle);
+
+    internal static StatusCode acacia_ui_hit_test_window(Entity canvas_entity, float x, float y, IntPtr out_handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_hit_test_window_native(canvas_entity, x, y, out_handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_hit_test_window_native(canvas_entity, x, y, out_handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_hit_test_window", __ffiStart);
+        }
+    }
 
     /// <summary>Get an element's text content as UTF-8.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_get_text")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_ui_element_get_text(ulong element_handle, IntPtr out_ptr, IntPtr out_len);
+    private static partial StatusCode acacia_ui_element_get_text_native(ulong element_handle, IntPtr out_ptr, IntPtr out_len);
+
+    internal static StatusCode acacia_ui_element_get_text(ulong element_handle, IntPtr out_ptr, IntPtr out_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_element_get_text_native(element_handle, out_ptr, out_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_element_get_text_native(element_handle, out_ptr, out_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_get_text", __ffiStart);
+        }
+    }
 
     /// <summary>Set an element's text content.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_set_text")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_ui_element_set_text(ulong element_handle, IntPtr text_ptr, int text_len);
+    private static partial StatusCode acacia_ui_element_set_text_native(ulong element_handle, IntPtr text_ptr, int text_len);
+
+    internal static StatusCode acacia_ui_element_set_text(ulong element_handle, IntPtr text_ptr, int text_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_element_set_text_native(element_handle, text_ptr, text_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_element_set_text_native(element_handle, text_ptr, text_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_set_text", __ffiStart);
+        }
+    }
 
     /// <summary>Set an attribute on an element.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_set_attribute")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_ui_element_set_attribute(ulong element_handle, IntPtr name_ptr, int name_len, IntPtr value_ptr, int value_len);
+    private static partial StatusCode acacia_ui_element_set_attribute_native(ulong element_handle, IntPtr name_ptr, int name_len, IntPtr value_ptr, int value_len);
+
+    internal static StatusCode acacia_ui_element_set_attribute(ulong element_handle, IntPtr name_ptr, int name_len, IntPtr value_ptr, int value_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_element_set_attribute_native(element_handle, name_ptr, name_len, value_ptr, value_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_element_set_attribute_native(element_handle, name_ptr, name_len, value_ptr, value_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_set_attribute", __ffiStart);
+        }
+    }
 
     /// <summary>Get an attribute value from an element.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_get_attribute")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_ui_element_get_attribute(ulong element_handle, IntPtr name_ptr, int name_len, IntPtr out_ptr, IntPtr out_len);
+    private static partial StatusCode acacia_ui_element_get_attribute_native(ulong element_handle, IntPtr name_ptr, int name_len, IntPtr out_ptr, IntPtr out_len);
+
+    internal static StatusCode acacia_ui_element_get_attribute(ulong element_handle, IntPtr name_ptr, int name_len, IntPtr out_ptr, IntPtr out_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_element_get_attribute_native(element_handle, name_ptr, name_len, out_ptr, out_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_element_get_attribute_native(element_handle, name_ptr, name_len, out_ptr, out_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_get_attribute", __ffiStart);
+        }
+    }
 
     /// <summary>Set a CSS style property on an element.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_set_style")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_ui_element_set_style(ulong element_handle, IntPtr property_ptr, int property_len, IntPtr value_ptr, int value_len);
+    private static partial StatusCode acacia_ui_element_set_style_native(ulong element_handle, IntPtr property_ptr, int property_len, IntPtr value_ptr, int value_len);
+
+    internal static StatusCode acacia_ui_element_set_style(ulong element_handle, IntPtr property_ptr, int property_len, IntPtr value_ptr, int value_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_element_set_style_native(element_handle, property_ptr, property_len, value_ptr, value_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_element_set_style_native(element_handle, property_ptr, property_len, value_ptr, value_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_set_style", __ffiStart);
+        }
+    }
 
     /// <summary>Get a computed CSS style property value.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_get_style")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_ui_element_get_style(ulong element_handle, IntPtr property_ptr, int property_len, IntPtr out_ptr, IntPtr out_len);
+    private static partial StatusCode acacia_ui_element_get_style_native(ulong element_handle, IntPtr property_ptr, int property_len, IntPtr out_ptr, IntPtr out_len);
+
+    internal static StatusCode acacia_ui_element_get_style(ulong element_handle, IntPtr property_ptr, int property_len, IntPtr out_ptr, IntPtr out_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_element_get_style_native(element_handle, property_ptr, property_len, out_ptr, out_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_element_get_style_native(element_handle, property_ptr, property_len, out_ptr, out_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_get_style", __ffiStart);
+        }
+    }
 
     /// <summary>Add a CSS class to an element.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_add_class")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_ui_element_add_class(ulong element_handle, IntPtr class_ptr, int class_len);
+    private static partial StatusCode acacia_ui_element_add_class_native(ulong element_handle, IntPtr class_ptr, int class_len);
+
+    internal static StatusCode acacia_ui_element_add_class(ulong element_handle, IntPtr class_ptr, int class_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_element_add_class_native(element_handle, class_ptr, class_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_element_add_class_native(element_handle, class_ptr, class_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_add_class", __ffiStart);
+        }
+    }
 
     /// <summary>Remove a CSS class from an element.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_remove_class")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_ui_element_remove_class(ulong element_handle, IntPtr class_ptr, int class_len);
+    private static partial StatusCode acacia_ui_element_remove_class_native(ulong element_handle, IntPtr class_ptr, int class_len);
+
+    internal static StatusCode acacia_ui_element_remove_class(ulong element_handle, IntPtr class_ptr, int class_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_element_remove_class_native(element_handle, class_ptr, class_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_element_remove_class_native(element_handle, class_ptr, class_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_remove_class", __ffiStart);
+        }
+    }
 
     /// <summary>Check if an element has a CSS class.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_has_class")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_ui_element_has_class(ulong element_handle, IntPtr class_ptr, int class_len, IntPtr out_result);
+    private static partial StatusCode acacia_ui_element_has_class_native(ulong element_handle, IntPtr class_ptr, int class_len, IntPtr out_result);
+
+    internal static StatusCode acacia_ui_element_has_class(ulong element_handle, IntPtr class_ptr, int class_len, IntPtr out_result)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_element_has_class_native(element_handle, class_ptr, class_len, out_result);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_element_has_class_native(element_handle, class_ptr, class_len, out_result);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_has_class", __ffiStart);
+        }
+    }
 
     /// <summary>Read the pseudo-state bitset of a UI element.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_get_pseudo_state")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_ui_element_get_pseudo_state(ulong element_handle, IntPtr out_state);
+    private static partial StatusCode acacia_ui_element_get_pseudo_state_native(ulong element_handle, IntPtr out_state);
+
+    internal static StatusCode acacia_ui_element_get_pseudo_state(ulong element_handle, IntPtr out_state)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_element_get_pseudo_state_native(element_handle, out_state);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_element_get_pseudo_state_native(element_handle, out_state);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_element_get_pseudo_state", __ffiStart);
+        }
+    }
 
     /// <summary>Drain queued UI lifecycle and pointer events into the caller buffer.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_events_read")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_ui_events_read(IntPtr out_events, int out_capacity);
+    private static partial int acacia_ui_events_read_native(IntPtr out_events, int out_capacity);
+
+    internal static int acacia_ui_events_read(IntPtr out_events, int out_capacity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_events_read_native(out_events, out_capacity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_events_read_native(out_events, out_capacity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_events_read", __ffiStart);
+        }
+    }
 
     /// <summary>Free a string returned by get_text/get_attribute/get_style.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_free_string")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_ui_free_string(IntPtr ptr, int len);
+    private static partial StatusCode acacia_ui_free_string_native(IntPtr ptr, int len);
+
+    internal static StatusCode acacia_ui_free_string(IntPtr ptr, int len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_ui_free_string_native(ptr, len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_ui_free_string_native(ptr, len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("UI", FfiCallMode.Direct, "acacia_ui_free_string", __ffiStart);
+        }
+    }
 
     /// <summary>Return the stable id of the primary runtime window.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_primary_id")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial ulong acacia_window_primary_id();
+    private static partial ulong acacia_window_primary_id_native();
+
+    internal static ulong acacia_window_primary_id()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_window_primary_id_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_window_primary_id_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_window_primary_id", __ffiStart);
+        }
+    }
 
     /// <summary>Return 1 when a runtime window id is known, 0 when absent, or 255 on FFI error.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_exists")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_window_exists(ulong window_id);
+    private static partial byte acacia_window_exists_native(ulong window_id);
+
+    internal static byte acacia_window_exists(ulong window_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_window_exists_native(window_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_window_exists_native(window_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_window_exists", __ffiStart);
+        }
+    }
 
     /// <summary>Return the number of known runtime windows, or i32::MIN on FFI error.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_windows_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_windows_count();
+    private static partial int acacia_windows_count_native();
+
+    internal static int acacia_windows_count()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_windows_count_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_windows_count_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_windows_count", __ffiStart);
+        }
+    }
 
     /// <summary>Copy known runtime window ids. Returns ids written, or negative required count when the buffer is too small.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_windows_get_ids")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_windows_get_ids(IntPtr out_ids, int out_len);
+    private static partial int acacia_windows_get_ids_native(IntPtr out_ids, int out_len);
+
+    internal static int acacia_windows_get_ids(IntPtr out_ids, int out_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_windows_get_ids_native(out_ids, out_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_windows_get_ids_native(out_ids, out_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_windows_get_ids", __ffiStart);
+        }
+    }
 
     /// <summary>Create a runtime window from a descriptor and return its id.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_create")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_window_create(IntPtr descriptor, IntPtr out_window_id);
+    private static partial StatusCode acacia_window_create_native(IntPtr descriptor, IntPtr out_window_id);
+
+    internal static StatusCode acacia_window_create(IntPtr descriptor, IntPtr out_window_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_window_create_native(descriptor, out_window_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_window_create_native(descriptor, out_window_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_window_create", __ffiStart);
+        }
+    }
 
     /// <summary>Get a runtime window width in physical pixels.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_get_width_by_id")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_window_get_width_by_id(ulong window_id);
+    private static partial int acacia_window_get_width_by_id_native(ulong window_id);
+
+    internal static int acacia_window_get_width_by_id(ulong window_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_window_get_width_by_id_native(window_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_window_get_width_by_id_native(window_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_window_get_width_by_id", __ffiStart);
+        }
+    }
 
     /// <summary>Get a runtime window height in physical pixels.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_get_height_by_id")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_window_get_height_by_id(ulong window_id);
+    private static partial int acacia_window_get_height_by_id_native(ulong window_id);
+
+    internal static int acacia_window_get_height_by_id(ulong window_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_window_get_height_by_id_native(window_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_window_get_height_by_id_native(window_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_window_get_height_by_id", __ffiStart);
+        }
+    }
 
     /// <summary>Request a runtime window size in physical pixels.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_set_size_by_id")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_window_set_size_by_id(ulong window_id, int width, int height);
+    private static partial StatusCode acacia_window_set_size_by_id_native(ulong window_id, int width, int height);
+
+    internal static StatusCode acacia_window_set_size_by_id(ulong window_id, int width, int height)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_window_set_size_by_id_native(window_id, width, height);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_window_set_size_by_id_native(window_id, width, height);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_window_set_size_by_id", __ffiStart);
+        }
+    }
 
     /// <summary>Get a runtime window title. Returns bytes written, or negative required length when the buffer is too small.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_get_title_by_id")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial int acacia_window_get_title_by_id(ulong window_id, IntPtr out_buf, int buf_len);
+    private static partial int acacia_window_get_title_by_id_native(ulong window_id, IntPtr out_buf, int buf_len);
+
+    internal static int acacia_window_get_title_by_id(ulong window_id, IntPtr out_buf, int buf_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_window_get_title_by_id_native(window_id, out_buf, buf_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_window_get_title_by_id_native(window_id, out_buf, buf_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_window_get_title_by_id", __ffiStart);
+        }
+    }
 
     /// <summary>Set a runtime window title from UTF-8 bytes.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_set_title_by_id")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_window_set_title_by_id(ulong window_id, IntPtr ptr, int len);
+    private static partial StatusCode acacia_window_set_title_by_id_native(ulong window_id, IntPtr ptr, int len);
+
+    internal static StatusCode acacia_window_set_title_by_id(ulong window_id, IntPtr ptr, int len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_window_set_title_by_id_native(window_id, ptr, len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_window_set_title_by_id_native(window_id, ptr, len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_window_set_title_by_id", __ffiStart);
+        }
+    }
 
     /// <summary>Get a runtime window scale factor.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_get_scale_factor_by_id")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial double acacia_window_get_scale_factor_by_id(ulong window_id);
+    private static partial double acacia_window_get_scale_factor_by_id_native(ulong window_id);
+
+    internal static double acacia_window_get_scale_factor_by_id(ulong window_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_window_get_scale_factor_by_id_native(window_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_window_get_scale_factor_by_id_native(window_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_window_get_scale_factor_by_id", __ffiStart);
+        }
+    }
 
     /// <summary>Return 1 when a runtime window is focused.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_is_focused_by_id")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_window_is_focused_by_id(ulong window_id);
+    private static partial byte acacia_window_is_focused_by_id_native(ulong window_id);
+
+    internal static byte acacia_window_is_focused_by_id(ulong window_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_window_is_focused_by_id_native(window_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_window_is_focused_by_id_native(window_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_window_is_focused_by_id", __ffiStart);
+        }
+    }
 
     /// <summary>Return 1 when a runtime window is minimized.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_is_minimized_by_id")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_window_is_minimized_by_id(ulong window_id);
+    private static partial byte acacia_window_is_minimized_by_id_native(ulong window_id);
+
+    internal static byte acacia_window_is_minimized_by_id(ulong window_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_window_is_minimized_by_id_native(window_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_window_is_minimized_by_id_native(window_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_window_is_minimized_by_id", __ffiStart);
+        }
+    }
 
     /// <summary>Return 1 after a runtime window has requested close.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_is_close_requested_by_id")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_window_is_close_requested_by_id(ulong window_id);
+    private static partial byte acacia_window_is_close_requested_by_id_native(ulong window_id);
+
+    internal static byte acacia_window_is_close_requested_by_id(ulong window_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_window_is_close_requested_by_id_native(window_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_window_is_close_requested_by_id_native(window_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_window_is_close_requested_by_id", __ffiStart);
+        }
+    }
 
     /// <summary>Return 1 when a runtime window was resized this frame.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_is_resized_this_frame_by_id")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_window_is_resized_this_frame_by_id(ulong window_id);
+    private static partial byte acacia_window_is_resized_this_frame_by_id_native(ulong window_id);
+
+    internal static byte acacia_window_is_resized_this_frame_by_id(ulong window_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_window_is_resized_this_frame_by_id_native(window_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_window_is_resized_this_frame_by_id_native(window_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_window_is_resized_this_frame_by_id", __ffiStart);
+        }
+    }
 
     /// <summary>Get a runtime window mode. 0 = Windowed, 1 = Borderless, 2 = Exclusive.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_get_mode_by_id")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_window_get_mode_by_id(ulong window_id);
+    private static partial byte acacia_window_get_mode_by_id_native(ulong window_id);
+
+    internal static byte acacia_window_get_mode_by_id(ulong window_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_window_get_mode_by_id_native(window_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_window_get_mode_by_id_native(window_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_window_get_mode_by_id", __ffiStart);
+        }
+    }
 
     /// <summary>Set a runtime window mode. 0 = Windowed, 1 = Borderless, 2 = Exclusive.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_set_mode_by_id")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_window_set_mode_by_id(ulong window_id, byte mode);
+    private static partial StatusCode acacia_window_set_mode_by_id_native(ulong window_id, byte mode);
+
+    internal static StatusCode acacia_window_set_mode_by_id(ulong window_id, byte mode)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_window_set_mode_by_id_native(window_id, mode);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_window_set_mode_by_id_native(window_id, mode);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_window_set_mode_by_id", __ffiStart);
+        }
+    }
 
     /// <summary>Return 1 when a runtime window is resizable.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_is_resizable_by_id")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_window_is_resizable_by_id(ulong window_id);
+    private static partial byte acacia_window_is_resizable_by_id_native(ulong window_id);
+
+    internal static byte acacia_window_is_resizable_by_id(ulong window_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_window_is_resizable_by_id_native(window_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_window_is_resizable_by_id_native(window_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_window_is_resizable_by_id", __ffiStart);
+        }
+    }
 
     /// <summary>Set whether a runtime window is resizable.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_set_resizable_by_id")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_window_set_resizable_by_id(ulong window_id, byte resizable);
+    private static partial StatusCode acacia_window_set_resizable_by_id_native(ulong window_id, byte resizable);
+
+    internal static StatusCode acacia_window_set_resizable_by_id(ulong window_id, byte resizable)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_window_set_resizable_by_id_native(window_id, resizable);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_window_set_resizable_by_id_native(window_id, resizable);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_window_set_resizable_by_id", __ffiStart);
+        }
+    }
 
     /// <summary>Return 1 when vsync is enabled for a runtime window surface.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_is_vsync_enabled_by_id")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_window_is_vsync_enabled_by_id(ulong window_id);
+    private static partial byte acacia_window_is_vsync_enabled_by_id_native(ulong window_id);
+
+    internal static byte acacia_window_is_vsync_enabled_by_id(ulong window_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_window_is_vsync_enabled_by_id_native(window_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_window_is_vsync_enabled_by_id_native(window_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_window_is_vsync_enabled_by_id", __ffiStart);
+        }
+    }
 
     /// <summary>Set vsync for a runtime window surface.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_set_vsync_by_id")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_window_set_vsync_by_id(ulong window_id, byte vsync);
+    private static partial StatusCode acacia_window_set_vsync_by_id_native(ulong window_id, byte vsync);
+
+    internal static StatusCode acacia_window_set_vsync_by_id(ulong window_id, byte vsync)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_window_set_vsync_by_id_native(window_id, vsync);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_window_set_vsync_by_id_native(window_id, vsync);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_window_set_vsync_by_id", __ffiStart);
+        }
+    }
 
     /// <summary>Return 1 when the OS cursor is visible for a runtime window.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_is_cursor_visible_by_id")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_window_is_cursor_visible_by_id(ulong window_id);
+    private static partial byte acacia_window_is_cursor_visible_by_id_native(ulong window_id);
+
+    internal static byte acacia_window_is_cursor_visible_by_id(ulong window_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_window_is_cursor_visible_by_id_native(window_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_window_is_cursor_visible_by_id_native(window_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_window_is_cursor_visible_by_id", __ffiStart);
+        }
+    }
 
     /// <summary>Set whether the OS cursor is visible for a runtime window.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_set_cursor_visible_by_id")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_window_set_cursor_visible_by_id(ulong window_id, byte visible);
+    private static partial StatusCode acacia_window_set_cursor_visible_by_id_native(ulong window_id, byte visible);
+
+    internal static StatusCode acacia_window_set_cursor_visible_by_id(ulong window_id, byte visible)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_window_set_cursor_visible_by_id_native(window_id, visible);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_window_set_cursor_visible_by_id_native(window_id, visible);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_window_set_cursor_visible_by_id", __ffiStart);
+        }
+    }
 
     /// <summary>Get a runtime window cursor lock mode. 0 = None, 1 = Locked, 2 = Confined.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_get_cursor_lock_mode_by_id")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_window_get_cursor_lock_mode_by_id(ulong window_id);
+    private static partial byte acacia_window_get_cursor_lock_mode_by_id_native(ulong window_id);
+
+    internal static byte acacia_window_get_cursor_lock_mode_by_id(ulong window_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_window_get_cursor_lock_mode_by_id_native(window_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_window_get_cursor_lock_mode_by_id_native(window_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_window_get_cursor_lock_mode_by_id", __ffiStart);
+        }
+    }
 
     /// <summary>Set a runtime window cursor lock mode. 0 = None, 1 = Locked, 2 = Confined.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_set_cursor_lock_mode_by_id")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_window_set_cursor_lock_mode_by_id(ulong window_id, byte mode);
+    private static partial StatusCode acacia_window_set_cursor_lock_mode_by_id_native(ulong window_id, byte mode);
+
+    internal static StatusCode acacia_window_set_cursor_lock_mode_by_id(ulong window_id, byte mode)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_window_set_cursor_lock_mode_by_id_native(window_id, mode);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_window_set_cursor_lock_mode_by_id_native(window_id, mode);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_window_set_cursor_lock_mode_by_id", __ffiStart);
+        }
+    }
 
     /// <summary>Return 1 when committed text input is enabled for a runtime window.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_is_text_input_enabled_by_id")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial byte acacia_window_is_text_input_enabled_by_id(ulong window_id);
+    private static partial byte acacia_window_is_text_input_enabled_by_id_native(ulong window_id);
+
+    internal static byte acacia_window_is_text_input_enabled_by_id(ulong window_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_window_is_text_input_enabled_by_id_native(window_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_window_is_text_input_enabled_by_id_native(window_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_window_is_text_input_enabled_by_id", __ffiStart);
+        }
+    }
 
     /// <summary>Set whether committed text input is enabled for a runtime window.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_set_text_input_enabled_by_id")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_window_set_text_input_enabled_by_id(ulong window_id, byte enabled);
+    private static partial StatusCode acacia_window_set_text_input_enabled_by_id_native(ulong window_id, byte enabled);
+
+    internal static StatusCode acacia_window_set_text_input_enabled_by_id(ulong window_id, byte enabled)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_window_set_text_input_enabled_by_id_native(window_id, enabled);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_window_set_text_input_enabled_by_id_native(window_id, enabled);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Input", FfiCallMode.Direct, "acacia_window_set_text_input_enabled_by_id", __ffiStart);
+        }
+    }
 
     /// <summary>Request that a runtime window closes.</summary>
-    [LibraryImport(BindgenLibName)]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_request_close_by_id")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    internal static partial StatusCode acacia_window_request_close_by_id(ulong window_id);
+    private static partial StatusCode acacia_window_request_close_by_id_native(ulong window_id);
+
+    internal static StatusCode acacia_window_request_close_by_id(ulong window_id)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_window_request_close_by_id_native(window_id);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_window_request_close_by_id_native(window_id);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_window_request_close_by_id", __ffiStart);
+        }
+    }
 
 }

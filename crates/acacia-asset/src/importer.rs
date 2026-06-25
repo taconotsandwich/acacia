@@ -77,6 +77,21 @@ impl ImportContext {
     }
 
     pub fn subasset_id(&self, fragment: &str) -> AssetId {
+        if let Some(source_relative_path) = self.source_relative_path.as_deref() {
+            let mut candidates = vec![format!("{source_relative_path}#{fragment}")];
+            if let Some(without_assets) = source_relative_path.strip_prefix("assets/") {
+                candidates.push(format!("{without_assets}#{fragment}"));
+            } else {
+                candidates.push(format!("assets/{source_relative_path}#{fragment}"));
+            }
+
+            for subasset_path in candidates {
+                if let Some(asset_id) = self.asset_ids_by_path.get(&subasset_path) {
+                    return *asset_id;
+                }
+            }
+        }
+
         AssetId::subasset(self.asset_id, fragment)
     }
 
@@ -368,6 +383,45 @@ mod tests {
         ctx.add_input_file(path.clone());
         assert_eq!(ctx.input_files.len(), 1);
         assert_eq!(ctx.input_files[0], path);
+    }
+
+    #[test]
+    fn import_context_reuses_registered_subasset_id_for_source_fragment() {
+        let source_id = AssetId::new();
+        let registered_subasset_id = AssetId::new();
+        let mut ctx =
+            ImportContext::new(source_id, "/project/assets/sprites/agent.png", "/tmp/cache");
+        ctx.source_relative_path = Some("sprites/agent.png".to_string());
+        ctx.asset_ids_by_path.insert(
+            "sprites/agent.png#sprite/idle_down_0".to_string(),
+            registered_subasset_id,
+        );
+
+        assert_eq!(
+            ctx.subasset_id("sprite/idle_down_0"),
+            registered_subasset_id
+        );
+        assert_eq!(
+            ctx.subasset_id("sprite/new_frame"),
+            AssetId::subasset(source_id, "sprite/new_frame")
+        );
+    }
+
+    #[test]
+    fn import_context_reuses_registered_subasset_id_for_assets_prefixed_registry_path() {
+        let source_id = AssetId::new();
+        let registered_subasset_id = AssetId::new();
+        let mut ctx = ImportContext::new(source_id, "/project/assets/hero.multi", "/tmp/cache");
+        ctx.source_relative_path = Some("hero.multi".to_string());
+        ctx.asset_ids_by_path.insert(
+            "assets/hero.multi#material/0.acaciadata".to_string(),
+            registered_subasset_id,
+        );
+
+        assert_eq!(
+            ctx.subasset_id("material/0.acaciadata"),
+            registered_subasset_id
+        );
     }
 
     #[test]

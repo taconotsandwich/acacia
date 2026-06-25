@@ -40,4 +40,30 @@ public class DebugProfilerApiValidationTests
         Assert.Throws<ArgumentException>(() => Profiler.BeginScope(""));
         Assert.Throws<ArgumentException>(() => new ProfilerScope(" "));
     }
+
+    [Fact]
+    public void FfiMetrics_AreExplicitlyEnabledAndResettable()
+    {
+        Profiler.FfiMetricsEnabled = false;
+        Profiler.ResetFfiMetrics();
+
+        FfiCallProfiler.Record("Transform", FfiCallMode.SnapshotRead, "disabled_call", FfiCallProfiler.GetTimestamp());
+        Assert.Empty(Profiler.CaptureFfiMetrics());
+
+        Profiler.FfiMetricsEnabled = true;
+        long start = FfiCallProfiler.GetTimestamp();
+        FfiCallProfiler.Record("Transform", FfiCallMode.SnapshotRead, "acacia_entity_get_transform_3d", start);
+        FfiCallProfiler.Record("Transform", FfiCallMode.SnapshotRead, "acacia_entity_get_transform_3d", start);
+
+        var metrics = Profiler.CaptureFfiMetrics();
+        var metric = Assert.Single(metrics);
+        Assert.Equal("Transform", metric.Group);
+        Assert.Equal(FfiCallMode.SnapshotRead, metric.Mode);
+        Assert.Equal("acacia_entity_get_transform_3d", metric.Name);
+        Assert.Equal(2UL, metric.Count);
+
+        Assert.Single(Profiler.CaptureFfiMetrics(reset: true));
+        Assert.Empty(Profiler.CaptureFfiMetrics());
+        Profiler.FfiMetricsEnabled = false;
+    }
 }

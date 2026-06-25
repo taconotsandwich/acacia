@@ -40,14 +40,8 @@ public sealed class Transform3D : Component3D
     {
         get
         {
-            EnsureAlive();
-            unsafe
-            {
-                Vec3 v;
-                var status = NativeMethods.acacia_entity_get_global_position_3d(_entity, (IntPtr)(&v));
-                ThrowIfFailed(status, "Failed to read world position");
-                return new System.Numerics.Vector3(v.X, v.Y, v.Z);
-            }
+            var (position, _, _) = GetWorldTransform();
+            return position;
         }
         set
         {
@@ -69,24 +63,13 @@ public sealed class Transform3D : Component3D
     {
         get
         {
-            EnsureAlive();
-            unsafe
-            {
-                Vec3 v;
-                var status = NativeMethods.acacia_entity_get_position_3d(_entity, (IntPtr)(&v));
-                ThrowIfFailed(status, "Failed to read local position");
-                return new System.Numerics.Vector3(v.X, v.Y, v.Z);
-            }
+            var (position, _, _) = GetLocalTransform();
+            return position;
         }
         set
         {
-            EnsureAlive();
-            unsafe
-            {
-                var v = new Vec3 { X = value.X, Y = value.Y, Z = value.Z };
-                var status = NativeMethods.acacia_entity_set_position_3d(_entity, (IntPtr)(&v));
-                ThrowIfFailed(status, "Failed to write local position");
-            }
+            var (_, rotation, scale) = GetLocalTransform();
+            SetLocalTransform(value, rotation, scale);
         }
     }
 
@@ -94,11 +77,15 @@ public sealed class Transform3D : Component3D
     public (System.Numerics.Vector3 Position, System.Numerics.Quaternion Rotation, System.Numerics.Vector3 Scale) GetWorldTransform()
     {
         EnsureAlive();
+        if (TransformFrameCache.TryReadWorld3D(_entity, out var cached))
+            return FromFfiTransform(cached);
+
         unsafe
         {
             FfiTransform3D t;
             var status = NativeMethods.acacia_entity_get_global_transform_3d(_entity, (IntPtr)(&t));
             ThrowIfFailed(status, "Failed to read world transform");
+            TransformFrameCache.StoreWorld3D(_entity, t);
             return FromFfiTransform(t);
         }
     }
@@ -107,11 +94,15 @@ public sealed class Transform3D : Component3D
     public (System.Numerics.Vector3 Position, System.Numerics.Quaternion Rotation, System.Numerics.Vector3 Scale) GetLocalTransform()
     {
         EnsureAlive();
+        if (TransformFrameCache.TryReadLocal3D(_entity, out var cached))
+            return FromFfiTransform(cached);
+
         unsafe
         {
             FfiTransform3D t;
             var status = NativeMethods.acacia_entity_get_transform_3d(_entity, (IntPtr)(&t));
             ThrowIfFailed(status, "Failed to read local transform");
+            TransformFrameCache.StoreLocal3D(_entity, t);
             return FromFfiTransform(t);
         }
     }
@@ -126,13 +117,16 @@ public sealed class Transform3D : Component3D
         unsafe
         {
             var t = ToFfiTransform(position, rotation, scale);
+            if (TransformFrameCache.TryQueueLocal3D(_entity, t))
+                return;
+
             var status = NativeMethods.acacia_entity_set_transform_3d(_entity, (IntPtr)(&t));
             ThrowIfFailed(status, "Failed to write local transform");
         }
     }
 
     /// <summary>Read local-space positions for a batch of 3D transforms.</summary>
-    public static void GetLocalPositions(ReadOnlySpan<Transform3D> transforms, Span<System.Numerics.Vector3> positions)
+    internal static void GetLocalPositions(ReadOnlySpan<Transform3D> transforms, Span<System.Numerics.Vector3> positions)
     {
         var count = transforms.Length;
         if (positions.Length < count)
@@ -174,7 +168,7 @@ public sealed class Transform3D : Component3D
     }
 
     /// <summary>Set local-space positions for a batch of 3D transforms.</summary>
-    public static void SetLocalPositions(ReadOnlySpan<Transform3D> transforms, ReadOnlySpan<System.Numerics.Vector3> positions)
+    internal static void SetLocalPositions(ReadOnlySpan<Transform3D> transforms, ReadOnlySpan<System.Numerics.Vector3> positions)
     {
         if (transforms.Length != positions.Length)
             throw new ArgumentException("Transform and position batches must have the same length.", nameof(positions));
@@ -216,7 +210,7 @@ public sealed class Transform3D : Component3D
     }
 
     /// <summary>Read world-space positions for a batch of 3D transforms.</summary>
-    public static void GetWorldPositions(ReadOnlySpan<Transform3D> transforms, Span<System.Numerics.Vector3> positions)
+    internal static void GetWorldPositions(ReadOnlySpan<Transform3D> transforms, Span<System.Numerics.Vector3> positions)
     {
         var count = transforms.Length;
         if (positions.Length < count)
@@ -258,7 +252,7 @@ public sealed class Transform3D : Component3D
     }
 
     /// <summary>Read world-space rotations for a batch of 3D transforms.</summary>
-    public static void GetWorldRotations(
+    internal static void GetWorldRotations(
         ReadOnlySpan<Transform3D> transforms,
         Span<System.Numerics.Quaternion> rotations)
     {
@@ -302,7 +296,7 @@ public sealed class Transform3D : Component3D
     }
 
     /// <summary>Set full local-space transforms for a batch of 3D transforms.</summary>
-    public static void SetLocalPoses(ReadOnlySpan<Transform3D> transforms, ReadOnlySpan<NodePose> poses)
+    internal static void SetLocalPoses(ReadOnlySpan<Transform3D> transforms, ReadOnlySpan<NodePose> poses)
     {
         if (transforms.Length != poses.Length)
             throw new ArgumentException("Transform and pose batches must have the same length.", nameof(poses));
@@ -349,7 +343,7 @@ public sealed class Transform3D : Component3D
     }
 
     /// <summary>Read full world-space transforms for a batch of 3D transforms.</summary>
-    public static void GetWorldPoses(ReadOnlySpan<Transform3D> transforms, Span<NodePose> poses)
+    internal static void GetWorldPoses(ReadOnlySpan<Transform3D> transforms, Span<NodePose> poses)
     {
         var count = transforms.Length;
         if (poses.Length < count)
@@ -452,14 +446,8 @@ public sealed class Transform3D : Component3D
     {
         get
         {
-            EnsureAlive();
-            unsafe
-            {
-                Quat q;
-                var status = NativeMethods.acacia_entity_get_global_rotation_3d(_entity, (IntPtr)(&q));
-                ThrowIfFailed(status, "Failed to read world rotation");
-                return new System.Numerics.Quaternion(q.X, q.Y, q.Z, q.W);
-            }
+            var (_, rotation, _) = GetWorldTransform();
+            return rotation;
         }
         set
         {
@@ -605,8 +593,15 @@ public sealed class Transform3D : Component3D
         unsafe
         {
             FfiTransform3D t;
+            if (TransformFrameCache.TryReadWorld3D(parent, out t))
+            {
+                (position, rotation, scale) = FromFfiTransform(t);
+                return true;
+            }
+
             var status = NativeMethods.acacia_entity_get_global_transform_3d(parent, (IntPtr)(&t));
             ThrowIfFailed(status, "Failed to read parent world transform");
+            TransformFrameCache.StoreWorld3D(parent, t);
             (position, rotation, scale) = FromFfiTransform(t);
             return true;
         }

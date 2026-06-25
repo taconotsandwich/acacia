@@ -13,7 +13,7 @@ public readonly struct EntityRef : IEquatable<EntityRef>
     public bool IsAlive => EntityGuards.IsAlive(Inner);
 
     /// <summary>Read live/dead state for a batch of entity references.</summary>
-    public static unsafe void GetAliveStates(ReadOnlySpan<EntityRef> entities, Span<bool> alive)
+    internal static unsafe void GetAliveStates(ReadOnlySpan<EntityRef> entities, Span<bool> alive)
     {
         int count = entities.Length;
         if (alive.Length < count)

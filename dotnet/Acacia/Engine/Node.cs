@@ -195,7 +195,7 @@ public class Node : IEquatable<Node>
 
             var childSlots = new Node?[count];
             var counts = new int[1];
-            GetChildren(new[] { this }, counts, childSlots, count);
+            GetChildrenInternal(new[] { this }, counts, childSlots, count);
             if (counts[0] != count)
                 throw new InvalidOperationException("Native node child enumeration returned fewer children than the reported count.");
 
@@ -210,7 +210,7 @@ public class Node : IEquatable<Node>
     }
 
     /// <summary>Read local enabled state for a batch of nodes.</summary>
-    public static void GetEnabled(ReadOnlySpan<Node> nodes, Span<bool> enabled)
+    internal static void GetEnabled(ReadOnlySpan<Node> nodes, Span<bool> enabled)
     {
         var count = nodes.Length;
         if (enabled.Length < count)
@@ -239,7 +239,7 @@ public class Node : IEquatable<Node>
     }
 
     /// <summary>Set local enabled state for a batch of nodes.</summary>
-    public static void SetEnabled(ReadOnlySpan<Node> nodes, ReadOnlySpan<bool> enabled)
+    internal static void SetEnabled(ReadOnlySpan<Node> nodes, ReadOnlySpan<bool> enabled)
     {
         if (nodes.Length != enabled.Length)
             throw new ArgumentException("Node and enabled-state batches must have the same length.", nameof(enabled));
@@ -271,7 +271,7 @@ public class Node : IEquatable<Node>
     }
 
     /// <summary>Read effective enabled state after parent inheritance for a batch of nodes.</summary>
-    public static void GetEnabledInTree(ReadOnlySpan<Node> nodes, Span<bool> enabled)
+    internal static void GetEnabledInTree(ReadOnlySpan<Node> nodes, Span<bool> enabled)
     {
         var count = nodes.Length;
         if (enabled.Length < count)
@@ -300,7 +300,7 @@ public class Node : IEquatable<Node>
     }
 
     /// <summary>Read parents for a batch of nodes.</summary>
-    public static void GetParents(ReadOnlySpan<Node> nodes, Span<Node?> parents)
+    internal static void GetParents(ReadOnlySpan<Node> nodes, Span<Node?> parents)
     {
         var count = nodes.Length;
         if (parents.Length < count)
@@ -330,7 +330,7 @@ public class Node : IEquatable<Node>
     }
 
     /// <summary>Read direct child counts for a batch of nodes.</summary>
-    public static void GetChildCounts(ReadOnlySpan<Node> nodes, Span<int> counts)
+    internal static void GetChildCounts(ReadOnlySpan<Node> nodes, Span<int> counts)
     {
         var count = nodes.Length;
         if (counts.Length < count)
@@ -360,7 +360,7 @@ public class Node : IEquatable<Node>
     }
 
     /// <summary>Read direct children for a batch of parent/index pairs.</summary>
-    public static void GetChildrenAt(ReadOnlySpan<Node> nodes, ReadOnlySpan<int> indices, Span<Node?> children)
+    internal static void GetChildrenAt(ReadOnlySpan<Node> nodes, ReadOnlySpan<int> indices, Span<Node?> children)
     {
         if (nodes.Length != indices.Length)
             throw new ArgumentException("Node and child-index batches must have the same length.", nameof(indices));
@@ -396,7 +396,7 @@ public class Node : IEquatable<Node>
     }
 
     /// <summary>Read direct children for a batch of parents into fixed-stride output slots.</summary>
-    public static void GetChildren(
+    internal static void GetChildrenInternal(
         ReadOnlySpan<Node> nodes,
         Span<int> counts,
         Span<Node?> children,
@@ -615,7 +615,7 @@ public class Node : IEquatable<Node>
     }
 
     /// <summary>Destroy live nodes and their descendants in a batch.</summary>
-    public static unsafe void Destroy(ReadOnlySpan<Node> nodes)
+    internal static unsafe void Destroy(ReadOnlySpan<Node> nodes)
     {
         int count = nodes.Length;
         if (count == 0)

@@ -1016,6 +1016,7 @@ dependencies = [
  "acacia-app",
  "acacia-core",
  "acacia-ecs",
+ "criterion 0.5.1",
  "dashmap",
  "glam 0.30.10",
  "rayon",

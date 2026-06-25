@@ -190,7 +190,7 @@ public static class World
     }
 
     /// <summary>Find live nodes for several groups into fixed-stride output slots.</summary>
-    public static void GetNodesInGroups(
+    internal static void GetNodesInGroups(
         ReadOnlySpan<string> groups,
         Span<int> counts,
         Span<Node?> nodes,

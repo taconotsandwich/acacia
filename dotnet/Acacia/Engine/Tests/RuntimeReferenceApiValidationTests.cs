@@ -105,14 +105,20 @@ public class RuntimeReferenceApiValidationTests
     }
 
     [Fact]
-    public void EntityAndNodeBatchLifecycleApis_ExposePublicSurfaceAndValidateInputs()
+    public void EntityAndNodeBulkLifecycleHelpers_AreInternalAndValidateInputs()
     {
-        Assert.NotNull(typeof(EntityRef).GetMethod(
+        Assert.Null(typeof(EntityRef).GetMethod(
             nameof(EntityRef.GetAliveStates),
-            new[] { typeof(ReadOnlySpan<EntityRef>), typeof(Span<bool>) }));
-        Assert.NotNull(typeof(Node).GetMethod(
+            System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static,
+            binder: null,
+            new[] { typeof(ReadOnlySpan<EntityRef>), typeof(Span<bool>) },
+            modifiers: null));
+        Assert.Null(typeof(Node).GetMethod(
             nameof(Node.Destroy),
-            new[] { typeof(ReadOnlySpan<Node>) }));
+            System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static,
+            binder: null,
+            new[] { typeof(ReadOnlySpan<Node>) },
+            modifiers: null));
 
         EntityRef.GetAliveStates(ReadOnlySpan<EntityRef>.Empty, Span<bool>.Empty);
         Assert.Throws<ArgumentException>(() =>

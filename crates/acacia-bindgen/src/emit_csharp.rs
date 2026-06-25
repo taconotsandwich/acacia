@@ -4,6 +4,12 @@ use std::fmt::Write as _;
 use crate::loader::{namespace_to_subfolder, resolve_namespace, ApiModel, DEFAULT_NAMESPACE};
 use crate::schema::{FunctionDesc, TypeKind};
 
+struct CSharpParam {
+    ty: String,
+    name: String,
+    is_out: bool,
+}
+
 pub(crate) fn csharp_name_map(model: &ApiModel) -> HashMap<&str, &str> {
     model
         .types
@@ -82,31 +88,90 @@ pub fn emit_csharp_native_methods(model: &ApiModel) -> Vec<(String, String)> {
             }
             let base_return = rust_type_to_csharp(&func.returns);
             let cs_return = ffi_type_name(base_return, &comp_names);
-            out.push_str("    [LibraryImport(BindgenLibName)]\n");
+            let native_name = format!("{}_native", func.name);
+            let params = csharp_params(func, emit_out_params, &comp_names);
+
+            out.push_str("    [LibraryImport(BindgenLibName, EntryPoint = \"");
+            out.push_str(&func.name);
+            out.push_str("\")]\n");
             out.push_str("    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]\n");
-            write!(
-                out,
-                "    internal static partial {cs_return} {}(",
-                func.name
-            )
-            .unwrap();
-            for (i, param) in func.params.iter().enumerate() {
+            write!(out, "    private static partial {cs_return} {native_name}(").unwrap();
+            for (i, param) in params.iter().enumerate() {
                 if i > 0 {
                     out.push_str(", ");
                 }
-                if emit_out_params {
-                    if let Some(out_cs) = out_param_type(&param.ty, &param.name) {
-                        let cs_name = escape_csharp_keyword(&param.name);
-                        write!(out, "out {out_cs} {cs_name}").unwrap();
-                        continue;
-                    }
+                if param.is_out {
+                    write!(out, "out {} {}", param.ty, param.name).unwrap();
+                } else {
+                    write!(out, "{} {}", param.ty, param.name).unwrap();
                 }
-                let base_type = rust_type_to_csharp(&param.ty);
-                let cs_type = ffi_type_name(base_type, &comp_names);
-                let cs_name = escape_csharp_keyword(&param.name);
-                write!(out, "{cs_type} {cs_name}").unwrap();
             }
             out.push_str(");\n\n");
+
+            write!(out, "    internal static {cs_return} {}(", func.name).unwrap();
+            for (i, param) in params.iter().enumerate() {
+                if i > 0 {
+                    out.push_str(", ");
+                }
+                if param.is_out {
+                    write!(out, "out {} {}", param.ty, param.name).unwrap();
+                } else {
+                    write!(out, "{} {}", param.ty, param.name).unwrap();
+                }
+            }
+            out.push_str(")\n");
+            out.push_str("    {\n");
+            out.push_str("        if (!FfiCallProfiler.Enabled)\n");
+            out.push_str("        {\n");
+            if cs_return == "void" {
+                out.push_str("            ");
+                write_native_call(&mut out, &native_name, &params, true);
+                out.push('\n');
+                out.push_str("            return;\n");
+                out.push_str("        }\n");
+                out.push_str("        var __ffiStart = FfiCallProfiler.GetTimestamp();\n");
+                out.push_str("        try\n");
+                out.push_str("        {\n");
+                out.push_str("            ");
+                write_native_call(&mut out, &native_name, &params, true);
+                out.push('\n');
+                out.push_str("        }\n");
+                out.push_str("        finally\n");
+                out.push_str("        {\n");
+                writeln!(
+                    out,
+                    "            FfiCallProfiler.Record(\"{}\", FfiCallMode.{}, \"{}\", __ffiStart);",
+                    ffi_group_name(func),
+                    ffi_mode_name(func),
+                    func.name
+                )
+                .unwrap();
+                out.push_str("        }\n");
+            } else {
+                out.push_str("            return ");
+                write_native_call(&mut out, &native_name, &params, true);
+                out.push('\n');
+                out.push_str("        }\n");
+                out.push_str("        var __ffiStart = FfiCallProfiler.GetTimestamp();\n");
+                out.push_str("        try\n");
+                out.push_str("        {\n");
+                out.push_str("            return ");
+                write_native_call(&mut out, &native_name, &params, true);
+                out.push('\n');
+                out.push_str("        }\n");
+                out.push_str("        finally\n");
+                out.push_str("        {\n");
+                writeln!(
+                    out,
+                    "            FfiCallProfiler.Record(\"{}\", FfiCallMode.{}, \"{}\", __ffiStart);",
+                    ffi_group_name(func),
+                    ffi_mode_name(func),
+                    func.name
+                )
+                .unwrap();
+                out.push_str("        }\n");
+            }
+            out.push_str("    }\n\n");
         }
 
         out.push_str("}\n");
@@ -121,6 +186,106 @@ pub fn emit_csharp_native_methods(model: &ApiModel) -> Vec<(String, String)> {
     }
 
     results
+}
+
+fn csharp_params(
+    func: &FunctionDesc,
+    emit_out_params: bool,
+    comp_names: &HashMap<&str, &str>,
+) -> Vec<CSharpParam> {
+    func.params
+        .iter()
+        .map(|param| {
+            if emit_out_params {
+                if let Some(out_cs) = out_param_type(&param.ty, &param.name) {
+                    return CSharpParam {
+                        ty: out_cs.to_string(),
+                        name: escape_csharp_keyword(&param.name),
+                        is_out: true,
+                    };
+                }
+            }
+            let base_type = rust_type_to_csharp(&param.ty);
+            let cs_type = ffi_type_name(base_type, comp_names);
+            CSharpParam {
+                ty: cs_type,
+                name: escape_csharp_keyword(&param.name),
+                is_out: false,
+            }
+        })
+        .collect()
+}
+
+fn write_native_call(out: &mut String, native_name: &str, params: &[CSharpParam], semicolon: bool) {
+    write!(out, "{native_name}(").unwrap();
+    for (i, param) in params.iter().enumerate() {
+        if i > 0 {
+            out.push_str(", ");
+        }
+        if param.is_out {
+            write!(out, "out {}", param.name).unwrap();
+        } else {
+            out.push_str(&param.name);
+        }
+    }
+    out.push(')');
+    if semicolon {
+        out.push(';');
+    }
+}
+
+fn ffi_group_name(func: &FunctionDesc) -> String {
+    if !func.ffi_group.trim().is_empty() {
+        return func.ffi_group.trim().to_string();
+    }
+
+    let name = func.name.as_str();
+    let inferred = if name.contains("input")
+        || name.contains("keyboard")
+        || name.contains("mouse")
+        || name.contains("gamepad")
+    {
+        "Input"
+    } else if name.contains("physics")
+        || name.contains("collider")
+        || name.contains("rigidbody")
+        || name.contains("joint")
+    {
+        "Physics"
+    } else if name.contains("camera")
+        || name.contains("renderer")
+        || name.contains("material")
+        || name.contains("mesh")
+        || name.contains("light")
+    {
+        "Rendering"
+    } else if name.contains("transform") {
+        "Transform"
+    } else if name.contains("ui") {
+        "UI"
+    } else if name.contains("animation") || name.contains("animator") || name.contains("timeline") {
+        "Animation"
+    } else if name.contains("audio") {
+        "Audio"
+    } else if name.contains("node") || name.contains("entity") || name.contains("component") {
+        "Node"
+    } else if name.contains("asset") || name.contains("data") {
+        "Asset"
+    } else {
+        "Other"
+    };
+    inferred.to_string()
+}
+
+fn ffi_mode_name(func: &FunctionDesc) -> &'static str {
+    match func.ffi_mode {
+        crate::schema::FfiCallMode::Direct => "Direct",
+        crate::schema::FfiCallMode::SnapshotRead => "SnapshotRead",
+        crate::schema::FfiCallMode::CommandWrite => "CommandWrite",
+        crate::schema::FfiCallMode::Query => "Query",
+        crate::schema::FfiCallMode::EventBuffer => "EventBuffer",
+        crate::schema::FfiCallMode::AuthoringOnly => "AuthoringOnly",
+    }
 }
 
 pub fn emit_csharp_ffi_types(model: &ApiModel) -> Vec<(String, String)> {
@@ -630,7 +795,13 @@ mod tests {
         assert!(content.contains("acacia_ffi"));
         assert!(content.contains("acacia_web_bridge"));
         assert!(content.contains("ACACIA_BROWSER"));
-        assert!(content.contains("[LibraryImport(BindgenLibName)]"));
+        assert!(content
+            .contains("[LibraryImport(BindgenLibName, EntryPoint = \"acacia_entity_create\")]"));
+        assert!(content.contains("private static partial Entity acacia_entity_create_native()"));
+        assert!(content.contains("internal static Entity acacia_entity_create()"));
+        assert!(content.contains(
+            "FfiCallProfiler.Record(\"Node\", FfiCallMode.Direct, \"acacia_entity_create\", __ffiStart)"
+        ));
         assert!(content.contains("typeof(CallConvCdecl)"));
         assert!(!content.contains("[DllImport("));
     }
