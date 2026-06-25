@@ -37,14 +37,9 @@ impl Plugin for SpriteRenderPlugin {
 }
 
 fn insert_sprite_feature(pipeline: &mut RenderPipeline) {
-    let info = pipeline.feature_info();
-    if let Some(composite_index) = info
-        .iter()
-        .position(|feature| feature.id == "acacia::composite")
-    {
-        let insert_index = info
-            .iter()
-            .position(|feature| feature.id == "acacia::ui_overlay")
+    if let Some(composite_index) = pipeline.feature_index("acacia::composite") {
+        let insert_index = pipeline
+            .feature_index("acacia::ui_overlay")
             .unwrap_or(composite_index);
         pipeline.insert_feature(
             insert_index,

@@ -23,6 +23,7 @@ use acacia_render::RenderPipeline;
 
 use crate::atlas_upload::register_tilemap_atlas_upload_system;
 use crate::frame_prep::{prepare_tilemap_frame_system, TilemapPreparedFrame};
+use crate::gpu_frame::{upload_tilemap_gpu_frame_system, TilemapGpuPreparedFrame};
 use crate::render_feature::TilemapRenderFeature;
 use crate::render_resources::register_lazy_init_system;
 
@@ -41,6 +42,13 @@ impl Plugin for TilemapRenderPlugin {
         if app.world.get_resource::<TilemapPreparedFrame>().is_none() {
             app.add_resource(TilemapPreparedFrame::new());
         }
+        if app
+            .world
+            .get_resource::<TilemapGpuPreparedFrame>()
+            .is_none()
+        {
+            app.add_resource(TilemapGpuPreparedFrame::new());
+        }
         // Lazy GPU pipeline init (EarlyUpdate). Safely no-ops without
         // `GpuDevice` / `RenderTargetSettings`.
         register_lazy_init_system(app);
@@ -51,18 +59,14 @@ impl Plugin for TilemapRenderPlugin {
         // PreRender so the prepared frame is ready before the render-graph
         // execute walk. Matches `SpriteRenderPlugin::register_frame_prep_system`.
         app.add_exclusive_system(Phase::PreRender, prepare_tilemap_frame_system);
+        app.add_exclusive_system(Phase::PreRender, upload_tilemap_gpu_frame_system);
     }
 }
 
 fn insert_tilemap_feature(pipeline: &mut RenderPipeline) {
-    let info = pipeline.feature_info();
-    if let Some(composite_index) = info
-        .iter()
-        .position(|feature| feature.id == "acacia::composite")
-    {
-        let insert_index = info
-            .iter()
-            .position(|feature| feature.id == "acacia::ui_overlay")
+    if let Some(composite_index) = pipeline.feature_index("acacia::composite") {
+        let insert_index = pipeline
+            .feature_index("acacia::ui_overlay")
             .unwrap_or(composite_index);
         pipeline.insert_feature(
             insert_index,

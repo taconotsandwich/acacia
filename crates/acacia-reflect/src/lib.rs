@@ -7,6 +7,7 @@ pub mod type_registry;
 
 pub use component::{
     ComponentInfo, ComponentRegistry, ComponentTypeId, RemovalPolicy, RequiredComponent,
+    TypedComponentTypeId,
 };
 pub use reflect::Reflect;
 pub use serialize::AcaciaSerialize;

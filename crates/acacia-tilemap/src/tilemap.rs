@@ -151,6 +151,10 @@ pub struct Tilemap {
     /// World-space projection mode (orthogonal grid vs. isometric diamond).
     /// Defaults to `Orthogonal` for backwards compatibility.
     pub projection: Projection,
+    /// Runtime content revision. Mutating tile data or render-affecting
+    /// tilemap metadata through Tilemap methods increments this so render
+    /// upload code can skip unchanged buffers without scanning tile payloads.
+    pub revision: u64,
 }
 
 impl Tilemap {
@@ -175,6 +179,7 @@ impl Tilemap {
             sort_layer,
             sort_order,
             projection: Projection::Orthogonal,
+            revision: 1,
         }
     }
 
@@ -203,13 +208,17 @@ impl Tilemap {
             sort_layer,
             sort_order,
             projection: Projection::Orthogonal,
+            revision: 1,
         })
     }
 
     /// Set the projection mode in-place. Returns `self` so it can chain off
     /// the constructors above without breaking their existing signatures.
     pub fn with_projection(mut self, projection: Projection) -> Self {
-        self.projection = projection;
+        if self.projection != projection {
+            self.projection = projection;
+            self.bump_revision();
+        }
         self
     }
 
@@ -247,7 +256,10 @@ impl Tilemap {
             y,
             size: self.size,
         })?;
-        self.tiles[i] = tile;
+        if self.tiles[i] != tile {
+            self.tiles[i] = tile;
+            self.bump_revision();
+        }
         Ok(())
     }
 
@@ -256,7 +268,11 @@ impl Tilemap {
     /// the no-op variant when callers want it explicit.
     pub fn set_tile_clamped(&mut self, x: u32, y: u32, tile: Option<u16>) {
         if let Some(i) = self.linear_index(x, y) {
+            if self.tiles[i] == tile {
+                return;
+            }
             self.tiles[i] = tile;
+            self.bump_revision();
         }
     }
 
@@ -271,8 +287,15 @@ impl Tilemap {
                 actual: data.tiles.len(),
             });
         }
-        self.tiles.clone_from(&data.tiles);
+        if self.tiles != data.tiles {
+            self.tiles.clone_from(&data.tiles);
+            self.bump_revision();
+        }
         Ok(())
+    }
+
+    fn bump_revision(&mut self) {
+        self.revision = self.revision.wrapping_add(1).max(1);
     }
 }
 
@@ -368,10 +391,20 @@ mod tests {
     #[test]
     fn set_tile_in_bounds_succeeds_and_reads_back() {
         let mut m = Tilemap::empty(tileset_handle(), tile_data_handle(), UVec2::new(4, 3), 0, 0);
+        let before = m.revision;
         m.set_tile(2, 1, Some(7)).expect("in-bounds set");
         assert_eq!(m.get_tile(2, 1), Some(7));
+        assert!(m.revision > before);
         // Sibling cell still empty.
         assert!(m.get_tile(2, 2).is_none());
+    }
+
+    #[test]
+    fn unchanged_tile_write_does_not_bump_revision() {
+        let mut m = Tilemap::empty(tileset_handle(), tile_data_handle(), UVec2::new(2, 2), 0, 0);
+        let before = m.revision;
+        m.set_tile(1, 1, None).expect("in-bounds set");
+        assert_eq!(m.revision, before);
     }
 
     #[test]
@@ -403,8 +436,13 @@ mod tests {
         let data = TileData {
             tiles: vec![Some(0), None, Some(1), Some(2)],
         };
+        let before = m.revision;
         m.apply_tile_data(&data).expect("matching length");
         assert_eq!(m.tiles, vec![Some(0), None, Some(1), Some(2)]);
+        assert!(m.revision > before);
+        let after = m.revision;
+        m.apply_tile_data(&data).expect("same payload");
+        assert_eq!(m.revision, after);
     }
 
     #[test]

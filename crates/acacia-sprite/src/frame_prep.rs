@@ -10,8 +10,8 @@
 //! 2. The render feature reads `SpritePreparedFrame` + `SpriteInstanceBuffer`
 //!    + `SpriteRenderResources` + `SpriteViewBuffer` and emits draw calls.
 //!
-//! Atlas `wgpu::BindGroup`s are created inline by the render feature each
-//! frame — caching is a future optimization once profiling justifies it.
+//! Atlas `wgpu::BindGroup`s are cached by `SpriteRenderResources`; this system
+//! only prepares frame-local draw data and atlas metadata.
 
 use std::collections::HashMap;
 
@@ -21,7 +21,9 @@ use acacia_gpu::{GpuDevice, TextureHandle};
 use bytemuck::cast_slice;
 
 use crate::instance::SpriteInstance;
-use crate::render_feature::{collect_sprites, CollectedSprite};
+use crate::render_feature::{
+    collect_sprites_into, CollectedFrame, CollectedSprite, SpriteCollectScratch,
+};
 use crate::render_resources::SpriteRenderResources;
 use crate::sprite_asset::AlphaMode;
 
@@ -72,6 +74,7 @@ pub struct SpriteInstanceBuffer {
     capacity: usize,
     /// How many records were written this frame (lower bound for draw calls).
     written: usize,
+    uploaded_bytes: Vec<u8>,
 }
 
 impl Resource for SpriteInstanceBuffer {}
@@ -94,6 +97,7 @@ impl SpriteInstanceBuffer {
             buffer: None,
             capacity: 0,
             written: 0,
+            uploaded_bytes: Vec::new(),
         }
     }
 
@@ -110,6 +114,7 @@ impl SpriteInstanceBuffer {
             buffer: Some(buffer),
             capacity,
             written,
+            uploaded_bytes: Vec::new(),
         }
     }
 
@@ -138,6 +143,15 @@ impl SpriteInstanceBuffer {
             new_capacity *= 2;
         }
         new_capacity
+    }
+
+    fn upload_payload_changed(&mut self, bytes: &[u8]) -> bool {
+        if self.uploaded_bytes.as_slice() == bytes {
+            return false;
+        }
+        self.uploaded_bytes.clear();
+        self.uploaded_bytes.extend_from_slice(bytes);
+        true
     }
 }
 
@@ -169,6 +183,16 @@ pub struct PreparedAtlas {
     pub normal_texture: Option<TextureHandle>,
 }
 
+#[derive(Default)]
+struct SpriteFramePrepScratch {
+    collected: CollectedFrame,
+    collect_scratch: SpriteCollectScratch,
+    instances: Vec<SpriteInstance>,
+    prepared_atlases: Vec<PreparedAtlas>,
+}
+
+impl Resource for SpriteFramePrepScratch {}
+
 /// `PreRender` exclusive system: collect sprites, upload instance data,
 /// resolve atlas GPU handles. Stores results in `SpritePreparedFrame` and
 /// `SpriteInstanceBuffer` for the render feature to consume.
@@ -185,13 +209,24 @@ pub fn prepare_sprite_frame_system(world: &mut World) {
         return;
     }
 
+    let mut scratch = world
+        .remove_resource::<SpriteFramePrepScratch>()
+        .unwrap_or_default();
+
     // Phase 1: collect sprites (CPU-side; reads world immutably).
-    let mut collected = collect_sprites(world);
+    collect_sprites_into(world, &mut scratch.collected, &mut scratch.collect_scratch);
     let normal_bindings = world.get_resource::<SpriteNormalMapBindings>();
-    resolve_sprite_normal_textures(&mut collected.sprites, normal_bindings);
-    let instances: Vec<SpriteInstance> = collected.sprites.iter().map(|s| s.instance).collect();
-    let prepared_atlases =
-        build_prepared_atlases(&collected.sprites, &collected.atlases, normal_bindings);
+    resolve_sprite_normal_textures(&mut scratch.collected.sprites, normal_bindings);
+    scratch.instances.clear();
+    scratch
+        .instances
+        .extend(scratch.collected.sprites.iter().map(|s| s.instance));
+    build_prepared_atlases_into(
+        &scratch.collected.sprites,
+        &scratch.collected.atlases,
+        normal_bindings,
+        &mut scratch.prepared_atlases,
+    );
 
     // Phase 2: ensure both resources exist.
     if world.get_resource::<SpriteInstanceBuffer>().is_none() {
@@ -204,17 +239,17 @@ pub fn prepare_sprite_frame_system(world: &mut World) {
     // Phase 3: grow the GPU buffer if needed. Allocate inside a scope so the
     // immutable `GpuDevice` borrow is released before we re-borrow `world`
     // mutably to swap the buffer in.
-    if !instances.is_empty() {
+    if !scratch.instances.is_empty() {
         let (need_resize, current_capacity) = match world.get_resource::<SpriteInstanceBuffer>() {
             Some(b) => (
-                instances.len() > b.capacity() || b.buffer().is_none(),
+                scratch.instances.len() > b.capacity() || b.buffer().is_none(),
                 b.capacity(),
             ),
             None => (true, 0),
         };
         if need_resize {
             let new_capacity =
-                SpriteInstanceBuffer::next_capacity(current_capacity, instances.len());
+                SpriteInstanceBuffer::next_capacity(current_capacity, scratch.instances.len());
             let new_buffer = {
                 let Some(gpu) = world.get_resource::<GpuDevice>() else {
                     return;
@@ -230,12 +265,29 @@ pub fn prepare_sprite_frame_system(world: &mut World) {
             if let Some(buf) = world.get_resource_mut::<SpriteInstanceBuffer>() {
                 buf.buffer = Some(new_buffer);
                 buf.capacity = new_capacity;
+                buf.uploaded_bytes.clear();
             }
         }
     }
 
     // Phase 4: queue-write the instance data (only needs &Buffer + &Queue).
-    if !instances.is_empty() {
+    if !scratch.instances.is_empty() {
+        let bytes = cast_slice(&scratch.instances);
+        let should_upload = match world.get_resource_mut::<SpriteInstanceBuffer>() {
+            Some(buffer_res) => buffer_res.upload_payload_changed(bytes),
+            None => return,
+        };
+        if !should_upload {
+            if let Some(buf) = world.get_resource_mut::<SpriteInstanceBuffer>() {
+                buf.written = scratch.instances.len();
+            }
+            if let Some(frame) = world.get_resource_mut::<SpritePreparedFrame>() {
+                std::mem::swap(&mut frame.sprites, &mut scratch.collected.sprites);
+                std::mem::swap(&mut frame.atlases, &mut scratch.prepared_atlases);
+            }
+            world.insert_resource(scratch);
+            return;
+        }
         let (Some(gpu), Some(buffer_res)) = (
             world.get_resource::<GpuDevice>(),
             world.get_resource::<SpriteInstanceBuffer>(),
@@ -243,7 +295,7 @@ pub fn prepare_sprite_frame_system(world: &mut World) {
             return;
         };
         if let Some(buffer) = buffer_res.buffer() {
-            gpu.queue().write_buffer(buffer, 0, cast_slice(&instances));
+            gpu.queue().write_buffer(buffer, 0, bytes);
         }
     }
 
@@ -251,12 +303,13 @@ pub fn prepare_sprite_frame_system(world: &mut World) {
     // `written` regardless of whether instances was empty (so the render
     // feature can detect empty frames cleanly).
     if let Some(buf) = world.get_resource_mut::<SpriteInstanceBuffer>() {
-        buf.written = instances.len();
+        buf.written = scratch.instances.len();
     }
     if let Some(frame) = world.get_resource_mut::<SpritePreparedFrame>() {
-        frame.sprites = collected.sprites;
-        frame.atlases = prepared_atlases;
+        std::mem::swap(&mut frame.sprites, &mut scratch.collected.sprites);
+        std::mem::swap(&mut frame.atlases, &mut scratch.prepared_atlases);
     }
+    world.insert_resource(scratch);
 }
 
 /// Walk the sorted sprites and emit one `PreparedAtlas` per entry in
@@ -280,11 +333,23 @@ fn build_prepared_atlases(
     atlas_list: &[AssetId],
     normal_bindings: Option<&SpriteNormalMapBindings>,
 ) -> Vec<PreparedAtlas> {
+    let mut output = Vec::new();
+    build_prepared_atlases_into(sprites, atlas_list, normal_bindings, &mut output);
+    output
+}
+
+fn build_prepared_atlases_into(
+    sprites: &[CollectedSprite],
+    atlas_list: &[AssetId],
+    normal_bindings: Option<&SpriteNormalMapBindings>,
+    output: &mut Vec<PreparedAtlas>,
+) {
     struct AtlasMeta {
         texture: TextureHandle,
         alpha_mode: AlphaMode,
         normal_texture: Option<TextureHandle>,
     }
+    output.clear();
     let mut metadata: HashMap<AssetId, AtlasMeta> = HashMap::new();
     for sprite in sprites {
         let entry = metadata
@@ -305,22 +370,20 @@ fn build_prepared_atlases(
             });
         }
     }
-    atlas_list
-        .iter()
-        .map(|id| {
-            let entry = metadata.get(id);
-            PreparedAtlas {
-                asset_id: *id,
-                texture: entry
-                    .map(|e| e.texture)
-                    .unwrap_or(TextureHandle::PLACEHOLDER),
-                alpha_mode: entry
-                    .map(|e| e.alpha_mode)
-                    .unwrap_or(AlphaMode::Premultiplied),
-                normal_texture: entry.and_then(|e| e.normal_texture),
-            }
-        })
-        .collect()
+    output.reserve(atlas_list.len().saturating_sub(output.capacity()));
+    output.extend(atlas_list.iter().map(|id| {
+        let entry = metadata.get(id);
+        PreparedAtlas {
+            asset_id: *id,
+            texture: entry
+                .map(|e| e.texture)
+                .unwrap_or(TextureHandle::PLACEHOLDER),
+            alpha_mode: entry
+                .map(|e| e.alpha_mode)
+                .unwrap_or(AlphaMode::Premultiplied),
+            normal_texture: entry.and_then(|e| e.normal_texture),
+        }
+    }));
 }
 
 fn resolve_sprite_normal_textures(
@@ -383,6 +446,14 @@ mod tests {
     #[test]
     fn next_capacity_no_op_when_already_sufficient() {
         assert_eq!(SpriteInstanceBuffer::next_capacity(256, 100), 256);
+    }
+
+    #[test]
+    fn upload_payload_changed_skips_identical_bytes() {
+        let mut buffer = SpriteInstanceBuffer::new();
+        assert!(buffer.upload_payload_changed(&[1, 2, 3]));
+        assert!(!buffer.upload_payload_changed(&[1, 2, 3]));
+        assert!(buffer.upload_payload_changed(&[1, 2, 4]));
     }
 
     #[test]

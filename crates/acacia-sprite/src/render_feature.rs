@@ -18,9 +18,9 @@
 //! foundation focuses on the deterministic CPU collect path that's
 //! independently testable.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
-use acacia_core::{AssetId, ComponentTypeId, Entity};
+use acacia_core::{AssetId, ComponentTypeId, Entity, TypedComponentTypeId};
 use acacia_ecs::transform2d::GlobalTransform2D;
 use acacia_ecs::world::World;
 use acacia_gpu::TextureHandle;
@@ -83,6 +83,24 @@ pub struct CollectedFrame {
     pub atlases: Vec<AssetId>,
 }
 
+struct Candidate {
+    renderer: SpriteRenderer2D,
+    effective_sprite: Handle<Sprite>,
+    entity: Entity,
+    position: Vec2,
+    rotation: f32,
+    scale: Vec2,
+    order_override: Option<i16>,
+}
+
+#[derive(Default)]
+pub(crate) struct SpriteCollectScratch {
+    candidates: Vec<Candidate>,
+    atlas_seen: HashSet<AssetId>,
+    atlas_index_by_id: HashMap<AssetId, u32>,
+    sprites_with_entity: Vec<(Entity, CollectedSprite)>,
+}
+
 /// Collect all visible sprites from the world into a sorted draw list.
 ///
 /// Steps:
@@ -98,9 +116,27 @@ pub struct CollectedFrame {
 ///    e. Build the `SpriteInstance` and `sort_key`.
 /// 4. Sort by `sort_key` ascending with `sort_unstable_by_key`.
 pub fn collect_sprites(world: &World) -> CollectedFrame {
-    let camera_tid = ComponentTypeId::of::<Camera2D>();
-    let transform_tid = ComponentTypeId::of::<GlobalTransform2D>();
-    let renderer_tid = ComponentTypeId::of::<SpriteRenderer2D>();
+    let mut output = CollectedFrame::default();
+    let mut scratch = SpriteCollectScratch::default();
+    collect_sprites_into(world, &mut output, &mut scratch);
+    output
+}
+
+pub(crate) fn collect_sprites_into(
+    world: &World,
+    output: &mut CollectedFrame,
+    scratch: &mut SpriteCollectScratch,
+) {
+    output.sprites.clear();
+    output.atlases.clear();
+    scratch.candidates.clear();
+    scratch.atlas_seen.clear();
+    scratch.atlas_index_by_id.clear();
+    scratch.sprites_with_entity.clear();
+
+    let camera_tid = TypedComponentTypeId::<Camera2D>::of();
+    let transform_tid = TypedComponentTypeId::<GlobalTransform2D>::of();
+    let renderer_tid = TypedComponentTypeId::<SpriteRenderer2D>::of();
 
     let screen = world
         .get_resource::<ScreenSize>()
@@ -164,17 +200,18 @@ pub fn collect_sprites(world: &World) -> CollectedFrame {
     // 1. Active camera (highest priority).
     let mut active_camera: Option<(Camera2D, Vec2)> = None;
     for table in world.archetypes().tables_iter() {
-        if !(table.has_component(camera_tid) && table.has_component(transform_tid)) {
+        if !(table.has_component(camera_tid.raw()) && table.has_component(transform_tid.raw())) {
             continue;
         }
         for &entity in table.entities() {
-            let Some(cam) = world.get_component::<Camera2D>(entity).copied() else {
+            let Some(cam) = world.get_component_with_id(entity, camera_tid).copied() else {
                 continue;
             };
             if !cam.enabled {
                 continue;
             }
-            let Some(transform) = world.get_component::<GlobalTransform2D>(entity).copied() else {
+            let Some(transform) = world.get_component_with_id(entity, transform_tid).copied()
+            else {
                 continue;
             };
             if active_camera
@@ -187,59 +224,35 @@ pub fn collect_sprites(world: &World) -> CollectedFrame {
         }
     }
     let Some((cam2d, cam_pos)) = active_camera else {
-        return CollectedFrame::default();
+        return;
     };
     let viewport = viewport_rect(&cam2d, cam_pos, &screen, &ppu);
 
     // 2. Collect candidate entities first; we need the full set to build the
     // per-frame atlas index map deterministically.
-    struct Candidate {
-        renderer: SpriteRenderer2D,
-        // Sprite handle resolved at collect time — the animator override if
-        // an `Animator2D` was present, otherwise the renderer's
-        // authored sprite. Built once during collect and reused at instance
-        // build so the animator override doesn't get silently dropped.
-        effective_sprite: Handle<Sprite>,
-        // Source entity. Used as the secondary sort key so sprites with
-        // identical (layer, translucency, order, atlas_index) keys land in
-        // a deterministic order instead of whatever `sort_unstable` picks.
-        entity: Entity,
-        /// World position with `ParallaxOffset` applied. Sort-derivation uses
-        /// `transform.position` directly (no parallax) so backgrounds don't
-        /// shuffle order with the camera.
-        position: Vec2,
-        /// Rotation in radians, copied from `GlobalTransform2D.rotation`.
-        rotation: f32,
-        /// World-space scale, copied from `GlobalTransform2D.scale`.
-        scale: Vec2,
-        order_override: Option<i16>,
-    }
     let ysort_tid = ComponentTypeId::of::<YSort>();
     let iso_tid = ComponentTypeId::of::<IsometricSort>();
-    let parallax_tid = ComponentTypeId::of::<ParallaxOffset>();
-    let animator_tid = ComponentTypeId::of::<Animator2D>();
-
-    let mut candidates: Vec<Candidate> = Vec::new();
-    let mut atlas_seen: std::collections::HashSet<AssetId> = Default::default();
-    let mut atlas_list: Vec<AssetId> = Vec::new();
+    let parallax_tid = TypedComponentTypeId::<ParallaxOffset>::of();
+    let animator_tid = TypedComponentTypeId::<Animator2D>::of();
 
     for table in world.archetypes().tables_iter() {
-        if !(table.has_component(renderer_tid) && table.has_component(transform_tid)) {
+        if !(table.has_component(renderer_tid.raw()) && table.has_component(transform_tid.raw())) {
             continue;
         }
-        let has_parallax = table.has_component(parallax_tid);
+        let has_parallax = table.has_component(parallax_tid.raw());
         let has_ysort = table.has_component(ysort_tid);
         let has_iso = table.has_component(iso_tid);
-        let has_animator = table.has_component(animator_tid);
+        let has_animator = table.has_component(animator_tid.raw());
 
         for &entity in table.entities() {
-            let Some(renderer) = world.get_component::<SpriteRenderer2D>(entity).cloned() else {
+            let Some(renderer) = world.get_component_with_id(entity, renderer_tid).cloned() else {
                 continue;
             };
             if !renderer.is_visible() {
                 continue;
             }
-            let Some(transform) = world.get_component::<GlobalTransform2D>(entity).copied() else {
+            let Some(transform) = world.get_component_with_id(entity, transform_tid).copied()
+            else {
                 continue;
             };
 
@@ -247,7 +260,7 @@ pub fn collect_sprites(world: &World) -> CollectedFrame {
             // authored), and check it's loaded.
             let sprite_handle = if has_animator {
                 world
-                    .get_component::<Animator2D>(entity)
+                    .get_component_with_id(entity, animator_tid)
                     .and_then(|p| p.current_sprite())
                     .unwrap_or_else(|| renderer.sprite.clone())
             } else {
@@ -263,7 +276,7 @@ pub fn collect_sprites(world: &World) -> CollectedFrame {
             // Effective world position (with parallax offset, if present).
             let parallax = if has_parallax {
                 world
-                    .get_component::<ParallaxOffset>(entity)
+                    .get_component_with_id(entity, parallax_tid)
                     .copied()
                     .unwrap_or(ParallaxOffset(Vec2::ZERO))
                     .0
@@ -308,10 +321,10 @@ pub fn collect_sprites(world: &World) -> CollectedFrame {
                 None
             };
 
-            if atlas_seen.insert(sprite.atlas.id()) {
-                atlas_list.push(sprite.atlas.id());
+            if scratch.atlas_seen.insert(sprite.atlas.id()) {
+                output.atlases.push(sprite.atlas.id());
             }
-            candidates.push(Candidate {
+            scratch.candidates.push(Candidate {
                 renderer,
                 effective_sprite: sprite_handle,
                 entity,
@@ -332,19 +345,28 @@ pub fn collect_sprites(world: &World) -> CollectedFrame {
     // — matches the determinism contract at the top of this module and in
     // `sort_key.rs`. `AssetId` itself doesn't expose `Ord`, but the inner
     // `Uuid` is `Ord` and is a stable total ordering of asset identities.
-    atlas_list.sort_by_key(|id| id.uuid());
-    let mut atlas_index_by_id: HashMap<AssetId, u32> = HashMap::with_capacity(atlas_list.len());
-    for (i, id) in atlas_list.iter().enumerate() {
+    output.atlases.sort_by_key(|id| id.uuid());
+    scratch.atlas_index_by_id.reserve(
+        output
+            .atlases
+            .len()
+            .saturating_sub(scratch.atlas_index_by_id.capacity()),
+    );
+    for (i, id) in output.atlases.iter().enumerate() {
         let idx = (i as u32).min(MAX_ATLAS_INDEX);
-        atlas_index_by_id.insert(*id, idx);
+        scratch.atlas_index_by_id.insert(*id, idx);
     }
 
     // 4. Build instances + sort keys. Track the source entity alongside each
     // CollectedSprite so we can tie-break the sort deterministically when
     // multiple sprites share the same key.
-    let mut sprites_with_entity: Vec<(Entity, CollectedSprite)> =
-        Vec::with_capacity(candidates.len());
-    for c in candidates {
+    scratch.sprites_with_entity.reserve(
+        scratch
+            .candidates
+            .len()
+            .saturating_sub(scratch.sprites_with_entity.capacity()),
+    );
+    for c in scratch.candidates.drain(..) {
         // Re-resolve sprite + atlas (we already validated they're loaded).
         // Use the collect-time effective sprite so animator overrides land in
         // the instance instead of the renderer's authored sprite.
@@ -355,7 +377,10 @@ pub fn collect_sprites(world: &World) -> CollectedFrame {
             continue;
         };
 
-        let atlas_index = *atlas_index_by_id.get(&sprite.atlas.id()).unwrap_or(&0);
+        let atlas_index = *scratch
+            .atlas_index_by_id
+            .get(&sprite.atlas.id())
+            .unwrap_or(&0);
         let translucent = matches!(
             atlas.alpha_mode,
             AlphaMode::Premultiplied | AlphaMode::Straight
@@ -386,7 +411,7 @@ pub fn collect_sprites(world: &World) -> CollectedFrame {
         let atlas_texture = atlas
             .gpu_texture
             .or_else(|| atlas_textures.and_then(|cache| cache.get(sprite.atlas.id())));
-        sprites_with_entity.push((
+        scratch.sprites_with_entity.push((
             c.entity,
             CollectedSprite {
                 sort_key,
@@ -404,13 +429,12 @@ pub fn collect_sprites(world: &World) -> CollectedFrame {
     // stable order across runs. `sort_unstable_by_key` does not preserve
     // insertion order, so without this tie-break the relative order of
     // tied sprites depends on the unstable-sort implementation.
-    sprites_with_entity.sort_unstable_by_key(|(e, s)| (s.sort_key, *e));
-    let sprites: Vec<CollectedSprite> = sprites_with_entity.into_iter().map(|(_, s)| s).collect();
-
-    CollectedFrame {
-        sprites,
-        atlases: atlas_list,
-    }
+    scratch
+        .sprites_with_entity
+        .sort_unstable_by_key(|(e, s)| (s.sort_key, *e));
+    output
+        .sprites
+        .extend(scratch.sprites_with_entity.drain(..).map(|(_, s)| s));
 }
 
 /// Build a `SpriteInstance` from a collected renderer + sprite + atlas.
@@ -736,24 +760,8 @@ impl RenderFeature for SpriteRenderFeature {
                         continue;
                     };
 
-                    // Create the atlas bind group inline. Caching is a
-                    // future optimisation (the closure has &RenderResources,
-                    // so we'd need interior-mutability or a prepare-time
-                    // resource); v1 builds it each frame.
-                    let atlas_bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
-                        label: Some("acacia.sprite.atlas_bg"),
-                        layout: &resources.atlas_bgl,
-                        entries: &[
-                            wgpu::BindGroupEntry {
-                                binding: 0,
-                                resource: wgpu::BindingResource::TextureView(atlas_view),
-                            },
-                            wgpu::BindGroupEntry {
-                                binding: 1,
-                                resource: wgpu::BindingResource::Sampler(&resources.sampler),
-                            },
-                        ],
-                    });
+                    let atlas_bg =
+                        resources.atlas_bind_group(device, prepared_atlas.texture, atlas_view);
                     pass.set_bind_group(1, &atlas_bg, &[]);
 
                     if lit {
@@ -769,20 +777,8 @@ impl RenderFeature for SpriteRenderFeature {
                             batch_start = batch_end;
                             continue;
                         };
-                        let normal_bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
-                            label: Some("acacia.sprite.normal_bg"),
-                            layout: &resources.normal_bgl,
-                            entries: &[
-                                wgpu::BindGroupEntry {
-                                    binding: 0,
-                                    resource: wgpu::BindingResource::TextureView(normal_view),
-                                },
-                                wgpu::BindGroupEntry {
-                                    binding: 1,
-                                    resource: wgpu::BindingResource::Sampler(&resources.sampler),
-                                },
-                            ],
-                        });
+                        let normal_bg =
+                            resources.normal_bind_group(device, normal_handle, normal_view);
                         pass.set_bind_group(2, &normal_bg, &[]);
                     }
 

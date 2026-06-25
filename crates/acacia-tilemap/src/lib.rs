@@ -41,6 +41,7 @@
 pub mod atlas_upload;
 pub mod collision;
 pub mod frame_prep;
+pub mod gpu_frame;
 pub mod hydration;
 pub mod loader;
 pub mod pipeline;
@@ -60,8 +61,9 @@ pub use collision::{
 };
 pub use frame_prep::{
     canonical_tileset_handle, prepare_tilemap, prepare_tilemap_frame_system, CollectedTilemap,
-    TilemapInfo, TilemapPreparedFrame, EMPTY_TILE_GPU,
+    TilemapInfo, TilemapPreparedFrame, TilemapUploadKeys, EMPTY_TILE_GPU,
 };
+pub use gpu_frame::{upload_tilemap_gpu_frame_system, TilemapGpuPreparedFrame};
 pub use hydration::hydrate_tilemap_tiles_system;
 pub use loader::TilesetLoader;
 pub use pipeline::{

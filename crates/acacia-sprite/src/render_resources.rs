@@ -6,6 +6,9 @@
 //! (e.g. headless tests that don't init the GPU) it's a silent no-op, so
 //! `SpriteRenderPlugin` is safe to bundle into every build.
 
+use std::collections::HashMap;
+use std::sync::Mutex;
+
 use acacia_app::App;
 use acacia_ecs::Resource;
 use acacia_gpu::{GpuDevice, TextureDescriptor, TextureDimension, TextureHandle, TextureStore};
@@ -58,6 +61,8 @@ pub struct SpriteRenderResources {
     /// `(c*2-1)` produces a `(0, 0, 1)` tangent-space normal — i.e. matches
     /// an unmapped sprite's implicit normal.
     pub default_normal_texture: TextureHandle,
+    atlas_bind_groups: Mutex<HashMap<TextureHandle, wgpu::BindGroup>>,
+    normal_bind_groups: Mutex<HashMap<TextureHandle, wgpu::BindGroup>>,
 }
 
 impl Resource for SpriteRenderResources {}
@@ -232,7 +237,71 @@ impl SpriteRenderResources {
             color_format,
             sample_count,
             default_normal_texture,
+            atlas_bind_groups: Mutex::new(HashMap::new()),
+            normal_bind_groups: Mutex::new(HashMap::new()),
         }
+    }
+
+    pub fn atlas_bind_group(
+        &self,
+        device: &wgpu::Device,
+        atlas_texture: TextureHandle,
+        atlas_view: &wgpu::TextureView,
+    ) -> wgpu::BindGroup {
+        let mut cache = self
+            .atlas_bind_groups
+            .lock()
+            .expect("sprite atlas bind-group cache poisoned");
+        if let Some(bind_group) = cache.get(&atlas_texture) {
+            return bind_group.clone();
+        }
+        let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("acacia.sprite.atlas_bg"),
+            layout: &self.atlas_bgl,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::TextureView(atlas_view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::Sampler(&self.sampler),
+                },
+            ],
+        });
+        cache.insert(atlas_texture, bind_group.clone());
+        bind_group
+    }
+
+    pub fn normal_bind_group(
+        &self,
+        device: &wgpu::Device,
+        normal_texture: TextureHandle,
+        normal_view: &wgpu::TextureView,
+    ) -> wgpu::BindGroup {
+        let mut cache = self
+            .normal_bind_groups
+            .lock()
+            .expect("sprite normal bind-group cache poisoned");
+        if let Some(bind_group) = cache.get(&normal_texture) {
+            return bind_group.clone();
+        }
+        let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("acacia.sprite.normal_bg"),
+            layout: &self.normal_bgl,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::TextureView(normal_view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::Sampler(&self.sampler),
+                },
+            ],
+        });
+        cache.insert(normal_texture, bind_group.clone());
+        bind_group
     }
 
     /// Pick the render pipeline matching the atlas's alpha mode (unlit

@@ -16,7 +16,12 @@
 //! [`crate::render_feature::TilemapRenderFeature`] and consumes the
 //! prepared frame each graph execute.
 
-use acacia_core::{AssetId, ComponentTypeId, Resource};
+use std::{
+    collections::{HashMap, HashSet},
+    sync::Arc,
+};
+
+use acacia_core::{AssetId, Resource, TypedComponentTypeId};
 use acacia_ecs::transform2d::GlobalTransform2D;
 use acacia_ecs::world::World;
 use acacia_gpu::TextureHandle;
@@ -68,6 +73,108 @@ pub struct TilemapInfo {
     pub projection_kind: u32,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct TilemapUploadKeys {
+    pub info: TilemapInfoKey,
+    pub tiles: TilemapTilesKey,
+    pub tile_uvs: TilemapLookupTableKey,
+    pub cell_coords: TilemapCellCoordsKey,
+    pub tile_geom: TilemapGeometryTableKey,
+}
+
+impl TilemapUploadKeys {
+    pub fn from_info(
+        info: &TilemapInfo,
+        tilemap_revision: u64,
+        tileset: AssetId,
+        atlas: AssetId,
+        tile_count: u32,
+    ) -> Self {
+        let tile_world_size = [
+            info.tile_world_size[0].to_bits(),
+            info.tile_world_size[1].to_bits(),
+        ];
+        let atlas_size_px = [
+            info.atlas_size_px[0].to_bits(),
+            info.atlas_size_px[1].to_bits(),
+        ];
+        Self {
+            info: TilemapInfoKey {
+                origin: [info.origin[0].to_bits(), info.origin[1].to_bits()],
+                tile_world_size,
+                range_origin: info.range_origin,
+                range_size: info.range_size,
+                atlas_size_px,
+                tile_uv_count: info.tile_uv_count,
+                projection_kind: info.projection_kind,
+            },
+            tiles: TilemapTilesKey {
+                tilemap_revision,
+                range_origin: info.range_origin,
+                range_size: info.range_size,
+                projection_kind: info.projection_kind,
+            },
+            tile_uvs: TilemapLookupTableKey {
+                tileset,
+                atlas,
+                atlas_size_px,
+                tile_count,
+            },
+            cell_coords: TilemapCellCoordsKey {
+                range_origin: info.range_origin,
+                range_size: info.range_size,
+                projection_kind: info.projection_kind,
+            },
+            tile_geom: TilemapGeometryTableKey {
+                tileset,
+                tile_world_size,
+                tile_count,
+            },
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct TilemapInfoKey {
+    pub origin: [u32; 2],
+    pub tile_world_size: [u32; 2],
+    pub range_origin: [u32; 2],
+    pub range_size: [u32; 2],
+    pub atlas_size_px: [u32; 2],
+    pub tile_uv_count: u32,
+    pub projection_kind: u32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct TilemapTilesKey {
+    pub tilemap_revision: u64,
+    pub range_origin: [u32; 2],
+    pub range_size: [u32; 2],
+    pub projection_kind: u32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct TilemapLookupTableKey {
+    pub tileset: AssetId,
+    pub atlas: AssetId,
+    pub atlas_size_px: [u32; 2],
+    pub tile_count: u32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct TilemapCellCoordsKey {
+    pub range_origin: [u32; 2],
+    pub range_size: [u32; 2],
+    pub projection_kind: u32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct TilemapGeometryTableKey {
+    pub tileset: AssetId,
+    pub tile_world_size: [u32; 2],
+    pub tile_count: u32,
+}
+
 /// One tilemap ready for upload. The render-feature commit consumes this to
 /// build the per-draw bind groups and emit the draw call. Sort with
 /// `sort_unstable_by_key(|c| c.sort_key)` alongside `CollectedSprite`s.
@@ -82,14 +189,14 @@ pub struct CollectedTilemap {
     /// blending produces the correct overlap; the parallel
     /// [`cell_coords`](Self::cell_coords) buffer carries the per-cell grid
     /// coordinates the shader needs to position the quad.
-    pub tile_buffer: Vec<u32>,
+    pub tile_buffer: Arc<[u32]>,
     /// Per-cell grid coordinates for isometric layers, ordered to match
     /// [`tile_buffer`](Self::tile_buffer). Entry `i` is
     /// `[grid_x, grid_y]` of the cell whose tile id is `tile_buffer[i]`.
     /// Orthogonal layers leave this padded to a single zero entry — wgpu
     /// storage buffers cannot be zero-sized — and the shader derives cell
     /// coords from `range_origin` + `tile_index` instead.
-    pub cell_coords: Vec<[u32; 2]>,
+    pub cell_coords: Arc<[[u32; 2]]>,
     /// Per-tile UV table, indexed by tile id. Each entry is
     /// `[u_min, v_min, u_max, v_max]` in normalized atlas coordinates
     /// (`sprite_rect / atlas_size`). The shader looks up the rect for each
@@ -99,7 +206,7 @@ pub struct CollectedTilemap {
     /// so this slice is always non-empty (padded with a single zero entry
     /// when the source tileset has no tile defs) — wgpu storage buffers
     /// cannot be zero-sized.
-    pub tile_uvs: Vec<[f32; 4]>,
+    pub tile_uvs: Arc<[[f32; 4]]>,
     /// Per-tile quad-geometry table, indexed by tile id in lockstep with
     /// [`tile_uvs`](Self::tile_uvs) (same length, same zero-entry padding
     /// rule). Each entry is `[anchor_off_x, anchor_off_y, world_w, world_h]`
@@ -111,7 +218,10 @@ pub struct CollectedTilemap {
     ///                        (corner.y - 1) * world_h + anchor_off_y)`.
     /// For a centred anchor on a cell-sized rect this reduces to the classic
     /// `centre + (corner - 0.5) * tile_world_size` quad.
-    pub tile_geom: Vec<[f32; 4]>,
+    pub tile_geom: Arc<[[f32; 4]]>,
+    /// Stable metadata keys for each GPU upload buffer. These let the render
+    /// upload path skip unchanged buffers without hashing large payloads.
+    pub upload_keys: TilemapUploadKeys,
     /// Atlas this tilemap renders against. Bound to the per-draw atlas slot.
     pub atlas_asset: acacia_core::AssetId,
     /// GPU texture handle for the atlas. `None` means the atlas asset is
@@ -150,6 +260,68 @@ pub fn prepare_tilemap(
     pixels_per_unit: f32,
     viewport: Rect2,
 ) -> Option<CollectedTilemap> {
+    prepare_tilemap_with_revision(
+        tilemap,
+        tileset,
+        atlas,
+        atlas_index,
+        world_origin,
+        pixels_per_unit,
+        viewport,
+        0,
+    )
+}
+
+fn prepare_tilemap_with_revision(
+    tilemap: &Tilemap,
+    tileset: &Tileset,
+    atlas: &TextureAtlas,
+    atlas_index: u32,
+    world_origin: Vec2,
+    pixels_per_unit: f32,
+    viewport: Rect2,
+    tilemap_revision: u64,
+) -> Option<CollectedTilemap> {
+    let ppu = pixels_per_unit.abs().max(f32::EPSILON);
+    let tile_world_size = Vec2::new(
+        tileset.tile_size.x as f32 / ppu,
+        tileset.tile_size.y as f32 / ppu,
+    );
+    let tile_geom: Arc<[[f32; 4]]> = build_tile_geom_table(tileset, tile_world_size).into();
+    let range = tilemap_visible_range(
+        tilemap,
+        world_origin,
+        tile_world_size,
+        viewport,
+        tile_geom.as_ref(),
+    );
+    prepare_tilemap_with_prepared_tables(
+        tilemap,
+        tileset,
+        atlas,
+        atlas_index,
+        world_origin,
+        pixels_per_unit,
+        range,
+        tilemap_revision,
+        tile_geom,
+        build_tile_uv_table(tileset, atlas).into(),
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn prepare_tilemap_with_prepared_tables(
+    tilemap: &Tilemap,
+    tileset: &Tileset,
+    atlas: &TextureAtlas,
+    atlas_index: u32,
+    world_origin: Vec2,
+    pixels_per_unit: f32,
+    range: TileRange,
+    tilemap_revision: u64,
+    tile_geom: Arc<[[f32; 4]]>,
+    tile_uvs: Arc<[[f32; 4]]>,
+) -> Option<CollectedTilemap> {
     if tilemap.is_empty() {
         return None;
     }
@@ -158,21 +330,6 @@ pub fn prepare_tilemap(
         tileset.tile_size.x as f32 / ppu,
         tileset.tile_size.y as f32 / ppu,
     );
-    // Oversized/anchored tiles draw beyond their cell's bounding box, so a
-    // cell can be off-screen while its quad is visible (a tall iso wall whose
-    // base row scrolled below the viewport). Inflate the cull viewport by the
-    // tileset's worst-case overhang so those cells survive the range cull.
-    let tile_geom = build_tile_geom_table(tileset, tile_world_size);
-    let overhang = max_tile_overhang(&tile_geom, tile_world_size);
-    let cull_viewport = Rect2::new(viewport.min - overhang, viewport.max + overhang);
-    let range = match tilemap.projection {
-        Projection::Orthogonal => {
-            visible_tile_range(world_origin, tile_world_size, tilemap.size, cull_viewport)
-        }
-        Projection::Isometric => {
-            visible_tile_range_iso(world_origin, tile_world_size, tilemap.size, cull_viewport)
-        }
-    };
     if range.is_empty() {
         return None;
     }
@@ -184,7 +341,6 @@ pub fn prepare_tilemap(
     if tile_buffer.is_empty() {
         return None;
     }
-    let tile_uvs = build_tile_uv_table(tileset, atlas);
     let tile_uv_count = tileset.tiles.len() as u32;
 
     let info = TilemapInfo {
@@ -196,19 +352,37 @@ pub fn prepare_tilemap(
         tile_uv_count,
         projection_kind: tilemap.projection as u32,
     };
+    let upload_keys = tilemap_upload_keys(
+        &info,
+        tilemap_revision,
+        tilemap.tileset.id(),
+        tileset.atlas.id(),
+        tileset.tiles.len() as u32,
+    );
 
     Some(CollectedTilemap {
         sort_key: encode_tilemap_sort_key(tilemap.sort_layer, tilemap.sort_order, atlas_index),
         info,
-        tile_buffer,
-        cell_coords,
+        tile_buffer: tile_buffer.into(),
+        cell_coords: cell_coords.into(),
         tile_uvs,
         tile_geom,
+        upload_keys,
         atlas_asset: tileset.atlas.id(),
         atlas_texture: atlas.gpu_texture,
         atlas_index,
         tileset: tilemap.tileset.clone(),
     })
+}
+
+fn tilemap_upload_keys(
+    info: &TilemapInfo,
+    tilemap_revision: u64,
+    tileset: AssetId,
+    atlas: AssetId,
+    tile_count: u32,
+) -> TilemapUploadKeys {
+    TilemapUploadKeys::from_info(info, tilemap_revision, tileset, atlas, tile_count)
 }
 
 /// Build the per-tile UV lookup table by normalising each
@@ -294,6 +468,39 @@ fn max_tile_overhang(tile_geom: &[[f32; 4]], tile_world_size: Vec2) -> Vec2 {
     overhang.max(Vec2::ZERO)
 }
 
+fn tilemap_visible_range(
+    tilemap: &Tilemap,
+    world_origin: Vec2,
+    tile_world_size: Vec2,
+    viewport: Rect2,
+    tile_geom: &[[f32; 4]],
+) -> TileRange {
+    let overhang = max_tile_overhang(tile_geom, tile_world_size);
+    tilemap_visible_range_with_overhang(tilemap, world_origin, tile_world_size, viewport, overhang)
+}
+
+fn tilemap_visible_range_with_overhang(
+    tilemap: &Tilemap,
+    world_origin: Vec2,
+    tile_world_size: Vec2,
+    viewport: Rect2,
+    overhang: Vec2,
+) -> TileRange {
+    // Oversized/anchored tiles draw beyond their cell's bounding box, so a
+    // cell can be off-screen while its quad is visible. Inflate the cull
+    // viewport by the tileset's worst-case overhang before deriving the
+    // stable tile range used by both packing and cache identity.
+    let cull_viewport = Rect2::new(viewport.min - overhang, viewport.max + overhang);
+    match tilemap.projection {
+        Projection::Orthogonal => {
+            visible_tile_range(world_origin, tile_world_size, tilemap.size, cull_viewport)
+        }
+        Projection::Isometric => {
+            visible_tile_range_iso(world_origin, tile_world_size, tilemap.size, cull_viewport)
+        }
+    }
+}
+
 /// Per-frame collected output: every visible tilemap layer ready to draw,
 /// sorted ascending by `sort_key` so the consuming render feature can walk
 /// the slice in painter's order without re-sorting. Stored as a `Resource`
@@ -323,6 +530,141 @@ impl TilemapPreparedFrame {
     }
 }
 
+#[derive(Debug, Default)]
+pub struct TilemapFramePrepCache {
+    tile_uvs: HashMap<TilemapLookupTableKey, Arc<[[f32; 4]]>>,
+    tile_geom: HashMap<TilemapGeometryTableKey, Arc<[[f32; 4]]>>,
+    tile_overhang: HashMap<TilemapGeometryTableKey, Vec2>,
+    prepared: HashMap<TilemapPreparedCacheKey, CollectedTilemap>,
+}
+
+impl Resource for TilemapFramePrepCache {}
+
+impl TilemapFramePrepCache {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn clear(&mut self) {
+        self.tile_uvs.clear();
+        self.tile_geom.clear();
+        self.tile_overhang.clear();
+        self.prepared.clear();
+    }
+
+    fn tile_uvs(
+        &mut self,
+        key: TilemapLookupTableKey,
+        tileset: &Tileset,
+        atlas: &TextureAtlas,
+    ) -> Arc<[[f32; 4]]> {
+        self.tile_uvs
+            .entry(key)
+            .or_insert_with(|| build_tile_uv_table(tileset, atlas).into())
+            .clone()
+    }
+
+    fn tile_geom(
+        &mut self,
+        key: TilemapGeometryTableKey,
+        tileset: &Tileset,
+        tile_world_size: Vec2,
+    ) -> Arc<[[f32; 4]]> {
+        self.tile_geom
+            .entry(key)
+            .or_insert_with(|| build_tile_geom_table(tileset, tile_world_size).into())
+            .clone()
+    }
+
+    fn tile_overhang(
+        &mut self,
+        key: TilemapGeometryTableKey,
+        tile_geom: &[[f32; 4]],
+        tile_world_size: Vec2,
+    ) -> Vec2 {
+        *self
+            .tile_overhang
+            .entry(key)
+            .or_insert_with(|| max_tile_overhang(tile_geom, tile_world_size))
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+struct TilemapPreparedCacheKey {
+    entity: acacia_core::Entity,
+    tilemap_revision: u64,
+    tilemap_size: [u32; 2],
+    projection_kind: u32,
+    world_origin: [u32; 2],
+    range_origin: [u32; 2],
+    range_size: [u32; 2],
+    sort_layer: u8,
+    sort_order: i16,
+    atlas_index: u32,
+    atlas_asset: AssetId,
+    atlas_texture: Option<TextureHandle>,
+    tile_uvs: TilemapLookupTableKey,
+    tile_geom: TilemapGeometryTableKey,
+}
+
+#[allow(clippy::too_many_arguments)]
+fn tilemap_prepared_cache_key(
+    entity: acacia_core::Entity,
+    tilemap: &Tilemap,
+    world_origin: Vec2,
+    range: TileRange,
+    atlas_index: u32,
+    atlas_asset: AssetId,
+    atlas_texture: Option<TextureHandle>,
+    tile_uvs: TilemapLookupTableKey,
+    tile_geom: TilemapGeometryTableKey,
+) -> TilemapPreparedCacheKey {
+    TilemapPreparedCacheKey {
+        entity,
+        tilemap_revision: tilemap.revision,
+        tilemap_size: [tilemap.size.x, tilemap.size.y],
+        projection_kind: tilemap.projection as u32,
+        world_origin: [world_origin.x.to_bits(), world_origin.y.to_bits()],
+        range_origin: [range.min_x, range.min_y],
+        range_size: [range.width(), range.height()],
+        sort_layer: tilemap.sort_layer,
+        sort_order: tilemap.sort_order,
+        atlas_index,
+        atlas_asset,
+        atlas_texture,
+        tile_uvs,
+        tile_geom,
+    }
+}
+
+fn tilemap_lookup_table_key(
+    tileset_asset: AssetId,
+    tileset: &Tileset,
+    atlas: &TextureAtlas,
+) -> TilemapLookupTableKey {
+    TilemapLookupTableKey {
+        tileset: tileset_asset,
+        atlas: tileset.atlas.id(),
+        atlas_size_px: [
+            (atlas.width.max(1) as f32).to_bits(),
+            (atlas.height.max(1) as f32).to_bits(),
+        ],
+        tile_count: tileset.tiles.len() as u32,
+    }
+}
+
+fn tilemap_geometry_table_key(
+    tileset_asset: AssetId,
+    tileset: &Tileset,
+    tile_world_size: Vec2,
+) -> TilemapGeometryTableKey {
+    TilemapGeometryTableKey {
+        tileset: tileset_asset,
+        tile_world_size: [tile_world_size.x.to_bits(), tile_world_size.y.to_bits()],
+        tile_count: tileset.tiles.len() as u32,
+    }
+}
+
 /// `PreRender` system. Walks every entity with `Tilemap + GlobalTransform2D`,
 /// resolves the referenced `Tileset` + `TextureAtlas` through their loaded
 /// handles, computes the per-tilemap visible range and packed tile buffer,
@@ -341,9 +683,9 @@ impl TilemapPreparedFrame {
 /// atlases are sorted by their stable `AssetId` so identical scenes produce
 /// identical sort keys across runs.
 pub fn prepare_tilemap_frame_system(world: &mut World) {
-    let camera_tid = ComponentTypeId::of::<Camera2D>();
-    let transform_tid = ComponentTypeId::of::<GlobalTransform2D>();
-    let tilemap_tid = ComponentTypeId::of::<Tilemap>();
+    let camera_tid = TypedComponentTypeId::<Camera2D>::of();
+    let transform_tid = TypedComponentTypeId::<GlobalTransform2D>::of();
+    let tilemap_tid = TypedComponentTypeId::<Tilemap>::of();
 
     let viewport = match active_viewport(world, camera_tid, transform_tid) {
         Some(rect) => rect,
@@ -365,11 +707,11 @@ pub fn prepare_tilemap_frame_system(world: &mut World) {
     // frame.
     let mut candidates: Vec<(acacia_core::Entity, Vec2)> = Vec::new();
     for table in world.archetypes().tables_iter() {
-        if !table.has_component(tilemap_tid) || !table.has_component(transform_tid) {
+        if !table.has_component(tilemap_tid.raw()) || !table.has_component(transform_tid.raw()) {
             continue;
         }
         for entity in table.entities() {
-            let Some(transform) = world.get_component::<GlobalTransform2D>(*entity) else {
+            let Some(transform) = world.get_component_with_id(*entity, transform_tid) else {
                 continue;
             };
             candidates.push((*entity, transform.position));
@@ -391,7 +733,7 @@ pub fn prepare_tilemap_frame_system(world: &mut World) {
     let mut atlas_ids: Vec<AssetId> = candidates
         .iter()
         .filter_map(|(entity, _)| {
-            let tilemap = world.get_component::<Tilemap>(*entity)?;
+            let tilemap = world.get_component_with_id(*entity, tilemap_tid)?;
             let server = world.get_resource::<AssetServer>();
             let tileset_handle = canonical_tileset_handle(server, &tilemap.tileset);
             let tileset = tileset_handle.get()?;
@@ -412,12 +754,16 @@ pub fn prepare_tilemap_frame_system(world: &mut World) {
     atlas_ids.sort_by_key(|id| id.uuid());
     atlas_ids.dedup();
 
+    let mut prep_cache = world
+        .remove_resource::<TilemapFramePrepCache>()
+        .unwrap_or_default();
     let mut prepared = Vec::with_capacity(candidates.len());
+    let mut live_prepared_keys = HashSet::with_capacity(candidates.len());
     for (entity, world_origin) in candidates {
-        let Some(tilemap_ref) = world.get_component::<Tilemap>(entity) else {
+        let Some(tilemap) = world.get_component_with_id(entity, tilemap_tid) else {
             continue;
         };
-        let tilemap = tilemap_ref.clone();
+        let tileset_asset = tilemap.tileset.id();
         let server = world.get_resource::<AssetServer>();
         let tileset_handle = canonical_tileset_handle(server, &tilemap.tileset);
         let Some(tileset) = tileset_handle.get() else {
@@ -446,28 +792,73 @@ pub fn prepare_tilemap_frame_system(world: &mut World) {
             Some(i) => i as u32,
             None => continue,
         };
-        if let Some(mut collected) = prepare_tilemap(
-            &tilemap,
+        let tile_world_size = Vec2::new(
+            tileset.tile_size.x as f32 / ppu.abs().max(f32::EPSILON),
+            tileset.tile_size.y as f32 / ppu.abs().max(f32::EPSILON),
+        );
+        let tile_geom_key = tilemap_geometry_table_key(tileset_asset, &tileset, tile_world_size);
+        let tile_uvs_key = tilemap_lookup_table_key(tileset_asset, &tileset, &atlas);
+        let tile_geom = prep_cache.tile_geom(tile_geom_key, &tileset, tile_world_size);
+        let tile_uvs = prep_cache.tile_uvs(tile_uvs_key, &tileset, &atlas);
+        let overhang = prep_cache.tile_overhang(tile_geom_key, tile_geom.as_ref(), tile_world_size);
+        let range = tilemap_visible_range_with_overhang(
+            tilemap,
+            world_origin,
+            tile_world_size,
+            viewport,
+            overhang,
+        );
+        if range.is_empty() {
+            continue;
+        }
+        let atlas_texture = atlas.gpu_texture.or_else(|| {
+            world
+                .get_resource::<SpriteAtlasTextures>()
+                .and_then(|cache| cache.get(atlas_id))
+        });
+        let prepared_key = tilemap_prepared_cache_key(
+            entity,
+            tilemap,
+            world_origin,
+            range,
+            atlas_index,
+            tileset.atlas.id(),
+            atlas_texture,
+            tile_uvs_key,
+            tile_geom_key,
+        );
+        if let Some(cached) = prep_cache.prepared.get(&prepared_key) {
+            live_prepared_keys.insert(prepared_key);
+            prepared.push(cached.clone());
+            continue;
+        }
+        if let Some(mut collected) = prepare_tilemap_with_prepared_tables(
+            tilemap,
             &tileset,
             &atlas,
             atlas_index,
             world_origin,
             ppu,
-            viewport,
+            range,
+            tilemap.revision,
+            tile_geom,
+            tile_uvs,
         ) {
             // The atlas asset's `gpu_texture` field is None for runtime-loaded
             // atlases; the actual handle lives in the shared
             // `SpriteAtlasTextures` side-table written by
             // `upload_tilemap_atlas_textures_system` (mirrors the sprite path's
             // `acacia_sprite::render_feature::collect_sprites` fallback).
-            if collected.atlas_texture.is_none() {
-                if let Some(cache) = world.get_resource::<SpriteAtlasTextures>() {
-                    collected.atlas_texture = cache.get(atlas_id);
-                }
-            }
+            collected.atlas_texture = atlas_texture;
+            live_prepared_keys.insert(prepared_key);
+            prep_cache.prepared.insert(prepared_key, collected.clone());
             prepared.push(collected);
         }
     }
+    prep_cache
+        .prepared
+        .retain(|key, _| live_prepared_keys.contains(key));
+    world.insert_resource(prep_cache);
 
     prepared.sort_unstable_by_key(|c| c.sort_key);
 
@@ -494,8 +885,8 @@ pub fn prepare_tilemap_frame_system(world: &mut World) {
 /// frame would cull against different viewports.
 fn active_viewport(
     world: &World,
-    camera_tid: ComponentTypeId,
-    transform_tid: ComponentTypeId,
+    camera_tid: TypedComponentTypeId<Camera2D>,
+    transform_tid: TypedComponentTypeId<GlobalTransform2D>,
 ) -> Option<Rect2> {
     let screen = world
         .get_resource::<ScreenSize>()
@@ -508,17 +899,17 @@ fn active_viewport(
 
     let mut best: Option<(Camera2D, Vec2)> = None;
     for table in world.archetypes().tables_iter() {
-        if !table.has_component(camera_tid) || !table.has_component(transform_tid) {
+        if !table.has_component(camera_tid.raw()) || !table.has_component(transform_tid.raw()) {
             continue;
         }
         for entity in table.entities() {
-            let Some(cam) = world.get_component::<Camera2D>(*entity).copied() else {
+            let Some(cam) = world.get_component_with_id(*entity, camera_tid).copied() else {
                 continue;
             };
             if !cam.enabled {
                 continue;
             }
-            let Some(transform) = world.get_component::<GlobalTransform2D>(*entity) else {
+            let Some(transform) = world.get_component_with_id(*entity, transform_tid) else {
                 continue;
             };
             if best
@@ -715,8 +1106,8 @@ mod tests {
 
         let rect = active_viewport(
             &world,
-            ComponentTypeId::of::<Camera2D>(),
-            ComponentTypeId::of::<GlobalTransform2D>(),
+            TypedComponentTypeId::<Camera2D>::of(),
+            TypedComponentTypeId::<GlobalTransform2D>::of(),
         )
         .expect("enabled camera should produce a viewport");
         assert_eq!(rect.center(), Vec2::new(2.0, 3.0));
@@ -728,6 +1119,113 @@ mod tests {
             height,
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn frame_prep_cache_reuses_tileset_lookup_tables() {
+        use crate::tileset::TileDef;
+
+        let tileset_asset = AssetId::new();
+        let atlas = make_atlas(64, 64);
+        let tileset = Tileset {
+            atlas: Handle::<TextureAtlas>::new(AssetId::new()),
+            tile_size: UVec2::new(16, 16),
+            tiles: vec![TileDef::from_rect(Rect2::new(
+                Vec2::ZERO,
+                Vec2::new(16.0, 16.0),
+            ))],
+        };
+        let mut cache = TilemapFramePrepCache::new();
+        let tile_world_size = Vec2::new(1.0, 1.0);
+        let uv_key = tilemap_lookup_table_key(tileset_asset, &tileset, &atlas);
+        let geom_key = tilemap_geometry_table_key(tileset_asset, &tileset, tile_world_size);
+
+        let first_uvs = cache.tile_uvs(uv_key, &tileset, &atlas);
+        let first_geom = cache.tile_geom(geom_key, &tileset, tile_world_size);
+        let first_overhang = cache.tile_overhang(geom_key, first_geom.as_ref(), tile_world_size);
+        let second_uvs = cache.tile_uvs(uv_key, &tileset, &atlas);
+        let second_geom = cache.tile_geom(geom_key, &tileset, tile_world_size);
+        let second_overhang = cache.tile_overhang(geom_key, second_geom.as_ref(), tile_world_size);
+
+        assert_eq!(first_uvs, second_uvs);
+        assert_eq!(first_geom, second_geom);
+        assert_eq!(first_overhang, second_overhang);
+        assert_eq!(cache.tile_uvs.len(), 1);
+        assert_eq!(cache.tile_geom.len(), 1);
+        assert_eq!(cache.tile_overhang.len(), 1);
+    }
+
+    #[test]
+    fn prepared_cache_key_ignores_subtile_viewport_jitter() {
+        let entity = acacia_core::Entity::new(7, 1);
+        let tileset_asset = AssetId::new();
+        let atlas_asset = AssetId::new();
+        let atlas_texture = Some(TextureHandle::PLACEHOLDER);
+        let tilemap = make_tilemap(UVec2::new(16, 16), vec![Some(1); 16 * 16], 0, 0);
+        let tileset = make_tileset(UVec2::new(16, 16));
+        let tile_world_size = Vec2::new(1.0, 1.0);
+        let tile_geom = build_tile_geom_table(&tileset, tile_world_size);
+        let first_viewport = Rect2::new(Vec2::new(0.05, 0.05), Vec2::new(7.05, 7.05));
+        let second_viewport = Rect2::new(Vec2::new(0.25, 0.25), Vec2::new(7.25, 7.25));
+        let first_range = tilemap_visible_range(
+            &tilemap,
+            Vec2::ZERO,
+            tile_world_size,
+            first_viewport,
+            &tile_geom,
+        );
+        let second_range = tilemap_visible_range(
+            &tilemap,
+            Vec2::ZERO,
+            tile_world_size,
+            second_viewport,
+            &tile_geom,
+        );
+
+        assert_eq!(first_range, second_range);
+
+        let first_key = tilemap_prepared_cache_key(
+            entity,
+            &tilemap,
+            Vec2::ZERO,
+            first_range,
+            0,
+            atlas_asset,
+            atlas_texture,
+            TilemapLookupTableKey {
+                tileset: tileset_asset,
+                atlas: atlas_asset,
+                atlas_size_px: [64.0f32.to_bits(), 64.0f32.to_bits()],
+                tile_count: tileset.tiles.len() as u32,
+            },
+            TilemapGeometryTableKey {
+                tileset: tileset_asset,
+                tile_world_size: [1.0f32.to_bits(), 1.0f32.to_bits()],
+                tile_count: tileset.tiles.len() as u32,
+            },
+        );
+        let second_key = tilemap_prepared_cache_key(
+            entity,
+            &tilemap,
+            Vec2::ZERO,
+            second_range,
+            0,
+            atlas_asset,
+            atlas_texture,
+            TilemapLookupTableKey {
+                tileset: tileset_asset,
+                atlas: atlas_asset,
+                atlas_size_px: [64.0f32.to_bits(), 64.0f32.to_bits()],
+                tile_count: tileset.tiles.len() as u32,
+            },
+            TilemapGeometryTableKey {
+                tileset: tileset_asset,
+                tile_world_size: [1.0f32.to_bits(), 1.0f32.to_bits()],
+                tile_count: tileset.tiles.len() as u32,
+            },
+        );
+
+        assert_eq!(first_key, second_key);
     }
 
     fn make_tilemap(
@@ -790,7 +1288,7 @@ mod tests {
         let viewport = Rect2::new(Vec2::splat(-100.0), Vec2::splat(100.0));
         let result =
             prepare_tilemap(&tilemap, &tileset, &atlas, 0, Vec2::ZERO, 100.0, viewport).unwrap();
-        assert_eq!(result.tile_buffer, vec![0, 1, 2, 3, 4, 5]);
+        assert_eq!(result.tile_buffer.as_ref(), &[0, 1, 2, 3, 4, 5]);
         assert_eq!(result.info.range_origin, [0, 0]);
         assert_eq!(result.info.range_size, [3, 2]);
         assert_eq!(result.visible_cell_count(), 6);
@@ -805,8 +1303,8 @@ mod tests {
         let result =
             prepare_tilemap(&tilemap, &tileset, &atlas, 0, Vec2::ZERO, 100.0, viewport).unwrap();
         assert_eq!(
-            result.tile_buffer,
-            vec![0, EMPTY_TILE_GPU, EMPTY_TILE_GPU, 1]
+            result.tile_buffer.as_ref(),
+            &[0, EMPTY_TILE_GPU, EMPTY_TILE_GPU, 1]
         );
     }
 
@@ -830,7 +1328,7 @@ mod tests {
             prepare_tilemap(&tilemap, &tileset, &atlas, 0, Vec2::ZERO, 16.0, viewport).unwrap();
         assert_eq!(result.info.range_origin, [1, 1]);
         assert_eq!(result.info.range_size, [2, 2]);
-        assert_eq!(result.tile_buffer, vec![11, 12, 21, 22]);
+        assert_eq!(result.tile_buffer.as_ref(), &[11, 12, 21, 22]);
     }
 
     #[test]
@@ -870,8 +1368,8 @@ mod tests {
         // (storage buffers can't be empty) and the count reports zero so the
         // shader skips lookups. The geometry table pads identically.
         assert_eq!(result.info.tile_uv_count, 0);
-        assert_eq!(result.tile_uvs, vec![[0.0; 4]]);
-        assert_eq!(result.tile_geom, vec![[0.0; 4]]);
+        assert_eq!(result.tile_uvs.as_ref(), &[[0.0; 4]]);
+        assert_eq!(result.tile_geom.as_ref(), &[[0.0; 4]]);
     }
 
     #[test]
@@ -1006,8 +1504,8 @@ mod tests {
         let viewport = Rect2::new(Vec2::new(0.0, 2.0), Vec2::new(1.0, 3.0));
         let result = prepare_tilemap(&tilemap, &tileset, &atlas, 0, Vec2::ZERO, 16.0, viewport)
             .expect("overhanging quad must keep its cell in the draw list");
-        assert_eq!(result.tile_buffer, vec![0]);
-        assert_eq!(result.tile_geom, vec![[0.5, 2.5, 1.0, 3.0]]);
+        assert_eq!(result.tile_buffer.as_ref(), &[0]);
+        assert_eq!(result.tile_geom.as_ref(), &[[0.5, 2.5, 1.0, 3.0]]);
 
         // Control: a cell-sized tile with the default anchor has no overhang,
         // so the same viewport culls the tilemap entirely.
@@ -1102,13 +1600,13 @@ mod tests {
 
         assert_eq!(result.info.projection_kind, 1);
         assert_eq!(
-            result.cell_coords,
-            vec![[0, 0], [1, 0], [0, 1], [1, 1]],
+            result.cell_coords.as_ref(),
+            &[[0, 0], [1, 0], [0, 1], [1, 1]],
             "iso cells must be sorted back-to-front by (gx+gy), then gy, then gx"
         );
         assert_eq!(
-            result.tile_buffer,
-            vec![10, 11, 12, 13],
+            result.tile_buffer.as_ref(),
+            &[10, 11, 12, 13],
             "tile_buffer must match cell_coords order"
         );
     }
@@ -1126,8 +1624,8 @@ mod tests {
             prepare_tilemap(&tilemap, &tileset, &atlas, 0, Vec2::ZERO, 100.0, viewport).unwrap();
 
         assert_eq!(result.tile_buffer.len(), 2);
-        assert_eq!(result.tile_buffer, vec![7, 9]);
-        assert_eq!(result.cell_coords, vec![[0, 0], [1, 1]]);
+        assert_eq!(result.tile_buffer.as_ref(), &[7, 9]);
+        assert_eq!(result.cell_coords.as_ref(), &[[0, 0], [1, 1]]);
     }
 
     #[test]
@@ -1181,6 +1679,10 @@ mod tests {
 
         assert_eq!(result.info.projection_kind, 0);
         assert_eq!(result.tile_buffer.len(), 4);
-        assert_eq!(result.cell_coords, vec![[0, 0]], "ortho pad-one entry");
+        assert_eq!(
+            result.cell_coords.as_ref(),
+            &[[0, 0]],
+            "ortho pad-one entry"
+        );
     }
 }

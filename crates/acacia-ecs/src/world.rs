@@ -6,7 +6,7 @@ use uuid::Uuid;
 
 use acacia_core::{
     ArchetypeId, ComponentInfo, ComponentRegistry, ComponentTypeId, Entity, EntityMeta,
-    RemovalPolicy,
+    RemovalPolicy, TypedComponentTypeId,
 };
 
 use crate::archetype::Archetypes;
@@ -597,6 +597,27 @@ impl World {
         }
 
         let type_id = ComponentTypeId::of::<T>();
+        self.get_component_by_id(entity, type_id)
+    }
+
+    /// Get a shared reference using a previously-hoisted typed component id.
+    pub fn get_component_with_id<T: 'static>(
+        &self,
+        entity: Entity,
+        type_id: TypedComponentTypeId<T>,
+    ) -> Option<&T> {
+        self.get_component_by_id(entity, type_id.raw())
+    }
+
+    pub(crate) fn get_component_by_id<T: 'static>(
+        &self,
+        entity: Entity,
+        type_id: ComponentTypeId,
+    ) -> Option<&T> {
+        if !self.is_alive(entity) {
+            return None;
+        }
+
         let meta = self.entities[entity.index() as usize];
         let table = self.archetypes.get(meta.archetype_id);
         let col = table.get_column(type_id)?;

@@ -6,7 +6,7 @@
 //! `prepare_sprite_view_uniform_system` so the matrix tracks the active
 //! camera's world position + zoom + screen size.
 
-use acacia_core::{ComponentTypeId, Resource};
+use acacia_core::{Resource, TypedComponentTypeId};
 use acacia_ecs::transform2d::GlobalTransform2D;
 use acacia_ecs::world::World;
 use acacia_gpu::GpuDevice;
@@ -55,6 +55,13 @@ impl SpriteViewBuffer {
     }
 }
 
+#[derive(Default)]
+struct SpriteViewUniformState {
+    last_key: Option<[[u32; 4]; 4]>,
+}
+
+impl Resource for SpriteViewUniformState {}
+
 /// Compute the orthographic view-projection matrix for a 2D camera at
 /// `cam_pos` with the given zoom / screen / PPU. The shader receives it as
 /// a WGSL `mat4x4<f32>` (column-major), produced via `to_cols_array_2d`.
@@ -86,6 +93,10 @@ pub fn build_view_projection(
     proj * view
 }
 
+fn view_uniform_key(uniform: &ViewUniform) -> [[u32; 4]; 4] {
+    uniform.view_projection.map(|col| col.map(f32::to_bits))
+}
+
 /// `EarlyUpdate` system: pick the active `Camera2D` (highest priority), compute
 /// its world-space VP matrix, and write the result to `SpriteViewBuffer.buffer`.
 /// Creates `SpriteViewBuffer` lazily on first run once `SpriteRenderResources`
@@ -97,6 +108,7 @@ pub fn build_view_projection(
 pub fn prepare_sprite_view_uniform_system(world: &mut World) {
     // Phase 1: lazy buffer + bind group creation, gated on GpuDevice + the
     // sprite pipeline resource being present.
+    let mut created_buffer = false;
     if world.get_resource::<SpriteViewBuffer>().is_none() {
         let Some(gpu) = world.get_resource::<GpuDevice>() else {
             return;
@@ -106,24 +118,26 @@ pub fn prepare_sprite_view_uniform_system(world: &mut World) {
         };
         let buffer = SpriteViewBuffer::new(gpu, &resources.view_bgl);
         world.insert_resource(buffer);
+        created_buffer = true;
     }
 
     // Phase 2: pick the active 2D camera (highest priority wins).
-    let camera_tid = ComponentTypeId::of::<Camera2D>();
-    let transform_tid = ComponentTypeId::of::<GlobalTransform2D>();
+    let camera_tid = TypedComponentTypeId::<Camera2D>::of();
+    let transform_tid = TypedComponentTypeId::<GlobalTransform2D>::of();
     let mut active: Option<(acacia_core::Entity, Camera2D, GlobalTransform2D)> = None;
     for table in world.archetypes().tables_iter() {
-        if !(table.has_component(camera_tid) && table.has_component(transform_tid)) {
+        if !(table.has_component(camera_tid.raw()) && table.has_component(transform_tid.raw())) {
             continue;
         }
         for &entity in table.entities() {
-            let Some(cam) = world.get_component::<Camera2D>(entity).copied() else {
+            let Some(cam) = world.get_component_with_id(entity, camera_tid).copied() else {
                 continue;
             };
             if !cam.enabled {
                 continue;
             }
-            let Some(transform) = world.get_component::<GlobalTransform2D>(entity).copied() else {
+            let Some(transform) = world.get_component_with_id(entity, transform_tid).copied()
+            else {
                 continue;
             };
             if active
@@ -166,15 +180,27 @@ pub fn prepare_sprite_view_uniform_system(world: &mut World) {
     let uniform = ViewUniform {
         view_projection: vp.to_cols_array_2d(),
     };
+    let uniform_key = view_uniform_key(&uniform);
+    let mut upload_state = world
+        .remove_resource::<SpriteViewUniformState>()
+        .unwrap_or_default();
+    if !created_buffer && upload_state.last_key == Some(uniform_key) {
+        world.insert_resource(upload_state);
+        return;
+    }
 
     let Some(gpu) = world.get_resource::<GpuDevice>() else {
+        world.insert_resource(upload_state);
         return;
     };
     let Some(buffer_res) = world.get_resource::<SpriteViewBuffer>() else {
+        world.insert_resource(upload_state);
         return;
     };
     gpu.queue()
         .write_buffer(&buffer_res.buffer, 0, bytemuck::bytes_of(&uniform));
+    upload_state.last_key = Some(uniform_key);
+    world.insert_resource(upload_state);
 }
 
 /// Helper to register the prepare system. Called from `SpriteRenderPlugin`.
@@ -284,5 +310,30 @@ mod tests {
             "expected clip.x ≈ 1.0 at zoom 2, got {}",
             clip.x
         );
+    }
+
+    #[test]
+    fn view_uniform_key_tracks_matrix_changes() {
+        let cam = make_camera();
+        let screen = ScreenSize {
+            width: 800,
+            height: 600,
+        };
+        let ppu = PixelsPerUnit(100.0);
+        let first = ViewUniform {
+            view_projection: build_view_projection(&cam, Vec2::ZERO, &screen, &ppu)
+                .to_cols_array_2d(),
+        };
+        let same = ViewUniform {
+            view_projection: build_view_projection(&cam, Vec2::ZERO, &screen, &ppu)
+                .to_cols_array_2d(),
+        };
+        let moved = ViewUniform {
+            view_projection: build_view_projection(&cam, Vec2::new(1.0, 0.0), &screen, &ppu)
+                .to_cols_array_2d(),
+        };
+
+        assert_eq!(view_uniform_key(&first), view_uniform_key(&same));
+        assert_ne!(view_uniform_key(&first), view_uniform_key(&moved));
     }
 }

@@ -20,7 +20,7 @@
 //! samples normals without sRGB gamma conversion.
 
 use acacia_app::{App, Plugin};
-use acacia_core::{AssetId, ComponentTypeId, Resource};
+use acacia_core::{AssetId, Resource, TypedComponentTypeId};
 use acacia_ecs::Phase;
 use acacia_gpu::{GpuDevice, TextureHandle, TextureStore};
 use acacia_image::{Image, ImageFormat};
@@ -241,24 +241,24 @@ pub fn upload_sprite_atlas_textures_system(world: &mut acacia_ecs::world::World)
     // To observe load completion we have to resolve each dependency through
     // the server's canonical handle table (mirrors `canonical_image_handle`
     // in `acacia-material`).
-    let renderer_tid = ComponentTypeId::of::<SpriteRenderer2D>();
-    let animator_tid = ComponentTypeId::of::<Animator2D>();
+    let renderer_tid = TypedComponentTypeId::<SpriteRenderer2D>::of();
+    let animator_tid = TypedComponentTypeId::<Animator2D>::of();
     let mut pending_atlases: Vec<(AssetId, std::sync::Arc<Image>)> = Vec::new();
     let mut pending_normals: Vec<(AssetId, std::sync::Arc<Image>)> = Vec::new();
     let atlas_cache_present = world.get_resource::<SpriteAtlasTextures>().is_some();
     let normal_cache_present = world.get_resource::<SpriteNormalMapBindings>().is_some();
     for table in world.archetypes().tables_iter() {
-        if !table.has_component(renderer_tid) {
+        if !table.has_component(renderer_tid.raw()) {
             continue;
         }
-        let has_animator = table.has_component(animator_tid);
+        let has_animator = table.has_component(animator_tid.raw());
         for &entity in table.entities() {
-            let Some(renderer) = world.get_component::<SpriteRenderer2D>(entity) else {
+            let Some(renderer) = world.get_component_with_id(entity, renderer_tid) else {
                 continue;
             };
             let authored_sprite = if has_animator {
                 world
-                    .get_component::<Animator2D>(entity)
+                    .get_component_with_id(entity, animator_tid)
                     .and_then(|p| p.current_sprite())
                     .unwrap_or_else(|| renderer.sprite.clone())
             } else {

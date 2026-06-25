@@ -190,6 +190,16 @@ impl RenderPipeline {
             .collect()
     }
 
+    pub fn has_feature(&self, id: &str) -> bool {
+        self.features.iter().any(|entry| entry.feature.id() == id)
+    }
+
+    pub fn feature_index(&self, id: &str) -> Option<usize> {
+        self.features
+            .iter()
+            .position(|entry| entry.feature.id() == id)
+    }
+
     /// Number of features in the pipeline.
     pub fn feature_count(&self) -> usize {
         self.features.len()
@@ -459,6 +469,18 @@ mod tests {
         assert_eq!(info.len(), 1);
         assert_eq!(info[0].id, "opaque");
         assert!(!info[0].enabled);
+    }
+
+    #[test]
+    fn feature_id_helpers_do_not_require_full_metadata() {
+        let mut pipeline = RenderPipeline::new();
+        pipeline.add_feature(test_feature("a", vec![], vec![]));
+        pipeline.add_feature(test_feature("b", vec![], vec![]));
+
+        assert!(pipeline.has_feature("a"));
+        assert_eq!(pipeline.feature_index("b"), Some(1));
+        assert!(!pipeline.has_feature("missing"));
+        assert_eq!(pipeline.feature_index("missing"), None);
     }
 
     #[test]
