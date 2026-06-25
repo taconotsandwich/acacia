@@ -50,6 +50,7 @@ impl Resource for UiFrameContext {}
 struct UiGpuUploadScratch {
     image_keys: Vec<String>,
     image_key_seen: HashSet<String>,
+    resolved_image_uvs: HashMap<String, ResolvedUiImage>,
     screen_view_matrices: Vec<(usize, [f32; 2])>,
     resolved_image_instances: Vec<UiTextInstance>,
 }
@@ -2033,7 +2034,7 @@ pub fn ui_gpu_upload_system(world: &mut World) {
             pipeline_res,
         );
         gpu_buffers.ensure_atlas(device, atlas.width(), atlas.height(), pipeline_res);
-        let sprite_uvs = resolve_referenced_ui_images(
+        resolve_referenced_ui_images_into(
             gpu_buffers,
             if asset_server_ptr.is_null() {
                 None
@@ -2044,13 +2045,14 @@ pub fn ui_gpu_upload_system(world: &mut World) {
             queue,
             pipeline_res,
             &upload_scratch.image_keys,
+            &mut upload_scratch.resolved_image_uvs,
         );
-        let image_instances = if sprite_uvs.is_empty() {
+        let image_instances = if upload_scratch.resolved_image_uvs.is_empty() {
             &draw_list.image_instances
         } else {
             resolved_ui_image_instances_into(
                 draw_list,
-                &sprite_uvs,
+                &upload_scratch.resolved_image_uvs,
                 &mut upload_scratch.resolved_image_instances,
             );
             &upload_scratch.resolved_image_instances
@@ -2165,7 +2167,7 @@ pub fn ui_gpu_upload_with_device(world: &mut World, gpu: &acacia_gpu::GpuDevice)
             pipeline_res,
         );
         gpu_buffers.ensure_atlas(device, atlas.width(), atlas.height(), pipeline_res);
-        let sprite_uvs = resolve_referenced_ui_images(
+        resolve_referenced_ui_images_into(
             gpu_buffers,
             if asset_server_ptr.is_null() {
                 None
@@ -2176,13 +2178,14 @@ pub fn ui_gpu_upload_with_device(world: &mut World, gpu: &acacia_gpu::GpuDevice)
             queue,
             pipeline_res,
             &upload_scratch.image_keys,
+            &mut upload_scratch.resolved_image_uvs,
         );
-        let image_instances = if sprite_uvs.is_empty() {
+        let image_instances = if upload_scratch.resolved_image_uvs.is_empty() {
             &draw_list.image_instances
         } else {
             resolved_ui_image_instances_into(
                 draw_list,
-                &sprite_uvs,
+                &upload_scratch.resolved_image_uvs,
                 &mut upload_scratch.resolved_image_instances,
             );
             &upload_scratch.resolved_image_instances
@@ -2262,17 +2265,18 @@ fn push_screen_view_matrices(matrices: &mut Vec<(usize, [f32; 2])>, entries: &[U
     }
 }
 
-fn resolve_referenced_ui_images(
+fn resolve_referenced_ui_images_into(
     gpu_buffers: &mut UiGpuBuffers,
     asset_server: Option<&AssetServer>,
     device: &wgpu::Device,
     queue: &wgpu::Queue,
     pipeline_res: &UiPipelineRes,
     image_keys: &[String],
-) -> HashMap<String, ResolvedUiImage> {
-    let mut sprite_uvs = HashMap::new();
+    sprite_uvs: &mut HashMap<String, ResolvedUiImage>,
+) {
+    sprite_uvs.clear();
     let Some(asset_server) = asset_server else {
-        return sprite_uvs;
+        return;
     };
 
     for key in image_keys {
@@ -2293,7 +2297,6 @@ fn resolve_referenced_ui_images(
         };
         gpu_buffers.ensure_image_texture(device, queue, pipeline_res, key, &image);
     }
-    sprite_uvs
 }
 
 fn resolve_sprite_ui_image(
