@@ -4,6 +4,7 @@ use acacia_core::AssetId;
 use acacia_ecs::{Phase, Query, Res, ResMut, Resource};
 use acacia_gpu::BufferStore;
 use acacia_node::NodeComponentRegistry;
+use std::collections::HashSet;
 
 use crate::camera::{Camera3D, CameraOverlayStack, Projection};
 use crate::camera_serde::register_camera_descriptor;
@@ -37,6 +38,7 @@ pub struct RenderCorePlugin;
 struct MeshGpuEvictionTick {
     frame: u8,
     cadence: u8,
+    live_ids_scratch: HashSet<AssetId>,
 }
 
 impl Resource for MeshGpuEvictionTick {}
@@ -46,6 +48,7 @@ impl Default for MeshGpuEvictionTick {
         Self {
             frame: 0,
             cadence: 30,
+            live_ids_scratch: HashSet::new(),
         }
     }
 }
@@ -196,14 +199,15 @@ fn evict_unreferenced_meshes(
     let (Some(mut store), Some(mut buffers)) = (store, buffers) else {
         return;
     };
-    let mut live = std::collections::HashSet::<AssetId>::new();
+    tick.live_ids_scratch.clear();
     for filter in meshes.iter() {
-        live.insert(filter.mesh.id());
+        tick.live_ids_scratch.insert(filter.mesh.id());
         for lod_mesh in &filter.lod_meshes {
-            live.insert(lod_mesh.id());
+            tick.live_ids_scratch.insert(lod_mesh.id());
         }
     }
-    store.cleanup_stale_ids(&live, &mut buffers);
+    store.cleanup_stale_ids(&tick.live_ids_scratch, &mut buffers);
+    tick.live_ids_scratch.clear();
 }
 
 #[cfg(test)]
@@ -229,6 +233,51 @@ mod tests {
         assert_eq!(graph.pass_count(), 0);
         assert_eq!(graph.resource_count(), 0);
         app.world.resource::<BillboardQuadGpuMesh>();
+    }
+
+    #[test]
+    fn mesh_gpu_eviction_reuses_live_id_scratch() {
+        let mut app = App::new();
+        app.add_resource(MeshGpuEvictionTick {
+            frame: 0,
+            cadence: 1,
+            live_ids_scratch: HashSet::new(),
+        });
+        app.add_resource(MeshGpuStore::new());
+        app.add_resource(BufferStore::new());
+        app.add_system(Phase::PreRender, evict_unreferenced_meshes);
+
+        for _ in 0..16 {
+            let entity = app.world.spawn();
+            app.world.insert(
+                entity,
+                MeshFilter {
+                    mesh: Handle::<Mesh>::new(AssetId::new()),
+                    lod_meshes: vec![
+                        Handle::<Mesh>::new(AssetId::new()),
+                        Handle::<Mesh>::new(AssetId::new()),
+                    ],
+                },
+            );
+        }
+
+        app.update();
+        let capacity = app
+            .world
+            .resource::<MeshGpuEvictionTick>()
+            .live_ids_scratch
+            .capacity();
+        assert!(capacity >= 48);
+        assert!(app
+            .world
+            .resource::<MeshGpuEvictionTick>()
+            .live_ids_scratch
+            .is_empty());
+
+        app.update();
+        let tick = app.world.resource::<MeshGpuEvictionTick>();
+        assert_eq!(tick.live_ids_scratch.capacity(), capacity);
+        assert!(tick.live_ids_scratch.is_empty());
     }
 
     #[test]
