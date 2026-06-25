@@ -887,6 +887,7 @@ fn discover_data_dir() -> Option<std::path::PathBuf> {
 ///
 /// Split out from [`discover_data_dir`] so the platform-specific layouts can be
 /// unit-tested without depending on the real process environment.
+#[cfg(any(not(target_arch = "wasm32"), test))]
 fn data_dir_candidates(
     exe: Option<&std::path::Path>,
     cwd: Option<&std::path::Path>,
@@ -1264,6 +1265,12 @@ extern "C" {
     #[wasm_bindgen(js_namespace = globalThis, js_name = __acaciaManagedOnAwake)]
     fn js_managed_on_awake(gc_handle: u64, entity_bits: u64);
 
+    #[wasm_bindgen(js_namespace = globalThis, js_name = __acaciaManagedBeginScriptFrame)]
+    fn js_managed_begin_script_frame();
+
+    #[wasm_bindgen(js_namespace = globalThis, js_name = __acaciaManagedEndScriptFrame)]
+    fn js_managed_end_script_frame();
+
     #[wasm_bindgen(js_namespace = globalThis, js_name = __acaciaManagedOnEnable)]
     fn js_managed_on_enable(gc_handle: u64, entity_bits: u64);
 
@@ -1380,6 +1387,8 @@ fn init_web_managed_scripts(app: &mut App) -> Result<bool, RuntimeError> {
             on_late_update: Some(web_managed_on_late_update),
             on_destroy: Some(web_managed_on_destroy),
             on_awake: Some(web_managed_on_awake),
+            begin_script_frame: Some(web_managed_begin_script_frame),
+            end_script_frame: Some(web_managed_end_script_frame),
             on_enable: Some(web_managed_on_enable),
             on_disable: Some(web_managed_on_disable),
             on_collision: Some(web_managed_on_collision),
@@ -1409,6 +1418,16 @@ fn init_web_managed_scripts(app: &mut App) -> Result<bool, RuntimeError> {
 #[cfg(target_arch = "wasm32")]
 unsafe extern "C" fn web_managed_on_awake(gc_handle: u64, entity_bits: u64) {
     js_managed_on_awake(gc_handle, entity_bits);
+}
+
+#[cfg(target_arch = "wasm32")]
+unsafe extern "C" fn web_managed_begin_script_frame() {
+    js_managed_begin_script_frame();
+}
+
+#[cfg(target_arch = "wasm32")]
+unsafe extern "C" fn web_managed_end_script_frame() {
+    js_managed_end_script_frame();
 }
 
 #[cfg(target_arch = "wasm32")]

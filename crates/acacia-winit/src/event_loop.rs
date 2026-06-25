@@ -1846,11 +1846,11 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
         }
     }
 
-    fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
+    fn about_to_wait(&mut self, _event_loop: &ActiveEventLoop) {
         #[cfg(not(target_arch = "wasm32"))]
         {
             if self.primary_window_minimized() {
-                event_loop.set_control_flow(winit::event_loop::ControlFlow::Wait);
+                _event_loop.set_control_flow(winit::event_loop::ControlFlow::Wait);
                 return;
             }
 
@@ -1858,15 +1858,15 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
                 if let Some(last_frame_start) = self.last_frame_start {
                     let elapsed = last_frame_start.elapsed();
                     if elapsed < target {
-                        event_loop.set_control_flow(winit::event_loop::ControlFlow::WaitUntil(
+                        _event_loop.set_control_flow(winit::event_loop::ControlFlow::WaitUntil(
                             Instant::now() + (target - elapsed),
                         ));
                         return;
                     }
                 }
-                event_loop.set_control_flow(winit::event_loop::ControlFlow::Wait);
+                _event_loop.set_control_flow(winit::event_loop::ControlFlow::Wait);
             } else {
-                event_loop.set_control_flow(winit::event_loop::ControlFlow::Poll);
+                _event_loop.set_control_flow(winit::event_loop::ControlFlow::Poll);
             }
         }
 

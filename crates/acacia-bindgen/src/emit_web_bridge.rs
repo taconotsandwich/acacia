@@ -870,6 +870,8 @@ class AcaciaManagedBridge {
     globalThis.__acaciaManagedHasScripts = () => true;
     globalThis.__acaciaManagedInit = () => this.exports.BrowserInitializeForAcaciaHost();
     globalThis.__acaciaManagedOnAwake = (gc, entity) => this.exports.BrowserOnAwake(toManagedI64Bits(gc), toManagedI64Bits(entity));
+    globalThis.__acaciaManagedBeginScriptFrame = () => this.exports.BrowserBeginScriptFrame();
+    globalThis.__acaciaManagedEndScriptFrame = () => this.exports.BrowserEndScriptFrame();
     globalThis.__acaciaManagedOnEnable = (gc, entity) => this.exports.BrowserOnEnable(toManagedI64Bits(gc), toManagedI64Bits(entity));
     globalThis.__acaciaManagedOnDisable = (gc, entity) => this.exports.BrowserOnDisable(toManagedI64Bits(gc), toManagedI64Bits(entity));
     globalThis.__acaciaManagedOnStart = (gc, entity) => this.exports.BrowserOnStart(toManagedI64Bits(gc), toManagedI64Bits(entity));
@@ -1120,6 +1122,8 @@ function resolveManagedExports(exportsRoot) {
   const names = [
     "BrowserInitializeForAcaciaHost",
     "BrowserOnAwake",
+    "BrowserBeginScriptFrame",
+    "BrowserEndScriptFrame",
     "BrowserOnEnable",
     "BrowserOnDisable",
     "BrowserOnStart",
