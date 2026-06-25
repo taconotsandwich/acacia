@@ -14,12 +14,14 @@ pub trait Command: Send + Sync + 'static {
 /// A queue of deferred commands to be flushed at phase boundaries.
 pub struct CommandQueue {
     commands: Vec<Box<dyn Command>>,
+    applying: Vec<Box<dyn Command>>,
 }
 
 impl CommandQueue {
     pub fn new() -> Self {
         Self {
             commands: Vec::new(),
+            applying: Vec::new(),
         }
     }
 
@@ -31,29 +33,29 @@ impl CommandQueue {
         if self.commands.is_empty() {
             return false;
         }
-        let mut commands: Vec<Box<dyn Command>> = std::mem::take(&mut self.commands);
-        commands.reverse();
+        self.applying.extend(self.commands.drain(..));
+        self.applying.reverse();
 
         struct PanicGuard<'a> {
             commands: &'a mut Vec<Box<dyn Command>>,
-            remaining: Vec<Box<dyn Command>>,
+            applying: &'a mut Vec<Box<dyn Command>>,
         }
 
         impl Drop for PanicGuard<'_> {
             fn drop(&mut self) {
-                if !self.remaining.is_empty() {
-                    self.remaining.reverse();
-                    self.commands.append(&mut self.remaining);
+                if !self.applying.is_empty() {
+                    self.applying.reverse();
+                    self.commands.append(self.applying);
                 }
             }
         }
 
-        let mut guard = PanicGuard {
+        let guard = PanicGuard {
             commands: &mut self.commands,
-            remaining: commands,
+            applying: &mut self.applying,
         };
 
-        while let Some(cmd) = guard.remaining.pop() {
+        while let Some(cmd) = guard.applying.pop() {
             cmd.apply(world);
         }
         true
@@ -472,6 +474,68 @@ mod tests {
         let mut world = World::new();
         let mut queue = CommandQueue::new();
         assert!(!queue.apply(&mut world));
+    }
+
+    #[test]
+    fn apply_reuses_command_storage() {
+        let mut world = World::new();
+        let e = world.spawn();
+        let mut queue = CommandQueue::new();
+        queue.commands.reserve(4);
+        let command_capacity = queue.commands.capacity();
+
+        queue.push(InsertCommand {
+            entity: e,
+            value: Health { hp: 1 },
+        });
+        queue.push(InsertCommand {
+            entity: e,
+            value: Position {
+                x: 1.0,
+                y: 0.0,
+                z: 0.0,
+            },
+        });
+        assert!(queue.apply(&mut world));
+        assert!(queue.commands.is_empty());
+        assert!(queue.applying.is_empty());
+        assert_eq!(queue.commands.capacity(), command_capacity);
+        let applying_capacity = queue.applying.capacity();
+
+        queue.push(InsertCommand {
+            entity: e,
+            value: Health { hp: 2 },
+        });
+        queue.push(InsertCommand {
+            entity: e,
+            value: Velocity {
+                x: 0.0,
+                y: 1.0,
+                z: 0.0,
+            },
+        });
+        assert!(queue.apply(&mut world));
+        assert!(queue.commands.is_empty());
+        assert!(queue.applying.is_empty());
+        assert_eq!(queue.commands.capacity(), command_capacity);
+        assert_eq!(queue.applying.capacity(), applying_capacity);
+        assert_eq!(world.get::<Health>(e), Some(&Health { hp: 2 }));
+        assert_eq!(
+            world.get::<Position>(e),
+            Some(&Position {
+                x: 1.0,
+                y: 0.0,
+                z: 0.0
+            })
+        );
+        assert_eq!(
+            world.get::<Velocity>(e),
+            Some(&Velocity {
+                x: 0.0,
+                y: 1.0,
+                z: 0.0
+            })
+        );
     }
 
     #[test]
