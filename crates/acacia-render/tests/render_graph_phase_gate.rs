@@ -93,6 +93,7 @@ fn gpu_minimal_clear_pass() {
     let mut textures = acacia_gpu::TextureStore::new();
     let mut buffers = acacia_gpu::BufferStore::new();
     let mut pool = acacia_gpu::TexturePool::new();
+    let mut buffer_pool = acacia_gpu::BufferPool::new();
     let pipelines = acacia_gpu::PipelineCache::new();
     let bind_groups = acacia_gpu::BindGroupStore::new();
     let samplers = acacia_gpu::SamplerCache::new();
@@ -128,6 +129,7 @@ fn gpu_minimal_clear_pass() {
         .execute(
             gpu,
             &mut pool,
+            &mut buffer_pool,
             &mut textures,
             &mut buffers,
             &pipelines,
@@ -143,6 +145,7 @@ fn gpu_two_pass_pipeline() {
     let mut textures = acacia_gpu::TextureStore::new();
     let mut buffers = acacia_gpu::BufferStore::new();
     let mut pool = acacia_gpu::TexturePool::new();
+    let mut buffer_pool = acacia_gpu::BufferPool::new();
     let pipelines = acacia_gpu::PipelineCache::new();
     let bind_groups = acacia_gpu::BindGroupStore::new();
     let samplers = acacia_gpu::SamplerCache::new();
@@ -203,6 +206,7 @@ fn gpu_two_pass_pipeline() {
         .execute(
             gpu,
             &mut pool,
+            &mut buffer_pool,
             &mut textures,
             &mut buffers,
             &pipelines,
@@ -219,6 +223,7 @@ fn gpu_pixel_readback_proves_clear() {
     let mut textures = acacia_gpu::TextureStore::new();
     let mut buffers = acacia_gpu::BufferStore::new();
     let mut pool = acacia_gpu::TexturePool::new();
+    let mut buffer_pool = acacia_gpu::BufferPool::new();
     let pipelines = acacia_gpu::PipelineCache::new();
     let bind_groups = acacia_gpu::BindGroupStore::new();
     let samplers = acacia_gpu::SamplerCache::new();
@@ -280,6 +285,7 @@ fn gpu_pixel_readback_proves_clear() {
         .execute(
             gpu,
             &mut pool,
+            &mut buffer_pool,
             &mut textures,
             &mut buffers,
             &pipelines,
@@ -351,6 +357,7 @@ fn gpu_dead_pass_callback_dropped_not_invoked() {
     let mut textures = acacia_gpu::TextureStore::new();
     let mut buffers = acacia_gpu::BufferStore::new();
     let mut pool = acacia_gpu::TexturePool::new();
+    let mut buffer_pool = acacia_gpu::BufferPool::new();
     let pipelines = acacia_gpu::PipelineCache::new();
     let bind_groups = acacia_gpu::BindGroupStore::new();
     let samplers = acacia_gpu::SamplerCache::new();
@@ -416,6 +423,7 @@ fn gpu_dead_pass_callback_dropped_not_invoked() {
         .execute(
             gpu,
             &mut pool,
+            &mut buffer_pool,
             &mut textures,
             &mut buffers,
             &pipelines,
@@ -555,6 +563,7 @@ fn missing_mesh_no_crash() {
     let mut textures = acacia_gpu::TextureStore::new();
     let mut buffers = acacia_gpu::BufferStore::new();
     let mut pool = acacia_gpu::TexturePool::new();
+    let mut buffer_pool = acacia_gpu::BufferPool::new();
     let pipelines = acacia_gpu::PipelineCache::new();
     let bind_groups = acacia_gpu::BindGroupStore::new();
     let samplers = acacia_gpu::SamplerCache::new();
@@ -592,6 +601,7 @@ fn missing_mesh_no_crash() {
     let result = graph.execute(
         gpu,
         &mut pool,
+        &mut buffer_pool,
         &mut textures,
         &mut buffers,
         &pipelines,
@@ -615,6 +625,7 @@ fn invalid_shader_no_crash() {
     let mut textures = acacia_gpu::TextureStore::new();
     let mut buffers = acacia_gpu::BufferStore::new();
     let mut pool = acacia_gpu::TexturePool::new();
+    let mut buffer_pool = acacia_gpu::BufferPool::new();
     let pipelines = acacia_gpu::PipelineCache::new();
     let bind_groups = acacia_gpu::BindGroupStore::new();
     let samplers = acacia_gpu::SamplerCache::new();
@@ -655,6 +666,7 @@ fn invalid_shader_no_crash() {
     let result = graph.execute(
         gpu,
         &mut pool,
+        &mut buffer_pool,
         &mut textures,
         &mut buffers,
         &pipelines,
@@ -678,6 +690,7 @@ fn zero_index_mesh_skip() {
     let mut textures = acacia_gpu::TextureStore::new();
     let mut buffers = acacia_gpu::BufferStore::new();
     let mut pool = acacia_gpu::TexturePool::new();
+    let mut buffer_pool = acacia_gpu::BufferPool::new();
     let pipelines = acacia_gpu::PipelineCache::new();
     let bind_groups = acacia_gpu::BindGroupStore::new();
     let samplers = acacia_gpu::SamplerCache::new();
@@ -718,6 +731,7 @@ fn zero_index_mesh_skip() {
     let result = graph.execute(
         gpu,
         &mut pool,
+        &mut buffer_pool,
         &mut textures,
         &mut buffers,
         &pipelines,
@@ -798,6 +812,7 @@ fn gpu_multiview_depth_array_routes_by_view_index() {
     let mut textures = acacia_gpu::TextureStore::new();
     let mut buffers = acacia_gpu::BufferStore::new();
     let mut pool = acacia_gpu::TexturePool::new();
+    let mut buffer_pool = acacia_gpu::BufferPool::new();
     let pipelines = acacia_gpu::PipelineCache::new();
     let bind_groups = acacia_gpu::BindGroupStore::new();
     let samplers = acacia_gpu::SamplerCache::new();
@@ -908,6 +923,7 @@ fn vs_main(
         .execute(
             gpu,
             &mut pool,
+            &mut buffer_pool,
             &mut textures,
             &mut buffers,
             &pipelines,
@@ -1037,6 +1053,7 @@ fn gpu_multiview_base_layer_windows_route_disjoint_layers() {
     let mut textures = acacia_gpu::TextureStore::new();
     let mut buffers = acacia_gpu::BufferStore::new();
     let mut pool = acacia_gpu::TexturePool::new();
+    let mut buffer_pool = acacia_gpu::BufferPool::new();
     let pipelines = acacia_gpu::PipelineCache::new();
     let bind_groups = acacia_gpu::BindGroupStore::new();
     let samplers = acacia_gpu::SamplerCache::new();
@@ -1156,6 +1173,7 @@ fn vs_main(
         .execute(
             gpu,
             &mut pool,
+            &mut buffer_pool,
             &mut textures,
             &mut buffers,
             &pipelines,

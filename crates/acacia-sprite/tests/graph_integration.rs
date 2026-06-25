@@ -250,6 +250,7 @@ fn render_feature_through_graph_paints_centre_pixel() {
     let mut textures = TextureStore::new();
     let mut buffers = BufferStore::new();
     let mut pool = TexturePool::new();
+    let mut buffer_pool = acacia_gpu::BufferPool::new();
     let pipelines = PipelineCache::new();
     let bind_groups = BindGroupStore::new();
     let samplers = SamplerCache::new();
@@ -421,6 +422,7 @@ fn render_feature_through_graph_paints_centre_pixel() {
         .execute_with_world(
             gpu,
             &mut pool,
+            &mut buffer_pool,
             &mut textures,
             &mut buffers,
             &pipelines,
@@ -455,6 +457,7 @@ fn empty_world_through_graph_clears_to_black() {
     let mut textures = TextureStore::new();
     let mut buffers = BufferStore::new();
     let mut pool = TexturePool::new();
+    let mut buffer_pool = acacia_gpu::BufferPool::new();
     let pipelines = PipelineCache::new();
     let bind_groups = BindGroupStore::new();
     let samplers = SamplerCache::new();
@@ -501,6 +504,7 @@ fn empty_world_through_graph_clears_to_black() {
         .execute_with_world(
             gpu,
             &mut pool,
+            &mut buffer_pool,
             &mut textures,
             &mut buffers,
             &pipelines,

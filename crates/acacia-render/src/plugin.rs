@@ -1,7 +1,7 @@
 use acacia_app::app::App;
 use acacia_app::plugin::Plugin;
 use acacia_core::AssetId;
-use acacia_ecs::{Phase, Query, Res, ResMut};
+use acacia_ecs::{Phase, Query, Res, ResMut, Resource};
 use acacia_gpu::BufferStore;
 use acacia_node::NodeComponentRegistry;
 
@@ -34,6 +34,22 @@ use crate::target_settings::RenderTargetSettings;
 /// components with the World and serialization registry.
 pub struct RenderCorePlugin;
 
+struct MeshGpuEvictionTick {
+    frame: u8,
+    cadence: u8,
+}
+
+impl Resource for MeshGpuEvictionTick {}
+
+impl Default for MeshGpuEvictionTick {
+    fn default() -> Self {
+        Self {
+            frame: 0,
+            cadence: 30,
+        }
+    }
+}
+
 impl Plugin for RenderCorePlugin {
     fn build(&self, app: &mut App) {
         app.add_resource(RenderGraph::new(0, 0));
@@ -49,6 +65,9 @@ impl Plugin for RenderCorePlugin {
         }
         if app.world.get_resource::<BillboardQuadGpuMesh>().is_none() {
             app.add_resource(BillboardQuadGpuMesh::new());
+        }
+        if app.world.get_resource::<MeshGpuEvictionTick>().is_none() {
+            app.add_resource(MeshGpuEvictionTick::default());
         }
         app.world.register_component::<Camera3D>("Camera3D");
         app.world
@@ -163,8 +182,17 @@ fn update_camera_aspect_system(
 fn evict_unreferenced_meshes(
     store: Option<ResMut<MeshGpuStore>>,
     buffers: Option<ResMut<BufferStore>>,
+    tick: Option<ResMut<MeshGpuEvictionTick>>,
     meshes: Query<&MeshFilter>,
 ) {
+    let Some(mut tick) = tick else {
+        return;
+    };
+    tick.frame = tick.frame.wrapping_add(1);
+    if tick.frame % tick.cadence.max(1) != 0 {
+        return;
+    }
+
     let (Some(mut store), Some(mut buffers)) = (store, buffers) else {
         return;
     };

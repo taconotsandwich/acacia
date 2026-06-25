@@ -691,6 +691,7 @@ fn gpu_shadow_csm_clears_atlas_depth_pixels() {
     let mut textures = acacia_gpu::TextureStore::new();
     let mut buffers = acacia_gpu::BufferStore::new();
     let mut pool = acacia_gpu::TexturePool::new();
+    let mut buffer_pool = acacia_gpu::BufferPool::new();
     let pipelines = acacia_gpu::PipelineCache::new();
     let bind_groups = acacia_gpu::BindGroupStore::new();
     let samplers = acacia_gpu::SamplerCache::new();
@@ -722,6 +723,7 @@ fn gpu_shadow_csm_clears_atlas_depth_pixels() {
         .execute_with_world(
             gpu,
             &mut pool,
+            &mut buffer_pool,
             &mut textures,
             &mut buffers,
             &pipelines,
@@ -847,6 +849,7 @@ fn gpu_composite_respects_viewport_rect_pixels() {
     let mut textures = acacia_gpu::TextureStore::new();
     let mut buffers = acacia_gpu::BufferStore::new();
     let mut pool = acacia_gpu::TexturePool::new();
+    let mut buffer_pool = acacia_gpu::BufferPool::new();
     let pipelines = acacia_gpu::PipelineCache::new();
     let bind_groups = acacia_gpu::BindGroupStore::new();
     let samplers = acacia_gpu::SamplerCache::new();
@@ -885,6 +888,7 @@ fn gpu_composite_respects_viewport_rect_pixels() {
         .execute_with_world(
             gpu,
             &mut pool,
+            &mut buffer_pool,
             &mut textures,
             &mut buffers,
             &pipelines,
@@ -908,6 +912,7 @@ fn gpu_skybox_renders_cubemap_pixels() {
     let mut textures = acacia_gpu::TextureStore::new();
     let mut buffers = acacia_gpu::BufferStore::new();
     let mut pool = acacia_gpu::TexturePool::new();
+    let mut buffer_pool = acacia_gpu::BufferPool::new();
     let pipelines = acacia_gpu::PipelineCache::new();
     let mut bind_groups = acacia_gpu::BindGroupStore::new();
     let samplers = acacia_gpu::SamplerCache::new();
@@ -1030,6 +1035,7 @@ fn gpu_skybox_renders_cubemap_pixels() {
         .execute_with_world(
             gpu,
             &mut pool,
+            &mut buffer_pool,
             &mut textures,
             &mut buffers,
             &pipelines,
@@ -1056,6 +1062,7 @@ fn gpu_full_pipeline_renders_nonblack() {
     let mut textures = acacia_gpu::TextureStore::new();
     let mut buffers = acacia_gpu::BufferStore::new();
     let mut pool = acacia_gpu::TexturePool::new();
+    let mut buffer_pool = acacia_gpu::BufferPool::new();
     let pipelines = acacia_gpu::PipelineCache::new();
     let mut bind_groups = acacia_gpu::BindGroupStore::new();
     let mut samplers = acacia_gpu::SamplerCache::new();
@@ -1294,6 +1301,7 @@ fn gpu_full_pipeline_renders_nonblack() {
         .execute_with_world(
             gpu,
             &mut pool,
+            &mut buffer_pool,
             &mut textures,
             &mut buffers,
             &pipelines,
@@ -1552,6 +1560,7 @@ fn run_deferred_directional_shadow(multiview: bool) {
     let mut textures = acacia_gpu::TextureStore::new();
     let mut buffers = acacia_gpu::BufferStore::new();
     let mut pool = acacia_gpu::TexturePool::new();
+    let mut buffer_pool = acacia_gpu::BufferPool::new();
     let pipelines = acacia_gpu::PipelineCache::new();
     let mut bind_groups = acacia_gpu::BindGroupStore::new();
     let mut samplers = acacia_gpu::SamplerCache::new();
@@ -1935,6 +1944,7 @@ fn run_deferred_directional_shadow(multiview: bool) {
         .execute_with_world(
             gpu,
             &mut pool,
+            &mut buffer_pool,
             &mut textures,
             &mut buffers,
             &pipelines,
@@ -2045,6 +2055,7 @@ fn run_deferred_point_shadow(cube_array: bool) {
     let mut textures = acacia_gpu::TextureStore::new();
     let mut buffers = acacia_gpu::BufferStore::new();
     let mut pool = acacia_gpu::TexturePool::new();
+    let mut buffer_pool = acacia_gpu::BufferPool::new();
     let pipelines = acacia_gpu::PipelineCache::new();
     let mut bind_groups = acacia_gpu::BindGroupStore::new();
     let mut samplers = acacia_gpu::SamplerCache::new();
@@ -2415,6 +2426,7 @@ fn run_deferred_point_shadow(cube_array: bool) {
         .execute_with_world(
             gpu,
             &mut pool,
+            &mut buffer_pool,
             &mut textures,
             &mut buffers,
             &pipelines,
@@ -2526,6 +2538,7 @@ fn run_deferred_spot_shadow(spot_array: bool) {
     let mut textures = acacia_gpu::TextureStore::new();
     let mut buffers = acacia_gpu::BufferStore::new();
     let mut pool = acacia_gpu::TexturePool::new();
+    let mut buffer_pool = acacia_gpu::BufferPool::new();
     let pipelines = acacia_gpu::PipelineCache::new();
     let mut bind_groups = acacia_gpu::BindGroupStore::new();
     let mut samplers = acacia_gpu::SamplerCache::new();
@@ -2893,6 +2906,7 @@ fn run_deferred_spot_shadow(spot_array: bool) {
         .execute_with_world(
             gpu,
             &mut pool,
+            &mut buffer_pool,
             &mut textures,
             &mut buffers,
             &pipelines,

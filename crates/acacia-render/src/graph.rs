@@ -1,9 +1,11 @@
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use acacia_ecs::{Resource, World};
 use acacia_gpu::TextureHandle;
 
 use crate::builder::PassBuilder;
+use crate::compile::CompiledGraph;
 use crate::context::{ComputePassContext, RenderPassContext, RenderResources};
 use crate::error::RenderGraphError;
 use crate::pass::{PassDescriptor, PassId, PassKind};
@@ -32,6 +34,11 @@ struct RenderGraphRollback {
     resource_states: Vec<ResourceRollbackState>,
 }
 
+pub(crate) struct CompiledGraphCache {
+    pub(crate) signature: u64,
+    pub(crate) compiled: Arc<CompiledGraph>,
+}
+
 /// A frame render graph: an explicit DAG of render and compute passes with
 /// declared inputs/outputs, rebuilt each frame.
 pub struct RenderGraph {
@@ -50,6 +57,7 @@ pub struct RenderGraph {
     pub(crate) sample_count: u32,
     pub(crate) color_clear: Option<wgpu::Color>,
     pub(crate) clear_depth: bool,
+    pub(crate) compiled_cache: Option<CompiledGraphCache>,
 }
 
 impl Resource for RenderGraph {}
@@ -72,6 +80,7 @@ impl RenderGraph {
             sample_count: 1,
             color_clear: Some(wgpu::Color::BLACK),
             clear_depth: true,
+            compiled_cache: None,
         }
     }
 

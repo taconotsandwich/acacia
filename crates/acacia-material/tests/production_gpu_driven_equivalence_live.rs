@@ -451,6 +451,7 @@ fn render_scene(
     let world = &mut app.world;
     let gpu_dev = world.remove_resource::<GpuDevice>().unwrap();
     let mut pool = TexturePool::new();
+    let mut buffer_pool = acacia_gpu::BufferPool::new();
     let mut textures = world.remove_resource::<TextureStore>().unwrap();
     let mut buffers = world.remove_resource::<BufferStore>().unwrap();
     let pipelines = PipelineCache::new();
@@ -488,6 +489,7 @@ fn render_scene(
         .execute_with_world(
             &gpu_dev,
             &mut pool,
+            &mut buffer_pool,
             &mut textures,
             &mut buffers,
             &pipelines,

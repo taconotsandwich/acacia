@@ -575,6 +575,7 @@ fn full_stack_pbr_scene_ssim_snapshot() {
     let mut textures = TextureStore::new();
     let mut buffers = BufferStore::new();
     let mut pool = TexturePool::new();
+    let mut buffer_pool = acacia_gpu::BufferPool::new();
     let pipelines = PipelineCache::new();
     let mut bind_groups = BindGroupStore::new();
     let samplers = SamplerCache::new();
@@ -882,6 +883,7 @@ fn full_stack_pbr_scene_ssim_snapshot() {
         .execute_with_world(
             gpu,
             &mut pool,
+            &mut buffer_pool,
             &mut textures,
             &mut buffers,
             &pipelines,

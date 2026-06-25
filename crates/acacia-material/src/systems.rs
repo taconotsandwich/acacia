@@ -1523,7 +1523,7 @@ fn render_one_camera_output(
     current_camera: acacia_render::CurrentRenderCamera,
     current_view: Option<acacia_render::CurrentRenderView>,
 ) {
-    use acacia_gpu::{PipelineCache, SamplerCache, TexturePool};
+    use acacia_gpu::{BufferPool, PipelineCache, SamplerCache, TexturePool};
     use acacia_render::pipeline::RenderPipeline;
 
     let mut output_texture = frame_target.texture;
@@ -1595,11 +1595,13 @@ fn render_one_camera_output(
 
     let has_textures = world.get_resource::<TextureStore>().is_some();
     let has_buffers = world.get_resource::<BufferStore>().is_some();
+    let has_buffer_pool = world.get_resource::<BufferPool>().is_some();
     let has_pool = world.get_resource::<TexturePool>().is_some();
 
-    if has_textures && has_buffers && has_pool {
+    if has_textures && has_buffers && has_buffer_pool && has_pool {
         let gpu = world.remove_resource::<GpuDevice>().unwrap();
         let mut pool = world.remove_resource::<TexturePool>().unwrap();
+        let mut buffer_pool = world.remove_resource::<BufferPool>().unwrap();
         let mut textures = world.remove_resource::<TextureStore>().unwrap();
         let mut buffers = world.remove_resource::<BufferStore>().unwrap();
         let pipelines = world.remove_resource::<PipelineCache>().unwrap_or_default();
@@ -1631,6 +1633,7 @@ fn render_one_camera_output(
                 let r = graph.execute_with_world_profiled(
                     &gpu,
                     &mut pool,
+                    &mut buffer_pool,
                     &mut textures,
                     &mut buffers,
                     &pipelines,
@@ -1647,6 +1650,7 @@ fn render_one_camera_output(
                 graph.execute_with_world(
                     &gpu,
                     &mut pool,
+                    &mut buffer_pool,
                     &mut textures,
                     &mut buffers,
                     &pipelines,
@@ -1660,6 +1664,7 @@ fn render_one_camera_output(
         let result = graph.execute_with_world(
             &gpu,
             &mut pool,
+            &mut buffer_pool,
             &mut textures,
             &mut buffers,
             &pipelines,
@@ -1674,6 +1679,7 @@ fn render_one_camera_output(
 
         world.insert_resource(gpu);
         world.insert_resource(pool);
+        world.insert_resource(buffer_pool);
         world.insert_resource(textures);
         world.insert_resource(buffers);
         world.insert_resource(pipelines);

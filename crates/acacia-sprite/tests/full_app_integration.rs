@@ -326,6 +326,7 @@ fn full_app_pipeline_renders_sprite_through_schedule_and_graph() {
     // to GpuPlugin in production, but here the test owns them.
     let mut buffers = BufferStore::new();
     let mut pool = TexturePool::new();
+    let mut buffer_pool = acacia_gpu::BufferPool::new();
     let pipelines = PipelineCache::new();
     let bind_groups = BindGroupStore::new();
     let samplers = SamplerCache::new();
@@ -334,6 +335,7 @@ fn full_app_pipeline_renders_sprite_through_schedule_and_graph() {
         .execute_with_world(
             gpu_ref,
             &mut pool,
+            &mut buffer_pool,
             &mut textures,
             &mut buffers,
             &pipelines,

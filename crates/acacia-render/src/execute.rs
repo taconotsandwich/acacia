@@ -1,7 +1,7 @@
 use acacia_ecs::World;
 use acacia_gpu::{
-    BindGroupStore, BufferStore, GpuDevice, PipelineCache, SamplerCache, TexturePool, TextureStore,
-    TimestampQueryPool,
+    BindGroupStore, BufferPool, BufferStore, GpuDevice, PipelineCache, SamplerCache, TexturePool,
+    TextureStore, TimestampQueryPool,
 };
 
 use crate::allocator::ResourceAllocations;
@@ -29,6 +29,7 @@ impl RenderGraph {
         &mut self,
         gpu: &GpuDevice,
         pool: &mut TexturePool,
+        buffer_pool: &mut BufferPool,
         textures: &mut TextureStore,
         buffers: &mut BufferStore,
         pipelines: &PipelineCache,
@@ -39,6 +40,7 @@ impl RenderGraph {
         self.execute_inner(
             gpu,
             pool,
+            buffer_pool,
             textures,
             buffers,
             pipelines,
@@ -63,6 +65,7 @@ impl RenderGraph {
         &mut self,
         gpu: &GpuDevice,
         pool: &mut TexturePool,
+        buffer_pool: &mut BufferPool,
         textures: &mut TextureStore,
         buffers: &mut BufferStore,
         pipelines: &PipelineCache,
@@ -73,6 +76,7 @@ impl RenderGraph {
         self.execute_inner(
             gpu,
             pool,
+            buffer_pool,
             textures,
             buffers,
             pipelines,
@@ -97,6 +101,7 @@ impl RenderGraph {
         &mut self,
         gpu: &GpuDevice,
         pool: &mut TexturePool,
+        buffer_pool: &mut BufferPool,
         textures: &mut TextureStore,
         buffers: &mut BufferStore,
         pipelines: &PipelineCache,
@@ -109,6 +114,7 @@ impl RenderGraph {
         self.execute_inner(
             gpu,
             pool,
+            buffer_pool,
             textures,
             buffers,
             pipelines,
@@ -125,6 +131,7 @@ impl RenderGraph {
         &mut self,
         gpu: &GpuDevice,
         pool: &mut TexturePool,
+        buffer_pool: &mut BufferPool,
         textures: &mut TextureStore,
         buffers: &mut BufferStore,
         pipelines: &PipelineCache,
@@ -140,12 +147,20 @@ impl RenderGraph {
             return Ok(());
         }
 
-        // 1. Compile the graph
-        let compiled = self.compile()?;
+        // 1. Compile the graph, reusing the structural plan when the rebuilt
+        // graph matches the previous frame.
+        let compiled = self.compile_cached()?;
 
         // 2. Allocate physical resources
-        let mut allocations =
-            ResourceAllocations::allocate(&compiled, self, pool, textures, buffers, gpu)?;
+        let mut allocations = ResourceAllocations::allocate(
+            &compiled,
+            self,
+            pool,
+            buffer_pool,
+            textures,
+            buffers,
+            gpu,
+        )?;
 
         // 3. Create a single command encoder for the frame
         let mut encoder = gpu
@@ -433,7 +448,7 @@ impl RenderGraph {
                 .map(|(&res_id, _)| res_id)
                 .collect();
             for res_id in to_release {
-                allocations.release(res_id, pool, buffers);
+                allocations.release(res_id, pool, buffer_pool);
             }
         }
 
@@ -446,7 +461,7 @@ impl RenderGraph {
         gpu.submit(encoder.finish());
 
         // 7. Release any remaining resources (imports and resources not yet freed).
-        allocations.release_all(pool, buffers);
+        allocations.release_all(pool, buffer_pool);
 
         Ok(())
     }
@@ -476,6 +491,7 @@ mod tests {
         let mut textures = TextureStore::new();
         let mut buffers = BufferStore::new();
         let mut pool = TexturePool::new();
+        let mut buffer_pool = BufferPool::new();
         let pipelines = PipelineCache::new();
         let bind_groups = BindGroupStore::new();
         let samplers = SamplerCache::new();
@@ -510,6 +526,7 @@ mod tests {
         let result = graph.execute(
             gpu,
             &mut pool,
+            &mut buffer_pool,
             &mut textures,
             &mut buffers,
             &pipelines,
@@ -525,6 +542,7 @@ mod tests {
         let mut textures = TextureStore::new();
         let mut buffers = BufferStore::new();
         let mut pool = TexturePool::new();
+        let mut buffer_pool = BufferPool::new();
         let pipelines = PipelineCache::new();
         let bind_groups = BindGroupStore::new();
         let samplers = SamplerCache::new();
@@ -567,6 +585,7 @@ mod tests {
         let result = graph.execute(
             gpu,
             &mut pool,
+            &mut buffer_pool,
             &mut textures,
             &mut buffers,
             &pipelines,
@@ -582,6 +601,7 @@ mod tests {
         let mut textures = TextureStore::new();
         let mut buffers = BufferStore::new();
         let mut pool = TexturePool::new();
+        let mut buffer_pool = BufferPool::new();
         let pipelines = PipelineCache::new();
         let bind_groups = BindGroupStore::new();
         let samplers = SamplerCache::new();
@@ -623,6 +643,7 @@ mod tests {
         let result = graph.execute(
             gpu,
             &mut pool,
+            &mut buffer_pool,
             &mut textures,
             &mut buffers,
             &pipelines,
@@ -638,6 +659,7 @@ mod tests {
         let mut textures = TextureStore::new();
         let mut buffers = BufferStore::new();
         let mut pool = TexturePool::new();
+        let mut buffer_pool = BufferPool::new();
         let pipelines = PipelineCache::new();
         let bind_groups = BindGroupStore::new();
         let samplers = SamplerCache::new();
@@ -699,6 +721,7 @@ mod tests {
             .execute(
                 gpu,
                 &mut pool,
+                &mut buffer_pool,
                 &mut textures,
                 &mut buffers,
                 &pipelines,
@@ -715,6 +738,7 @@ mod tests {
         let mut textures = TextureStore::new();
         let mut buffers = BufferStore::new();
         let mut pool = TexturePool::new();
+        let mut buffer_pool = BufferPool::new();
         let pipelines = PipelineCache::new();
         let bind_groups = BindGroupStore::new();
         let samplers = SamplerCache::new();
@@ -776,6 +800,7 @@ mod tests {
             .execute(
                 gpu,
                 &mut pool,
+                &mut buffer_pool,
                 &mut textures,
                 &mut buffers,
                 &pipelines,
@@ -845,6 +870,7 @@ mod tests {
         let mut textures = TextureStore::new();
         let mut buffers = BufferStore::new();
         let mut pool = TexturePool::new();
+        let mut buffer_pool = BufferPool::new();
         let pipelines = PipelineCache::new();
         let bind_groups = BindGroupStore::new();
         let samplers = SamplerCache::new();
@@ -894,6 +920,7 @@ mod tests {
             .execute(
                 gpu,
                 &mut pool,
+                &mut buffer_pool,
                 &mut textures,
                 &mut buffers,
                 &pipelines,

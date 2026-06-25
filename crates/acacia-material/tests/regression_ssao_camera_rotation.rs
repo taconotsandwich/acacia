@@ -312,6 +312,7 @@ fn render_ssao(gpu: &GpuDevice, width: u32, height: u32, rotation: Quat) -> Vec<
     let mut textures = TextureStore::new();
     let mut buffers = BufferStore::new();
     let mut pool = TexturePool::new();
+    let mut buffer_pool = acacia_gpu::BufferPool::new();
     let pipelines = PipelineCache::new();
     let bind_groups = BindGroupStore::new();
     let samplers = SamplerCache::new();
@@ -373,6 +374,7 @@ fn render_ssao(gpu: &GpuDevice, width: u32, height: u32, rotation: Quat) -> Vec<
         .execute_with_world(
             gpu,
             &mut pool,
+            &mut buffer_pool,
             &mut textures,
             &mut buffers,
             &pipelines,
