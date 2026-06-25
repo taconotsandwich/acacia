@@ -183,12 +183,19 @@ pub struct PreparedAtlas {
     pub normal_texture: Option<TextureHandle>,
 }
 
+struct PreparedAtlasMeta {
+    texture: TextureHandle,
+    alpha_mode: AlphaMode,
+    normal_texture: Option<TextureHandle>,
+}
+
 #[derive(Default)]
 struct SpriteFramePrepScratch {
     collected: CollectedFrame,
     collect_scratch: SpriteCollectScratch,
     instances: Vec<SpriteInstance>,
     prepared_atlases: Vec<PreparedAtlas>,
+    atlas_metadata: HashMap<AssetId, PreparedAtlasMeta>,
 }
 
 impl Resource for SpriteFramePrepScratch {}
@@ -226,6 +233,7 @@ pub fn prepare_sprite_frame_system(world: &mut World) {
         &scratch.collected.atlases,
         normal_bindings,
         &mut scratch.prepared_atlases,
+        &mut scratch.atlas_metadata,
     );
 
     // Phase 2: ensure both resources exist.
@@ -334,7 +342,14 @@ fn build_prepared_atlases(
     normal_bindings: Option<&SpriteNormalMapBindings>,
 ) -> Vec<PreparedAtlas> {
     let mut output = Vec::new();
-    build_prepared_atlases_into(sprites, atlas_list, normal_bindings, &mut output);
+    let mut metadata = HashMap::new();
+    build_prepared_atlases_into(
+        sprites,
+        atlas_list,
+        normal_bindings,
+        &mut output,
+        &mut metadata,
+    );
     output
 }
 
@@ -343,18 +358,14 @@ fn build_prepared_atlases_into(
     atlas_list: &[AssetId],
     normal_bindings: Option<&SpriteNormalMapBindings>,
     output: &mut Vec<PreparedAtlas>,
+    metadata: &mut HashMap<AssetId, PreparedAtlasMeta>,
 ) {
-    struct AtlasMeta {
-        texture: TextureHandle,
-        alpha_mode: AlphaMode,
-        normal_texture: Option<TextureHandle>,
-    }
     output.clear();
-    let mut metadata: HashMap<AssetId, AtlasMeta> = HashMap::new();
+    metadata.clear();
     for sprite in sprites {
         let entry = metadata
             .entry(sprite.atlas_asset)
-            .or_insert_with(|| AtlasMeta {
+            .or_insert_with(|| PreparedAtlasMeta {
                 texture: sprite.atlas_texture.unwrap_or(TextureHandle::PLACEHOLDER),
                 alpha_mode: sprite.atlas_alpha_mode,
                 normal_texture: None,
@@ -384,6 +395,7 @@ fn build_prepared_atlases_into(
             normal_texture: entry.and_then(|e| e.normal_texture),
         }
     }));
+    metadata.clear();
 }
 
 fn resolve_sprite_normal_textures(
@@ -495,6 +507,48 @@ mod tests {
         assert_eq!(prepared[1].asset_id, atlas_b);
         assert!(prepared[0].normal_texture.is_none());
         assert!(prepared[1].normal_texture.is_none());
+    }
+
+    #[test]
+    fn build_prepared_atlases_reuses_metadata_scratch() {
+        use crate::instance::SpriteInstance;
+        let atlas_a = AssetId::new();
+        let atlas_b = AssetId::new();
+        let atlas_c = AssetId::new();
+        let mk = |asset_id| CollectedSprite {
+            sort_key: 0,
+            instance: SpriteInstance {
+                affine2_row0: [0.0; 3],
+                affine2_row1: [0.0; 3],
+                region_uv: [0; 4],
+                pivot: [0; 2],
+                color: [0; 4],
+                flags_atlas: 0,
+            },
+            atlas_asset: asset_id,
+            atlas_texture: Some(TextureHandle::PLACEHOLDER),
+            atlas_alpha_mode: AlphaMode::Premultiplied,
+            normal_map: None,
+            normal_texture: None,
+        };
+        let sprites = vec![mk(atlas_a), mk(atlas_b), mk(atlas_a), mk(atlas_c)];
+        let atlas_list = vec![atlas_a, atlas_b, atlas_c];
+        let mut output = Vec::new();
+        let mut metadata = HashMap::new();
+
+        build_prepared_atlases_into(&sprites, &atlas_list, None, &mut output, &mut metadata);
+        let output_capacity = output.capacity();
+        let metadata_capacity = metadata.capacity();
+        assert_eq!(output.len(), 3);
+        assert!(output_capacity >= 3);
+        assert!(metadata_capacity >= 3);
+        assert!(metadata.is_empty());
+
+        build_prepared_atlases_into(&sprites, &atlas_list, None, &mut output, &mut metadata);
+        assert_eq!(output.len(), 3);
+        assert_eq!(output.capacity(), output_capacity);
+        assert_eq!(metadata.capacity(), metadata_capacity);
+        assert!(metadata.is_empty());
     }
 
     #[test]
