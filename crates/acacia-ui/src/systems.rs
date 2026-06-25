@@ -49,6 +49,7 @@ impl Resource for UiFrameContext {}
 #[derive(Default)]
 struct UiGpuUploadScratch {
     image_keys: Vec<String>,
+    image_key_seen: HashSet<String>,
     screen_view_matrices: Vec<(usize, [f32; 2])>,
     resolved_image_instances: Vec<UiTextInstance>,
 }
@@ -1998,7 +1999,11 @@ pub fn ui_gpu_upload_system(world: &mut World) {
         .remove_resource::<UiGpuUploadScratch>()
         .unwrap_or_default();
     unsafe {
-        ui_image_keys_into(&*draw_list_ptr, &mut upload_scratch.image_keys);
+        ui_image_keys_into(
+            &*draw_list_ptr,
+            &mut upload_scratch.image_keys,
+            &mut upload_scratch.image_key_seen,
+        );
     }
     ui_screen_view_matrices_into(world, &mut upload_scratch.screen_view_matrices);
 
@@ -2128,7 +2133,11 @@ pub fn ui_gpu_upload_with_device(world: &mut World, gpu: &acacia_gpu::GpuDevice)
         .remove_resource::<UiGpuUploadScratch>()
         .unwrap_or_default();
     unsafe {
-        ui_image_keys_into(&*draw_list_ptr, &mut upload_scratch.image_keys);
+        ui_image_keys_into(
+            &*draw_list_ptr,
+            &mut upload_scratch.image_keys,
+            &mut upload_scratch.image_key_seen,
+        );
     }
     ui_screen_view_matrices_into(world, &mut upload_scratch.screen_view_matrices);
 
@@ -2195,9 +2204,9 @@ pub fn ui_gpu_upload_with_device(world: &mut World, gpu: &acacia_gpu::GpuDevice)
     world.insert_resource(upload_scratch);
 }
 
-fn ui_image_keys_into(draw_list: &UiDrawList, keys: &mut Vec<String>) {
+fn ui_image_keys_into(draw_list: &UiDrawList, keys: &mut Vec<String>, seen: &mut HashSet<String>) {
     keys.clear();
-    let mut seen = HashSet::new();
+    seen.clear();
     for batch in &draw_list.batches {
         if batch.kind != BatchKind::Image || batch.instance_count == 0 {
             continue;
@@ -2209,6 +2218,7 @@ fn ui_image_keys_into(draw_list: &UiDrawList, keys: &mut Vec<String>) {
             keys.push(key.to_string());
         }
     }
+    seen.clear();
 }
 
 fn ui_view_matrix_count(world: &World) -> usize {
@@ -3636,6 +3646,62 @@ mod tests {
         assert_eq!(instances[1].uv_max, [0.5, 0.75]);
         assert_eq!(instances[2].uv_min, [0.0, 0.0]);
         assert_eq!(instances[2].uv_max, [1.0, 1.0]);
+    }
+
+    #[test]
+    fn ui_image_keys_reuses_seen_scratch() {
+        let mut draw_list = UiDrawList::new();
+        draw_list.batches = vec![
+            UiBatch {
+                kind: BatchKind::Image,
+                instance_start: 0,
+                instance_count: 1,
+                scissor: None,
+                image_key: Some("hero".to_string()),
+            },
+            UiBatch {
+                kind: BatchKind::Image,
+                instance_start: 1,
+                instance_count: 1,
+                scissor: None,
+                image_key: Some("hero".to_string()),
+            },
+            UiBatch {
+                kind: BatchKind::Image,
+                instance_start: 2,
+                instance_count: 0,
+                scissor: None,
+                image_key: Some("ignored".to_string()),
+            },
+            UiBatch {
+                kind: BatchKind::Rect,
+                instance_start: 0,
+                instance_count: 1,
+                scissor: None,
+                image_key: Some("not-image".to_string()),
+            },
+            UiBatch {
+                kind: BatchKind::Image,
+                instance_start: 3,
+                instance_count: 1,
+                scissor: None,
+                image_key: Some("background".to_string()),
+            },
+        ];
+        let mut keys = Vec::new();
+        let mut seen = HashSet::new();
+
+        ui_image_keys_into(&draw_list, &mut keys, &mut seen);
+        let seen_capacity = seen.capacity();
+        assert_eq!(keys, vec!["hero".to_string(), "background".to_string()]);
+        assert!(seen_capacity >= 2);
+        assert!(seen.is_empty());
+
+        keys.clear();
+        ui_image_keys_into(&draw_list, &mut keys, &mut seen);
+        assert_eq!(keys, vec!["hero".to_string(), "background".to_string()]);
+        assert_eq!(seen.capacity(), seen_capacity);
+        assert!(seen.is_empty());
     }
 
     // -----------------------------------------------------------------------
