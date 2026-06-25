@@ -113,6 +113,12 @@ impl ActionMapSet {
 
     pub fn active_action_ids(&self, active_maps: &[&str]) -> Vec<ActionId> {
         let mut ids = Vec::new();
+        self.active_action_ids_into(active_maps, &mut ids);
+        ids
+    }
+
+    pub fn active_action_ids_into(&self, active_maps: &[&str], ids: &mut Vec<ActionId>) {
+        ids.clear();
         for map_name in active_maps {
             if let Some(map) = self.maps.get(*map_name) {
                 for action_def in map.actions.values() {
@@ -120,7 +126,6 @@ impl ActionMapSet {
                 }
             }
         }
-        ids
     }
 
     pub fn custom_value_schema(&self, type_id: u64) -> Option<&CustomValueSchema> {
@@ -1132,6 +1137,10 @@ mod tests {
         let mut ids = map_set.active_action_ids(&["map_a", "map_b"]);
         ids.sort_by_key(|id| id.0);
         assert_eq!(ids, vec![action_id_a, action_id_b, action_id_c]);
+
+        ids.push(ActionId(999));
+        map_set.active_action_ids_into(&["map_b"], &mut ids);
+        assert_eq!(ids, vec![action_id_c]);
     }
 
     #[test]

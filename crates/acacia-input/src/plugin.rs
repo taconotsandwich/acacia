@@ -90,9 +90,19 @@ pub struct InputResource {
     pub last_rebind_status: Option<crate::rebind::RebindStatus>,
     pub simulate_touch: bool,
     pub interaction_states: HashMap<ActionId, (InteractionDescriptor, Box<dyn Interaction>)>,
+    scratch: InputScratch,
 }
 
 impl Resource for InputResource {}
+
+#[derive(Default)]
+struct InputScratch {
+    events: Vec<RawInputEvent>,
+    synthetic_events: Vec<RawInputEvent>,
+    current_device_ids: hashbrown::HashSet<DeviceId>,
+    active_maps_owned: Vec<String>,
+    active_action_ids: Vec<ActionId>,
+}
 
 impl InputResource {
     pub fn new() -> Self {
@@ -120,6 +130,7 @@ impl InputResource {
             last_rebind_status: None,
             simulate_touch: false,
             interaction_states: HashMap::new(),
+            scratch: InputScratch::default(),
         }
     }
 
@@ -150,6 +161,7 @@ impl InputResource {
             last_rebind_status: None,
             simulate_touch: config.simulate_touch.unwrap_or(false),
             interaction_states: HashMap::new(),
+            scratch: InputScratch::default(),
         })
     }
 
@@ -329,28 +341,32 @@ impl InputResource {
         self.raw_state.begin_frame();
 
         // 4. Poll provider for new events
-        let mut events: Vec<RawInputEvent> = Vec::new();
-        self.providers.poll(&mut events);
-        events.retain(|event| validate_raw_event_value(&self.action_maps, event));
-        for event in &mut events {
+        self.scratch.events.clear();
+        self.providers.poll(&mut self.scratch.events);
+        self.scratch
+            .events
+            .retain(|event| validate_raw_event_value(&self.action_maps, event));
+        for event in &mut self.scratch.events {
             event.value = self
                 .action_maps
                 .normalize_action_value(std::mem::take(&mut event.value));
         }
 
-        if !events.is_empty() {
+        if !self.scratch.events.is_empty() {
             tracing::debug!(
                 "[input-diag] poll_tick frame={}: {} raw event(s)",
                 self.frame,
-                events.len()
+                self.scratch.events.len()
             );
         }
 
         // 4.5. Detect device connect/disconnect
         self.pending_device_connected.clear();
         self.pending_device_disconnected.clear();
-        let current_ids: hashbrown::HashSet<DeviceId> =
-            self.providers.devices().iter().map(|d| d.id).collect();
+        self.scratch.current_device_ids.clear();
+        self.scratch
+            .current_device_ids
+            .extend(self.providers.devices().iter().map(|d| d.id));
         for device in self.providers.devices() {
             if !self.known_device_ids.contains(&device.id) {
                 self.pending_device_connected.push(DeviceConnectedEvent {
@@ -360,7 +376,7 @@ impl InputResource {
             }
         }
         for &old_id in &self.known_device_ids {
-            if !current_ids.contains(&old_id) {
+            if !self.scratch.current_device_ids.contains(&old_id) {
                 self.pending_device_disconnected
                     .push(DeviceDisconnectedEvent {
                         device_type: "Unknown".to_string(),
@@ -368,24 +384,27 @@ impl InputResource {
                     });
             }
         }
-        self.known_device_ids = current_ids;
+        std::mem::swap(
+            &mut self.known_device_ids,
+            &mut self.scratch.current_device_ids,
+        );
 
         // 4.7. Poll rebind state
         if self.rebind.is_active() {
-            self.last_rebind_status = Some(self.rebind.poll(&events, self.time));
+            self.last_rebind_status = Some(self.rebind.poll(&self.scratch.events, self.time));
         } else {
             self.last_rebind_status = None;
         }
 
         // 4.8. Touch simulation: mirror mouse to virtual touch
         if self.simulate_touch {
-            let mut synthetic = Vec::new();
+            self.scratch.synthetic_events.clear();
             let touch_device = DeviceId(u32::MAX);
-            for event in &events {
+            for event in &self.scratch.events {
                 match event.control_path.as_str() {
                     "Mouse/Position" => {
                         if let ActionValue::Vector2(v) = &event.value {
-                            synthetic.push(RawInputEvent {
+                            self.scratch.synthetic_events.push(RawInputEvent {
                                 device_id: touch_device,
                                 control_path: "TouchScreen/Finger0/Position".to_string(),
                                 value: ActionValue::Vector2(*v),
@@ -394,7 +413,7 @@ impl InputResource {
                     }
                     "Mouse/Delta" => {
                         if let ActionValue::Vector2(v) = &event.value {
-                            synthetic.push(RawInputEvent {
+                            self.scratch.synthetic_events.push(RawInputEvent {
                                 device_id: touch_device,
                                 control_path: "TouchScreen/Finger0/Delta".to_string(),
                                 value: ActionValue::Vector2(*v),
@@ -403,19 +422,19 @@ impl InputResource {
                     }
                     "Mouse/LeftButton" => match &event.value {
                         ActionValue::Bool(true) => {
-                            synthetic.push(RawInputEvent {
+                            self.scratch.synthetic_events.push(RawInputEvent {
                                 device_id: touch_device,
                                 control_path: "TouchScreen/Finger0/Phase".to_string(),
                                 value: ActionValue::Axis(1.0), // Began
                             });
-                            synthetic.push(RawInputEvent {
+                            self.scratch.synthetic_events.push(RawInputEvent {
                                 device_id: touch_device,
                                 control_path: "TouchScreen/Finger0/Pressure".to_string(),
                                 value: ActionValue::Axis(1.0),
                             });
                         }
                         ActionValue::Bool(false) => {
-                            synthetic.push(RawInputEvent {
+                            self.scratch.synthetic_events.push(RawInputEvent {
                                 device_id: touch_device,
                                 control_path: "TouchScreen/Finger0/Phase".to_string(),
                                 value: ActionValue::Axis(4.0), // Ended
@@ -426,25 +445,34 @@ impl InputResource {
                     _ => {}
                 }
             }
-            events.extend(synthetic);
+            self.scratch
+                .events
+                .extend(self.scratch.synthetic_events.drain(..));
         }
 
         // 5. Translate raw events into raw device state
-        for event in &events {
+        for event in &self.scratch.events {
             process_raw_event(event, &mut self.raw_state, &mut self.interner);
         }
 
         // 6. Detect dominant device type and update active scheme if changed
-        detect_and_update_scheme(&events, self);
+        let detected_scheme = detect_scheme(&self.scratch.events, &self.action_maps);
+        apply_detected_scheme(detected_scheme, self);
 
         // 7. Resolve bindings into the intent log
-        let active_maps_owned: Vec<String> = self
-            .context_stack
-            .active_maps()
+        self.scratch.active_maps_owned.clear();
+        self.scratch.active_maps_owned.extend(
+            self.context_stack
+                .active_maps()
+                .iter()
+                .map(|s| s.to_string()),
+        );
+        let active_map_refs: Vec<&str> = self
+            .scratch
+            .active_maps_owned
             .iter()
-            .map(|s| s.to_string())
+            .map(|s| s.as_str())
             .collect();
-        let active_map_refs: Vec<&str> = active_maps_owned.iter().map(|s| s.as_str()).collect();
 
         resolve_bindings(
             &self.action_maps,
@@ -479,8 +507,14 @@ impl InputResource {
         }
 
         // 9. Capture a frame snapshot and push to rolling history
-        let all_action_ids = self.action_maps.active_action_ids(&active_map_refs);
-        let snapshot = capture(&self.intent_log, &all_action_ids, self.frame, self.time);
+        self.action_maps
+            .active_action_ids_into(&active_map_refs, &mut self.scratch.active_action_ids);
+        let snapshot = capture(
+            &self.intent_log,
+            &self.scratch.active_action_ids,
+            self.frame,
+            self.time,
+        );
         self.push_snapshot(snapshot);
     }
 
@@ -515,13 +549,19 @@ impl InputResource {
             self.last_rebind_status = None;
         }
 
-        let active_maps_owned: Vec<String> = self
-            .context_stack
-            .active_maps()
+        self.scratch.active_maps_owned.clear();
+        self.scratch.active_maps_owned.extend(
+            self.context_stack
+                .active_maps()
+                .iter()
+                .map(|s| s.to_string()),
+        );
+        let active_map_refs: Vec<&str> = self
+            .scratch
+            .active_maps_owned
             .iter()
-            .map(|s| s.to_string())
+            .map(|s| s.as_str())
             .collect();
-        let active_map_refs: Vec<&str> = active_maps_owned.iter().map(|s| s.as_str()).collect();
 
         resolve_bindings(
             &self.action_maps,
@@ -547,8 +587,14 @@ impl InputResource {
             }
         }
 
-        let all_action_ids = self.action_maps.active_action_ids(&active_map_refs);
-        let snapshot = capture(&self.intent_log, &all_action_ids, self.frame, self.time);
+        self.action_maps
+            .active_action_ids_into(&active_map_refs, &mut self.scratch.active_action_ids);
+        let snapshot = capture(
+            &self.intent_log,
+            &self.scratch.active_action_ids,
+            self.frame,
+            self.time,
+        );
         self.push_snapshot(snapshot);
     }
 }
@@ -619,20 +665,24 @@ pub fn input_poll(mut input: acacia_ecs::system::param::ResMut<InputResource>) {
 /// frame. If it differs from `input.active_scheme`, update the scheme and
 /// record a `SchemeChangedEvent` in `input.pending_scheme_changes`.
 fn detect_and_update_scheme(events: &[RawInputEvent], input: &mut InputResource) {
+    let detected_scheme = detect_scheme(events, &input.action_maps);
+    apply_detected_scheme(detected_scheme, input);
+}
+
+fn detect_scheme(events: &[RawInputEvent], action_maps: &ActionMapSet) -> Option<String> {
     let mut has_keyboard_mouse = false;
     let mut has_gamepad = false;
     let mut has_touch = false;
     let mut event_device_types: Vec<&str> = Vec::new();
 
     for event in events {
-        let parts: Vec<&str> = event.control_path.splitn(2, '/').collect();
-        if parts.len() != 2 {
+        let Some((device, _control)) = event.control_path.split_once('/') else {
             continue;
+        };
+        if !event_device_types.contains(&device) {
+            event_device_types.push(device);
         }
-        if !event_device_types.contains(&parts[0]) {
-            event_device_types.push(parts[0]);
-        }
-        match parts[0] {
+        match device {
             "Keyboard" | "Mouse" => has_keyboard_mouse = true,
             "Gamepad" => has_gamepad = true,
             "TouchScreen" => has_touch = true,
@@ -654,8 +704,7 @@ fn detect_and_update_scheme(events: &[RawInputEvent], input: &mut InputResource)
     };
 
     let configured_scheme = dominant_device.and_then(|device| {
-        input
-            .action_maps
+        action_maps
             .schemes
             .iter()
             .find(|scheme| scheme.devices.iter().any(|d| d == device))
@@ -672,18 +721,21 @@ fn detect_and_update_scheme(events: &[RawInputEvent], input: &mut InputResource)
         None
     };
 
-    let new_scheme = configured_scheme.or(fallback_scheme);
+    configured_scheme
+        .or(fallback_scheme)
+        .map(std::string::ToString::to_string)
+}
 
+fn apply_detected_scheme(new_scheme: Option<String>, input: &mut InputResource) {
     if let Some(scheme) = new_scheme {
-        let scheme_str = scheme.to_string();
-        if input.active_scheme.as_deref() != Some(scheme) {
+        if input.active_scheme.as_deref() != Some(scheme.as_str()) {
             let old_scheme = input.active_scheme.take();
             input.pending_scheme_changes.push(SchemeChangedEvent {
                 old_scheme,
-                new_scheme: scheme_str.clone(),
+                new_scheme: scheme.clone(),
             });
-            input.action_maps.active_scheme = Some(scheme_str.clone());
-            input.active_scheme = Some(scheme_str);
+            input.action_maps.active_scheme = Some(scheme.clone());
+            input.active_scheme = Some(scheme);
         }
     }
 }
