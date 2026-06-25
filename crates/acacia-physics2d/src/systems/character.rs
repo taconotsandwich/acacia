@@ -57,6 +57,14 @@ impl CharacterMotionBuffer2D {
 
 impl Resource for CharacterMotionBuffer2D {}
 
+fn aggregate_character_motions_2d(buffer: &mut CharacterMotionBuffer2D) {
+    buffer.motion_map.clear();
+    for (entity, motion) in buffer.motions.drain(..) {
+        let entry = buffer.motion_map.entry(entity).or_insert(Vec2::ZERO);
+        *entry += motion;
+    }
+}
+
 fn shape_to_query(shape: &CharacterShape2D) -> QueryShape2D {
     match shape {
         CharacterShape2D::Capsule {
@@ -248,13 +256,7 @@ pub fn character_move_2d(
     mut motion_buffer: ResMut<CharacterMotionBuffer2D>,
     physics_worlds: ResMut<PhysicsWorlds2D>,
 ) {
-    motion_buffer.motion_map.clear();
-    let mut motions = std::mem::take(&mut motion_buffer.motions);
-    for (entity, motion) in motions.drain(..) {
-        let entry = motion_buffer.motion_map.entry(entity).or_insert(Vec2::ZERO);
-        *entry += motion;
-    }
-    motion_buffer.motions = motions;
+    aggregate_character_motions_2d(&mut motion_buffer);
 
     for (entity, controller, transform, rb) in query.iter_mut() {
         let motion = motion_buffer
@@ -301,6 +303,7 @@ pub fn character_move_2d(
 
         transform.position = new_position;
     }
+    motion_buffer.motion_map.clear();
 }
 
 #[cfg(test)]
@@ -321,6 +324,34 @@ mod tests {
         buffer.add_motion(e, Vec2::new(1.0, 0.0));
         buffer.add_motion(e, Vec2::Y);
         assert_eq!(buffer.len(), 2);
+    }
+
+    #[test]
+    fn aggregate_character_motions_reuses_scratch_map() {
+        let mut buffer = CharacterMotionBuffer2D::new();
+        let first = Entity::new(1, 1);
+        let second = Entity::new(2, 1);
+        buffer.add_motion(first, Vec2::X);
+        buffer.add_motion(first, Vec2::Y);
+        buffer.add_motion(second, Vec2::NEG_X);
+
+        aggregate_character_motions_2d(&mut buffer);
+        let motions_capacity = buffer.motions.capacity();
+        let map_capacity = buffer.motion_map.capacity();
+        assert!(buffer.motions.is_empty());
+        assert!(motions_capacity >= 3);
+        assert!(map_capacity >= 2);
+        assert_eq!(buffer.motion_map.get(&first), Some(&(Vec2::X + Vec2::Y)));
+        assert_eq!(buffer.motion_map.get(&second), Some(&Vec2::NEG_X));
+
+        buffer.motion_map.clear();
+        buffer.add_motion(first, Vec2::NEG_Y);
+        buffer.add_motion(second, Vec2::X);
+        aggregate_character_motions_2d(&mut buffer);
+        assert_eq!(buffer.motions.capacity(), motions_capacity);
+        assert_eq!(buffer.motion_map.capacity(), map_capacity);
+        assert_eq!(buffer.motion_map.get(&first), Some(&Vec2::NEG_Y));
+        assert_eq!(buffer.motion_map.get(&second), Some(&Vec2::X));
     }
 
     #[test]
