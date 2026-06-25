@@ -69,6 +69,8 @@ pub struct PhysicsWorld {
     active_collisions: HashSet<[u64; 2]>,
     /// Currently active trigger overlaps (normalized).
     active_triggers: HashSet<[u64; 2]>,
+    event_collision_pairs_scratch: HashSet<[u64; 2]>,
+    event_trigger_pairs_scratch: HashSet<[u64; 2]>,
     /// Pending collision events, drained by the caller after each step.
     pub pending_collision_events: Vec<CollisionEvent>,
     /// Pending trigger events, drained by the caller after each step.
@@ -97,6 +99,8 @@ impl PhysicsWorld {
             entity_to_joint: HashMap::new(),
             active_collisions: HashSet::new(),
             active_triggers: HashSet::new(),
+            event_collision_pairs_scratch: HashSet::new(),
+            event_trigger_pairs_scratch: HashSet::new(),
             pending_collision_events: Vec::new(),
             pending_trigger_events: Vec::new(),
             pending_joint_broken_events: Vec::new(),
@@ -394,8 +398,8 @@ impl PhysicsWorld {
     /// Emits `Enter` on the first step a pair is in contact, `Stay` on every subsequent step
     /// while contact persists, and `Exit` on the first step after contact ceases.
     fn collect_events(&mut self) {
-        let mut current_contacts: HashSet<[u64; 2]> = HashSet::new();
-        let mut current_triggers: HashSet<[u64; 2]> = HashSet::new();
+        self.event_collision_pairs_scratch.clear();
+        self.event_trigger_pairs_scratch.clear();
 
         for pair in self.narrow_phase.contact_pairs() {
             let entity_a = match self.collider_to_entity.get(&pair.collider1) {
@@ -412,7 +416,7 @@ impl PhysicsWorld {
             }
 
             let key = Self::pair_key(entity_a, entity_b);
-            current_contacts.insert(key);
+            self.event_collision_pairs_scratch.insert(key);
 
             let kind = if self.active_collisions.contains(&key) {
                 CollisionEventKind::Stay
@@ -452,7 +456,7 @@ impl PhysicsWorld {
         }
 
         for &key in &self.active_collisions {
-            if !current_contacts.contains(&key) {
+            if !self.event_collision_pairs_scratch.contains(&key) {
                 let ea = entity_from_u64(key[0]);
                 let eb = entity_from_u64(key[1]);
                 self.pending_collision_events.push(CollisionEvent {
@@ -481,7 +485,7 @@ impl PhysicsWorld {
             };
 
             let key = Self::pair_key(entity_a, entity_b);
-            current_triggers.insert(key);
+            self.event_trigger_pairs_scratch.insert(key);
 
             let kind = if self.active_triggers.contains(&key) {
                 TriggerEventKind::Stay
@@ -496,7 +500,7 @@ impl PhysicsWorld {
         }
 
         for &key in &self.active_triggers {
-            if !current_triggers.contains(&key) {
+            if !self.event_trigger_pairs_scratch.contains(&key) {
                 let ea = entity_from_u64(key[0]);
                 let eb = entity_from_u64(key[1]);
                 self.pending_trigger_events.push(TriggerEvent {
@@ -507,8 +511,14 @@ impl PhysicsWorld {
             }
         }
 
-        self.active_collisions = current_contacts;
-        self.active_triggers = current_triggers;
+        self.active_collisions.clear();
+        self.active_collisions
+            .extend(self.event_collision_pairs_scratch.iter().copied());
+        self.active_triggers.clear();
+        self.active_triggers
+            .extend(self.event_trigger_pairs_scratch.iter().copied());
+        self.event_collision_pairs_scratch.clear();
+        self.event_trigger_pairs_scratch.clear();
     }
 
     /// Drain and return all pending collision events (Enter, Stay, Exit) since the last call.
@@ -1449,6 +1459,93 @@ mod tests {
             second_enters.is_empty(),
             "Enter should not repeat while overlapping"
         );
+    }
+
+    #[test]
+    fn collect_events_reuses_pair_scratch_sets() {
+        let mut world = PhysicsWorld::new();
+
+        let collision_a = Entity::new(20, 1);
+        let collision_b = Entity::new(21, 1);
+        let body_a = world.insert_body(
+            collision_a,
+            RigidBodyBuilder::dynamic()
+                .gravity_scale(0.0)
+                .translation(Vector::new(0.0, 0.0, 0.0))
+                .build(),
+        );
+        let body_b = world.insert_body(
+            collision_b,
+            RigidBodyBuilder::fixed()
+                .translation(Vector::new(0.5, 0.0, 0.0))
+                .build(),
+        );
+        world.insert_collider(collision_a, ColliderBuilder::ball(1.0).build(), body_a);
+        world.insert_collider(collision_b, ColliderBuilder::ball(1.0).build(), body_b);
+
+        let trigger_a = Entity::new(22, 1);
+        let trigger_b = Entity::new(23, 1);
+        let trigger_body_a = world.insert_body(
+            trigger_a,
+            RigidBodyBuilder::dynamic()
+                .gravity_scale(0.0)
+                .translation(Vector::new(10.0, 0.0, 0.0))
+                .build(),
+        );
+        let trigger_body_b = world.insert_body(
+            trigger_b,
+            RigidBodyBuilder::fixed()
+                .translation(Vector::new(10.5, 0.0, 0.0))
+                .build(),
+        );
+        world.insert_collider(
+            trigger_a,
+            ColliderBuilder::ball(1.0).sensor(true).build(),
+            trigger_body_a,
+        );
+        world.insert_collider(
+            trigger_b,
+            ColliderBuilder::ball(1.0).sensor(true).build(),
+            trigger_body_b,
+        );
+
+        step_world(&mut world, 2);
+        assert!(world
+            .pending_collision_events
+            .iter()
+            .any(|event| matches!(event.kind, CollisionEventKind::Enter)));
+        assert!(world
+            .pending_trigger_events
+            .iter()
+            .any(|event| matches!(event.kind, TriggerEventKind::Enter)));
+        let collision_scratch_capacity = world.event_collision_pairs_scratch.capacity();
+        let trigger_scratch_capacity = world.event_trigger_pairs_scratch.capacity();
+        assert!(collision_scratch_capacity >= world.active_collisions.len());
+        assert!(trigger_scratch_capacity >= world.active_triggers.len());
+        assert!(world.event_collision_pairs_scratch.is_empty());
+        assert!(world.event_trigger_pairs_scratch.is_empty());
+        world.pending_collision_events.clear();
+        world.pending_trigger_events.clear();
+
+        step_world(&mut world, 1);
+        assert_eq!(
+            world.event_collision_pairs_scratch.capacity(),
+            collision_scratch_capacity
+        );
+        assert_eq!(
+            world.event_trigger_pairs_scratch.capacity(),
+            trigger_scratch_capacity
+        );
+        assert!(world.event_collision_pairs_scratch.is_empty());
+        assert!(world.event_trigger_pairs_scratch.is_empty());
+        assert!(world
+            .pending_collision_events
+            .iter()
+            .any(|event| matches!(event.kind, CollisionEventKind::Stay)));
+        assert!(world
+            .pending_trigger_events
+            .iter()
+            .any(|event| matches!(event.kind, TriggerEventKind::Stay)));
     }
 
     #[test]
