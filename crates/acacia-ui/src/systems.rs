@@ -3754,6 +3754,163 @@ mod tests {
     }
 
     #[test]
+    fn runtime_style_transition_repaints_nested_absolute_panel() {
+        let doc = crate::parse_ui_document(
+            r##"
+            <html>
+              <head>
+                <style>
+                  html, body, #title-screen, #game-screen, #howto { display: flex; }
+                  html, body {
+                    width: 100%;
+                    height: 100%;
+                    margin: 0;
+                    padding: 0;
+                  }
+                  body {
+                    flex-direction: column;
+                  }
+                  #title-screen {
+                    width: 100%;
+                    height: 100%;
+                    position: relative;
+                    left: 0px;
+                    top: 0px;
+                    background-color: #ff0000;
+                  }
+                  #game-screen {
+                    width: 100%;
+                    height: 100%;
+                    position: absolute;
+                    left: -2000px;
+                    top: 0px;
+                    flex-direction: column;
+                  }
+                  #howto {
+                    width: 100px;
+                    height: 50px;
+                    position: absolute;
+                    left: -2000px;
+                    top: 10px;
+                    background-color: transparent;
+                    background-image: url("project://assets/ui/chrome/instructions.png");
+                    color: #373737;
+                  }
+                </style>
+              </head>
+              <body>
+                <div id="title-screen"></div>
+                <div id="game-screen">
+                  <div id="howto">How to play</div>
+                </div>
+              </body>
+            </html>
+            "##,
+        );
+        let mut state = build_canvas_state_from_doc(
+            &doc,
+            None,
+            crate::canvas::RenderMode::ScreenSpaceOverlay,
+            CanvasScaleMode::ScaleWithScreenSize,
+            PRIMARY_WINDOW_ID,
+            0,
+            None,
+            None,
+            [1344.0, 768.0],
+            CanvasScreenMatchMode::MatchWidthOrHeight,
+            0.5,
+            100.0,
+            [1.0, 1.0],
+            true,
+            false,
+        );
+        resolve_styles_for_canvas(&mut state, 0.0);
+        let title = state
+            .dom
+            .query_selector("#title-screen")
+            .expect("title screen");
+        let game = state
+            .dom
+            .query_selector("#game-screen")
+            .expect("game screen");
+        let howto = state.dom.query_selector("#howto").expect("howto");
+
+        set_inline_style_property(&mut state, title, "left", "-2000px");
+        set_inline_style_property(&mut state, title, "opacity", "0");
+        set_inline_style_property(&mut state, game, "left", "0px");
+        set_inline_style_property(&mut state, howto, "left", "253px");
+        set_inline_style_property(&mut state, howto, "top", "160px");
+
+        let mut world = World::new();
+        world.insert_resource(WindowState {
+            width: 2560,
+            height: 1440,
+            scale_factor: 2.0,
+            ..WindowState::default()
+        });
+        world.insert_resource(UiFrameContext::default());
+        world.insert_resource(UiDocumentStore::new());
+        world.insert_resource(FontSystem::new());
+        world.insert_resource(GlyphAtlas::new());
+        world.insert_resource(UiDrawList::new());
+        world.insert_resource(UiOverlayDrawList::new());
+        world.insert_resource(UiScreenCameraDrawList::new());
+        world.insert_resource(UiWorldSpaceDrawList::new());
+        let entity = world.spawn();
+        world
+            .resource_mut::<UiDocumentStore>()
+            .insert(entity, state);
+
+        ui_frame_context_system(&mut world);
+        ui_style_resolution_system(&mut world);
+        ui_layout_system(&mut world);
+        ui_text_shaping_system(&mut world);
+        ui_paint_system(&mut world);
+
+        let draw_list = world.resource::<UiDrawList>();
+        assert!(
+            draw_list.image_instances.iter().any(|image| {
+                image.position == [253.0, 160.0]
+                    && image.size == [100.0, 50.0]
+                    && image.color[3] > 0.9
+            }),
+            "runtime style writes should repaint visible nested image-backed how-to panel, images: {:?}",
+            draw_list.image_instances
+        );
+        assert!(
+            draw_list
+                .text_instances
+                .iter()
+                .any(|text| text.position[0] >= 253.0 && text.position[1] >= 160.0),
+            "runtime style writes should repaint nested how-to text, text: {:?}",
+            draw_list.text_instances
+        );
+    }
+
+    fn set_inline_style_property(
+        state: &mut UICanvasState,
+        node_index: u32,
+        property: &str,
+        value: &str,
+    ) {
+        let attr_name = format!("style:{property}");
+        let node = state.dom.node_mut(node_index);
+        if let Some((_, existing)) = node
+            .attributes
+            .iter_mut()
+            .find(|(key, _)| key == &attr_name)
+        {
+            *existing = value.to_owned();
+        } else {
+            node.attributes.push((attr_name, value.to_owned()));
+        }
+        state.dom.mark_dirty(
+            node_index,
+            DirtyFlags::STYLE_DIRTY | DirtyFlags::LAYOUT_DIRTY | DirtyFlags::PAINT_DIRTY,
+        );
+    }
+
+    #[test]
     fn css_load_system_drops_unresolvable_pending_key() {
         let mut world = World::new();
         world.insert_resource(UiDocumentStore::new());

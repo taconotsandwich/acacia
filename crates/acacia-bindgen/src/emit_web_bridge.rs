@@ -373,7 +373,6 @@ fn pointer_spec(
     let base = base_type(inner);
     let element_size = fixed_type_size(model, base).unwrap_or(4);
     let align = fixed_type_align(model, base);
-    let length_param = length_param_index(func, index, base);
     let fixed_bytes = fixed_bytes_for_pointer(param, base);
     let c_string_array = param.ty.starts_with("*const *const u8");
     let string_out = param.ty == "*mut *const u8"
@@ -383,6 +382,11 @@ fn pointer_spec(
                 | "acacia_ui_element_get_attribute"
                 | "acacia_ui_element_get_style"
         );
+    let length_param = if string_out {
+        string_output_length_param_index(func, index)
+    } else {
+        length_param_index(func, index, base)
+    };
     let unsupported = pointer_depth > 1 && !c_string_array && !string_out;
     Some(PointerSpec {
         inner: base.to_string(),
@@ -396,6 +400,36 @@ fn pointer_spec(
         string_out,
         unsupported,
     })
+}
+
+fn string_output_length_param_index(func: &FunctionDesc, index: usize) -> Option<usize> {
+    let param = &func.params[index];
+    let stem = param
+        .name
+        .strip_suffix("_ptr")
+        .or_else(|| param.name.strip_prefix("out_"))
+        .unwrap_or(&param.name);
+    let candidates = [
+        format!("{stem}_len"),
+        format!("{stem}_length"),
+        "out_len".to_string(),
+        "out_length".to_string(),
+    ];
+    for (candidate_index, candidate) in func.params.iter().enumerate() {
+        if candidate_index == index {
+            continue;
+        }
+        let Some(inner) = candidate.ty.strip_prefix("*mut ") else {
+            continue;
+        };
+        if !is_integer_type(inner) {
+            continue;
+        }
+        if candidates.iter().any(|name| name == &candidate.name) {
+            return Some(candidate_index);
+        }
+    }
+    None
 }
 
 fn length_param_index(func: &FunctionDesc, index: usize, inner: &str) -> Option<usize> {
@@ -817,11 +851,17 @@ class AcaciaWebBridge {
     const dotView = new DataView(dotHeap.buffer);
     if (rustStringPtr === 0 || rustLen <= 0) {
       dotView.setUint32(item.dotPtr, 0, true);
+      if (lenItem && lenItem.kind === "ptr") {
+        dotView.setInt32(lenItem.dotPtr, 0, true);
+      }
       return;
     }
     const dotStringPtr = dotMalloc(rustLen);
     dotHeap.set(this.rustHeap().subarray(rustStringPtr, rustStringPtr + rustLen), dotStringPtr);
     dotView.setUint32(item.dotPtr, dotStringPtr, true);
+    if (lenItem && lenItem.kind === "ptr") {
+      dotView.setInt32(lenItem.dotPtr, rustLen, true);
+    }
     if (typeof this.rust.acacia_ui_free_string === "function") {
       this.rust.acacia_ui_free_string(rustStringPtr, rustLen);
     }
@@ -1262,5 +1302,48 @@ mod tests {
         assert!(content.contains(
             "EMSCRIPTEN_KEEPALIVE int32_t acacia_ui_free_string(const uint8_t* ptr, int32_t len)"
         ));
+    }
+
+    #[test]
+    fn js_bridge_pairs_string_output_with_mutable_length_pointer() {
+        let model = ApiModel::load_str(
+            r#"
+            [[types]]
+            name = "StatusCode"
+            kind = "enum"
+            variants = ["Ok", "ComponentNotFound"]
+
+            [[types]]
+            name = "u64"
+            kind = "primitive"
+
+            [[types]]
+            name = "u8"
+            kind = "primitive"
+
+            [[types]]
+            name = "i32"
+            kind = "primitive"
+
+            [[functions]]
+            name = "acacia_ui_element_get_style"
+            returns = "StatusCode"
+            params = [
+                { name = "element_handle", type = "u64" },
+                { name = "property_ptr", type = "*const u8" },
+                { name = "property_len", type = "i32" },
+                { name = "out_ptr", type = "*mut *const u8" },
+                { name = "out_len", type = "*mut i32" },
+            ]
+        "#,
+        )
+        .unwrap();
+
+        let content = emit_web_bridge_js(&model);
+        assert!(content.contains(
+            "{ kind: \"ptr\", inner: \"u8\", size: 1, align: 1, mutable: true, pointerDepth: 2, lengthParam: 4, stringOut: true },"
+        ));
+        assert!(content.contains("dotView.setInt32(lenItem.dotPtr, 0, true);"));
+        assert!(content.contains("dotView.setInt32(lenItem.dotPtr, rustLen, true);"));
     }
 }

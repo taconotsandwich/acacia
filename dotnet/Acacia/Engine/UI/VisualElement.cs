@@ -690,14 +690,7 @@ public class VisualElement
             var status = NativeMethods.acacia_ui_element_get_text(
                 NativeHandle, (nint)(&outPtr), (nint)(&outLen));
             ThrowIfFailed(status, "Failed to read UI element text");
-            if (outLen == 0)
-            {
-                return string.Empty;
-            }
-
-            var result = Encoding.UTF8.GetString((byte*)outPtr, outLen);
-            NativeMethods.acacia_ui_free_string(outPtr, outLen);
-            return result;
+            return DecodeNativeTextOutput(outPtr, outLen);
         }
     }
 
@@ -759,14 +752,7 @@ public class VisualElement
                 ThrowIfFailed(status, "Failed to read UI element attribute");
             }
 
-            if (outPtr == 0 || outLen == 0)
-            {
-                return null;
-            }
-
-            var result = Encoding.UTF8.GetString((byte*)outPtr, outLen);
-            NativeMethods.acacia_ui_free_string(outPtr, outLen);
-            return result;
+            return DecodeNativeOptionalStringOutput(outPtr, outLen);
         }
     }
 
@@ -814,11 +800,34 @@ public class VisualElement
                 ThrowIfFailed(status, "Failed to read UI element style");
             }
 
-            if (outLen == 0)
-            {
-                return null;
-            }
+            return DecodeNativeOptionalStringOutput(outPtr, outLen);
+        }
+    }
 
+    internal static string DecodeNativeTextOutput(nint outPtr, int outLen)
+    {
+        if (outPtr == 0 || outLen == 0)
+        {
+            return string.Empty;
+        }
+
+        unsafe
+        {
+            var result = Encoding.UTF8.GetString((byte*)outPtr, outLen);
+            NativeMethods.acacia_ui_free_string(outPtr, outLen);
+            return result;
+        }
+    }
+
+    internal static string? DecodeNativeOptionalStringOutput(nint outPtr, int outLen)
+    {
+        if (outPtr == 0 || outLen == 0)
+        {
+            return null;
+        }
+
+        unsafe
+        {
             var result = Encoding.UTF8.GetString((byte*)outPtr, outLen);
             NativeMethods.acacia_ui_free_string(outPtr, outLen);
             return result;

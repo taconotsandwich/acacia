@@ -27,6 +27,8 @@ use acacia_render::cutscene::VideoCutscene;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
 use acacia_render::{FrameTarget, RenderTargetSettings, FRAME_TARGET_GRAPH_OUTPUT};
+use std::collections::HashSet;
+use std::sync::{Mutex, OnceLock};
 
 use crate::unlit::FullscreenPipelineRes;
 
@@ -74,10 +76,7 @@ impl RenderFeature for VideoCutsceneFeature {
         // target. It round-trips only when that target re-encodes on store.
         // Warn rather than silently mis-color.
         if !target_format.is_srgb() {
-            tracing::warn!(
-                "video_cutscene: target {target} format {target_format:?} is not sRGB; the \
-                 cutscene assumes an sRGB target and will be color-incorrect with this format"
-            );
+            warn_non_srgb_target_once(target, target_format);
         }
 
         graph.add_pass("video_cutscene", |b| {
@@ -132,6 +131,20 @@ impl RenderFeature for VideoCutsceneFeature {
                 pass.draw(0..3, 0..1);
             });
         });
+    }
+}
+
+fn warn_non_srgb_target_once(target: &'static str, target_format: wgpu::TextureFormat) {
+    static WARNED: OnceLock<Mutex<HashSet<(&'static str, wgpu::TextureFormat)>>> = OnceLock::new();
+    let warned = WARNED.get_or_init(|| Mutex::new(HashSet::new()));
+    let Ok(mut warned) = warned.lock() else {
+        return;
+    };
+    if warned.insert((target, target_format)) {
+        tracing::warn!(
+            "video_cutscene: target {target} format {target_format:?} is not sRGB; the \
+             cutscene assumes an sRGB target and will be color-incorrect with this format"
+        );
     }
 }
 

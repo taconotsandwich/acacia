@@ -243,6 +243,20 @@ public sealed class UiApiTests
     }
 
     [Fact]
+    public void NativeTextOutput_NullPointerMeansEmptyText()
+    {
+        Assert.Equal(string.Empty, VisualElement.DecodeNativeTextOutput(0, 0));
+        Assert.Equal(string.Empty, VisualElement.DecodeNativeTextOutput(0, 12));
+    }
+
+    [Fact]
+    public void NativeOptionalStringOutput_NullPointerMeansMissingValue()
+    {
+        Assert.Null(VisualElement.DecodeNativeOptionalStringOutput(0, 0));
+        Assert.Null(VisualElement.DecodeNativeOptionalStringOutput(0, 12));
+    }
+
+    [Fact]
     public void PublishManagedEvent_DispatchesElementCallbacksAndBubbles()
     {
         var root = new Panel();

@@ -2557,6 +2557,35 @@ mod tests {
     }
 
     #[test]
+    fn get_missing_style_writes_empty_output() {
+        let mut world = setup();
+        set_world_ptr(&mut world as *mut World);
+
+        let (ffi_e, _) = setup_with_canvas(&mut world);
+
+        let selector = b"div";
+        let mut handle: u64 = 0;
+        unsafe { acacia_ui_query(ffi_e, selector.as_ptr(), selector.len() as i32, &mut handle) };
+
+        let prop = b"background-color";
+        let mut ptr: *const u8 = std::ptr::dangling();
+        let mut len: i32 = 123;
+        let status = unsafe {
+            acacia_ui_element_get_style(
+                handle,
+                prop.as_ptr(),
+                prop.len() as i32,
+                &mut ptr,
+                &mut len,
+            )
+        };
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(len, 0);
+
+        clear_world_ptr();
+    }
+
+    #[test]
     fn set_style_same_value_does_not_dirty_dom() {
         let mut world = setup();
         let (ffi_e, entity) = setup_with_canvas(&mut world);

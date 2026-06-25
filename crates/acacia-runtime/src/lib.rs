@@ -31,7 +31,65 @@ pub fn init_logging() {
 }
 
 #[cfg(target_arch = "wasm32")]
-pub fn init_logging() {}
+pub fn init_logging() {
+    let _ = tracing_subscriber::fmt()
+        .with_env_filter(
+            tracing_subscriber::EnvFilter::try_from_default_env()
+                .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info")),
+        )
+        .with_ansi(false)
+        .without_time()
+        .with_writer(web_console::MakeWebConsoleWriter)
+        .try_init();
+}
+
+#[cfg(target_arch = "wasm32")]
+mod web_console {
+    use std::io::{self, Write};
+
+    use tracing_subscriber::fmt::MakeWriter;
+
+    pub struct MakeWebConsoleWriter;
+
+    impl<'a> MakeWriter<'a> for MakeWebConsoleWriter {
+        type Writer = WebConsoleWriter;
+
+        fn make_writer(&'a self) -> Self::Writer {
+            WebConsoleWriter { buf: Vec::new() }
+        }
+    }
+
+    pub struct WebConsoleWriter {
+        buf: Vec<u8>,
+    }
+
+    impl Write for WebConsoleWriter {
+        fn write(&mut self, data: &[u8]) -> io::Result<usize> {
+            self.buf.extend_from_slice(data);
+            Ok(data.len())
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    impl Drop for WebConsoleWriter {
+        fn drop(&mut self) {
+            if self.buf.is_empty() {
+                return;
+            }
+            while matches!(self.buf.last(), Some(b'\n' | b'\r')) {
+                self.buf.pop();
+            }
+            if self.buf.is_empty() {
+                return;
+            }
+            let message = String::from_utf8_lossy(&self.buf);
+            web_sys::console::log_1(&message.as_ref().into());
+        }
+    }
+}
 
 /// Bridges `tracing` formatted output to the Android system log so it is
 /// visible through `adb logcat`. Each event is buffered and emitted as a single
