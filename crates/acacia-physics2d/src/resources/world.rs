@@ -82,6 +82,7 @@ pub struct PhysicsWorld2D {
     pub(crate) pending_trigger_events: Vec<TriggerEvent2D>,
     /// Filled by the joint-break-check system, drained by the publish system.
     pub(crate) pending_joint_break_events: Vec<JointBreakEvent2D>,
+    cleanup_tracked_entities: Vec<Entity>,
 }
 
 impl PhysicsWorld2D {
@@ -108,6 +109,7 @@ impl PhysicsWorld2D {
             pending_collision_events: Vec::new(),
             pending_trigger_events: Vec::new(),
             pending_joint_break_events: Vec::new(),
+            cleanup_tracked_entities: Vec::new(),
         }
     }
 
@@ -299,21 +301,27 @@ impl PhysicsWorld2D {
     /// - Walk `entity_to_joint` and remove any entries whose rapier handle is
     ///   no longer valid (those bodies were transitively removed above).
     pub fn cleanup_dead(&mut self, alive: &HashSet<Entity>) {
-        let tracked: Vec<Entity> = self.entity_to_body.keys().copied().collect();
-        for e in tracked {
+        self.cleanup_tracked_entities.clear();
+        self.cleanup_tracked_entities
+            .extend(self.entity_to_body.keys().copied());
+        while let Some(e) = self.cleanup_tracked_entities.pop() {
             if !alive.contains(&e) {
                 self.remove_body(e);
             }
         }
-        let tracked_cols: Vec<Entity> = self.entity_to_collider.keys().copied().collect();
-        for e in tracked_cols {
+        self.cleanup_tracked_entities.clear();
+        self.cleanup_tracked_entities
+            .extend(self.entity_to_collider.keys().copied());
+        while let Some(e) = self.cleanup_tracked_entities.pop() {
             if !alive.contains(&e) {
                 self.remove_collider(e);
             }
         }
         // Drop joint entries whose owning ECS entity no longer exists.
-        let tracked_joints: Vec<Entity> = self.entity_to_joint.keys().copied().collect();
-        for e in tracked_joints {
+        self.cleanup_tracked_entities.clear();
+        self.cleanup_tracked_entities
+            .extend(self.entity_to_joint.keys().copied());
+        while let Some(e) = self.cleanup_tracked_entities.pop() {
             if !alive.contains(&e) {
                 self.remove_joint(e);
             }
@@ -983,6 +991,7 @@ impl Resource for PhysicsWorld2D {}
 /// plugin build time; additional worlds are created lazily on first sync.
 pub struct PhysicsWorlds2D {
     worlds: HashMap<World2DId, PhysicsWorld2D>,
+    cleanup_live_entities: HashSet<Entity>,
     /// Gravity applied to newly-created worlds. Set once at plugin build from
     /// `Physics2DConfig.gravity`. Runtime mutation does NOT retroactively
     /// affect existing worlds.
@@ -993,6 +1002,7 @@ impl Default for PhysicsWorlds2D {
     fn default() -> Self {
         Self {
             worlds: HashMap::new(),
+            cleanup_live_entities: HashSet::new(),
             default_gravity: Vec2::new(0.0, -9.81),
         }
     }
@@ -1027,6 +1037,18 @@ impl PhysicsWorlds2D {
 
     pub fn iter(&self) -> impl Iterator<Item = (&World2DId, &PhysicsWorld2D)> {
         self.worlds.iter()
+    }
+
+    pub(crate) fn cleanup_live_entities_mut(&mut self) -> &mut HashSet<Entity> {
+        self.cleanup_live_entities.clear();
+        &mut self.cleanup_live_entities
+    }
+
+    pub(crate) fn cleanup_dead_all(&mut self) {
+        let alive = &self.cleanup_live_entities;
+        for (_, world) in self.worlds.iter_mut() {
+            world.cleanup_dead(alive);
+        }
     }
 
     /// Step every world at the given `dt`.
@@ -1255,5 +1277,45 @@ mod tests {
         assert_eq!(w.body_count(), 1);
         assert!(w.lookup_body(alive).is_some());
         assert!(w.lookup_body(dead).is_none());
+    }
+
+    #[test]
+    fn cleanup_dead_reuses_tracked_entity_scratch() {
+        let mut w = PhysicsWorld2D::new(Vec2::ZERO);
+        let rb = Rigidbody2D::default();
+        let mut alive_set: HashSet<Entity> = HashSet::new();
+        for index in 0..32 {
+            let entity = Entity::new(index, 1);
+            w.sync_entity(entity, &rb, Vec2::ZERO, 0.0, None, None, None, None);
+            alive_set.insert(entity);
+        }
+
+        w.cleanup_dead(&alive_set);
+        let capacity = w.cleanup_tracked_entities.capacity();
+        assert!(capacity >= 32);
+        assert!(w.cleanup_tracked_entities.is_empty());
+
+        w.cleanup_dead(&alive_set);
+        assert_eq!(w.cleanup_tracked_entities.capacity(), capacity);
+        assert!(w.cleanup_tracked_entities.is_empty());
+    }
+
+    #[test]
+    fn physics_worlds_cleanup_alive_set_reuses_capacity() {
+        let mut worlds = PhysicsWorlds2D::default();
+        let capacity = {
+            let alive = worlds.cleanup_live_entities_mut();
+            for index in 0..64 {
+                alive.insert(Entity::new(index, 1));
+            }
+            alive.capacity()
+        };
+        assert!(capacity >= 64);
+
+        worlds.cleanup_dead_all();
+
+        let alive = worlds.cleanup_live_entities_mut();
+        assert_eq!(alive.capacity(), capacity);
+        assert!(alive.is_empty());
     }
 }
