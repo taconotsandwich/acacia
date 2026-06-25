@@ -128,6 +128,13 @@ impl Default for PixelsPerUnit {
 
 impl Resource for PixelsPerUnit {}
 
+#[derive(Default)]
+pub(crate) struct Camera2DSyncScratch {
+    entities: Vec<Entity>,
+}
+
+impl Resource for Camera2DSyncScratch {}
+
 /// Compute the orthographic projection bounds for the given camera + screen +
 /// pixels-per-unit. Used both by the projection-sync system and by the
 /// `viewport_rect` helper.
@@ -168,14 +175,17 @@ pub fn sync_camera2d_projection_system(world: &mut acacia_ecs::world::World) {
         .copied()
         .unwrap_or_default();
 
-    let mut entities: Vec<Entity> = Vec::new();
+    let mut scratch = world
+        .remove_resource::<Camera2DSyncScratch>()
+        .expect("Camera2DSyncScratch resource missing");
+    scratch.entities.clear();
     for table in world.archetypes().tables_iter() {
         if table.has_component(cam2d_tid) && table.has_component(camera_tid) {
-            entities.extend_from_slice(table.entities());
+            scratch.entities.extend_from_slice(table.entities());
         }
     }
 
-    for entity in entities {
+    for entity in scratch.entities.iter().copied() {
         let cam2d = match world.get_component::<Camera2D>(entity) {
             Some(c) => *c,
             None => continue,
@@ -204,6 +214,9 @@ pub fn sync_camera2d_projection_system(world: &mut acacia_ecs::world::World) {
 
         world.add_component(entity, camera);
     }
+
+    scratch.entities.clear();
+    world.insert_resource(scratch);
 }
 
 /// Compute the camera's viewport rect in world space.
@@ -369,6 +382,51 @@ mod tests {
         assert_eq!(DEFAULT_FAR, 1000.0);
         assert_eq!(DEFAULT_ZOOM, 1.0);
         assert_eq!(DEFAULT_PIXELS_PER_UNIT, 100.0);
+    }
+
+    #[test]
+    fn sync_camera2d_projection_reuses_entity_scratch() {
+        let mut world = acacia_ecs::World::new();
+        world.register_component::<Camera2D>("Camera2D");
+        world.register_component::<Camera3D>("Camera3D");
+        world.insert_resource(ScreenSize {
+            width: 800,
+            height: 600,
+        });
+        world.insert_resource(PixelsPerUnit(100.0));
+        world.insert_resource(Camera2DSyncScratch::default());
+
+        let mut first = None;
+        for index in 0..32 {
+            let entity = world.spawn();
+            if first.is_none() {
+                first = Some(entity);
+            }
+            world.add_component(
+                entity,
+                Camera2D {
+                    priority: index,
+                    ..Default::default()
+                },
+            );
+            world.add_component(entity, Camera3D::default());
+        }
+
+        sync_camera2d_projection_system(&mut world);
+        let capacity = world.resource::<Camera2DSyncScratch>().entities.capacity();
+        assert!(capacity >= 32);
+        assert!(world.resource::<Camera2DSyncScratch>().entities.is_empty());
+
+        let first_camera = world.get_component::<Camera3D>(first.unwrap()).unwrap();
+        assert!(matches!(
+            first_camera.projection,
+            Projection::Orthographic { .. }
+        ));
+
+        sync_camera2d_projection_system(&mut world);
+        let scratch = world.resource::<Camera2DSyncScratch>();
+        assert_eq!(scratch.entities.capacity(), capacity);
+        assert!(scratch.entities.is_empty());
     }
 
     #[test]

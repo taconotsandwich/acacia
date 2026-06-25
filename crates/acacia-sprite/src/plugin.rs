@@ -15,7 +15,9 @@ use acacia_node::NodeComponentRegistry;
 
 use crate::animation::{animator2d_tick_system, Animator2D};
 use crate::animator2d_serde::register_animator2d_descriptor;
-use crate::camera2d::{sync_camera2d_projection_system, Camera2D, PixelsPerUnit, ScreenSize};
+use crate::camera2d::{
+    sync_camera2d_projection_system, Camera2D, Camera2DSyncScratch, PixelsPerUnit, ScreenSize,
+};
 use crate::camera2d_serde::register_camera2d_descriptor;
 use crate::light2d_viewport::register_light2d_viewport_system;
 use crate::loader::{AnimationClip2DLoader, SpriteLoader, TextureAtlasLoader};
@@ -79,6 +81,9 @@ impl Plugin for SpritePlugin {
         }
         if app.world.get_resource::<ScreenSize>().is_none() {
             app.add_resource(ScreenSize::default());
+        }
+        if app.world.get_resource::<Camera2DSyncScratch>().is_none() {
+            app.add_resource(Camera2DSyncScratch::default());
         }
         if app.world.get_resource::<VisibilityBitset2D>().is_none() {
             app.add_resource(VisibilityBitset2D::new());
