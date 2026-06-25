@@ -149,6 +149,8 @@ impl World {
             }
         }
 
+        let mut child_stack = Vec::new();
+
         // For each root: parent_changed = false (no parent).
         // If the root's LocalTransform2D is dirty, rewrite GlobalTransform2D
         // and mark parent_changed = true for the subtree. Otherwise skip.
@@ -168,7 +170,14 @@ impl World {
                 global_changed =
                     self.write_global_transform_2d_if_changed(root, global, global_tid);
             }
-            self.propagate_children_2d(root, global_changed, local_tid, global_tid, children_tid);
+            self.propagate_children_2d(
+                root,
+                global_changed,
+                local_tid,
+                global_tid,
+                children_tid,
+                &mut child_stack,
+            );
         }
     }
 
@@ -179,53 +188,57 @@ impl World {
         local_tid: ComponentTypeId,
         global_tid: ComponentTypeId,
         children_tid: ComponentTypeId,
+        child_stack: &mut Vec<(Entity, Entity, bool)>,
     ) {
-        let children = self
-            .get_component_by_id::<Children>(entity, children_tid)
-            .map(|c| c.0.clone());
+        self.enqueue_transform_children_2d(child_stack, entity, parent_changed, children_tid);
 
-        if let Some(children) = children {
-            for &child in &children {
-                if !self.is_alive(child) {
-                    continue;
-                }
+        while let Some((parent, child, parent_changed)) = child_stack.pop() {
+            if !self.is_alive(child) {
+                continue;
+            }
 
-                let needs_update =
-                    parent_changed || self.is_local_transform_2d_dirty(child, local_tid);
+            let needs_update = parent_changed || self.is_local_transform_2d_dirty(child, local_tid);
 
-                if needs_update {
-                    let child_local =
-                        match self.get_component_by_id::<LocalTransform2D>(child, local_tid) {
-                            Some(lt) => *lt,
-                            None => continue,
-                        };
+            if needs_update {
+                let child_local =
+                    match self.get_component_by_id::<LocalTransform2D>(child, local_tid) {
+                        Some(lt) => *lt,
+                        None => continue,
+                    };
 
-                    let parent_global =
-                        match self.get_component_by_id::<GlobalTransform2D>(entity, global_tid) {
-                            Some(gt) => *gt,
-                            None => continue,
-                        };
+                let parent_global =
+                    match self.get_component_by_id::<GlobalTransform2D>(parent, global_tid) {
+                        Some(gt) => *gt,
+                        None => continue,
+                    };
 
-                    let child_global = combine_2d(&parent_global, &child_local);
-                    let global_changed =
-                        self.write_global_transform_2d_if_changed(child, child_global, global_tid);
-                    self.propagate_children_2d(
-                        child,
-                        global_changed,
-                        local_tid,
-                        global_tid,
-                        children_tid,
-                    );
-                    continue;
-                }
-
-                self.propagate_children_2d(
+                let child_global = combine_2d(&parent_global, &child_local);
+                let global_changed =
+                    self.write_global_transform_2d_if_changed(child, child_global, global_tid);
+                self.enqueue_transform_children_2d(
+                    child_stack,
                     child,
-                    needs_update,
-                    local_tid,
-                    global_tid,
+                    global_changed,
                     children_tid,
                 );
+                continue;
+            }
+
+            self.enqueue_transform_children_2d(child_stack, child, needs_update, children_tid);
+        }
+    }
+
+    fn enqueue_transform_children_2d(
+        &self,
+        child_stack: &mut Vec<(Entity, Entity, bool)>,
+        parent: Entity,
+        parent_changed: bool,
+        children_tid: ComponentTypeId,
+    ) {
+        if let Some(children) = self.get_component_by_id::<Children>(parent, children_tid) {
+            child_stack.reserve(children.0.len());
+            for &child in children.0.iter().rev() {
+                child_stack.push((parent, child, parent_changed));
             }
         }
     }

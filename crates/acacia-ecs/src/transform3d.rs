@@ -103,6 +103,8 @@ impl World {
             }
         }
 
+        let mut child_stack = Vec::new();
+
         // For each root: parent_changed = false (no parent).
         // If the root's LocalTransform3D is dirty, recompute GlobalTransform3D and
         // mark parent_changed = true for the subtree.  Otherwise skip.
@@ -122,7 +124,14 @@ impl World {
                 global_changed =
                     self.write_global_transform_3d_if_changed(root, global, global_tid);
             }
-            self.propagate_children(root, global_changed, local_tid, global_tid, children_tid);
+            self.propagate_children(
+                root,
+                global_changed,
+                local_tid,
+                global_tid,
+                children_tid,
+                &mut child_stack,
+            );
         }
     }
 
@@ -133,53 +142,52 @@ impl World {
         local_tid: ComponentTypeId,
         global_tid: ComponentTypeId,
         children_tid: ComponentTypeId,
+        child_stack: &mut Vec<(Entity, Entity, bool)>,
     ) {
-        // Clone children list to avoid borrow conflict.
-        let children = self
-            .get_component_by_id::<Children>(entity, children_tid)
-            .map(|c| c.0.clone());
+        self.enqueue_transform_children(child_stack, entity, parent_changed, children_tid);
 
-        if let Some(children) = children {
-            for &child in &children {
-                if !self.is_alive(child) {
-                    continue;
-                }
+        while let Some((parent, child, parent_changed)) = child_stack.pop() {
+            if !self.is_alive(child) {
+                continue;
+            }
 
-                let needs_update =
-                    parent_changed || self.is_local_transform_dirty(child, local_tid);
+            let needs_update = parent_changed || self.is_local_transform_dirty(child, local_tid);
 
-                if needs_update {
-                    let child_local =
-                        match self.get_component_by_id::<LocalTransform3D>(child, local_tid) {
-                            Some(lt) => *lt,
-                            None => continue,
-                        };
+            if needs_update {
+                let child_local =
+                    match self.get_component_by_id::<LocalTransform3D>(child, local_tid) {
+                        Some(lt) => *lt,
+                        None => continue,
+                    };
 
-                    // Read parent's GlobalTransform3D (just written above or from a
-                    // previous propagation pass).
-                    let parent_global =
-                        match self.get_component_by_id::<GlobalTransform3D>(entity, global_tid) {
-                            Some(gt) => *gt,
-                            None => continue,
-                        };
+                let parent_global =
+                    match self.get_component_by_id::<GlobalTransform3D>(parent, global_tid) {
+                        Some(gt) => *gt,
+                        None => continue,
+                    };
 
-                    let child_global = combine(&parent_global, &child_local);
-                    let global_changed =
-                        self.write_global_transform_3d_if_changed(child, child_global, global_tid);
-                    self.propagate_children(
-                        child,
-                        global_changed,
-                        local_tid,
-                        global_tid,
-                        children_tid,
-                    );
-                    continue;
-                }
+                let child_global = combine(&parent_global, &child_local);
+                let global_changed =
+                    self.write_global_transform_3d_if_changed(child, child_global, global_tid);
+                self.enqueue_transform_children(child_stack, child, global_changed, children_tid);
+                continue;
+            }
 
-                // Recurse.  If we updated this child, its children may need
-                // updating too (parent_changed = true).  If we skipped it, only
-                // dirty descendants matter (parent_changed = false).
-                self.propagate_children(child, needs_update, local_tid, global_tid, children_tid);
+            self.enqueue_transform_children(child_stack, child, needs_update, children_tid);
+        }
+    }
+
+    fn enqueue_transform_children(
+        &self,
+        child_stack: &mut Vec<(Entity, Entity, bool)>,
+        parent: Entity,
+        parent_changed: bool,
+        children_tid: ComponentTypeId,
+    ) {
+        if let Some(children) = self.get_component_by_id::<Children>(parent, children_tid) {
+            child_stack.reserve(children.0.len());
+            for &child in children.0.iter().rev() {
+                child_stack.push((parent, child, parent_changed));
             }
         }
     }
