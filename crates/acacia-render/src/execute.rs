@@ -441,13 +441,11 @@ impl RenderGraph {
             }
 
             // Release resources whose last use was this pass.
-            let to_release: Vec<_> = compiled
+            for (&res_id, _) in compiled
                 .resource_lifetimes
                 .iter()
                 .filter(|(_, lt)| lt.last_use == pass_index)
-                .map(|(&res_id, _)| res_id)
-                .collect();
-            for res_id in to_release {
+            {
                 allocations.release(res_id, pool, buffer_pool);
             }
         }
