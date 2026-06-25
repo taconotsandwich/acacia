@@ -206,6 +206,12 @@ format_version = 1
 [[node]]
 id = "{node_id}"
 name = "Root"
+dimension = "3d"
+
+[node.transform_3d]
+position = [0.0, 0.0, 0.0]
+rotation = [0.0, 0.0, 0.0, 1.0]
+scale = [1.0, 1.0, 1.0]
 "#
         )
     }
