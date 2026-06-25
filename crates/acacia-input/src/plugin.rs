@@ -664,6 +664,7 @@ pub fn input_poll(mut input: acacia_ecs::system::param::ResMut<InputResource>) {
 /// Inspect the polled events to determine which device type is dominant this
 /// frame. If it differs from `input.active_scheme`, update the scheme and
 /// record a `SchemeChangedEvent` in `input.pending_scheme_changes`.
+#[cfg(test)]
 fn detect_and_update_scheme(events: &[RawInputEvent], input: &mut InputResource) {
     let detected_scheme = detect_scheme(events, &input.action_maps);
     apply_detected_scheme(detected_scheme, input);
