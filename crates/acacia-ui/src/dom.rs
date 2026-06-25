@@ -83,17 +83,14 @@ impl DomTree {
                 current = parent.parent;
             }
         }
-        // Propagate STYLE_DIRTY down to all descendants (iterative BFS)
+        // Propagate STYLE_DIRTY down to all descendants without recursive calls.
         if flags.intersects(DirtyFlags::STYLE_DIRTY) {
-            let mut queue = std::collections::VecDeque::new();
-            for &child in &self.nodes[index as usize].children.clone() {
-                queue.push_back(child);
-            }
-            while let Some(child_idx) = queue.pop_front() {
+            let mut stack = Vec::new();
+            stack.extend_from_slice(&self.nodes[index as usize].children);
+            while let Some(child_idx) = stack.pop() {
+                let child = &self.nodes[child_idx as usize];
+                stack.extend_from_slice(&child.children);
                 self.nodes[child_idx as usize].dirty |= DirtyFlags::STYLE_DIRTY;
-                for &grandchild in &self.nodes[child_idx as usize].children.clone() {
-                    queue.push_back(grandchild);
-                }
             }
         }
     }

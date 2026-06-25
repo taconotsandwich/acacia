@@ -1191,3 +1191,32 @@ fn style_dirty_propagates_to_descendants() {
         "great-grandchild should have STYLE_DIRTY propagated from root"
     );
 }
+
+#[test]
+fn style_dirty_propagates_wide_tree() {
+    let mut dom = crate::dom::DomTree::new();
+    let mut leaves = Vec::new();
+    for _ in 0..512 {
+        let branch = dom.add_node(0, "div");
+        for _ in 0..4 {
+            leaves.push(dom.add_node(branch, "span"));
+        }
+    }
+
+    for node in &mut dom.nodes {
+        node.dirty = DirtyFlags::empty();
+    }
+
+    dom.mark_dirty(0, DirtyFlags::STYLE_DIRTY);
+
+    assert!(
+        dom.node(0).dirty.contains(DirtyFlags::STYLE_DIRTY),
+        "root should have STYLE_DIRTY"
+    );
+    for leaf in leaves {
+        assert!(
+            dom.node(leaf).dirty.contains(DirtyFlags::STYLE_DIRTY),
+            "leaf node {leaf} should have STYLE_DIRTY propagated from root"
+        );
+    }
+}

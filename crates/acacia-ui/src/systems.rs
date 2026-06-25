@@ -290,8 +290,7 @@ pub fn build_canvas_state_from_doc(
     }
 
     for i in 0..dom.nodes.len() {
-        let children: Vec<u32> = dom.nodes[i].children.clone();
-        for &child_idx in &children {
+        for &child_idx in &dom.nodes[i].children {
             if let (Some(parent_taffy), Some(child_taffy)) = (
                 dom.nodes[i].taffy_node,
                 dom.nodes[child_idx as usize].taffy_node,
@@ -1502,8 +1501,7 @@ fn paint_node_cached(
     }
 
     // Recurse into children.
-    let children: Vec<u32> = node.children.clone();
-    for child_idx in children {
+    for &child_idx in &node.children {
         paint_node_cached(
             dom,
             layout_tree,
@@ -2953,7 +2951,7 @@ mod tests {
             dom.nodes[i].taffy_node = Some(id);
         }
         for i in 0..dom.nodes.len() {
-            for &child in &dom.nodes[i].children.clone() {
+            for &child in &dom.nodes[i].children {
                 if let (Some(p), Some(c)) = (
                     dom.nodes[i].taffy_node,
                     dom.nodes[child as usize].taffy_node,
