@@ -630,6 +630,11 @@ const TOUCH_POSITION_PATHS: [&str; MAX_FINGERS] = [
     "TouchScreen/Finger2/Position",
     "TouchScreen/Finger3/Position",
     "TouchScreen/Finger4/Position",
+    "TouchScreen/Finger5/Position",
+    "TouchScreen/Finger6/Position",
+    "TouchScreen/Finger7/Position",
+    "TouchScreen/Finger8/Position",
+    "TouchScreen/Finger9/Position",
 ];
 
 const TOUCH_PRESSURE_PATHS: [&str; MAX_FINGERS] = [
@@ -638,6 +643,11 @@ const TOUCH_PRESSURE_PATHS: [&str; MAX_FINGERS] = [
     "TouchScreen/Finger2/Pressure",
     "TouchScreen/Finger3/Pressure",
     "TouchScreen/Finger4/Pressure",
+    "TouchScreen/Finger5/Pressure",
+    "TouchScreen/Finger6/Pressure",
+    "TouchScreen/Finger7/Pressure",
+    "TouchScreen/Finger8/Pressure",
+    "TouchScreen/Finger9/Pressure",
 ];
 
 const TOUCH_PHASE_PATHS: [&str; MAX_FINGERS] = [
@@ -646,6 +656,11 @@ const TOUCH_PHASE_PATHS: [&str; MAX_FINGERS] = [
     "TouchScreen/Finger2/Phase",
     "TouchScreen/Finger3/Phase",
     "TouchScreen/Finger4/Phase",
+    "TouchScreen/Finger5/Phase",
+    "TouchScreen/Finger6/Phase",
+    "TouchScreen/Finger7/Phase",
+    "TouchScreen/Finger8/Phase",
+    "TouchScreen/Finger9/Phase",
 ];
 
 fn emit_touch_control_events(
@@ -661,7 +676,10 @@ fn emit_touch_control_events(
             emit(TOUCH_PRESSURE_PATHS[slot], ActionValue::Axis(pressure));
         }
     }
-    emit(TOUCH_PHASE_PATHS[slot], ActionValue::Axis(kind.phase_code()));
+    emit(
+        TOUCH_PHASE_PATHS[slot],
+        ActionValue::Axis(kind.phase_code()),
+    );
 }
 
 /// Resolve the finger slot for a platform contact `id`, keeping the assignment
@@ -2390,6 +2408,19 @@ mod tests {
         events.iter().map(|(p, _)| p.as_str()).collect()
     }
 
+    fn collect_touch_control_events(
+        slot: usize,
+        kind: TouchKind,
+        position: [f32; 2],
+        pressure: Option<f32>,
+    ) -> Vec<(String, ActionValue)> {
+        let mut events = Vec::with_capacity(3);
+        emit_touch_control_events(slot, kind, position, pressure, |path, value| {
+            events.push((path.to_string(), value));
+        });
+        events
+    }
+
     #[test]
     fn touch_phase_codes_match_input_plugin_decoding() {
         // The input plugin decodes 1=Began, 2=Moved, 4=Ended, 5=Canceled.
@@ -2401,7 +2432,7 @@ mod tests {
 
     #[test]
     fn began_reports_position_pressure_and_phase() {
-        let events = touch_control_events(0, TouchKind::Began, [12.0, 34.0], Some(0.5));
+        let events = collect_touch_control_events(0, TouchKind::Began, [12.0, 34.0], Some(0.5));
         assert_eq!(
             paths(&events),
             [
@@ -2417,7 +2448,7 @@ mod tests {
 
     #[test]
     fn moved_without_force_skips_pressure() {
-        let events = touch_control_events(3, TouchKind::Moved, [1.0, 2.0], None);
+        let events = collect_touch_control_events(3, TouchKind::Moved, [1.0, 2.0], None);
         assert_eq!(
             paths(&events),
             ["TouchScreen/Finger3/Position", "TouchScreen/Finger3/Phase"]
@@ -2429,7 +2460,7 @@ mod tests {
     fn canceled_reports_phase_only() {
         // A canceled contact's location is meaningless, so only the phase is
         // reported; the engine retires the finger on the next frame.
-        let events = touch_control_events(1, TouchKind::Canceled, [9.0, 9.0], Some(1.0));
+        let events = collect_touch_control_events(1, TouchKind::Canceled, [9.0, 9.0], Some(1.0));
         assert_eq!(paths(&events), ["TouchScreen/Finger1/Phase"]);
         assert!(matches!(events[0].1, ActionValue::Axis(5.0)));
     }
