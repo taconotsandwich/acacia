@@ -71,6 +71,13 @@ struct UiCanvasSyncScratch {
 
 impl Resource for UiCanvasSyncScratch {}
 
+#[derive(Default)]
+pub(crate) struct UiTransitionScratch {
+    empty_nodes: Vec<u32>,
+}
+
+impl Resource for UiTransitionScratch {}
+
 impl UiFrameContext {
     fn rebuild(&mut self, world: &World) {
         window_logical_sizes_into(world, &mut self.window_sizes);
@@ -598,19 +605,23 @@ fn resolve_styles_for_canvas(state: &mut UICanvasState, time_secs: f64) {
 
 pub fn ui_transition_system(world: &mut World) {
     let time_secs = world.get_resource::<Time>().map_or(0.0, |t| t.total_secs());
+    let mut scratch = world
+        .remove_resource::<UiTransitionScratch>()
+        .unwrap_or_default();
 
     let Some(store) = world.get_resource_mut::<UiDocumentStore>() else {
+        world.insert_resource(scratch);
         return;
     };
 
     for (_entity, state) in store.iter_mut() {
-        let mut empty_nodes = Vec::new();
+        scratch.empty_nodes.clear();
 
         for (&node_idx, transitions) in state.transitions.iter_mut() {
             let node = match state.dom.nodes.get_mut(node_idx as usize) {
                 Some(n) => n,
                 None => {
-                    empty_nodes.push(node_idx);
+                    scratch.empty_nodes.push(node_idx);
                     continue;
                 }
             };
@@ -687,14 +698,16 @@ pub fn ui_transition_system(world: &mut World) {
             }
 
             if transitions.is_empty() {
-                empty_nodes.push(node_idx);
+                scratch.empty_nodes.push(node_idx);
             }
         }
 
-        for idx in empty_nodes {
+        for idx in scratch.empty_nodes.drain(..) {
             state.transitions.remove(&idx);
         }
     }
+
+    world.insert_resource(scratch);
 }
 
 // ---------------------------------------------------------------------------
@@ -3838,6 +3851,57 @@ mod tests {
             true,
             false,
         )
+    }
+
+    #[test]
+    fn transition_system_reuses_empty_node_scratch() {
+        let mut world = World::new();
+        let entity = world.spawn();
+        let doc = empty_doc(Vec::new());
+        let mut state = build_test_state(&doc, None);
+        state.transitions.insert(
+            0,
+            vec![transition::TransitionState {
+                property: "opacity".to_string(),
+                start_value: transition::AnimatableValue::Float(0.0),
+                end_value: transition::AnimatableValue::Float(1.0),
+                start_time_secs: -1.0,
+                duration_secs: 0.1,
+                timing_function: acacia_ui_style::property::TimingFunction::Linear,
+            }],
+        );
+        state.transitions.insert(
+            99,
+            vec![transition::TransitionState {
+                property: "opacity".to_string(),
+                start_value: transition::AnimatableValue::Float(0.0),
+                end_value: transition::AnimatableValue::Float(1.0),
+                start_time_secs: -1.0,
+                duration_secs: 0.1,
+                timing_function: acacia_ui_style::property::TimingFunction::Linear,
+            }],
+        );
+        let mut store = UiDocumentStore::new();
+        store.insert(entity, state);
+        world.insert_resource(store);
+        world.insert_resource(UiTransitionScratch {
+            empty_nodes: Vec::with_capacity(8),
+        });
+        let original_capacity = world
+            .get_resource::<UiTransitionScratch>()
+            .unwrap()
+            .empty_nodes
+            .capacity();
+
+        ui_transition_system(&mut world);
+
+        let scratch = world.get_resource::<UiTransitionScratch>().unwrap();
+        assert!(scratch.empty_nodes.is_empty());
+        assert_eq!(scratch.empty_nodes.capacity(), original_capacity);
+        let store = world.get_resource::<UiDocumentStore>().unwrap();
+        let state = store.get(entity).unwrap();
+        assert!(state.transitions.is_empty());
+        assert!(state.dom.nodes[0].dirty.intersects(DirtyFlags::PAINT_DIRTY));
     }
 
     #[test]
