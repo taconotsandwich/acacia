@@ -613,6 +613,65 @@ fn reconciled_draw_count(key: EmitterKey, current: u32, live: &HashSet<EmitterKe
     }
 }
 
+struct VfxInstanceUpload {
+    key: EmitterKey,
+    max_particles: u32,
+    instances: Vec<ParticleInstance3D>,
+}
+
+impl Default for VfxInstanceUpload {
+    fn default() -> Self {
+        Self {
+            key: EmitterKey::three_d(Entity::new(0, 0)),
+            max_particles: 0,
+            instances: Vec::new(),
+        }
+    }
+}
+
+#[derive(Default)]
+struct VfxInstancePrepScratch {
+    uploads: Vec<VfxInstanceUpload>,
+    upload_count: usize,
+    existing: HashSet<EmitterKey>,
+    live: HashSet<EmitterKey>,
+}
+
+impl Resource for VfxInstancePrepScratch {}
+
+impl VfxInstancePrepScratch {
+    fn begin_frame(&mut self) {
+        self.upload_count = 0;
+        self.existing.clear();
+        self.live.clear();
+        for upload in &mut self.uploads {
+            upload.instances.clear();
+            upload.max_particles = 0;
+        }
+    }
+
+    fn next_upload(&mut self, key: EmitterKey) -> &mut VfxInstanceUpload {
+        let index = self.upload_count;
+        self.upload_count += 1;
+        if index == self.uploads.len() {
+            self.uploads.push(VfxInstanceUpload::default());
+        }
+        let upload = &mut self.uploads[index];
+        upload.key = key;
+        upload.max_particles = 0;
+        upload.instances.clear();
+        upload
+    }
+
+    fn active_uploads(&self) -> &[VfxInstanceUpload] {
+        &self.uploads[..self.upload_count]
+    }
+
+    fn active_uploads_empty(&self) -> bool {
+        self.upload_count == 0
+    }
+}
+
 /// Create a 1x1 white texture + a bind group for it (the default particle
 /// texture). Returns `(view, bind_group)`. The view is kept alive by being
 /// owned in [`VfxRenderResources`]; the bind group references it.
@@ -1145,22 +1204,20 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
         .map(|(_, pos)| camera2d_world_position(pos))
         .unwrap_or(Vec3::ZERO);
 
+    let mut scratch = world
+        .remove_resource::<VfxInstancePrepScratch>()
+        .unwrap_or_default();
+    scratch.begin_frame();
+
     // Collect the work first (immutable world borrow), then upload (needs the
     // resources mutably + the queue). Two-phase to satisfy the borrow checker
-    // and keep the world reads cheap.
-    struct Upload {
-        key: EmitterKey,
-        max_particles: u32,
-        instances: Vec<ParticleInstance3D>,
-    }
-    let mut uploads: Vec<Upload> = Vec::new();
+    // and keep the world reads cheap. The scratch resource keeps the upload
+    // lists and per-emitter instance vectors allocated across frames.
     // Every CPU emitter that still exists this frame (any state). Used to drop
     // cache entries for despawned / component-removed emitters so their GPU
     // buffers don't leak.
-    let mut existing: HashSet<EmitterKey> = HashSet::new();
     // Emitters that produced instances this frame (the only ones that should
     // be drawn). Everything cached but absent here gets its draw count zeroed.
-    let mut live: HashSet<EmitterKey> = HashSet::new();
 
     let emitter_tid = ComponentTypeId::of::<ParticleEmitter>();
     for table in world.archetypes().tables_iter() {
@@ -1177,7 +1234,7 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
             let key = EmitterKey::three_d(entity);
             // The emitter exists (it's a CPU emitter we track), so it must not
             // be dropped from the cache even if it has nothing to draw.
-            existing.insert(key);
+            scratch.existing.insert(key);
             if emitter.state() == EmitterState::Stopped {
                 continue;
             }
@@ -1187,25 +1244,22 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
 
             let effect = resolve_effect(world, emitter);
             let grid = sheet_grid(&effect);
-            let mut instances = instance::build_instances(emitter.particles(), grid);
-            if matches!(effect.sorting, crate::effect::SortMode::PerParticle) {
-                sort_back_to_front(&mut instances, camera_pos_3d);
+            {
+                let upload = scratch.next_upload(key);
+                instance::build_instances_into(emitter.particles(), grid, &mut upload.instances);
+                if matches!(effect.sorting, crate::effect::SortMode::PerParticle) {
+                    sort_back_to_front(&mut upload.instances, camera_pos_3d);
+                }
+
+                // Buffer capacity tracks the emitter's max_particles (its buffer
+                // capacity), so a single allocation serves the emitter's lifetime.
+                upload.max_particles = emitter
+                    .particles()
+                    .capacity()
+                    .max(emitter.max_particles)
+                    .max(upload.instances.len() as u32);
             }
-
-            // Buffer capacity tracks the emitter's max_particles (its buffer
-            // capacity), so a single allocation serves the emitter's lifetime.
-            let max_particles = emitter
-                .particles()
-                .capacity()
-                .max(emitter.max_particles)
-                .max(instances.len() as u32);
-
-            live.insert(key);
-            uploads.push(Upload {
-                key,
-                max_particles,
-                instances,
-            });
+            scratch.live.insert(key);
         }
     }
 
@@ -1222,7 +1276,7 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
                 continue;
             }
             let key = EmitterKey::two_d(entity);
-            existing.insert(key);
+            scratch.existing.insert(key);
             if emitter.state() == EmitterState::Stopped {
                 continue;
             }
@@ -1232,23 +1286,20 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
 
             let effect = resolve_effect_2d(world, emitter);
             let grid = sheet_grid(&effect);
-            let mut instances = instance::build_instances(emitter.particles(), grid);
-            if matches!(effect.sorting, crate::effect::SortMode::PerParticle) {
-                sort_back_to_front(&mut instances, camera_pos_2d);
+            {
+                let upload = scratch.next_upload(key);
+                instance::build_instances_into(emitter.particles(), grid, &mut upload.instances);
+                if matches!(effect.sorting, crate::effect::SortMode::PerParticle) {
+                    sort_back_to_front(&mut upload.instances, camera_pos_2d);
+                }
+
+                upload.max_particles = emitter
+                    .particles()
+                    .capacity()
+                    .max(emitter.max_particles)
+                    .max(upload.instances.len() as u32);
             }
-
-            let max_particles = emitter
-                .particles()
-                .capacity()
-                .max(emitter.max_particles)
-                .max(instances.len() as u32);
-
-            live.insert(key);
-            uploads.push(Upload {
-                key,
-                max_particles,
-                instances,
-            });
+            scratch.live.insert(key);
         }
     }
 
@@ -1261,8 +1312,9 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
     let mut resources = world
         .remove_resource::<VfxRenderResources>()
         .expect("VfxRenderResources confirmed present above");
-    if uploads.is_empty() && resources.emitter_instances.is_empty() {
+    if scratch.active_uploads_empty() && resources.emitter_instances.is_empty() {
         world.insert_resource(resources);
+        world.insert_resource(scratch);
         return;
     }
     {
@@ -1271,7 +1323,7 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
             .expect("GpuDevice confirmed present above");
         let device = gpu.device();
         let queue = gpu.queue();
-        for up in &uploads {
+        for up in scratch.active_uploads() {
             let entry = resources.ensure_emitter_buffer(device, up.key, up.max_particles);
             queue.write_buffer(&entry.buffer, 0, bytemuck::cast_slice(&up.instances));
             entry.count = up.instances.len() as u32;
@@ -1280,8 +1332,9 @@ pub fn prepare_vfx_instances_system(world: &mut World) {
     // Zero draw counts for stopped/drained emitters and drop entries for
     // emitters that no longer exist, so the draw loop only ever issues draws
     // for buffers uploaded this frame.
-    resources.reconcile_draw_counts(&live, &existing);
+    resources.reconcile_draw_counts(&scratch.live, &scratch.existing);
     world.insert_resource(resources);
+    world.insert_resource(scratch);
 }
 
 // ---------------------------------------------------------------------------
@@ -1447,6 +1500,9 @@ impl RenderFeature for VfxBillboardFeature {
 /// GPU prep (`render_gpu::prepare_gpu_particles_system`) and the sprite
 /// renderer (`prepare_sprite_frame_system`), which both prep in `PreRender`.
 pub(crate) fn register_vfx_render_systems(app: &mut App) {
+    if app.world.get_resource::<VfxInstancePrepScratch>().is_none() {
+        app.add_resource(VfxInstancePrepScratch::default());
+    }
     app.add_exclusive_system(Phase::PreRender, prepare_vfx_render_resources_system);
     app.add_exclusive_system(Phase::PreRender, prepare_vfx_view_uniform_system);
     app.add_exclusive_system(Phase::PreRender, prepare_vfx_instances_system);
@@ -1707,6 +1763,46 @@ mod tests {
         existing.insert(key_2d);
         assert!(!keep_cache_entry(key_3d, &existing));
         assert!(keep_cache_entry(key_2d, &existing));
+    }
+
+    #[test]
+    fn instance_prep_scratch_reuses_upload_slots_and_capacity() {
+        let key = EmitterKey::three_d(Entity::new(5, 0));
+        let mut scratch = VfxInstancePrepScratch::default();
+
+        scratch.begin_frame();
+        {
+            let upload = scratch.next_upload(key);
+            upload.instances.reserve(16);
+            upload.instances.push(ParticleInstance3D {
+                position: [0.0, 0.0, 0.0],
+                size: 1.0,
+                color: 0,
+                rotation: 0.0,
+                uv_rect: instance::FULL_UV_RECT,
+            });
+            upload.max_particles = 16;
+        }
+        scratch.existing.insert(key);
+        scratch.live.insert(key);
+        let capacity = scratch.uploads[0].instances.capacity();
+
+        scratch.begin_frame();
+        assert_eq!(scratch.upload_count, 0);
+        assert!(scratch.existing.is_empty());
+        assert!(scratch.live.is_empty());
+
+        let upload = scratch.next_upload(key);
+        assert_eq!(upload.instances.len(), 0);
+        assert_eq!(upload.instances.capacity(), capacity);
+        assert_eq!(upload.max_particles, 0);
+    }
+
+    #[test]
+    fn register_vfx_render_systems_installs_instance_prep_scratch() {
+        let mut app = App::new();
+        register_vfx_render_systems(&mut app);
+        assert!(app.world.get_resource::<VfxInstancePrepScratch>().is_some());
     }
 
     #[test]

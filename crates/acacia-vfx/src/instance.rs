@@ -143,6 +143,25 @@ pub fn build_instances<V: ParticleVec>(
 ) -> Vec<ParticleInstance3D> {
     let count = buffer.count() as usize;
     let mut out = Vec::with_capacity(count);
+    build_instances_into(buffer, sheet_grid, &mut out);
+    out
+}
+
+/// Fill `out` with GPU instances from an emitter's particle buffer.
+///
+/// This is the allocation-reusing form used by the per-frame renderer. It
+/// preserves `out`'s capacity across frames and only grows when the emitter's
+/// live particle count exceeds the previous high-water mark.
+pub(crate) fn build_instances_into<V: ParticleVec>(
+    buffer: &ParticleBuffer<V>,
+    sheet_grid: Option<(u32, u32)>,
+    out: &mut Vec<ParticleInstance3D>,
+) {
+    let count = buffer.count() as usize;
+    out.clear();
+    if out.capacity() < count {
+        out.reserve(count - out.capacity());
+    }
 
     let positions = buffer.positions();
     let sizes = buffer.sizes();
@@ -174,8 +193,6 @@ pub fn build_instances<V: ParticleVec>(
             uv_rect,
         });
     }
-
-    out
 }
 
 /// wgpu vertex buffer layout for [`ParticleInstance3D`]. The shader binds it at
@@ -334,6 +351,26 @@ mod tests {
         assert_eq!(instances.len(), 2);
         assert_eq!(instances[0].position, [1.0, 2.0, 3.0]);
         assert_eq!(instances[1].position, [4.0, 5.0, 6.0]);
+    }
+
+    #[test]
+    fn build_instances_into_reuses_output_capacity() {
+        let mut large = ParticleBuffer::<Vec3>::with_capacity(8);
+        large.push(Vec3::new(1.0, 2.0, 3.0), Vec3::ZERO, 1.0);
+        large.push(Vec3::new(4.0, 5.0, 6.0), Vec3::ZERO, 1.0);
+
+        let mut out = Vec::new();
+        build_instances_into(&large, None, &mut out);
+        assert_eq!(out.len(), 2);
+        let capacity = out.capacity();
+        assert!(capacity >= 2);
+
+        let mut small = ParticleBuffer::<Vec3>::with_capacity(1);
+        small.push(Vec3::new(7.0, 8.0, 9.0), Vec3::ZERO, 1.0);
+        build_instances_into(&small, None, &mut out);
+        assert_eq!(out.len(), 1);
+        assert_eq!(out.capacity(), capacity);
+        assert_eq!(out[0].position, [7.0, 8.0, 9.0]);
     }
 
     #[test]
