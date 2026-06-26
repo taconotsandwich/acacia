@@ -16,13 +16,13 @@ pub fn physics_publish_events_2d(
     mut joint_break_writer: EventWriter<JointBreakEvent2D>,
 ) {
     for (_, w) in worlds.iter_mut() {
-        for ev in w.drain_collision_events() {
+        for ev in w.drain_collision_events_iter() {
             collision_writer.send(ev);
         }
-        for ev in w.drain_trigger_events() {
+        for ev in w.drain_trigger_events_iter() {
             trigger_writer.send(ev);
         }
-        for ev in w.drain_joint_break_events() {
+        for ev in w.drain_joint_break_events_iter() {
             joint_break_writer.send(ev);
         }
     }

@@ -224,6 +224,12 @@ impl PhysicsWorld2D {
         std::mem::take(&mut self.pending_joint_break_events)
     }
 
+    pub(crate) fn drain_joint_break_events_iter(
+        &mut self,
+    ) -> std::vec::Drain<'_, JointBreakEvent2D> {
+        self.pending_joint_break_events.drain(..)
+    }
+
     pub fn tracked_entities(&self) -> Vec<Entity> {
         self.entity_to_body.keys().copied().collect()
     }
@@ -680,9 +686,17 @@ impl PhysicsWorld2D {
         std::mem::take(&mut self.pending_collision_events)
     }
 
+    pub(crate) fn drain_collision_events_iter(&mut self) -> std::vec::Drain<'_, CollisionEvent2D> {
+        self.pending_collision_events.drain(..)
+    }
+
     /// Drain and return all pending trigger events since the last drain.
     pub fn drain_trigger_events(&mut self) -> Vec<TriggerEvent2D> {
         std::mem::take(&mut self.pending_trigger_events)
+    }
+
+    pub(crate) fn drain_trigger_events_iter(&mut self) -> std::vec::Drain<'_, TriggerEvent2D> {
+        self.pending_trigger_events.drain(..)
     }
 
     // ---------------------------------------------------------------------
@@ -1430,5 +1444,53 @@ mod tests {
             .pending_trigger_events
             .iter()
             .any(|event| matches!(event.kind, TriggerEventKind2D::Stay)));
+    }
+
+    #[test]
+    fn event_drain_iterators_reuse_pending_event_capacity() {
+        let mut w = PhysicsWorld2D::new(Vec2::ZERO);
+        let a = Entity::new(1, 1);
+        let b = Entity::new(2, 1);
+
+        w.pending_collision_events.reserve(4);
+        w.pending_trigger_events.reserve(4);
+        w.pending_joint_break_events.reserve(4);
+        let capacities = (
+            w.pending_collision_events.capacity(),
+            w.pending_trigger_events.capacity(),
+            w.pending_joint_break_events.capacity(),
+        );
+
+        w.pending_collision_events.push(CollisionEvent2D {
+            entity_a: a,
+            entity_b: b,
+            kind: CollisionEventKind2D::Enter,
+            contact_points: SmallVec::new(),
+            total_normal_impulse: 0.0,
+            total_tangent_impulse: 0.0,
+        });
+        w.pending_trigger_events.push(TriggerEvent2D {
+            entity_a: a,
+            entity_b: b,
+            kind: TriggerEventKind2D::Enter,
+        });
+        w.pending_joint_break_events.push(JointBreakEvent2D {
+            joint_entity: Entity::new(3, 1),
+            body_a: a,
+            body_b: b,
+            breaking_force: 1.0,
+            breaking_torque: 0.0,
+        });
+
+        assert_eq!(w.drain_collision_events_iter().count(), 1);
+        assert_eq!(w.drain_trigger_events_iter().count(), 1);
+        assert_eq!(w.drain_joint_break_events_iter().count(), 1);
+
+        assert!(w.pending_collision_events.is_empty());
+        assert!(w.pending_trigger_events.is_empty());
+        assert!(w.pending_joint_break_events.is_empty());
+        assert_eq!(w.pending_collision_events.capacity(), capacities.0);
+        assert_eq!(w.pending_trigger_events.capacity(), capacities.1);
+        assert_eq!(w.pending_joint_break_events.capacity(), capacities.2);
     }
 }
