@@ -9,6 +9,7 @@ use crate::context::{ComputePassContext, RenderPassContext, RenderResources};
 use crate::error::RenderGraphError;
 use crate::graph::RenderGraph;
 use crate::pass::PassKind;
+use smallvec::SmallVec;
 
 struct ColorAttachmentPlan {
     view_index: usize,
@@ -198,8 +199,8 @@ impl RenderGraph {
 
             match pass_desc.kind {
                 PassKind::Render => {
-                    let mut attachment_views = Vec::new();
-                    let mut color_plans = Vec::new();
+                    let mut attachment_views: SmallVec<[wgpu::TextureView; 4]> = SmallVec::new();
+                    let mut color_plans: SmallVec<[ColorAttachmentPlan; 4]> = SmallVec::new();
 
                     // Build color attachments. Camera3D color resources may have
                     // a persistent MSAA attachment plus a single-sample graph
@@ -267,36 +268,37 @@ impl RenderGraph {
                         });
                     }
 
-                    let color_attachments: Vec<Option<wgpu::RenderPassColorAttachment>> =
-                        color_plans
-                            .iter()
-                            .map(|plan| {
-                                // When a resolve target is present the attachment
-                                // is a multisampled (and TRANSIENT) intermediate
-                                // whose samples are fully captured by the resolve;
-                                // discard them afterward. wgpu 28 *requires*
-                                // StoreOp::Discard for TRANSIENT color attachments,
-                                // and the resolve target retains the result for
-                                // later sampling. Non-resolved attachments are the
-                                // real, potentially-sampled targets and must Store.
-                                let store = if plan.resolve_index.is_some() {
-                                    wgpu::StoreOp::Discard
-                                } else {
-                                    wgpu::StoreOp::Store
-                                };
-                                Some(wgpu::RenderPassColorAttachment {
-                                    view: &attachment_views[plan.view_index],
-                                    depth_slice: None,
-                                    resolve_target: plan
-                                        .resolve_index
-                                        .map(|index| &attachment_views[index]),
-                                    ops: wgpu::Operations {
-                                        load: plan.load,
-                                        store,
-                                    },
-                                })
+                    let color_attachments: SmallVec<
+                        [Option<wgpu::RenderPassColorAttachment<'_>>; 4],
+                    > = color_plans
+                        .iter()
+                        .map(|plan| {
+                            // When a resolve target is present the attachment
+                            // is a multisampled (and TRANSIENT) intermediate
+                            // whose samples are fully captured by the resolve;
+                            // discard them afterward. wgpu 28 *requires*
+                            // StoreOp::Discard for TRANSIENT color attachments,
+                            // and the resolve target retains the result for
+                            // later sampling. Non-resolved attachments are the
+                            // real, potentially-sampled targets and must Store.
+                            let store = if plan.resolve_index.is_some() {
+                                wgpu::StoreOp::Discard
+                            } else {
+                                wgpu::StoreOp::Store
+                            };
+                            Some(wgpu::RenderPassColorAttachment {
+                                view: &attachment_views[plan.view_index],
+                                depth_slice: None,
+                                resolve_target: plan
+                                    .resolve_index
+                                    .map(|index| &attachment_views[index]),
+                                ops: wgpu::Operations {
+                                    load: plan.load,
+                                    store,
+                                },
                             })
-                            .collect();
+                        })
+                        .collect();
 
                     // For a multiview pass, every draw is broadcast across the
                     // contiguous layer window `[base_layer, base_layer +
@@ -323,7 +325,7 @@ impl RenderGraph {
                         gpu.max_multiview_view_count(),
                     );
 
-                    let mut depth_views = Vec::new();
+                    let mut depth_views: SmallVec<[wgpu::TextureView; 1]> = SmallVec::new();
                     let depth_plan = pass_desc.depth_output.and_then(|res_id| {
                         let handle = allocations.attachment_handle(res_id)?;
                         let texture = textures.texture(handle).ok()?;
