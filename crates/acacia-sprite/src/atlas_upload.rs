@@ -42,6 +42,14 @@ pub struct SpriteAtlasTextures {
 
 impl Resource for SpriteAtlasTextures {}
 
+#[derive(Debug, Default)]
+pub(crate) struct SpriteAtlasUploadScratch {
+    pending_atlases: Vec<(AssetId, std::sync::Arc<Image>)>,
+    pending_normals: Vec<(AssetId, std::sync::Arc<Image>)>,
+}
+
+impl Resource for SpriteAtlasUploadScratch {}
+
 impl SpriteAtlasTextures {
     pub fn new() -> Self {
         Self::default()
@@ -243,8 +251,11 @@ pub fn upload_sprite_atlas_textures_system(world: &mut acacia_ecs::world::World)
     // in `acacia-material`).
     let renderer_tid = TypedComponentTypeId::<SpriteRenderer2D>::of();
     let animator_tid = TypedComponentTypeId::<Animator2D>::of();
-    let mut pending_atlases: Vec<(AssetId, std::sync::Arc<Image>)> = Vec::new();
-    let mut pending_normals: Vec<(AssetId, std::sync::Arc<Image>)> = Vec::new();
+    let mut scratch = world
+        .remove_resource::<SpriteAtlasUploadScratch>()
+        .unwrap_or_default();
+    scratch.pending_atlases.clear();
+    scratch.pending_normals.clear();
     let atlas_cache_present = world.get_resource::<SpriteAtlasTextures>().is_some();
     let normal_cache_present = world.get_resource::<SpriteNormalMapBindings>().is_some();
     for table in world.archetypes().tables_iter() {
@@ -281,13 +292,16 @@ pub fn upload_sprite_atlas_textures_system(world: &mut acacia_ecs::world::World)
                             &sprite,
                             normal_cache_present,
                             world,
-                            &mut pending_normals,
+                            &mut scratch.pending_normals,
                         );
                         continue;
                     }
                 }
             }
-            let atlas_already_pending = pending_atlases.iter().any(|(id, _)| *id == atlas_id);
+            let atlas_already_pending = scratch
+                .pending_atlases
+                .iter()
+                .any(|(id, _)| *id == atlas_id);
             let atlas_handle = canonical_handle(server, &sprite.atlas);
             let Some(atlas) = atlas_handle.get() else {
                 upload_sprite_normal_map(
@@ -295,7 +309,7 @@ pub fn upload_sprite_atlas_textures_system(world: &mut acacia_ecs::world::World)
                     &sprite,
                     normal_cache_present,
                     world,
-                    &mut pending_normals,
+                    &mut scratch.pending_normals,
                 );
                 continue;
             };
@@ -305,7 +319,7 @@ pub fn upload_sprite_atlas_textures_system(world: &mut acacia_ecs::world::World)
                     if image_id != AssetId::NIL {
                         let image_handle = canonical_handle(server, texture_handle);
                         if let Some(image) = image_handle.get() {
-                            pending_atlases.push((atlas_id, image));
+                            scratch.pending_atlases.push((atlas_id, image));
                         }
                     }
                 }
@@ -315,18 +329,19 @@ pub fn upload_sprite_atlas_textures_system(world: &mut acacia_ecs::world::World)
                 &sprite,
                 normal_cache_present,
                 world,
-                &mut pending_normals,
+                &mut scratch.pending_normals,
             );
         }
     }
 
-    if pending_atlases.is_empty() && pending_normals.is_empty() {
+    if scratch.pending_atlases.is_empty() && scratch.pending_normals.is_empty() {
+        world.insert_resource(scratch);
         return;
     }
     tracing::info!(
         "sprite atlas upload: uploading {} atlas(es), {} normal map(s)",
-        pending_atlases.len(),
-        pending_normals.len()
+        scratch.pending_atlases.len(),
+        scratch.pending_normals.len()
     );
 
     // Ensure the cache resource exists before we start writing into it.
@@ -350,12 +365,12 @@ pub fn upload_sprite_atlas_textures_system(world: &mut acacia_ecs::world::World)
         .remove_resource::<SpriteNormalMapBindings>()
         .expect("normal cache inserted above");
 
-    for (atlas_id, image) in pending_atlases {
+    for (atlas_id, image) in scratch.pending_atlases.drain(..) {
         if let Some(handle) = upload_image(&gpu, &mut textures, &image) {
             cache.entries.insert(atlas_id, handle);
         }
     }
-    for (image_id, image) in pending_normals {
+    for (image_id, image) in scratch.pending_normals.drain(..) {
         if let Some(handle) = upload_normal_image(&gpu, &mut textures, &image) {
             normal_cache.insert(image_id, handle);
         }
@@ -365,6 +380,7 @@ pub fn upload_sprite_atlas_textures_system(world: &mut acacia_ecs::world::World)
     world.insert_resource(textures);
     world.insert_resource(cache);
     world.insert_resource(normal_cache);
+    world.insert_resource(scratch);
 }
 
 fn upload_sprite_normal_map(
@@ -408,6 +424,13 @@ pub(crate) fn register_atlas_upload_system(app: &mut App) {
         .is_none()
     {
         app.add_resource(SpriteNormalMapBindings::new());
+    }
+    if app
+        .world
+        .get_resource::<SpriteAtlasUploadScratch>()
+        .is_none()
+    {
+        app.add_resource(SpriteAtlasUploadScratch::default());
     }
     app.add_exclusive_system(Phase::PreRender, upload_sprite_atlas_textures_system);
 }
@@ -455,6 +478,10 @@ mod tests {
         assert!(app
             .world
             .get_resource::<SpriteNormalMapBindings>()
+            .is_some());
+        assert!(app
+            .world
+            .get_resource::<SpriteAtlasUploadScratch>()
             .is_some());
     }
 
