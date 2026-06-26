@@ -3,6 +3,12 @@ use std::collections::VecDeque;
 use crate::data::{FrameRecord, GpuPassTiming, PhaseTimings, SpanRecord, SystemTiming};
 use crate::snapshot::{FrameDetail, FrameSummary, ProfilerSnapshot};
 
+fn drain_vec_preserving_capacity<T>(source: &mut Vec<T>) -> Vec<T> {
+    let mut drained = Vec::with_capacity(source.len());
+    drained.extend(source.drain(..));
+    drained
+}
+
 /// Collects timing data for the current frame being built.
 #[derive(Debug, Default)]
 pub struct FrameCollector {
@@ -39,9 +45,9 @@ impl FrameCollector {
             frame_number: self.frame_number,
             total_us: self.phases.total_us(),
             phases: self.phases.clone(),
-            systems: std::mem::take(&mut self.systems),
-            spans: std::mem::take(&mut self.spans),
-            gpu_passes: std::mem::take(&mut self.gpu_passes),
+            systems: drain_vec_preserving_capacity(&mut self.systems),
+            spans: drain_vec_preserving_capacity(&mut self.spans),
+            gpu_passes: drain_vec_preserving_capacity(&mut self.gpu_passes),
         }
     }
 }
@@ -216,6 +222,40 @@ mod tests {
         state.push(make_frame(1, 200.0));
         state.clear();
         assert!(state.is_empty());
+    }
+
+    #[test]
+    fn frame_collector_finish_preserves_buffer_capacity() {
+        let mut collector = FrameCollector::default();
+        collector.systems.reserve(4);
+        collector.spans.reserve(4);
+        collector.gpu_passes.reserve(4);
+        let capacities = (
+            collector.systems.capacity(),
+            collector.spans.capacity(),
+            collector.gpu_passes.capacity(),
+        );
+
+        collector.record_system("render", "update", 12.0);
+        collector.spans.push(SpanRecord {
+            name: "draw".to_string(),
+            start_us: 0.0,
+            duration_us: 1.0,
+            depth: 0,
+            thread_id: 0,
+        });
+        collector.gpu_passes.push(GpuPassTiming {
+            name: "main".to_string(),
+            duration_us: 2.0,
+        });
+
+        let frame = collector.finish();
+        assert_eq!(frame.systems.len(), 1);
+        assert_eq!(frame.spans.len(), 1);
+        assert_eq!(frame.gpu_passes.len(), 1);
+        assert_eq!(collector.systems.capacity(), capacities.0);
+        assert_eq!(collector.spans.capacity(), capacities.1);
+        assert_eq!(collector.gpu_passes.capacity(), capacities.2);
     }
 
     #[test]

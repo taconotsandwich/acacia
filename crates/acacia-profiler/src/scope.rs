@@ -15,6 +15,12 @@ struct SpanEntry {
     depth: u32,
 }
 
+fn drain_vec_preserving_capacity<T>(source: &mut Vec<T>) -> Vec<T> {
+    let mut drained = Vec::with_capacity(source.len());
+    drained.extend(source.drain(..));
+    drained
+}
+
 /// Set the frame origin timestamp. Call at the start of each frame.
 pub fn set_frame_origin(origin: Instant) {
     FRAME_ORIGIN.with(|f| *f.borrow_mut() = Some(origin));
@@ -67,7 +73,7 @@ pub fn end() {
 
 /// Take all completed spans for the current thread. Clears the buffer.
 pub fn take_spans() -> Vec<SpanRecord> {
-    COMPLETED_SPANS.with(|spans| std::mem::take(&mut *spans.borrow_mut()))
+    COMPLETED_SPANS.with(|spans| drain_vec_preserving_capacity(&mut spans.borrow_mut()))
 }
 
 /// RAII guard that calls `end()` on drop.
@@ -162,6 +168,24 @@ mod tests {
 
         let spans2 = take_spans();
         assert!(spans2.is_empty());
+    }
+
+    #[test]
+    fn take_spans_preserves_completed_buffer_capacity() {
+        COMPLETED_SPANS.with(|spans| spans.borrow_mut().reserve(4));
+        let capacity = COMPLETED_SPANS.with(|spans| spans.borrow().capacity());
+
+        set_frame_origin(Instant::now());
+        begin("capacity");
+        end();
+        let spans = take_spans();
+
+        assert_eq!(spans.len(), 1);
+        COMPLETED_SPANS.with(|completed| {
+            let completed = completed.borrow();
+            assert!(completed.is_empty());
+            assert_eq!(completed.capacity(), capacity);
+        });
     }
 
     #[test]
