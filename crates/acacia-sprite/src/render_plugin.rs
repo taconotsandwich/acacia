@@ -22,8 +22,12 @@ pub struct SpriteRenderPlugin;
 
 impl Plugin for SpriteRenderPlugin {
     fn build(&self, app: &mut App) {
+        let light2d_active = app
+            .world
+            .get_resource::<acacia_light2d::Light2DActive>()
+            .is_some();
         if let Some(pipeline) = app.world.get_resource_mut::<RenderPipeline>() {
-            insert_sprite_feature(pipeline);
+            insert_sprite_feature(pipeline, light2d_active);
         } else {
             tracing::warn!(
                 "SpriteRenderPlugin: RenderPipeline resource missing; sprite render feature not registered"
@@ -36,17 +40,36 @@ impl Plugin for SpriteRenderPlugin {
     }
 }
 
-fn insert_sprite_feature(pipeline: &mut RenderPipeline) {
+fn insert_sprite_feature(pipeline: &mut RenderPipeline, light2d_active: bool) {
+    let lit_target = if light2d_active {
+        Some("sprite_color")
+    } else {
+        None
+    };
+    if let (Some(target), Some(light2d_index)) =
+        (lit_target, pipeline.feature_index("acacia::light2d"))
+    {
+        pipeline.insert_feature(
+            light2d_index,
+            Box::new(SpriteRenderFeature::with_target(target)),
+        );
+        return;
+    }
     if let Some(composite_index) = pipeline.feature_index("acacia::composite") {
         let insert_index = pipeline
             .feature_index("acacia::ui_overlay")
             .unwrap_or(composite_index);
         pipeline.insert_feature(
             insert_index,
-            Box::new(SpriteRenderFeature::with_target("ldr")),
+            Box::new(SpriteRenderFeature::with_target(
+                lit_target.unwrap_or("ldr"),
+            )),
         );
     } else {
-        pipeline.add_feature(Box::new(SpriteRenderFeature::default()));
+        let feature = lit_target
+            .map(SpriteRenderFeature::with_target)
+            .unwrap_or_default();
+        pipeline.add_feature(Box::new(feature));
     }
 }
 
@@ -107,7 +130,7 @@ mod tests {
             id: "acacia::composite",
         }));
 
-        insert_sprite_feature(&mut pipeline);
+        insert_sprite_feature(&mut pipeline, false);
 
         let info = pipeline.feature_info();
         let ids: Vec<&'static str> = info.iter().map(|feature| feature.id).collect();
@@ -127,5 +150,44 @@ mod tests {
         assert!(sprite
             .produces
             .contains(&PipelineSlot::Color("ldr".to_string())));
+    }
+
+    #[test]
+    fn plugin_targets_sprite_color_when_light2d_active() {
+        let mut pipeline = RenderPipeline::new();
+
+        insert_sprite_feature(&mut pipeline, true);
+
+        let sprite = pipeline
+            .feature_info()
+            .into_iter()
+            .find(|feature| feature.id == "acacia::sprite")
+            .expect("sprite feature should be registered");
+        assert!(sprite
+            .produces
+            .contains(&PipelineSlot::Color("sprite_color".to_string())));
+    }
+
+    #[test]
+    fn plugin_inserts_before_light2d_when_lighting_feature_present() {
+        let mut pipeline = RenderPipeline::new();
+        pipeline.add_feature(Box::new(TestFeature {
+            id: "acacia::light2d::shadow",
+        }));
+        pipeline.add_feature(Box::new(TestFeature {
+            id: "acacia::light2d",
+        }));
+
+        insert_sprite_feature(&mut pipeline, true);
+
+        let ids: Vec<&'static str> = pipeline.feature_info().iter().map(|i| i.id).collect();
+        assert_eq!(
+            ids,
+            vec![
+                "acacia::light2d::shadow",
+                "acacia::sprite",
+                "acacia::light2d"
+            ]
+        );
     }
 }

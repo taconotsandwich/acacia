@@ -5,6 +5,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use acacia_api_desc::DescriptorManifest;
 use acacia_editor::host::{EditorHost, EditorHostRequest, EditorHostResponse, EditorHostValue};
 use acacia_editor::protocol::{
     dispatch_session_line, json_to_host_value, record_session_line, replay_session_log,
@@ -15,6 +16,7 @@ use clap::Subcommand;
 use serde_json::Value;
 
 use crate::error::CliError;
+use crate::manifest::ProjectManifest;
 
 #[derive(Subcommand)]
 pub enum EditorAction {
@@ -79,14 +81,30 @@ pub enum EditorAction {
 /// return empty schemas and the post-rebase subsystem components (terrain,
 /// navigation, particles) are neither inspectable nor attachable over the agent
 /// JSON-RPC session. The play backend is added by the caller.
-fn editor_host_with_manifest() -> EditorHost {
+fn component_manifest_for_project(project: Option<&Path>) -> Result<DescriptorManifest, CliError> {
+    if let Some(project) = project {
+        let manifest = ProjectManifest::load(project)?;
+        let packages = manifest.resolve_engine_packages()?;
+        return Ok(acacia_editor_manifest::build_builtin_manifest_for_packages(
+            &packages,
+        ));
+    }
+    Ok(acacia_editor_manifest::build_builtin_manifest())
+}
+
+fn resolve_component_manifest_for_project(project: &Path) -> Result<DescriptorManifest, String> {
+    component_manifest_for_project(Some(project)).map_err(|err| err.to_string())
+}
+
+fn editor_host_with_manifest(project: Option<&Path>) -> Result<EditorHost, CliError> {
     let mut host = EditorHost::new();
-    host.set_component_manifest(acacia_editor_manifest::build_builtin_manifest());
-    host
+    host.set_component_manifest_resolver(resolve_component_manifest_for_project);
+    host.set_component_manifest(component_manifest_for_project(project)?);
+    Ok(host)
 }
 
 pub fn cmd_editor(project: Option<&Path>, action: EditorAction) -> Result<(), CliError> {
-    let mut host = editor_host_with_manifest();
+    let mut host = editor_host_with_manifest(project)?;
     // Drive real headless play mode: load the current world document, step
     // frames, and read state back.
     host.set_play_backend(Box::new(acacia_editor_runtime::RuntimePlayBackend::new()));
@@ -295,6 +313,22 @@ mod tests {
         let temp = tempfile::tempdir().unwrap();
         let project = temp.path().join("audio-core");
         copy_dir_all(&sample, &project);
+        let manifest = project.join("acacia.toml");
+        let mut text = fs::read_to_string(&manifest).unwrap();
+        text.push_str(
+            r#"
+
+[engine.packages]
+enabled = [
+    "audio-3d",
+    "navigation-3d",
+    "rendering-3d",
+    "terrain-3d",
+    "vfx-3d",
+]
+"#,
+        );
+        fs::write(&manifest, text).unwrap();
         (temp, project)
     }
 
@@ -420,7 +454,7 @@ mod tests {
     #[test]
     fn agent_session_lists_new_subsystem_components_as_attachable() {
         let (_temp, project) = sample_project_copy();
-        let mut host = editor_host_with_manifest();
+        let mut host = editor_host_with_manifest(Some(&project)).unwrap();
 
         let responses = run_lines(
             &mut host,

@@ -27,6 +27,7 @@ members = [
     "crates/acacia-scripting-build",
     "crates/acacia-dylib",
     "crates/acacia-bindgen",
+    "crates/acacia-engine-packages",
     "crates/acacia-project",
     "crates/acacia-cli",
     "crates/acacia-pkg",

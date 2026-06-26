@@ -164,6 +164,7 @@ dependencies = [
 name = "acacia-cli"
 version = "0.1.0"
 dependencies = [
+ "acacia-api-desc",
  "acacia-app",
  "acacia-asset",
  "acacia-bindgen",
@@ -172,6 +173,7 @@ dependencies = [
  "acacia-editor",
  "acacia-editor-manifest",
  "acacia-editor-runtime",
+ "acacia-engine-packages",
  "acacia-fbx",
  "acacia-import",
  "acacia-loader",
@@ -311,6 +313,7 @@ dependencies = [
  "acacia-app",
  "acacia-asset",
  "acacia-core",
+ "acacia-engine-packages",
  "acacia-import",
  "acacia-light",
  "acacia-mesh",
@@ -342,6 +345,7 @@ dependencies = [
  "acacia-api-desc",
  "acacia-app",
  "acacia-audio",
+ "acacia-engine-packages",
  "acacia-light2d",
  "acacia-navigation",
  "acacia-node",
@@ -431,6 +435,7 @@ dependencies = [
  "acacia-physics",
  "acacia-physics2d",
  "acacia-profiler",
+ "acacia-project",
  "acacia-render",
  "acacia-runtime",
  "acacia-scripting",
@@ -459,6 +464,14 @@ dependencies = [
  "tracing-subscriber",
  "uuid",
  "wgpu",
+]
+
+[[package]]
+name = "acacia-engine-packages"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "thiserror 2.0.18",
 ]
 
 [[package]]
@@ -888,6 +901,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-bindgen",
  "acacia-core",
+ "acacia-engine-packages",
  "serde",
  "tempfile",
  "thiserror 2.0.18",
@@ -945,6 +959,7 @@ dependencies = [
  "acacia-gpu",
  "acacia-image",
  "acacia-input",
+ "acacia-light2d",
  "acacia-loader",
  "acacia-material",
  "acacia-mesh",

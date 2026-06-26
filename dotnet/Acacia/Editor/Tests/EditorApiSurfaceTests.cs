@@ -8,6 +8,7 @@ using Acacia.Editor.Assets;
 using Acacia.Editor.Build;
 using Acacia.Editor.Diagnostics;
 using Acacia.Editor.Inspection;
+using Acacia.Editor.Packages;
 using Acacia.Editor.Persistence;
 using Acacia.Editor.Reflection;
 using Acacia.Editor.World;
@@ -546,6 +547,38 @@ public sealed class EditorApiSurfaceTests
                 .GetProperty("Bool")
                 .GetBoolean());
         }
+    }
+
+    [Fact]
+    public void NativeEditorHost_MapsEnginePackageRoutes()
+    {
+        var transport = new RecordingTransport();
+        transport.ResponsesByApi["Acacia.Editor.Packages.EnginePackages.GetPackages"] =
+            HostSuccessEnginePackageState();
+        transport.ResponsesByApi["Acacia.Editor.Packages.EnginePackages.SetEnabled"] =
+            HostSuccessEnginePackageSelection();
+
+        using (EditorApi.InstallNativeHost(transport))
+        {
+            var state = EnginePackages.GetPackages();
+            Assert.Contains("engine", state.Enabled);
+            Assert.Contains(state.Packages, package => package.Id == "ui" && package.Enabled);
+
+            var selection = EnginePackages.SetEnabled(["ui", "rendering-2d"]);
+            Assert.Equal(["ui"], selection.Requested);
+            Assert.Contains("engine", selection.Enabled);
+        }
+
+        Assert.Equal(
+            "Acacia.Editor.Packages.EnginePackages.SetEnabled",
+            RequestApi(transport.RequestJsons[1]));
+        using var document = JsonDocument.Parse(transport.RequestJsons[1]);
+        var enabled = document.RootElement
+            .GetProperty("arguments")
+            .GetProperty("enabled")
+            .GetProperty("List");
+        Assert.Equal("ui", enabled[0].GetProperty("String").GetString());
+        Assert.Equal("rendering-2d", enabled[1].GetProperty("String").GetString());
     }
 
     [Fact]
@@ -1917,6 +1950,62 @@ public sealed class EditorApiSurfaceTests
         }
         """;
     }
+
+    private static string HostSuccessEnginePackageState() =>
+        """
+        {
+          "value": {
+            "Object": {
+              "requested": { "List": [{ "String": "ui" }] },
+              "enabled": { "List": [{ "String": "engine" }, { "String": "ui" }] },
+              "packages": {
+                "List": [
+                  {
+                    "Object": {
+                      "id": { "String": "engine" },
+                      "displayName": { "String": "Engine Core" },
+                      "description": { "String": "Core package." },
+                      "required": { "Bool": true },
+                      "requires": { "List": [] },
+                      "requested": { "Bool": false },
+                      "enabled": { "Bool": true }
+                    }
+                  },
+                  {
+                    "Object": {
+                      "id": { "String": "ui" },
+                      "displayName": { "String": "UI" },
+                      "description": { "String": "UI package." },
+                      "required": { "Bool": false },
+                      "requires": { "List": [{ "String": "rendering" }] },
+                      "requested": { "Bool": true },
+                      "enabled": { "Bool": true }
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "error": null,
+          "message": "",
+          "refresh_hints": []
+        }
+        """;
+
+    private static string HostSuccessEnginePackageSelection() =>
+        """
+        {
+          "value": {
+            "Object": {
+              "requested": { "List": [{ "String": "ui" }] },
+              "enabled": { "List": [{ "String": "engine" }, { "String": "ui" }] }
+            }
+          },
+          "error": null,
+          "message": "",
+          "refresh_hints": []
+        }
+        """;
 
     private static string HostSuccessAssetRefreshResult(
         int assetCount,

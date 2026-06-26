@@ -17,18 +17,17 @@ pub struct EnginePaths {
 }
 
 /// Which scaffold variant to emit. The variant controls the contents of
-/// `acacia.toml`'s `[plugins]` section and the shape of the startup world.
+/// `acacia.toml`'s `[engine.packages]` section and the startup world shape.
 /// Other scaffolded files are shared across templates.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Template {
-    /// 3D-flavored default: empty `Root` node, full deferred/forward+ renderer
-    /// sample set, no `[plugins]` opt-in (runtime defaults to `["3D"]`).
+    /// 3D-flavored default: empty `Root` node and 3D rendering package set.
     #[default]
     Default,
 
-    /// 2D-flavored: `[plugins] groups = ["2D"]` so the runtime registers
-    /// `SpritePlugin`/`TilemapPlugin`/`Physics2DPlugin`, and the startup
-    /// world contains a `Camera2D` node ready to render.
+    /// 2D-flavored: 2D rendering, physics, tilemap, lighting, UI, input,
+    /// audio, animation, tweening, and persistence packages. The startup world
+    /// contains a `Camera2D` node ready to render.
     Game2D,
 }
 
@@ -58,6 +57,22 @@ version = "0.1.0"
 [engine]
 version = "0.1.0"
 
+[engine.packages]
+enabled = [
+  "window",
+  "input",
+  "core-3d",
+  "rendering-3d",
+  "ui",
+  "physics-3d",
+  "audio-3d",
+  "animation-3d",
+  "tweening",
+  "terrain-3d",
+  "vfx-3d",
+  "persistence",
+]
+
 [build]
 startup_world = "assets/worlds/main.acacia"
 
@@ -71,15 +86,29 @@ entry_assembly = "GameAssembly"
 [editor]
 "#;
 
-/// 2D-flavored manifest. Identical to `DEFAULT_MANIFEST` plus a `[plugins]`
-/// section that opts the runtime into the 2D plugin group so sprite, tilemap,
-/// and 2D physics components are registered before the startup world loads.
+/// 2D-flavored manifest with a package set that owns 2D runtime and authoring
+/// systems explicitly.
 const DEFAULT_MANIFEST_2D: &str = r#"[project]
 name = "{name}"
 version = "0.1.0"
 
 [engine]
 version = "0.1.0"
+
+[engine.packages]
+enabled = [
+  "window",
+  "input",
+  "core-2d",
+  "rendering-2d",
+  "ui",
+  "physics-2d",
+  "audio-2d",
+  "animation-2d",
+  "tweening",
+  "tilemap",
+  "persistence",
+]
 
 [build]
 startup_world = "assets/worlds/main.acacia"
@@ -90,9 +119,6 @@ backend = "builtin"
 [scripting]
 runtime = "coreclr"
 entry_assembly = "GameAssembly"
-
-[plugins]
-groups = ["2D"]
 
 [editor]
 "#;
@@ -1519,7 +1545,7 @@ mod tests {
     }
 
     #[test]
-    fn template_2d_writes_plugins_section() {
+    fn template_2d_writes_engine_packages() {
         let dir = tempfile::tempdir().unwrap();
         let project_path = dir.path().join("template-2d");
 
@@ -1536,12 +1562,20 @@ mod tests {
 
         let manifest = std::fs::read_to_string(project_path.join("acacia.toml")).unwrap();
         assert!(
-            manifest.contains("[plugins]"),
-            "2D manifest must include [plugins] section"
+            manifest.contains("[engine.packages]"),
+            "2D manifest must include [engine.packages] section"
         );
         assert!(
-            manifest.contains("groups = [\"2D\"]"),
-            "2D manifest must opt into the 2D plugin group"
+            manifest.contains("\"rendering-2d\""),
+            "2D manifest must opt into rendering-2d"
+        );
+        assert!(
+            manifest.contains("\"tilemap\""),
+            "2D manifest must opt into tilemap"
+        );
+        assert!(
+            !manifest.contains("[plugins]"),
+            "2D manifest must not write removed [plugins] section"
         );
     }
 
@@ -1627,7 +1661,7 @@ mod tests {
     }
 
     #[test]
-    fn template_2d_manifest_parses_with_plugins_field() {
+    fn template_2d_manifest_parses_with_engine_packages() {
         let dir = tempfile::tempdir().unwrap();
         let project_path = dir.path().join("template-2d-parse");
 
@@ -1643,7 +1677,11 @@ mod tests {
         .unwrap();
 
         let manifest = crate::manifest::ProjectManifest::load(&project_path).unwrap();
-        assert_eq!(manifest.plugins.resolved(), vec!["2D"]);
+        let packages = manifest.resolve_engine_packages().unwrap();
+        assert!(packages.contains("engine"));
+        assert!(packages.contains("rendering-2d"));
+        assert!(packages.contains("tilemap"));
+        assert!(!packages.contains("rendering-3d"));
     }
 
     #[test]
@@ -1668,7 +1706,7 @@ mod tests {
     }
 
     #[test]
-    fn default_template_does_not_emit_plugins_section() {
+    fn default_template_writes_3d_engine_packages_without_plugins_section() {
         let dir = tempfile::tempdir().unwrap();
         let project_path = dir.path().join("default-tmpl");
 
@@ -1685,12 +1723,21 @@ mod tests {
         let manifest = std::fs::read_to_string(project_path.join("acacia.toml")).unwrap();
         assert!(
             !manifest.contains("[plugins]"),
-            "default manifest should omit [plugins]; runtime falls back to 3D"
+            "default manifest must not write removed [plugins] section"
+        );
+        assert!(
+            manifest.contains("[engine.packages]"),
+            "default manifest must write [engine.packages]"
+        );
+        assert!(
+            manifest.contains("\"rendering-3d\""),
+            "default manifest must opt into rendering-3d"
         );
 
-        // And when reloaded, the manifest still resolves to 3D via the default.
         let parsed = crate::manifest::ProjectManifest::load(&project_path).unwrap();
-        assert_eq!(parsed.plugins.resolved(), vec!["3D"]);
+        let packages = parsed.resolve_engine_packages().unwrap();
+        assert!(packages.contains("rendering-3d"));
+        assert!(!packages.contains("rendering-2d"));
     }
 
     #[test]

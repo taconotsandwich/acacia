@@ -9,6 +9,7 @@ using Acacia.Editor.Build;
 using Acacia.Editor.Diagnostics;
 using Acacia.Editor.Inspection;
 using Acacia.Editor.Launcher;
+using Acacia.Editor.Packages;
 using Acacia.Editor.World;
 using Acacia.Engine;
 
@@ -1039,6 +1040,21 @@ internal static class NativeEditorHostWire
             return ConsoleCommandResultValue(value);
         }
 
+        if (nonNullableExpectedType == typeof(EnginePackageState))
+        {
+            return EnginePackageStateValue(value);
+        }
+
+        if (nonNullableExpectedType == typeof(EnginePackageSelection))
+        {
+            return EnginePackageSelectionValue(value);
+        }
+
+        if (nonNullableExpectedType == typeof(EnginePackageInfo))
+        {
+            return EnginePackageInfoValue(value);
+        }
+
         if (nonNullableExpectedType == typeof(WorldNodeInfo))
         {
             return WorldNodeInfoValue(value, entities);
@@ -1102,6 +1118,11 @@ internal static class NativeEditorHostWire
         if (expectedType == typeof(IReadOnlyList<ConsoleCommand>))
         {
             return value.AsList().Select(ConsoleCommandValue).ToArray();
+        }
+
+        if (expectedType == typeof(IReadOnlyList<EnginePackageInfo>))
+        {
+            return value.AsList().Select(EnginePackageInfoValue).ToArray();
         }
 
         throw new InvalidOperationException($"response type {expectedType.FullName} is not supported");
@@ -1458,6 +1479,36 @@ internal static class NativeEditorHostWire
             RequiredString(fields, "message"));
     }
 
+    private static EnginePackageState EnginePackageStateValue(EditorHostWireValue value)
+    {
+        var fields = value.AsObject();
+        return new EnginePackageState(
+            RequiredStringList(fields, "requested"),
+            RequiredStringList(fields, "enabled"),
+            RequiredValue(fields, "packages").AsList().Select(EnginePackageInfoValue).ToArray());
+    }
+
+    private static EnginePackageSelection EnginePackageSelectionValue(EditorHostWireValue value)
+    {
+        var fields = value.AsObject();
+        return new EnginePackageSelection(
+            RequiredStringList(fields, "requested"),
+            RequiredStringList(fields, "enabled"));
+    }
+
+    private static EnginePackageInfo EnginePackageInfoValue(EditorHostWireValue value)
+    {
+        var fields = value.AsObject();
+        return new EnginePackageInfo(
+            RequiredString(fields, "id"),
+            RequiredString(fields, "displayName"),
+            RequiredString(fields, "description"),
+            RequiredBool(fields, "required"),
+            RequiredStringList(fields, "requires"),
+            RequiredBool(fields, "requested"),
+            RequiredBool(fields, "enabled"));
+    }
+
     private static WorldNodeInfo WorldNodeInfoValue(
         EditorHostWireValue value,
         NativeEditorHostEntityMap? entities)
@@ -1519,6 +1570,13 @@ internal static class NativeEditorHostWire
         fields.TryGetValue(name, out var value)
             ? value.AsBool()
             : throw new InvalidOperationException($"missing bool field '{name}'");
+
+    private static IReadOnlyList<string> RequiredStringList(
+        IReadOnlyDictionary<string, EditorHostWireValue> fields,
+        string name) =>
+        fields.TryGetValue(name, out var value)
+            ? value.AsList().Select(item => item.AsString()).ToArray()
+            : throw new InvalidOperationException($"missing string list field '{name}'");
 
     private static EditorHostWireValue RequiredValue(
         IReadOnlyDictionary<string, EditorHostWireValue> fields,

@@ -48,7 +48,7 @@ pub use shadowcaster2d_serde::register_shadowcaster2d_descriptor;
 
 use acacia_app::{App, Plugin};
 use acacia_node::NodeComponentRegistry;
-use acacia_render::RenderPipeline;
+use acacia_render::{RenderPipeline, FRAME_TARGET_GRAPH_OUTPUT};
 
 /// Registers 2D light components, node serialization descriptors, the GPU
 /// light buffer, the per-frame prepare system, and the render feature.
@@ -105,9 +105,18 @@ impl Plugin for Light2DPlugin {
         // must register before the light pass so the graph topology orders
         // shadow2d -> light2d when light2d reads `shadow_map_2d`.
         if let Some(pipeline) = app.world.get_resource_mut::<RenderPipeline>() {
+            let output_target = light2d_output_target(pipeline);
             pipeline.add_feature(Box::new(Shadow2DRenderFeature::default()));
-            pipeline.add_feature(Box::new(Light2DRenderFeature::default()));
+            pipeline.add_feature(Box::new(Light2DRenderFeature::with_target(output_target)));
         }
+    }
+}
+
+fn light2d_output_target(pipeline: &RenderPipeline) -> &'static str {
+    if pipeline.has_feature("acacia::composite") || pipeline.has_feature("acacia::tonemap") {
+        "ldr"
+    } else {
+        FRAME_TARGET_GRAPH_OUTPUT
     }
 }
 

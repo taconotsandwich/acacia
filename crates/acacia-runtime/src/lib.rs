@@ -206,8 +206,8 @@ pub fn build_app() -> App {
     app.add_plugins(MinimalPlugins);
     #[cfg(not(target_arch = "wasm32"))]
     {
-        // Resolve the project's plugin groups before assembling render plugins
-        // so a 2D-only project can skip the 3D material pipelines entirely.
+        // Resolve packages before assembling render plugins so a 2D-only
+        // project can skip the 3D material pipelines entirely.
         // Those pipelines bind up to 6 descriptor sets, exceeding the
         // `maxBoundDescriptorSets` minimum of 4 that mobile Vulkan -- and the
         // Android emulator's SwiftShader device -- enforce. Mirrors the 2D-only
@@ -215,17 +215,7 @@ pub fn build_app() -> App {
         let config = discover_data_dir()
             .map(|dir| RuntimeConfig::load(&dir).unwrap_or_default())
             .unwrap_or_default();
-        if config.is_2d_only() {
-            add_platform_plugins_before_render_core(&mut app);
-            app.add_plugin(acacia_render::RenderCorePlugin);
-            app.add_plugin(acacia_gpu::GpuPlugin);
-            add_2d_render_pipeline(&mut app);
-            apply_runtime_config(&mut app, &config);
-            add_2d_tail_plugins(&mut app);
-        } else {
-            add_platform_plugins(&mut app);
-            add_project_plugins(&mut app);
-        }
+        add_platform_plugins_for_config(&mut app, &config);
         boot_project(&mut app);
     }
     #[cfg(target_arch = "wasm32")]
@@ -319,96 +309,152 @@ pub fn retain_managed_pinvoke_exports() {
     }
 }
 
+#[cfg(target_arch = "wasm32")]
 fn add_platform_plugins(app: &mut App) {
-    add_platform_plugins_before_gpu(app);
+    let config = RuntimeConfig::default_3d();
+    add_platform_plugins_for_config(app, &config);
+}
+
+fn add_platform_plugins_for_config(app: &mut App, config: &RuntimeConfig) {
+    if config.is_2d_only() {
+        add_platform_plugins_before_render_core(app, config);
+        app.add_plugin(acacia_render::RenderCorePlugin);
+        #[cfg(not(target_arch = "wasm32"))]
+        app.add_plugin(acacia_gpu::GpuPlugin);
+        add_2d_render_pipeline(app);
+        apply_runtime_config(app, config);
+        add_2d_tail_plugins(app, config);
+        return;
+    }
+
+    add_platform_plugins_before_gpu(app, config);
     #[cfg(not(target_arch = "wasm32"))]
     app.add_plugin(acacia_gpu::GpuPlugin);
-    add_platform_plugins_after_gpu(app);
+    add_platform_plugins_after_gpu(app, config);
+    apply_runtime_config(app, config);
 }
 
-fn add_platform_plugins_before_gpu(app: &mut App) {
-    add_platform_plugins_before_render_core(app);
-    app.add_plugin(acacia_render::RenderGraphPlugin);
+fn add_platform_plugins_before_gpu(app: &mut App, config: &RuntimeConfig) {
+    add_platform_plugins_before_render_core(app, config);
+    if config.has_package("rendering") {
+        app.add_plugin(acacia_render::RenderGraphPlugin);
+    }
 }
 
-fn add_platform_plugins_before_render_core(app: &mut App) {
+fn add_platform_plugins_before_render_core(app: &mut App, config: &RuntimeConfig) {
     app.add_plugin(acacia_node::NodePlugin);
     app.add_plugin(acacia_loader::AssetLoaderPlugin);
-    app.add_plugin(acacia_mesh::MeshPlugin);
-    app.add_plugin(acacia_image::ImagePlugin);
-    app.add_plugin(acacia_input::InputPlugin);
-    app.add_plugin(acacia_physics::PhysicsPlugin);
-    app.add_plugin(acacia_animation::AnimationPlugin);
     app.add_plugin(acacia_scripting::ScriptingPlugin);
-    app.add_plugin(acacia_tween::TweenPlugin::default());
-    #[cfg(not(target_arch = "wasm32"))]
-    app.add_plugin(acacia_audio::AudioPlugin);
-    #[cfg(target_arch = "wasm32")]
-    app.add_plugin(acacia_audio::AudioPlugin::without_output());
+    if config.has_package("rendering") {
+        app.add_plugin(acacia_mesh::MeshPlugin);
+        app.add_plugin(acacia_image::ImagePlugin);
+    }
+    if config.has_package("input") {
+        app.add_plugin(acacia_input::InputPlugin);
+    }
+    if config.has_package("physics") {
+        app.add_plugin(acacia_physics::PhysicsPlugin);
+    }
+    if config.has_package("animation") {
+        app.add_plugin(acacia_animation::AnimationPlugin);
+    }
+    if config.has_package("tweening") {
+        app.add_plugin(acacia_tween::TweenPlugin::default());
+    }
+    if config.has_package("audio") {
+        #[cfg(not(target_arch = "wasm32"))]
+        app.add_plugin(acacia_audio::AudioPlugin);
+        #[cfg(target_arch = "wasm32")]
+        app.add_plugin(acacia_audio::AudioPlugin::without_output());
+    }
     // `TerrainPlugin` depends on `AssetServer` (from
     // `AssetLoaderPlugin`) and registers `Collider` defensively so it
     // can sit adjacent to `PhysicsPlugin` regardless of order. Render
     // wiring lives in a separate `TerrainRenderPlugin` that lands
     // with the render slice and runs after `RenderGraphPlugin`.
-    app.add_plugin(acacia_terrain::TerrainPlugin);
+    if config.has_package("terrain") {
+        app.add_plugin(acacia_terrain::TerrainPlugin);
+    }
     // `VfxPlugin` needs only the `AssetServer` (for effect resolution, set up
     // by `AssetLoaderPlugin`) and registers the `ParticleEmitter` component
     // descriptors before the startup world loads. Render wiring lives in a
     // separate `VfxRenderPlugin` that runs after the geometry render plugins.
-    app.add_plugin(acacia_vfx::VfxPlugin);
+    if config.has_package("vfx") {
+        app.add_plugin(acacia_vfx::VfxPlugin);
+    }
     // `VideoPlugin` is data-only (registers the `VideoClip` loader and the
     // `VideoPlayer` node descriptor). It MUST run before the startup scene
     // loads: `canonicalize`/`deserialize_node_components` drops any component
     // with no registered descriptor, so without this a built game would fail to
     // load a scene authored with a `VideoPlayer`. The fullscreen-cutscene render
     // splice lives in the separate `VideoCutsceneRenderPlugin` (tail plugins).
-    app.add_plugin(acacia_video::VideoPlugin);
+    if config.has_package("video") {
+        app.add_plugin(acacia_video::VideoPlugin);
+    }
 }
 
-fn add_platform_plugins_after_gpu(app: &mut App) {
-    add_platform_render_plugins_after_gpu(app);
-    add_platform_tail_plugins(app);
+fn add_platform_plugins_after_gpu(app: &mut App, config: &RuntimeConfig) {
+    add_platform_render_plugins_after_gpu(app, config);
+    add_platform_tail_plugins(app, config);
 }
 
-fn add_platform_render_plugins_after_gpu(app: &mut App) {
-    app.add_plugin(acacia_material::UnlitPlugin);
-    app.add_plugin(acacia_material::LitPlugin);
-    app.add_plugin(acacia_material::PbrPlugin);
+fn add_platform_render_plugins_after_gpu(app: &mut App, config: &RuntimeConfig) {
+    if config.has_package("rendering-3d") {
+        app.add_plugin(acacia_material::UnlitPlugin);
+        app.add_plugin(acacia_material::LitPlugin);
+        app.add_plugin(acacia_material::PbrPlugin);
+    }
     // `TerrainRenderPlugin` follows `RenderGraphPlugin` (for the
     // `RenderPipeline` resource) and `GpuPlugin` (for `GpuDevice`).
     // It registers the GBuffer/shadow/debug render features and the
     // `EarlyUpdate` lazy GPU-pipeline init system.
-    app.add_plugin(acacia_terrain::TerrainRenderPlugin);
+    if config.has_package("terrain-3d") {
+        app.add_plugin(acacia_terrain::TerrainRenderPlugin);
+    }
     // `VfxRenderPlugin` appends the vfx billboard feature after the geometry
     // passes that produce the `"depth"` slot (the GBuffer from `UnlitPlugin` /
     // `TerrainRenderPlugin`) and before the UI features, so particles
     // depth-test against the world and draw under the HUD.
-    app.add_plugin(acacia_vfx::VfxRenderPlugin);
+    if config.has_package("vfx") {
+        app.add_plugin(acacia_vfx::VfxRenderPlugin);
+    }
 }
 
-fn add_platform_tail_plugins(app: &mut App) {
-    app.add_plugin(acacia_ui::UiPlugin);
+fn add_platform_tail_plugins(app: &mut App, config: &RuntimeConfig) {
+    if config.has_package("ui") {
+        app.add_plugin(acacia_ui::UiPlugin);
+    }
     // After `UiPlugin` so `ui_overlay` already exists: the cutscene splices in
     // just before it, yielding `tonemap -> video_cutscene -> ui_overlay` so a
     // `CameraNearPlane` video draws over the scene but under the HUD. No-op
     // (warns) if no `RenderPipeline` is present.
-    app.add_plugin(acacia_video::VideoCutsceneRenderPlugin::ldr());
-    app.add_plugin(acacia_winit::WinitPlugin);
+    if config.has_package("video") {
+        app.add_plugin(acacia_video::VideoCutsceneRenderPlugin::ldr());
+    }
+    if config.has_package("window") {
+        app.add_plugin(acacia_winit::WinitPlugin);
+    }
 }
 
 /// Tail plugins for the 2D-only render path: the UI overlays the 2D
 /// pipeline's graph-output target, then windowing closes out the plugin set.
 /// Shared by the native and web 2D-only boot paths.
-fn add_2d_tail_plugins(app: &mut App) {
-    app.add_plugin(acacia_ui::UiPlugin::with_overlay_target(
-        acacia_render::FRAME_TARGET_GRAPH_OUTPUT,
-    ));
+fn add_2d_tail_plugins(app: &mut App, config: &RuntimeConfig) {
+    if config.has_package("ui") {
+        app.add_plugin(acacia_ui::UiPlugin::with_overlay_target(
+            acacia_render::FRAME_TARGET_GRAPH_OUTPUT,
+        ));
+    }
     // Same as the 3D tail: splice the cutscene under the UI overlay so a 2D
     // project with a `CameraNearPlane` video also presents it.
-    app.add_plugin(acacia_video::VideoCutsceneRenderPlugin::new(
-        acacia_render::FRAME_TARGET_GRAPH_OUTPUT,
-    ));
-    app.add_plugin(acacia_winit::WinitPlugin);
+    if config.has_package("video") {
+        app.add_plugin(acacia_video::VideoCutsceneRenderPlugin::new(
+            acacia_render::FRAME_TARGET_GRAPH_OUTPUT,
+        ));
+    }
+    if config.has_package("window") {
+        app.add_plugin(acacia_winit::WinitPlugin);
+    }
 }
 
 /// Install the 2D render pipeline used when a project skips the 3D material
@@ -430,68 +476,39 @@ fn add_2d_render_pipeline(app: &mut App) {
     );
 }
 
-/// Register optional `PluginGroup`s that the project opts into via
-/// `acacia.toml`'s `[plugins].groups`. Called between `add_platform_plugins`
-/// and `boot_project` so component types, asset loaders, and node descriptors
-/// for the requested groups are present before the startup world loads.
-///
-/// Reads `runtime.toml` from the discovered data directory. Absent file or
-/// empty list = native-3D defaults already provided by `add_platform_plugins`.
-#[cfg(not(target_arch = "wasm32"))]
-fn add_project_plugins(app: &mut App) {
-    let Some(data_dir) = discover_data_dir() else {
-        return;
-    };
-    let config = match RuntimeConfig::load(&data_dir) {
-        Ok(c) => c,
-        Err(err) => {
-            tracing::warn!(
-                "failed to read runtime.toml at {} while resolving plugin groups: {err}",
-                data_dir.display()
-            );
-            return;
-        }
-    };
-
-    apply_runtime_config(app, &config);
-}
-
 fn apply_runtime_config(app: &mut App, config: &RuntimeConfig) {
-    for group in &config.plugins {
-        match group.as_str() {
-            "2D" => {
-                tracing::info!("registering 2D plugin group");
-                if let Some(angle) = config.isometric_angle {
-                    tracing::info!("installing IsometricProjection({angle} deg) from acacia.toml");
-                    app.add_resource(acacia_sprite::IsometricProjection::from_angle_degrees(
-                        angle,
-                    ));
-                }
-                if let Some(scale) = config.y_sort_scale {
-                    tracing::info!("installing YSortScale({scale}) from acacia.toml");
-                    app.add_resource(acacia_sprite::YSortScale(scale));
-                }
-                app.add_plugin(acacia_sprite::SpritePlugin);
-                app.add_plugin(acacia_physics2d::Physics2DPlugin);
-                app.add_plugin(acacia_tilemap::TilemapPlugin);
-                app.add_plugin(acacia_tilemap::TilemapRenderPlugin);
-                app.add_plugin(acacia_sprite::SpriteRenderPlugin);
-                // Mirror the windowing layer's surface size into the sprite
-                // `ScreenSize` resource so `prepare_sprite_view_uniform_system`
-                // computes a non-degenerate ortho projection.
-                app.add_exclusive_system(
-                    acacia_ecs::Phase::EarlyUpdate,
-                    sync_screen_size_from_window,
-                );
-            }
-            "3D" => {
-                // 3D components/material/physics are registered by
-                // add_platform_plugins. Nothing additional to add.
-            }
-            other => {
-                tracing::warn!("unknown plugin group '{other}' in runtime.toml; skipping");
-            }
+    if config.has_package("rendering-2d") {
+        tracing::info!("registering rendering-2d package plugins");
+        if let Some(angle) = config.isometric_angle {
+            tracing::info!("installing IsometricProjection({angle} deg) from acacia.toml");
+            app.add_resource(acacia_sprite::IsometricProjection::from_angle_degrees(
+                angle,
+            ));
         }
+        if let Some(scale) = config.y_sort_scale {
+            tracing::info!("installing YSortScale({scale}) from acacia.toml");
+            app.add_resource(acacia_sprite::YSortScale(scale));
+        }
+        app.add_plugin(acacia_sprite::SpritePlugin);
+        // Mirror the windowing layer's surface size into the sprite
+        // `ScreenSize` resource so `prepare_sprite_view_uniform_system`
+        // computes a non-degenerate ortho projection.
+        app.add_exclusive_system(acacia_ecs::Phase::EarlyUpdate, sync_screen_size_from_window);
+    }
+    if config.has_package("physics-2d") {
+        app.add_plugin(acacia_physics2d::Physics2DPlugin);
+    }
+    if config.has_package("tilemap") {
+        app.add_plugin(acacia_tilemap::TilemapPlugin);
+        if config.has_package("rendering-2d") {
+            app.add_plugin(acacia_tilemap::TilemapRenderPlugin);
+        }
+    }
+    if config.has_package("lighting-2d") {
+        app.add_plugin(acacia_light2d::Light2DPlugin);
+    }
+    if config.has_package("rendering-2d") {
+        app.add_plugin(acacia_sprite::SpriteRenderPlugin);
     }
 }
 
@@ -606,11 +623,10 @@ struct RuntimeConfig {
     startup_world: Option<String>,
     #[serde(default)]
     startup_node_bin: Option<String>,
-    /// Plugin group IDs the project opts into. Populated by the CLI from
-    /// `acacia.toml`'s `[plugins].groups`. Each ID is dispatched in
-    /// `add_project_plugins`; unknown IDs log a warning and are skipped.
+    /// Engine package IDs enabled for this build. Populated by the CLI from
+    /// `acacia.toml`'s `[engine.packages].enabled` after dependency closure.
     #[serde(default)]
-    plugins: Vec<String>,
+    engine_packages: Vec<String>,
     /// Data-dir-relative ProjectSettings files to fetch on browser builds,
     /// populated by the CLI. Native builds continue scanning ProjectSettings/.
     #[serde(default)]
@@ -619,13 +635,13 @@ struct RuntimeConfig {
     /// Project-configured iso projection angle in degrees, sourced from
     /// `acacia.toml`'s `[rendering_2d].isometric_angle`. The runtime
     /// installs `IsometricProjection::from_angle_degrees(angle)` before
-    /// `SpritePlugin` runs when the `"2D"` group is enabled.
+    /// `SpritePlugin` runs when the `rendering-2d` package is enabled.
     #[serde(default)]
     isometric_angle: Option<f32>,
     /// Project-configured YSort/IsometricSort depth scale, sourced from
     /// `acacia.toml`'s `[rendering_2d].y_sort_scale`. The runtime installs
-    /// `YSortScale(scale)` before `SpritePlugin` runs when the `"2D"` group
-    /// is enabled.
+    /// `YSortScale(scale)` before `SpritePlugin` runs when the `rendering-2d`
+    /// package is enabled.
     #[serde(default)]
     y_sort_scale: Option<f32>,
     #[serde(default = "default_max_save_slots")]
@@ -661,7 +677,7 @@ impl Default for RuntimeConfig {
             project_name: String::new(),
             startup_world: None,
             startup_node_bin: None,
-            plugins: Vec::new(),
+            engine_packages: vec!["engine".to_string()],
             project_settings: Vec::new(),
             isometric_angle: None,
             y_sort_scale: None,
@@ -676,14 +692,45 @@ impl Default for RuntimeConfig {
 }
 
 impl RuntimeConfig {
-    /// A project is 2D-only when it opts into the `2D` plugin group and not
-    /// `3D`. Such projects skip the 3D material pipelines, which bind up to 6
+    #[cfg(any(target_arch = "wasm32", test))]
+    fn default_3d() -> Self {
+        Self {
+            engine_packages: vec![
+                "engine".to_string(),
+                "window".to_string(),
+                "input".to_string(),
+                "core-3d".to_string(),
+                "rendering".to_string(),
+                "rendering-3d".to_string(),
+                "ui".to_string(),
+                "physics".to_string(),
+                "physics-3d".to_string(),
+                "audio".to_string(),
+                "audio-3d".to_string(),
+                "animation".to_string(),
+                "animation-3d".to_string(),
+                "tweening".to_string(),
+                "terrain".to_string(),
+                "terrain-3d".to_string(),
+                "vfx".to_string(),
+                "vfx-3d".to_string(),
+                "persistence".to_string(),
+            ],
+            ..Self::default()
+        }
+    }
+
+    fn has_package(&self, id: &str) -> bool {
+        self.engine_packages.iter().any(|package| package == id)
+    }
+
+    /// A project is 2D-only when it opts into `rendering-2d` and not
+    /// `rendering-3d`. Such projects skip the 3D material pipelines, which bind up to 6
     /// descriptor sets and exceed the `maxBoundDescriptorSets` minimum of 4
     /// that mobile Vulkan (and the Android emulator's SwiftShader) enforce, and
     /// render through the 2D pipeline instead.
     fn is_2d_only(&self) -> bool {
-        self.plugins.iter().any(|group| group == "2D")
-            && !self.plugins.iter().any(|group| group == "3D")
+        self.has_package("rendering-2d") && !self.has_package("rendering-3d")
     }
 }
 
@@ -1031,20 +1078,20 @@ async fn build_web_app(
     app.add_plugins(MinimalPlugins);
     let web_2d_only = config.is_2d_only();
     if web_2d_only {
-        add_platform_plugins_before_render_core(&mut app);
+        add_platform_plugins_before_render_core(&mut app, &config);
         app.add_plugin(acacia_render::RenderCorePlugin);
     } else {
-        add_platform_plugins_before_gpu(&mut app);
+        add_platform_plugins_before_gpu(&mut app, &config);
     }
     acacia_gpu::GpuPlugin::insert_device(&mut app, gpu);
     if web_2d_only {
         add_2d_render_pipeline(&mut app);
     } else {
-        add_platform_plugins_after_gpu(&mut app);
+        add_platform_plugins_after_gpu(&mut app, &config);
     }
     apply_runtime_config(&mut app, &config);
     if web_2d_only {
-        add_2d_tail_plugins(&mut app);
+        add_2d_tail_plugins(&mut app, &config);
     }
     apply_project_name(&mut app, &config);
     configure_persistence(&mut app, &config);
@@ -2775,6 +2822,43 @@ fn android_main(android_app: acacia_winit::AndroidApp) {
 mod tests {
     use super::*;
 
+    fn runtime_config_with_packages(packages: &[&str]) -> RuntimeConfig {
+        RuntimeConfig {
+            engine_packages: packages
+                .iter()
+                .map(|package| (*package).to_string())
+                .collect(),
+            ..RuntimeConfig::default()
+        }
+    }
+
+    fn runtime_2d_config() -> RuntimeConfig {
+        runtime_config_with_packages(&[
+            "engine",
+            "window",
+            "input",
+            "core-2d",
+            "rendering",
+            "rendering-2d",
+            "ui",
+            "physics",
+            "physics-2d",
+            "audio",
+            "audio-2d",
+            "animation",
+            "animation-2d",
+            "tweening",
+            "tilemap",
+            "lighting-2d",
+            "persistence",
+            "video",
+        ])
+    }
+
+    fn runtime_3d_config() -> RuntimeConfig {
+        RuntimeConfig::default_3d()
+    }
+
     #[test]
     fn data_dir_candidates_cover_platform_layouts() {
         use std::path::{Path, PathBuf};
@@ -2849,9 +2933,8 @@ mod tests {
     #[test]
     fn isometric_angle_from_config_is_installed_before_sprite_plugin() {
         let config = RuntimeConfig {
-            plugins: vec!["2D".to_string()],
             isometric_angle: Some(30.0),
-            ..RuntimeConfig::default()
+            ..runtime_2d_config()
         };
 
         let mut app = App::new();
@@ -2881,9 +2964,8 @@ mod tests {
     #[test]
     fn y_sort_scale_from_config_is_installed_before_sprite_plugin() {
         let config = RuntimeConfig {
-            plugins: vec!["2D".to_string()],
             y_sort_scale: Some(100.0),
-            ..RuntimeConfig::default()
+            ..runtime_2d_config()
         };
 
         let mut app = App::new();
@@ -2901,10 +2983,7 @@ mod tests {
 
     #[test]
     fn y_sort_scale_defaults_to_one_when_unconfigured() {
-        let config = RuntimeConfig {
-            plugins: vec!["2D".to_string()],
-            ..RuntimeConfig::default()
-        };
+        let config = runtime_2d_config();
 
         let mut app = App::new();
         app.add_plugins(MinimalPlugins);
@@ -2921,10 +3000,7 @@ mod tests {
 
     #[test]
     fn runtime_2d_group_draws_tilemaps_before_sprites() {
-        let config = RuntimeConfig {
-            plugins: vec!["2D".to_string()],
-            ..RuntimeConfig::default()
-        };
+        let config = runtime_2d_config();
 
         let mut app = App::new();
         app.add_plugins(MinimalPlugins);
@@ -2951,18 +3027,15 @@ mod tests {
 
     #[test]
     fn runtime_2d_only_tail_targets_graph_output() {
-        let config = RuntimeConfig {
-            plugins: vec!["2D".to_string()],
-            ..RuntimeConfig::default()
-        };
+        let config = runtime_2d_config();
 
         let mut app = App::new();
         app.add_plugins(MinimalPlugins);
-        add_platform_plugins_before_render_core(&mut app);
+        add_platform_plugins_before_render_core(&mut app, &config);
         app.add_plugin(acacia_render::RenderCorePlugin);
         add_2d_render_pipeline(&mut app);
         apply_runtime_config(&mut app, &config);
-        add_2d_tail_plugins(&mut app);
+        add_2d_tail_plugins(&mut app, &config);
 
         let pipeline = app.world.resource::<acacia_render::RenderPipeline>();
         let ids: Vec<&'static str> = pipeline.feature_info().iter().map(|info| info.id).collect();
@@ -3001,10 +3074,7 @@ mod tests {
         unsafe extern "C" fn fake_free(_ptr: *mut u8) {}
 
         APPLY_CALLS.store(0, Ordering::SeqCst);
-        let config = RuntimeConfig {
-            plugins: vec!["2D".to_string()],
-            ..RuntimeConfig::default()
-        };
+        let config = runtime_2d_config();
         let mut world = acacia_ecs::World::new();
         world.insert_resource(acacia_scripting::dispatch::ManagedPlayDispatcher {
             enter: fake_enter,
@@ -3044,10 +3114,7 @@ mod tests {
         unsafe extern "C" fn fake_free(_ptr: *mut u8) {}
 
         APPLY_CALLS.store(0, Ordering::SeqCst);
-        let config = RuntimeConfig {
-            plugins: vec!["3D".to_string()],
-            ..RuntimeConfig::default()
-        };
+        let config = runtime_3d_config();
         let mut world = acacia_ecs::World::new();
         world.insert_resource(acacia_scripting::dispatch::ManagedPlayDispatcher {
             enter: fake_enter,
@@ -3073,7 +3140,8 @@ mod tests {
         // whole startup-scene load aborts with `UnknownComponent`.
         let mut app = App::new();
         app.add_plugins(MinimalPlugins);
-        add_platform_plugins_before_render_core(&mut app);
+        let config = runtime_config_with_packages(&["engine", "video"]);
+        add_platform_plugins_before_render_core(&mut app, &config);
 
         let registry = app
             .world

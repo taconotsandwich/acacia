@@ -456,16 +456,8 @@ impl RuntimePlayBackend {
         let mut app = App::new();
         app.add_plugins(MinimalPlugins);
         app.add_plugin(NodePlugin);
-        app.add_plugin(PhysicsPlugin);
         app.add_plugin(ScriptingPlugin);
-        app.add_plugin(acacia_tween::TweenPlugin::default());
         app.add_plugin(ConsolePlugin);
-        app.add_plugin(acacia_ui::UiPlugin);
-        // Register the VideoPlayer component so scripts can resolve/drive it via
-        // the FFI (Play/Pause/seek/SetClip). This backend has no render stack, so
-        // `video_world_system` early-returns -- transport state is stored on the
-        // component but no GPU decode happens headlessly.
-        app.add_plugin(acacia_video::VideoPlugin);
         // The scripting input FFI (`Keyboard.Current.IsPressed`, etc.) reads raw
         // device state from an `InputResource`, and panics if the resource is
         // absent. We do not add the full `InputPlugin` (its poll system would
@@ -478,12 +470,10 @@ impl RuntimePlayBackend {
         app
     }
 
-    /// Apply runtime plugin groups declared by the source project manifest before
-    /// loading the authored world. This mirrors `acacia run`'s explicit
-    /// `[plugins] groups = [...]` model for editor play: 2D projects get the
-    /// data/runtime plugins needed to deserialize and script sprites, tilemaps,
-    /// and 2D physics.
-    fn apply_project_plugin_groups(app: &mut App, project_root: &Path) -> Result<(), PlayError> {
+    /// Apply runtime packages declared by the source project manifest before
+    /// loading the authored world. This mirrors `acacia build`'s explicit
+    /// `[engine.packages]` model for editor play.
+    fn apply_project_engine_packages(app: &mut App, project_root: &Path) -> Result<(), PlayError> {
         let manifest = match ProjectManifest::load(project_root) {
             Ok(manifest) => manifest,
             Err(ManifestError::NotFound(_)) => ProjectManifest::default(),
@@ -494,27 +484,39 @@ impl RuntimePlayBackend {
             }
         };
 
-        let mut installed_2d = false;
-        for group in manifest.plugins.resolved() {
-            match group.as_str() {
-                "2D" if !installed_2d => {
-                    if let Some(angle) = manifest.rendering_2d.isometric_angle {
-                        app.add_resource(acacia_sprite::IsometricProjection::from_angle_degrees(
-                            angle,
-                        ));
-                    }
-                    app.add_plugin(acacia_sprite::SpritePlugin);
-                    app.add_plugin(acacia_physics2d::Physics2DPlugin);
-                    app.add_plugin(acacia_tilemap::TilemapPlugin);
-                    installed_2d = true;
-                }
-                "2D" | "3D" => {}
-                _ => {
-                    return Err(PlayError::backend(format!(
-                        "project manifest declares unsupported plugin group '{group}' for editor play mode"
-                    )));
-                }
+        let packages = manifest.resolve_engine_packages().map_err(|err| {
+            PlayError::backend(format!(
+                "failed to resolve engine packages for play mode: {err}"
+            ))
+        })?;
+        if packages.contains("physics") {
+            app.add_plugin(PhysicsPlugin);
+        }
+        if packages.contains("tweening") {
+            app.add_plugin(acacia_tween::TweenPlugin::default());
+        }
+        if packages.contains("ui") {
+            app.add_plugin(acacia_ui::UiPlugin);
+        }
+        if packages.contains("video") {
+            // Register the VideoPlayer component so scripts can resolve/drive it
+            // via the FFI (Play/Pause/seek/SetClip). This backend has no render
+            // stack, so `video_world_system` early-returns.
+            app.add_plugin(acacia_video::VideoPlugin);
+        }
+        if packages.contains("rendering-2d") {
+            if let Some(angle) = manifest.rendering_2d.isometric_angle {
+                app.add_resource(acacia_sprite::IsometricProjection::from_angle_degrees(
+                    angle,
+                ));
             }
+            app.add_plugin(acacia_sprite::SpritePlugin);
+        }
+        if packages.contains("physics-2d") {
+            app.add_plugin(acacia_physics2d::Physics2DPlugin);
+        }
+        if packages.contains("tilemap") {
+            app.add_plugin(acacia_tilemap::TilemapPlugin);
         }
 
         Ok(())
@@ -656,7 +658,7 @@ impl PlayModeBackend for RuntimePlayBackend {
         } else {
             Self::build_app()
         };
-        Self::apply_project_plugin_groups(&mut app, project_root)?;
+        Self::apply_project_engine_packages(&mut app, project_root)?;
 
         // Apply the project's authored settings before the world loads, exactly as
         // a real `acacia run` does in `boot_project`: `load_all_settings` runs each
@@ -1730,6 +1732,19 @@ mod tests {
             .expect("world should serialize")
     }
 
+    fn write_test_manifest(project: &Path, packages: &[&str], extra: &str) {
+        let packages = packages
+            .iter()
+            .map(|package| format!("\"{package}\""))
+            .collect::<Vec<_>>()
+            .join(", ");
+        std::fs::write(
+            project.join("acacia.toml"),
+            format!("[engine.packages]\nenabled = [{packages}]\n{extra}"),
+        )
+        .unwrap();
+    }
+
     fn body_y(world: &NodeFile) -> f32 {
         world.nodes[0].transform_3d.as_ref().unwrap().position[1]
     }
@@ -1800,11 +1815,11 @@ mod tests {
     #[test]
     fn enter_uses_manifest_save_slot_limit() {
         let project = tempfile::tempdir().unwrap();
-        std::fs::write(
-            project.path().join("acacia.toml"),
+        write_test_manifest(
+            project.path(),
+            &["persistence"],
             "[persistence]\nmax_save_slots = 2\n",
-        )
-        .unwrap();
+        );
         let mut backend = RuntimePlayBackend::new();
 
         backend.enter(&two_root_world(), project.path()).unwrap();
@@ -1821,11 +1836,11 @@ mod tests {
     #[test]
     fn enter_rejects_protected_persistence_without_downgrading() {
         let project = tempfile::tempdir().unwrap();
-        std::fs::write(
-            project.path().join("acacia.toml"),
+        write_test_manifest(
+            project.path(),
+            &["persistence"],
             "[persistence]\nencryption = \"aes-256-gcm\"\n",
-        )
-        .unwrap();
+        );
         let mut backend = RuntimePlayBackend::new();
 
         let err = backend
@@ -1841,7 +1856,10 @@ mod tests {
 
     #[test]
     fn scripting_play_app_registers_tween_runtime() {
-        let app = RuntimePlayBackend::build_scripting_app();
+        let project = tempfile::tempdir().unwrap();
+        write_test_manifest(project.path(), &["tweening"], "");
+        let mut app = RuntimePlayBackend::build_scripting_app();
+        RuntimePlayBackend::apply_project_engine_packages(&mut app, project.path()).unwrap();
 
         assert!(
             app.world
@@ -1975,16 +1993,18 @@ mod tests {
     }
 
     #[test]
-    fn project_2d_plugin_group_registers_sprite_runtime() {
+    fn project_2d_engine_packages_register_sprite_runtime() {
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(
             dir.path().join("acacia.toml"),
-            "[plugins]\ngroups = [\"2D\"]\n",
+            r#"[engine.packages]
+enabled = ["rendering-2d", "physics-2d", "tilemap"]
+"#,
         )
         .unwrap();
 
         let mut app = RuntimePlayBackend::build_scripting_app();
-        RuntimePlayBackend::apply_project_plugin_groups(&mut app, dir.path()).unwrap();
+        RuntimePlayBackend::apply_project_engine_packages(&mut app, dir.path()).unwrap();
 
         let registry = app.world.get_resource::<NodeComponentRegistry>().unwrap();
         assert!(
@@ -2005,26 +2025,27 @@ mod tests {
 
     #[test]
     fn play_apps_register_video_player_and_render_app_splices_cutscene() {
-        // Physics-only play must still register VideoPlayer so a non-scripted
-        // video world is not dropped at canonicalization.
-        let app = RuntimePlayBackend::build_app();
+        let project = tempfile::tempdir().unwrap();
+        write_test_manifest(project.path(), &["video", "ui", "rendering-3d"], "");
+
+        let mut app = RuntimePlayBackend::build_app();
+        RuntimePlayBackend::apply_project_engine_packages(&mut app, project.path()).unwrap();
         let registry = app.world.get_resource::<NodeComponentRegistry>().unwrap();
         assert!(
             registry.get_by_name("VideoPlayer").is_some(),
-            "physics-only play must preserve VideoPlayer when canonicalizing worlds"
+            "video package play must preserve VideoPlayer when canonicalizing worlds"
         );
 
-        // The scripting backend must also register it: all three play tiers
-        // canonicalize worlds, so any one missing VideoPlugin would silently
-        // drop a VideoPlayer.
-        let scripting_app = RuntimePlayBackend::build_scripting_app();
+        let mut scripting_app = RuntimePlayBackend::build_scripting_app();
+        RuntimePlayBackend::apply_project_engine_packages(&mut scripting_app, project.path())
+            .unwrap();
         let registry = scripting_app
             .world
             .get_resource::<NodeComponentRegistry>()
             .unwrap();
         assert!(
             registry.get_by_name("VideoPlayer").is_some(),
-            "scripted play must preserve VideoPlayer when canonicalizing worlds"
+            "scripted video package play must preserve VideoPlayer when canonicalizing worlds"
         );
 
         // The render-capable backend renders the cutscene: the feature must be

@@ -8605,6 +8605,12 @@ mod tests {
             r#"[project]
 name = "sample-project"
 
+[engine]
+version = "0.1.0"
+
+[engine.packages]
+enabled = []
+
 [build]
 startup_world = "../outside.acacia"
 "#,
@@ -8642,6 +8648,12 @@ startup_world = "../outside.acacia"
             project_dir.join("acacia.toml"),
             r#"[project]
 name = "sample-project"
+
+[engine]
+version = "0.1.0"
+
+[engine.packages]
+enabled = []
 
 [build]
 startup_world = "assets/worlds/outside-link.acacia"

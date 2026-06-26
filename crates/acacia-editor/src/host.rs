@@ -5,6 +5,7 @@ use acacia_api_desc::{
 };
 use acacia_asset::ImportManifest;
 use acacia_core::AssetId;
+use acacia_engine_packages::{catalog, resolve_engine_packages, EnginePackageKind};
 use acacia_node::Transform2DData;
 use acacia_project::manifest::ProjectManifest;
 use serde::{Deserialize, Serialize};
@@ -63,6 +64,8 @@ const SUPPORTED_ROUTES: &[&str] = &[
     "Acacia.Editor.Scripting.UnlockScriptReload",
     "Acacia.Editor.Build.BuildPlayer",
     "Acacia.Editor.Build.CreateScript",
+    "Acacia.Editor.Packages.EnginePackages.GetPackages",
+    "Acacia.Editor.Packages.EnginePackages.SetEnabled",
     "Acacia.Editor.World.WorldDocument.Current",
     "Acacia.Editor.World.WorldDocument.New",
     "Acacia.Editor.World.WorldDocument.Open",
@@ -174,6 +177,8 @@ const SUPPORTED_ROUTES: &[&str] = &[
     "Acacia.Editor.Service.Jobs.Run",
     "Acacia.Editor.Service.Jobs.List",
 ];
+
+type ComponentManifestResolver = fn(&std::path::Path) -> Result<DescriptorManifest, String>;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum EditorHostValue {
@@ -349,6 +354,7 @@ pub struct EditorHost {
     /// be re-applied to the freshly built service after a project open/create,
     /// which replaces `service` wholesale.
     component_manifest: Option<DescriptorManifest>,
+    component_manifest_resolver: Option<ComponentManifestResolver>,
     /// Optional live-engine backend that powers real play mode. When absent the
     /// play-mode routes keep their lightweight authoring-only behavior (state
     /// string transitions); when present they drive a headless runtime.
@@ -372,6 +378,7 @@ impl EditorHost {
             console_clear_on_play: false,
             inspector_editor_registry: BTreeMap::new(),
             component_manifest: None,
+            component_manifest_resolver: None,
             play_backend: None,
         }
     }
@@ -386,6 +393,7 @@ impl EditorHost {
             console_clear_on_play: false,
             inspector_editor_registry: BTreeMap::new(),
             component_manifest: None,
+            component_manifest_resolver: None,
             play_backend: None,
         }
     }
@@ -400,6 +408,7 @@ impl EditorHost {
             console_clear_on_play: false,
             inspector_editor_registry: BTreeMap::new(),
             component_manifest: None,
+            component_manifest_resolver: None,
             play_backend: None,
         }
     }
@@ -1253,6 +1262,23 @@ impl EditorHost {
         self.component_manifest = Some(manifest);
     }
 
+    pub fn set_component_manifest_resolver(&mut self, resolver: ComponentManifestResolver) {
+        self.component_manifest_resolver = Some(resolver);
+    }
+
+    fn refresh_component_manifest_for_project(
+        &mut self,
+        path: &std::path::Path,
+    ) -> Result<(), String> {
+        if let Some(resolver) = self.component_manifest_resolver {
+            let manifest = resolver(path)?;
+            self.set_component_manifest(manifest);
+        } else {
+            self.reapply_component_manifest();
+        }
+        Ok(())
+    }
+
     /// Re-apply the retained component manifest (if any) to the current service.
     /// Called after a project open/create swaps in a brand-new service that
     /// would otherwise have no manifest and fall back to raw inspector rows.
@@ -1424,6 +1450,10 @@ impl EditorHost {
             "Acacia.Editor.Scripting.UnlockScriptReload" => self.unlock_script_reload_route(),
             "Acacia.Editor.Build.BuildPlayer" => self.build_player_route(&request),
             "Acacia.Editor.Build.CreateScript" => self.build_create_script_route(&request),
+            "Acacia.Editor.Packages.EnginePackages.GetPackages" => self.get_engine_packages_route(),
+            "Acacia.Editor.Packages.EnginePackages.SetEnabled" => {
+                self.set_engine_packages_route(&request)
+            }
             "Acacia.Editor.Launcher.Launcher.RecentProjects" => {
                 EditorHostResponse::success(Some(EditorHostValue::List(
                     self.launcher
@@ -1786,7 +1816,13 @@ impl EditorHost {
         match EditorService::open_project(&path) {
             Ok((service, _)) => {
                 self.service = service;
-                self.reapply_component_manifest();
+                if let Err(err) = self.refresh_component_manifest_for_project(&PathBuf::from(&path))
+                {
+                    return EditorHostResponse::error(
+                        EditorHostErrorKind::State,
+                        format!("Open project failed to resolve component manifest: {err}"),
+                    );
+                }
                 EditorHostResponse::success(
                     launcher_result.project.map(launcher_project_info_value),
                 )
@@ -1814,11 +1850,156 @@ impl EditorHost {
         match EditorService::open_project(&path) {
             Ok((service, _)) => {
                 self.service = service;
-                self.reapply_component_manifest();
+                if let Err(err) = self.refresh_component_manifest_for_project(&PathBuf::from(&path))
+                {
+                    return EditorHostResponse::error(
+                        EditorHostErrorKind::State,
+                        format!("Create project failed to resolve component manifest: {err}"),
+                    );
+                }
                 EditorHostResponse::success(Some(launcher_project_result_value(launcher_result)))
             }
             Err(err) => project_error_response("Create project failed", err),
         }
+    }
+
+    fn get_engine_packages_route(&mut self) -> EditorHostResponse {
+        let project_root = PathBuf::from(self.service.project_path());
+        if project_root.as_os_str().is_empty() {
+            return EditorHostResponse::error(EditorHostErrorKind::State, "No project is open.");
+        }
+        let manifest = match ProjectManifest::load(&project_root) {
+            Ok(manifest) => manifest,
+            Err(err) => {
+                return EditorHostResponse::error(
+                    EditorHostErrorKind::State,
+                    format!("Failed to load project manifest: {err}"),
+                );
+            }
+        };
+        let packages = match manifest.resolve_engine_packages() {
+            Ok(packages) => packages,
+            Err(err) => {
+                return EditorHostResponse::error(
+                    EditorHostErrorKind::State,
+                    format!("Failed to resolve engine packages: {err}"),
+                );
+            }
+        };
+
+        let requested = packages
+            .requested()
+            .iter()
+            .cloned()
+            .map(EditorHostValue::String)
+            .collect::<Vec<_>>();
+        let enabled = packages
+            .enabled()
+            .iter()
+            .cloned()
+            .map(EditorHostValue::String)
+            .collect::<Vec<_>>();
+        let package_values = catalog()
+            .iter()
+            .map(|package| {
+                object([
+                    ("id", package.id.to_string().into()),
+                    ("displayName", package.display_name.to_string().into()),
+                    ("description", package.description.to_string().into()),
+                    (
+                        "required",
+                        (package.kind == EnginePackageKind::Required).into(),
+                    ),
+                    (
+                        "requested",
+                        packages
+                            .requested()
+                            .iter()
+                            .any(|id| id == package.id)
+                            .into(),
+                    ),
+                    ("enabled", packages.contains(package.id).into()),
+                    (
+                        "requires",
+                        EditorHostValue::List(
+                            package
+                                .requires
+                                .iter()
+                                .map(|id| (*id).to_string().into())
+                                .collect(),
+                        ),
+                    ),
+                ])
+            })
+            .collect::<Vec<_>>();
+
+        EditorHostResponse::success(Some(object([
+            ("requested", EditorHostValue::List(requested)),
+            ("enabled", EditorHostValue::List(enabled)),
+            ("packages", EditorHostValue::List(package_values)),
+        ])))
+    }
+
+    fn set_engine_packages_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
+        let requested = match list_string_arg(request, "enabled") {
+            Ok(requested) => requested,
+            Err(response) => return response,
+        };
+        let resolved = match resolve_engine_packages(requested.iter().map(String::as_str)) {
+            Ok(resolved) => resolved,
+            Err(err) => {
+                return EditorHostResponse::error(
+                    EditorHostErrorKind::InvalidArguments,
+                    err.to_string(),
+                );
+            }
+        };
+        let project_root = PathBuf::from(self.service.project_path());
+        if project_root.as_os_str().is_empty() {
+            return EditorHostResponse::error(EditorHostErrorKind::State, "No project is open.");
+        }
+        if let Err(err) = ProjectManifest::load(&project_root) {
+            return EditorHostResponse::error(
+                EditorHostErrorKind::State,
+                format!("Failed to load project manifest: {err}"),
+            );
+        }
+        if let Err(err) = write_engine_packages(&project_root, resolved.requested()) {
+            return EditorHostResponse::error(
+                EditorHostErrorKind::State,
+                format!("Failed to write engine packages: {err}"),
+            );
+        }
+        if let Err(err) = self.refresh_component_manifest_for_project(&project_root) {
+            return EditorHostResponse::error(
+                EditorHostErrorKind::State,
+                format!("Failed to refresh component manifest: {err}"),
+            );
+        }
+        EditorHostResponse::success(Some(object([
+            (
+                "requested",
+                EditorHostValue::List(
+                    resolved
+                        .requested()
+                        .iter()
+                        .cloned()
+                        .map(EditorHostValue::String)
+                        .collect(),
+                ),
+            ),
+            (
+                "enabled",
+                EditorHostValue::List(
+                    resolved
+                        .enabled()
+                        .iter()
+                        .cloned()
+                        .map(EditorHostValue::String)
+                        .collect(),
+                ),
+            ),
+        ])))
     }
 
     fn validate_project_path_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
@@ -4832,6 +5013,27 @@ fn list_string_arg(
         .collect()
 }
 
+fn write_engine_packages(
+    project_root: &std::path::Path,
+    requested: &[String],
+) -> Result<(), String> {
+    let manifest_path = project_root.join("acacia.toml");
+    let text = std::fs::read_to_string(&manifest_path)
+        .map_err(|err| format!("failed to read {}: {err}", manifest_path.display()))?;
+    let mut document = text
+        .parse::<toml_edit::DocumentMut>()
+        .map_err(|err| format!("failed to parse {}: {err}", manifest_path.display()))?;
+    let mut enabled = toml_edit::Array::default();
+    for package in requested {
+        enabled.push(package.as_str());
+    }
+    enabled.set_trailing_comma(false);
+    document["engine"]["packages"]["enabled"] = toml_edit::value(enabled);
+    std::fs::write(&manifest_path, document.to_string())
+        .map_err(|err| format!("failed to write {}: {err}", manifest_path.display()))?;
+    Ok(())
+}
+
 fn project_path_from_options(request: &EditorHostRequest) -> Result<String, EditorHostResponse> {
     let Some(options) = request.arguments.get("options").and_then(object_field) else {
         return Err(EditorHostResponse::error(
@@ -6325,6 +6527,27 @@ fn route_descriptor_value(route: &str) -> Option<EditorHostValue> {
             )],
             "command result",
             vec!["The created script must be compiled with BuildScripts before it can be attached."],
+        ),
+        "Acacia.Editor.Packages.EnginePackages.GetPackages" => route_descriptor(
+            route,
+            "query",
+            "Return the engine package catalog and the open project's requested/resolved package state.",
+            Vec::new(),
+            "object { requested: list<string>, enabled: list<string>, packages: list<EnginePackage> }",
+            vec!["`engine` is required and appears only in the resolved enabled list, never in requested."],
+        ),
+        "Acacia.Editor.Packages.EnginePackages.SetEnabled" => route_descriptor(
+            route,
+            "command+value",
+            "Replace the open project's requested optional engine packages.",
+            vec![route_arg(
+                "enabled",
+                "list<string>",
+                true,
+                "Requested optional package IDs. Do not include the required `engine` package.",
+            )],
+            "object { requested: list<string>, enabled: list<string> }",
+            vec!["Validates IDs and dependency closure through the shared engine package catalog before writing acacia.toml."],
         ),
         "Acacia.Editor.Launcher.Launcher.RecentProjects" => route_descriptor(
             route,
@@ -10474,6 +10697,64 @@ mod tests {
         assert!(
             typed.is_some(),
             "manifest must be re-applied after open so AudioListener renders typed"
+        );
+    }
+
+    #[test]
+    fn host_engine_packages_routes_list_and_write_requested_packages() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("package-routes");
+        let (service, _) =
+            EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+                .unwrap();
+        let mut host = EditorHost::with_service(service);
+
+        let listed = host.dispatch(EditorHostRequest::value(
+            "Acacia.Editor.Packages.EnginePackages.GetPackages",
+        ));
+        assert!(listed.is_success(), "GetPackages failed: {listed:?}");
+        let EditorHostValue::Object(fields) = listed.value.unwrap() else {
+            panic!("GetPackages should return an object");
+        };
+        let EditorHostValue::List(enabled) = fields.get("enabled").unwrap() else {
+            panic!("enabled should be a list");
+        };
+        assert!(
+            enabled.iter().any(|value| value.as_str() == Some("engine")),
+            "resolved package list must include required engine package"
+        );
+
+        let set = host.dispatch(
+            EditorHostRequest::command("Acacia.Editor.Packages.EnginePackages.SetEnabled")
+                .with_argument(
+                    "enabled",
+                    EditorHostValue::List(vec!["ui".into(), "rendering-2d".into()]),
+                ),
+        );
+        assert!(set.is_success(), "SetEnabled failed: {set:?}");
+        let manifest = std::fs::read_to_string(project_dir.join("acacia.toml")).unwrap();
+        assert!(manifest.contains(r#""ui""#));
+        assert!(manifest.contains(r#""rendering-2d""#));
+        assert!(!manifest.contains("[plugins]"));
+    }
+
+    #[test]
+    fn host_engine_packages_set_rejects_required_engine_package() {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("package-required");
+        let (service, _) =
+            EditorService::create_project(&project_dir, crate::project::ProjectTemplate::Default)
+                .unwrap();
+        let mut host = EditorHost::with_service(service);
+
+        let response = host.dispatch(
+            EditorHostRequest::command("Acacia.Editor.Packages.EnginePackages.SetEnabled")
+                .with_argument("enabled", EditorHostValue::List(vec!["engine".into()])),
+        );
+
+        assert_eq!(
+            response.error.unwrap().kind,
+            EditorHostErrorKind::InvalidArguments
         );
     }
 

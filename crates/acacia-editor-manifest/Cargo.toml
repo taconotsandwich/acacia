@@ -8,6 +8,7 @@ acacia-animation = { path = "../acacia-animation" }
 acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-app = { path = "../acacia-app" }
 acacia-audio = { path = "../acacia-audio" }
+acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-light2d = { path = "../acacia-light2d" }
 acacia-navigation = { path = "../acacia-navigation" }
 acacia-node = { path = "../acacia-node" }

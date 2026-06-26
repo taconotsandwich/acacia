@@ -1,9 +1,10 @@
 ---
 source: crates/acacia-editor/tests/ux_snapshots.rs
+assertion_line: 363
 expression: "normalize_snapshot(snapshot, None)"
 ---
 {
-  "describedRouteCount": 138,
+  "describedRouteCount": 140,
   "protocolVersion": "2026-06-18",
   "replay": {
     "entryCount": 7,
@@ -532,6 +533,28 @@ expression: "normalize_snapshot(snapshot, None)"
       "protocolVersion": "2026-06-18",
       "returns": "command result",
       "routeId": "Acacia.Editor.Build.CreateScript",
+      "schemaVersion": 1
+    },
+    {
+      "arguments": [],
+      "kind": "query",
+      "protocolVersion": "2026-06-18",
+      "returns": "object { requested: list<string>, enabled: list<string>, packages: list<EnginePackage> }",
+      "routeId": "Acacia.Editor.Packages.EnginePackages.GetPackages",
+      "schemaVersion": 1
+    },
+    {
+      "arguments": [
+        {
+          "name": "enabled",
+          "required": true,
+          "type": "list<string>"
+        }
+      ],
+      "kind": "command+value",
+      "protocolVersion": "2026-06-18",
+      "returns": "object { requested: list<string>, enabled: list<string> }",
+      "routeId": "Acacia.Editor.Packages.EnginePackages.SetEnabled",
       "schemaVersion": 1
     },
     {
@@ -2294,5 +2317,5 @@ expression: "normalize_snapshot(snapshot, None)"
       "schemaVersion": 1
     }
   ],
-  "supportedRouteCount": 138
+  "supportedRouteCount": 140
 }
