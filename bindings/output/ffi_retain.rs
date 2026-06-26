@@ -485,7 +485,7 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_entity_get_instance();
         fn acacia_entity_get_instance_count();
         fn acacia_entity_get_layer();
-        #[cfg(feature = "engine-package-core-2d")]
+        #[cfg(feature = "engine-package-physics-2d")]
         fn acacia_entity_get_layers_2d();
         fn acacia_entity_get_name();
         fn acacia_entity_get_parent();
@@ -517,7 +517,7 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_entity_set_active();
         fn acacia_entity_set_active_batch();
         fn acacia_entity_set_layer();
-        #[cfg(feature = "engine-package-core-2d")]
+        #[cfg(feature = "engine-package-physics-2d")]
         fn acacia_entity_set_layers_2d();
         fn acacia_entity_set_name();
         fn acacia_entity_set_parent();
@@ -2122,7 +2122,7 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_entity_get_instance as *const () as usize);
     black_box(acacia_entity_get_instance_count as *const () as usize);
     black_box(acacia_entity_get_layer as *const () as usize);
-    #[cfg(feature = "engine-package-core-2d")]
+    #[cfg(feature = "engine-package-physics-2d")]
     black_box(acacia_entity_get_layers_2d as *const () as usize);
     black_box(acacia_entity_get_name as *const () as usize);
     black_box(acacia_entity_get_parent as *const () as usize);
@@ -2154,7 +2154,7 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_entity_set_active as *const () as usize);
     black_box(acacia_entity_set_active_batch as *const () as usize);
     black_box(acacia_entity_set_layer as *const () as usize);
-    #[cfg(feature = "engine-package-core-2d")]
+    #[cfg(feature = "engine-package-physics-2d")]
     black_box(acacia_entity_set_layers_2d as *const () as usize);
     black_box(acacia_entity_set_name as *const () as usize);
     black_box(acacia_entity_set_parent as *const () as usize);

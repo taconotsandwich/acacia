@@ -1,3 +1,5 @@
+#![cfg(feature = "engine-package-collections")]
+
 //! Smoke tests for the `acacia_collections_*` FFI surface.
 //!
 //! Each test allocates a container through the FFI, exercises a representative

@@ -726,6 +726,7 @@ mod tests {
     const TRANSFORM_2D_KIND: u32 = 53;
     const PARTICLE_SYSTEM_RENDERER_3D_KIND: u32 = 60;
 
+    #[cfg(all(feature = "engine-package-core-2d", feature = "engine-package-core-3d"))]
     #[test]
     fn generated_probe_splits_transform_3d_and_transform_2d() {
         let mut world = World::new();
@@ -766,6 +767,7 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "engine-package-core-3d")]
     #[test]
     fn generated_component_category_counts_transform() {
         let mut world = World::new();
@@ -784,6 +786,10 @@ mod tests {
         );
     }
 
+    #[cfg(all(
+        feature = "engine-package-rendering-2d",
+        feature = "engine-package-physics-2d"
+    ))]
     #[test]
     fn generated_probe_exposes_2d_components_and_categories() {
         let mut world = World::new();
@@ -818,6 +824,7 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "engine-package-vfx")]
     #[test]
     fn generated_probe_exposes_particle_renderer_facade() {
         let mut world = World::new();

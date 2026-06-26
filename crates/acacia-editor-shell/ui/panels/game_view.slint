@@ -137,6 +137,8 @@ export component GameViewPanel inherits Rectangle {
                 }
 
                 TouchArea {
+                    width: 100%;
+                    height: 100%;
                     pointer-event(event) => {
                         if (event.kind == PointerEventKind.down) {
                             focus-scope.focus();

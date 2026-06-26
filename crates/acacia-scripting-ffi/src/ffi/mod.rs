@@ -60,6 +60,7 @@ pub mod node_asset;
 pub mod particle_emitter;
 #[cfg(feature = "engine-package-vfx")]
 pub mod particle_events;
+#[cfg(feature = "engine-package-persistence")]
 pub mod persistence;
 #[cfg(feature = "engine-package-physics")]
 pub mod physics_debug;

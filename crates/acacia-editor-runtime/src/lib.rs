@@ -470,20 +470,29 @@ impl RuntimePlayBackend {
         app
     }
 
-    /// Apply runtime packages declared by the source project manifest before
-    /// loading the authored world. This mirrors `acacia build`'s explicit
-    /// `[engine.packages]` model for editor play.
-    fn apply_project_engine_packages(app: &mut App, project_root: &Path) -> Result<(), PlayError> {
+    /// Load a project manifest for editor play, treating missing manifests as
+    /// empty package declarations for tests and scratch projects.
+    fn load_project_manifest(
+        project_root: &Path,
+        context: &str,
+    ) -> Result<ProjectManifest, PlayError> {
         let manifest = match ProjectManifest::load(project_root) {
             Ok(manifest) => manifest,
             Err(ManifestError::NotFound(_)) => ProjectManifest::default(),
             Err(err) => {
                 return Err(PlayError::backend(format!(
-                    "failed to load project manifest for play mode: {err}"
+                    "failed to load project manifest for {context}: {err}"
                 )));
             }
         };
+        Ok(manifest)
+    }
 
+    /// Apply runtime packages declared by the source project manifest before
+    /// loading the authored world. This mirrors `acacia build`'s explicit
+    /// `[engine.packages]` model for editor play.
+    fn apply_project_engine_packages(app: &mut App, project_root: &Path) -> Result<(), PlayError> {
+        let manifest = Self::load_project_manifest(project_root, "play mode")?;
         let packages = manifest.resolve_engine_packages().map_err(|err| {
             PlayError::backend(format!(
                 "failed to resolve engine packages for play mode: {err}"
@@ -491,6 +500,12 @@ impl RuntimePlayBackend {
         })?;
         if packages.contains("physics") {
             app.add_plugin(PhysicsPlugin);
+        }
+        if packages.contains("animation") {
+            app.add_plugin(acacia_animation::AnimationPlugin);
+        }
+        if packages.contains("audio") {
+            app.add_plugin(acacia_audio::AudioPlugin::without_output());
         }
         if packages.contains("tweening") {
             app.add_plugin(acacia_tween::TweenPlugin::default());
@@ -523,15 +538,15 @@ impl RuntimePlayBackend {
     }
 
     fn configure_play_persistence(app: &mut App, project_root: &Path) -> Result<(), PlayError> {
-        let manifest = match ProjectManifest::load(project_root) {
-            Ok(manifest) => manifest,
-            Err(ManifestError::NotFound(_)) => ProjectManifest::default(),
-            Err(err) => {
-                return Err(PlayError::backend(format!(
-                    "failed to load project manifest for play mode persistence: {err}"
-                )));
-            }
-        };
+        let manifest = Self::load_project_manifest(project_root, "play mode persistence")?;
+        let packages = manifest.resolve_engine_packages().map_err(|err| {
+            PlayError::backend(format!(
+                "failed to resolve engine packages for play mode persistence: {err}"
+            ))
+        })?;
+        if !packages.contains("persistence") {
+            return Ok(());
+        }
 
         let encryption = manifest
             .persistence
@@ -1787,6 +1802,7 @@ mod tests {
     #[test]
     fn enter_configures_project_scoped_persistence() {
         let project = tempfile::tempdir().unwrap();
+        write_test_manifest(project.path(), &["persistence"], "");
         let mut backend = RuntimePlayBackend::new();
         let world = two_root_world();
 
@@ -1809,6 +1825,25 @@ mod tests {
                 .join(".acacia/play-user-data/saves/slot_0.toml")
                 .exists(),
             "play mode saves must go to project-local user data, not a global fallback path"
+        );
+    }
+
+    #[test]
+    fn enter_without_persistence_package_does_not_install_persistence() {
+        let project = tempfile::tempdir().unwrap();
+        write_test_manifest(project.path(), &["rendering-2d"], "");
+        let mut backend = RuntimePlayBackend::new();
+
+        backend.enter(&two_root_world(), project.path()).unwrap();
+
+        let session = backend.session.as_ref().unwrap();
+        assert!(
+            session
+                .app
+                .world
+                .get_resource::<acacia_asset::PersistenceManager>()
+                .is_none(),
+            "play mode must not install persistence unless the project enables the persistence package"
         );
     }
 
@@ -2020,6 +2055,62 @@ enabled = ["rendering-2d", "physics-2d", "tilemap"]
                 .get_resource::<acacia_sprite::SortLayers>()
                 .is_some(),
             "2D editor play must install sprite runtime resources"
+        );
+    }
+
+    #[test]
+    fn project_2d_engine_packages_expose_managed_component_probes() {
+        const ANIMATOR_2D_KIND: u32 = 36;
+        const TRANSFORM_2D_KIND: u32 = 53;
+        const AUDIO_SOURCE_2D_KIND: u32 = 54;
+
+        let project = tempfile::tempdir().unwrap();
+        write_test_manifest(
+            project.path(),
+            &["rendering-2d", "audio-2d", "animation-2d"],
+            "",
+        );
+
+        let mut app = RuntimePlayBackend::build_scripting_app();
+        RuntimePlayBackend::apply_project_engine_packages(&mut app, project.path()).unwrap();
+
+        let entity = create_node(&mut app.world, acacia_node::NodeDimension::D2);
+        app.world.assign_id(entity);
+        app.world
+            .add_component(entity, acacia_audio::AudioSource2D::default());
+        app.world.add_component(
+            entity,
+            acacia_sprite::Animator2D::new(Handle::<acacia_sprite::AnimationClip2D>::new(
+                AssetId::new(),
+            )),
+        );
+
+        assert_eq!(
+            acacia_scripting_ffi::ffi::component_probe::managed_component_exists(
+                &app.world,
+                entity,
+                TRANSFORM_2D_KIND
+            ),
+            Some(true),
+            "scripted editor play must expose Transform2D to managed component wrappers"
+        );
+        assert_eq!(
+            acacia_scripting_ffi::ffi::component_probe::managed_component_exists(
+                &app.world,
+                entity,
+                ANIMATOR_2D_KIND
+            ),
+            Some(true),
+            "scripted editor play must expose Animator2D to managed component wrappers"
+        );
+        assert_eq!(
+            acacia_scripting_ffi::ffi::component_probe::managed_component_exists(
+                &app.world,
+                entity,
+                AUDIO_SOURCE_2D_KIND
+            ),
+            Some(true),
+            "scripted editor play must expose AudioSource2D to managed component wrappers"
         );
     }
 

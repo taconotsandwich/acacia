@@ -12,6 +12,8 @@ acacia-editor = { path = "../acacia-editor" }
 acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-app = { path = "../acacia-app", features = ["console"] }
 acacia-asset = { path = "../acacia-asset" }
+acacia-animation = { path = "../acacia-animation" }
+acacia-audio = { path = "../acacia-audio" }
 acacia-console = { path = "../acacia-console" }
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
@@ -26,7 +28,18 @@ acacia-physics = { path = "../acacia-physics" }
 acacia-physics2d = { path = "../acacia-physics2d" }
 acacia-project = { path = "../acacia-project" }
 acacia-render = { path = "../acacia-render" }
-acacia-runtime = { path = "../acacia-runtime" }
+acacia-runtime = { path = "../acacia-runtime", features = [
+    "engine-package-window",
+    "engine-package-input",
+    "engine-package-rendering-2d",
+    "engine-package-ui",
+    "engine-package-physics-2d",
+    "engine-package-audio-2d",
+    "engine-package-animation-2d",
+    "engine-package-tweening",
+    "engine-package-tilemap",
+    "engine-package-persistence",
+] }
 acacia-scripting = { path = "../acacia-scripting" }
 acacia-scripting-ffi = { path = "../acacia-scripting-ffi" }
 acacia-sprite = { path = "../acacia-sprite" }

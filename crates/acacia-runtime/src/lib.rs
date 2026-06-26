@@ -285,6 +285,15 @@ pub fn retain_managed_pinvoke_exports() {
         retain!(acacia_scripting::ffi::sprite_renderer::acacia_sprite_renderer2d_set_sorting_order);
         retain!(acacia_scripting::ffi::sprite_renderer::acacia_sprite_renderer2d_get_sorting_order);
     }
+    #[cfg(feature = "engine-package-physics-2d")]
+    {
+        retain!(acacia_physics2d::ffi::acacia_entity_get_layers_2d);
+        retain!(acacia_physics2d::ffi::acacia_entity_set_layers_2d);
+        retain!(acacia_physics2d::ffi::acacia_collision_matrix_2d_get);
+        retain!(acacia_physics2d::ffi::acacia_collision_matrix_2d_set);
+        retain!(acacia_physics2d::ffi::acacia_collision_matrix_2d_enable);
+        retain!(acacia_physics2d::ffi::acacia_collision_matrix_2d_disable);
+    }
     #[cfg(feature = "engine-package-vfx")]
     {
         retain!(acacia_scripting::ffi::particle_events::acacia_particle_death_events_read);
@@ -2055,12 +2064,15 @@ pub fn setup_managed_play(
 
     let attach = attach_pending_managed_scripts_report(&mut app.world);
     if attach.failed > 0 {
+        let detail = if attach.failed_details.is_empty() {
+            attach.attempted_names.join(", ")
+        } else {
+            attach.failed_details.join("; ")
+        };
         return Err(
             acacia_scripting::hosting::runtime::ScriptingError::ManagedLoadFailed(format!(
                 "failed to attach {}/{} authored managed script(s): {}",
-                attach.failed,
-                attach.attempted,
-                attach.attempted_names.join(", ")
+                attach.failed, attach.attempted, detail
             )),
         );
     }
@@ -2417,6 +2429,7 @@ struct ManagedScriptAttachReport {
     attached: usize,
     failed: usize,
     attempted_names: Vec<String>,
+    failed_details: Vec<String>,
 }
 
 /// Instantiate and attach managed scripts authored in node data, consuming the
@@ -2453,6 +2466,7 @@ fn attach_pending_managed_scripts_report(
             .iter()
             .map(|entry| entry.script_name.clone())
             .collect(),
+        failed_details: Vec::new(),
     };
 
     let buffer = encode_pending_managed_script_entries(&entries);
@@ -2493,6 +2507,11 @@ fn attach_pending_managed_scripts_report(
                 unsafe { (play.free)(out_ptr) };
             }
             report.failed = report.attempted;
+            record_pending_script_attach_failures(
+                &mut report,
+                &entries,
+                "managed play enter failed",
+            );
             return report;
         }
         if out_ptr.is_null() || out_len <= 0 {
@@ -2510,17 +2529,23 @@ fn attach_pending_managed_scripts_report(
                 unsafe { (play.free)(out_ptr) };
             }
             report.failed = report.attempted;
+            record_pending_script_attach_failures(
+                &mut report,
+                &entries,
+                "managed play enter did not return an instance",
+            );
             return report;
         }
 
         let response =
             unsafe { std::slice::from_raw_parts(out_ptr as *const u8, out_len as usize) };
-        let created_count = response.chunks_exact(32).len();
-        report.failed += report.attempted.saturating_sub(created_count);
+        let mut pending = pending_script_attach_keys(&entries);
         for chunk in response.chunks_exact(32) {
             let entity_bits = u64::from_le_bytes(chunk[0..8].try_into().unwrap());
             let type_id = u64::from_le_bytes(chunk[8..16].try_into().unwrap());
             let gc_handle = u64::from_le_bytes(chunk[16..24].try_into().unwrap());
+            let script_name = take_pending_script_name(&mut pending, entity_bits, type_id)
+                .unwrap_or_else(|| format!("script type {type_id:#x} on entity {entity_bits:#x}"));
             let status = unsafe {
                 acacia_scripting::ffi::script::acacia_script_attach_to_world(
                     world as *mut acacia_ecs::World,
@@ -2533,11 +2558,34 @@ fn attach_pending_managed_scripts_report(
                 attached += 1;
             } else {
                 failed += 1;
+                let detail = acacia_last_error_detail();
+                if detail.is_empty() {
+                    report.failed_details.push(format!(
+                        "{script_name} on entity {entity_bits:#x}: {status:?}"
+                    ));
+                } else {
+                    report.failed_details.push(format!(
+                        "{script_name} on entity {entity_bits:#x}: {status:?}: {detail}"
+                    ));
+                }
                 tracing::warn!(
-                    "failed to attach managed script entity={entity_bits:#x} type={type_id:#x}: {:?}",
-                    status
+                    "failed to attach managed script {script_name} entity={entity_bits:#x} \
+                     type={type_id:#x}: {:?}: {}",
+                    status,
+                    detail
                 );
             }
+        }
+        for PendingScriptAttachKey {
+            entity_bits,
+            script_name,
+            ..
+        } in pending
+        {
+            failed += 1;
+            report.failed_details.push(format!(
+                "{script_name} on entity {entity_bits:#x}: managed play enter did not return an instance"
+            ));
         }
     }
     unsafe { (play.free)(out_ptr) };
@@ -2645,6 +2693,66 @@ fn collect_pending_managed_script_entries(
             .then_with(|| a.script_name.cmp(&b.script_name))
     });
     entries
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+struct PendingScriptAttachKey {
+    entity_bits: u64,
+    type_id: u64,
+    script_name: String,
+}
+
+fn pending_script_attach_keys(
+    entries: &[PendingManagedScriptEntry],
+) -> Vec<PendingScriptAttachKey> {
+    entries
+        .iter()
+        .map(|entry| PendingScriptAttachKey {
+            entity_bits: entry.entity_bits,
+            type_id: script_type_id_from_name(&entry.script_name),
+            script_name: entry.script_name.clone(),
+        })
+        .collect()
+}
+
+fn record_pending_script_attach_failures(
+    report: &mut ManagedScriptAttachReport,
+    entries: &[PendingManagedScriptEntry],
+    reason: &str,
+) {
+    report.failed_details.extend(entries.iter().map(|entry| {
+        format!(
+            "{} on entity {:#x}: {reason}",
+            entry.script_name, entry.entity_bits
+        )
+    }));
+}
+
+fn take_pending_script_name(
+    pending: &mut Vec<PendingScriptAttachKey>,
+    entity_bits: u64,
+    type_id: u64,
+) -> Option<String> {
+    let index = pending
+        .iter()
+        .position(|entry| entry.entity_bits == entity_bits && entry.type_id == type_id)?;
+    Some(pending.swap_remove(index).script_name)
+}
+
+fn script_type_id_from_name(name: &str) -> u64 {
+    xxhash_rust::xxh64::xxh64(name.as_bytes(), 0)
+}
+
+fn acacia_last_error_detail() -> String {
+    let mut buffer = vec![0u8; 1024];
+    let len = unsafe {
+        acacia_scripting::acacia_get_last_error(buffer.as_mut_ptr(), buffer.len() as i32)
+    };
+    if len <= 1 {
+        return String::new();
+    }
+    let len = (len as usize).saturating_sub(1).min(buffer.len());
+    String::from_utf8_lossy(&buffer[..len]).into_owned()
 }
 
 fn normalized_pending_script_toml(script_name: &str, field_toml: &[u8]) -> Option<Vec<u8>> {
@@ -3341,6 +3449,7 @@ mod tests {
         });
 
         let entity = world.spawn();
+        let entity_bits = (entity.generation() as u64) << 32 | entity.index() as u64;
         world.register_component::<acacia_ecs::PendingScriptFields>("PendingScriptFields");
         let mut pending = acacia_ecs::PendingScriptFields::default();
         pending
@@ -3353,6 +3462,73 @@ mod tests {
         assert_eq!(report.attached, 0);
         assert_eq!(report.failed, 1);
         assert_eq!(report.attempted_names, vec!["Game.Scripts.Spawned"]);
+        assert_eq!(
+            report.failed_details,
+            vec![format!(
+                "Game.Scripts.Spawned on entity {entity_bits:#x}: managed play enter did not return an instance"
+            )]
+        );
+    }
+
+    #[test]
+    fn attach_pending_managed_scripts_names_native_attach_failures() {
+        unsafe extern "C" fn fake_enter(
+            buf_ptr: *const u8,
+            _buf_len: i32,
+            out_buf_ptr: *mut *mut u8,
+            out_buf_len: *mut i32,
+        ) -> i32 {
+            let entity_bits = unsafe { *(buf_ptr as *const u64) };
+            let type_id = script_type_id_from_name("Game.Scripts.Spawned");
+            let mut response = vec![0u8; 32];
+            response[0..8].copy_from_slice(&entity_bits.to_le_bytes());
+            response[8..16].copy_from_slice(&type_id.to_le_bytes());
+            response[16..24].copy_from_slice(&1234u64.to_le_bytes());
+            response[24] = 0;
+            let ptr = response.as_mut_ptr();
+            std::mem::forget(response);
+            unsafe {
+                *out_buf_ptr = ptr;
+                *out_buf_len = 32;
+            }
+            1
+        }
+        unsafe extern "C" fn fake_free(ptr: *mut u8) {
+            if !ptr.is_null() {
+                unsafe {
+                    drop(Vec::from_raw_parts(ptr, 32, 32));
+                }
+            }
+        }
+
+        let mut world = acacia_ecs::World::new();
+        world.insert_resource(acacia_scripting::dispatch::ManagedPlayDispatcher {
+            enter: fake_enter,
+            exit: None,
+            free: fake_free,
+            apply_project_renderer: None,
+        });
+        world.insert_resource(acacia_scripting::dispatch::ScriptDispatcher::new());
+
+        let entity = world.spawn();
+        let entity_bits = (entity.generation() as u64) << 32 | entity.index() as u64;
+        world.register_component::<acacia_ecs::PendingScriptFields>("PendingScriptFields");
+        let mut pending = acacia_ecs::PendingScriptFields::default();
+        pending
+            .scripts
+            .insert("Game.Scripts.Spawned".to_string(), Vec::new());
+        world.add_component(entity, pending);
+
+        let report = attach_pending_managed_scripts_report(&mut world);
+        assert_eq!(report.attempted, 1);
+        assert_eq!(report.attached, 0);
+        assert_eq!(report.failed, 1);
+        assert_eq!(
+            report.failed_details,
+            vec![format!(
+                "Game.Scripts.Spawned on entity {entity_bits:#x}: ScriptNotFound: script type not registered"
+            )]
+        );
     }
 
     #[test]

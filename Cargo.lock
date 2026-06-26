@@ -374,9 +374,11 @@ dependencies = [
 name = "acacia-editor-runtime"
 version = "0.1.0"
 dependencies = [
+ "acacia-animation",
  "acacia-api-desc",
  "acacia-app",
  "acacia-asset",
+ "acacia-audio",
  "acacia-console",
  "acacia-core",
  "acacia-ecs",
@@ -990,6 +992,7 @@ dependencies = [
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",
+ "xxhash-rust",
 ]
 
 [[package]]

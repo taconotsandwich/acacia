@@ -71,7 +71,7 @@ engine-package-vfx = ["dep:acacia-vfx", "engine-package-rendering", "acacia-scri
 engine-package-vfx-2d = ["engine-package-vfx", "engine-package-rendering-2d", "acacia-scripting/engine-package-vfx-2d"]
 engine-package-vfx-3d = ["engine-package-vfx", "engine-package-rendering-3d", "acacia-scripting/engine-package-vfx-3d"]
 engine-package-video = ["dep:acacia-video", "engine-package-rendering", "engine-package-ui", "engine-package-audio", "acacia-scripting/engine-package-video"]
-engine-package-persistence = []
+engine-package-persistence = ["acacia-scripting/engine-package-persistence"]
 engine-package-behavior = []
 engine-package-collections = ["acacia-scripting/engine-package-collections"]
 engine-package-networking = ["dep:acacia-net", "acacia-scripting/engine-package-networking"]
@@ -88,6 +88,7 @@ thiserror.workspace = true
 toml.workspace = true
 uuid.workspace = true
 glam.workspace = true
+xxhash-rust.workspace = true
 acacia-animation = { path = "../acacia-animation", optional = true }
 acacia-asset = { path = "../acacia-asset" }
 acacia-audio = { path = "../acacia-audio", optional = true }
