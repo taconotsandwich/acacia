@@ -665,6 +665,22 @@ fn tilemap_geometry_table_key(
     }
 }
 
+#[derive(Debug, Default)]
+pub struct TilemapFramePrepScratch {
+    candidates: Vec<(acacia_core::Entity, Vec2)>,
+    atlas_ids: Vec<AssetId>,
+    prepared: Vec<CollectedTilemap>,
+    live_prepared_keys: HashSet<TilemapPreparedCacheKey>,
+}
+
+impl Resource for TilemapFramePrepScratch {}
+
+impl TilemapFramePrepScratch {
+    pub fn new() -> Self {
+        Self::default()
+    }
+}
+
 /// `PreRender` system. Walks every entity with `Tilemap + GlobalTransform2D`,
 /// resolves the referenced `Tileset` + `TextureAtlas` through their loaded
 /// handles, computes the per-tilemap visible range and packed tile buffer,
@@ -705,7 +721,14 @@ pub fn prepare_tilemap_frame_system(world: &mut World) {
     // Collect every (entity, world_origin) candidate first, so we can release
     // archetype borrows before we look up assets and mutate the prepared
     // frame.
-    let mut candidates: Vec<(acacia_core::Entity, Vec2)> = Vec::new();
+    let mut scratch = world
+        .remove_resource::<TilemapFramePrepScratch>()
+        .unwrap_or_default();
+    scratch.candidates.clear();
+    scratch.atlas_ids.clear();
+    scratch.prepared.clear();
+    scratch.live_prepared_keys.clear();
+
     for table in world.archetypes().tables_iter() {
         if !table.has_component(tilemap_tid.raw()) || !table.has_component(transform_tid.raw()) {
             continue;
@@ -714,7 +737,7 @@ pub fn prepare_tilemap_frame_system(world: &mut World) {
             let Some(transform) = world.get_component_with_id(*entity, transform_tid) else {
                 continue;
             };
-            candidates.push((*entity, transform.position));
+            scratch.candidates.push((*entity, transform.position));
         }
     }
     // Tileset asset references the atlas through `Handle<TextureAtlas>` fields
@@ -730,9 +753,8 @@ pub fn prepare_tilemap_frame_system(world: &mut World) {
     // fixtures hand-populate it via `set_loaded`); fall back to the server's
     // canonical handle table for runtime-loaded atlases whose bake-time
     // handle was created bare by `TilesetLoader`.
-    let mut atlas_ids: Vec<AssetId> = candidates
-        .iter()
-        .filter_map(|(entity, _)| {
+    for (entity, _) in &scratch.candidates {
+        if let Some(atlas_id) = (|| {
             let tilemap = world.get_component_with_id(*entity, tilemap_tid)?;
             let server = world.get_resource::<AssetServer>();
             let tileset_handle = canonical_tileset_handle(server, &tilemap.tileset);
@@ -749,17 +771,20 @@ pub fn prepare_tilemap_frame_system(world: &mut World) {
                 .get_handle::<TextureAtlas>(atlas_id)
                 .unwrap_or_else(|| server.load::<TextureAtlas>(atlas_id));
             canonical.get().map(|_| atlas_id)
-        })
-        .collect();
-    atlas_ids.sort_by_key(|id| id.uuid());
-    atlas_ids.dedup();
+        })() {
+            scratch.atlas_ids.push(atlas_id);
+        }
+    }
+    scratch.atlas_ids.sort_by_key(|id| id.uuid());
+    scratch.atlas_ids.dedup();
 
     let mut prep_cache = world
         .remove_resource::<TilemapFramePrepCache>()
         .unwrap_or_default();
-    let mut prepared = Vec::with_capacity(candidates.len());
-    let mut live_prepared_keys = HashSet::with_capacity(candidates.len());
-    for (entity, world_origin) in candidates {
+    scratch.prepared.reserve(scratch.candidates.len());
+    scratch.live_prepared_keys.reserve(scratch.candidates.len());
+    let mut candidates = std::mem::take(&mut scratch.candidates);
+    for (entity, world_origin) in candidates.drain(..) {
         let Some(tilemap) = world.get_component_with_id(entity, tilemap_tid) else {
             continue;
         };
@@ -788,7 +813,7 @@ pub fn prepare_tilemap_frame_system(world: &mut World) {
         let Some(atlas) = atlas_handle.get() else {
             continue;
         };
-        let atlas_index = match atlas_ids.iter().position(|id| *id == atlas_id) {
+        let atlas_index = match scratch.atlas_ids.iter().position(|id| *id == atlas_id) {
             Some(i) => i as u32,
             None => continue,
         };
@@ -828,8 +853,8 @@ pub fn prepare_tilemap_frame_system(world: &mut World) {
             tile_geom_key,
         );
         if let Some(cached) = prep_cache.prepared.get(&prepared_key) {
-            live_prepared_keys.insert(prepared_key);
-            prepared.push(cached.clone());
+            scratch.live_prepared_keys.insert(prepared_key);
+            scratch.prepared.push(cached.clone());
             continue;
         }
         if let Some(mut collected) = prepare_tilemap_with_prepared_tables(
@@ -850,17 +875,19 @@ pub fn prepare_tilemap_frame_system(world: &mut World) {
             // `upload_tilemap_atlas_textures_system` (mirrors the sprite path's
             // `acacia_sprite::render_feature::collect_sprites` fallback).
             collected.atlas_texture = atlas_texture;
-            live_prepared_keys.insert(prepared_key);
+            scratch.live_prepared_keys.insert(prepared_key);
             prep_cache.prepared.insert(prepared_key, collected.clone());
-            prepared.push(collected);
+            scratch.prepared.push(collected);
         }
     }
+    candidates.clear();
+    scratch.candidates = candidates;
     prep_cache
         .prepared
-        .retain(|key, _| live_prepared_keys.contains(key));
+        .retain(|key, _| scratch.live_prepared_keys.contains(key));
     world.insert_resource(prep_cache);
 
-    prepared.sort_unstable_by_key(|c| c.sort_key);
+    scratch.prepared.sort_unstable_by_key(|c| c.sort_key);
 
     let frame = match world.get_resource_mut::<TilemapPreparedFrame>() {
         Some(existing) => existing,
@@ -870,7 +897,8 @@ pub fn prepare_tilemap_frame_system(world: &mut World) {
         }
     };
     frame.clear();
-    frame.tilemaps.extend(prepared);
+    frame.tilemaps.extend(scratch.prepared.drain(..));
+    world.insert_resource(scratch);
 }
 
 /// Pick the active `Camera2D` (highest priority; first-iterated wins on tie)

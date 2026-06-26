@@ -22,7 +22,9 @@ use acacia_ecs::Phase;
 use acacia_render::RenderPipeline;
 
 use crate::atlas_upload::register_tilemap_atlas_upload_system;
-use crate::frame_prep::{prepare_tilemap_frame_system, TilemapPreparedFrame};
+use crate::frame_prep::{
+    prepare_tilemap_frame_system, TilemapFramePrepScratch, TilemapPreparedFrame,
+};
 use crate::gpu_frame::{upload_tilemap_gpu_frame_system, TilemapGpuPreparedFrame};
 use crate::render_feature::TilemapRenderFeature;
 use crate::render_resources::register_lazy_init_system;
@@ -41,6 +43,13 @@ impl Plugin for TilemapRenderPlugin {
         }
         if app.world.get_resource::<TilemapPreparedFrame>().is_none() {
             app.add_resource(TilemapPreparedFrame::new());
+        }
+        if app
+            .world
+            .get_resource::<TilemapFramePrepScratch>()
+            .is_none()
+        {
+            app.add_resource(TilemapFramePrepScratch::new());
         }
         if app
             .world
@@ -104,6 +113,16 @@ mod tests {
     fn plugin_no_op_without_render_pipeline() {
         let mut app = App::new();
         app.add_plugin(TilemapRenderPlugin);
+    }
+
+    #[test]
+    fn plugin_registers_frame_prep_scratch() {
+        let mut app = App::new();
+        app.add_plugin(TilemapRenderPlugin);
+        assert!(app
+            .world
+            .get_resource::<TilemapFramePrepScratch>()
+            .is_some());
     }
 
     #[test]
