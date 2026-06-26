@@ -30,6 +30,12 @@ use crate::css_loader::ExternalStylesheet;
 use crate::dom::{DomNode, DomTree};
 use crate::geometry_cache::{GeometryCache, NodeGeometry};
 
+fn drain_vec_preserving_capacity<T>(source: &mut Vec<T>) -> Vec<T> {
+    let mut drained = Vec::with_capacity(source.len());
+    drained.extend(source.drain(..));
+    drained
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct ResolvedUiImage {
     uv_min: [f32; 2],
@@ -477,7 +483,7 @@ pub fn ui_css_load_system(world: &mut World) {
         if state.pending_css_keys.is_empty() {
             continue;
         }
-        let pending = std::mem::take(&mut state.pending_css_keys);
+        let pending = drain_vec_preserving_capacity(&mut state.pending_css_keys);
         // SAFETY: AssetServer is a separate resource from UiDocumentStore.
         let server = unsafe { &*server_ptr };
         for key in pending {
@@ -4082,6 +4088,8 @@ mod tests {
         let doc = empty_doc(Vec::new());
         let mut state = build_test_state(&doc, None);
         state.pending_css_keys = vec!["missing/theme.css".to_string()];
+        state.pending_css_keys.reserve(4);
+        let capacity = state.pending_css_keys.capacity();
         world
             .get_resource_mut::<UiDocumentStore>()
             .unwrap()
@@ -4095,6 +4103,7 @@ mod tests {
             state.pending_css_keys.is_empty(),
             "pending key should be drained even when it cannot be resolved"
         );
+        assert_eq!(state.pending_css_keys.capacity(), capacity);
         assert!(
             state.css_handles.is_empty(),
             "no handle should be created for an unresolvable key"
