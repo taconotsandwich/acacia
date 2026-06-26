@@ -72,6 +72,8 @@ use acacia_render::{
     DrawIndexedIndirectArgs, InstanceBuffer, InstanceData, MeshGpuStore, MultiBatchArgs,
 };
 use glam::Mat4;
+use std::collections::{HashMap, HashSet};
+use std::hash::Hash;
 
 use crate::bindless::{BindlessTextures, MaterialParams};
 use crate::draw::{
@@ -182,21 +184,41 @@ fn is_eligible_format(mesh: &GpuMesh) -> bool {
     mesh.vertex_format == VertexFormat::PositionNormalUv
 }
 
-/// Dense first-appearance index of `key` in `keys`, appending it when new.
+/// Dense first-appearance index for batch/material keys.
 ///
-/// The single source of truth for the GPU-driven layout's deterministic
-/// numbering: [`build_batch_resources`] uses it for both the per-`(mesh,
-/// material)` batch index and the per-`material` bindless slot, and
-/// [`build_gpu_driven_unlit_batches`] reuses it to publish the
-/// `entity_index -> slot` map the camera collect applies to the instance buffer
-/// (see [`BindlessInstanceSlots`]). Sharing one function guarantees those slot
-/// numbers can never drift apart.
-fn dedup_index<T: PartialEq>(keys: &mut Vec<T>, key: T) -> u32 {
-    if let Some(pos) = keys.iter().position(|k| *k == key) {
-        pos as u32
-    } else {
-        keys.push(key);
-        (keys.len() - 1) as u32
+/// The ordered `keys` vec is the deterministic contract: first appearance gets
+/// 0, then 1, and repeats return the prior index. The hash map avoids the old
+/// linear `Vec::position` scan for every eligible draw.
+struct DedupIndex<T> {
+    keys: Vec<T>,
+    indices: HashMap<T, u32>,
+}
+
+impl<T> DedupIndex<T>
+where
+    T: Copy + Eq + Hash,
+{
+    fn with_capacity(capacity: usize) -> Self {
+        Self {
+            keys: Vec::with_capacity(capacity),
+            indices: HashMap::with_capacity(capacity),
+        }
+    }
+
+    fn index(&mut self, key: T) -> (u32, bool) {
+        if let Some(&index) = self.indices.get(&key) {
+            return (index, false);
+        }
+
+        let index = self.keys.len() as u32;
+        self.keys.push(key);
+        self.indices.insert(key, index);
+        (index, true)
+    }
+
+    #[cfg(test)]
+    fn keys(&self) -> &[T] {
+        &self.keys
     }
 }
 
@@ -255,8 +277,8 @@ pub(crate) fn build_batch_resources(
     // Assign a batch index per distinct (mesh_key, material_key) and a bindless
     // slot per distinct material_key. Order of first appearance is the assigned
     // index, so the layout is deterministic for a given input order.
-    let mut batch_keys: Vec<(u64, u64)> = Vec::new();
-    let mut material_keys: Vec<u64> = Vec::new();
+    let mut batch_keys = DedupIndex::with_capacity(eligible.len());
+    let mut material_keys = DedupIndex::with_capacity(eligible.len());
 
     // Per-batch geometry source (the GpuMesh whose bytes seed the unified
     // buffers) plus the running per-instance records.
@@ -269,11 +291,11 @@ pub(crate) fn build_batch_resources(
     let mut bindless = BindlessTextures::new(gpu);
 
     for (_idx, input) in &eligible {
-        let batch = dedup_index(&mut batch_keys, (input.mesh_key, input.material_key));
-        let slot = dedup_index(&mut material_keys, input.material_key);
+        let (batch, new_batch) = batch_keys.index((input.mesh_key, input.material_key));
+        let (slot, _) = material_keys.index(input.material_key);
         // Register this material's albedo + params at its slot (idempotent on
         // repeat: same material_key => same slot => same texture + params).
-        if (batch as usize) >= batch_geom.len() {
+        if new_batch {
             batch_geom.push(BatchGeom {
                 gpu_mesh: input.gpu_mesh.clone(),
             });
@@ -729,9 +751,8 @@ pub fn build_gpu_driven_unlit_batches(world: &mut World) {
     // bindless path no longer reads group 3; it derives colour per-instance from
     // the group-5 `MaterialParams`) and (b) remove only the eligible commands
     // from the legacy list, leaving the ineligible leftovers for the legacy loop.
-    let ineligible_set: std::collections::HashSet<usize> =
-        batches.ineligible.iter().copied().collect();
-    let eligible_entity_indices: std::collections::HashSet<u32> = entity_indices
+    let ineligible_set: HashSet<usize> = batches.ineligible.iter().copied().collect();
+    let eligible_entity_indices: HashSet<u32> = entity_indices
         .iter()
         .enumerate()
         .filter(|(i, _)| !ineligible_set.contains(i))
@@ -745,13 +766,13 @@ pub fn build_gpu_driven_unlit_batches(world: &mut World) {
     // instance buffer's hash `material_id` to the slot the bindless fragment
     // indexes; without it the fragment samples an out-of-range params slot.
     let instance_slots = {
-        let mut slot_keys: Vec<u64> = Vec::new();
-        let mut map: std::collections::HashMap<u32, u32> = std::collections::HashMap::new();
+        let mut slot_keys = DedupIndex::with_capacity(inputs.len());
+        let mut map = HashMap::with_capacity(eligible_entity_indices.len());
         for (i, input) in inputs.iter().enumerate() {
             if ineligible_set.contains(&i) {
                 continue;
             }
-            let slot = dedup_index(&mut slot_keys, input.material_key);
+            let (slot, _) = slot_keys.index(input.material_key);
             map.insert(entity_indices[i], slot);
         }
         map
@@ -966,19 +987,19 @@ mod tests {
         // backing `keys` vec ends up as the deduped first-appearance order. This
         // is the contract `build_batch_resources` (bindless slot per material)
         // and the `BindlessInstanceSlots` map both depend on agreeing exactly.
-        let mut keys: Vec<u64> = Vec::new();
-        assert_eq!(dedup_index(&mut keys, 10), 0);
-        assert_eq!(dedup_index(&mut keys, 20), 1);
-        assert_eq!(dedup_index(&mut keys, 10), 0); // repeat -> same slot
-        assert_eq!(dedup_index(&mut keys, 30), 2);
-        assert_eq!(dedup_index(&mut keys, 20), 1); // repeat -> same slot
-        assert_eq!(keys, vec![10, 20, 30]);
+        let mut keys = DedupIndex::with_capacity(5);
+        assert_eq!(keys.index(10), (0, true));
+        assert_eq!(keys.index(20), (1, true));
+        assert_eq!(keys.index(10), (0, false)); // repeat -> same slot
+        assert_eq!(keys.index(30), (2, true));
+        assert_eq!(keys.index(20), (1, false)); // repeat -> same slot
+        assert_eq!(keys.keys(), &[10, 20, 30]);
 
         // Same algorithm over the `(mesh_key, material_key)` batch keys.
-        let mut batch_keys: Vec<(u64, u64)> = Vec::new();
-        assert_eq!(dedup_index(&mut batch_keys, (1, 5)), 0);
-        assert_eq!(dedup_index(&mut batch_keys, (1, 6)), 1);
-        assert_eq!(dedup_index(&mut batch_keys, (1, 5)), 0);
+        let mut batch_keys = DedupIndex::with_capacity(3);
+        assert_eq!(batch_keys.index((1, 5)), (0, true));
+        assert_eq!(batch_keys.index((1, 6)), (1, true));
+        assert_eq!(batch_keys.index((1, 5)), (0, false));
     }
 
     fn dummy_mesh(format: VertexFormat) -> GpuMesh {
