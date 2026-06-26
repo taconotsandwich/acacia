@@ -21,7 +21,7 @@ use crate::camera2d::{
 use crate::camera2d_serde::register_camera2d_descriptor;
 use crate::light2d_viewport::register_light2d_viewport_system;
 use crate::loader::{AnimationClip2DLoader, SpriteLoader, TextureAtlasLoader};
-use crate::parallax::{parallax_offset_system, ParallaxOffset};
+use crate::parallax::{parallax_offset_system, ParallaxOffset, ParallaxOffsetScratch};
 use crate::renderer::SpriteRenderer2D;
 use crate::sort::{
     IsometricProjection, IsometricSort, ParallaxLayer, SortLayers, YSort, YSortScale,
@@ -84,6 +84,9 @@ impl Plugin for SpritePlugin {
         }
         if app.world.get_resource::<Camera2DSyncScratch>().is_none() {
             app.add_resource(Camera2DSyncScratch::default());
+        }
+        if app.world.get_resource::<ParallaxOffsetScratch>().is_none() {
+            app.add_resource(ParallaxOffsetScratch::default());
         }
         if app.world.get_resource::<VisibilityBitset2D>().is_none() {
             app.add_resource(VisibilityBitset2D::new());
