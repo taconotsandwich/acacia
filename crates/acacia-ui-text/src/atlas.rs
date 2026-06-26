@@ -161,59 +161,52 @@ impl GlyphAtlas {
             new_height
         );
 
-        let old_data = std::mem::take(&mut self.data);
         let old_width = self.width;
-        let old_height = self.height;
 
-        self.width = new_width;
-        self.height = new_height;
-        self.data = vec![0u8; (new_width * new_height) as usize];
+        let mut new_data = vec![0u8; (new_width * new_height) as usize];
+        let mut new_cache = HashMap::with_capacity(self.cache.len());
+        let mut new_packer = ShelfPacker::new(new_width, new_height);
 
-        for row in 0..old_height {
-            let src_start = (row * old_width) as usize;
-            let src_end = src_start + old_width as usize;
-            let dst_start = (row * new_width) as usize;
-            let dst_end = dst_start + old_width as usize;
-            self.data[dst_start..dst_end].copy_from_slice(&old_data[src_start..src_end]);
-        }
-
-        self.packer.resize(new_width, new_height);
-
-        // Re-pack all cached glyphs to update packer state.
-        // Pixel data is already copied into the new buffer at the old coordinates;
-        // we re-pack and relocate each entry.
-        let old_cache: Vec<(GlyphKey, AtlasRegion)> = self.cache.drain().collect();
-        for (key, region) in old_cache {
+        for (&key, &region) in self.cache.iter() {
             if region.width == 0 && region.height == 0 {
-                self.cache.insert(key, region);
+                new_cache.insert(key, region);
                 continue;
             }
             let padded_w = region.width as u32 + PADDING;
             let padded_h = region.height as u32 + PADDING;
-            if let Some(packed) = self.packer.pack(padded_w, padded_h) {
-                for row in 0..region.height as u32 {
-                    let src_start =
-                        ((region.y as u32 + row) * new_width + region.x as u32) as usize;
-                    let dst_start = ((packed.y + row) * new_width + packed.x) as usize;
-                    if src_start != dst_start {
-                        let len = region.width as usize;
-                        self.data.copy_within(src_start..src_start + len, dst_start);
-                    }
-                }
-                self.cache.insert(
-                    key,
-                    AtlasRegion {
-                        x: packed.x as u16,
-                        y: packed.y as u16,
-                        width: region.width,
-                        height: region.height,
-                        left: region.left,
-                        top: region.top,
-                    },
-                );
+            let packed = new_packer
+                .pack(padded_w, padded_h)
+                .ok_or(TextError::AtlasFull {
+                    width: new_width,
+                    height: new_height,
+                })?;
+
+            for row in 0..region.height as u32 {
+                let src_start = ((region.y as u32 + row) * old_width + region.x as u32) as usize;
+                let dst_start = ((packed.y + row) * new_width + packed.x) as usize;
+                let len = region.width as usize;
+                new_data[dst_start..dst_start + len]
+                    .copy_from_slice(&self.data[src_start..src_start + len]);
             }
+
+            new_cache.insert(
+                key,
+                AtlasRegion {
+                    x: packed.x as u16,
+                    y: packed.y as u16,
+                    width: region.width,
+                    height: region.height,
+                    left: region.left,
+                    top: region.top,
+                },
+            );
         }
 
+        self.width = new_width;
+        self.height = new_height;
+        self.data = new_data;
+        self.cache = new_cache;
+        self.packer = new_packer;
         self.dirty = true;
         Ok(())
     }
@@ -291,6 +284,109 @@ mod tests {
         let font_id = cosmic_text::fontdb::ID::dummy();
         let key = GlyphKey::new(font_id, 1, 12.0);
         assert!(atlas.lookup(&key).is_none());
+    }
+
+    fn test_atlas(width: u32, height: u32) -> GlyphAtlas {
+        GlyphAtlas {
+            width,
+            height,
+            data: vec![0u8; (width * height) as usize],
+            cache: HashMap::new(),
+            packer: ShelfPacker::new(width, height),
+            swash_cache: SwashCache::new(),
+            dirty: false,
+        }
+    }
+
+    fn write_region(atlas: &mut GlyphAtlas, region: AtlasRegion, pixels: &[u8]) {
+        assert_eq!(
+            pixels.len(),
+            (region.width as usize) * (region.height as usize)
+        );
+        let mut src = 0;
+        for row in 0..region.height as u32 {
+            let dst_start = ((region.y as u32 + row) * atlas.width + region.x as u32) as usize;
+            let dst_end = dst_start + region.width as usize;
+            atlas.data[dst_start..dst_end]
+                .copy_from_slice(&pixels[src..src + region.width as usize]);
+            src += region.width as usize;
+        }
+    }
+
+    fn read_region(atlas: &GlyphAtlas, region: AtlasRegion) -> Vec<u8> {
+        let mut pixels = Vec::with_capacity((region.width as usize) * (region.height as usize));
+        for row in 0..region.height as u32 {
+            let src_start = ((region.y as u32 + row) * atlas.width + region.x as u32) as usize;
+            let src_end = src_start + region.width as usize;
+            pixels.extend_from_slice(&atlas.data[src_start..src_end]);
+        }
+        pixels
+    }
+
+    #[test]
+    fn atlas_growth_relocates_cached_glyph_pixels() {
+        let font_id = cosmic_text::fontdb::ID::dummy();
+        let key_a = GlyphKey::new(font_id, 10, 12.0);
+        let key_b = GlyphKey::new(font_id, 11, 12.0);
+        let region_a = AtlasRegion {
+            x: 5,
+            y: 1,
+            width: 2,
+            height: 2,
+            left: -1,
+            top: 8,
+        };
+        let region_b = AtlasRegion {
+            x: 1,
+            y: 5,
+            width: 3,
+            height: 1,
+            left: 0,
+            top: 6,
+        };
+        let pixels_a = [1, 2, 3, 4];
+        let pixels_b = [5, 6, 7];
+        let mut atlas = test_atlas(8, 8);
+        atlas.cache.insert(key_a, region_a);
+        atlas.cache.insert(key_b, region_b);
+        write_region(&mut atlas, region_a, &pixels_a);
+        write_region(&mut atlas, region_b, &pixels_b);
+
+        atlas.try_grow().unwrap();
+
+        assert_eq!(atlas.width(), 16);
+        assert_eq!(atlas.height(), 16);
+        assert_eq!(
+            read_region(&atlas, *atlas.lookup(&key_a).unwrap()),
+            pixels_a.to_vec()
+        );
+        assert_eq!(
+            read_region(&atlas, *atlas.lookup(&key_b).unwrap()),
+            pixels_b.to_vec()
+        );
+        assert!(atlas.is_dirty());
+    }
+
+    #[test]
+    fn atlas_growth_drops_uncached_pixels() {
+        let font_id = cosmic_text::fontdb::ID::dummy();
+        let key = GlyphKey::new(font_id, 10, 12.0);
+        let region = AtlasRegion {
+            x: 1,
+            y: 1,
+            width: 2,
+            height: 2,
+            left: 0,
+            top: 8,
+        };
+        let mut atlas = test_atlas(8, 8);
+        atlas.cache.insert(key, region);
+        write_region(&mut atlas, region, &[1, 2, 3, 4]);
+        atlas.data[(6 * atlas.width + 6) as usize] = 255;
+
+        atlas.try_grow().unwrap();
+
+        assert!(!atlas.data().contains(&255));
     }
 
     fn shape_glyphs(
