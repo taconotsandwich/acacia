@@ -528,6 +528,12 @@ macro_rules! define_emitter {
                 self.death_events.drain(..).collect()
             }
 
+            pub(crate) fn drain_death_events(
+                &mut self,
+            ) -> std::vec::Drain<'_, crate::events::ParticleDeathEvent> {
+                self.death_events.drain(..)
+            }
+
             /// Read the collision events captured by the most recent simulate
             /// step (empty unless the effect enables collision events and a
             /// provider reports hits).
@@ -539,6 +545,12 @@ macro_rules! define_emitter {
             /// simulate step, leaving the internal buffer empty.
             pub fn take_collision_events(&mut self) -> Vec<crate::events::ParticleCollisionEvent> {
                 self.collision_events.drain(..).collect()
+            }
+
+            pub(crate) fn drain_collision_events(
+                &mut self,
+            ) -> std::vec::Drain<'_, crate::events::ParticleCollisionEvent> {
+                self.collision_events.drain(..)
             }
 
             /// Advance the **GPU** emitter's CPU-side bookkeeping by `dt` and
@@ -780,6 +792,41 @@ mod tests {
 
         let collisions = emitter.take_collision_events();
         assert_eq!(collisions.len(), 1);
+        assert!(emitter.collision_events.is_empty());
+        assert_eq!(emitter.collision_events.capacity(), collision_capacity);
+    }
+
+    #[test]
+    fn draining_event_buffers_preserves_internal_capacity() {
+        let mut emitter = ParticleEmitter::new(Handle::new(AssetId::new()));
+
+        emitter.death_events.reserve(4);
+        let death_capacity = emitter.death_events.capacity();
+        emitter
+            .death_events
+            .push(crate::events::ParticleDeathEvent {
+                position: Vec3::ONE,
+                velocity: Vec3::ZERO,
+                lifetime: 1.0,
+            });
+
+        let deaths = emitter.drain_death_events().count();
+        assert_eq!(deaths, 1);
+        assert!(emitter.death_events.is_empty());
+        assert_eq!(emitter.death_events.capacity(), death_capacity);
+
+        emitter.collision_events.reserve(4);
+        let collision_capacity = emitter.collision_events.capacity();
+        emitter
+            .collision_events
+            .push(crate::events::ParticleCollisionEvent {
+                position: Vec3::ZERO,
+                normal: Vec3::Y,
+                collided: None,
+            });
+
+        let collisions = emitter.drain_collision_events().count();
+        assert_eq!(collisions, 1);
         assert!(emitter.collision_events.is_empty());
         assert_eq!(emitter.collision_events.capacity(), collision_capacity);
     }

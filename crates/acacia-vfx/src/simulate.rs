@@ -665,12 +665,12 @@ pub fn particle_simulate_3d(
                 .map(|provider| provider as &dyn CollisionProvider),
         );
         if effect.events.death {
-            for event in emitter.take_death_events() {
+            for event in emitter.drain_death_events() {
                 death_writer.send(event);
             }
         }
         if effect.events.collision {
-            for event in emitter.take_collision_events() {
+            for event in emitter.drain_collision_events() {
                 collision_writer.send(event);
             }
         }
@@ -717,12 +717,12 @@ pub fn particle_simulate_2d(
                 .map(|provider| provider as &dyn CollisionProvider),
         );
         if effect.events.death {
-            for event in emitter.take_death_events() {
+            for event in emitter.drain_death_events() {
                 death_writer.send(event);
             }
         }
         if effect.events.collision {
-            for event in emitter.take_collision_events() {
+            for event in emitter.drain_collision_events() {
                 collision_writer.send(event);
             }
         }
