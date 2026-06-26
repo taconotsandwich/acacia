@@ -14,6 +14,9 @@
   <PropertyGroup Condition="'$(AcaciaBrowser)' == 'true'">
     <DefineConstants>$(DefineConstants);ACACIA_BROWSER</DefineConstants>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(AcaciaEnginePackageDefines)' != ''">
+    <DefineConstants>$(DefineConstants);$(AcaciaEnginePackageDefines)</DefineConstants>
+  </PropertyGroup>
   <ItemGroup>
     <Compile Remove="Tests/**" />
     <Compile Remove="Benchmarks/**" />

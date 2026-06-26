@@ -2,7 +2,550 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::{FfiEntity, StatusCode};
 
-include!("../../../../bindings/output/managed_component_kinds.rs");
+pub fn managed_component_category_exists(category: u32) -> bool {
+    matches!(category, 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7)
+}
+
+pub fn managed_component_kind_in_category(kind: u32, category: u32) -> bool {
+    match category {
+        0 => kind <= 65,
+        1 => matches!(kind, 43 | 44 | 45 | 46 | 47),
+        2 => matches!(kind, 3 | 4 | 5 | 6 | 7 | 8 | 9),
+        3 => matches!(kind, 48 | 49 | 50 | 51 | 52),
+        4 => matches!(kind, 21 | 22 | 23 | 24 | 25 | 26),
+        5 => matches!(kind, 16 | 17 | 18 | 29 | 30 | 32 | 60),
+        6 => matches!(kind, 32),
+        7 => matches!(kind, 16 | 17 | 18 | 29 | 30 | 60),
+        _ => false,
+    }
+}
+
+macro_rules! gated_component_exists {
+    ($cfg:meta, $expr:expr) => {{
+        #[cfg($cfg)]
+        {
+            Some($expr)
+        }
+        #[cfg(not($cfg))]
+        {
+            None
+        }
+    }};
+}
+
+pub fn managed_component_exists(
+    world: &acacia_ecs::world::World,
+    entity: acacia_core::Entity,
+    kind: u32,
+) -> Option<bool> {
+    let _ = (world, entity);
+
+    match kind {
+        0 => gated_component_exists!(
+            feature = "engine-package-animation-3d",
+            world
+                .get_component::<acacia_animation::components::Animator3D>(entity)
+                .is_some()
+        ),
+        1 => gated_component_exists!(
+            feature = "engine-package-audio-3d",
+            world
+                .get_component::<acacia_audio::AudioSource3D>(entity)
+                .is_some()
+        ),
+        2 => gated_component_exists!(
+            feature = "engine-package-audio-3d",
+            world
+                .get_component::<acacia_audio::AudioListener3D>(entity)
+                .is_some()
+        ),
+        3 => gated_component_exists!(
+            feature = "engine-package-physics-3d",
+            matches!(
+                world.get_component::<acacia_physics::Collider>(entity),
+                Some(acacia_physics::Collider::Box { .. })
+            )
+        ),
+        4 => gated_component_exists!(
+            feature = "engine-package-physics-3d",
+            matches!(
+                world.get_component::<acacia_physics::Collider>(entity),
+                Some(acacia_physics::Collider::Sphere { .. })
+            )
+        ),
+        5 => gated_component_exists!(
+            feature = "engine-package-physics-3d",
+            matches!(
+                world.get_component::<acacia_physics::Collider>(entity),
+                Some(acacia_physics::Collider::Capsule { .. })
+            )
+        ),
+        6 => gated_component_exists!(
+            feature = "engine-package-physics-3d",
+            matches!(
+                world.get_component::<acacia_physics::Collider>(entity),
+                Some(acacia_physics::Collider::Cylinder { .. })
+            )
+        ),
+        7 => gated_component_exists!(
+            feature = "engine-package-physics-3d",
+            matches!(
+                world.get_component::<acacia_physics::Collider>(entity),
+                Some(acacia_physics::Collider::Cone { .. })
+            )
+        ),
+        8 => gated_component_exists!(
+            feature = "engine-package-physics-3d",
+            matches!(
+                world.get_component::<acacia_physics::Collider>(entity),
+                Some(
+                    acacia_physics::Collider::ConvexHull { .. }
+                        | acacia_physics::Collider::TriMesh { .. }
+                )
+            )
+        ),
+        9 => gated_component_exists!(
+            feature = "engine-package-physics-3d",
+            matches!(
+                world.get_component::<acacia_physics::Collider>(entity),
+                Some(acacia_physics::Collider::Heightfield { .. })
+            )
+        ),
+        10 => gated_component_exists!(
+            feature = "engine-package-physics-3d",
+            world
+                .get_component::<acacia_physics::CharacterController3D>(entity)
+                .is_some()
+        ),
+        11 => gated_component_exists!(
+            feature = "engine-package-cloth",
+            world
+                .get_component::<acacia_cloth::ClothData>(entity)
+                .is_some()
+        ),
+        12 => gated_component_exists!(
+            feature = "engine-package-rendering-3d",
+            world
+                .get_component::<acacia_render::Camera3D>(entity)
+                .is_some()
+        ),
+        13 => gated_component_exists!(
+            feature = "engine-package-rendering-3d",
+            world
+                .get_component::<acacia_render::DirectionalLight>(entity)
+                .is_some()
+        ),
+        14 => gated_component_exists!(
+            feature = "engine-package-rendering-3d",
+            world
+                .get_component::<acacia_render::PointLight>(entity)
+                .is_some()
+        ),
+        15 => gated_component_exists!(
+            feature = "engine-package-rendering-3d",
+            world
+                .get_component::<acacia_render::SpotLight>(entity)
+                .is_some()
+        ),
+        16 => gated_component_exists!(
+            feature = "engine-package-rendering-3d",
+            world
+                .get_component::<acacia_line::LineRendererData>(entity)
+                .is_some()
+        ),
+        17 => gated_component_exists!(
+            feature = "engine-package-rendering-3d",
+            world
+                .get_component::<acacia_line::TrailRendererData>(entity)
+                .is_some()
+        ),
+        18 => gated_component_exists!(
+            feature = "engine-package-rendering-3d",
+            world
+                .get_component::<acacia_render::MeshRenderer>(entity)
+                .is_some()
+        ),
+        19 => gated_component_exists!(
+            feature = "engine-package-physics-3d",
+            world
+                .get_component::<acacia_physics::Rigidbody3D>(entity)
+                .is_some()
+        ),
+        20 => gated_component_exists!(
+            feature = "engine-package-ui",
+            world.get_component::<acacia_ui::UICanvas>(entity).is_some()
+        ),
+        21 => gated_component_exists!(
+            feature = "engine-package-physics-3d",
+            matches!(
+                world.get_component::<acacia_physics::Joint>(entity),
+                Some(acacia_physics::Joint {
+                    joint_type: acacia_physics::JointType::Fixed,
+                    ..
+                })
+            )
+        ),
+        22 => gated_component_exists!(
+            feature = "engine-package-physics-3d",
+            matches!(
+                world.get_component::<acacia_physics::Joint>(entity),
+                Some(acacia_physics::Joint {
+                    joint_type: acacia_physics::JointType::Revolute { .. },
+                    ..
+                })
+            )
+        ),
+        23 => gated_component_exists!(
+            feature = "engine-package-physics-3d",
+            matches!(
+                world.get_component::<acacia_physics::Joint>(entity),
+                Some(acacia_physics::Joint {
+                    joint_type: acacia_physics::JointType::Prismatic { .. },
+                    ..
+                })
+            )
+        ),
+        24 => gated_component_exists!(
+            feature = "engine-package-physics-3d",
+            matches!(
+                world.get_component::<acacia_physics::Joint>(entity),
+                Some(acacia_physics::Joint {
+                    joint_type: acacia_physics::JointType::Spherical { .. },
+                    ..
+                })
+            )
+        ),
+        25 => gated_component_exists!(
+            feature = "engine-package-physics-3d",
+            matches!(
+                world.get_component::<acacia_physics::Joint>(entity),
+                Some(acacia_physics::Joint {
+                    joint_type: acacia_physics::JointType::Rope { .. },
+                    ..
+                })
+            )
+        ),
+        26 => gated_component_exists!(
+            feature = "engine-package-physics-3d",
+            matches!(
+                world.get_component::<acacia_physics::Joint>(entity),
+                Some(acacia_physics::Joint {
+                    joint_type: acacia_physics::JointType::Spring { .. },
+                    ..
+                })
+            )
+        ),
+        27 => gated_component_exists!(
+            feature = "engine-package-rendering-3d",
+            world
+                .get_component::<acacia_render::MeshFilter>(entity)
+                .is_some()
+        ),
+        28 => gated_component_exists!(
+            feature = "engine-package-rendering-3d",
+            world
+                .get_component::<acacia_render::Decal>(entity)
+                .is_some()
+        ),
+        29 => gated_component_exists!(
+            feature = "engine-package-rendering-3d",
+            world
+                .get_component::<acacia_render::SkinnedMeshRenderer>(entity)
+                .is_some()
+        ),
+        30 => gated_component_exists!(
+            feature = "engine-package-rendering-3d",
+            world
+                .get_component::<acacia_render::BillboardRenderer>(entity)
+                .is_some()
+        ),
+        31 => gated_component_exists!(
+            feature = "engine-package-vfx",
+            world
+                .get_component::<acacia_vfx::emitter::ParticleEmitter>(entity)
+                .is_some()
+        ),
+        32 => gated_component_exists!(
+            feature = "engine-package-rendering-2d",
+            world
+                .get_component::<acacia_sprite::SpriteRenderer2D>(entity)
+                .is_some()
+        ),
+        33 => gated_component_exists!(
+            feature = "engine-package-core-3d",
+            world
+                .get_component::<acacia_ecs::transform3d::LocalTransform3D>(entity)
+                .is_some()
+        ),
+        34 => gated_component_exists!(
+            feature = "engine-package-rendering-2d",
+            world
+                .get_component::<acacia_sprite::Camera2D>(entity)
+                .is_some()
+        ),
+        35 => gated_component_exists!(
+            feature = "engine-package-physics-2d",
+            world
+                .get_component::<acacia_physics2d::Rigidbody2D>(entity)
+                .is_some()
+        ),
+        36 => gated_component_exists!(
+            feature = "engine-package-rendering-2d",
+            world
+                .get_component::<acacia_sprite::Animator2D>(entity)
+                .is_some()
+        ),
+        37 => gated_component_exists!(
+            feature = "engine-package-lighting-2d",
+            world
+                .get_component::<acacia_light2d::PointLight2D>(entity)
+                .is_some()
+        ),
+        38 => gated_component_exists!(
+            feature = "engine-package-lighting-2d",
+            world
+                .get_component::<acacia_light2d::DirectionalLight2D>(entity)
+                .is_some()
+        ),
+        39 => gated_component_exists!(
+            feature = "engine-package-lighting-2d",
+            world
+                .get_component::<acacia_light2d::AmbientLight2D>(entity)
+                .is_some()
+        ),
+        40 => gated_component_exists!(
+            feature = "engine-package-lighting-2d",
+            world
+                .get_component::<acacia_light2d::ShadowCaster2D>(entity)
+                .is_some()
+        ),
+        41 => gated_component_exists!(
+            feature = "engine-package-physics-2d",
+            world
+                .get_component::<acacia_physics2d::Layers2D>(entity)
+                .is_some()
+        ),
+        42 => gated_component_exists!(
+            feature = "engine-package-physics-2d",
+            world
+                .get_component::<acacia_physics2d::CharacterController2D>(entity)
+                .is_some()
+        ),
+        43 => gated_component_exists!(
+            feature = "engine-package-physics-2d",
+            matches!(
+                world.get_component::<acacia_physics2d::Collider2D>(entity),
+                Some(acacia_physics2d::Collider2D::Circle { .. })
+            )
+        ),
+        44 => gated_component_exists!(
+            feature = "engine-package-physics-2d",
+            matches!(
+                world.get_component::<acacia_physics2d::Collider2D>(entity),
+                Some(acacia_physics2d::Collider2D::Box { .. })
+            )
+        ),
+        45 => gated_component_exists!(
+            feature = "engine-package-physics-2d",
+            matches!(
+                world.get_component::<acacia_physics2d::Collider2D>(entity),
+                Some(acacia_physics2d::Collider2D::Capsule { .. })
+            )
+        ),
+        46 => gated_component_exists!(
+            feature = "engine-package-physics-2d",
+            matches!(
+                world.get_component::<acacia_physics2d::Collider2D>(entity),
+                Some(acacia_physics2d::Collider2D::Polygon { .. })
+            )
+        ),
+        47 => gated_component_exists!(
+            feature = "engine-package-physics-2d",
+            matches!(
+                world.get_component::<acacia_physics2d::Collider2D>(entity),
+                Some(acacia_physics2d::Collider2D::Edge { .. })
+            )
+        ),
+        48 => gated_component_exists!(
+            feature = "engine-package-physics-2d",
+            matches!(
+                world.get_component::<acacia_physics2d::Joint2D>(entity),
+                Some(acacia_physics2d::Joint2D {
+                    joint_type: acacia_physics2d::JointType2D::Fixed,
+                    ..
+                })
+            )
+        ),
+        49 => gated_component_exists!(
+            feature = "engine-package-physics-2d",
+            matches!(
+                world.get_component::<acacia_physics2d::Joint2D>(entity),
+                Some(acacia_physics2d::Joint2D {
+                    joint_type: acacia_physics2d::JointType2D::Revolute { .. },
+                    ..
+                })
+            )
+        ),
+        50 => gated_component_exists!(
+            feature = "engine-package-physics-2d",
+            matches!(
+                world.get_component::<acacia_physics2d::Joint2D>(entity),
+                Some(acacia_physics2d::Joint2D {
+                    joint_type: acacia_physics2d::JointType2D::Prismatic { .. },
+                    ..
+                })
+            )
+        ),
+        51 => gated_component_exists!(
+            feature = "engine-package-physics-2d",
+            matches!(
+                world.get_component::<acacia_physics2d::Joint2D>(entity),
+                Some(acacia_physics2d::Joint2D {
+                    joint_type: acacia_physics2d::JointType2D::Distance { .. },
+                    ..
+                })
+            )
+        ),
+        52 => gated_component_exists!(
+            feature = "engine-package-physics-2d",
+            matches!(
+                world.get_component::<acacia_physics2d::Joint2D>(entity),
+                Some(acacia_physics2d::Joint2D {
+                    joint_type: acacia_physics2d::JointType2D::Spring { .. },
+                    ..
+                })
+            )
+        ),
+        53 => gated_component_exists!(
+            feature = "engine-package-core-2d",
+            world
+                .get_component::<acacia_ecs::transform2d::LocalTransform2D>(entity)
+                .is_some()
+        ),
+        54 => gated_component_exists!(
+            feature = "engine-package-audio-2d",
+            world
+                .get_component::<acacia_audio::AudioSource2D>(entity)
+                .is_some()
+        ),
+        55 => gated_component_exists!(
+            feature = "engine-package-audio-2d",
+            world
+                .get_component::<acacia_audio::AudioListener2D>(entity)
+                .is_some()
+        ),
+        56 => gated_component_exists!(
+            feature = "engine-package-navigation-3d",
+            world
+                .get_component::<acacia_navigation::NavMeshAgent>(entity)
+                .is_some()
+        ),
+        57 => gated_component_exists!(
+            feature = "engine-package-navigation-3d",
+            world
+                .get_component::<acacia_navigation::NavMeshSurface>(entity)
+                .is_some()
+        ),
+        58 => gated_component_exists!(
+            feature = "engine-package-navigation-3d",
+            world
+                .get_component::<acacia_navigation::NavMeshObstacle>(entity)
+                .is_some()
+        ),
+        59 => gated_component_exists!(
+            feature = "engine-package-vfx",
+            world
+                .get_component::<acacia_vfx::emitter::ParticleEmitter2D>(entity)
+                .is_some()
+        ),
+        60 => gated_component_exists!(
+            feature = "engine-package-vfx",
+            world
+                .get_component::<acacia_vfx::emitter::ParticleEmitter>(entity)
+                .is_some()
+        ),
+        61 => gated_component_exists!(
+            feature = "engine-package-tilemap",
+            world
+                .get_component::<acacia_tilemap::Tilemap>(entity)
+                .is_some()
+        ),
+        62 => gated_component_exists!(
+            feature = "engine-package-navigation-2d",
+            world
+                .get_component::<acacia_navigation::NavMeshAgent2D>(entity)
+                .is_some()
+        ),
+        63 => gated_component_exists!(
+            feature = "engine-package-navigation-2d",
+            world
+                .get_component::<acacia_navigation::NavMeshSurface2D>(entity)
+                .is_some()
+        ),
+        64 => gated_component_exists!(
+            feature = "engine-package-navigation-2d",
+            world
+                .get_component::<acacia_navigation::NavMeshObstacle2D>(entity)
+                .is_some()
+        ),
+        65 => gated_component_exists!(
+            feature = "engine-package-video",
+            world
+                .get_component::<acacia_video::VideoPlayer>(entity)
+                .is_some()
+        ),
+        _ => None,
+    }
+}
+
+pub fn managed_component_first(
+    world: &acacia_ecs::world::World,
+    entity: acacia_core::Entity,
+    category: u32,
+) -> Option<u32> {
+    if !managed_component_category_exists(category) {
+        return None;
+    }
+    (0..=65).find(|kind| {
+        managed_component_kind_in_category(*kind, category)
+            && managed_component_exists(world, entity, *kind) == Some(true)
+    })
+}
+
+pub fn managed_component_count(
+    world: &acacia_ecs::world::World,
+    entity: acacia_core::Entity,
+    category: u32,
+) -> Option<u32> {
+    if !managed_component_category_exists(category) {
+        return None;
+    }
+    Some(
+        (0..=65)
+            .filter(|kind| {
+                managed_component_kind_in_category(*kind, category)
+                    && managed_component_exists(world, entity, *kind) == Some(true)
+            })
+            .count() as u32,
+    )
+}
+
+pub fn managed_component_at(
+    world: &acacia_ecs::world::World,
+    entity: acacia_core::Entity,
+    category: u32,
+    index: u32,
+) -> Option<u32> {
+    if !managed_component_category_exists(category) {
+        return None;
+    }
+    (0..=65)
+        .filter(|kind| {
+            managed_component_kind_in_category(*kind, category)
+                && managed_component_exists(world, entity, *kind) == Some(true)
+        })
+        .nth(index as usize)
+}
 
 /// Return `Ok` when the entity has the requested managed component wrapper.
 ///

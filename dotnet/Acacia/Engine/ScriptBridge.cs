@@ -43,12 +43,13 @@ public static class ScriptBridge
     /// the managed-error channel and swallowed rather than tearing down the
     /// native caller.
     /// </summary>
-    internal static void Guard(string operation, ulong gcHandle, Action body)
+    [EditorBrowsable(EditorBrowsableState.Never)]
+    public static void Guard(string operation, ulong gcHandle, Action body)
     {
-        EntityFrameCache.Begin();
-        TransformFrameCache.Begin();
         try
         {
+            EntityFrameCache.Begin();
+            TransformFrameCache.Begin();
             body();
         }
         catch (Exception ex)
@@ -367,15 +368,27 @@ public static class ScriptBridge
 
     public static void InvokeSwapEvents()
     {
+#if ACACIA_ENGINE_PACKAGE_UI
         UI.DispatchEventsToEventBus();
+#endif
+#if ACACIA_ENGINE_PACKAGE_VFX
         ParticleEventDispatcher.DrainAndDispatch();
+#endif
+#if ACACIA_ENGINE_PACKAGE_VIDEO
         VideoEvents.DrainAndDispatch();
+#endif
         Events.Swap();
+#if ACACIA_ENGINE_PACKAGE_INPUT
         InputCallbackDispatcher.DrainAndDispatch();
         SchemeChangedDispatcher.DrainAndDispatch();
+#endif
+#if ACACIA_ENGINE_PACKAGE_NETWORKING
         NetPump.Tick();
+#endif
+#if ACACIA_ENGINE_PACKAGE_PERSISTENCE
         Persistence.SaveSystem.TickAsyncOperations();
         Persistence.SaveSystem.TickAutoSave(Time.DeltaTime);
+#endif
         ContinuationScheduler.Tick();
     }
 

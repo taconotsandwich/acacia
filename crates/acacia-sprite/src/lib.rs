@@ -20,6 +20,7 @@ pub mod camera2d;
 pub mod camera2d_serde;
 pub mod frame_prep;
 pub mod instance;
+#[cfg(feature = "lighting-2d")]
 pub mod light2d_viewport;
 pub mod loader;
 pub mod parallax;

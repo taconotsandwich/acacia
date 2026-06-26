@@ -3,45 +3,90 @@ name = "acacia-scripting-ffi"
 version = "0.1.0"
 edition = "2021"
 
+[features]
+engine-package-engine = []
+engine-package-window = ["dep:acacia-window"]
+engine-package-input = ["dep:acacia-input"]
+engine-package-core-2d = []
+engine-package-core-3d = []
+engine-package-rendering = [
+    "dep:acacia-gpu",
+    "dep:acacia-image",
+    "dep:acacia-line",
+    "dep:acacia-material",
+    "dep:acacia-mesh",
+    "dep:acacia-post",
+    "dep:acacia-render",
+    "dep:acacia-shader",
+]
+engine-package-rendering-2d = ["dep:acacia-sprite", "engine-package-rendering", "engine-package-core-2d"]
+engine-package-rendering-3d = ["engine-package-rendering", "engine-package-core-3d"]
+engine-package-ui = ["dep:acacia-ui", "dep:acacia-ui-layout", "dep:acacia-ui-paint", "engine-package-rendering", "engine-package-input", "engine-package-window"]
+engine-package-physics = ["dep:acacia-physics"]
+engine-package-physics-2d = ["dep:acacia-physics2d", "engine-package-physics", "engine-package-core-2d"]
+engine-package-physics-3d = ["engine-package-physics", "engine-package-core-3d"]
+engine-package-audio = ["dep:acacia-audio"]
+engine-package-audio-2d = ["engine-package-audio", "engine-package-core-2d"]
+engine-package-audio-3d = ["engine-package-audio", "engine-package-core-3d"]
+engine-package-animation = ["dep:acacia-animation"]
+engine-package-animation-2d = ["engine-package-animation", "engine-package-rendering-2d"]
+engine-package-animation-3d = ["engine-package-animation", "engine-package-core-3d"]
+engine-package-tweening = ["dep:acacia-tween"]
+engine-package-tilemap = ["dep:acacia-tilemap", "engine-package-rendering-2d"]
+engine-package-lighting-2d = ["dep:acacia-light2d", "engine-package-rendering-2d", "acacia-sprite/lighting-2d"]
+engine-package-navigation = ["dep:acacia-navigation"]
+engine-package-navigation-2d = ["engine-package-navigation", "engine-package-core-2d"]
+engine-package-navigation-3d = ["engine-package-navigation", "engine-package-core-3d"]
+engine-package-terrain = ["dep:acacia-terrain"]
+engine-package-terrain-2d = ["engine-package-terrain", "engine-package-core-2d"]
+engine-package-terrain-3d = ["engine-package-terrain", "engine-package-rendering-3d"]
+engine-package-vfx = ["dep:acacia-vfx", "engine-package-rendering"]
+engine-package-vfx-2d = ["engine-package-vfx", "engine-package-rendering-2d"]
+engine-package-vfx-3d = ["engine-package-vfx", "engine-package-rendering-3d"]
+engine-package-video = ["dep:acacia-video", "engine-package-rendering", "engine-package-ui", "engine-package-audio"]
+engine-package-collections = ["dep:acacia-collections"]
+engine-package-networking = []
+engine-package-cloth = ["dep:acacia-cloth", "engine-package-physics-3d"]
+
 [dependencies]
 acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-asset = { path = "../acacia-asset" }
 acacia-scripting-core = { path = "../acacia-scripting-core" }
 acacia-core = { path = "../acacia-core" }
-acacia-animation = { path = "../acacia-animation" }
+acacia-animation = { path = "../acacia-animation", optional = true }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-app = { path = "../acacia-app" }
-acacia-audio = { path = "../acacia-audio" }
-acacia-cloth = { path = "../acacia-cloth" }
-acacia-collections = { path = "../acacia-collections" }
-acacia-input = { path = "../acacia-input" }
-acacia-physics = { path = "../acacia-physics" }
-acacia-physics2d = { path = "../acacia-physics2d" }
-acacia-render = { path = "../acacia-render" }
-acacia-light2d = { path = "../acacia-light2d" }
-acacia-image = { path = "../acacia-image" }
-acacia-mesh = { path = "../acacia-mesh" }
-acacia-navigation = { path = "../acacia-navigation" }
-acacia-line = { path = "../acacia-line" }
-acacia-gpu = { path = "../acacia-gpu" }
-acacia-ui = { path = "../acacia-ui" }
-acacia-ui-layout = { path = "../acacia-ui-layout" }
-acacia-ui-paint = { path = "../acacia-ui-paint" }
+acacia-audio = { path = "../acacia-audio", optional = true }
+acacia-cloth = { path = "../acacia-cloth", optional = true }
+acacia-collections = { path = "../acacia-collections", optional = true }
+acacia-input = { path = "../acacia-input", optional = true }
+acacia-physics = { path = "../acacia-physics", optional = true }
+acacia-physics2d = { path = "../acacia-physics2d", optional = true }
+acacia-render = { path = "../acacia-render", optional = true }
+acacia-light2d = { path = "../acacia-light2d", optional = true }
+acacia-image = { path = "../acacia-image", optional = true }
+acacia-mesh = { path = "../acacia-mesh", optional = true }
+acacia-navigation = { path = "../acacia-navigation", optional = true }
+acacia-line = { path = "../acacia-line", optional = true }
+acacia-gpu = { path = "../acacia-gpu", optional = true }
+acacia-ui = { path = "../acacia-ui", optional = true }
+acacia-ui-layout = { path = "../acacia-ui-layout", optional = true }
+acacia-ui-paint = { path = "../acacia-ui-paint", optional = true }
 acacia-loader = { path = "../acacia-loader" }
 acacia-node = { path = "../acacia-node" }
-acacia-material = { path = "../acacia-material" }
-acacia-post = { path = "../acacia-post" }
+acacia-material = { path = "../acacia-material", optional = true }
+acacia-post = { path = "../acacia-post", optional = true }
 acacia-console = { path = "../acacia-console" }
 acacia-profiler = { path = "../acacia-profiler" }
-acacia-window = { path = "../acacia-window" }
-acacia-shader = { path = "../acacia-shader" }
-acacia-sprite = { path = "../acacia-sprite" }
-acacia-terrain = { path = "../acacia-terrain" }
-acacia-tilemap = { path = "../acacia-tilemap" }
-acacia-tween = { path = "../acacia-tween" }
-acacia-vfx = { path = "../acacia-vfx" }
+acacia-window = { path = "../acacia-window", optional = true }
+acacia-shader = { path = "../acacia-shader", optional = true }
+acacia-sprite = { path = "../acacia-sprite", optional = true }
+acacia-terrain = { path = "../acacia-terrain", optional = true }
+acacia-tilemap = { path = "../acacia-tilemap", optional = true }
+acacia-tween = { path = "../acacia-tween", optional = true }
+acacia-vfx = { path = "../acacia-vfx", optional = true }
 # Only the in-world VideoPlayer component is needed here (no UI/audio surfaces).
-acacia-video = { path = "../acacia-video", default-features = false, features = ["world"] }
+acacia-video = { path = "../acacia-video", default-features = false, features = ["world"], optional = true }
 dashmap.workspace = true
 glam.workspace = true
 uuid.workspace = true

@@ -909,23 +909,35 @@ class AcaciaManagedBridge {
   install() {
     globalThis.__acaciaManagedHasScripts = () => true;
     globalThis.__acaciaManagedInit = () => this.exports.BrowserInitializeForAcaciaHost();
-    globalThis.__acaciaManagedOnAwake = (gc, entity) => this.exports.BrowserOnAwake(toManagedI64Bits(gc), toManagedI64Bits(entity));
-    globalThis.__acaciaManagedBeginScriptFrame = () => this.exports.BrowserBeginScriptFrame();
-    globalThis.__acaciaManagedEndScriptFrame = () => this.exports.BrowserEndScriptFrame();
-    globalThis.__acaciaManagedOnEnable = (gc, entity) => this.exports.BrowserOnEnable(toManagedI64Bits(gc), toManagedI64Bits(entity));
-    globalThis.__acaciaManagedOnDisable = (gc, entity) => this.exports.BrowserOnDisable(toManagedI64Bits(gc), toManagedI64Bits(entity));
-    globalThis.__acaciaManagedOnStart = (gc, entity) => this.exports.BrowserOnStart(toManagedI64Bits(gc), toManagedI64Bits(entity));
-    globalThis.__acaciaManagedOnUpdate = (gc, entity, dt) => this.exports.BrowserOnUpdate(toManagedI64Bits(gc), toManagedI64Bits(entity), Number(dt));
-    globalThis.__acaciaManagedOnFixedUpdate = (gc, entity, dt) => this.exports.BrowserOnFixedUpdate(toManagedI64Bits(gc), toManagedI64Bits(entity), Number(dt));
-    globalThis.__acaciaManagedOnLateUpdate = (gc, entity, dt) => this.exports.BrowserOnLateUpdate(toManagedI64Bits(gc), toManagedI64Bits(entity), Number(dt));
-    globalThis.__acaciaManagedOnDestroy = (gc, entity) => this.exports.BrowserOnDestroy(toManagedI64Bits(gc), toManagedI64Bits(entity));
+    globalThis.__acaciaManagedOnAwake = (gc, entity) =>
+      this.invokeManagedVoid("BrowserOnAwake", () => this.exports.BrowserOnAwake(toManagedI64Bits(gc), toManagedI64Bits(entity)));
+    globalThis.__acaciaManagedBeginScriptFrame = () =>
+      this.invokeManagedVoid("BrowserBeginScriptFrame", () => this.exports.BrowserBeginScriptFrame());
+    globalThis.__acaciaManagedEndScriptFrame = () =>
+      this.invokeManagedVoid("BrowserEndScriptFrame", () => this.exports.BrowserEndScriptFrame());
+    globalThis.__acaciaManagedOnEnable = (gc, entity) =>
+      this.invokeManagedVoid("BrowserOnEnable", () => this.exports.BrowserOnEnable(toManagedI64Bits(gc), toManagedI64Bits(entity)));
+    globalThis.__acaciaManagedOnDisable = (gc, entity) =>
+      this.invokeManagedVoid("BrowserOnDisable", () => this.exports.BrowserOnDisable(toManagedI64Bits(gc), toManagedI64Bits(entity)));
+    globalThis.__acaciaManagedOnStart = (gc, entity) =>
+      this.invokeManagedVoid("BrowserOnStart", () => this.exports.BrowserOnStart(toManagedI64Bits(gc), toManagedI64Bits(entity)));
+    globalThis.__acaciaManagedOnUpdate = (gc, entity, dt) =>
+      this.invokeManagedVoid("BrowserOnUpdate", () => this.exports.BrowserOnUpdate(toManagedI64Bits(gc), toManagedI64Bits(entity), Number(dt)));
+    globalThis.__acaciaManagedOnFixedUpdate = (gc, entity, dt) =>
+      this.invokeManagedVoid("BrowserOnFixedUpdate", () => this.exports.BrowserOnFixedUpdate(toManagedI64Bits(gc), toManagedI64Bits(entity), Number(dt)));
+    globalThis.__acaciaManagedOnLateUpdate = (gc, entity, dt) =>
+      this.invokeManagedVoid("BrowserOnLateUpdate", () => this.exports.BrowserOnLateUpdate(toManagedI64Bits(gc), toManagedI64Bits(entity), Number(dt)));
+    globalThis.__acaciaManagedOnDestroy = (gc, entity) =>
+      this.invokeManagedVoid("BrowserOnDestroy", () => this.exports.BrowserOnDestroy(toManagedI64Bits(gc), toManagedI64Bits(entity)));
     globalThis.__acaciaManagedOnTrigger = (gc, entity, other, kind) =>
-      this.exports.BrowserOnTrigger(toManagedI64Bits(gc), toManagedI64Bits(entity), toManagedI64Bits(other), Number(kind));
+      this.invokeManagedVoid("BrowserOnTrigger", () =>
+        this.exports.BrowserOnTrigger(toManagedI64Bits(gc), toManagedI64Bits(entity), toManagedI64Bits(other), Number(kind)));
     globalThis.__acaciaManagedOnCollision = (gc, entity, other, kind, contactsPtr, contactsLen, impulse) =>
-      this.invokeCollision(gc, entity, other, kind, contactsPtr, contactsLen, impulse);
+      this.invokeManagedVoid("BrowserOnCollision", () => this.invokeCollision(gc, entity, other, kind, contactsPtr, contactsLen, impulse));
     globalThis.__acaciaManagedSyncFromEcs = (gc, blobPtr, blobSize) => this.syncFromEcs(gc, blobPtr, blobSize);
     globalThis.__acaciaManagedSyncToEcs = (gc, blobPtr, blobSize) => this.syncToEcs(gc, blobPtr, blobSize);
-    globalThis.__acaciaManagedSwapEvents = () => this.exports.BrowserSwapEvents();
+    globalThis.__acaciaManagedSwapEvents = () =>
+      this.invokeManagedVoid("BrowserSwapEvents", () => this.exports.BrowserSwapEvents());
     globalThis.__acaciaManagedDataLoad = (assetPtr, assetLen, typeId, tomlPtr, tomlLen) =>
       this.dataLoad(assetPtr, assetLen, typeId, tomlPtr, tomlLen);
     globalThis.__acaciaManagedDataEvict = (assetPtr, assetLen) => this.dataEvict(assetPtr, assetLen);
@@ -935,6 +947,14 @@ class AcaciaManagedBridge {
       this.playEnter(bufPtr, bufLen, outPtrPtr, outLenPtr);
     globalThis.__acaciaManagedPlayExit = () => this.exports.BrowserPlayExit();
     globalThis.__acaciaManagedPlayFree = ptr => this.playFree(ptr);
+  }
+
+  invokeManagedVoid(name, callback) {
+    try {
+      callback();
+    } catch (error) {
+      reportManagedBridgeError(name, error);
+    }
   }
 
   invokeCollision(gc, entity, other, kind, contactsPtr, contactsLen, impulse) {
@@ -1099,6 +1119,16 @@ function acaciaRustMalloc(rust, size, align) {
     throw new Error(`Acacia web bridge allocation failed for ${byteLength} bytes`);
   }
   return ptr;
+}
+
+function reportManagedBridgeError(name, error) {
+  const message = error instanceof Error ? error.stack ?? error.message : String(error);
+  const text = `Acacia managed browser callback ${name} failed: ${message}`;
+  globalThis.__acaciaManagedBridgeLastError = text;
+  console.error(text);
+  if (typeof globalThis.__acaciaShowError === "function") {
+    globalThis.__acaciaShowError(text);
+  }
 }
 
 function acaciaRustFree(rust, ptr, size, align) {
@@ -1345,5 +1375,28 @@ mod tests {
         ));
         assert!(content.contains("dotView.setInt32(lenItem.dotPtr, 0, true);"));
         assert!(content.contains("dotView.setInt32(lenItem.dotPtr, rustLen, true);"));
+    }
+
+    #[test]
+    fn js_managed_callbacks_are_contained_at_browser_boundary() {
+        let model = ApiModel::load_str(
+            r#"
+            [[types]]
+            name = "i32"
+            kind = "primitive"
+        "#,
+        )
+        .unwrap();
+
+        let content = emit_web_bridge_js(&model);
+        assert!(content.contains(
+            r#"this.invokeManagedVoid("BrowserSwapEvents", () => this.exports.BrowserSwapEvents())"#
+        ));
+        assert!(content.contains(
+            r#"this.invokeManagedVoid("BrowserOnUpdate", () => this.exports.BrowserOnUpdate"#
+        ));
+        assert!(content.contains("function reportManagedBridgeError(name, error)"));
+        assert!(content.contains("globalThis.__acaciaManagedBridgeLastError = text;"));
+        assert!(content.contains("globalThis.__acaciaShowError(text);"));
     }
 }

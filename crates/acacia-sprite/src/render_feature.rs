@@ -590,9 +590,17 @@ impl SpriteRenderFeature {
 /// the test suite has a single function to drive in unit tests without
 /// reflecting a `&dyn RenderFeature`.
 fn light2d_active(world: &World) -> bool {
-    world
-        .get_resource::<acacia_light2d::Light2DActive>()
-        .is_some()
+    #[cfg(feature = "lighting-2d")]
+    {
+        return world
+            .get_resource::<acacia_light2d::Light2DActive>()
+            .is_some();
+    }
+    #[cfg(not(feature = "lighting-2d"))]
+    {
+        let _ = world;
+        false
+    }
 }
 
 fn sprite_matches_batch(

@@ -82,6 +82,8 @@ pub struct FunctionDesc {
     pub ffi_group: String,
     #[serde(default)]
     pub ffi_mode: FfiCallMode,
+    #[serde(default)]
+    pub package: String,
 }
 
 fn default_void() -> String {

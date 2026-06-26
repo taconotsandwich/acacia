@@ -22,10 +22,7 @@ pub struct SpriteRenderPlugin;
 
 impl Plugin for SpriteRenderPlugin {
     fn build(&self, app: &mut App) {
-        let light2d_active = app
-            .world
-            .get_resource::<acacia_light2d::Light2DActive>()
-            .is_some();
+        let light2d_active = light2d_active(&app.world);
         if let Some(pipeline) = app.world.get_resource_mut::<RenderPipeline>() {
             insert_sprite_feature(pipeline, light2d_active);
         } else {
@@ -38,6 +35,18 @@ impl Plugin for SpriteRenderPlugin {
         register_atlas_upload_system(app);
         register_frame_prep_system(app);
     }
+}
+
+#[cfg(feature = "lighting-2d")]
+fn light2d_active(world: &acacia_ecs::World) -> bool {
+    world
+        .get_resource::<acacia_light2d::Light2DActive>()
+        .is_some()
+}
+
+#[cfg(not(feature = "lighting-2d"))]
+fn light2d_active(_world: &acacia_ecs::World) -> bool {
+    false
 }
 
 fn insert_sprite_feature(pipeline: &mut RenderPipeline, light2d_active: bool) {

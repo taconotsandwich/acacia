@@ -1,3 +1,5 @@
+#![cfg(feature = "lighting-2d")]
+
 //! Phase 3 contract: when `Light2DActive` is in the world the sprite render
 //! feature declares the `sprite_normal` MRT attachment; when it's absent the
 //! sprite pass behaves byte-identical to pre-Phase-3 (single color target).

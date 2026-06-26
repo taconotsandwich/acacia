@@ -24,6 +24,7 @@ pub struct NativeAotBuilder {
     configuration: String,
     runtime_identifier: String,
     path_prepends: Vec<PathBuf>,
+    msbuild_properties: Vec<(String, String)>,
 }
 
 impl NativeAotBuilder {
@@ -34,6 +35,7 @@ impl NativeAotBuilder {
             configuration: "Release".to_owned(),
             runtime_identifier: detect_rid(),
             path_prepends: Vec::new(),
+            msbuild_properties: Vec::new(),
         }
     }
 
@@ -57,6 +59,11 @@ impl NativeAotBuilder {
     /// ILC links the bionic target with the cross-compiler.
     pub fn prepend_path(mut self, dirs: Vec<PathBuf>) -> Self {
         self.path_prepends = dirs;
+        self
+    }
+
+    pub fn msbuild_property(mut self, name: impl Into<String>, value: impl Into<String>) -> Self {
+        self.msbuild_properties.push((name.into(), value.into()));
         self
     }
 
@@ -108,6 +115,14 @@ impl NativeAotBuilder {
                 .arg("-p:DisableUnsupportedError=true")
                 .arg("-p:PublishAotUsingRuntimePack=true");
         }
+        for (name, value) in &self.msbuild_properties {
+            if !value.is_empty() {
+                command.arg(format!(
+                    "-p:{name}={}",
+                    msbuild_escape_property_value(value)
+                ));
+            }
+        }
         configure_nativeaot_env(&mut command, &self.runtime_identifier, &self.path_prepends);
         let output = command.output()?;
 
@@ -129,6 +144,10 @@ impl NativeAotBuilder {
         )
         .ok_or_else(|| NativeAotError::OutputNotFound(self.output_dir.display().to_string()))
     }
+}
+
+fn msbuild_escape_property_value(value: &str) -> String {
+    value.replace('%', "%25").replace(';', "%3B")
 }
 
 /// Detect the runtime identifier for the current platform.

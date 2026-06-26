@@ -1,4 +1,6 @@
+#[cfg(feature = "engine-package-input")]
 use acacia_input::config::InputConfig;
+#[cfg(feature = "engine-package-input")]
 use acacia_input::InputResource;
 
 use acacia_scripting_core::data_dispatch::DataDispatcher;
@@ -10,6 +12,7 @@ use acacia_scripting_core::ffi::asset_database;
 use acacia_scripting_core::ffi::world_ptr;
 use acacia_scripting_core::StatusCode;
 
+#[cfg(feature = "engine-package-input")]
 const INPUT_ACTION_MAP_ASSET_TYPE: &str = "InputActionMapAsset";
 
 /// Register a data asset type from C# so the engine knows about it.
@@ -122,28 +125,31 @@ pub unsafe extern "C" fn acacia_data_load(
             return StatusCode::InternalError;
         }
 
-        // For InputActionMapAsset, parse the config and merge into InputResource.
-        if type_name == INPUT_ACTION_MAP_ASSET_TYPE {
-            let body = strip_type_line(&toml);
-            match InputConfig::from_asset_toml(&body) {
-                Ok(config) => {
-                    if world.get_resource::<InputResource>().is_none() {
-                        world.insert_resource(InputResource::new());
-                    }
-                    let input = world.resource_mut::<InputResource>();
-                    match config.build(&mut input.interner) {
-                        Ok((map_set, _acc, _cap)) => {
-                            input.merge_maps(map_set);
+        #[cfg(feature = "engine-package-input")]
+        {
+            // For InputActionMapAsset, parse the config and merge into InputResource.
+            if type_name == INPUT_ACTION_MAP_ASSET_TYPE {
+                let body = strip_type_line(&toml);
+                match InputConfig::from_asset_toml(&body) {
+                    Ok(config) => {
+                        if world.get_resource::<InputResource>().is_none() {
+                            world.insert_resource(InputResource::new());
                         }
-                        Err(e) => {
-                            set_last_error(&format!("input config build failed: {e}"));
-                            return StatusCode::InternalError;
+                        let input = world.resource_mut::<InputResource>();
+                        match config.build(&mut input.interner) {
+                            Ok((map_set, _acc, _cap)) => {
+                                input.merge_maps(map_set);
+                            }
+                            Err(e) => {
+                                set_last_error(&format!("input config build failed: {e}"));
+                                return StatusCode::InternalError;
+                            }
                         }
                     }
-                }
-                Err(e) => {
-                    set_last_error(&format!("input config parse failed: {e}"));
-                    return StatusCode::InternalError;
+                    Err(e) => {
+                        set_last_error(&format!("input config parse failed: {e}"));
+                        return StatusCode::InternalError;
+                    }
                 }
             }
         }
@@ -347,33 +353,36 @@ pub unsafe extern "C" fn acacia_data_reload(
             return StatusCode::InternalError;
         }
 
-        // For InputActionMapAsset, re-parse and re-merge input config.
-        let is_input_asset = world
-            .get_resource::<DataAssetStore>()
-            .and_then(|s| s.get(&asset_id))
-            .map(|e| e.type_name == INPUT_ACTION_MAP_ASSET_TYPE)
-            .unwrap_or(false);
+        #[cfg(feature = "engine-package-input")]
+        {
+            // For InputActionMapAsset, re-parse and re-merge input config.
+            let is_input_asset = world
+                .get_resource::<DataAssetStore>()
+                .and_then(|s| s.get(&asset_id))
+                .map(|e| e.type_name == INPUT_ACTION_MAP_ASSET_TYPE)
+                .unwrap_or(false);
 
-        if is_input_asset {
-            let body = strip_type_line(&toml);
-            let config = match InputConfig::from_asset_toml(&body) {
-                Ok(config) => config,
-                Err(e) => {
-                    set_last_error(&format!("input config parse failed: {e}"));
-                    return StatusCode::InternalError;
+            if is_input_asset {
+                let body = strip_type_line(&toml);
+                let config = match InputConfig::from_asset_toml(&body) {
+                    Ok(config) => config,
+                    Err(e) => {
+                        set_last_error(&format!("input config parse failed: {e}"));
+                        return StatusCode::InternalError;
+                    }
+                };
+                if world.get_resource::<InputResource>().is_none() {
+                    world.insert_resource(InputResource::new());
                 }
-            };
-            if world.get_resource::<InputResource>().is_none() {
-                world.insert_resource(InputResource::new());
-            }
-            let input = world.resource_mut::<InputResource>();
-            match config.build(&mut input.interner) {
-                Ok((map_set, _acc, _cap)) => {
-                    input.merge_maps(map_set);
-                }
-                Err(e) => {
-                    set_last_error(&format!("input config build failed: {e}"));
-                    return StatusCode::InternalError;
+                let input = world.resource_mut::<InputResource>();
+                match config.build(&mut input.interner) {
+                    Ok((map_set, _acc, _cap)) => {
+                        input.merge_maps(map_set);
+                    }
+                    Err(e) => {
+                        set_last_error(&format!("input config build failed: {e}"));
+                        return StatusCode::InternalError;
+                    }
                 }
             }
         }
@@ -397,6 +406,7 @@ pub unsafe extern "C" fn acacia_data_reload(
 
 /// Strip the `type = "..."` line from a TOML string, leaving the rest for
 /// direct parsing as an InputConfig.
+#[cfg(any(feature = "engine-package-input", test))]
 fn strip_type_line(toml: &str) -> String {
     // Remove only the root-level `type = "..."` envelope line (the asset type the catalog
     // dispatches on). A TOML table header ends the root section: per-table `type = "..."`

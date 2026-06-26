@@ -222,6 +222,34 @@ fn request_animation_frame(callback: &Rc<RefCell<Option<Closure<dyn FnMut(f64)>>
     let _ = browser_window.request_animation_frame(callback.as_ref().unchecked_ref());
 }
 
+#[cfg(target_arch = "wasm32")]
+fn set_web_runtime_error(text: String) {
+    let Some(window) = web_sys::window() else {
+        return;
+    };
+    let Some(document) = window.document() else {
+        return;
+    };
+    let element = match document.get_element_by_id("acacia-error") {
+        Some(element) => element,
+        None => {
+            let Ok(element) = document.create_element("pre") else {
+                return;
+            };
+            element.set_id("acacia-error");
+            let _ = element.set_attribute(
+                "style",
+                "position:fixed;inset:16px;margin:0;padding:16px;overflow:auto;color:#ffd7d7;background:#2a1010;border:1px solid #7c2d2d;font:13px/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap;z-index:2147483647",
+            );
+            if let Some(body) = document.body() {
+                let _ = body.append_child(&element);
+            }
+            element
+        }
+    };
+    element.set_text_content(Some(&text));
+}
+
 impl InputProvider for WinitInputProvider {
     fn poll(&mut self, events: &mut Vec<RawInputEvent>) {
         let mut queue = self.queue.lock().expect("input queue lock poisoned");
@@ -1373,7 +1401,13 @@ impl AcaciaApp {
             None
         };
 
+        #[cfg(not(target_arch = "wasm32"))]
         self.app.update();
+
+        #[cfg(target_arch = "wasm32")]
+        if let Err(err) = self.app.update_guarded() {
+            set_web_runtime_error(format!("Acacia runtime update failed: {}", err.message));
+        }
 
         if let Some((texture_handle, frame)) = acquired_frame {
             if let Some(textures) = self.app.world.get_resource_mut::<TextureStore>() {

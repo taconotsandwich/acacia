@@ -1,8 +1,15 @@
+#[cfg(feature = "engine-package-physics")]
 use acacia_scripting_core::error_buffer::set_last_error;
+#[cfg(any(
+    feature = "engine-package-input",
+    feature = "engine-package-physics",
+    feature = "engine-package-animation-3d",
+))]
 use acacia_scripting_core::*;
 
 // --- ActionPhase ---
 
+#[cfg(feature = "engine-package-input")]
 pub fn action_phase_to_ffi(p: acacia_input::ActionPhase) -> FfiActionPhase {
     match p {
         acacia_input::ActionPhase::Waiting => FfiActionPhase::WAITING,
@@ -12,6 +19,7 @@ pub fn action_phase_to_ffi(p: acacia_input::ActionPhase) -> FfiActionPhase {
     }
 }
 
+#[cfg(feature = "engine-package-input")]
 pub fn action_phase_from_ffi(p: FfiActionPhase) -> acacia_input::ActionPhase {
     match p {
         FfiActionPhase::STARTED => acacia_input::ActionPhase::Started,
@@ -23,6 +31,7 @@ pub fn action_phase_from_ffi(p: FfiActionPhase) -> acacia_input::ActionPhase {
 
 // --- GamepadModel ---
 
+#[cfg(feature = "engine-package-input")]
 pub fn gamepad_model_to_ffi(m: acacia_input::GamepadModel) -> FfiGamepadModel {
     match m {
         acacia_input::GamepadModel::Xbox => FfiGamepadModel::XBOX,
@@ -32,6 +41,7 @@ pub fn gamepad_model_to_ffi(m: acacia_input::GamepadModel) -> FfiGamepadModel {
     }
 }
 
+#[cfg(feature = "engine-package-input")]
 pub fn gamepad_model_from_ffi(m: FfiGamepadModel) -> acacia_input::GamepadModel {
     match m {
         FfiGamepadModel::XBOX => acacia_input::GamepadModel::Xbox,
@@ -44,6 +54,7 @@ pub fn gamepad_model_from_ffi(m: FfiGamepadModel) -> acacia_input::GamepadModel 
 // --- ActionValue -> FFI value lanes ---
 
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[cfg(feature = "engine-package-input")]
 pub(crate) struct FfiActionValueParts {
     pub value_type: u8,
     pub values: [f32; 7],
@@ -53,6 +64,7 @@ pub(crate) struct FfiActionValueParts {
     pub payload_len: i32,
 }
 
+#[cfg(feature = "engine-package-input")]
 pub(crate) fn action_value_to_ffi_parts(value: &acacia_input::ActionValue) -> FfiActionValueParts {
     match value {
         acacia_input::ActionValue::None => FfiActionValueParts {
@@ -138,6 +150,7 @@ pub(crate) fn action_value_to_ffi_parts(value: &acacia_input::ActionValue) -> Ff
 
 // --- BodyType ---
 
+#[cfg(feature = "engine-package-physics")]
 pub fn body_type_to_ffi(bt: acacia_physics::BodyType) -> FfiBodyType {
     match bt {
         acacia_physics::BodyType::Dynamic => FfiBodyType::DYNAMIC,
@@ -146,11 +159,13 @@ pub fn body_type_to_ffi(bt: acacia_physics::BodyType) -> FfiBodyType {
     }
 }
 
+#[cfg(feature = "engine-package-physics")]
 fn invalid_conversion<T>(message: &str) -> Result<T, StatusCode> {
     set_last_error(message);
     Err(StatusCode::InvalidArgument)
 }
 
+#[cfg(feature = "engine-package-physics-3d")]
 fn require_non_negative(value: f32, name: &str) -> Result<f32, StatusCode> {
     if !value.is_finite() || value < 0.0 {
         return invalid_conversion(&format!("{name} must be finite and non-negative"));
@@ -158,6 +173,7 @@ fn require_non_negative(value: f32, name: &str) -> Result<f32, StatusCode> {
     Ok(value)
 }
 
+#[cfg(feature = "engine-package-physics-3d")]
 fn require_positive(value: f32, name: &str) -> Result<f32, StatusCode> {
     if !value.is_finite() || value <= 0.0 {
         return invalid_conversion(&format!("{name} must be finite and greater than zero"));
@@ -165,6 +181,7 @@ fn require_positive(value: f32, name: &str) -> Result<f32, StatusCode> {
     Ok(value)
 }
 
+#[cfg(feature = "engine-package-physics")]
 pub fn body_type_from_ffi(bt: FfiBodyType) -> Result<acacia_physics::BodyType, StatusCode> {
     match bt {
         FfiBodyType::DYNAMIC => Ok(acacia_physics::BodyType::Dynamic),
@@ -176,6 +193,7 @@ pub fn body_type_from_ffi(bt: FfiBodyType) -> Result<acacia_physics::BodyType, S
 
 // --- Rigidbody3D ---
 
+#[cfg(feature = "engine-package-physics-3d")]
 pub fn rigidbody_to_ffi(rb: acacia_physics::Rigidbody3D) -> FfiRigidbody3D {
     let (has_mass_override, mass_override) = match rb.mass_override {
         Some(m) => (1u8, m),
@@ -202,6 +220,7 @@ pub fn rigidbody_to_ffi(rb: acacia_physics::Rigidbody3D) -> FfiRigidbody3D {
     }
 }
 
+#[cfg(feature = "engine-package-physics-3d")]
 pub fn rigidbody_from_ffi(ffi: FfiRigidbody3D) -> Result<acacia_physics::Rigidbody3D, StatusCode> {
     Ok(acacia_physics::Rigidbody3D {
         gravity_scale: require_non_negative(ffi.gravity_scale, "rigidbody gravity scale")?,
@@ -232,6 +251,7 @@ pub fn rigidbody_from_ffi(ffi: FfiRigidbody3D) -> Result<acacia_physics::Rigidbo
 
 // --- ActionIntent -> FfiIntentEntry ---
 
+#[cfg(feature = "engine-package-input")]
 pub fn intent_to_ffi_entry(i: &acacia_input::ActionIntent) -> FfiIntentEntry {
     let value = action_value_to_ffi_parts(&i.value);
     FfiIntentEntry {
@@ -258,6 +278,7 @@ pub fn intent_to_ffi_entry(i: &acacia_input::ActionIntent) -> FfiIntentEntry {
 
 // --- RootMotionMode ---
 
+#[cfg(feature = "engine-package-animation-3d")]
 pub fn root_motion_mode_to_ffi(
     mode: acacia_animation::root_motion::RootMotionMode,
 ) -> FfiRootMotionMode {
@@ -269,6 +290,7 @@ pub fn root_motion_mode_to_ffi(
     }
 }
 
+#[cfg(feature = "engine-package-animation-3d")]
 pub fn root_motion_mode_from_ffi(
     mode: FfiRootMotionMode,
 ) -> acacia_animation::root_motion::RootMotionMode {
@@ -282,6 +304,7 @@ pub fn root_motion_mode_from_ffi(
 
 // --- RootMotionDelta ---
 
+#[cfg(feature = "engine-package-animation-3d")]
 pub fn root_motion_delta_to_ffi(
     delta: acacia_animation::root_motion::RootMotionDelta,
 ) -> FfiRootMotionDelta {
@@ -293,6 +316,7 @@ pub fn root_motion_delta_to_ffi(
 
 // --- ActionIntent -> FfiActionEvent ---
 
+#[cfg(feature = "engine-package-input")]
 pub fn intent_to_ffi_event(i: &acacia_input::ActionIntent) -> FfiActionEvent {
     let value = action_value_to_ffi_parts(&i.value);
     FfiActionEvent {
@@ -316,7 +340,7 @@ pub fn intent_to_ffi_event(i: &acacia_input::ActionIntent) -> FfiActionEvent {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "engine-package-input"))]
 mod tests {
     use super::*;
 

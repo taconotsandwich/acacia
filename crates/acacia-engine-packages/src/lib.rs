@@ -171,7 +171,7 @@ pub static CATALOG: &[EnginePackageSpec] = &[
         display_name: "2D Animation",
         description: "2D animation bindings and authoring helpers.",
         kind: EnginePackageKind::Optional,
-        requires: &["animation", "core-2d"],
+        requires: &["animation", "rendering-2d"],
     },
     EnginePackageSpec {
         id: "animation-3d",
