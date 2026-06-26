@@ -57,6 +57,14 @@ struct UiGpuUploadScratch {
 
 impl Resource for UiGpuUploadScratch {}
 
+#[derive(Default)]
+struct UiCanvasSyncScratch {
+    active_entities: HashSet<acacia_core::Entity>,
+    stale_entities: Vec<acacia_core::Entity>,
+}
+
+impl Resource for UiCanvasSyncScratch {}
+
 impl UiFrameContext {
     fn rebuild(&mut self, world: &World) {
         window_logical_sizes_into(world, &mut self.window_sizes);
@@ -118,10 +126,14 @@ pub fn ui_canvas_sync_system(world: &mut World) {
         None => std::ptr::null(),
     };
 
-    let mut active_entities: Vec<acacia_core::Entity> = Vec::new();
+    let mut scratch = world
+        .remove_resource::<UiCanvasSyncScratch>()
+        .unwrap_or_default();
+    scratch.active_entities.clear();
+    scratch.stale_entities.clear();
 
     world.query_each::<(acacia_core::Entity, &UICanvas), ()>(|(entity, canvas)| {
-        active_entities.push(entity);
+        scratch.active_entities.insert(entity);
 
         // SAFETY: UiDocumentStore and UICanvas component storage are disjoint
         let store = unsafe { &mut *store_ptr };
@@ -230,10 +242,11 @@ pub fn ui_canvas_sync_system(world: &mut World) {
 
     // SAFETY: query borrow has ended
     let store = unsafe { &mut *store_ptr };
-    let active_set: HashSet<acacia_core::Entity> = active_entities.into_iter().collect();
-    let existing_entities: Vec<_> = store.iter().map(|(&entity, _)| entity).collect();
-    for entity in existing_entities {
-        if active_set.contains(&entity) {
+    scratch
+        .stale_entities
+        .extend(store.iter().map(|(&entity, _)| entity));
+    for entity in scratch.stale_entities.drain(..) {
+        if scratch.active_entities.contains(&entity) {
             continue;
         }
         if let Some(state) = store.remove(entity) {
@@ -248,6 +261,8 @@ pub fn ui_canvas_sync_system(world: &mut World) {
             );
         }
     }
+
+    world.insert_resource(scratch);
 }
 
 fn mark_canvas_layout_dirty(state: &mut UICanvasState) {
@@ -3024,6 +3039,27 @@ mod tests {
 
     fn text_child_idx() -> u32 {
         1
+    }
+
+    #[test]
+    fn canvas_sync_reuses_entity_scratch_capacity() {
+        let (mut world, _) = world_with_text_in_container(100.0, "scratch");
+        let mut scratch = UiCanvasSyncScratch::default();
+        scratch.active_entities.reserve(64);
+        scratch.stale_entities.reserve(64);
+        let active_capacity = scratch.active_entities.capacity();
+        let stale_capacity = scratch.stale_entities.capacity();
+        world.insert_resource(scratch);
+
+        ui_canvas_sync_system(&mut world);
+
+        let scratch = world
+            .get_resource::<UiCanvasSyncScratch>()
+            .expect("canvas sync scratch should be restored after the sync pass");
+        assert!(scratch.active_entities.is_empty());
+        assert!(scratch.stale_entities.is_empty());
+        assert!(scratch.active_entities.capacity() >= active_capacity);
+        assert!(scratch.stale_entities.capacity() >= stale_capacity);
     }
 
     #[test]
