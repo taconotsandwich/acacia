@@ -9,6 +9,12 @@ use crate::error::ShaderError;
 use crate::preprocessor::preprocess;
 use crate::source_provider::ShaderSourceProvider;
 
+fn drain_vec_preserving_capacity<T>(source: &mut Vec<T>) -> Vec<T> {
+    let mut drained = Vec::with_capacity(source.len());
+    drained.extend(source.drain(..));
+    drained
+}
+
 /// Minimal full-screen-triangle WGSL shader that outputs solid magenta (RGB 1,0,1).
 /// Used as a fallback when a shader fails to compile and no last-good version exists.
 const MAGENTA_WGSL: &str = r#"@vertex
@@ -296,7 +302,7 @@ impl ShaderVariantCache {
     }
 
     pub fn drain_pending_invalidations(&mut self) -> Vec<String> {
-        std::mem::take(&mut self.pending_invalidations)
+        drain_vec_preserving_capacity(&mut self.pending_invalidations)
     }
 }
 
@@ -624,5 +630,20 @@ fn fs_main() -> @location(0) vec4<f32> {
             ck_ab, ck_ba,
             "define insertion order should not affect content key (BTreeSet sorts)"
         );
+    }
+
+    #[test]
+    fn drain_pending_invalidations_preserves_queue_capacity() {
+        let provider = InMemorySourceProvider::new();
+        let mut cache = ShaderVariantCache::new(Arc::new(provider));
+        cache.pending_invalidations.reserve(4);
+        let capacity = cache.pending_invalidations.capacity();
+
+        cache.queue_invalidation("shaders/hot.wgsl".to_string());
+        let invalidations = cache.drain_pending_invalidations();
+
+        assert_eq!(invalidations, vec!["shaders/hot.wgsl"]);
+        assert!(cache.pending_invalidations.is_empty());
+        assert_eq!(cache.pending_invalidations.capacity(), capacity);
     }
 }

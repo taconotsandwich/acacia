@@ -800,6 +800,12 @@ pub struct ComputeDispatchQueue {
     pending: Vec<PendingDispatch>,
 }
 
+fn drain_vec_preserving_capacity<T>(source: &mut Vec<T>) -> Vec<T> {
+    let mut drained = Vec::with_capacity(source.len());
+    drained.extend(source.drain(..));
+    drained
+}
+
 impl Resource for ComputeDispatchQueue {}
 
 impl ComputeDispatchQueue {
@@ -814,7 +820,7 @@ impl ComputeDispatchQueue {
     }
 
     pub fn drain(&mut self) -> Vec<PendingDispatch> {
-        std::mem::take(&mut self.pending)
+        drain_vec_preserving_capacity(&mut self.pending)
     }
 }
 
@@ -1332,6 +1338,24 @@ mod tests {
                 },
             ]
         );
+    }
+
+    #[test]
+    fn dispatch_queue_drain_preserves_pending_capacity() {
+        let mut queue = ComputeDispatchQueue::new();
+        queue.pending.reserve(4);
+        let capacity = queue.pending.capacity();
+
+        queue.push(PendingDispatch {
+            shader_handle: ComputeShaderHandle::PLACEHOLDER,
+            kernel_index: 0,
+            groups: [1, 1, 1],
+        });
+        let drained = queue.drain();
+
+        assert_eq!(drained.len(), 1);
+        assert!(queue.pending.is_empty());
+        assert_eq!(queue.pending.capacity(), capacity);
     }
 
     #[test]
