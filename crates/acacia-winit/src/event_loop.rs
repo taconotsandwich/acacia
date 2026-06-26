@@ -400,9 +400,9 @@ fn install_pointer_listener(
                 kind == TouchKind::Began,
             ) {
                 let pressure = Some(pointer.pressure());
-                for (control_path, value) in touch_control_events(slot, kind, position, pressure) {
-                    queue_input(&input_queue, control_path, value);
-                }
+                emit_touch_control_events(slot, kind, position, pressure, |control_path, value| {
+                    queue_input(&input_queue, control_path.to_string(), value);
+                });
                 if kind.is_terminal() {
                     slots[slot] = None;
                 }
@@ -624,25 +624,44 @@ impl TouchKind {
 /// reports its position, and its pressure when the platform supplies a force; a
 /// Canceled contact is already gone, so it reports phase only and the engine
 /// retires the finger on the next frame.
-fn touch_control_events(
+const TOUCH_POSITION_PATHS: [&str; MAX_FINGERS] = [
+    "TouchScreen/Finger0/Position",
+    "TouchScreen/Finger1/Position",
+    "TouchScreen/Finger2/Position",
+    "TouchScreen/Finger3/Position",
+    "TouchScreen/Finger4/Position",
+];
+
+const TOUCH_PRESSURE_PATHS: [&str; MAX_FINGERS] = [
+    "TouchScreen/Finger0/Pressure",
+    "TouchScreen/Finger1/Pressure",
+    "TouchScreen/Finger2/Pressure",
+    "TouchScreen/Finger3/Pressure",
+    "TouchScreen/Finger4/Pressure",
+];
+
+const TOUCH_PHASE_PATHS: [&str; MAX_FINGERS] = [
+    "TouchScreen/Finger0/Phase",
+    "TouchScreen/Finger1/Phase",
+    "TouchScreen/Finger2/Phase",
+    "TouchScreen/Finger3/Phase",
+    "TouchScreen/Finger4/Phase",
+];
+
+fn emit_touch_control_events(
     slot: usize,
     kind: TouchKind,
     position: [f32; 2],
     pressure: Option<f32>,
-) -> Vec<(String, ActionValue)> {
-    let prefix = format!("TouchScreen/Finger{slot}");
-    let mut events = Vec::with_capacity(3);
+    mut emit: impl FnMut(&'static str, ActionValue),
+) {
     if kind != TouchKind::Canceled {
-        events.push((format!("{prefix}/Position"), ActionValue::Vector2(position)));
+        emit(TOUCH_POSITION_PATHS[slot], ActionValue::Vector2(position));
         if let Some(pressure) = pressure {
-            events.push((format!("{prefix}/Pressure"), ActionValue::Axis(pressure)));
+            emit(TOUCH_PRESSURE_PATHS[slot], ActionValue::Axis(pressure));
         }
     }
-    events.push((
-        format!("{prefix}/Phase"),
-        ActionValue::Axis(kind.phase_code()),
-    ));
-    events
+    emit(TOUCH_PHASE_PATHS[slot], ActionValue::Axis(kind.phase_code()));
 }
 
 /// Resolve the finger slot for a platform contact `id`, keeping the assignment
@@ -667,6 +686,14 @@ fn allocate_touch_slot<T: PartialEq + Copy>(
     None
 }
 
+fn drain_window_commands_into_scratch(
+    commands: &mut WindowCommands,
+    scratch: &mut Vec<WindowCommand>,
+) {
+    scratch.clear();
+    scratch.extend(commands.queue.drain(..));
+}
+
 struct AcaciaApp {
     app: App,
     windows: BTreeMap<AcaciaWindowId, Arc<Window>>,
@@ -675,6 +702,7 @@ struct AcaciaApp {
     #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
     event_proxy: EventLoopProxy<AcaciaEvent>,
     input_queue: Arc<Mutex<Vec<RawInputEvent>>>,
+    window_command_scratch: Vec<WindowCommand>,
     #[cfg(not(target_arch = "wasm32"))]
     last_frame_start: Option<Instant>,
     /// Active when the `ACACIA_CAPTURE_*` env vars request a headless
@@ -717,6 +745,7 @@ impl AcaciaApp {
             surfaces: BTreeMap::new(),
             event_proxy,
             input_queue,
+            window_command_scratch: Vec::new(),
             #[cfg(not(target_arch = "wasm32"))]
             last_frame_start: None,
             #[cfg(not(target_arch = "wasm32"))]
@@ -751,6 +780,7 @@ impl AcaciaApp {
             surfaces: BTreeMap::new(),
             event_proxy,
             input_queue,
+            window_command_scratch: Vec::new(),
             canvas: Some(canvas),
             pending_primary_surface: Some(primary_surface),
             web_input_bridge: None,
@@ -1360,14 +1390,17 @@ impl AcaciaApp {
     }
 
     fn process_window_commands(&mut self, event_loop: &ActiveEventLoop) {
-        let drained: Vec<WindowCommand> = {
+        let mut drained = std::mem::take(&mut self.window_command_scratch);
+        {
             let Some(cmds) = self.app.world.get_resource_mut::<WindowCommands>() else {
+                drained.clear();
+                self.window_command_scratch = drained;
                 return;
             };
-            cmds.queue.drain(..).collect()
-        };
+            drain_window_commands_into_scratch(cmds, &mut drained);
+        }
 
-        for cmd in drained {
+        for cmd in drained.drain(..) {
             match cmd {
                 WindowCommand::Create { id, descriptor } => {
                     self.ensure_window_state_from_descriptor(id, &descriptor);
@@ -1453,6 +1486,7 @@ impl AcaciaApp {
                 }
             }
         }
+        self.window_command_scratch = drained;
     }
 
     fn apply_cursor_state(&mut self) {
@@ -1867,9 +1901,9 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
                 };
                 let position = [touch.location.x as f32, touch.location.y as f32];
                 let pressure = touch.force.map(|force| force.normalized() as f32);
-                for (control_path, value) in touch_control_events(slot, kind, position, pressure) {
-                    self.push_input(control_path, value);
-                }
+                emit_touch_control_events(slot, kind, position, pressure, |control_path, value| {
+                    self.push_input(control_path.to_string(), value);
+                });
                 if kind.is_terminal() {
                     self.touch_slots[slot] = None;
                 }
@@ -2429,6 +2463,29 @@ mod tests {
         }
         // No free slot remains for an 11th simultaneous contact.
         assert_eq!(allocate_touch_slot(&mut slots, 999, true), None);
+    }
+
+    #[test]
+    fn window_command_drain_reuses_scratch_capacity() {
+        let mut commands = WindowCommands::default();
+        commands.set_title("first");
+        commands.set_size(640, 360);
+
+        let mut scratch = Vec::with_capacity(8);
+        let initial_capacity = scratch.capacity();
+        drain_window_commands_into_scratch(&mut commands, &mut scratch);
+
+        assert_eq!(commands.queue.len(), 0);
+        assert_eq!(scratch.len(), 2);
+        assert!(scratch.capacity() >= initial_capacity);
+
+        scratch.drain(..).for_each(drop);
+        commands.set_vsync(false);
+        drain_window_commands_into_scratch(&mut commands, &mut scratch);
+
+        assert_eq!(commands.queue.len(), 0);
+        assert_eq!(scratch.len(), 1);
+        assert!(scratch.capacity() >= initial_capacity);
     }
 
     #[test]
