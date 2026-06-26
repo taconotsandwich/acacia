@@ -100,7 +100,12 @@ pub fn push_command(cmd: CoreCommand) {
 
 /// Take all buffered core commands, leaving the buffer empty.
 pub fn take_commands() -> Vec<CoreCommand> {
-    COMMANDS.with(|c| std::mem::take(&mut *c.borrow_mut()))
+    COMMANDS.with(|c| {
+        let mut commands = c.borrow_mut();
+        let mut drained = Vec::with_capacity(commands.len());
+        drained.extend(commands.drain(..));
+        drained
+    })
 }
 
 /// Push a domain-specific deferred world mutation that does not belong in
@@ -112,7 +117,12 @@ pub fn push_world_command(command: impl FnOnce(&mut acacia_ecs::World) + 'static
 
 /// Take all buffered domain-specific world commands, leaving the buffer empty.
 pub fn take_world_commands() -> Vec<WorldCommand> {
-    WORLD_COMMANDS.with(|c| std::mem::take(&mut *c.borrow_mut()))
+    WORLD_COMMANDS.with(|c| {
+        let mut commands = c.borrow_mut();
+        let mut drained = Vec::with_capacity(commands.len());
+        drained.extend(commands.drain(..));
+        drained
+    })
 }
 
 /// Drop all buffered domain-specific world commands without applying them.
@@ -1016,6 +1026,40 @@ mod tests {
         let cmds = take_commands();
         assert_eq!(cmds.len(), 2);
         assert!(take_commands().is_empty());
+    }
+
+    #[test]
+    fn taking_commands_preserves_queue_capacity() {
+        let _ = take_commands();
+        COMMANDS.with(|c| c.borrow_mut().reserve(8));
+        let capacity = COMMANDS.with(|c| c.borrow().capacity());
+
+        push_command(CoreCommand::Despawn(Entity::new(0, 1)));
+        let commands = take_commands();
+
+        assert_eq!(commands.len(), 1);
+        COMMANDS.with(|c| {
+            let commands = c.borrow();
+            assert!(commands.is_empty());
+            assert_eq!(commands.capacity(), capacity);
+        });
+    }
+
+    #[test]
+    fn taking_world_commands_preserves_queue_capacity() {
+        let _ = take_world_commands();
+        WORLD_COMMANDS.with(|c| c.borrow_mut().reserve(8));
+        let capacity = WORLD_COMMANDS.with(|c| c.borrow().capacity());
+
+        push_world_command(|_| {});
+        let commands = take_world_commands();
+
+        assert_eq!(commands.len(), 1);
+        WORLD_COMMANDS.with(|c| {
+            let commands = c.borrow();
+            assert!(commands.is_empty());
+            assert_eq!(commands.capacity(), capacity);
+        });
     }
 
     #[test]

@@ -272,7 +272,12 @@ pub fn push_domain_command(cmd: DomainCommand) {
 
 /// Take all buffered domain commands.
 pub fn take_domain_commands() -> Vec<DomainCommand> {
-    COMMANDS.with(|c| std::mem::take(&mut *c.borrow_mut()))
+    COMMANDS.with(|c| {
+        let mut commands = c.borrow_mut();
+        let mut drained = Vec::with_capacity(commands.len());
+        drained.extend(commands.drain(..));
+        drained
+    })
 }
 
 /// Resolve the `World2DId` the entity's 2D body lives in, reading the live
@@ -870,4 +875,28 @@ pub fn apply_domain_commands(world: &mut acacia_ecs::World, commands: Vec<Domain
 pub fn flush_domain_commands(world: &mut acacia_ecs::World) {
     let commands = take_domain_commands();
     apply_domain_commands(world, commands);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn taking_domain_commands_preserves_queue_capacity() {
+        let _ = take_domain_commands();
+        COMMANDS.with(|c| c.borrow_mut().reserve(8));
+        let capacity = COMMANDS.with(|c| c.borrow().capacity());
+
+        push_domain_command(DomainCommand::ClearCameraOverlayStack {
+            entity: Entity::new(0, 1),
+        });
+        let commands = take_domain_commands();
+
+        assert_eq!(commands.len(), 1);
+        COMMANDS.with(|c| {
+            let commands = c.borrow();
+            assert!(commands.is_empty());
+            assert_eq!(commands.capacity(), capacity);
+        });
+    }
 }
