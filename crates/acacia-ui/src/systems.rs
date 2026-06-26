@@ -1309,15 +1309,33 @@ fn populate_glyph_uvs(
 pub fn ui_paint_system(world: &mut World) {
     let mut fallback_context = None;
     let frame_context_ptr = ui_frame_context_ptr(world, &mut fallback_context);
+    let mut overlay_list = world.remove_resource::<UiOverlayDrawList>();
+    let mut camera_list = world.remove_resource::<UiScreenCameraDrawList>();
+    let mut world_list = world.remove_resource::<UiWorldSpaceDrawList>();
+    if let Some(list) = overlay_list.as_mut() {
+        list.entries.clear();
+    }
+    if let Some(list) = camera_list.as_mut() {
+        list.entries.clear();
+    }
+    if let Some(list) = world_list.as_mut() {
+        list.entries.clear();
+    }
     let Some(store) = world.get_resource_mut::<UiDocumentStore>() else {
+        if let Some(list) = overlay_list {
+            world.insert_resource(list);
+        }
+        if let Some(list) = camera_list {
+            world.insert_resource(list);
+        }
+        if let Some(list) = world_list {
+            world.insert_resource(list);
+        }
         return;
     };
     let frame_context = unsafe { &*frame_context_ptr };
 
     let mut overlay_builder = DrawListBuilder::new();
-    let mut overlay_entries = Vec::new();
-    let mut camera_entries = Vec::new();
-    let mut world_entries = Vec::new();
     let mut next_view_index = 1u32;
 
     for (entity, state) in store.iter_mut() {
@@ -1401,12 +1419,24 @@ pub fn ui_paint_system(world: &mut World) {
             batch_count,
         };
         match state.render_mode {
-            crate::canvas::RenderMode::ScreenSpaceOverlay => overlay_entries.push(entry),
-            crate::canvas::RenderMode::ScreenSpaceCamera => camera_entries.push(entry),
-            crate::canvas::RenderMode::WorldSpace => world_entries.push(UiCanvasDrawEntry {
-                target_camera: None,
-                ..entry
-            }),
+            crate::canvas::RenderMode::ScreenSpaceOverlay => {
+                if let Some(list) = overlay_list.as_mut() {
+                    list.entries.push(entry);
+                }
+            }
+            crate::canvas::RenderMode::ScreenSpaceCamera => {
+                if let Some(list) = camera_list.as_mut() {
+                    list.entries.push(entry);
+                }
+            }
+            crate::canvas::RenderMode::WorldSpace => {
+                if let Some(list) = world_list.as_mut() {
+                    list.entries.push(UiCanvasDrawEntry {
+                        target_camera: None,
+                        ..entry
+                    });
+                }
+            }
         }
 
         for node in &mut state.dom.nodes {
@@ -1420,18 +1450,17 @@ pub fn ui_paint_system(world: &mut World) {
         *existing = draw_list;
     }
 
-    overlay_entries.sort_by_key(|entry| entry.sort_order);
-    camera_entries.sort_by_key(|entry| entry.sort_order);
-    world_entries.sort_by_key(|entry| entry.sort_order);
-
-    if let Some(overlay_list) = world.get_resource_mut::<UiOverlayDrawList>() {
-        overlay_list.entries = overlay_entries;
+    if let Some(mut list) = overlay_list {
+        list.entries.sort_by_key(|entry| entry.sort_order);
+        world.insert_resource(list);
     }
-    if let Some(sc_list) = world.get_resource_mut::<UiScreenCameraDrawList>() {
-        sc_list.entries = camera_entries;
+    if let Some(mut list) = camera_list {
+        list.entries.sort_by_key(|entry| entry.sort_order);
+        world.insert_resource(list);
     }
-    if let Some(ws_list) = world.get_resource_mut::<UiWorldSpaceDrawList>() {
-        ws_list.entries = world_entries;
+    if let Some(mut list) = world_list {
+        list.entries.sort_by_key(|entry| entry.sort_order);
+        world.insert_resource(list);
     }
 }
 
@@ -3060,6 +3089,36 @@ mod tests {
         assert!(scratch.stale_entities.is_empty());
         assert!(scratch.active_entities.capacity() >= active_capacity);
         assert!(scratch.stale_entities.capacity() >= stale_capacity);
+    }
+
+    #[test]
+    fn paint_reuses_overlay_draw_entry_capacity() {
+        let (mut world, _) = world_with_text_in_container(100.0, "paint");
+        let mut overlay = UiOverlayDrawList::new();
+        overlay.entries.reserve(16);
+        let capacity = overlay.entries.capacity();
+        world.insert_resource(overlay);
+
+        ui_paint_system(&mut world);
+
+        let overlay = world
+            .get_resource::<UiOverlayDrawList>()
+            .expect("overlay draw list should be restored after paint");
+        assert_eq!(overlay.entries.len(), 1);
+        assert!(overlay.entries.capacity() >= capacity);
+        assert!(world.get_resource::<UiScreenCameraDrawList>().is_none());
+        assert!(world.get_resource::<UiWorldSpaceDrawList>().is_none());
+    }
+
+    #[test]
+    fn paint_does_not_create_missing_draw_entry_lists() {
+        let (mut world, _) = world_with_text_in_container(100.0, "paint");
+
+        ui_paint_system(&mut world);
+
+        assert!(world.get_resource::<UiOverlayDrawList>().is_none());
+        assert!(world.get_resource::<UiScreenCameraDrawList>().is_none());
+        assert!(world.get_resource::<UiWorldSpaceDrawList>().is_none());
     }
 
     #[test]
