@@ -48,5 +48,5 @@ pub use resources::{
 pub use systems::{
     character_move_2d, joint_break_check_2d, joint_sync_2d, physics_cleanup_2d,
     physics_publish_events_2d, physics_step_2d, physics_sync_2d, physics_writeback_2d,
-    CharacterMotionBuffer2D,
+    CharacterMotionBuffer2D, PhysicsSyncScratch2D,
 };

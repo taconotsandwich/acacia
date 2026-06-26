@@ -1,6 +1,6 @@
 //! Sync ECS data → rapier2d. Per-world routing via `Rigidbody2D.world`.
 
-use acacia_core::{ComponentTypeId, Entity};
+use acacia_core::{ComponentTypeId, Entity, Resource};
 use acacia_ecs::hierarchy::Parent;
 use acacia_ecs::query::filter::{Changed, Without};
 use acacia_ecs::system::param::{Query, Res, ResMut};
@@ -68,6 +68,37 @@ pub(crate) type Rigidbody2DSnapshot = (
     Option<Layers2D>,
 );
 
+type ChildColliderSnapshot2D = (
+    Entity,
+    Collider2D,
+    Option<ColliderProps2D>,
+    Option<Layers2D>,
+    Entity,
+    LocalTransform2D,
+);
+
+#[derive(Default)]
+pub struct PhysicsSyncScratch2D {
+    routing: Vec<Rigidbody2DSnapshot>,
+    child_colliders: Vec<ChildColliderSnapshot2D>,
+    parent_map: HashMap<Entity, Entity>,
+    body_world_map: HashMap<Entity, World2DId>,
+    stale_migrations: Vec<(World2DId, Entity)>,
+    interpolation_changes: Vec<(Entity, PrevGlobalTransform2D)>,
+}
+
+impl Resource for PhysicsSyncScratch2D {}
+
+impl PhysicsSyncScratch2D {
+    fn rebuild_body_world_map(&mut self) {
+        populate_body_world_map_from_routing(&self.routing, &mut self.body_world_map);
+    }
+
+    fn migrate_or_drop_stale_handles(&mut self, worlds: &mut PhysicsWorlds2D) {
+        migrate_or_drop_stale_handles(worlds, &self.body_world_map, &mut self.stale_migrations);
+    }
+}
+
 type SyncQuery<'w> = Query<
     'w,
     (
@@ -117,19 +148,24 @@ pub fn physics_sync_2d(
     rigidbodies: Query<(Entity, &'static Rigidbody2D), Active>,
     mut worlds: ResMut<PhysicsWorlds2D>,
     matrix: Res<CollisionMatrix2D>,
+    mut scratch: ResMut<PhysicsSyncScratch2D>,
 ) {
+    let scratch = &mut *scratch;
     // Build routing snapshot first so we can mutate worlds without holding the
     // query borrow across iteration. Per plan "Borrow constraint" note.
-    let routing: Vec<Rigidbody2DSnapshot> = bodies
-        .iter()
-        .map(|(e, rb, gt, c, p, l)| (e, *rb, *gt, c.cloned(), p.copied(), l.copied()))
-        .collect();
+    scratch.routing.clear();
+    scratch.routing.extend(
+        bodies
+            .iter()
+            .map(|(e, rb, gt, c, p, l)| (e, *rb, *gt, c.cloned(), p.copied(), l.copied())),
+    );
+    scratch.rebuild_body_world_map();
 
     // Migration: drop rapier handles whose entity now lives in a different world.
-    migrate_or_drop_stale_handles(&mut worlds, &routing);
+    scratch.migrate_or_drop_stale_handles(&mut worlds);
 
     let matrix_ref: &CollisionMatrix2D = &matrix;
-    for (entity, rb, gt, collider, props, layers) in &routing {
+    for (entity, rb, gt, collider, props, layers) in &scratch.routing {
         let w = worlds.get_or_default(rb.world);
         w.sync_entity(
             *entity,
@@ -156,16 +192,10 @@ pub fn physics_sync_2d(
     // have been inserted above (same tick), so the second-pass ordering here
     // is intentional. Snapshot first to release the query borrow before we
     // touch `worlds` mutably.
-    let child_snapshot: Vec<(
-        Entity,
-        Collider2D,
-        Option<ColliderProps2D>,
-        Option<Layers2D>,
-        Entity,
-        LocalTransform2D,
-    )> = children
-        .iter()
-        .map(|(e, c, p, l, parent, lt)| {
+    scratch.child_colliders.clear();
+    scratch
+        .child_colliders
+        .extend(children.iter().map(|(e, c, p, l, parent, lt)| {
             (
                 e,
                 c.clone(),
@@ -174,19 +204,25 @@ pub fn physics_sync_2d(
                 parent.0,
                 lt.copied().unwrap_or_else(LocalTransform2D::identity),
             )
-        })
-        .collect();
+        }));
 
     // Build hashmaps for parent / rigidbody lookups so the chain walk is O(1)
     // per hop rather than a linear scan over the queries.
-    let parent_map: HashMap<Entity, Entity> = parents.iter().map(|(e, p)| (e, p.0)).collect();
-    let body_world_map: HashMap<Entity, World2DId> =
-        rigidbodies.iter().map(|(e, rb)| (e, rb.world)).collect();
+    scratch.parent_map.clear();
+    scratch
+        .parent_map
+        .extend(parents.iter().map(|(e, p)| (e, p.0)));
+    scratch.body_world_map.clear();
+    scratch
+        .body_world_map
+        .extend(rigidbodies.iter().map(|(e, rb)| (e, rb.world)));
 
-    for (entity, collider, props, layers, immediate_parent, lt) in &child_snapshot {
-        let Some((body_entity, body_world)) =
-            resolve_owning_body(*immediate_parent, &parent_map, &body_world_map)
-        else {
+    for (entity, collider, props, layers, immediate_parent, lt) in &scratch.child_colliders {
+        let Some((body_entity, body_world)) = resolve_owning_body(
+            *immediate_parent,
+            &scratch.parent_map,
+            &scratch.body_world_map,
+        ) else {
             tracing::warn!(
                 "Collider2D child entity {:?} has no Rigidbody2D ancestor — skipping",
                 entity
@@ -248,19 +284,19 @@ pub fn sync_2d_exclusive(world: &mut World) {
     // runtime matrix below, so the manual Script-mode path filters with the
     // same layers as the scheduled FixedUpdate path.
     apply_collision_matrix_2d_exclusive(world);
-    let snapshots = collect_rigidbody_snapshots(world);
-    let child_snapshots = collect_child_collider_snapshots(world);
-    let parent_map = collect_parent_map(world);
-    let body_world_map: HashMap<Entity, World2DId> = snapshots
-        .iter()
-        .map(|(e, rb, _, _, _, _)| (*e, rb.world))
-        .collect();
-    let interpolation_changes = collect_interpolation_toggles(world);
+    let mut scratch = world
+        .remove_resource::<PhysicsSyncScratch2D>()
+        .unwrap_or_default();
+    collect_rigidbody_snapshots_into(world, &mut scratch.routing);
+    collect_child_collider_snapshots_into(world, &mut scratch.child_colliders);
+    collect_parent_map_into(world, &mut scratch.parent_map);
+    scratch.rebuild_body_world_map();
+    collect_interpolation_toggles_into(world, &mut scratch.interpolation_changes);
     let matrix = world.resource::<CollisionMatrix2D>().clone();
     {
         let worlds = world.resource_mut::<PhysicsWorlds2D>();
-        migrate_or_drop_stale_handles(worlds, &snapshots);
-        for (entity, rb, gt, collider, props, layers) in &snapshots {
+        scratch.migrate_or_drop_stale_handles(worlds);
+        for (entity, rb, gt, collider, props, layers) in &scratch.routing {
             let w = worlds.get_or_default(rb.world);
             w.sync_entity(
                 *entity,
@@ -276,10 +312,12 @@ pub fn sync_2d_exclusive(world: &mut World) {
 
         // Compound colliders: attach child entities' Collider2D shapes to
         // their owning body's rapier body.
-        for (entity, collider, props, layers, immediate_parent, lt) in &child_snapshots {
-            let Some((body_entity, body_world)) =
-                resolve_owning_body(*immediate_parent, &parent_map, &body_world_map)
-            else {
+        for (entity, collider, props, layers, immediate_parent, lt) in &scratch.child_colliders {
+            let Some((body_entity, body_world)) = resolve_owning_body(
+                *immediate_parent,
+                &scratch.parent_map,
+                &scratch.body_world_map,
+            ) else {
                 tracing::warn!(
                     "Collider2D child entity {:?} has no Rigidbody2D ancestor — skipping",
                     entity
@@ -304,28 +342,17 @@ pub fn sync_2d_exclusive(world: &mut World) {
     }
 
     // Insert / refresh PrevGlobalTransform2D shadow components.
-    insert_prev_global_transforms(world, &snapshots, &interpolation_changes);
+    insert_prev_global_transforms(world, &scratch.routing, &scratch.interpolation_changes);
+    world.insert_resource(scratch);
 }
 
-/// Snapshot every entity that has `Collider2D + Parent` but **no** `Rigidbody2D`.
-/// Used by `sync_2d_exclusive` (the cleanup path runs without a `Parent`-
-/// aware query) and by `physics_cleanup_2d` for the alive-set assembly.
-pub(crate) fn collect_child_collider_snapshots(
-    world: &World,
-) -> Vec<(
-    Entity,
-    Collider2D,
-    Option<ColliderProps2D>,
-    Option<Layers2D>,
-    Entity,
-    LocalTransform2D,
-)> {
+fn collect_child_collider_snapshots_into(world: &World, out: &mut Vec<ChildColliderSnapshot2D>) {
+    out.clear();
     let collider_tid = ComponentTypeId::of::<Collider2D>();
     let parent_tid = ComponentTypeId::of::<Parent>();
     let rb_tid = ComponentTypeId::of::<Rigidbody2D>();
     let disabled_tid = ComponentTypeId::of::<acacia_ecs::Disabled>();
     let disabled_by_parent_tid = ComponentTypeId::of::<acacia_ecs::DisabledByParent>();
-    let mut out = Vec::new();
     for table in world.archetypes().tables_iter() {
         if !table.has_component(collider_tid)
             || !table.has_component(parent_tid)
@@ -354,16 +381,13 @@ pub(crate) fn collect_child_collider_snapshots(
             out.push((entity, collider, props, layers, parent, lt));
         }
     }
-    out
 }
 
-/// Map every entity with a `Parent` component to its parent entity. Used by
-/// the compound-collider parent-chain walk.
-fn collect_parent_map(world: &World) -> HashMap<Entity, Entity> {
+fn collect_parent_map_into(world: &World, out: &mut HashMap<Entity, Entity>) {
+    out.clear();
     let parent_tid = ComponentTypeId::of::<Parent>();
     let disabled_tid = ComponentTypeId::of::<acacia_ecs::Disabled>();
     let disabled_by_parent_tid = ComponentTypeId::of::<acacia_ecs::DisabledByParent>();
-    let mut out = HashMap::new();
     for table in world.archetypes().tables_iter() {
         if !table.has_component(parent_tid)
             || table.has_component(disabled_tid)
@@ -377,17 +401,13 @@ fn collect_parent_map(world: &World) -> HashMap<Entity, Entity> {
             }
         }
     }
-    out
 }
 
-/// Collect a snapshot of every entity carrying a `Rigidbody2D`, including its
-/// current `GlobalTransform2D` and (optional) collider components. Used by
-/// the exclusive path and by `physics_step_2d` for force routing.
-pub(crate) fn collect_rigidbody_snapshots(world: &World) -> Vec<Rigidbody2DSnapshot> {
+fn collect_rigidbody_snapshots_into(world: &World, out: &mut Vec<Rigidbody2DSnapshot>) {
+    out.clear();
     let rb_tid = ComponentTypeId::of::<Rigidbody2D>();
     let disabled_tid = ComponentTypeId::of::<acacia_ecs::Disabled>();
     let disabled_by_parent_tid = ComponentTypeId::of::<acacia_ecs::DisabledByParent>();
-    let mut out = Vec::new();
     for table in world.archetypes().tables_iter() {
         if !table.has_component(rb_tid)
             || table.has_component(disabled_tid)
@@ -411,18 +431,20 @@ pub(crate) fn collect_rigidbody_snapshots(world: &World) -> Vec<Rigidbody2DSnaps
             out.push((entity, rb, gt, collider, props, layers));
         }
     }
-    out
 }
 
 /// Walk archetypes; for each Rigidbody2D entity whose `interpolation` was
 /// toggled this frame OR which has no `PrevGlobalTransform2D` yet, mark for a
 /// refresh from the current `GlobalTransform2D`.
-fn collect_interpolation_toggles(world: &World) -> Vec<(Entity, PrevGlobalTransform2D)> {
+fn collect_interpolation_toggles_into(
+    world: &World,
+    out: &mut Vec<(Entity, PrevGlobalTransform2D)>,
+) {
+    out.clear();
     let rb_tid = ComponentTypeId::of::<Rigidbody2D>();
     let prev_tid = ComponentTypeId::of::<PrevGlobalTransform2D>();
     let disabled_tid = ComponentTypeId::of::<acacia_ecs::Disabled>();
     let disabled_by_parent_tid = ComponentTypeId::of::<acacia_ecs::DisabledByParent>();
-    let mut out = Vec::new();
     for table in world.archetypes().tables_iter() {
         if !table.has_component(rb_tid)
             || table.has_component(disabled_tid)
@@ -453,7 +475,6 @@ fn collect_interpolation_toggles(world: &World) -> Vec<(Entity, PrevGlobalTransf
             }
         }
     }
-    out
 }
 
 fn insert_prev_global_transforms(
@@ -487,12 +508,20 @@ fn insert_prev_global_transforms(
 /// For each entity in `routing`, if any world OTHER than `rb.world` is still
 /// holding a rapier handle for that entity, drop it. Bounded work because we
 /// iterate over rapier handle counts, not entity counts.
-fn migrate_or_drop_stale_handles(worlds: &mut PhysicsWorlds2D, routing: &[Rigidbody2DSnapshot]) {
-    let want: HashMap<Entity, World2DId> = routing
-        .iter()
-        .map(|(e, rb, _, _, _, _)| (*e, rb.world))
-        .collect();
-    let mut to_remove: Vec<(World2DId, Entity)> = Vec::new();
+fn populate_body_world_map_from_routing(
+    routing: &[Rigidbody2DSnapshot],
+    out: &mut HashMap<Entity, World2DId>,
+) {
+    out.clear();
+    out.extend(routing.iter().map(|(e, rb, _, _, _, _)| (*e, rb.world)));
+}
+
+fn migrate_or_drop_stale_handles(
+    worlds: &mut PhysicsWorlds2D,
+    want: &HashMap<Entity, World2DId>,
+    to_remove: &mut Vec<(World2DId, Entity)>,
+) {
+    to_remove.clear();
     for (wid, w) in worlds.iter() {
         for e in w.tracked_entities() {
             if let Some(target) = want.get(&e) {
@@ -502,10 +531,82 @@ fn migrate_or_drop_stale_handles(worlds: &mut PhysicsWorlds2D, routing: &[Rigidb
             }
         }
     }
-    for (wid, e) in to_remove {
+    for (wid, e) in to_remove.drain(..) {
         if let Some(w) = worlds.get_mut(wid) {
             w.remove_body(e);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use glam::Vec2;
+
+    #[test]
+    fn sync_scratch_collectors_reuse_capacity() {
+        let mut world = World::new();
+        world.register_component::<Rigidbody2D>("Rigidbody2D");
+        world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+        world.register_component::<Collider2D>("Collider2D");
+        world.register_component::<LocalTransform2D>("LocalTransform2D");
+        world.register_component::<Parent>("Parent");
+        world.register_component::<acacia_ecs::hierarchy::Children>("Children");
+        let body = world.spawn();
+        world.add_component(body, Rigidbody2D::default());
+        world.add_component(body, GlobalTransform2D::identity());
+
+        let child = world.spawn();
+        world.add_component(child, Collider2D::circle(0.5));
+        world.add_component(child, LocalTransform2D::identity());
+        world.set_parent(child, body);
+
+        let mut scratch = PhysicsSyncScratch2D::default();
+        scratch.routing.reserve(4);
+        scratch.child_colliders.reserve(4);
+        scratch.parent_map.reserve(4);
+        scratch.body_world_map.reserve(4);
+        scratch.interpolation_changes.reserve(4);
+        let capacities = (
+            scratch.routing.capacity(),
+            scratch.child_colliders.capacity(),
+            scratch.parent_map.capacity(),
+            scratch.body_world_map.capacity(),
+            scratch.interpolation_changes.capacity(),
+        );
+
+        collect_rigidbody_snapshots_into(&world, &mut scratch.routing);
+        collect_child_collider_snapshots_into(&world, &mut scratch.child_colliders);
+        collect_parent_map_into(&world, &mut scratch.parent_map);
+        scratch.rebuild_body_world_map();
+        collect_interpolation_toggles_into(&world, &mut scratch.interpolation_changes);
+
+        assert_eq!(scratch.routing.len(), 1);
+        assert_eq!(scratch.child_colliders.len(), 1);
+        assert_eq!(scratch.parent_map.get(&child), Some(&body));
+        assert_eq!(scratch.body_world_map.get(&body), Some(&World2DId(0)));
+        assert_eq!(scratch.interpolation_changes.len(), 1);
+        assert_eq!(scratch.routing.capacity(), capacities.0);
+        assert_eq!(scratch.child_colliders.capacity(), capacities.1);
+        assert_eq!(scratch.parent_map.capacity(), capacities.2);
+        assert_eq!(scratch.body_world_map.capacity(), capacities.3);
+        assert_eq!(scratch.interpolation_changes.capacity(), capacities.4);
+
+        world
+            .get_component_mut::<GlobalTransform2D>(body)
+            .unwrap()
+            .position = Vec2::new(2.0, 3.0);
+        collect_rigidbody_snapshots_into(&world, &mut scratch.routing);
+        collect_child_collider_snapshots_into(&world, &mut scratch.child_colliders);
+        collect_parent_map_into(&world, &mut scratch.parent_map);
+        scratch.rebuild_body_world_map();
+        collect_interpolation_toggles_into(&world, &mut scratch.interpolation_changes);
+
+        assert_eq!(scratch.routing.capacity(), capacities.0);
+        assert_eq!(scratch.child_colliders.capacity(), capacities.1);
+        assert_eq!(scratch.parent_map.capacity(), capacities.2);
+        assert_eq!(scratch.body_world_map.capacity(), capacities.3);
+        assert_eq!(scratch.interpolation_changes.capacity(), capacities.4);
     }
 }
 
