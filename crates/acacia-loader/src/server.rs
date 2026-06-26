@@ -437,6 +437,22 @@ impl AssetServer {
         self.catalogs.all_entries().into_iter().cloned().collect()
     }
 
+    /// Collect catalog asset IDs for entries matching `predicate`.
+    ///
+    /// This avoids cloning full catalog entries for boot-time scans that only
+    /// need stable IDs before dropping the `AssetServer` borrow.
+    pub fn entry_ids_matching(
+        &self,
+        mut predicate: impl FnMut(&crate::catalog::CatalogEntry) -> bool,
+    ) -> Vec<AssetId> {
+        self.catalogs
+            .all_entries()
+            .into_iter()
+            .filter(|entry| predicate(entry))
+            .map(|entry| entry.asset_id)
+            .collect()
+    }
+
     /// Return dependency IDs declared for this asset in the catalog.
     pub fn dependencies_of(&self, id: AssetId) -> Vec<AssetId> {
         self.catalogs
@@ -1084,39 +1100,11 @@ impl AssetServer {
         }
 
         // Phase 3: Detect cycles among pending completions.
-        // For each pending asset, DFS through its deps that are also pending.
-        // If we can reach back to the starting asset, it's a cycle.
-        let pending_ids: HashSet<AssetId> = completions.iter().map(|p| p.parent_id).collect();
-        let mut in_cycle = HashSet::new();
-        for p in completions.iter() {
-            if in_cycle.contains(&p.parent_id) {
-                continue;
-            }
-            let mut visited = HashSet::new();
-            let mut stack: Vec<AssetId> = p
-                .dep_ids
+        let in_cycle = pending_dependency_cycle_ids(
+            completions
                 .iter()
-                .filter(|d| pending_ids.contains(d))
-                .copied()
-                .collect();
-            while let Some(current) = stack.pop() {
-                if current == p.parent_id {
-                    in_cycle.insert(p.parent_id);
-                    in_cycle.extend(visited.iter());
-                    break;
-                }
-                if !visited.insert(current) {
-                    continue;
-                }
-                if let Some(pend) = completions.iter().find(|q| q.parent_id == current) {
-                    for &dep in &pend.dep_ids {
-                        if pending_ids.contains(&dep) {
-                            stack.push(dep);
-                        }
-                    }
-                }
-            }
-        }
+                .map(|pending| (pending.parent_id, pending.dep_ids.as_slice())),
+        );
         // Fail all assets involved in cycles.
         completions.retain(|p| {
             if in_cycle.contains(&p.parent_id) {
@@ -1576,6 +1564,50 @@ impl AssetServer {
 
         count
     }
+}
+
+fn pending_dependency_cycle_ids<'a>(
+    pending: impl IntoIterator<Item = (AssetId, &'a [AssetId])>,
+) -> HashSet<AssetId> {
+    let pending_deps: HashMap<AssetId, &'a [AssetId]> = pending.into_iter().collect();
+    let mut in_cycle = HashSet::new();
+    let mut visited = HashSet::new();
+    let mut stack = Vec::new();
+
+    for (&parent_id, dep_ids) in &pending_deps {
+        if in_cycle.contains(&parent_id) {
+            continue;
+        }
+        visited.clear();
+        stack.clear();
+        stack.extend(
+            dep_ids
+                .iter()
+                .copied()
+                .filter(|dep_id| pending_deps.contains_key(dep_id)),
+        );
+
+        while let Some(current) = stack.pop() {
+            if current == parent_id {
+                in_cycle.insert(parent_id);
+                in_cycle.extend(visited.iter().copied());
+                break;
+            }
+            if !visited.insert(current) {
+                continue;
+            }
+            if let Some(current_deps) = pending_deps.get(&current) {
+                stack.extend(
+                    current_deps
+                        .iter()
+                        .copied()
+                        .filter(|dep_id| pending_deps.contains_key(dep_id)),
+                );
+            }
+        }
+    }
+
+    in_cycle
 }
 
 fn normalize_asset_ids(ids: &mut Vec<AssetId>) {
@@ -2638,6 +2670,79 @@ keys = ["ui/chrome/title-background.png"]
     }
 
     #[test]
+    fn entry_ids_matching_filters_catalog_entries_without_entry_clones() {
+        let text_id = AssetId::new();
+        let image_id = AssetId::new();
+        let override_id = AssetId::new();
+        let catalog_a = TomlCatalog::from_toml(&format!(
+            r#"
+[[groups]]
+id = 1
+file = "group-a.bin"
+compression = "none"
+
+[[entries]]
+asset_id = "{text_id}"
+type_name = "TextAsset"
+content_group = 1
+offset = 0
+compressed_size = 1
+uncompressed_size = 1
+keys = ["text/a.txt"]
+labels = ["startup"]
+
+[[entries]]
+asset_id = "{image_id}"
+type_name = "Image"
+content_group = 1
+offset = 1
+compressed_size = 1
+uncompressed_size = 1
+keys = ["image/a.png"]
+labels = ["startup"]
+
+[[entries]]
+asset_id = "{override_id}"
+type_name = "TextAsset"
+content_group = 1
+offset = 2
+compressed_size = 1
+uncompressed_size = 1
+keys = ["text/old.txt"]
+labels = ["startup"]
+"#,
+        ))
+        .unwrap();
+        let catalog_b = TomlCatalog::from_toml(&format!(
+            r#"
+[[groups]]
+id = 2
+file = "group-b.bin"
+compression = "none"
+
+[[entries]]
+asset_id = "{override_id}"
+type_name = "Image"
+content_group = 2
+offset = 0
+compressed_size = 1
+uncompressed_size = 1
+keys = ["image/override.png"]
+labels = ["startup"]
+"#,
+        ))
+        .unwrap();
+
+        let mut server = AssetServer::new();
+        server.add_catalog(catalog_a);
+        server.add_catalog(catalog_b);
+
+        let ids = server.entry_ids_matching(|entry| entry.type_name == "TextAsset");
+
+        assert_eq!(ids, vec![text_id]);
+    }
+
+    #[test]
     fn load_key_missing_key_returns_error() {
         let server = AssetServer::new();
         let result = server.load_key::<TextAsset>("nonexistent");
@@ -2701,6 +2806,40 @@ keys = ["ui/chrome/title-background.png"]
         let pending = server.reload_requests.lock().unwrap();
         assert!(pending.is_empty());
         assert_eq!(pending.capacity(), capacity);
+    }
+
+    #[test]
+    fn pending_dependency_cycle_ids_finds_only_pending_cycles() {
+        let a = AssetId::new();
+        let b = AssetId::new();
+        let c = AssetId::new();
+        let outside = AssetId::new();
+
+        let b_deps = [c];
+        let c_deps = [b];
+        let outside_deps = [a];
+        let cycles = pending_dependency_cycle_ids([
+            (a, &[][..]),
+            (b, &b_deps[..]),
+            (c, &c_deps[..]),
+            (outside, &outside_deps[..]),
+        ]);
+
+        assert!(!cycles.contains(&a));
+        assert!(cycles.contains(&b));
+        assert!(cycles.contains(&c));
+        assert!(!cycles.contains(&outside));
+    }
+
+    #[test]
+    fn pending_dependency_cycle_ids_ignores_non_pending_dependencies() {
+        let a = AssetId::new();
+        let external = AssetId::new();
+        let deps = [external];
+
+        let cycles = pending_dependency_cycle_ids([(a, &deps[..])]);
+
+        assert!(cycles.is_empty());
     }
 
     #[test]

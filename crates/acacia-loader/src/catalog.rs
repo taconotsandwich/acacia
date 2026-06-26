@@ -269,6 +269,13 @@ impl Default for ComposableCatalog {
 }
 
 impl ComposableCatalog {
+    fn total_entry_count(&self) -> usize {
+        self.catalogs
+            .iter()
+            .map(|catalog| catalog.all_entries().len())
+            .sum()
+    }
+
     /// Resolve by ID, last-added wins.
     pub fn resolve_id(&self, id: AssetId) -> Option<&CatalogEntry> {
         for catalog in self.catalogs.iter().rev() {
@@ -314,7 +321,7 @@ impl ComposableCatalog {
     /// overriding earlier ones for the same `AssetId`.
     pub fn all_entries(&self) -> Vec<&CatalogEntry> {
         let mut result = Vec::new();
-        let mut seen = std::collections::HashSet::new();
+        let mut seen = std::collections::HashSet::with_capacity(self.total_entry_count());
         for catalog in self.catalogs.iter().rev() {
             for entry in catalog.all_entries() {
                 if seen.insert(entry.asset_id) {

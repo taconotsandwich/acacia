@@ -1158,11 +1158,11 @@ pub fn ui_font_asset_sync_system(world: &mut World) {
         let server = unsafe { &*server_ptr };
 
         if !font_assets.catalog_scanned {
-            for entry in server.iter_entries().into_iter().filter(is_font_entry) {
+            for asset_id in server.entry_ids_matching(is_font_entry) {
                 font_assets
                     .handles
-                    .entry(entry.asset_id)
-                    .or_insert_with(|| server.load::<BinaryAsset>(entry.asset_id));
+                    .entry(asset_id)
+                    .or_insert_with(|| server.load::<BinaryAsset>(asset_id));
             }
             font_assets.catalog_scanned = true;
         }

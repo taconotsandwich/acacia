@@ -469,16 +469,13 @@ fn extract_type_name(toml: &str) -> Option<String> {
 /// are also debug-logged and skipped. The loop never aborts early.
 pub fn pre_cache_acaciadata(world: &mut acacia_ecs::World, label: Option<&str>) -> usize {
     let ids: Vec<acacia_core::AssetId> = match world.get_resource::<acacia_loader::AssetServer>() {
-        Some(server) => server
-            .iter_entries()
-            .into_iter()
-            .filter(is_acaciadata_entry)
-            .filter(|entry| match label {
-                Some(l) => entry.labels.iter().any(|x| x == l),
-                None => true,
-            })
-            .map(|entry| entry.asset_id)
-            .collect(),
+        Some(server) => server.entry_ids_matching(|entry| {
+            is_acaciadata_entry(entry)
+                && match label {
+                    Some(l) => entry.labels.iter().any(|x| x == l),
+                    None => true,
+                }
+        }),
         None => {
             tracing::debug!("pre_cache_acaciadata: no AssetServer in world; skipping");
             return 0;
