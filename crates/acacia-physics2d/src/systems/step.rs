@@ -25,7 +25,7 @@ pub fn physics_step_2d(
     routing
         .body_world
         .extend(bodies.iter().map(|(e, rb)| (e, rb.world)));
-    for entry in forces.drain() {
+    for entry in forces.drain_entries() {
         let entity = entry.entity();
         if let Some(wid) = routing.body_world.get(&entity) {
             if let Some(w) = worlds.get_mut(*wid) {

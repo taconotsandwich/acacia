@@ -109,6 +109,10 @@ impl ForceBuffer2D {
         std::mem::take(&mut self.entries)
     }
 
+    pub(crate) fn drain_entries(&mut self) -> std::vec::Drain<'_, ForceEntry2D> {
+        self.entries.drain(..)
+    }
+
     pub fn len(&self) -> usize {
         self.entries.len()
     }
@@ -158,5 +162,21 @@ mod tests {
         buf.add_force(Entity::new(1, 1), Vec2::ZERO);
         buf.drain();
         assert!(buf.is_empty());
+    }
+
+    #[test]
+    fn drain_entries_reuses_internal_capacity() {
+        let mut buf = ForceBuffer2D::new();
+        buf.entries.reserve(4);
+        let capacity = buf.entries.capacity();
+        let e = Entity::new(1, 1);
+        buf.add_force(e, Vec2::X);
+        buf.add_impulse(e, Vec2::Y);
+
+        let entries: Vec<_> = buf.drain_entries().collect();
+
+        assert_eq!(entries.len(), 2);
+        assert!(buf.is_empty());
+        assert_eq!(buf.entries.capacity(), capacity);
     }
 }
