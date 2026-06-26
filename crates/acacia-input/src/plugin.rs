@@ -103,6 +103,8 @@ struct InputScratch {
     active_maps_owned: Vec<String>,
     active_action_ids: Vec<ActionId>,
     consume_all_action_ids: Vec<ActionId>,
+    drive_desired_control_ids: Vec<ControlId>,
+    drive_release_control_ids: Vec<ControlId>,
 }
 
 impl InputResource {
@@ -237,22 +239,24 @@ impl InputResource {
     /// state rather than the action intent log, so it needs no action map.
     pub fn drive_keyboard_held<S: AsRef<str>>(&mut self, keys: &[S]) {
         self.raw_state.keyboard.begin_frame();
-        let desired: Vec<ControlId> = keys
-            .iter()
-            .map(|key| ControlId(self.interner.intern(&format!("Keyboard/{}", key.as_ref()))))
-            .collect();
-        let to_release: Vec<ControlId> = self
-            .raw_state
-            .keyboard
-            .held
-            .iter()
-            .copied()
-            .filter(|id| !desired.contains(id))
-            .collect();
-        for id in to_release {
+        self.scratch.drive_desired_control_ids.clear();
+        self.scratch.drive_desired_control_ids.extend(
+            keys.iter()
+                .map(|key| ControlId(self.interner.intern(&format!("Keyboard/{}", key.as_ref())))),
+        );
+        self.scratch.drive_release_control_ids.clear();
+        self.scratch.drive_release_control_ids.extend(
+            self.raw_state
+                .keyboard
+                .held
+                .iter()
+                .copied()
+                .filter(|id| !self.scratch.drive_desired_control_ids.contains(id)),
+        );
+        for id in self.scratch.drive_release_control_ids.drain(..) {
             self.raw_state.keyboard.release(id);
         }
-        for id in desired {
+        for id in self.scratch.drive_desired_control_ids.drain(..) {
             if !self.raw_state.keyboard.held.contains(&id) {
                 self.raw_state.keyboard.press(id);
             }
@@ -273,22 +277,25 @@ impl InputResource {
         self.raw_state.mouse.begin_frame();
         self.raw_state.mouse.position = position;
         self.raw_state.mouse.delta = [position[0] - previous[0], position[1] - previous[1]];
-        let desired: Vec<ControlId> = buttons
-            .iter()
-            .map(|button| ControlId(self.interner.intern(&format!("Mouse/{}", button.as_ref()))))
-            .collect();
-        let to_release: Vec<ControlId> = self
-            .raw_state
-            .mouse
-            .held
-            .iter()
-            .copied()
-            .filter(|id| !desired.contains(id))
-            .collect();
-        for id in to_release {
+        self.scratch.drive_desired_control_ids.clear();
+        self.scratch.drive_desired_control_ids.extend(
+            buttons.iter().map(|button| {
+                ControlId(self.interner.intern(&format!("Mouse/{}", button.as_ref())))
+            }),
+        );
+        self.scratch.drive_release_control_ids.clear();
+        self.scratch.drive_release_control_ids.extend(
+            self.raw_state
+                .mouse
+                .held
+                .iter()
+                .copied()
+                .filter(|id| !self.scratch.drive_desired_control_ids.contains(id)),
+        );
+        for id in self.scratch.drive_release_control_ids.drain(..) {
             self.raw_state.mouse.release(id);
         }
-        for id in desired {
+        for id in self.scratch.drive_desired_control_ids.drain(..) {
             if !self.raw_state.mouse.held.contains(&id) {
                 self.raw_state.mouse.press(id);
             }
@@ -1027,6 +1034,25 @@ mod tests {
         input.drive_pointer::<&str>([13.0, 25.0], &[]);
         assert!(input.raw_state.mouse.is_up(left), "released -> up edge");
         assert!(!input.raw_state.mouse.is_held(left), "nothing held");
+    }
+
+    #[test]
+    fn drive_raw_helpers_reuse_control_id_scratch_capacity() {
+        let mut input = InputResource::new();
+        input.scratch.drive_desired_control_ids.reserve(8);
+        input.scratch.drive_release_control_ids.reserve(8);
+        let desired_capacity = input.scratch.drive_desired_control_ids.capacity();
+        let release_capacity = input.scratch.drive_release_control_ids.capacity();
+
+        input.drive_keyboard_held(&["ArrowLeft", "Space"]);
+        input.drive_keyboard_held::<&str>(&[]);
+        input.drive_pointer([1.0, 2.0], &["LeftButton", "RightButton"]);
+        input.drive_pointer::<&str>([1.0, 2.0], &[]);
+
+        assert!(input.scratch.drive_desired_control_ids.is_empty());
+        assert!(input.scratch.drive_release_control_ids.is_empty());
+        assert!(input.scratch.drive_desired_control_ids.capacity() >= desired_capacity);
+        assert!(input.scratch.drive_release_control_ids.capacity() >= release_capacity);
     }
 
     fn register_four_byte_schema(input: &mut InputResource, name: &str) {
