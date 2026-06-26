@@ -18,7 +18,7 @@ use std::collections::HashSet;
 
 use acacia_app::Time;
 use acacia_core::AssetId;
-use acacia_ecs::World;
+use acacia_ecs::{Resource, World};
 use acacia_gpu::GpuDevice;
 use acacia_loader::{AssetServer, Handle, HandleState};
 use acacia_ui::{DomNode, DomTree, UiDocumentStore};
@@ -32,6 +32,20 @@ use crate::instance::{PlaybackState, SurfaceId, VideoPlayback, VideoState};
 
 /// Tag (lowercased by html5ever) of the video element.
 const VIDEO_TAG: &str = "video";
+
+#[derive(Debug, Default)]
+pub(crate) struct VideoUiScratch {
+    seen_surfaces: HashSet<SurfaceId>,
+    live_surface_keys: HashSet<u32>,
+}
+
+impl Resource for VideoUiScratch {}
+
+impl VideoUiScratch {
+    pub(crate) fn new() -> Self {
+        Self::default()
+    }
+}
 
 /// A stable, non-zero texture key for a video surface. The painter binds image
 /// batches by key, so each `<video>` node samples its own GPU texture. The top
@@ -120,7 +134,13 @@ pub fn ui_video_system(world: &mut World) {
     let audio_clock_ptr: Option<*const acacia_audio::AudioClock> = world
         .get_resource::<acacia_audio::AudioClock>()
         .map(|c| c as *const _);
+    let mut scratch = world
+        .remove_resource::<VideoUiScratch>()
+        .unwrap_or_default();
+    scratch.seen_surfaces.clear();
+
     let Some(store) = world.get_resource_mut::<UiDocumentStore>() else {
+        world.insert_resource(scratch);
         return;
     };
 
@@ -134,15 +154,13 @@ pub fn ui_video_system(world: &mut World) {
     #[cfg(feature = "audio")]
     let audio_clock = audio_clock_ptr.map(|p| unsafe { &*p });
 
-    let mut seen: Vec<SurfaceId> = Vec::new();
-
     for (&entity, canvas) in store.iter_mut() {
         for i in 0..canvas.dom.nodes.len() {
             if canvas.dom.nodes[i].tag != VIDEO_TAG {
                 continue;
             }
             let id: SurfaceId = (entity, i as u32);
-            seen.push(id);
+            scratch.seen_surfaces.insert(id);
 
             let attrs = &canvas.dom.nodes[i].attributes;
             let src = attr(attrs, "src").unwrap_or("").to_string();
@@ -245,7 +263,11 @@ pub fn ui_video_system(world: &mut World) {
     }
 
     // Drop playbacks whose `<video>` node disappeared.
-    state.playbacks.retain(|id, _| seen.contains(id));
+    state
+        .playbacks
+        .retain(|id, _| scratch.seen_surfaces.contains(id));
+    scratch.seen_surfaces.clear();
+    world.insert_resource(scratch);
 }
 
 /// Apply the `data-playing` attribute to the transport state, emitting a
@@ -325,7 +347,12 @@ pub fn video_ui_bind_system(world: &mut World) {
         Some(pipeline) => pipeline,
         None => return,
     };
+    let mut scratch = world
+        .remove_resource::<VideoUiScratch>()
+        .unwrap_or_default();
+    scratch.live_surface_keys.clear();
     let Some(buffers) = world.get_resource_mut::<UiGpuBuffers>() else {
+        world.insert_resource(scratch);
         return;
     };
 
@@ -335,7 +362,6 @@ pub fn video_ui_bind_system(world: &mut World) {
     let gpu = unsafe { &*gpu_ptr };
     let pipeline_res = unsafe { &*pipeline_ptr };
 
-    let mut live_keys = HashSet::new();
     for (&id, pb) in &state.playbacks {
         let Some(clip) = pb.clip.get() else {
             continue;
@@ -344,7 +370,7 @@ pub fn video_ui_bind_system(world: &mut World) {
             continue;
         };
         let key = surface_key(id);
-        live_keys.insert(key);
+        scratch.live_surface_keys.insert(key);
         buffers.upload_surface_rgba(
             gpu.device(),
             gpu.queue(),
@@ -355,7 +381,9 @@ pub fn video_ui_bind_system(world: &mut World) {
             &frame.rgba,
         );
     }
-    buffers.clear_unused_surfaces(&live_keys);
+    buffers.clear_unused_surfaces(&scratch.live_surface_keys);
+    scratch.live_surface_keys.clear();
+    world.insert_resource(scratch);
 }
 
 #[cfg(test)]
@@ -426,6 +454,55 @@ mod tests {
             .unwrap()
             .insert(entity, canvas);
         (world, entity)
+    }
+
+    #[test]
+    fn ui_video_system_reuses_seen_surface_scratch_for_cleanup() {
+        let gif = write_temp_gif("scratch", &[[255, 0, 0], [0, 255, 0]]);
+        let src = gif.to_string_lossy().to_string();
+        let markup =
+            format!("<Panel name=\"root\"><Video name=\"screen\" src=\"{src}\" autoplay=\"true\" /></Panel>");
+        let (mut world, entity) = world_with_video(&markup);
+        let mut scratch = VideoUiScratch::new();
+        scratch.seen_surfaces.reserve(16);
+        let seen_capacity = scratch.seen_surfaces.capacity();
+        world.insert_resource(scratch);
+
+        ui_video_system(&mut world);
+        assert_eq!(
+            world.get_resource::<VideoState>().unwrap().playbacks.len(),
+            1
+        );
+        {
+            let scratch = world.get_resource::<VideoUiScratch>().unwrap();
+            assert!(scratch.seen_surfaces.is_empty());
+            assert_eq!(scratch.seen_surfaces.capacity(), seen_capacity);
+        }
+
+        {
+            let store = world.get_resource_mut::<UiDocumentStore>().unwrap();
+            let canvas = store.get_mut(entity).unwrap();
+            for node in &mut canvas.dom.nodes {
+                if node.tag == VIDEO_TAG {
+                    node.tag = "panel".to_string();
+                }
+            }
+        }
+        ui_video_system(&mut world);
+
+        assert!(
+            world
+                .get_resource::<VideoState>()
+                .unwrap()
+                .playbacks
+                .is_empty(),
+            "playback should be removed when the Video node disappears"
+        );
+        let scratch = world.get_resource::<VideoUiScratch>().unwrap();
+        assert!(scratch.seen_surfaces.is_empty());
+        assert_eq!(scratch.seen_surfaces.capacity(), seen_capacity);
+
+        let _ = std::fs::remove_file(&gif);
     }
 
     #[test]

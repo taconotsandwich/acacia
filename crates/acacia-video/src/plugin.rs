@@ -6,6 +6,8 @@ use acacia_loader::AssetServer;
 
 use crate::clip::VideoClipLoader;
 use crate::instance::VideoState;
+#[cfg(feature = "ui")]
+use crate::ui::VideoUiScratch;
 
 /// Marker resource: the `VideoClipLoader` has been registered with the asset
 /// server (guards against double-registration across plugin reinstalls).
@@ -37,6 +39,11 @@ impl Plugin for VideoPlugin {
                 .expect("AssetServer present per the guard above");
             server.register_loader(VideoClipLoader);
             app.add_resource(VideoLoaderRegistered);
+        }
+
+        #[cfg(feature = "ui")]
+        if app.world.get_resource::<VideoUiScratch>().is_none() {
+            app.add_resource(VideoUiScratch::new());
         }
 
         #[cfg(feature = "ui")]
@@ -212,6 +219,15 @@ mod tests {
 
         // Marker stays set after the first install.
         assert!(!app.schedule.insert_marker::<VideoSystemsRegistered>());
+    }
+
+    #[test]
+    #[cfg(feature = "ui")]
+    fn plugin_installs_video_ui_scratch() {
+        let mut app = App::new();
+        app.add_plugin(VideoPlugin);
+
+        assert!(app.world.get_resource::<VideoUiScratch>().is_some());
     }
 
     #[cfg(feature = "world")]
