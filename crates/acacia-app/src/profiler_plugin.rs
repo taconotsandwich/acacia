@@ -32,6 +32,15 @@ pub struct PendingGpuPassTimings(pub Vec<acacia_profiler::GpuPassTiming>);
 #[cfg(feature = "profiler-gpu")]
 impl Resource for PendingGpuPassTimings {}
 
+#[cfg(feature = "profiler-gpu")]
+fn drain_pending_gpu_pass_timings(
+    pending: &mut PendingGpuPassTimings,
+) -> Vec<acacia_profiler::GpuPassTiming> {
+    let mut drained = Vec::with_capacity(pending.0.len());
+    drained.extend(pending.0.drain(..));
+    drained
+}
+
 /// Plugin that collects per-frame timing data from the ECS scheduler.
 ///
 /// Inserts `ProfilerConfigRes` and `ProfilerStateRes` as resources and
@@ -126,7 +135,7 @@ fn profiler_finalize(world: &mut acacia_ecs::World) {
         #[cfg(feature = "profiler-gpu")]
         let gpu_passes = {
             let pending = world.resource_mut::<PendingGpuPassTimings>();
-            std::mem::take(&mut pending.0)
+            drain_pending_gpu_pass_timings(pending)
         };
         #[cfg(not(feature = "profiler-gpu"))]
         let gpu_passes = vec![];
@@ -217,5 +226,23 @@ mod tests {
 
         let state = &app.world.resource::<ProfilerStateRes>().0;
         assert!(state.is_empty(), "expected no frames when disabled");
+    }
+
+    #[cfg(feature = "profiler-gpu")]
+    #[test]
+    fn draining_gpu_timings_preserves_pending_capacity() {
+        let mut pending = PendingGpuPassTimings(Vec::new());
+        pending.0.reserve(8);
+        let capacity = pending.0.capacity();
+
+        pending.0.push(acacia_profiler::GpuPassTiming {
+            name: "main".to_string(),
+            duration_us: 12.0,
+        });
+        let timings = drain_pending_gpu_pass_timings(&mut pending);
+
+        assert_eq!(timings.len(), 1);
+        assert!(pending.0.is_empty());
+        assert_eq!(pending.0.capacity(), capacity);
     }
 }

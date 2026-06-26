@@ -79,6 +79,12 @@ impl<L: AssetLoader> ErasedLoader for LoaderWrapper<L> {
     }
 }
 
+fn drain_vec_preserving_capacity<T>(source: &mut Vec<T>) -> Vec<T> {
+    let mut drained = Vec::with_capacity(source.len());
+    drained.extend(source.drain(..));
+    drained
+}
+
 // ---------------------------------------------------------------------------
 // PendingLoad (dependency tracking)
 // ---------------------------------------------------------------------------
@@ -641,7 +647,8 @@ impl AssetServer {
     /// Drain all pending events, including async completions from the channel.
     pub fn drain_events(&self) -> Vec<AssetEvent> {
         let mut events = self.pending_events.lock().expect("events lock poisoned");
-        let mut all = std::mem::take(&mut *events);
+        let mut all = Vec::with_capacity(events.len().saturating_add(self.event_rx.len()));
+        all.extend(events.drain(..));
         while let Ok(event) = self.event_rx.try_recv() {
             all.push(event);
         }
@@ -1316,7 +1323,7 @@ impl AssetServer {
     /// Drain pending reload requests (called by hot_reload_system).
     pub fn drain_reload_requests(&self) -> Vec<crate::hot_reload::HotReloadRequest> {
         let mut reloads = self.reload_requests.lock().expect("reload lock poisoned");
-        std::mem::take(&mut *reloads)
+        drain_vec_preserving_capacity(&mut reloads)
     }
 
     /// Set the eviction priority for an asset.
@@ -2658,6 +2665,42 @@ keys = ["ui/chrome/title-background.png"]
 
         let events = server.drain_events();
         assert!(events.is_empty());
+    }
+
+    #[test]
+    fn drain_events_preserves_pending_queue_capacity() {
+        let server = AssetServer::new();
+        {
+            let mut events = server.pending_events.lock().unwrap();
+            events.reserve(8);
+        }
+        let capacity = server.pending_events.lock().unwrap().capacity();
+
+        server.push_event_sync(AssetEvent::Removed { id: AssetId::new() });
+        let events = server.drain_events();
+
+        assert_eq!(events.len(), 1);
+        let pending = server.pending_events.lock().unwrap();
+        assert!(pending.is_empty());
+        assert_eq!(pending.capacity(), capacity);
+    }
+
+    #[test]
+    fn drain_reload_requests_preserves_queue_capacity() {
+        let server = AssetServer::new();
+        {
+            let mut reloads = server.reload_requests.lock().unwrap();
+            reloads.reserve(8);
+        }
+        let capacity = server.reload_requests.lock().unwrap().capacity();
+
+        server.request_reload(AssetId::new(), b"new".to_vec());
+        let reloads = server.drain_reload_requests();
+
+        assert_eq!(reloads.len(), 1);
+        let pending = server.reload_requests.lock().unwrap();
+        assert!(pending.is_empty());
+        assert_eq!(pending.capacity(), capacity);
     }
 
     #[test]
