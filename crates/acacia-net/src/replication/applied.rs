@@ -38,6 +38,12 @@ use acacia_core::Resource;
 
 use crate::replication::wire::ReplicationMessage;
 
+fn drain_vec_preserving_capacity<T>(source: &mut Vec<T>) -> Vec<T> {
+    let mut drained = Vec::with_capacity(source.len());
+    drained.extend(source.drain(..));
+    drained
+}
+
 /// Per-frame fan-out buffer published by the client-side replication
 /// apply system. Consumers (interpolation, prediction bridge, etc.)
 /// read this resource read-only and clone what they need.
@@ -86,7 +92,7 @@ impl ReplicationApplied {
     /// on subsequent calls in the same frame. Prefer `iter` + clone
     /// if multiple consumers may run in the same frame.
     pub fn drain(&mut self) -> Vec<AppliedMessage> {
-        std::mem::take(&mut self.messages)
+        drain_vec_preserving_capacity(&mut self.messages)
     }
 
     pub(crate) fn push(&mut self, m: AppliedMessage) {
@@ -105,5 +111,31 @@ impl Resource for ReplicationApplied {}
 pub fn clear_replication_applied(world: &mut acacia_ecs::World) {
     if let Some(applied) = world.get_resource_mut::<ReplicationApplied>() {
         applied.reset();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn drain_preserves_message_capacity() {
+        let mut applied = ReplicationApplied::new();
+        applied.messages.reserve(4);
+        let capacity = applied.messages.capacity();
+
+        applied.push(AppliedMessage {
+            from: crate::core::net::ConnectionId(1),
+            channel: crate::core::channel::ChannelKind::ReliableOrdered,
+            message: ReplicationMessage {
+                tick: 1,
+                entries: Vec::new(),
+            },
+        });
+        let drained = applied.drain();
+
+        assert_eq!(drained.len(), 1);
+        assert!(applied.messages.is_empty());
+        assert_eq!(applied.messages.capacity(), capacity);
     }
 }
