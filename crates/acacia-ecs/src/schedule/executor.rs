@@ -197,15 +197,27 @@ impl PhaseExecutor {
     }
 
     fn set_ordering_edges(&self, all_systems: &[(String, SystemEntry)]) -> Vec<(usize, usize)> {
+        use std::collections::HashMap;
+
+        let mut indices_by_label: HashMap<&str, Vec<usize>> = HashMap::new();
+        for (idx, (label, _)) in all_systems.iter().enumerate() {
+            indices_by_label
+                .entry(label.as_str())
+                .or_default()
+                .push(idx);
+        }
+
         let mut edges = Vec::new();
         for (before, after) in &self.ordering_constraints {
-            for (from, (from_label, _)) in all_systems.iter().enumerate() {
-                if from_label != before {
-                    continue;
-                }
-                for (to, (to_label, _)) in all_systems.iter().enumerate() {
-                    if to_label == after && from != to {
-                        edges.push((from, to));
+            if let (Some(from_indices), Some(to_indices)) = (
+                indices_by_label.get(before.as_str()),
+                indices_by_label.get(after.as_str()),
+            ) {
+                for &from in from_indices {
+                    for &to in to_indices {
+                        if from != to {
+                            edges.push((from, to));
+                        }
                     }
                 }
             }
@@ -711,6 +723,31 @@ mod tests {
         assert_eq!(graph.in_degree(0), 0);
         assert_eq!(graph.in_degree(1), 1);
         assert_eq!(graph.dependencies(1), &[0]);
+    }
+
+    #[test]
+    fn set_ordering_edges_cover_all_systems_in_ordered_sets() {
+        let mut executor = PhaseExecutor::new();
+        executor.configure_set_order("A", "B");
+        executor.configure_set_order("B", "C");
+
+        let make_entry = || {
+            SystemEntry::new(Box::new(InitCountingSystem::new(
+                Arc::new(AtomicUsize::new(0)),
+                Arc::new(AtomicUsize::new(0)),
+            )))
+        };
+        let systems = vec![
+            ("A".to_string(), make_entry()),
+            ("A".to_string(), make_entry()),
+            ("B".to_string(), make_entry()),
+            ("C".to_string(), make_entry()),
+            ("B".to_string(), make_entry()),
+        ];
+
+        let edges = executor.set_ordering_edges(&systems);
+
+        assert_eq!(edges, vec![(0, 2), (0, 4), (1, 2), (1, 4), (2, 3), (4, 3)]);
     }
 
     #[test]
