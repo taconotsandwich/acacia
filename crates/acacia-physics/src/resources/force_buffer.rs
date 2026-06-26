@@ -76,7 +76,9 @@ impl ForceBuffer {
     }
 
     pub fn drain(&mut self) -> Vec<ForceEntry> {
-        std::mem::take(&mut self.entries)
+        let mut drained = Vec::with_capacity(self.entries.len());
+        drained.extend(self.entries.drain(..));
+        drained
     }
 
     pub(crate) fn drain_entries(&mut self) -> std::vec::Drain<'_, ForceEntry> {
@@ -118,11 +120,14 @@ mod tests {
     #[test]
     fn drain_clears_buffer() {
         let mut buffer = ForceBuffer::new();
+        buffer.entries.reserve(4);
+        let capacity = buffer.entries.capacity();
         let e = Entity::new(1, 1);
         buffer.add_force(e, Vec3::Y);
         let entries = buffer.drain();
         assert_eq!(entries.len(), 1);
         assert!(buffer.is_empty());
+        assert_eq!(buffer.entries.capacity(), capacity);
     }
 
     #[test]

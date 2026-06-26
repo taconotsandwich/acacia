@@ -43,7 +43,9 @@ impl CharacterMotionBuffer2D {
     }
 
     pub fn drain(&mut self) -> Vec<(Entity, Vec2)> {
-        std::mem::take(&mut self.motions)
+        let mut drained = Vec::with_capacity(self.motions.len());
+        drained.extend(self.motions.drain(..));
+        drained
     }
 
     pub fn len(&self) -> usize {
@@ -357,11 +359,14 @@ mod tests {
     #[test]
     fn drain_clears_buffer() {
         let mut buffer = CharacterMotionBuffer2D::new();
+        buffer.motions.reserve(4);
+        let capacity = buffer.motions.capacity();
         let e = Entity::new(1, 1);
         buffer.add_motion(e, Vec2::X);
         let entries = buffer.drain();
         assert_eq!(entries.len(), 1);
         assert!(buffer.is_empty());
+        assert_eq!(buffer.motions.capacity(), capacity);
     }
 
     #[test]

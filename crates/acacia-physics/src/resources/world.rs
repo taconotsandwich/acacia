@@ -548,17 +548,23 @@ impl PhysicsWorld {
 
     /// Drain and return all pending collision events (Enter, Stay, Exit) since the last call.
     pub fn drain_collision_events(&mut self) -> Vec<CollisionEvent> {
-        std::mem::take(&mut self.pending_collision_events)
+        let mut drained = Vec::with_capacity(self.pending_collision_events.len());
+        drained.extend(self.pending_collision_events.drain(..));
+        drained
     }
 
     /// Drain and return all pending trigger events since the last call.
     pub fn drain_trigger_events(&mut self) -> Vec<TriggerEvent> {
-        std::mem::take(&mut self.pending_trigger_events)
+        let mut drained = Vec::with_capacity(self.pending_trigger_events.len());
+        drained.extend(self.pending_trigger_events.drain(..));
+        drained
     }
 
     /// Drain and return all pending joint broken events since the last call.
     pub fn drain_joint_broken_events(&mut self) -> Vec<JointBrokenEvent> {
-        std::mem::take(&mut self.pending_joint_broken_events)
+        let mut drained = Vec::with_capacity(self.pending_joint_broken_events.len());
+        drained.extend(self.pending_joint_broken_events.drain(..));
+        drained
     }
 
     fn make_layer_query_filter(layer_mask: u32) -> QueryFilter<'static> {
@@ -1678,6 +1684,54 @@ mod tests {
             !world.pending_collision_events.is_empty(),
             "pending_collision_events should be accessible directly"
         );
+    }
+
+    #[test]
+    fn event_vector_drains_reuse_pending_event_capacity() {
+        let mut world = PhysicsWorld::new();
+        let a = Entity::new(1, 1);
+        let b = Entity::new(2, 1);
+
+        world.pending_collision_events.reserve(4);
+        world.pending_trigger_events.reserve(4);
+        world.pending_joint_broken_events.reserve(4);
+        let capacities = (
+            world.pending_collision_events.capacity(),
+            world.pending_trigger_events.capacity(),
+            world.pending_joint_broken_events.capacity(),
+        );
+
+        world.pending_collision_events.push(CollisionEvent {
+            entity_a: a,
+            entity_b: b,
+            kind: CollisionEventKind::Enter,
+            contact_points: SmallVec::new(),
+            total_normal_impulse: 0.0,
+            total_tangent_impulse: Vec3::ZERO,
+        });
+        world.pending_trigger_events.push(TriggerEvent {
+            entity_a: a,
+            entity_b: b,
+            kind: TriggerEventKind::Enter,
+        });
+        world.pending_joint_broken_events.push(JointBrokenEvent {
+            joint_entity: Entity::new(3, 1),
+            body_a: a,
+            body_b: b,
+            breaking_force: 1.0,
+            breaking_torque: 0.0,
+        });
+
+        assert_eq!(world.drain_collision_events().len(), 1);
+        assert_eq!(world.drain_trigger_events().len(), 1);
+        assert_eq!(world.drain_joint_broken_events().len(), 1);
+
+        assert!(world.pending_collision_events.is_empty());
+        assert!(world.pending_trigger_events.is_empty());
+        assert!(world.pending_joint_broken_events.is_empty());
+        assert_eq!(world.pending_collision_events.capacity(), capacities.0);
+        assert_eq!(world.pending_trigger_events.capacity(), capacities.1);
+        assert_eq!(world.pending_joint_broken_events.capacity(), capacities.2);
     }
 
     use crate::queries::{PhysicsQueryFilter, QueryShape, QueryTriggerMode};
