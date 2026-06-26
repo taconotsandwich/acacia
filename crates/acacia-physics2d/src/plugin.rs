@@ -20,6 +20,7 @@ use crate::resources::{
     ForceBuffer2D, Physics2DConfig, Physics2DRoutingCache, PhysicsParentTransformCache2D,
     PhysicsWorlds2D,
 };
+use crate::systems::writeback::PhysicsWritebackScratch2D;
 use crate::systems::{
     apply_collision_matrix_2d, cache_parent_transforms_2d, character_move_2d, joint_break_check_2d,
     joint_sync_2d, physics_cleanup_2d, physics_publish_events_2d, physics_step_2d, physics_sync_2d,
@@ -93,6 +94,7 @@ impl Plugin for Physics2DPlugin {
         app.add_resource(PhysicsParentTransformCache2D::default());
         app.add_resource(Physics2DRoutingCache::default());
         app.add_resource(PhysicsSyncScratch2D::default());
+        app.add_resource(PhysicsWritebackScratch2D::default());
         app.add_resource(CollisionMatrix2D::default());
         app.add_resource(CharacterMotionBuffer2D::new());
         app.add_event::<CollisionEvent2D>();
@@ -260,6 +262,10 @@ mod tests {
         assert!(app.world.get_resource::<Physics2DConfig>().is_some());
         assert!(app.world.get_resource::<ForceBuffer2D>().is_some());
         assert!(app.world.get_resource::<PhysicsSyncScratch2D>().is_some());
+        assert!(app
+            .world
+            .get_resource::<PhysicsWritebackScratch2D>()
+            .is_some());
         let worlds = app.world.resource::<PhysicsWorlds2D>();
         assert!(worlds.contains(World2DId(0)));
     }

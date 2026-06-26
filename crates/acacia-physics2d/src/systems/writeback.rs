@@ -4,7 +4,7 @@
 //! `LocalTransform2D` (so propagation renders consistently), plus the
 //! `PrevGlobalTransform2D` shadow (inserted lazily via Commands if absent).
 
-use acacia_core::{ComponentTypeId, Entity};
+use acacia_core::{ComponentTypeId, Entity, Resource};
 use acacia_ecs::hierarchy::Parent;
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Active, Commands, GlobalTransform2D, LocalTransform2D, World};
@@ -13,6 +13,20 @@ use glam::Vec2;
 use crate::components::{BodyType, PrevGlobalTransform2D, Rigidbody2D};
 use crate::conversions::pos_angle_from_pose;
 use crate::resources::{PhysicsParentTransformCache2D, PhysicsWorld2D, PhysicsWorlds2D};
+
+type WritebackSnapshot2D = (
+    Entity,
+    GlobalTransform2D,
+    LocalTransform2D,
+    PrevGlobalTransform2D,
+);
+
+#[derive(Default)]
+pub(crate) struct PhysicsWritebackScratch2D {
+    snapshots: Vec<WritebackSnapshot2D>,
+}
+
+impl Resource for PhysicsWritebackScratch2D {}
 
 type WritebackQuery<'w> = Query<
     'w,
@@ -170,27 +184,24 @@ fn write_prev(
 /// `&mut World` variant for `App::physics2d_simulate`.
 pub fn writeback_2d_exclusive(world: &mut World) {
     // Collect what we need to write: (entity, new_global, new_local, new_prev).
-    let snapshots = collect_writeback_data(world);
-    for (entity, new_global, new_local, new_prev) in snapshots {
+    let mut scratch = world
+        .remove_resource::<PhysicsWritebackScratch2D>()
+        .unwrap_or_default();
+    collect_writeback_data_into(world, &mut scratch.snapshots);
+    for (entity, new_global, new_local, new_prev) in scratch.snapshots.iter().copied() {
         world.add_component(entity, new_global);
         world.add_component(entity, new_local);
         world.add_component(entity, new_prev);
     }
+    world.insert_resource(scratch);
 }
 
-fn collect_writeback_data(
-    world: &World,
-) -> Vec<(
-    Entity,
-    GlobalTransform2D,
-    LocalTransform2D,
-    PrevGlobalTransform2D,
-)> {
+fn collect_writeback_data_into(world: &World, out: &mut Vec<WritebackSnapshot2D>) {
     let rb_tid = ComponentTypeId::of::<Rigidbody2D>();
     let disabled_tid = ComponentTypeId::of::<acacia_ecs::Disabled>();
     let disabled_by_parent_tid = ComponentTypeId::of::<acacia_ecs::DisabledByParent>();
     let worlds = world.resource::<PhysicsWorlds2D>();
-    let mut out = Vec::new();
+    out.clear();
     for table in world.archetypes().tables_iter() {
         if !table.has_component(rb_tid)
             || table.has_component(disabled_tid)
@@ -272,7 +283,58 @@ fn collect_writeback_data(
             out.push((entity, new_global, new_local, new_prev));
         }
     }
-    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::layers::CollisionMatrix2D;
+    use crate::resources::PhysicsWorlds2D;
+    use glam::Vec2;
+
+    #[test]
+    fn writeback_scratch_reuses_snapshot_capacity() {
+        let mut world = World::new();
+        world.register_component::<Rigidbody2D>("Rigidbody2D");
+        world.register_component::<GlobalTransform2D>("GlobalTransform2D");
+        world.register_component::<LocalTransform2D>("LocalTransform2D");
+        world.register_component::<PrevGlobalTransform2D>("PrevGlobalTransform2D");
+        world.insert_resource(PhysicsWorlds2D::default());
+
+        let entity = world.spawn();
+        let rb = Rigidbody2D::default();
+        world.add_component(entity, rb);
+        world.add_component(entity, GlobalTransform2D::identity());
+        world.add_component(entity, LocalTransform2D::identity());
+
+        let worlds = world.resource_mut::<PhysicsWorlds2D>();
+        worlds.get_or_default(rb.world).sync_entity(
+            entity,
+            &rb,
+            Vec2::ZERO,
+            0.0,
+            None,
+            None,
+            None,
+            Some(&CollisionMatrix2D::default()),
+        );
+        worlds
+            .get_mut(rb.world)
+            .unwrap()
+            .set_linear_velocity(entity, Vec2::X);
+
+        let mut scratch = PhysicsWritebackScratch2D::default();
+        scratch.snapshots.reserve(4);
+        let capacity = scratch.snapshots.capacity();
+
+        collect_writeback_data_into(&world, &mut scratch.snapshots);
+        assert_eq!(scratch.snapshots.len(), 1);
+        assert_eq!(scratch.snapshots.capacity(), capacity);
+
+        collect_writeback_data_into(&world, &mut scratch.snapshots);
+        assert_eq!(scratch.snapshots.len(), 1);
+        assert_eq!(scratch.snapshots.capacity(), capacity);
+    }
 }
 
 // Silence unused-import warning when only the exclusive path is exercised.
