@@ -240,6 +240,39 @@ export component ViewportPanel inherits Rectangle {
                     }
                 }
             }
+
+            Rectangle {
+                x: 8px;
+                y: 8px + Theme.icon-button-size + 6px;
+                width: view-group.preferred-width;
+                height: view-group.preferred-height;
+                background: Theme.header-bg;
+                border-radius: 4px;
+                border-width: 1px;
+                border-color: Theme.border;
+                view-group := HorizontalLayout {
+                    padding: 2px;
+                    spacing: 1px;
+                    ToolSegment {
+                        icon: Icons.cube;
+                        tooltip: "3D view";
+                        usable: !EditorBridge.is-playing;
+                        active: EditorBridge.viewport-view-mode == 0;
+                        clicked => {
+                            EditorBridge.set-viewport-view-mode(0);
+                        }
+                    }
+                    ToolSegment {
+                        icon: Icons.grid;
+                        tooltip: "2D view";
+                        usable: !EditorBridge.is-playing;
+                        active: EditorBridge.viewport-view-mode == 1;
+                        clicked => {
+                            EditorBridge.set-viewport-view-mode(1);
+                        }
+                    }
+                }
+            }
         }
     }
 
