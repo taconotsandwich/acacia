@@ -196,16 +196,19 @@ dependencies = [
 name = "acacia-cloth"
 version = "0.1.0"
 dependencies = [
+ "acacia-api-desc",
  "acacia-app",
  "acacia-core",
  "acacia-ecs",
  "acacia-gpu",
  "acacia-mesh",
+ "acacia-node",
  "acacia-render",
  "glam 0.30.10",
  "hashbrown 0.15.5",
  "insta",
  "proptest",
+ "serde",
  "serde_json",
 ]
 
@@ -345,6 +348,7 @@ dependencies = [
  "acacia-api-desc",
  "acacia-app",
  "acacia-audio",
+ "acacia-cloth",
  "acacia-engine-packages",
  "acacia-light2d",
  "acacia-navigation",
@@ -956,6 +960,7 @@ dependencies = [
  "acacia-app",
  "acacia-asset",
  "acacia-audio",
+ "acacia-cloth",
  "acacia-core",
  "acacia-dylib",
  "acacia-ecs",

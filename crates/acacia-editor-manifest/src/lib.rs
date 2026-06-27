@@ -21,6 +21,7 @@ use acacia_api_desc::{
 };
 use acacia_app::{App, MinimalPlugins};
 use acacia_audio::AudioPlugin;
+use acacia_cloth::ClothPlugin;
 use acacia_engine_packages::{ResolvedEnginePackages, REQUIRED_ENGINE_PACKAGE};
 use acacia_light2d::Light2DPlugin;
 use acacia_navigation::NavigationPlugin;
@@ -48,6 +49,7 @@ pub fn build_builtin_manifest() -> DescriptorManifest {
     app.add_plugin(NodePlugin);
     app.add_plugin(RenderGraphPlugin);
     app.add_plugin(PhysicsPlugin);
+    app.add_plugin(ClothPlugin);
     app.add_plugin(AnimationPlugin);
     // `without_output` keeps audio fully headless: it opens no output device and
     // wires the command channel to a no-op sink.
@@ -181,7 +183,8 @@ pub fn component_package_id(component_name: &str) -> &'static str {
         | "OffMeshLink" => "acacia-navigation3d",
         "NavMeshSurface2D" | "NavMeshAgent2D" | "NavMeshObstacle2D" => "acacia-navigation2d",
 
-        "Terrain" | "TerrainTile" | "TerrainCollider" | "TerrainGpuStorage" => "acacia-render3d",
+        "Terrain" | "TerrainTile" | "TerrainCollider" | "TerrainGpuStorage" => "acacia-terrain",
+        "Cloth3D" | "ClothMeshOutput" => "acacia-cloth",
 
         "ParticleEmitter" => "acacia-particles3d",
         "ParticleEmitter2D" => "acacia-particles2d",
@@ -334,8 +337,8 @@ mod tests {
     }
 
     /// The subsystems that landed after the editor branched (vfx particles,
-    /// terrain, navigation) must also surface in the manifest. This guards the
-    /// `VfxPlugin` / `TerrainPlugin` / `NavigationPlugin` additions to the
+    /// terrain, cloth, navigation) must also surface in the manifest. This guards
+    /// the `VfxPlugin` / `TerrainPlugin` / `ClothPlugin` / `NavigationPlugin` additions to the
     /// harvest: drop one and its components disappear from the inspector.
     #[test]
     fn builtin_manifest_contains_new_subsystem_components() {
@@ -350,6 +353,7 @@ mod tests {
             "ParticleEmitter",
             "ParticleEmitter2D",
             "Terrain",
+            "Cloth3D",
             "NavMeshSurface",
             "NavMeshAgent",
             "NavMeshObstacle",
@@ -650,6 +654,38 @@ mod tests {
         component(&manifest, "UICanvas");
         assert!(component_opt(&manifest, "Camera2D").is_none());
         assert!(component_opt(&manifest, "SpriteRenderer2D").is_none());
+    }
+
+    #[test]
+    fn package_filtered_manifest_requires_explicit_terrain_package() {
+        let packages =
+            acacia_engine_packages::resolve_engine_packages(["acacia-render3d"]).unwrap();
+        let manifest = build_builtin_manifest_for_packages(&packages);
+
+        component(&manifest, "Camera3D");
+        assert!(component_opt(&manifest, "Terrain").is_none());
+
+        let packages = acacia_engine_packages::resolve_engine_packages(["acacia-terrain"]).unwrap();
+        let manifest = build_builtin_manifest_for_packages(&packages);
+
+        component(&manifest, "Terrain");
+        component(&manifest, "Camera3D");
+    }
+
+    #[test]
+    fn package_filtered_manifest_requires_explicit_cloth_package() {
+        let packages =
+            acacia_engine_packages::resolve_engine_packages(["acacia-render3d"]).unwrap();
+        let manifest = build_builtin_manifest_for_packages(&packages);
+
+        assert!(component_opt(&manifest, "Cloth3D").is_none());
+
+        let packages = acacia_engine_packages::resolve_engine_packages(["acacia-cloth"]).unwrap();
+        let manifest = build_builtin_manifest_for_packages(&packages);
+
+        component(&manifest, "Cloth3D");
+        component(&manifest, "MeshRenderer3D");
+        component(&manifest, "Rigidbody3D");
     }
 
     #[test]

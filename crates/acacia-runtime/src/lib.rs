@@ -385,9 +385,17 @@ fn add_platform_plugins_before_render_core(app: &mut App, config: &RuntimeConfig
     if config.has_physics() {
         app.add_plugin(acacia_physics::PhysicsPlugin);
     }
+    #[cfg(feature = "engine-package-terrain")]
+    if config.has_package("acacia-terrain") {
+        app.add_plugin(acacia_terrain::TerrainPlugin);
+    }
     #[cfg(feature = "engine-package-animation")]
     if config.has_package("acacia-animation") {
         app.add_plugin(acacia_animation::AnimationPlugin);
+    }
+    #[cfg(feature = "engine-package-cloth")]
+    if config.has_package("acacia-cloth") {
+        app.add_plugin(acacia_cloth::ClothPlugin);
     }
     #[cfg(feature = "engine-package-tweening")]
     if config.has_package("acacia-camera") {
@@ -433,6 +441,10 @@ fn add_platform_render_plugins_after_gpu(app: &mut App, config: &RuntimeConfig) 
         app.add_plugin(acacia_material::UnlitPlugin);
         app.add_plugin(acacia_material::LitPlugin);
         app.add_plugin(acacia_material::PbrPlugin);
+    }
+    #[cfg(feature = "engine-package-terrain-3d")]
+    if config.has_package("acacia-terrain") {
+        app.add_plugin(acacia_terrain::TerrainRenderPlugin);
     }
     // `VfxRenderPlugin` appends the vfx billboard feature after the geometry
     // passes that produce the `"depth"` slot (the GBuffer from `UnlitPlugin` /

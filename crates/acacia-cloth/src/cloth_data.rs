@@ -1,8 +1,9 @@
 use acacia_ecs::Component;
 use glam::Vec3;
+use serde::{Deserialize, Serialize};
 
 /// Per-particle state for cloth simulation.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct ClothParticle {
     pub position: Vec3,
     pub prev_position: Vec3,
@@ -24,7 +25,7 @@ impl ClothParticle {
 }
 
 /// Stretch constraint between two particles.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct DistanceConstraint {
     pub p1: usize,
     pub p2: usize,
@@ -35,7 +36,7 @@ pub struct DistanceConstraint {
 ///
 /// Vertices p1 and p2 form the shared edge. p3 and p4 are the opposite
 /// vertices in the two adjacent triangles.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct BendConstraint {
     pub p1: usize,
     pub p2: usize,
@@ -45,7 +46,7 @@ pub struct BendConstraint {
 }
 
 /// Per-vertex skinning coefficient.
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
 #[repr(C)]
 pub struct ClothSkinningCoefficient {
     pub max_distance: f32,
@@ -53,7 +54,7 @@ pub struct ClothSkinningCoefficient {
 }
 
 /// Simplified capsule collider definition for cloth-body collision.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct CapsuleColliderDef {
     pub start: Vec3,
     pub end: Vec3,
@@ -61,7 +62,7 @@ pub struct CapsuleColliderDef {
 }
 
 /// Simplified sphere collider definition for cloth-body collision.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct SphereColliderDef {
     pub center: Vec3,
     pub radius: f32,
@@ -70,6 +71,7 @@ pub struct SphereColliderDef {
 /// Main cloth simulation component.
 ///
 /// Contains all simulation state and parameters for a single cloth instance.
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct ClothData {
     pub particles: Vec<ClothParticle>,
     pub stretch_constraints: Vec<DistanceConstraint>,

@@ -29,6 +29,7 @@ const TAB_STRIP_PX: f32 = 34.0;
 pub struct DockState {
     tree: DockTree,
     floating: Vec<String>,
+    available_builtin_panels: registry::PanelAvailability,
     managed_panels: Vec<ManagedPanelDescriptor>,
     area: Size,
     /// The dock area's window-relative origin (logical px), reported by the dock
@@ -78,6 +79,7 @@ impl DockState {
         DockState {
             tree: registry::default_tree(),
             floating: Vec::new(),
+            available_builtin_panels: registry::PanelAvailability::all(),
             managed_panels: Vec::new(),
             area: Size { w: 0.0, h: 0.0 },
             area_origin: (0.0, 0.0),
@@ -96,12 +98,21 @@ impl DockState {
     /// Panels saved as floating are restored into the `floating` set here; the
     /// caller recreates a real window for each (see [`DockState::floating_panels`]).
     pub fn bind_project(&mut self, project_root: PathBuf) {
-        if let Some(restored) = persist::load(&project_root) {
+        self.tree = registry::default_tree_for_availability(&self.available_builtin_panels);
+        self.floating.clear();
+        if let Some(restored) = persist::load(&project_root, &self.available_builtin_panels) {
             self.tree = restored.tree;
             self.floating = restored.floating;
         }
-        self.tree.select_panel(registry::VIEWPORT);
+        self.select_default_panel();
         self.layout_root = Some(project_root);
+    }
+
+    pub fn set_panel_availability(&mut self, availability: registry::PanelAvailability) {
+        self.available_builtin_panels = availability;
+        self.tree = registry::default_tree_for_availability(&self.available_builtin_panels);
+        self.floating.clear();
+        self.select_default_panel();
     }
 
     pub fn set_managed_panels(&mut self, panels: Vec<ManagedPanelDescriptor>) {
@@ -134,7 +145,9 @@ impl DockState {
 
     /// Reset to the factory layout (the Reset Layout menu action).
     pub fn reset(&mut self) {
-        self.tree = registry::default_tree();
+        self.tree = registry::default_tree_for_availability(&self.available_builtin_panels);
+        self.floating.clear();
+        self.select_default_panel();
     }
 
     /// Record a new dock-area size (re-solved on the next push).
@@ -479,8 +492,23 @@ impl DockState {
         self.descriptor_for(panel).is_some()
     }
 
+    fn select_default_panel(&mut self) {
+        for panel in [
+            registry::VIEWPORT,
+            registry::ASSET_PREVIEW,
+            registry::GAME_VIEW,
+            registry::ASSETS,
+            registry::WORLD_HIERARCHY,
+        ] {
+            if self.tree.select_panel(panel) {
+                return;
+            }
+        }
+    }
+
     fn descriptor_for<'a>(&'a self, id: &str) -> Option<PanelDescriptorView<'a>> {
         registry::descriptor(id)
+            .filter(|descriptor| self.available_builtin_panels.contains(descriptor.id))
             .map(|descriptor| PanelDescriptorView {
                 id: descriptor.id,
                 title: descriptor.title,
@@ -505,17 +533,18 @@ impl DockState {
     }
 
     fn descriptors_for_menu(&self) -> Vec<PanelDescriptorView<'_>> {
-        let mut descriptors = registry::descriptors()
-            .iter()
-            .map(|descriptor| PanelDescriptorView {
-                id: descriptor.id,
-                title: descriptor.title,
-                closable: descriptor.closable,
-                role: descriptor.role,
-                default_region: descriptor.default_region,
-                default_floating: false,
-            })
-            .collect::<Vec<_>>();
+        let mut descriptors =
+            registry::descriptors_for_availability(&self.available_builtin_panels)
+                .iter()
+                .map(|descriptor| PanelDescriptorView {
+                    id: descriptor.id,
+                    title: descriptor.title,
+                    closable: descriptor.closable,
+                    role: descriptor.role,
+                    default_region: descriptor.default_region,
+                    default_floating: false,
+                })
+                .collect::<Vec<_>>();
         let mut managed = self
             .managed_panels
             .iter()
@@ -787,6 +816,29 @@ mod tests {
             .find(|tab| tab.panel_id.as_str() == "acacia.tests.plugin.window")
             .expect("managed panel tab should be present");
         assert_eq!(tab.title.as_str(), "Plugin Window");
+    }
+
+    #[test]
+    fn disabled_package_panels_are_not_menu_entries_or_openable() {
+        let packages = acacia_engine_packages::resolve_engine_packages(["acacia-render"]).unwrap();
+        let mut state = DockState::new();
+        state.set_panel_availability(registry::PanelAvailability::for_packages(&packages));
+        state.set_area(1280.0, 720.0);
+        state.resolve();
+
+        let menu_ids = state
+            .window_menu_entries()
+            .into_iter()
+            .map(|entry| entry.id.to_string())
+            .collect::<Vec<_>>();
+        assert!(menu_ids.contains(&VIEWPORT.to_string()));
+        assert!(!menu_ids.contains(&TIMELINE.to_string()));
+
+        state.toggle_panel(TIMELINE);
+        state.open_or_select_panel(TIMELINE);
+        state.float_panel(TIMELINE);
+
+        assert!(!state.is_panel_mounted(TIMELINE));
     }
 
     #[test]

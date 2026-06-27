@@ -2,6 +2,10 @@
 //! dock layout. Panel ids are stable string keys shared by the dock tree, the
 //! Slint content dispatch (`PanelBody`), the sink table, and persistence.
 
+use std::collections::BTreeSet;
+
+use acacia_engine_packages::{ResolvedEnginePackages, PLATFORM_BUILD_PACKAGE};
+
 use super::model::{DockChild, DockNode, DockTree, Orientation};
 
 pub const WORLD_HIERARCHY: &str = "world-hierarchy";
@@ -50,6 +54,8 @@ pub struct PanelDescriptor {
     pub role: PanelRole,
     /// Where the panel lands when opened without a drop target.
     pub default_region: Region,
+    /// Package that owns this panel, or `None` for editor-core chrome.
+    pub package: Option<&'static str>,
 }
 
 const DESCRIPTORS: &[PanelDescriptor] = &[
@@ -59,6 +65,7 @@ const DESCRIPTORS: &[PanelDescriptor] = &[
         closable: true,
         role: PanelRole::Structure,
         default_region: Region::Left,
+        package: None,
     },
     PanelDescriptor {
         id: ASSET_STRUCTURE,
@@ -66,6 +73,7 @@ const DESCRIPTORS: &[PanelDescriptor] = &[
         closable: true,
         role: PanelRole::Structure,
         default_region: Region::Left,
+        package: None,
     },
     PanelDescriptor {
         id: VIEWPORT,
@@ -73,6 +81,7 @@ const DESCRIPTORS: &[PanelDescriptor] = &[
         closable: false,
         role: PanelRole::Render,
         default_region: Region::Center,
+        package: Some("acacia-render"),
     },
     PanelDescriptor {
         id: ASSET_PREVIEW,
@@ -80,6 +89,7 @@ const DESCRIPTORS: &[PanelDescriptor] = &[
         closable: true,
         role: PanelRole::Render,
         default_region: Region::Center,
+        package: Some("acacia-render"),
     },
     PanelDescriptor {
         id: GAME_VIEW,
@@ -87,6 +97,7 @@ const DESCRIPTORS: &[PanelDescriptor] = &[
         closable: true,
         role: PanelRole::Render,
         default_region: Region::Center,
+        package: Some("acacia-render"),
     },
     PanelDescriptor {
         id: INSPECTOR,
@@ -94,6 +105,7 @@ const DESCRIPTORS: &[PanelDescriptor] = &[
         closable: true,
         role: PanelRole::Inspector,
         default_region: Region::Right,
+        package: None,
     },
     PanelDescriptor {
         id: ASSETS,
@@ -101,6 +113,7 @@ const DESCRIPTORS: &[PanelDescriptor] = &[
         closable: true,
         role: PanelRole::Tool,
         default_region: Region::Bottom,
+        package: None,
     },
     PanelDescriptor {
         id: LOG,
@@ -108,6 +121,7 @@ const DESCRIPTORS: &[PanelDescriptor] = &[
         closable: true,
         role: PanelRole::Tool,
         default_region: Region::Bottom,
+        package: None,
     },
     PanelDescriptor {
         id: DEBUGGER,
@@ -115,6 +129,7 @@ const DESCRIPTORS: &[PanelDescriptor] = &[
         closable: true,
         role: PanelRole::Tool,
         default_region: Region::Bottom,
+        package: None,
     },
     PanelDescriptor {
         id: PROFILER,
@@ -122,6 +137,7 @@ const DESCRIPTORS: &[PanelDescriptor] = &[
         closable: true,
         role: PanelRole::Tool,
         default_region: Region::Bottom,
+        package: None,
     },
     PanelDescriptor {
         id: TIMELINE,
@@ -129,6 +145,7 @@ const DESCRIPTORS: &[PanelDescriptor] = &[
         closable: true,
         role: PanelRole::Tool,
         default_region: Region::Bottom,
+        package: Some("acacia-timeline"),
     },
     PanelDescriptor {
         id: ANIMATION,
@@ -136,6 +153,7 @@ const DESCRIPTORS: &[PanelDescriptor] = &[
         closable: true,
         role: PanelRole::Tool,
         default_region: Region::Bottom,
+        package: Some("acacia-animation"),
     },
     PanelDescriptor {
         id: BUILD,
@@ -143,6 +161,7 @@ const DESCRIPTORS: &[PanelDescriptor] = &[
         closable: true,
         role: PanelRole::Tool,
         default_region: Region::Bottom,
+        package: Some(PLATFORM_BUILD_PACKAGE),
     },
     PanelDescriptor {
         id: TASKS,
@@ -150,12 +169,62 @@ const DESCRIPTORS: &[PanelDescriptor] = &[
         closable: true,
         role: PanelRole::Tool,
         default_region: Region::Bottom,
+        package: None,
     },
 ];
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PanelAvailability {
+    ids: BTreeSet<String>,
+}
+
+impl PanelAvailability {
+    pub fn all() -> Self {
+        Self {
+            ids: DESCRIPTORS
+                .iter()
+                .map(|descriptor| descriptor.id.to_string())
+                .collect(),
+        }
+    }
+
+    pub fn for_packages(packages: &ResolvedEnginePackages) -> Self {
+        Self {
+            ids: DESCRIPTORS
+                .iter()
+                .filter(|descriptor| {
+                    descriptor
+                        .package
+                        .map(|package| packages.contains(package))
+                        .unwrap_or(true)
+                })
+                .map(|descriptor| descriptor.id.to_string())
+                .collect(),
+        }
+    }
+
+    pub fn contains(&self, id: &str) -> bool {
+        self.ids.contains(id)
+    }
+
+    pub fn descriptor_ids(&self) -> impl Iterator<Item = &str> {
+        self.ids.iter().map(String::as_str)
+    }
+}
+
 /// Every registered panel descriptor, in menu order.
+#[cfg(test)]
 pub fn descriptors() -> &'static [PanelDescriptor] {
     DESCRIPTORS
+}
+
+pub fn descriptors_for_availability(
+    availability: &PanelAvailability,
+) -> Vec<&'static PanelDescriptor> {
+    DESCRIPTORS
+        .iter()
+        .filter(|descriptor| availability.contains(descriptor.id))
+        .collect()
 }
 
 /// Look up a descriptor by id.
@@ -209,52 +278,70 @@ fn child(weight: f32, node: DockNode) -> DockChild {
     DockChild { weight, node }
 }
 
+fn leaf_for_available_tabs(availability: &PanelAvailability, tabs: &[&str]) -> Option<DockNode> {
+    let tabs: Vec<String> = tabs
+        .iter()
+        .copied()
+        .filter(|id| availability.contains(id))
+        .map(str::to_string)
+        .collect();
+    if tabs.is_empty() {
+        None
+    } else {
+        Some(DockNode::leaf_tabs(tabs))
+    }
+}
+
+fn horizontal_root(children: Vec<DockChild>) -> DockTree {
+    if children.len() == 1 {
+        DockTree::new(children.into_iter().next().unwrap().node)
+    } else {
+        DockTree::new(DockNode::Split {
+            orientation: Orientation::Horizontal,
+            children,
+        })
+    }
+}
+
 /// The factory layout: world and asset structure on the left, Viewport/Asset
 /// Preview/Game View over Assets/Log/Debugger/Profiler/Timeline/Animation/Build/
 /// Tasks in the center, Inspector on the right.
 pub fn default_tree() -> DockTree {
-    DockTree::new(DockNode::Split {
-        orientation: Orientation::Horizontal,
-        children: vec![
-            child(
-                0.24,
-                DockNode::leaf_tabs(vec![
-                    WORLD_HIERARCHY.to_string(),
-                    ASSET_STRUCTURE.to_string(),
-                ]),
-            ),
-            child(
-                0.50,
-                DockNode::Split {
-                    orientation: Orientation::Vertical,
-                    children: vec![
-                        child(
-                            0.60,
-                            DockNode::leaf_tabs(vec![
-                                VIEWPORT.to_string(),
-                                ASSET_PREVIEW.to_string(),
-                                GAME_VIEW.to_string(),
-                            ]),
-                        ),
-                        child(
-                            0.40,
-                            DockNode::leaf_tabs(vec![
-                                ASSETS.to_string(),
-                                LOG.to_string(),
-                                DEBUGGER.to_string(),
-                                PROFILER.to_string(),
-                                TIMELINE.to_string(),
-                                ANIMATION.to_string(),
-                                BUILD.to_string(),
-                                TASKS.to_string(),
-                            ]),
-                        ),
-                    ],
-                },
-            ),
-            child(0.26, DockNode::leaf(INSPECTOR)),
+    default_tree_for_availability(&PanelAvailability::all())
+}
+
+pub fn default_tree_for_availability(availability: &PanelAvailability) -> DockTree {
+    let left = leaf_for_available_tabs(availability, &[WORLD_HIERARCHY, ASSET_STRUCTURE]);
+    let render = leaf_for_available_tabs(availability, &[VIEWPORT, ASSET_PREVIEW, GAME_VIEW]);
+    let tools = leaf_for_available_tabs(
+        availability,
+        &[
+            ASSETS, LOG, DEBUGGER, PROFILER, TIMELINE, ANIMATION, BUILD, TASKS,
         ],
-    })
+    );
+    let right = leaf_for_available_tabs(availability, &[INSPECTOR]);
+
+    let center = match (render, tools) {
+        (Some(render), Some(tools)) => Some(DockNode::Split {
+            orientation: Orientation::Vertical,
+            children: vec![child(0.60, render), child(0.40, tools)],
+        }),
+        (Some(render), None) => Some(render),
+        (None, Some(tools)) => Some(tools),
+        (None, None) => None,
+    };
+
+    let mut children = Vec::new();
+    if let Some(left) = left {
+        children.push(child(0.24, left));
+    }
+    if let Some(center) = center {
+        children.push(child(0.50, center));
+    }
+    if let Some(right) = right {
+        children.push(child(0.26, right));
+    }
+    horizontal_root(children)
 }
 
 #[cfg(test)]
@@ -269,6 +356,36 @@ mod tests {
         let mut known: Vec<String> = descriptors().iter().map(|d| d.id.to_string()).collect();
         known.sort();
         assert_eq!(mounted, known);
+    }
+
+    #[test]
+    fn package_aware_default_tree_mounts_only_available_panels() {
+        let packages = acacia_engine_packages::resolve_engine_packages(["acacia-render"]).unwrap();
+        let availability = PanelAvailability::for_packages(&packages);
+        let tree = default_tree_for_availability(&availability);
+        let mounted = tree.mounted_panels();
+
+        assert!(mounted.contains(&VIEWPORT.to_string()));
+        assert!(mounted.contains(&GAME_VIEW.to_string()));
+        assert!(!mounted.contains(&TIMELINE.to_string()));
+        assert!(!mounted.contains(&ANIMATION.to_string()));
+        assert!(!mounted.contains(&BUILD.to_string()));
+    }
+
+    #[test]
+    fn render_panels_are_hidden_without_render_package() {
+        let packages =
+            acacia_engine_packages::resolve_engine_packages(std::iter::empty::<&str>()).unwrap();
+        let availability = PanelAvailability::for_packages(&packages);
+        let tree = default_tree_for_availability(&availability);
+        let mounted = tree.mounted_panels();
+
+        assert!(!mounted.contains(&VIEWPORT.to_string()));
+        assert!(!mounted.contains(&ASSET_PREVIEW.to_string()));
+        assert!(!mounted.contains(&GAME_VIEW.to_string()));
+        assert!(mounted.contains(&WORLD_HIERARCHY.to_string()));
+        assert!(mounted.contains(&INSPECTOR.to_string()));
+        assert!(mounted.contains(&TASKS.to_string()));
     }
 
     #[test]

@@ -63,34 +63,40 @@ pub fn save(project_root: &Path, tree: &DockTree, floating: &[String]) -> std::i
 ///
 /// No migration or partial repair happens here. The restored `floating` set is
 /// exactly the saved current-v1 floating set after validation.
-pub fn load(project_root: &Path) -> Option<RestoredLayout> {
+pub fn load(
+    project_root: &Path,
+    availability: &registry::PanelAvailability,
+) -> Option<RestoredLayout> {
     let text = fs::read_to_string(layout_path(project_root)).ok()?;
     let file: LayoutFile = toml::from_str(&text).ok()?;
-    validate_layout_file(&file)?;
+    validate_layout_file(&file, availability)?;
     Some(RestoredLayout {
         tree: DockTree::new(file.root),
         floating: file.floating,
     })
 }
 
-fn validate_layout_file(file: &LayoutFile) -> Option<()> {
+fn validate_layout_file(
+    file: &LayoutFile,
+    availability: &registry::PanelAvailability,
+) -> Option<()> {
     let mut docked = Vec::new();
-    collect_docked_panels(&file.root, &mut docked)?;
+    collect_docked_panels(&file.root, availability, &mut docked)?;
 
     let mut all = docked.clone();
     for panel in &file.floating {
-        if registry::descriptor(panel).is_none() || all.iter().any(|seen| seen == panel) {
+        if !availability.contains(panel) || all.iter().any(|seen| seen == panel) {
             return None;
         }
         all.push(panel.clone());
     }
 
-    for descriptor in registry::descriptors() {
-        if !all.iter().any(|panel| panel == descriptor.id) {
+    for id in availability.descriptor_ids() {
+        if !all.iter().any(|panel| panel == id) {
             return None;
         }
     }
-    if all.len() != registry::descriptors().len() {
+    if all.len() != availability.descriptor_ids().count() {
         return None;
     }
 
@@ -104,7 +110,11 @@ fn validate_layout_file(file: &LayoutFile) -> Option<()> {
     Some(())
 }
 
-fn collect_docked_panels(node: &DockNode, docked: &mut Vec<String>) -> Option<()> {
+fn collect_docked_panels(
+    node: &DockNode,
+    availability: &registry::PanelAvailability,
+    docked: &mut Vec<String>,
+) -> Option<()> {
     match node {
         DockNode::Leaf { tabs, .. } => {
             if tabs.is_empty() {
@@ -112,6 +122,9 @@ fn collect_docked_panels(node: &DockNode, docked: &mut Vec<String>) -> Option<()
             }
             let mut role = None;
             for tab in tabs {
+                if !availability.contains(tab) {
+                    return None;
+                }
                 let Some(descriptor) = registry::descriptor(tab) else {
                     return None;
                 };
@@ -135,7 +148,7 @@ fn collect_docked_panels(node: &DockNode, docked: &mut Vec<String>) -> Option<()
                 if !child.weight.is_finite() || child.weight <= 0.0 {
                     return None;
                 }
-                collect_docked_panels(&child.node, docked)?;
+                collect_docked_panels(&child.node, availability, docked)?;
             }
             Some(())
         }
@@ -169,12 +182,16 @@ mod tests {
         }
     }
 
+    fn all_panels() -> registry::PanelAvailability {
+        registry::PanelAvailability::all()
+    }
+
     #[test]
     fn save_then_load_round_trips_the_default_tree() {
         let project = TempProject::new("roundtrip");
         let tree = registry::default_tree();
         save(project.path(), &tree, &[]).unwrap();
-        let loaded = load(project.path()).expect("a saved layout loads");
+        let loaded = load(project.path(), &all_panels()).expect("a saved layout loads");
         assert_eq!(loaded.tree, tree);
         assert!(loaded.floating.is_empty());
     }
@@ -182,7 +199,7 @@ mod tests {
     #[test]
     fn load_missing_file_returns_none() {
         let project = TempProject::new("missing");
-        assert!(load(project.path()).is_none());
+        assert!(load(project.path(), &all_panels()).is_none());
     }
 
     #[test]
@@ -196,7 +213,7 @@ mod tests {
         )
         .unwrap();
         assert!(
-            load(project.path()).is_none(),
+            load(project.path(), &all_panels()).is_none(),
             "layouts mixing tool panels with Inspector panels are invalid"
         );
     }
@@ -212,7 +229,7 @@ mod tests {
             ],
         ));
         save(project.path(), &tree, &[]).unwrap();
-        assert!(load(project.path()).is_none());
+        assert!(load(project.path(), &all_panels()).is_none());
     }
 
     #[test]
@@ -225,7 +242,22 @@ mod tests {
             "floating = []\n[root]\nkind = \"leaf\"\ntabs = [\"viewport\"]\nselected = 0\n",
         )
         .unwrap();
-        assert!(load(project.path()).is_none());
+        assert!(load(project.path(), &all_panels()).is_none());
+    }
+
+    #[test]
+    fn load_rejects_panels_disabled_by_current_packages() {
+        let project = TempProject::new("disabled-panel");
+        let tree = registry::default_tree();
+        save(project.path(), &tree, &[]).unwrap();
+
+        let packages = acacia_engine_packages::resolve_engine_packages(["acacia-render"]).unwrap();
+        let availability = registry::PanelAvailability::for_packages(&packages);
+
+        assert!(
+            load(project.path(), &availability).is_none(),
+            "a layout saved with Timeline/Animation/Build must not load when those packages are disabled"
+        );
     }
 
     #[test]
@@ -234,7 +266,7 @@ mod tests {
         let mut tree = registry::default_tree();
         tree.close_panel(registry::INSPECTOR);
         save(project.path(), &tree, &[registry::INSPECTOR.to_string()]).unwrap();
-        let loaded = load(project.path()).expect("a layout with a float loads");
+        let loaded = load(project.path(), &all_panels()).expect("a layout with a float loads");
         assert!(
             !loaded.tree.is_mounted(registry::INSPECTOR),
             "a floating panel is not also docked"
@@ -251,7 +283,7 @@ mod tests {
         let project = TempProject::new("unknown-floating");
         let tree = registry::default_tree();
         save(project.path(), &tree, &["ghost".to_string()]).unwrap();
-        assert!(load(project.path()).is_none());
+        assert!(load(project.path(), &all_panels()).is_none());
     }
 
     #[test]
@@ -259,7 +291,7 @@ mod tests {
         let project = TempProject::new("docked-and-floating");
         let tree = registry::default_tree();
         save(project.path(), &tree, &[registry::INSPECTOR.to_string()]).unwrap();
-        assert!(load(project.path()).is_none());
+        assert!(load(project.path(), &all_panels()).is_none());
     }
 
     #[test]
@@ -273,7 +305,7 @@ mod tests {
              [root]\nkind = \"leaf\"\ntabs = [\"viewport\", \"viewport\"]\nselected = 0\n",
         )
         .unwrap();
-        assert!(load(project.path()).is_none());
+        assert!(load(project.path(), &all_panels()).is_none());
     }
 
     #[test]
@@ -286,6 +318,6 @@ mod tests {
             "[root]\nkind = \"leaf\"\ntabs = [\"viewport\"]\nselected = 0\n",
         )
         .unwrap();
-        assert!(load(project.path()).is_none());
+        assert!(load(project.path(), &all_panels()).is_none());
     }
 }

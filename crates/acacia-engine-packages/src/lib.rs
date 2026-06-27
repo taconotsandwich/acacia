@@ -130,6 +130,15 @@ pub static CATALOG: &[EnginePackageSpec] = &[
         runtime_features: &["rendering-3d"],
     },
     EnginePackageSpec {
+        id: "acacia-terrain",
+        display_name: "Terrain",
+        description: "3D terrain components, terrain data, terrain tile streaming, CPU sampling, and terrain render features.",
+        kind: EnginePackageKind::Optional,
+        domain: EnginePackageDomain::Feature,
+        requires: &["acacia-render3d"],
+        runtime_features: &["terrain", "terrain-3d"],
+    },
+    EnginePackageSpec {
         id: "acacia-ui",
         display_name: "UI",
         description: "General-node UI documents, HTML/CSS layout, painting, and UI input routing.",
@@ -173,6 +182,15 @@ pub static CATALOG: &[EnginePackageSpec] = &[
         domain: EnginePackageDomain::Feature,
         requires: &[REQUIRED_ENGINE_PACKAGE],
         runtime_features: &["physics-3d"],
+    },
+    EnginePackageSpec {
+        id: "acacia-cloth",
+        display_name: "Cloth",
+        description: "3D cloth simulation, cloth mesh output, and cloth FFI editing APIs.",
+        kind: EnginePackageKind::Optional,
+        domain: EnginePackageDomain::Feature,
+        requires: &["acacia-render3d", "acacia-physics3d"],
+        runtime_features: &["cloth"],
     },
     EnginePackageSpec {
         id: "acacia-animation",
@@ -236,6 +254,24 @@ pub static CATALOG: &[EnginePackageSpec] = &[
         domain: EnginePackageDomain::Feature,
         requires: &[REQUIRED_ENGINE_PACKAGE],
         runtime_features: &["persistence"],
+    },
+    EnginePackageSpec {
+        id: "acacia-behavior",
+        display_name: "Behavior",
+        description: "Behavior graph assets, behavior runners, leaf binding, and behavior authoring metadata.",
+        kind: EnginePackageKind::Optional,
+        domain: EnginePackageDomain::Feature,
+        requires: &[REQUIRED_ENGINE_PACKAGE],
+        runtime_features: &["behavior"],
+    },
+    EnginePackageSpec {
+        id: "acacia-collections",
+        display_name: "Collections",
+        description: "Spatial collections, bounded containers, collection FFI handles, and native query helpers.",
+        kind: EnginePackageKind::Optional,
+        domain: EnginePackageDomain::Feature,
+        requires: &[REQUIRED_ENGINE_PACKAGE],
+        runtime_features: &["collections"],
     },
     EnginePackageSpec {
         id: "acacia-particles2d",
@@ -573,6 +609,10 @@ mod tests {
             "physics-2d",
             "navigation-2d",
             "cinemachine",
+            "terrain",
+            "cloth",
+            "behavior",
+            "collections",
         ] {
             let err = resolve_engine_packages([id]).unwrap_err();
             if id == "engine" {
@@ -641,6 +681,35 @@ mod tests {
         assert!(resolved.contains("acacia-render3d"));
         assert!(runtime_cargo_features_for_package("acacia-render").contains(&"rendering"));
         assert!(runtime_cargo_features_for_package("acacia-render3d").contains(&"rendering-3d"));
+    }
+
+    #[test]
+    fn terrain_is_its_own_3d_render_package() {
+        let resolved = resolve_engine_packages(["acacia-terrain"]).unwrap();
+        assert!(resolved.contains("acacia-render"));
+        assert!(resolved.contains("acacia-render3d"));
+        assert!(resolved.contains("acacia-terrain"));
+        let features = runtime_cargo_features_for_package("acacia-terrain");
+        assert!(features.contains(&"terrain"));
+        assert!(features.contains(&"terrain-3d"));
+    }
+
+    #[test]
+    fn cloth_is_its_own_3d_package() {
+        let resolved = resolve_engine_packages(["acacia-cloth"]).unwrap();
+        assert!(resolved.contains("acacia-render3d"));
+        assert!(resolved.contains("acacia-physics3d"));
+        assert!(resolved.contains("acacia-cloth"));
+        assert!(runtime_cargo_features_for_package("acacia-cloth").contains(&"cloth"));
+    }
+
+    #[test]
+    fn behavior_and_collections_are_explicit_feature_packages() {
+        let resolved = resolve_engine_packages(["acacia-behavior", "acacia-collections"]).unwrap();
+        assert!(resolved.contains("acacia-behavior"));
+        assert!(resolved.contains("acacia-collections"));
+        assert!(runtime_cargo_features_for_package("acacia-behavior").contains(&"behavior"));
+        assert!(runtime_cargo_features_for_package("acacia-collections").contains(&"collections"));
     }
 
     #[test]
