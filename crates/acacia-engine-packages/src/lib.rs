@@ -207,7 +207,7 @@ pub static CATALOG: &[EnginePackageSpec] = &[
         description: "Timeline assets, tracks, clips, director runtime sequencing, and timeline editor windows.",
         kind: EnginePackageKind::Optional,
         domain: EnginePackageDomain::Feature,
-        requires: &["acacia-animation"],
+        requires: &["acacia-animation", "acacia-audio"],
         runtime_features: &["acacia-timeline"],
     },
     EnginePackageSpec {
@@ -684,6 +684,14 @@ mod tests {
         assert!(runtime_cargo_features_for_package("acacia-behavior").contains(&"acacia-behavior"));
         assert!(runtime_cargo_features_for_package("acacia-collections")
             .contains(&"acacia-collections"));
+    }
+
+    #[test]
+    fn timeline_includes_audio_track_dependency() {
+        let resolved = resolve_engine_packages(["acacia-timeline"]).unwrap();
+        assert!(resolved.contains("acacia-animation"));
+        assert!(resolved.contains("acacia-audio"));
+        assert!(resolved.contains("acacia-timeline"));
     }
 
     #[test]
