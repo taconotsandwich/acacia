@@ -127,6 +127,57 @@ fn ui_world() -> NodeFile {
     toml::from_str(UI_SCENE).expect("parse UI world")
 }
 
+const CAMERA_UI_SCENE: &str = r#"[node_file]
+id = "00000000-0000-0000-0000-0000000000af"
+name = "CameraUiTest"
+format_version = 1
+
+[[node]]
+id = "00000000-0000-0000-0000-0000000000c1"
+name = "UI Camera"
+order = 0
+dimension = "2d"
+
+[node.transform_2d]
+position = [0.0, 0.0]
+rotation = 0.0
+scale = [1.0, 1.0]
+
+[node.components.Camera2D]
+Enabled = true
+BackgroundR = 0.0
+BackgroundG = 0.0
+BackgroundB = 0.0
+BackgroundA = 1.0
+Zoom = 1.0
+Priority = 0
+
+[[node]]
+id = "00000000-0000-0000-0000-0000000000c2"
+name = "HUD Camera Canvas"
+order = 1
+dimension = "general"
+
+[node.components.UICanvas]
+Document = "11111111-1111-4111-8111-111111111111"
+RenderMode = "ScreenSpaceCamera"
+ScaleMode = "ScaleWithScreenSize"
+TargetWindow = 0
+SortOrder = 0
+ReferenceResolution = [960.0, 540.0]
+ScreenMatchMode = "MatchWidthOrHeight"
+MatchWidthOrHeight = 0.5
+PixelsPerUnit = 100.0
+WorldSize = [1.0, 1.0]
+DepthTest = false
+FaceCamera = false
+TargetCamera = "00000000-0000-0000-0000-0000000000c1"
+"#;
+
+fn camera_ui_world() -> NodeFile {
+    toml::from_str(CAMERA_UI_SCENE).expect("parse camera UI world")
+}
+
 const WORLD_UI_SCENE: &str = r#"[node_file]
 id = "00000000-0000-0000-0000-0000000000ae"
 name = "WorldUiTest"
@@ -254,6 +305,31 @@ fn editor_viewport_renders_screen_space_overlay_pixels() {
     assert!(
         has_red_ui_pixel(&bytes),
         "World View must render authored screen-space UI; canvases={canvases}, cached_documents={cached_documents}, loaded_documents={loaded_documents}, mounted={mounted}, entries={entries}, batches={batches}, rects={rects}"
+    );
+}
+
+#[test]
+fn editor_viewport_renders_screen_space_camera_pixels_in_2d_authoring_view() {
+    let mut renderer = ViewportRenderer::new(WIDTH, HEIGHT);
+    if !renderer.gpu_ready() {
+        eprintln!("skipping editor screen-space camera UI render test: no GPU adapter available");
+        return;
+    }
+
+    let project = tempfile::tempdir().expect("create temp project");
+    write_ui_fixture(project.path());
+
+    renderer.set_project_root(project.path().to_path_buf());
+    renderer
+        .set_world(&camera_ui_world())
+        .expect("load screen-space camera UI world");
+
+    let bytes = render_ready(&mut renderer);
+    let (canvases, cached_documents, loaded_documents, mounted, entries, batches, rects) =
+        renderer.ui_screen_camera_debug_counts();
+    assert!(
+        has_red_ui_pixel(&bytes),
+        "World View must render 2D ScreenSpaceCamera UI through the editor authoring preview; canvases={canvases}, cached_documents={cached_documents}, loaded_documents={loaded_documents}, mounted={mounted}, entries={entries}, batches={batches}, rects={rects}"
     );
 }
 

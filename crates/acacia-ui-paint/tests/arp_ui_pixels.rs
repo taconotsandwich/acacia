@@ -491,7 +491,10 @@ fn gpu_ui_screen_camera_rect_respects_entry_screen_rect() {
     );
 }
 
-fn targeted_screen_camera_pixel(authoring_preview: bool) -> Option<[u8; 4]> {
+fn targeted_screen_camera_pixel(
+    authoring_preview: bool,
+    insert_current_camera: bool,
+) -> Option<[u8; 4]> {
     let _guard = gpu_test_lock();
     let gpu = try_init_gpu()?;
     let width = 64u32;
@@ -527,8 +530,18 @@ fn targeted_screen_camera_pixel(authoring_preview: bool) -> Option<[u8; 4]> {
         wgpu::TextureFormat::Depth32Float,
     );
     let mut gpu_buffers = UiGpuBuffers::new();
-    gpu_buffers.ensure_buffers(gpu.device(), 1, 1, 0, 0, 0, &pipeline_res);
+    let screen_rect = authoring_preview.then_some([0, 0, width, height]);
+    let view_index = if screen_rect.is_some() { 1 } else { 0 };
+    gpu_buffers.ensure_buffers(gpu.device(), view_index + 1, 1, 0, 0, 0, &pipeline_res);
     gpu_buffers.upload_view_matrix(gpu.queue(), width as f32, height as f32);
+    if view_index != 0 {
+        gpu_buffers.upload_orthographic_view_matrix_at(
+            gpu.queue(),
+            view_index,
+            width as f32,
+            height as f32,
+        );
+    }
 
     let mut draw_list = UiDrawList::new();
     draw_list.rect_instances.push(UiRectInstance {
@@ -557,9 +570,9 @@ fn targeted_screen_camera_pixel(authoring_preview: bool) -> Option<[u8; 4]> {
         sort_order: 0,
         target_camera: Some(authored_camera),
         world_placement: None,
-        view_index: 0,
+        view_index: view_index as u32,
         layout_size: [width as f32, height as f32],
-        screen_rect: None,
+        screen_rect,
         pixels_per_unit: 100.0,
         world_size: [1.0, 1.0],
         depth_test: true,
@@ -568,11 +581,13 @@ fn targeted_screen_camera_pixel(authoring_preview: bool) -> Option<[u8; 4]> {
         batch_count: 1,
     });
 
-    world.insert_resource(CurrentRenderCamera {
-        entity: Some(editor_camera),
-        is_main: true,
-        target_texture: None,
-    });
+    if insert_current_camera {
+        world.insert_resource(CurrentRenderCamera {
+            entity: Some(editor_camera),
+            is_main: true,
+            target_texture: None,
+        });
+    }
     if authoring_preview {
         let mut preview = UiScreenCameraAuthoringPreview::default();
         preview.set_main_target(authored_camera, [0, 0, width, height], [width, height], 1.0);
@@ -612,7 +627,7 @@ fn targeted_screen_camera_pixel(authoring_preview: bool) -> Option<[u8; 4]> {
 
 #[test]
 fn gpu_ui_screen_camera_targeted_entry_is_filtered_without_authoring_preview() {
-    let Some(inside) = targeted_screen_camera_pixel(false) else {
+    let Some(inside) = targeted_screen_camera_pixel(false, true) else {
         return;
     };
 
@@ -621,13 +636,25 @@ fn gpu_ui_screen_camera_targeted_entry_is_filtered_without_authoring_preview() {
 
 #[test]
 fn gpu_ui_screen_camera_authoring_preview_paints_targeted_entry() {
-    let Some(inside) = targeted_screen_camera_pixel(true) else {
+    let Some(inside) = targeted_screen_camera_pixel(true, true) else {
         return;
     };
 
     assert!(
         inside[1] > 200 && inside[0] < 40 && inside[2] < 40 && inside[3] == 255,
         "expected green targeted screen-camera UI pixel, got {inside:?}"
+    );
+}
+
+#[test]
+fn gpu_ui_screen_camera_authoring_preview_paints_without_current_3d_camera() {
+    let Some(inside) = targeted_screen_camera_pixel(true, false) else {
+        return;
+    };
+
+    assert!(
+        inside[1] > 200 && inside[0] < 40 && inside[2] < 40 && inside[3] == 255,
+        "expected green 2D authoring screen-camera UI pixel, got {inside:?}"
     );
 }
 

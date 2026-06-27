@@ -332,16 +332,17 @@ fn entry_targets_render_window(
 
 fn screen_camera_entry_targets_current_camera(
     entry: &UiCanvasDrawEntry,
-    current_camera: &CurrentRenderCamera,
+    current_camera: Option<&CurrentRenderCamera>,
     current_view: Option<&CurrentRenderView>,
     authoring_preview: bool,
 ) -> bool {
     let Some(target_camera) = entry.target_camera else {
         return false;
     };
-    Some(target_camera) == current_camera.entity
+    current_camera.is_some_and(|camera| Some(target_camera) == camera.entity)
         || current_view.is_some_and(|view| view.entity == Some(target_camera))
-        || (authoring_preview && current_camera.is_main)
+        || (authoring_preview
+            && (entry.screen_rect.is_some() || current_camera.is_some_and(|camera| camera.is_main)))
 }
 
 fn local_from_canvas_pixels(entry: &UiCanvasDrawEntry) -> Mat4 {
@@ -583,14 +584,10 @@ impl RenderFeature for UiScreenCameraFeature {
                 let Some(gpu_buffers) = world.get_resource::<UiGpuBuffers>() else {
                     return;
                 };
-                let Some(current_camera) =
-                    world.get_resource::<acacia_render::CurrentRenderCamera>()
-                else {
-                    return;
-                };
                 if camera_list.entries.is_empty() {
                     return;
                 }
+                let current_camera = world.get_resource::<acacia_render::CurrentRenderCamera>();
                 let render_window = current_render_window(world);
                 let target_size = screen_target_size(world);
                 let current_view = world.get_resource::<CurrentRenderView>();
