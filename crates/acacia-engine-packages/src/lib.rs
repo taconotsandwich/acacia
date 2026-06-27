@@ -103,12 +103,21 @@ pub static CATALOG: &[EnginePackageSpec] = &[
         runtime_features: &["input"],
     },
     EnginePackageSpec {
+        id: "acacia-render",
+        display_name: "Rendering",
+        description: "Shared renderer, viewport authoring view modes, render graph, GPU resources, meshes, materials, and images.",
+        kind: EnginePackageKind::Optional,
+        domain: EnginePackageDomain::Feature,
+        requires: &[REQUIRED_ENGINE_PACKAGE],
+        runtime_features: &["rendering"],
+    },
+    EnginePackageSpec {
         id: "acacia-render2d",
         display_name: "2D Rendering",
         description: "2D renderer, sprites, tilemaps, Camera2D, 2D materials, and 2D lighting.",
         kind: EnginePackageKind::Optional,
         domain: EnginePackageDomain::Feature,
-        requires: &[REQUIRED_ENGINE_PACKAGE],
+        requires: &["acacia-render"],
         runtime_features: &["rendering-2d", "tilemap", "lighting-2d"],
     },
     EnginePackageSpec {
@@ -117,7 +126,7 @@ pub static CATALOG: &[EnginePackageSpec] = &[
         description: "3D renderer, meshes, materials, lights, Camera3D, sky, and post effects.",
         kind: EnginePackageKind::Optional,
         domain: EnginePackageDomain::Feature,
-        requires: &[REQUIRED_ENGINE_PACKAGE],
+        requires: &["acacia-render"],
         runtime_features: &["rendering-3d"],
     },
     EnginePackageSpec {
@@ -540,6 +549,7 @@ mod tests {
         assert!(resolved.contains("acacia-editor"));
         assert!(resolved.contains("acacia-ui"));
         assert!(resolved.contains("acacia-input"));
+        assert!(!resolved.contains("acacia-render"));
         assert!(!resolved.contains("acacia-render2d"));
         assert!(!resolved.contains("acacia-render3d"));
     }
@@ -557,6 +567,7 @@ mod tests {
     fn rejects_removed_old_package_ids() {
         for id in [
             "engine",
+            "rendering",
             "rendering-2d",
             "rendering-3d",
             "physics-2d",
@@ -611,10 +622,25 @@ mod tests {
 
     #[test]
     fn render2d_package_owns_tilemap_and_lighting_runtime_features() {
+        let resolved = resolve_engine_packages(["acacia-render2d"]).unwrap();
+        assert!(resolved.contains("acacia-render"));
+        assert!(resolved.contains("acacia-render2d"));
+
+        let shared_features = runtime_cargo_features_for_package("acacia-render");
+        assert!(shared_features.contains(&"rendering"));
         let features = runtime_cargo_features_for_package("acacia-render2d");
         assert!(features.contains(&"rendering-2d"));
         assert!(features.contains(&"tilemap"));
         assert!(features.contains(&"lighting-2d"));
+    }
+
+    #[test]
+    fn render3d_package_depends_on_shared_rendering() {
+        let resolved = resolve_engine_packages(["acacia-render3d"]).unwrap();
+        assert!(resolved.contains("acacia-render"));
+        assert!(resolved.contains("acacia-render3d"));
+        assert!(runtime_cargo_features_for_package("acacia-render").contains(&"rendering"));
+        assert!(runtime_cargo_features_for_package("acacia-render3d").contains(&"rendering-3d"));
     }
 
     #[test]

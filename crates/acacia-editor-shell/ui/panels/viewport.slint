@@ -241,7 +241,7 @@ export component ViewportPanel inherits Rectangle {
                 }
             }
 
-            Rectangle {
+            if EditorBridge.can-use-render-view-mode: Rectangle {
                 x: 8px;
                 y: 8px + Theme.icon-button-size + 6px;
                 width: view-group.preferred-width;

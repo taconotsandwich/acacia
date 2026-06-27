@@ -742,6 +742,7 @@ impl RuntimeConfig {
                 "acacia-core".to_string(),
                 "acacia-editor".to_string(),
                 "acacia-input".to_string(),
+                "acacia-render".to_string(),
                 "acacia-render3d".to_string(),
                 "acacia-ui".to_string(),
                 "acacia-physics3d".to_string(),
@@ -760,7 +761,8 @@ impl RuntimeConfig {
 
     #[cfg_attr(not(feature = "engine-package-rendering"), allow(dead_code))]
     fn has_rendering(&self) -> bool {
-        self.has_package("acacia-render2d")
+        self.has_package("acacia-render")
+            || self.has_package("acacia-render2d")
             || self.has_package("acacia-render3d")
             || self.has_package("acacia-ui")
             || self.has_package("acacia-video")
@@ -3016,6 +3018,7 @@ mod tests {
             "acacia-core",
             "acacia-editor",
             "acacia-input",
+            "acacia-render",
             "acacia-render2d",
             "acacia-ui",
             "acacia-physics2d",

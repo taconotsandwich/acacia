@@ -1678,6 +1678,7 @@ mod tests {
         let packages = manifest.resolve_engine_packages().unwrap();
         assert!(packages.contains("acacia-core"));
         assert!(packages.contains("acacia-editor"));
+        assert!(packages.contains("acacia-render"));
         assert!(packages.contains("acacia-render2d"));
         assert!(packages.contains("acacia-navigation2d"));
         assert!(!packages.contains("acacia-render3d"));
@@ -1735,6 +1736,7 @@ mod tests {
 
         let parsed = crate::manifest::ProjectManifest::load(&project_path).unwrap();
         let packages = parsed.resolve_engine_packages().unwrap();
+        assert!(packages.contains("acacia-render"));
         assert!(packages.contains("acacia-render3d"));
         assert!(!packages.contains("acacia-render2d"));
     }
