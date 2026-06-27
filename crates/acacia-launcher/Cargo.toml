@@ -1,0 +1,30 @@
+[package]
+name = "acacia-launcher"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "acacia-launcher"
+path = "src/main.rs"
+
+[dependencies]
+acacia-engine-packages = { path = "../acacia-engine-packages" }
+acacia-project = { path = "../acacia-project" }
+dirs = { workspace = true }
+opener = { version = "0.8", features = ["reveal"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+slint = "1.16"
+thiserror = { workspace = true }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-foundation = { version = "0.3.2", features = ["NSError", "NSFileManager", "NSURL"] }
+
+[target.'cfg(not(target_os = "macos"))'.dependencies]
+trash = "5.2.6"
+
+[dev-dependencies]
+tempfile = { workspace = true }
+
+[build-dependencies]
+slint-build = "1.16"

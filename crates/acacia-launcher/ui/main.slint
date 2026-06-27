@@ -1,0 +1,449 @@
+import { ListView } from "std-widgets.slint";
+
+export struct ProjectRow {
+    name: string,
+    path: string,
+    status: string,
+    details: string,
+    valid: bool,
+    external: bool,
+}
+
+component ActionButton inherits Rectangle {
+    in property <string> text;
+    in property <bool> enabled: true;
+    callback clicked;
+
+    height: 32px;
+    min-width: 88px;
+    border-radius: 4px;
+    border-width: 1px;
+    border-color: enabled ? #3f4652 : #282c33;
+    background: enabled ? (touch.has-hover ? #2d3440 : #242a33) : #16191f;
+
+    Text {
+        text: root.text;
+        color: root.enabled ? #e7edf7 : #6e7684;
+        font-size: 13px;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+
+    touch := TouchArea {
+        mouse-cursor: root.enabled ? MouseCursor.pointer : MouseCursor.default;
+        clicked => {
+            if (root.enabled) {
+                root.clicked();
+            }
+        }
+    }
+}
+
+component LabelField inherits Rectangle {
+    in property <string> label;
+    in-out property <string> value;
+    in property <string> placeholder;
+
+    height: 58px;
+    background: transparent;
+
+    VerticalLayout {
+        spacing: 6px;
+        Text {
+            text: root.label;
+            color: #9aa4b4;
+            font-size: 12px;
+            font-weight: 600;
+        }
+        Rectangle {
+            height: 30px;
+            border-radius: 4px;
+            border-width: 1px;
+            border-color: input.has-focus ? #74a7ff : #343b47;
+            background: #101319;
+            input := TextInput {
+                x: 8px;
+                y: 5px;
+                width: parent.width - 16px;
+                height: 22px;
+                text <=> root.value;
+                color: #e7edf7;
+                font-size: 13px;
+            }
+            if root.value == "" && !input.has-focus: Text {
+                x: 8px;
+                y: 5px;
+                width: parent.width - 16px;
+                height: 22px;
+                text: root.placeholder;
+                color: #626b78;
+                font-size: 13px;
+                vertical-alignment: center;
+            }
+        }
+    }
+}
+
+component ProjectCard inherits Rectangle {
+    in property <ProjectRow> project;
+    in property <bool> selected;
+    callback clicked;
+
+    height: 72px;
+    border-radius: 4px;
+    border-width: 1px;
+    border-color: selected ? #74a7ff : (touch.has-hover ? #485264 : #282e38);
+    background: selected ? #1d2a3a : (touch.has-hover ? #171d25 : #11151b);
+
+    HorizontalLayout {
+        padding: 10px;
+        spacing: 10px;
+        Rectangle {
+            width: 7px;
+            border-radius: 3px;
+            background: root.project.valid ? #3ddc84 : #ffb44d;
+        }
+        VerticalLayout {
+            spacing: 4px;
+            Text {
+                text: root.project.name;
+                color: #f3f6fb;
+                font-size: 14px;
+                font-weight: 700;
+                overflow: elide;
+            }
+            Text {
+                text: root.project.path;
+                color: #9aa4b4;
+                font-size: 12px;
+                overflow: elide;
+            }
+            Text {
+                text: root.project.external ? "External" : root.project.status;
+                color: root.project.valid ? #9aa4b4 : #ffca7a;
+                font-size: 11px;
+                overflow: elide;
+            }
+        }
+    }
+
+    touch := TouchArea {
+        mouse-cursor: MouseCursor.pointer;
+        clicked => {
+            root.clicked();
+        }
+    }
+}
+
+export component AppWindow inherits Window {
+    title: "Acacia Launcher";
+    width: 1120px;
+    height: 720px;
+    background: #0b0d11;
+
+    in-out property <[ProjectRow]> projects;
+    in-out property <int> selected-index: -1;
+    in-out property <string> project-root;
+    in-out property <string> editor-path;
+    in-out property <string> new-project-name;
+    in-out property <string> external-project-path;
+    in-out property <string> status-message;
+    in property <string> selected-name;
+    in property <string> selected-path;
+    in property <string> selected-status;
+    in property <string> selected-details;
+    in property <bool> selected-valid;
+    in property <bool> has-selection: false;
+    in-out property <bool> confirm-delete: false;
+    in-out property <string> pending-delete-name;
+
+    callback refresh();
+    callback apply-project-root(string);
+    callback apply-editor-path(string);
+    callback create-project(string, bool);
+    callback add-external-project(string);
+    callback open-selected(int);
+    callback reveal-selected(int);
+    callback request-delete-selected(int);
+    callback confirm-delete-selected(int);
+    callback cancel-delete();
+    callback select-project(int);
+
+    VerticalLayout {
+        padding: 18px;
+        spacing: 14px;
+
+        HorizontalLayout {
+            height: 42px;
+            spacing: 12px;
+            VerticalLayout {
+                Text {
+                    text: "Acacia";
+                    color: #f7f9fc;
+                    font-size: 24px;
+                    font-weight: 800;
+                }
+                Text {
+                    text: "Local project manager";
+                    color: #9aa4b4;
+                    font-size: 12px;
+                }
+            }
+            Rectangle {
+                horizontal-stretch: 1;
+                background: transparent;
+            }
+            ActionButton {
+                text: "Refresh";
+                clicked => {
+                    root.refresh();
+                }
+            }
+        }
+
+        HorizontalLayout {
+            spacing: 14px;
+
+            Rectangle {
+                width: 360px;
+                background: #0f1319;
+                border-color: #242a33;
+                border-width: 1px;
+                border-radius: 6px;
+
+                VerticalLayout {
+                    padding: 12px;
+                    spacing: 10px;
+                    Text {
+                        text: "Projects";
+                        color: #f3f6fb;
+                        font-size: 15px;
+                        font-weight: 700;
+                    }
+                    ListView {
+                        height: 100%;
+                        for project[index] in root.projects: ProjectCard {
+                            project: project;
+                            selected: root.selected-index == index;
+                            clicked => {
+                                root.selected-index = index;
+                                root.select-project(index);
+                            }
+                        }
+                    }
+                }
+            }
+
+            Rectangle {
+                background: #0f1319;
+                border-color: #242a33;
+                border-width: 1px;
+                border-radius: 6px;
+
+                VerticalLayout {
+                    padding: 14px;
+                    spacing: 14px;
+
+                    HorizontalLayout {
+                        spacing: 10px;
+                        Text {
+                            text: root.has-selection ? root.selected-name : "No project selected";
+                            color: #f3f6fb;
+                            font-size: 20px;
+                            font-weight: 800;
+                            horizontal-stretch: 1;
+                            overflow: elide;
+                        }
+                        ActionButton {
+                            text: "Open";
+                            enabled: root.has-selection && root.selected-valid;
+                            clicked => {
+                                root.open-selected(root.selected-index);
+                            }
+                        }
+                        ActionButton {
+                            text: "Reveal";
+                            enabled: root.has-selection;
+                            clicked => {
+                                root.reveal-selected(root.selected-index);
+                            }
+                        }
+                        ActionButton {
+                            text: "Delete";
+                            enabled: root.has-selection;
+                            clicked => {
+                                root.request-delete-selected(root.selected-index);
+                            }
+                        }
+                    }
+
+                    if root.confirm-delete: Rectangle {
+                        height: 52px;
+                        background: #1c1512;
+                        border-color: #7a3c27;
+                        border-width: 1px;
+                        border-radius: 4px;
+                        HorizontalLayout {
+                            padding: 10px;
+                            spacing: 10px;
+                            Text {
+                                text: "Move " + root.pending-delete-name + " to Trash?";
+                                color: #ffd8c7;
+                                font-size: 13px;
+                                font-weight: 700;
+                                vertical-alignment: center;
+                                horizontal-stretch: 1;
+                                overflow: elide;
+                            }
+                            ActionButton {
+                                text: "Cancel";
+                                clicked => {
+                                    root.cancel-delete();
+                                }
+                            }
+                            ActionButton {
+                                text: "Move to Trash";
+                                clicked => {
+                                    root.confirm-delete-selected(root.selected-index);
+                                }
+                            }
+                        }
+                    }
+
+                    Rectangle {
+                        height: 86px;
+                        background: #111720;
+                        border-color: #27303c;
+                        border-width: 1px;
+                        border-radius: 4px;
+                        VerticalLayout {
+                            padding: 10px;
+                            spacing: 4px;
+                            Text {
+                                text: root.has-selection ? root.selected-path : "Select a project from the list.";
+                                color: #c8d0dc;
+                                font-size: 13px;
+                                overflow: elide;
+                            }
+                            Text {
+                                text: root.has-selection ? root.selected-status : "";
+                                color: root.selected-valid ? #8fd7a7 : #ffca7a;
+                                font-size: 12px;
+                                overflow: elide;
+                            }
+                            Text {
+                                text: root.has-selection ? root.selected-details : "";
+                                color: #9aa4b4;
+                                font-size: 12px;
+                                wrap: word-wrap;
+                            }
+                        }
+                    }
+
+                    HorizontalLayout {
+                        spacing: 12px;
+                        LabelField {
+                            label: "Project root";
+                            value <=> root.project-root;
+                            placeholder: "~/Documents/Acacia";
+                            horizontal-stretch: 1;
+                        }
+                        ActionButton {
+                            text: "Apply Root";
+                            y: 23px;
+                            clicked => {
+                                root.apply-project-root(root.project-root);
+                            }
+                        }
+                    }
+
+                    HorizontalLayout {
+                        spacing: 12px;
+                        LabelField {
+                            label: "Editor app or executable";
+                            value <=> root.editor-path;
+                            placeholder: "target/dev-app/acacia.app";
+                            horizontal-stretch: 1;
+                        }
+                        ActionButton {
+                            text: "Apply Editor";
+                            y: 23px;
+                            clicked => {
+                                root.apply-editor-path(root.editor-path);
+                            }
+                        }
+                    }
+
+                    Rectangle {
+                        height: 1px;
+                        background: #242a33;
+                    }
+
+                    HorizontalLayout {
+                        spacing: 12px;
+                        LabelField {
+                            label: "New project";
+                            value <=> root.new-project-name;
+                            placeholder: "project name";
+                            horizontal-stretch: 1;
+                        }
+                        ActionButton {
+                            text: "Create 3D";
+                            y: 23px;
+                            clicked => {
+                                root.create-project(root.new-project-name, false);
+                            }
+                        }
+                        ActionButton {
+                            text: "Create 2D";
+                            y: 23px;
+                            clicked => {
+                                root.create-project(root.new-project-name, true);
+                            }
+                        }
+                    }
+
+                    HorizontalLayout {
+                        spacing: 12px;
+                        LabelField {
+                            label: "External project";
+                            value <=> root.external-project-path;
+                            placeholder: "/path/to/project";
+                            horizontal-stretch: 1;
+                        }
+                        ActionButton {
+                            text: "Add External";
+                            y: 23px;
+                            clicked => {
+                                root.add-external-project(root.external-project-path);
+                            }
+                        }
+                    }
+
+                    Rectangle {
+                        horizontal-stretch: 1;
+                        vertical-stretch: 1;
+                        background: transparent;
+                    }
+
+                    Rectangle {
+                        height: 34px;
+                        background: #111720;
+                        border-radius: 4px;
+                        border-color: #27303c;
+                        border-width: 1px;
+                        Text {
+                            x: 10px;
+                            y: 8px;
+                            width: parent.width - 20px;
+                            text: root.status-message;
+                            color: #c8d0dc;
+                            font-size: 12px;
+                            overflow: elide;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

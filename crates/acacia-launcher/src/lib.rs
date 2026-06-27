@@ -1,0 +1,936 @@
+use std::collections::{BTreeMap, BTreeSet};
+use std::fs::{self, File, OpenOptions};
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use acacia_engine_packages::enabled_platform_build_targets;
+use acacia_project::manifest::{ManifestError, ProjectManifest};
+use acacia_project::scaffold::{ScaffoldOptions, Template};
+use serde::{Deserialize, Serialize};
+
+#[cfg(target_os = "macos")]
+use objc2_foundation::{NSFileManager, NSURL};
+
+#[derive(Debug, thiserror::Error)]
+pub enum LauncherError {
+    #[error("launcher home directory is unavailable")]
+    MissingLauncherHome,
+
+    #[error("user home directory is unavailable")]
+    MissingUserHome,
+
+    #[error("project root must not be empty")]
+    EmptyProjectRoot,
+
+    #[error("project name must contain at least one letter or number")]
+    InvalidProjectName,
+
+    #[error("project already exists at {0}")]
+    ProjectAlreadyExists(String),
+
+    #[error("project does not exist at {0}")]
+    ProjectNotFound(String),
+
+    #[error("project at {path} is open in editor process {pid}")]
+    ProjectInUse { path: String, pid: u32 },
+
+    #[error("editor app path does not exist: {0}")]
+    EditorNotFound(String),
+
+    #[error("editor app bundle is missing Contents/MacOS/acacia: {0}")]
+    EditorBundleInvalid(String),
+
+    #[error("failed to read/write launcher config: {0}")]
+    ConfigIo(#[from] std::io::Error),
+
+    #[error("failed to parse launcher config: {0}")]
+    ConfigParse(#[from] serde_json::Error),
+
+    #[error("failed to create project: {0}")]
+    ProjectCreate(String),
+
+    #[error("failed to load project manifest: {0}")]
+    Manifest(#[from] ManifestError),
+
+    #[error("failed to move project to OS Trash: {0}")]
+    TrashFailed(String),
+
+    #[error("failed to reveal project: {0}")]
+    RevealFailed(String),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProjectRecord {
+    pub path: PathBuf,
+    #[serde(default)]
+    pub last_opened_unix: Option<u64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EditorSession {
+    pub project_path: PathBuf,
+    pub pid: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct LauncherConfig {
+    pub project_root: PathBuf,
+    pub known_projects: Vec<ProjectRecord>,
+    pub recent_projects: Vec<ProjectRecord>,
+    pub editor_path: Option<PathBuf>,
+    pub active_sessions: Vec<EditorSession>,
+}
+
+impl Default for LauncherConfig {
+    fn default() -> Self {
+        Self {
+            project_root: default_project_root(),
+            known_projects: Vec::new(),
+            recent_projects: Vec::new(),
+            editor_path: None,
+            active_sessions: Vec::new(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ProjectTemplate {
+    Default3D,
+    Game2D,
+}
+
+impl ProjectTemplate {
+    fn scaffold(self) -> Template {
+        match self {
+            Self::Default3D => Template::Default,
+            Self::Game2D => Template::Game2D,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ProjectInfo {
+    pub name: String,
+    pub path: PathBuf,
+    pub valid: bool,
+    pub external: bool,
+    pub status: String,
+    pub engine_packages: Vec<String>,
+    pub platform_targets: Vec<String>,
+    pub last_opened_unix: Option<u64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EditorLaunchPlan {
+    pub executable: PathBuf,
+    pub project_path: PathBuf,
+    pub log_path: PathBuf,
+}
+
+pub trait Trash {
+    fn move_to_trash(&self, path: &Path) -> Result<(), LauncherError>;
+}
+
+pub struct SystemTrash;
+
+impl Trash for SystemTrash {
+    fn move_to_trash(&self, path: &Path) -> Result<(), LauncherError> {
+        move_to_system_trash(path)
+    }
+}
+
+fn move_to_system_trash(path: &Path) -> Result<(), LauncherError> {
+    move_to_system_trash_platform(path)
+}
+
+#[cfg(target_os = "macos")]
+fn move_to_system_trash_platform(path: &Path) -> Result<(), LauncherError> {
+    let url = if path.is_dir() {
+        NSURL::from_directory_path(path)
+    } else {
+        NSURL::from_file_path(path)
+    }
+    .ok_or_else(|| LauncherError::TrashFailed(format!("invalid path: {}", path.display())))?;
+    let mut resulting_url = None;
+    NSFileManager::defaultManager()
+        .trashItemAtURL_resultingItemURL_error(&url, Some(&mut resulting_url))
+        .map_err(|err| LauncherError::TrashFailed(format!("{err:?}")))
+}
+
+#[cfg(not(target_os = "macos"))]
+fn move_to_system_trash_platform(path: &Path) -> Result<(), LauncherError> {
+    trash::delete(path).map_err(|err| LauncherError::TrashFailed(err.to_string()))
+}
+
+#[derive(Debug, Clone)]
+pub struct LauncherStore {
+    home: PathBuf,
+}
+
+impl LauncherStore {
+    pub fn default() -> Result<Self, LauncherError> {
+        let home = std::env::var_os("ACACIA_LAUNCHER_HOME")
+            .map(PathBuf::from)
+            .or_else(|| dirs::home_dir().map(|home| home.join(".acacia")))
+            .ok_or(LauncherError::MissingLauncherHome)?;
+        Ok(Self { home })
+    }
+
+    pub fn at(home: impl Into<PathBuf>) -> Self {
+        Self { home: home.into() }
+    }
+
+    pub fn home(&self) -> &Path {
+        &self.home
+    }
+
+    pub fn config_path(&self) -> PathBuf {
+        self.home.join("launcher.json")
+    }
+
+    pub fn logs_dir(&self) -> PathBuf {
+        self.home.join("logs")
+    }
+
+    pub fn cache_dir(&self) -> PathBuf {
+        self.home.join("cache")
+    }
+
+    pub fn templates_dir(&self) -> PathBuf {
+        self.home.join("templates")
+    }
+
+    pub fn ensure_dirs(&self) -> Result<(), LauncherError> {
+        fs::create_dir_all(&self.home)?;
+        fs::create_dir_all(self.logs_dir())?;
+        fs::create_dir_all(self.cache_dir())?;
+        fs::create_dir_all(self.templates_dir())?;
+        Ok(())
+    }
+
+    pub fn load_config(&self) -> Result<LauncherConfig, LauncherError> {
+        self.ensure_dirs()?;
+        let path = self.config_path();
+        if !path.exists() {
+            let config = LauncherConfig::default();
+            self.save_config(&config)?;
+            return Ok(config);
+        }
+        let text = fs::read_to_string(path)?;
+        let mut config: LauncherConfig = serde_json::from_str(&text)?;
+        config.project_root = expand_user_path(&config.project_root)?;
+        config.known_projects = normalize_records(std::mem::take(&mut config.known_projects))?;
+        config.recent_projects = normalize_records(std::mem::take(&mut config.recent_projects))?;
+        if let Some(path) = config.editor_path.take() {
+            config.editor_path = Some(expand_user_path(&path)?);
+        }
+        Ok(config)
+    }
+
+    pub fn save_config(&self, config: &LauncherConfig) -> Result<(), LauncherError> {
+        self.ensure_dirs()?;
+        let text = serde_json::to_string_pretty(config)?;
+        fs::write(self.config_path(), text)?;
+        Ok(())
+    }
+}
+
+fn normalize_records(records: Vec<ProjectRecord>) -> Result<Vec<ProjectRecord>, LauncherError> {
+    let mut seen = BTreeSet::new();
+    let mut normalized = Vec::new();
+    for record in records {
+        let path = expand_user_path(&record.path)?;
+        if seen.insert(path.clone()) {
+            normalized.push(ProjectRecord {
+                path,
+                last_opened_unix: record.last_opened_unix,
+            });
+        }
+    }
+    Ok(normalized)
+}
+
+pub fn launcher_home_default_path() -> Result<PathBuf, LauncherError> {
+    dirs::home_dir()
+        .map(|home| home.join(".acacia"))
+        .ok_or(LauncherError::MissingLauncherHome)
+}
+
+pub fn default_project_root() -> PathBuf {
+    dirs::home_dir()
+        .map(|home| home.join("Documents").join("Acacia"))
+        .unwrap_or_else(|| PathBuf::from("Documents/Acacia"))
+}
+
+pub fn expand_user_path(path: &Path) -> Result<PathBuf, LauncherError> {
+    let text = path.to_string_lossy();
+    if text == "~" {
+        return dirs::home_dir().ok_or(LauncherError::MissingUserHome);
+    }
+    if let Some(rest) = text.strip_prefix("~/") {
+        return dirs::home_dir()
+            .map(|home| home.join(rest))
+            .ok_or(LauncherError::MissingUserHome);
+    }
+    Ok(path.to_path_buf())
+}
+
+pub fn set_project_root(
+    store: &LauncherStore,
+    config: &mut LauncherConfig,
+    path: impl AsRef<Path>,
+) -> Result<(), LauncherError> {
+    let root = expand_user_path(path.as_ref())?;
+    if root.as_os_str().is_empty() {
+        return Err(LauncherError::EmptyProjectRoot);
+    }
+    fs::create_dir_all(&root)?;
+    config.project_root = root;
+    store.save_config(config)
+}
+
+pub fn scan_projects(config: &LauncherConfig) -> Vec<ProjectInfo> {
+    let mut paths = BTreeMap::<PathBuf, Option<u64>>::new();
+    if let Ok(entries) = fs::read_dir(&config.project_root) {
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_dir() && path.join("acacia.toml").exists() {
+                paths.entry(path).or_insert(None);
+            }
+        }
+    }
+    for record in &config.known_projects {
+        paths
+            .entry(record.path.clone())
+            .or_insert(record.last_opened_unix);
+    }
+    for record in &config.recent_projects {
+        paths
+            .entry(record.path.clone())
+            .and_modify(|last| {
+                if last.is_none() {
+                    *last = record.last_opened_unix;
+                }
+            })
+            .or_insert(record.last_opened_unix);
+    }
+
+    paths
+        .into_iter()
+        .map(|(path, last_opened_unix)| project_info(config, path, last_opened_unix))
+        .collect()
+}
+
+fn project_info(
+    config: &LauncherConfig,
+    path: PathBuf,
+    last_opened_unix: Option<u64>,
+) -> ProjectInfo {
+    let external = !path.starts_with(&config.project_root);
+    if !path.exists() {
+        return ProjectInfo {
+            name: path
+                .file_name()
+                .and_then(|name| name.to_str())
+                .unwrap_or("Missing Project")
+                .to_string(),
+            path,
+            valid: false,
+            external,
+            status: "Missing folder".to_string(),
+            engine_packages: Vec::new(),
+            platform_targets: Vec::new(),
+            last_opened_unix,
+        };
+    }
+
+    match ProjectManifest::load(&path) {
+        Ok(manifest) => {
+            let resolved = match manifest.resolve_engine_packages() {
+                Ok(resolved) => resolved,
+                Err(err) => {
+                    return ProjectInfo {
+                        name: manifest.project.name,
+                        path,
+                        valid: false,
+                        external,
+                        status: err.to_string(),
+                        engine_packages: Vec::new(),
+                        platform_targets: Vec::new(),
+                        last_opened_unix,
+                    };
+                }
+            };
+            let platform_targets = enabled_platform_build_targets(&resolved)
+                .into_iter()
+                .map(|target| target.label.to_string())
+                .collect();
+            ProjectInfo {
+                name: manifest.project.name,
+                path,
+                valid: true,
+                external,
+                status: "Ready".to_string(),
+                engine_packages: resolved.enabled().to_vec(),
+                platform_targets,
+                last_opened_unix,
+            }
+        }
+        Err(err) => ProjectInfo {
+            name: path
+                .file_name()
+                .and_then(|name| name.to_str())
+                .unwrap_or("Invalid Project")
+                .to_string(),
+            path,
+            valid: false,
+            external,
+            status: err.to_string(),
+            engine_packages: Vec::new(),
+            platform_targets: Vec::new(),
+            last_opened_unix,
+        },
+    }
+}
+
+pub fn create_project(
+    store: &LauncherStore,
+    config: &mut LauncherConfig,
+    name: &str,
+    template: ProjectTemplate,
+) -> Result<ProjectInfo, LauncherError> {
+    create_project_with_git(store, config, name, template, false)
+}
+
+pub fn create_project_with_git(
+    store: &LauncherStore,
+    config: &mut LauncherConfig,
+    name: &str,
+    template: ProjectTemplate,
+    skip_git_init: bool,
+) -> Result<ProjectInfo, LauncherError> {
+    let slug = slug_from_project_name(name)?;
+    fs::create_dir_all(&config.project_root)?;
+    let project_dir = config.project_root.join(&slug);
+    if project_dir.exists() {
+        return Err(LauncherError::ProjectAlreadyExists(
+            project_dir.display().to_string(),
+        ));
+    }
+
+    acacia_project::scaffold::create_project(
+        &project_dir,
+        &slug,
+        ScaffoldOptions {
+            force: false,
+            template: template.scaffold(),
+            skip_git_init,
+            engine_paths: None,
+        },
+    )
+    .map_err(|err| LauncherError::ProjectCreate(err.to_string()))?;
+
+    add_known_project(config, project_dir.clone());
+    mark_recent(config, project_dir.clone());
+    store.save_config(config)?;
+    Ok(project_info(config, project_dir, Some(now_unix())))
+}
+
+fn slug_from_project_name(name: &str) -> Result<String, LauncherError> {
+    let mut slug = String::new();
+    let mut previous_dash = false;
+    for ch in name.trim().chars() {
+        if ch.is_ascii_alphanumeric() {
+            slug.push(ch.to_ascii_lowercase());
+            previous_dash = false;
+        } else if (ch == '-' || ch == '_' || ch.is_whitespace())
+            && !previous_dash
+            && !slug.is_empty()
+        {
+            slug.push('-');
+            previous_dash = true;
+        }
+    }
+    while slug.ends_with('-') {
+        slug.pop();
+    }
+    if slug.is_empty() {
+        return Err(LauncherError::InvalidProjectName);
+    }
+    Ok(slug)
+}
+
+pub fn register_project(
+    store: &LauncherStore,
+    config: &mut LauncherConfig,
+    path: impl AsRef<Path>,
+) -> Result<ProjectInfo, LauncherError> {
+    let path = expand_user_path(path.as_ref())?;
+    if !path.exists() {
+        return Err(LauncherError::ProjectNotFound(path.display().to_string()));
+    }
+    ProjectManifest::load(&path)?;
+    add_known_project(config, path.clone());
+    store.save_config(config)?;
+    Ok(project_info(config, path, None))
+}
+
+fn add_known_project(config: &mut LauncherConfig, path: PathBuf) {
+    if !config
+        .known_projects
+        .iter()
+        .any(|record| record.path == path)
+    {
+        config.known_projects.push(ProjectRecord {
+            path,
+            last_opened_unix: None,
+        });
+    }
+}
+
+fn mark_recent(config: &mut LauncherConfig, path: PathBuf) {
+    let now = now_unix();
+    upsert_record(&mut config.known_projects, path.clone(), Some(now));
+    config.recent_projects.retain(|record| record.path != path);
+    config.recent_projects.insert(
+        0,
+        ProjectRecord {
+            path,
+            last_opened_unix: Some(now),
+        },
+    );
+    config.recent_projects.truncate(20);
+}
+
+fn upsert_record(records: &mut Vec<ProjectRecord>, path: PathBuf, last_opened_unix: Option<u64>) {
+    if let Some(record) = records.iter_mut().find(|record| record.path == path) {
+        record.last_opened_unix = last_opened_unix.or(record.last_opened_unix);
+    } else {
+        records.push(ProjectRecord {
+            path,
+            last_opened_unix,
+        });
+    }
+}
+
+pub fn launch_plan(
+    store: &LauncherStore,
+    config: &LauncherConfig,
+    project_path: impl AsRef<Path>,
+) -> Result<EditorLaunchPlan, LauncherError> {
+    let project_path = expand_user_path(project_path.as_ref())?;
+    if !project_path.exists() {
+        return Err(LauncherError::ProjectNotFound(
+            project_path.display().to_string(),
+        ));
+    }
+    let executable = resolve_editor_executable(config)?;
+    let log_path = store
+        .logs_dir()
+        .join(format!("editor-{}.log", sanitize_filename(&project_path)));
+    Ok(EditorLaunchPlan {
+        executable,
+        project_path,
+        log_path,
+    })
+}
+
+pub fn launch_project(
+    store: &LauncherStore,
+    config: &mut LauncherConfig,
+    project_path: impl AsRef<Path>,
+) -> Result<Child, LauncherError> {
+    let plan = launch_plan(store, config, project_path)?;
+    store.ensure_dirs()?;
+    let stdout = open_launch_log(&plan.log_path)?;
+    let stderr = stdout.try_clone()?;
+    let child = Command::new(&plan.executable)
+        .env("ACACIA_EDITOR_PROJECT", &plan.project_path)
+        .stdout(Stdio::from(stdout))
+        .stderr(Stdio::from(stderr))
+        .spawn()?;
+
+    config.active_sessions.push(EditorSession {
+        project_path: plan.project_path.clone(),
+        pid: child.id(),
+    });
+    mark_recent(config, plan.project_path);
+    store.save_config(config)?;
+    Ok(child)
+}
+
+fn open_launch_log(path: &Path) -> Result<File, LauncherError> {
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    Ok(OpenOptions::new().create(true).append(true).open(path)?)
+}
+
+pub fn resolve_editor_executable(config: &LauncherConfig) -> Result<PathBuf, LauncherError> {
+    let path = if let Some(path) = &config.editor_path {
+        path.clone()
+    } else if let Some(path) = std::env::var_os("ACACIA_EDITOR_APP") {
+        PathBuf::from(path)
+    } else {
+        workspace_root().join("target/dev-app/acacia.app")
+    };
+
+    if !path.exists() {
+        return Err(LauncherError::EditorNotFound(path.display().to_string()));
+    }
+    if path.extension().and_then(|ext| ext.to_str()) == Some("app") {
+        let executable = path.join("Contents/MacOS/acacia");
+        if executable.exists() {
+            return Ok(executable);
+        }
+        return Err(LauncherError::EditorBundleInvalid(
+            path.display().to_string(),
+        ));
+    }
+    Ok(path)
+}
+
+pub fn set_editor_path(
+    store: &LauncherStore,
+    config: &mut LauncherConfig,
+    path: Option<PathBuf>,
+) -> Result<(), LauncherError> {
+    config.editor_path = match path {
+        Some(path) => Some(expand_user_path(&path)?),
+        None => None,
+    };
+    store.save_config(config)
+}
+
+pub fn delete_project<T: Trash>(
+    store: &LauncherStore,
+    config: &mut LauncherConfig,
+    path: impl AsRef<Path>,
+    trash: &T,
+) -> Result<(), LauncherError> {
+    let path = expand_user_path(path.as_ref())?;
+    clean_inactive_sessions(config);
+    if let Some(session) = config
+        .active_sessions
+        .iter()
+        .find(|session| session.project_path == path && process_is_running(session.pid))
+    {
+        return Err(LauncherError::ProjectInUse {
+            path: path.display().to_string(),
+            pid: session.pid,
+        });
+    }
+    if !path.exists() {
+        return Err(LauncherError::ProjectNotFound(path.display().to_string()));
+    }
+    trash.move_to_trash(&path)?;
+    remove_project_records(config, &path);
+    store.save_config(config)
+}
+
+pub fn reveal_project(path: impl AsRef<Path>) -> Result<(), LauncherError> {
+    opener::reveal(path.as_ref()).map_err(|err| LauncherError::RevealFailed(err.to_string()))
+}
+
+fn remove_project_records(config: &mut LauncherConfig, path: &Path) {
+    config.known_projects.retain(|record| record.path != path);
+    config.recent_projects.retain(|record| record.path != path);
+    config
+        .active_sessions
+        .retain(|session| session.project_path != path);
+}
+
+fn clean_inactive_sessions(config: &mut LauncherConfig) {
+    config
+        .active_sessions
+        .retain(|session| process_is_running(session.pid));
+}
+
+#[cfg(unix)]
+fn process_is_running(pid: u32) -> bool {
+    Command::new("kill")
+        .arg("-0")
+        .arg(pid.to_string())
+        .status()
+        .map(|status| status.success())
+        .unwrap_or(false)
+}
+
+#[cfg(not(unix))]
+fn process_is_running(_pid: u32) -> bool {
+    false
+}
+
+fn workspace_root() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .and_then(|path| path.parent())
+        .map(Path::to_path_buf)
+        .unwrap_or_else(|| PathBuf::from("."))
+}
+
+fn sanitize_filename(path: &Path) -> String {
+    path.to_string_lossy()
+        .chars()
+        .map(|ch| {
+            if ch.is_ascii_alphanumeric() || ch == '-' || ch == '_' {
+                ch
+            } else {
+                '-'
+            }
+        })
+        .collect()
+}
+
+fn now_unix() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|duration| duration.as_secs())
+        .unwrap_or(0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::cell::RefCell;
+
+    struct MockTrash {
+        paths: RefCell<Vec<PathBuf>>,
+    }
+
+    impl MockTrash {
+        fn new() -> Self {
+            Self {
+                paths: RefCell::new(Vec::new()),
+            }
+        }
+    }
+
+    impl Trash for MockTrash {
+        fn move_to_trash(&self, path: &Path) -> Result<(), LauncherError> {
+            self.paths.borrow_mut().push(path.to_path_buf());
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn store_creates_launcher_json_with_default_project_root() {
+        let temp = tempfile::tempdir().unwrap();
+        let store = LauncherStore::at(temp.path().join(".acacia"));
+        let config = store.load_config().unwrap();
+
+        assert_eq!(config.project_root, default_project_root());
+        assert!(store.config_path().exists());
+        assert!(store.logs_dir().is_dir());
+        assert!(store.cache_dir().is_dir());
+        assert!(store.templates_dir().is_dir());
+    }
+
+    #[test]
+    fn set_project_root_expands_and_persists() {
+        let temp = tempfile::tempdir().unwrap();
+        let store = LauncherStore::at(temp.path().join("state"));
+        let mut config = store.load_config().unwrap();
+        let root = temp.path().join("Projects");
+
+        set_project_root(&store, &mut config, &root).unwrap();
+        let reloaded = store.load_config().unwrap();
+
+        assert_eq!(reloaded.project_root, root);
+        assert!(reloaded.project_root.is_dir());
+    }
+
+    #[test]
+    fn launcher_config_persists_explicit_v1_schema_names() {
+        let temp = tempfile::tempdir().unwrap();
+        let store = LauncherStore::at(temp.path().join("state"));
+        let mut config = store.load_config().unwrap();
+        config.project_root = temp.path().join("projects");
+        config.known_projects.push(ProjectRecord {
+            path: temp.path().join("known"),
+            last_opened_unix: Some(7),
+        });
+        config.active_sessions.push(EditorSession {
+            project_path: temp.path().join("running"),
+            pid: 42,
+        });
+
+        store.save_config(&config).unwrap();
+        let text = fs::read_to_string(store.config_path()).unwrap();
+
+        assert!(text.contains("\"projectRoot\""));
+        assert!(text.contains("\"knownProjects\""));
+        assert!(text.contains("\"lastOpenedUnix\""));
+        assert!(text.contains("\"activeSessions\""));
+        assert!(text.contains("\"projectPath\""));
+        assert!(!text.contains("project_root"));
+        assert!(!text.contains("known_projects"));
+        assert!(!text.contains("last_opened_unix"));
+    }
+
+    #[test]
+    fn create_project_scaffolds_real_manifest_and_tracks_recent() {
+        let temp = tempfile::tempdir().unwrap();
+        let store = LauncherStore::at(temp.path().join("state"));
+        let mut config = store.load_config().unwrap();
+        set_project_root(&store, &mut config, temp.path().join("projects")).unwrap();
+
+        let info = create_project_with_git(
+            &store,
+            &mut config,
+            "Card Grid",
+            ProjectTemplate::Game2D,
+            true,
+        )
+        .unwrap();
+
+        assert_eq!(info.name, "card-grid");
+        assert!(info.path.join("acacia.toml").exists());
+        assert!(info.valid);
+        assert!(info
+            .engine_packages
+            .iter()
+            .any(|package| package == "acacia-render2d"));
+        assert_eq!(config.recent_projects[0].path, info.path);
+    }
+
+    #[test]
+    fn create_project_rejects_duplicate_slug() {
+        let temp = tempfile::tempdir().unwrap();
+        let store = LauncherStore::at(temp.path().join("state"));
+        let mut config = store.load_config().unwrap();
+        set_project_root(&store, &mut config, temp.path().join("projects")).unwrap();
+
+        create_project_with_git(
+            &store,
+            &mut config,
+            "Sample",
+            ProjectTemplate::Default3D,
+            true,
+        )
+        .unwrap();
+        let err = create_project_with_git(
+            &store,
+            &mut config,
+            "Sample",
+            ProjectTemplate::Default3D,
+            true,
+        )
+        .unwrap_err();
+
+        assert!(matches!(err, LauncherError::ProjectAlreadyExists(_)));
+    }
+
+    #[test]
+    fn scan_merges_project_root_and_external_known_projects() {
+        let temp = tempfile::tempdir().unwrap();
+        let store = LauncherStore::at(temp.path().join("state"));
+        let mut config = store.load_config().unwrap();
+        let root = temp.path().join("projects");
+        set_project_root(&store, &mut config, &root).unwrap();
+
+        create_project_with_git(
+            &store,
+            &mut config,
+            "Root Project",
+            ProjectTemplate::Default3D,
+            true,
+        )
+        .unwrap();
+        let external = temp.path().join("external");
+        acacia_project::scaffold::create_project(
+            &external,
+            "external",
+            ScaffoldOptions {
+                skip_git_init: true,
+                ..ScaffoldOptions::default()
+            },
+        )
+        .unwrap();
+        register_project(&store, &mut config, &external).unwrap();
+
+        let projects = scan_projects(&config);
+
+        assert_eq!(projects.len(), 2);
+        assert!(projects.iter().any(|project| !project.external));
+        assert!(projects.iter().any(|project| project.external));
+    }
+
+    #[test]
+    fn scan_reports_invalid_manifest_without_dropping_project() {
+        let temp = tempfile::tempdir().unwrap();
+        let store = LauncherStore::at(temp.path().join("state"));
+        let mut config = store.load_config().unwrap();
+        let root = temp.path().join("projects");
+        set_project_root(&store, &mut config, &root).unwrap();
+        let invalid = root.join("bad");
+        fs::create_dir_all(&invalid).unwrap();
+        fs::write(invalid.join("acacia.toml"), "[invalid").unwrap();
+
+        let projects = scan_projects(&config);
+
+        assert_eq!(projects.len(), 1);
+        assert!(!projects[0].valid);
+        assert!(projects[0].status.contains("failed to parse"));
+    }
+
+    #[test]
+    fn launch_plan_uses_configured_editor_app_and_log_dir() {
+        let temp = tempfile::tempdir().unwrap();
+        let store = LauncherStore::at(temp.path().join("state"));
+        let mut config = store.load_config().unwrap();
+        let app = temp.path().join("acacia.app");
+        let exe = app.join("Contents/MacOS/acacia");
+        fs::create_dir_all(exe.parent().unwrap()).unwrap();
+        fs::write(&exe, b"").unwrap();
+        config.editor_path = Some(app);
+        let project = temp.path().join("project");
+        fs::create_dir_all(&project).unwrap();
+
+        let plan = launch_plan(&store, &config, &project).unwrap();
+
+        assert_eq!(plan.executable, exe);
+        assert_eq!(plan.project_path, project);
+        assert!(plan.log_path.starts_with(store.logs_dir()));
+    }
+
+    #[test]
+    fn delete_project_uses_trash_and_removes_records() {
+        let temp = tempfile::tempdir().unwrap();
+        let store = LauncherStore::at(temp.path().join("state"));
+        let mut config = store.load_config().unwrap();
+        set_project_root(&store, &mut config, temp.path().join("projects")).unwrap();
+        let info = create_project_with_git(
+            &store,
+            &mut config,
+            "Delete Me",
+            ProjectTemplate::Default3D,
+            true,
+        )
+        .unwrap();
+        let trash = MockTrash::new();
+
+        delete_project(&store, &mut config, &info.path, &trash).unwrap();
+
+        assert_eq!(trash.paths.borrow().as_slice(), &[info.path]);
+        assert!(config.known_projects.is_empty());
+        assert!(config.recent_projects.is_empty());
+    }
+
+    #[test]
+    #[ignore = "moves a temporary directory to the operating system Trash"]
+    fn system_trash_moves_directory_to_os_trash() {
+        let temp = tempfile::tempdir().unwrap();
+        let project = temp.path().join("trash-check");
+        fs::create_dir(&project).unwrap();
+        fs::write(project.join("marker.txt"), "trash").unwrap();
+
+        SystemTrash.move_to_trash(&project).unwrap();
+
+        assert!(!project.exists());
+    }
+}
