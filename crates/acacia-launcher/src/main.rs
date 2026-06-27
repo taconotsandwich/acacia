@@ -137,7 +137,13 @@ fn bind_callbacks(window: &AppWindow, state: Rc<RefCell<LauncherUiState>>) {
                     let mut state = callback_state.borrow_mut();
                     let store = state.store.clone();
                     match launch_project(&store, &mut state.config, &path) {
-                        Ok(child) => format!("Opened editor process {}", child.id()),
+                        Ok(_child) => {
+                            if let Some(window) = weak.upgrade() {
+                                window.hide().ok();
+                            }
+                            slint::quit_event_loop().ok();
+                            return;
+                        }
                         Err(err) => format!("Open failed: {err}"),
                     }
                 }
