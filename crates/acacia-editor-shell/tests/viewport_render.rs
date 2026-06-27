@@ -127,6 +127,48 @@ fn ui_world() -> NodeFile {
     toml::from_str(UI_SCENE).expect("parse UI world")
 }
 
+const WORLD_UI_SCENE: &str = r#"[node_file]
+id = "00000000-0000-0000-0000-0000000000ae"
+name = "WorldUiTest"
+format_version = 1
+
+[[node]]
+id = "00000000-0000-0000-0000-0000000000f3"
+name = "HUD Placement"
+order = 0
+dimension = "2d"
+
+[node.transform_2d]
+position = [0.0, 0.0]
+rotation = 0.0
+scale = [1.0, 1.0]
+
+[[node]]
+id = "00000000-0000-0000-0000-0000000000f4"
+name = "HUD World Canvas"
+order = 1
+dimension = "general"
+
+[node.components.UICanvas]
+Document = "11111111-1111-4111-8111-111111111111"
+RenderMode = "WorldSpace"
+ScaleMode = "ConstantPixelSize"
+TargetWindow = 0
+SortOrder = 0
+ReferenceResolution = [960.0, 540.0]
+ScreenMatchMode = "MatchWidthOrHeight"
+MatchWidthOrHeight = 0.5
+PixelsPerUnit = 100.0
+WorldSize = [2.0, 1.0]
+DepthTest = false
+FaceCamera = false
+WorldPlacement = "00000000-0000-0000-0000-0000000000f3"
+"#;
+
+fn world_ui_world() -> NodeFile {
+    toml::from_str(WORLD_UI_SCENE).expect("parse world UI world")
+}
+
 /// Whether any pixel's RGB differs from the first pixel's, i.e. the frame is more
 /// than a flat clear color (geometry actually rasterized).
 fn non_blank(bytes: &[u8]) -> bool {
@@ -212,6 +254,31 @@ fn editor_viewport_renders_screen_space_overlay_pixels() {
     assert!(
         has_red_ui_pixel(&bytes),
         "World View must render authored screen-space UI; canvases={canvases}, cached_documents={cached_documents}, loaded_documents={loaded_documents}, mounted={mounted}, entries={entries}, batches={batches}, rects={rects}"
+    );
+}
+
+#[test]
+fn editor_viewport_renders_world_space_ui_pixels() {
+    let mut renderer = ViewportRenderer::new(WIDTH, HEIGHT);
+    if !renderer.gpu_ready() {
+        eprintln!("skipping editor world-space UI render test: no GPU adapter available");
+        return;
+    }
+
+    let project = tempfile::tempdir().expect("create temp project");
+    write_ui_fixture(project.path());
+
+    renderer.set_project_root(project.path().to_path_buf());
+    renderer
+        .set_world(&world_ui_world())
+        .expect("load world-space UI world");
+
+    let bytes = render_ready(&mut renderer);
+    let (canvases, cached_documents, loaded_documents, mounted, entries, batches, rects) =
+        renderer.ui_world_space_debug_counts();
+    assert!(
+        has_red_ui_pixel(&bytes),
+        "World View must render authored world-space UI through WorldPlacement; canvases={canvases}, cached_documents={cached_documents}, loaded_documents={loaded_documents}, mounted={mounted}, entries={entries}, batches={batches}, rects={rects}"
     );
 }
 

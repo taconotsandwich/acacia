@@ -75,6 +75,7 @@ fn route_2d_features_through_editor_composite(app: &mut App) {
     pipeline.add_feature(Box::new(acacia_sprite::SpriteRenderFeature::with_target(
         "ldr",
     )));
+    pipeline.add_feature(Box::new(acacia_ui_paint::UiWorldSpaceFeature));
     pipeline.add_feature(Box::new(acacia_ui_paint::UiScreenCameraFeature));
     pipeline.add_feature(Box::new(acacia_material::CompositeFeature));
 }
@@ -533,6 +534,13 @@ mod tests {
                 .any(|feature| feature.id == "acacia::ui_overlay"),
             "Viewport must install the UI overlay render feature"
         );
+        assert!(
+            pipeline
+                .feature_info()
+                .iter()
+                .any(|feature| feature.id == "acacia::ui_world_space"),
+            "Viewport must install the world-space UI render feature"
+        );
     }
 
     #[test]
@@ -549,6 +557,7 @@ mod tests {
         let tonemap = pos("acacia::tonemap");
         let tilemap = pos("acacia::tilemap");
         let sprite = pos("acacia::sprite");
+        let world_ui = pos("acacia::ui_world_space");
         let camera_ui = pos("acacia::ui_screen_camera");
         let ui = pos("acacia::ui_overlay");
         let composite = pos("acacia::composite");
@@ -560,6 +569,14 @@ mod tests {
         assert!(
             tonemap < sprite,
             "sprite must draw into LDR after tonemap, got {ids:?}"
+        );
+        assert!(
+            tilemap < world_ui && sprite < world_ui,
+            "world-space UI must draw after 2D world content, got {ids:?}"
+        );
+        assert!(
+            world_ui < camera_ui,
+            "camera-space UI must draw after world-space UI, got {ids:?}"
         );
         assert!(
             tilemap < camera_ui && sprite < camera_ui,
