@@ -285,9 +285,12 @@ fn retainable_package(package: &str) -> Option<&str> {
     }
 }
 
-fn inferred_ffi_package(name: &str) -> Option<&'static str> {
+pub(crate) fn inferred_ffi_package(name: &str) -> Option<&'static str> {
     if name.starts_with("acacia_window") || name.starts_with("acacia_windows") {
         return Some("internal-window");
+    }
+    if name.starts_with("acacia_entity_") && (name.ends_with("_3d") || name.contains("_3d_")) {
+        return Some("internal-core3d");
     }
     if name.starts_with("acacia_input") || name.starts_with("acacia_cursor") {
         return Some("acacia-input");
@@ -333,7 +336,7 @@ fn inferred_ffi_package(name: &str) -> Option<&'static str> {
     }
 
     if name.starts_with("acacia_animator2d") {
-        return Some("acacia-animation");
+        return Some("acacia-render2d");
     }
     if name.starts_with("acacia_animator3d")
         || name.starts_with("acacia_animation_clip")
@@ -395,12 +398,10 @@ fn inferred_ffi_package(name: &str) -> Option<&'static str> {
         return Some("internal-physics");
     }
 
-    if name.starts_with("acacia_camera2d") || name.ends_with("_2d") || name.contains("_2d_") {
-        return Some("internal-core2d");
+    if name.starts_with("acacia_camera2d") {
+        return Some("acacia-render2d");
     }
     if name.starts_with("acacia_camera3d")
-        || name.ends_with("_3d")
-        || name.contains("_3d_")
         || name.starts_with("acacia_light_")
         || name.starts_with("acacia_line_renderer3d")
         || name.starts_with("acacia_trail_renderer3d")

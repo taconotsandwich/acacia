@@ -145,6 +145,7 @@ internal static partial class NativeMethods
         }
     }
 
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION
     /// <summary>Set a float animation parameter by name.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator3d_set_float")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -167,6 +168,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION
     /// <summary>Set a bool animation parameter by name (0 = false, non-zero = true).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator3d_set_bool")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -189,6 +192,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION
     /// <summary>Set an int animation parameter by name.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator3d_set_int")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -211,6 +216,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION
     /// <summary>Fire a trigger animation parameter by name.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator3d_set_trigger")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -233,6 +240,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION
     /// <summary>Read a float animation parameter by name.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator3d_get_float")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -255,6 +264,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION
     /// <summary>Read a bool animation parameter by name (writes 0 or 1).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator3d_get_bool")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -277,6 +288,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION
     /// <summary>Read an int animation parameter by name.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator3d_get_int")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -299,6 +312,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION
     /// <summary>Set a Vec3 animation parameter by name.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator3d_set_vec3")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -321,6 +336,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION
     /// <summary>Read a Vec3 animation parameter by name.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator3d_get_vec3")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -343,6 +360,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION
     /// <summary>Get the playback speed multiplier of the Animator3D.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator3d_get_speed")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -365,6 +384,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION
     /// <summary>Set the playback speed multiplier of the Animator3D.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator3d_set_speed")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -387,6 +408,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION
     /// <summary>Get whether the Animator3D is enabled (writes 0 or 1).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator3d_get_enabled")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -409,6 +432,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION
     /// <summary>Enable or disable the Animator3D (0 = disabled, non-zero = enabled).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator3d_set_enabled")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -431,6 +456,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION
     /// <summary>Get the root motion mode as a RootMotionMode enum value.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator3d_get_root_motion_mode")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -453,6 +480,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION
     /// <summary>Set the root motion mode from a RootMotionMode enum value.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator3d_set_root_motion_mode")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -475,6 +504,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION
     /// <summary>Read the root motion delta (translation + rotation) from the current frame.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator3d_get_root_motion_delta")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -497,6 +528,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION
     /// <summary>Check if a named animation tag is currently active (writes 0 or 1).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator3d_is_tag_active")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -519,6 +552,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION
     /// <summary>Play a montage on the entity's Animator3D. Returns a MontageHandle.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator3d_play_montage")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -541,6 +576,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION
     /// <summary>Stop a playing montage, initiating its blend-out phase.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator3d_stop_montage")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -563,6 +600,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION
     /// <summary>Check if a montage is active on the given slot (writes 0 or 1).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator3d_is_montage_active")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -585,6 +624,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION
     /// <summary>Jump to a named section within an active montage.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator3d_montage_jump")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -607,6 +648,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION
     /// <summary>Get the number of bones in the entity's skeleton.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_skeleton_bone_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -629,6 +672,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION
     /// <summary>Get the index of a bone by name. Writes -1 if not found.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_skeleton_get_bone_index")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -651,6 +696,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
     /// <summary>Bind an AnimationClip2D clip (by asset id) to an entity's Animator2D and start playback from time 0. Inserts the native Animator2D component when absent.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator2d_play")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -673,6 +720,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
     /// <summary>Pause playback on an entity's Animator2D. Playhead time is preserved.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator2d_pause")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -695,6 +744,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
     /// <summary>Resume playback on an entity's Animator2D from the current playhead time.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator2d_resume")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -717,6 +768,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
     /// <summary>Set playback speed on an entity's Animator2D. 1.0 = forward normal, negative = reverse, 0.0 = freeze.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator2d_set_speed")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -739,6 +792,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
     /// <summary>Write 1 to out when a LoopMode::Once clip completed on the most recent tick, 0 otherwise.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator2d_just_finished")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -761,6 +816,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
     /// <summary>Write the currently-resolved frame index to out, or -1 when the bound animation has not finished loading.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_animator2d_current_frame")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -783,6 +840,7 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
     /// <summary>Load an asset by key string. Returns a handle via out_handle.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_asset_load")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -1179,6 +1237,7 @@ internal static partial class NativeMethods
         }
     }
 
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Width of a loaded TextureAsset.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_texture_asset_width")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -1201,6 +1260,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Height of a loaded TextureAsset.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_texture_asset_height")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -1223,6 +1284,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Format of a loaded TextureAsset.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_texture_asset_format")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -1245,6 +1308,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Mip count of a loaded TextureAsset.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_texture_asset_mip_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -1267,6 +1332,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Vertex count of a loaded MeshAsset.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_mesh_asset_vertex_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -1289,6 +1356,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Index count of a loaded MeshAsset.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_mesh_asset_index_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -1311,6 +1380,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Copy loaded MeshAsset bounds as min xyz followed by max xyz.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_mesh_asset_bounds")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -1333,6 +1404,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     /// <summary>Duration of a loaded AudioClipAsset.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_clip_duration")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -1355,6 +1428,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     /// <summary>Channel count of a loaded AudioClipAsset.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_clip_channels")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -1377,6 +1452,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     /// <summary>Sample rate of a loaded AudioClipAsset.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_clip_sample_rate")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -1399,6 +1476,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     /// <summary>Load type of a loaded AudioClipAsset: 0 buffer, 1 streaming.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_clip_load_type")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -1421,6 +1500,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Copy loaded ShaderAsset name.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_shader_asset_name")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -1443,6 +1524,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Entry point count of a loaded ShaderAsset.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_shader_asset_entry_point_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -1465,6 +1548,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Copy loaded MaterialAsset base color as RGBA floats.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_asset_base_color")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -1487,6 +1572,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Metallic value of a loaded MaterialAsset.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_asset_metallic")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -1509,6 +1596,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Roughness value of a loaded MaterialAsset.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_asset_roughness")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -1531,6 +1620,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION
     /// <summary>Duration of a loaded AnimationClip3D.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_animation_clip_duration")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -1553,6 +1644,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION
     /// <summary>Sample rate of a loaded AnimationClip3D.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_animation_clip_sample_rate")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -1575,6 +1668,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION
     /// <summary>Track count of a loaded AnimationClip3D.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_animation_clip_track_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -1597,6 +1692,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
     /// <summary>Sprite-entry count of a loaded TextureAtlas.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_texture_atlas_sprite_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -1619,6 +1716,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
     /// <summary>Copy the UTF-8 name of the TextureAtlas sprite at the given index.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_texture_atlas_sprite_name_at")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -1641,6 +1740,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
     /// <summary>Copy the TextureAtlas sprite id at the given index as a 16-byte UUID.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_texture_atlas_sprite_id_at")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -1663,6 +1764,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
     /// <summary>Look up a TextureAtlas sprite by name and copy its id as a 16-byte UUID.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_texture_atlas_sprite_id_for_name")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -1685,6 +1788,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
     /// <summary>Copy the underlying image asset id of a loaded TextureAtlas as a 16-byte UUID.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_texture_atlas_image_id")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -1707,6 +1812,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
     /// <summary>Copy the parent atlas id of a loaded Sprite as a 16-byte UUID.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_render2d_atlas_id")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -1729,6 +1836,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
     /// <summary>Pixels-per-unit baked into a loaded Sprite.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_render2d_pixels_per_unit")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -1751,6 +1860,7 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
     /// <summary>Release an asset handle, decrementing its reference count.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_handle_release")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -2081,6 +2191,7 @@ internal static partial class NativeMethods
         }
     }
 
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     /// <summary>Get the master volume (0.0 to 1.0).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_get_master_volume")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -2103,6 +2214,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     /// <summary>Set the master volume.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_set_master_volume")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -2125,6 +2238,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     /// <summary>Check if the audio DSP clock is paused.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_get_paused")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -2147,6 +2262,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     /// <summary>Pause or resume the audio DSP clock.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_set_paused")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -2169,6 +2286,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     /// <summary>Get the speed of sound in m/s.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_get_speed_of_sound")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -2191,6 +2310,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     /// <summary>Set the speed of sound.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_set_speed_of_sound")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -2213,6 +2334,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     /// <summary>Get the current DSP time in seconds.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_get_dsp_time")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -2235,6 +2358,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     /// <summary>Stop a voice with optional fade-out.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_voice_stop")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -2257,6 +2382,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     /// <summary>Pause a voice.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_voice_pause")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -2279,6 +2406,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     /// <summary>Resume a paused voice.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_voice_resume")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -2301,6 +2430,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     /// <summary>Set voice volume.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_voice_set_volume")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -2323,6 +2454,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     /// <summary>Set voice pitch multiplier.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_voice_set_pitch")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -2345,6 +2478,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     /// <summary>Get voice volume.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_voice_get_volume")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -2367,6 +2502,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     /// <summary>Get voice pitch multiplier.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_voice_get_pitch")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -2389,6 +2526,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     /// <summary>Check if a voice has finished playback.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_voice_is_finished")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -2411,6 +2550,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     /// <summary>Set the volume of a bus.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_mixer_set_bus_volume")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -2433,6 +2574,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     /// <summary>Get the volume of a bus.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_mixer_get_bus_volume")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -2455,6 +2598,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     /// <summary>Mute or unmute a bus.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_mixer_set_bus_muted")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -2477,6 +2622,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     /// <summary>Check if a bus is muted.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_mixer_get_bus_muted")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -2499,6 +2646,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     /// <summary>Stop all voices on an entity's AudioSource3D.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_source3d_stop_all")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -2521,6 +2670,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     /// <summary>Stop all voices on an entity's AudioSource2D.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_source2d_stop_all")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -2543,6 +2694,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     /// <summary>Get the AudioListener3D volume for an entity.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_listener3d_get_volume")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -2565,6 +2718,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     /// <summary>Set the AudioListener3D volume for an entity.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_listener3d_set_volume")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -2587,6 +2742,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     /// <summary>Get the AudioListener2D volume for an entity.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_listener2d_get_volume")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -2609,6 +2766,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     /// <summary>Set the AudioListener2D volume for an entity.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_listener2d_set_volume")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -2631,6 +2790,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     /// <summary>Read the AudioSource3D properties from an entity.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_source3d_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -2653,6 +2814,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     /// <summary>Write the AudioSource3D properties to an entity.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_source3d_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -2675,6 +2838,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     /// <summary>Read the AudioSource2D properties from an entity.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_source2d_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -2697,6 +2862,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     /// <summary>Write the AudioSource2D properties to an entity.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_source2d_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -2719,6 +2886,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Read the Camera3D component from an entity.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_camera3d_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -2741,6 +2910,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Write the Camera3D component on an entity.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_camera3d_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -2763,6 +2934,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Get the main camera entity (highest priority enabled camera).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_camera3d_get_main")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -2785,6 +2958,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Get the number of overlay cameras assigned to a base camera.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_camera3d_get_overlay_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -2807,6 +2982,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Get an overlay camera entity assigned to a base camera stack.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_camera3d_get_overlay")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -2829,6 +3006,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Append an overlay camera to a base camera stack.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_camera3d_add_overlay")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -2851,6 +3030,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Remove an overlay camera from a base camera stack.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_camera3d_remove_overlay")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -2873,6 +3054,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Clear all overlay cameras from a base camera stack.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_camera3d_clear_overlays")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -2895,6 +3078,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Project a world-space point to screen pixels; the result's z is the view-space depth in world units.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_camera3d_world_to_screen")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -2917,6 +3102,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Unproject a screen point to world space; the screen point's z is the view-space depth in world units.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_camera3d_screen_to_world")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -2939,6 +3126,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Build a world-space picking ray through a screen point: origin on the near plane, normalized direction into the world.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_camera3d_screen_point_to_ray")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -2961,6 +3150,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Get the camera's culling mask bitmask.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_camera3d_get_culling_mask")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -2983,6 +3174,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Set the camera's culling mask bitmask.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_camera3d_set_culling_mask")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -3005,6 +3198,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
     /// <summary>Read the entity's Camera2D component.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_camera2d_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -3027,6 +3222,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
     /// <summary>Write the entity's Camera2D component.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_camera2d_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -3049,6 +3246,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
     /// <summary>Convert a screen-space point (pixels, +Y down) into a world-space point using the entity's Camera2D and active ScreenSize/PixelsPerUnit resources.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_camera2d_screen_to_world")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -3071,6 +3270,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
     /// <summary>Convert a world-space point into screen-space pixels (+Y down).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_camera2d_world_to_screen")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -3093,6 +3294,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Queue a character movement for the current frame.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_character_controller3d_move")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -3115,6 +3318,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Check whether the character controller is currently grounded.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_character_controller3d_get_is_grounded")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -3137,6 +3342,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Get the ground surface normal under the character controller.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_character_controller3d_get_ground_normal")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -3159,6 +3366,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Get the displacement from the last character move resolution.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_character_controller3d_get_velocity")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -3181,6 +3390,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Set how close the character can get to colliders before being pushed back.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_character_controller3d_set_skin_width")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -3203,6 +3414,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Set the maximum slope angle in radians the character can walk up.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_character_controller3d_set_slope_limit")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -3225,6 +3438,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Set the maximum height of obstacles the character can step over.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_character_controller3d_set_step_height")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -3247,6 +3462,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Queue a 2D character movement for the current frame.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_character_controller2d_move")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -3269,6 +3486,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Check whether the 2D character controller is currently grounded.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_character_controller2d_get_is_grounded")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -3291,6 +3510,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Get the ground surface normal under the 2D character controller.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_character_controller2d_get_ground_normal")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -3313,6 +3534,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Get the displacement from the last 2D character move resolution.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_character_controller2d_get_velocity")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -3335,6 +3558,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Set how close the 2D character can get to colliders before being pushed back.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_character_controller2d_set_skin_width")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -3357,6 +3582,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Set the maximum slope angle in radians the 2D character can walk up.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_character_controller2d_set_slope_limit")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -3379,6 +3606,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Set the maximum height of obstacles the 2D character can step over.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_character_controller2d_set_step_height")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -3401,6 +3630,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CLOTH
     /// <summary>Set the stretch stiffness of the cloth (0..1).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_cloth_set_stretch_stiffness")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -3423,6 +3654,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CLOTH
     /// <summary>Set the bend stiffness of the cloth (0..1).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_cloth_set_bend_stiffness")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -3445,6 +3678,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CLOTH
     /// <summary>Set the damping factor of the cloth (0..1).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_cloth_set_damping")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -3467,6 +3702,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CLOTH
     /// <summary>Set the external acceleration vector applied to the cloth.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_cloth_set_external_acceleration")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -3489,6 +3726,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CLOTH
     /// <summary>Set whether gravity is applied to the cloth.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_cloth_set_use_gravity")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -3511,6 +3750,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CLOTH
     /// <summary>Set the friction coefficient of the cloth (0..1).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_cloth_set_friction")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -3533,6 +3774,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CLOTH
     /// <summary>Set the self-collision distance. 0 disables self-collision.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_cloth_set_self_collision_distance")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -3555,6 +3798,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CLOTH
     /// <summary>Set the world collision skin thickness.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_cloth_set_world_collision_distance")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -3577,6 +3822,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CLOTH
     /// <summary>Set the solver frequency (number of substeps per simulation tick).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_cloth_set_solver_frequency")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -3599,6 +3846,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CLOTH
     /// <summary>Set per-vertex skinning coefficients. Each coefficient is 2 f32 values (max_distance, collision_sphere_distance).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_cloth_set_coefficients")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -3621,6 +3870,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CLOTH
     /// <summary>Add a capsule collider to the cloth for body collision.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_cloth_add_capsule_collider")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -3643,6 +3894,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CLOTH
     /// <summary>Add a sphere collider to the cloth for body collision.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_cloth_add_sphere_collider")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -3665,6 +3918,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
     /// <summary>Allocate a new SpatialMap with the given root bounds and subdivision configuration. Returns an opaque handle; dispose with acacia_collections_spatial_map_dispose.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_spatial_map_new")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -3687,6 +3942,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
     /// <summary>Free a SpatialMap previously returned by acacia_collections_spatial_map_new.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_spatial_map_dispose")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -3710,6 +3967,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
     /// <summary>Insert an element with its bounding box. Returns true on success; out_handle receives the stable handle.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_spatial_map_insert")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -3732,6 +3991,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
     /// <summary>Remove an element by handle. Returns true if removed; out_value receives the removed value when true.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_spatial_map_remove")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -3754,6 +4015,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
     /// <summary>Update the AABB of an existing element. No-op for stale handles.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_spatial_map_update")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -3777,6 +4040,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
     /// <summary>Remove all elements from the SpatialMap.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_spatial_map_clear")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -3800,6 +4065,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
     /// <summary>Rebuild the SpatialMap from its current live element set. Invalidates all outstanding handles.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_spatial_map_rebuild")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -3823,6 +4090,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
     /// <summary>Number of elements currently stored in the SpatialMap.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_spatial_map_len")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -3845,6 +4114,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
     /// <summary>Find all elements whose AABBs overlap the query AABB. Returns the number written (capped at buf_len).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_spatial_map_query_aabb")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -3867,6 +4138,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
     /// <summary>Find all elements whose AABBs overlap a sphere. Returns the number written (capped at buf_len).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_spatial_map_query_sphere")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -3889,6 +4162,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
     /// <summary>Build a KdTree from parallel arrays of points and values of the given length. Returns an opaque handle; dispose with acacia_collections_kd_tree_dispose.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_kd_tree_build")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -3911,6 +4186,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
     /// <summary>Free a KdTree previously returned by acacia_collections_kd_tree_build.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_kd_tree_dispose")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -3934,6 +4211,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
     /// <summary>Number of points stored in the KdTree.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_kd_tree_len")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -3956,6 +4235,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
     /// <summary>Find the nearest point to query. Returns true if a result was written (false if the tree is empty).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_kd_tree_nearest")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -3978,6 +4259,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
     /// <summary>Find the k nearest points to query, ordered by ascending squared distance. Returns the number written (capped at min(k, buf_len)).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_kd_tree_k_nearest")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -4000,6 +4283,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
     /// <summary>Find all points within radius of query. Returns the number written (capped at buf_len).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_kd_tree_within_radius")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -4022,6 +4307,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
     /// <summary>Build a BvhTree from parallel arrays of AABBs and values of the given length. Returns an opaque handle; dispose with acacia_collections_bvh_tree_dispose.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_bvh_tree_build")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -4044,6 +4331,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
     /// <summary>Free a BvhTree previously returned by acacia_collections_bvh_tree_build.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_bvh_tree_dispose")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -4067,6 +4356,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
     /// <summary>Number of elements currently stored in the BvhTree.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_bvh_tree_len")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -4089,6 +4380,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
     /// <summary>Insert an element with its bounding box. Returns true on success; out_handle receives the stable handle. Triggers a BVH rebuild.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_bvh_tree_insert")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -4111,6 +4404,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
     /// <summary>Remove an element by handle. Returns true if removed; out_value receives the removed value when true. Triggers a BVH rebuild.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_bvh_tree_remove")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -4133,6 +4428,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
     /// <summary>Update the AABB of an existing element. No-op for stale handles. Triggers a BVH rebuild.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_bvh_tree_update")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -4156,6 +4453,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
     /// <summary>Remove all elements from the BvhTree.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_bvh_tree_clear")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -4179,6 +4478,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
     /// <summary>Rebuild the BvhTree from its current live element set.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_bvh_tree_rebuild")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -4202,6 +4503,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
     /// <summary>Find all elements whose AABBs overlap the query AABB. Returns the number written (capped at buf_len).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_bvh_tree_query_aabb")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -4224,6 +4527,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
     /// <summary>Cast a ray through the BvhTree and return hit elements ordered by ascending entry distance. Returns the number written (capped at buf_len).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_collections_bvh_tree_raycast")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -4246,6 +4551,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Read the ColliderProps companion component for a Collider3D entity.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_collider_props_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -4268,6 +4575,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Write the ColliderProps companion component for a Collider3D entity.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_collider_props_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -4290,6 +4599,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Get the collider shape type discriminant.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_collider_get_type")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -4312,6 +4623,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Read box collider shape data.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_box_collider_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -4334,6 +4647,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Write box collider shape data.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_box_collider_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -4356,6 +4671,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Read sphere collider shape data.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_sphere_collider_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -4378,6 +4695,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Write sphere collider shape data.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_sphere_collider_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -4400,6 +4719,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Read capsule collider shape data.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_capsule_collider_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -4422,6 +4743,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Write capsule collider shape data.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_capsule_collider_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -4444,6 +4767,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Read cylinder collider shape data.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_cylinder_collider_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -4466,6 +4791,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Write cylinder collider shape data.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_cylinder_collider_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -4488,6 +4815,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Read cone collider shape data.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_cone_collider_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -4510,6 +4839,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Write cone collider shape data.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_cone_collider_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -4532,6 +4863,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Set a triangle mesh collider from raw vertex and index data.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_trimesh_collider_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -4554,6 +4887,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Set a heightfield collider from a grid of height samples.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_heightfield_collider_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -4576,6 +4911,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Get the 2D collider shape discriminant (0 = Circle, 1 = Box, 2 = Capsule, 3 = Polygon, 4 = Edge).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_collider_2d_get_type")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -4598,6 +4935,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Read the ColliderProps2D component from an entity.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_collider_props_2d_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -4620,6 +4959,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Write the ColliderProps2D component on an entity.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_collider_props_2d_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -4642,6 +4983,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Read circle collider shape data.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_circle_collider_2d_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -4664,6 +5007,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Write circle collider shape data.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_circle_collider_2d_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -4686,6 +5031,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Read box collider shape data.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_box_collider_2d_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -4708,6 +5055,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Write box collider shape data.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_box_collider_2d_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -4730,6 +5079,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Read capsule collider shape data (capsule axis is local Y).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_capsule_collider_2d_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -4752,6 +5103,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Write capsule collider shape data (capsule axis is local Y).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_capsule_collider_2d_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -4774,6 +5127,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Set a convex polygon collider from a contiguous (x, y) f32 vertex buffer. Vertices must be convex and supplied in counter-clockwise order.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_polygon_collider_2d_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -4796,6 +5151,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Query the number of vertices on the entity's polygon collider; writes 0 when the collider is not a polygon.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_polygon_collider_2d_get_vertex_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -4818,6 +5175,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Copy up to max_vertex_count (x, y) vertex pairs into out_buf and return the number of vertices written (or 0 when the collider is not a polygon).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_polygon_collider_2d_get_vertices")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -4840,6 +5199,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Read edge (line-segment) collider shape data.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_edge_collider_2d_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -4862,6 +5223,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Write edge (line-segment) collider shape data.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_edge_collider_2d_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -4884,6 +5247,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Register the collision event callback function pointer.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_script_register_collision_callback")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -4906,6 +5271,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Register the trigger event callback function pointer.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_script_register_trigger_callback")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -4928,6 +5295,7 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
     /// <summary>Probe whether an entity has a managed component wrapper's native component.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_component_exists")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -5192,6 +5560,7 @@ internal static partial class NativeMethods
         }
     }
 
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Load a compute shader from WGSL source string.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_compute_shader_load")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -5214,6 +5583,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Find a kernel index by entry point name.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_compute_shader_find_kernel")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -5236,6 +5607,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Set a scalar float uniform parameter by name.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_compute_shader_set_float")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -5258,6 +5631,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Set a scalar int uniform parameter by name.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_compute_shader_set_int")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -5280,6 +5655,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Set a vec4 uniform parameter by name.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_compute_shader_set_vector")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -5302,6 +5679,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Bind a compute buffer resource by name for the next dispatch.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_compute_shader_set_buffer")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -5324,6 +5703,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Bind a runtime texture resource by name for the next dispatch.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_compute_shader_set_texture")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -5346,6 +5727,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Queue a compute shader kernel dispatch with the supplied workgroup counts.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_compute_shader_dispatch")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -5368,6 +5751,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Destroy a compute shader.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_compute_shader_destroy")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -5390,6 +5775,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Create a new compute buffer with the given element count, stride, and type.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_compute_buffer_create")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -5412,6 +5799,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Set the CPU-side data of a compute buffer.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_compute_buffer_set_data")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -5434,6 +5823,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Copy the CPU-side data of a compute buffer into a caller-provided buffer.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_compute_buffer_get_data")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -5456,6 +5847,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Get the element count of a compute buffer.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_compute_buffer_get_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -5478,6 +5871,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Get the stride (bytes per element) of a compute buffer.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_compute_buffer_get_stride")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -5500,6 +5895,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Destroy a compute buffer.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_compute_buffer_destroy")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -5522,6 +5919,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Request an async readback from a compute buffer.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_readback_request_buffer")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -5544,6 +5943,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Poll the status of a readback request (0=Pending, 1=Done, 2=Error).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_readback_poll")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -5566,6 +5967,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Get the data from a completed readback request.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_readback_get_data")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -5588,6 +5991,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Release a readback request, freeing its data.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_readback_release")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -5610,6 +6015,7 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
     /// <summary>Register a data asset type from C#.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_data_register_type")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -7834,6 +8240,7 @@ internal static partial class NativeMethods
         }
     }
 
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Read the Joint3D component from an entity.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_joint_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -7856,6 +8263,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Write the Joint3D component on an entity.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_joint_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -7878,6 +8287,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Remove the Joint3D component from an entity.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_joint_remove")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -7900,6 +8311,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Read the Joint2D component from an entity.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_joint_2d_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -7922,6 +8335,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Write the Joint2D component on an entity.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_joint_2d_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -7944,6 +8359,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Remove the Joint2D component from an entity.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_joint_2d_remove")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -7966,6 +8383,7 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
     /// <summary>Get a layer index by name. Returns -1 if not found.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_layer_get_by_name")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -8010,6 +8428,7 @@ internal static partial class NativeMethods
         }
     }
 
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Read the entity's `Layers2D` component.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_get_layers_2d")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -8032,6 +8451,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Write the entity's `Layers2D` component.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_set_layers_2d")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -8054,6 +8475,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Query whether two 2D layers can collide. Writes 0 or 1 to `out`.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_collision_matrix_2d_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -8076,6 +8499,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Enable or disable collisions between two 2D layers.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_collision_matrix_2d_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -8098,6 +8523,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Enable collisions between two 2D layers (sets both directions).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_collision_matrix_2d_enable")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -8120,6 +8547,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Disable collisions between two 2D layers (clears both directions).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_collision_matrix_2d_disable")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -8142,6 +8571,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Read the Light component from an entity.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_light_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -8164,6 +8595,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Write the Light component on an entity.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_light_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -8186,6 +8619,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Read whether the LineRenderer3D emits draw commands.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_line_renderer3d_get_enabled")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -8208,6 +8643,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Set whether the LineRenderer3D emits draw commands.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_line_renderer3d_set_enabled")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -8230,6 +8667,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Set the number of points in the LineRenderer3D component.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_line_renderer3d_set_point_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -8252,6 +8691,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Set a single point position by index.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_line_renderer3d_set_position")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -8274,6 +8715,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Get a single point position by index.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_line_renderer3d_get_position")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -8296,6 +8739,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Replace all line points from a contiguous float array (3 floats per point).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_line_renderer3d_set_positions")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -8318,6 +8763,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Set the line start width.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_line_renderer3d_set_start_width")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -8340,6 +8787,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Set the line end width.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_line_renderer3d_set_end_width")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -8362,6 +8811,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Set the start color of the line (RGBA).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_line_renderer3d_set_start_color")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -8384,6 +8835,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Set the end color of the line (RGBA).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_line_renderer3d_set_end_color")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -8406,6 +8859,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Set the number of corner smoothing subdivisions.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_line_renderer3d_set_corner_vertices")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -8428,6 +8883,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Set the number of end cap subdivisions.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_line_renderer3d_set_end_cap_vertices")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -8450,6 +8907,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Set whether points are in world space (1) or local space (0).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_line_renderer3d_set_use_world_space")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -8472,6 +8931,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Set the line alignment mode (0 = View, 1 = TransformZ).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_line_renderer3d_set_alignment")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -8494,6 +8955,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Set the texture mapping mode (0 = Stretch, 1 = Tile, 2 = DistributePerSegment).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_line_renderer3d_set_texture_mode")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -8516,6 +8979,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Insert an unlit material into the MaterialStore with the given UUID and base color.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_create_unlit")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -8538,6 +9003,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Insert a lit material into the MaterialStore with the given UUID, base color, and shininess.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_create_lit")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -8560,6 +9027,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Insert a stylized material into the MaterialStore with the given UUID and base color.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_create_stylized")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -8582,6 +9051,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Read the base color of a material.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_get_color")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -8604,6 +9075,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Set the base color of a material.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_set_color")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -8626,6 +9099,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Read the base texture asset ID of a material. Writes an all-zero ID when no texture is assigned.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_get_base_texture")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -8648,6 +9123,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Set the base texture asset ID of a material. Pass an all-zero ID to clear it.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_set_base_texture")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -8670,6 +9147,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Read the normal texture asset ID of a PBR material. Writes an all-zero ID when no texture is assigned.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_get_normal_texture")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -8692,6 +9171,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Set the normal texture asset ID of a PBR material. Pass an all-zero ID to clear it.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_set_normal_texture")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -8714,6 +9195,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Read the metallic-roughness texture asset ID of a PBR material. Writes an all-zero ID when no texture is assigned.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_get_metallic_roughness_texture")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -8736,6 +9219,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Set the metallic-roughness texture asset ID of a PBR material. Pass an all-zero ID to clear it.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_set_metallic_roughness_texture")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -8758,6 +9243,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Read the occlusion texture asset ID of a PBR material. Writes an all-zero ID when no texture is assigned.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_get_occlusion_texture")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -8780,6 +9267,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Set the occlusion texture asset ID of a PBR material. Pass an all-zero ID to clear it.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_set_occlusion_texture")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -8802,6 +9291,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Read the emissive texture asset ID of a PBR material. Writes an all-zero ID when no texture is assigned.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_get_emissive_texture")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -8824,6 +9315,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Set the emissive texture asset ID of a PBR material. Pass an all-zero ID to clear it.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_set_emissive_texture")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -8846,6 +9339,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Read the normal texture scale of a PBR material.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_get_normal_scale")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -8868,6 +9363,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Set the normal texture scale of a PBR material.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_set_normal_scale")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -8890,6 +9387,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Read the occlusion texture strength of a PBR material.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_get_occlusion_strength")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -8912,6 +9411,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Set the occlusion texture strength of a PBR material.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_set_occlusion_strength")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -8934,6 +9435,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Read the emissive texture strength of a PBR material.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_get_emissive_strength")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -8956,6 +9459,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Set the emissive texture strength of a PBR material.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_set_emissive_strength")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -8978,6 +9483,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Read a stylized material texture slot. Slot 0=Normal, 1=Shade, 2=ShadeMask, 3=Matcap, 4=MatcapMask.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_get_stylized_texture")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -9000,6 +9507,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Set a stylized material texture slot. Pass an all-zero ID to clear it.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_set_stylized_texture")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -9022,6 +9531,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Read a stylized material color slot. Slot 0=Shade, 1=Rim, 2=Outline.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_get_stylized_color")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -9044,6 +9555,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Set a stylized material color slot.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_set_stylized_color")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -9066,6 +9579,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Read a stylized material scalar slot.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_get_stylized_scalar")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -9088,6 +9603,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Set a stylized material scalar slot.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_set_stylized_scalar")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -9110,6 +9627,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Read whether a stylized material renders double sided.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_get_stylized_double_sided")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -9132,6 +9651,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Set whether a stylized material renders double sided.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_set_stylized_double_sided")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -9154,6 +9675,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Read the runtime Texture2D handle assigned as the base texture. Writes zero when no runtime texture is assigned.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_get_base_runtime_texture")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -9176,6 +9699,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Set the runtime Texture2D handle assigned as the base texture. Passing zero clears it.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_set_base_runtime_texture")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -9198,6 +9723,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Read the alpha mode (0=Opaque, 1=Cutoff, 2=Blend) and cutoff value of a material.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_get_alpha_mode")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -9220,6 +9747,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Set the alpha mode of a material.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_set_alpha_mode")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -9242,6 +9771,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Check whether a material exists in the MaterialStore. Returns 1 if present, 0 otherwise.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_exists")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -9264,6 +9795,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Read the material pipeline kind: 0=Unlit, 1=Lit, 2=Pbr, 3=Stylized.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_get_pipeline_kind")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -9286,6 +9819,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Remove a material from the MaterialStore.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_destroy")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -9308,6 +9843,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Read the UV tiling of an unlit material.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_get_tiling")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -9330,6 +9867,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Set the UV tiling of an unlit material.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_set_tiling")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -9352,6 +9891,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Read the UV offset of an unlit material.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_get_offset")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -9374,6 +9915,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Set the UV offset of an unlit material.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_set_offset")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -9396,6 +9939,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Insert a PBR material with the given UUID, base color, metallic, and roughness.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_create_pbr")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -9418,6 +9963,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Read the shininess value of a lit material.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_get_shininess")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -9440,6 +9987,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Set the shininess value of a lit material.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_set_shininess")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -9462,6 +10011,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Read the metallic value of a PBR material.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_get_metallic")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -9484,6 +10035,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Set the metallic value of a PBR material.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_set_metallic")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -9506,6 +10059,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Read the roughness value of a PBR material.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_get_roughness")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -9528,6 +10083,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Set the roughness value of a PBR material.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_set_roughness")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -9550,6 +10107,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Read the emissive color of a PBR material.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_get_emissive")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -9572,6 +10131,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Set the emissive color of a PBR material.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_material_set_emissive")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -9594,6 +10155,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Build a primitive mesh (0=cube, 1=plane, 2=sphere, 3=capsule) and register it with the AssetServer under the given UUID. param0/param1 are subdivision counts for sphere (sectors, rings) and capsule (sectors, half_stacks).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_mesh_create_primitive")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -9616,6 +10179,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Create a mesh asset from caller-supplied vertex channels and a triangle-list index buffer, register it with the AssetServer under the given UUID. Positions and indices are required; normals/uvs/colors are optional (null pointer + zero count to omit, otherwise count must equal vertex_count). The vertex format is derived from which channels are present; bounds are computed engine-side.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_mesh_create_from_data")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -9638,6 +10203,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Replace the geometry of an already-registered mesh asset in place. Re-encodes and reloads the asset (emitting AssetEvent::Reloaded), so the GPU mesh cache evicts and re-uploads next frame and frustum-cull bounds refresh automatically. Updating an unregistered or released id fails.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_mesh_update_from_data")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -9660,6 +10227,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Release a script-created mesh asset: drop its CPU entry and emit the Removed event the GPU mesh cache evicts on. The caller must detach the mesh from renderers first. Using the id afterwards fails.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_mesh_release")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -9682,6 +10251,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Read the MeshRenderer3D component from an entity.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_mesh_renderer_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -9704,6 +10275,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Write the MeshRenderer3D component on an entity.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_mesh_renderer_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -9726,6 +10299,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Set the base color of the entity's unlit material.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_mesh_renderer_set_color")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -9748,6 +10323,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Set column-major skin matrices on a SkinnedMeshRenderer.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_skinned_mesh_renderer_set_skin_matrices")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -9770,6 +10347,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Read the skin matrix count from a SkinnedMeshRenderer.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_skinned_mesh_renderer_get_skin_matrix_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -9792,6 +10371,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Set per-vertex skin influences on a SkinnedMeshRenderer.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_skinned_mesh_renderer_set_skin_influences")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -9814,6 +10395,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Read the skin influence count from a SkinnedMeshRenderer.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_skinned_mesh_renderer_get_skin_influence_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -9836,6 +10419,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Set a named blend shape weight on a SkinnedMeshRenderer.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_skinned_mesh_renderer_set_blend_shape_weight")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -9858,6 +10443,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Read a named blend shape weight from a SkinnedMeshRenderer.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_skinned_mesh_renderer_get_blend_shape_weight")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -9880,6 +10467,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Clear all explicit blend shape weights on a SkinnedMeshRenderer.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_skinned_mesh_renderer_clear_blend_shape_weights")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -9902,6 +10491,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Read the blend shape target count from a SkinnedMeshRenderer.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_skinned_mesh_renderer_get_blend_shape_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -9924,6 +10515,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Copy a blend shape target name by index. Returns required or written byte count.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_skinned_mesh_renderer_get_blend_shape_name")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -9946,6 +10539,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Find a blend shape target by name. Writes -1 when not found.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_skinned_mesh_renderer_find_blend_shape")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -9968,6 +10563,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Set a blend shape weight by target index on a SkinnedMeshRenderer.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_skinned_mesh_renderer_set_blend_shape_weight_index")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -9990,6 +10587,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Read a blend shape weight by target index from a SkinnedMeshRenderer.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_skinned_mesh_renderer_get_blend_shape_weight_index")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -10012,6 +10611,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Read the MeshFilter3D component from an entity.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_mesh_filter_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -10034,6 +10635,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Write the MeshFilter3D component on an entity.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_mesh_filter_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -10056,6 +10659,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Read the Decal component from an entity.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_decal_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -10078,6 +10683,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Write the Decal component on an entity.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_decal_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -10100,6 +10707,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Read the BillboardRenderer component from an entity.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_billboard_renderer_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -10122,6 +10731,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Write the BillboardRenderer component on an entity.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_billboard_renderer_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -10144,6 +10755,7 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
     /// <summary>Read the entity's name into the caller-provided buffer. Returns bytes written.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_get_name")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -10188,6 +10800,7 @@ internal static partial class NativeMethods
         }
     }
 
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Synchronously compute a path. Returns the number of waypoints written, or a negative status code on error. Truncates silently when the path exceeds out_capacity (out_count is still set to the total point count).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_find_path")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -10210,6 +10823,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Begin an asynchronous pathfind. Returns an opaque handle (0 on error).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_find_path_async")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -10232,6 +10847,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Whether the asynchronous pathfind handle has completed.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_path_handle_is_complete")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -10254,6 +10871,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Consume an async path handle. Returns the number of waypoints written, or a negative status code if the handle is invalid or still pending.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_path_handle_try_take")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -10276,6 +10895,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Release an async path handle without consuming its result.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_path_handle_destroy")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -10299,6 +10920,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Find the nearest point on the navmesh within max_distance of world_pos. Returns 1 for hit, 0 for no hit, 255 for invalid runtime state.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_sample_position")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -10321,6 +10944,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Trace a ray across the navmesh surface. Returns 1 if the ray exited the mesh, 0 if it did not, 255 for invalid runtime state.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_raycast")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -10343,6 +10968,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Whether the goal polygon is reachable from the start polygon for the given agent type. Returns 1 for reachable, 0 for unreachable, 255 for invalid runtime state.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_is_reachable")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -10365,6 +10992,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Override the traversal cost for the given navmesh area on the given agent type's query.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_set_area_cost")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -10387,6 +11016,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Read the current traversal cost for the given navmesh area on the given agent type's query.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_get_area_cost")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -10409,6 +11040,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Set a new destination on the entity's NavMeshAgent. Returns 1 if the destination changed, 0 if unchanged, 255 for invalid runtime state.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent_set_destination")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -10431,6 +11064,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Cancel the active path on the entity's NavMeshAgent.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent_reset_path")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -10453,6 +11088,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Teleport the entity's NavMeshAgent and invalidate its cached path.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent_warp")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -10475,6 +11112,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Move the entity's NavMeshAgent by a relative offset (does not touch the destination or cached path).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent_move")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -10497,6 +11136,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Mark the active off-mesh link traversal complete on the entity's NavMeshAgent.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent_complete_off_mesh_link")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -10519,6 +11160,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Read the current velocity of the entity's NavMeshAgent. Returns 1 on success, 255 on invalid runtime state.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent_get_velocity")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -10541,6 +11184,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Read the pre-RVO preferred velocity of the entity's NavMeshAgent. Returns 1 on success, 255 on invalid runtime state.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent_get_desired_velocity")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -10563,6 +11208,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Whether the entity's NavMeshAgent currently has a computed path. Returns 1 for true, 0 for false, 255 for invalid runtime state.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent_has_path")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -10585,6 +11232,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Whether the entity's NavMeshAgent has an active destination but no computed path yet. Returns 1 for true, 0 for false, 255 for invalid runtime state.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent_path_pending")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -10607,6 +11256,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Whether the entity's NavMeshAgent is currently paused at an off-mesh link. Returns 1 for true, 0 for false, 255 for invalid runtime state.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent_is_on_off_mesh_link")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -10629,6 +11280,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Read the active off-mesh link an entity's NavMeshAgent is traversing. Returns 1 when data was written, 0 when the agent has no active link, 255 for invalid runtime state. Use acacia_nav_agent_get_current_off_mesh_link_tag to read the tag bytes.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent_get_current_off_mesh_link")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -10651,6 +11304,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Copy the UTF-8 tag bytes of the entity's current off-mesh link into out_tag. Returns the number of bytes written, or the required buffer size (negative for truncation) following the same convention as acacia_nav_find_path.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent_get_current_off_mesh_link_tag")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -10673,6 +11328,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Whether the entity's NavMeshAgent has reached its destination. Returns 1 for true, 0 for false, 255 for invalid runtime state.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent_has_reached")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -10695,6 +11352,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Read the current destination of the entity's NavMeshAgent. Returns 1 if a destination is set, 0 if no destination is set, 255 for invalid runtime state.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent_get_destination")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -10717,6 +11376,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Distance from the next waypoint through the remaining path on the entity's NavMeshAgent.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent_remaining_distance")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -10739,6 +11400,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Copy the current path of the entity's NavMeshAgent into the caller buffer.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent_get_path")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -10761,6 +11424,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D
     /// <summary>Set a new destination on the entity's NavMeshAgent2D. Returns 1 if the destination changed, 0 if unchanged, 255 for invalid runtime state.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent2d_set_destination")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -10783,6 +11448,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D
     /// <summary>Cancel the active path on the entity's NavMeshAgent2D.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent2d_reset_path")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -10805,6 +11472,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D
     /// <summary>Teleport the entity's NavMeshAgent2D and invalidate its cached path.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent2d_warp")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -10827,6 +11496,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D
     /// <summary>Move the entity's NavMeshAgent2D by a relative offset.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent2d_move")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -10849,6 +11520,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D
     /// <summary>Read the current velocity of the entity's NavMeshAgent2D. Returns 1 on success, 255 on invalid runtime state.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent2d_get_velocity")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -10871,6 +11544,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D
     /// <summary>Read the pre-RVO preferred velocity of the entity's NavMeshAgent2D. Returns 1 on success, 255 on invalid runtime state.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent2d_get_desired_velocity")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -10893,6 +11568,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D
     /// <summary>Whether the entity's NavMeshAgent2D currently has a computed path. Returns 1 for true, 0 for false, 255 for invalid runtime state.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent2d_has_path")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -10915,6 +11592,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D
     /// <summary>Whether the entity's NavMeshAgent2D has an active destination but no computed path yet. Returns 1 for true, 0 for false, 255 for invalid runtime state.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent2d_path_pending")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -10937,6 +11616,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D
     /// <summary>Whether the entity's NavMeshAgent2D has reached its destination. Returns 1 for true, 0 for false, 255 for invalid runtime state.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent2d_has_reached")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -10959,6 +11640,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D
     /// <summary>Read the current destination of the entity's NavMeshAgent2D. Returns 1 if a destination is set, 0 if no destination is set, 255 for invalid runtime state.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent2d_get_destination")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -10981,6 +11664,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D
     /// <summary>Distance from the next waypoint through the remaining path on the entity's NavMeshAgent2D.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent2d_remaining_distance")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -11003,6 +11688,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D
     /// <summary>Copy the current path of the entity's NavMeshAgent2D into the caller buffer.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_agent2d_get_path")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -11025,6 +11712,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Allocate a new tiled navmesh and return an opaque handle (0 on error).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tiled_nav_create")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -11047,6 +11736,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Release a tiled navmesh handle. No-op on invalid handles.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tiled_nav_destroy")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -11070,6 +11761,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Load an ATIL-encoded tile blob into the tiled navmesh. Returns the loaded tile's x coordinate on success, or a negative status code on error.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tiled_nav_load_tile_from_bytes")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -11092,6 +11785,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Unload the tile at (x, z). Returns 1 when the tile was loaded and is now removed, 0 when absent, 255 for invalid handle.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tiled_nav_unload_tile")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -11114,6 +11809,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Synchronously compute a path across the tiled navmesh. Follows the same return-code conventions as acacia_nav_find_path.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tiled_nav_find_path")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -11136,6 +11833,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Register the tiled navmesh identified by `tiled_handle` with the world's NavigationWorld so spawned NavMeshAgents of `agent_type_id` path against it. Returns 1 on success, 255 on invalid handle or missing world.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_world_register_tiled")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -11158,6 +11857,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Unregister the tiled navmesh previously registered for `agent_type_id`. Returns 1 if an entry was removed, 0 if none was registered, 255 for invalid runtime state.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_world_unregister_tiled")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -11180,6 +11881,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Bake a tile-aware navmesh (wrap-and-split) from the supplied triangle surface and return an iterator handle (0 on error).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_bake_tiled")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -11202,6 +11905,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Number of tiles produced by a bake_tiled handle, or -1 when the handle is invalid.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_bake_tiled_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -11224,6 +11929,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Fetch the tile coordinate and required buffer length for the tile at iterator slot `index`. Returns false when the handle is invalid or the index is out of range.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_bake_tiled_get_tile")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -11246,6 +11953,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Copy the ATIL bytes for the tile at iterator slot `index` into the caller buffer. Returns the number of bytes written, or a negative status code (-1 truncated, -2 invalid handle / index).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_bake_tiled_copy_bytes")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -11268,6 +11977,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Release the iterator slab entry identified by `handle`. Returns true when an entry was removed.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_bake_tiled_destroy")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -11290,6 +12001,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Allocate a fresh empty NavMeshBuilder and return its non-zero handle.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_builder_create")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -11312,6 +12025,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Release the builder identified by `handle`. Returns true when an entry was removed.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_builder_destroy")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -11334,6 +12049,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Clear the builder's staged input without destroying the handle. Returns false for invalid handles.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_builder_clear")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -11356,6 +12073,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Append a triangle surface to the builder. `area_id` is the per-surface area override; pass 0xFF to keep the bake's default Walkable area.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_builder_add_surface")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -11378,6 +12097,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Append a box obstacle to the builder. `rotation_y` is a rotation around the world Y axis (radians).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_builder_add_obstacle_box")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -11400,6 +12121,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Append a cylinder (capsule) obstacle to the builder. Requires positive finite height and radius.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_builder_add_obstacle_capsule")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -11422,6 +12145,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Append a box area modifier volume to the builder. `min` / `max` are the world-space AABB corners; cells inside the volume are rewritten to `area_id` during bake.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_builder_add_area_modifier")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -11444,6 +12169,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Append an off-mesh link to the builder. `radius` is the link's traversal half-width.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_builder_add_off_mesh_link")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -11466,6 +12193,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Bake a tile-aware navmesh through the builder. Returns an iterator handle compatible with acacia_nav_bake_tiled_count / _get_tile / _copy_bytes / _destroy. Returns 0 on error.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_builder_bake_tiled")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -11488,6 +12217,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Install a streaming policy (anchor, prefetch radius, max loaded tile count) on the tiled navmesh `handle` with default retry behaviour (no retries). The policy is consulted on each acacia_tiled_nav_tick_streaming call. Returns false on invalid handle or non-finite arguments.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tiled_nav_set_streaming_policy")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -11510,6 +12241,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Install a streaming policy with an explicit retry policy. Mirrors acacia_tiled_nav_set_streaming_policy but exposes exponential-backoff retry fields. Returns false on invalid handle, non-finite arguments, or backoff_multiplier below 1.0.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tiled_nav_set_streaming_policy_with_retry")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -11532,6 +12265,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Install a filesystem-backed TileSource on the tiled navmesh `handle`. Tiles are looked up under `tile_dir/tile_{x}_{z}.atil`. `tile_dir` must be a NUL-terminated UTF-8 string (passed as a C-style `*const c_char`, marshalled here as `*const u8`). Returns false on invalid handle or invalid path.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tiled_nav_set_filesystem_source")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -11554,6 +12289,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Drive the streaming subsystem one tick. Counts are written into the out-pointer arguments (null skips). out_excess_in_range reports how many in-range tiles exceed max_loaded_tiles (the eviction pass cannot drop in-range tiles, so a non-zero value signals an unsatisfiable budget). Returns false on invalid handle; counters remain at their input values in that case.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tiled_nav_tick_streaming")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -11576,6 +12313,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Enable or disable navigation debug visualization.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_debug_set_enabled")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -11598,6 +12337,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Set which navigation debug visualization layers are drawn (bitmask).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_debug_set_flags")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -11620,6 +12361,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Read which navigation debug visualization layers are currently active.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_debug_get_flags")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -11642,6 +12385,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Set the alpha multiplier applied to the polygon fill in the navigation overlay.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_debug_set_overlay_alpha")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -11664,6 +12409,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Read the alpha multiplier applied to the polygon fill in the navigation overlay.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_debug_get_overlay_alpha")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -11686,6 +12433,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Copy the loaded navmesh agent type ids into the caller buffer. Returns the number of ids written, or the required count when capacity is too small (negative).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_debug_loaded_agent_types")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -11708,6 +12457,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
     /// <summary>Read the bake statistics for the navmesh loaded for `agent_type_id`. Returns 1 on success, 0 when no navmesh is loaded.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_nav_debug_get_stats")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -11730,6 +12481,7 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
     /// <summary>Create a user-facing Node entity with an explicit dimension (0 general, 1 2D, 2 3D).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_node_create_with_dimension")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -12544,6 +13296,7 @@ internal static partial class NativeMethods
         }
     }
 
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D
     /// <summary>Read the ParticleEmitter component from an entity.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_emitter_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -12566,6 +13319,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D
     /// <summary>Write the ParticleEmitter component on an entity.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_emitter_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -12588,6 +13343,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D
     /// <summary>Transition a ParticleEmitter to the playing state.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_emitter_play")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -12610,6 +13367,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D
     /// <summary>Pause a ParticleEmitter, retaining its live particles.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_emitter_pause")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -12632,6 +13391,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D
     /// <summary>Stop a ParticleEmitter and clear all live particles.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_emitter_stop")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -12654,6 +13415,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D
     /// <summary>Clear particles, reset playback time, and start a ParticleEmitter playing again.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_emitter_restart")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -12676,6 +13439,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D
     /// <summary>Queue particles to spawn from a ParticleEmitter on the next simulate step.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_emitter_emit")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -12698,6 +13463,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D
     /// <summary>Clear all live particles from a ParticleEmitter.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_emitter_clear")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -12720,6 +13487,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D
     /// <summary>Read whether a ParticleEmitter is currently playing.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_emitter_is_playing")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -12742,6 +13511,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D
     /// <summary>Read the live particle count from a ParticleEmitter.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_emitter_get_particle_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -12764,6 +13535,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D
     /// <summary>Read the ParticleEmitter2D component from an entity.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_emitter_2d_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -12786,6 +13559,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D
     /// <summary>Write the ParticleEmitter2D component on an entity.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_emitter_2d_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -12808,6 +13583,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D
     /// <summary>Transition a ParticleEmitter2D to the playing state.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_emitter_2d_play")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -12830,6 +13607,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D
     /// <summary>Pause a ParticleEmitter2D, retaining its live particles.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_emitter_2d_pause")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -12852,6 +13631,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D
     /// <summary>Stop a ParticleEmitter2D and clear all live particles.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_emitter_2d_stop")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -12874,6 +13655,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D
     /// <summary>Clear particles, reset playback time, and start a ParticleEmitter2D playing again.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_emitter_2d_restart")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -12896,6 +13679,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D
     /// <summary>Queue particles to spawn from a ParticleEmitter2D on the next simulate step.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_emitter_2d_emit")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -12918,6 +13703,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D
     /// <summary>Clear all live particles from a ParticleEmitter2D.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_emitter_2d_clear")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -12940,6 +13727,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D
     /// <summary>Read whether a ParticleEmitter2D is currently playing.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_emitter_2d_is_playing")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -12962,6 +13751,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D
     /// <summary>Read the live particle count from a ParticleEmitter2D.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_particle_emitter_2d_get_particle_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -12984,6 +13775,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_STORAGE
     /// <summary>Load persisted options for a generated options type.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_options_load")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -13006,6 +13799,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_STORAGE
     /// <summary>Persist options for a generated options type.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_options_save")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -13028,6 +13823,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_STORAGE
     /// <summary>Remove persisted options for a generated options type.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_options_reset")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -13050,6 +13847,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_STORAGE
     /// <summary>Write a typed save payload to a save slot.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_save_write")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -13072,6 +13871,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_STORAGE
     /// <summary>Read a typed save payload from a save slot.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_save_read")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -13094,6 +13895,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_STORAGE
     /// <summary>List occupied save slots as UTF-8 JSON.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_save_list_slots")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -13116,6 +13919,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_STORAGE
     /// <summary>Delete a save slot if present.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_save_delete")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -13138,6 +13943,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_STORAGE
     /// <summary>Check whether a save slot exists.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_save_exists")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -13160,6 +13967,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_STORAGE
     /// <summary>Start an asynchronous save slot write and return an operation handle.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_save_write_async")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -13182,6 +13991,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_STORAGE
     /// <summary>Start an asynchronous save slot read and return an operation handle.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_save_read_async")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -13204,6 +14015,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_STORAGE
     /// <summary>Start an asynchronous save slot listing and return an operation handle.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_save_list_slots_async")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -13226,6 +14039,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_STORAGE
     /// <summary>Start an asynchronous save slot deletion and return an operation handle.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_save_delete_async")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -13248,6 +14063,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_STORAGE
     /// <summary>Start an asynchronous save slot existence check and return an operation handle.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_save_exists_async")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -13270,6 +14087,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_STORAGE
     /// <summary>Return non-zero when a save async operation has completed.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_save_async_is_complete")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -13292,6 +14111,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_STORAGE
     /// <summary>Dispose a save async operation handle.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_save_async_dispose")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -13314,6 +14135,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_STORAGE
     /// <summary>Take a completed save async operation result.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_save_async_take")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -13336,6 +14159,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Get the current physics gravity vector.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics_get_gravity")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -13358,6 +14183,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Set the current physics gravity vector.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics_set_gravity")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -13380,6 +14207,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Cast a ray and return the closest hit.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics_raycast")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -13402,6 +14231,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Cast a ray and return all hits. Returns the number of hits.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics_raycast_all")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -13424,6 +14255,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Find all entities overlapping a sphere. Returns the number found.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics_overlap_sphere")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -13446,6 +14279,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Cast a sphere and return the closest hit.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics_spherecast")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -13468,6 +14303,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Cast a box and return the closest hit.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics_boxcast")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -13490,6 +14327,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Cast a capsule defined by two points and a radius, and return the closest hit.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics_capsulecast")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -13512,6 +14351,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Find all entities overlapping a box. Returns the number found.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics_overlap_box")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -13534,6 +14375,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Find all entities overlapping a capsule defined by two points and radius. Returns the number found.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics_overlap_capsule")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -13556,6 +14399,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Find all colliders containing a world-space point.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics_point_inside")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -13578,6 +14423,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Get the current physics gravity vector for the given world id (0 = default world).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics_2d_get_gravity")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -13600,6 +14447,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Set the physics gravity vector for the given world id (0 = default world). Also updates `Physics2DConfig.gravity` when world_id is 0.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics_2d_set_gravity")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -13622,6 +14471,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Cast a 2D ray in the given world and return the closest hit.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics_2d_raycast")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -13644,6 +14495,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Cast a 2D ray and return all hits. Returns the number of hits written (capped at buf_len).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics_2d_raycast_all")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -13666,6 +14519,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Cast a 2D circle along a direction and return the closest hit.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics_2d_shapecast_circle")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -13688,6 +14543,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Cast a 2D box along a direction and return the closest hit.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics_2d_shapecast_box")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -13710,6 +14567,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Find all entities whose colliders overlap a circle. Returns the number written (capped at buf_len).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics_2d_overlap_circle")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -13732,6 +14591,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Find all entities whose colliders overlap a (rotated) box. Returns the number written (capped at buf_len).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics_2d_overlap_box")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -13754,6 +14615,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Find all entities whose colliders contain the given 2D point. Returns the number written (capped at buf_len).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics_2d_point_inside")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -13776,6 +14639,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Enable or disable physics debug visualization.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics_debug_set_enabled")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -13798,6 +14663,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Set which debug visualization categories are drawn (bitmask).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_physics_debug_set_flags")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -13820,6 +14687,7 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
     /// <summary>Begin a named profiling scope.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_profiler_begin_scope")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -13931,6 +14799,7 @@ internal static partial class NativeMethods
         }
     }
 
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Get the number of features in the render pipeline.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_pipeline_get_feature_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -13953,6 +14822,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Read the feature ID at the given index into a buffer. Returns bytes written, negative required size, or 0 if out of range.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_pipeline_get_feature_id")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -13975,6 +14846,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Read the feature display name at the given index into a buffer. Returns bytes written, negative required size, or 0 if out of range.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_pipeline_get_feature_name")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -13997,6 +14870,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Get whether the feature at the given index is enabled (1) or disabled (0).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_pipeline_get_feature_enabled")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -14019,6 +14894,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Set a feature's enabled state by its stable ID string.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_pipeline_set_feature_enabled")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -14041,6 +14918,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Replace the native render pipeline from a TOML PipelineConfig.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_pipeline_apply_config")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -14063,6 +14942,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Merge an authored renderer config additively into the live pipeline. Preserves the plugin-assembled baseline features, lets authored config win for features already present, inserts absent-but-known features at their canonical position, and loudly errors on unknown ids or a rendering_path that does not match the baseline.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_pipeline_apply_config_additive")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -14085,6 +14966,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Read the Rigidbody3D component from an entity.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody3d_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -14107,6 +14990,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Write the Rigidbody3D component on an entity.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody3d_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -14129,6 +15014,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Apply a continuous force to the rigidbody.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody3d_add_force")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -14151,6 +15038,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Apply an instant impulse to the rigidbody.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody3d_add_impulse")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -14173,6 +15062,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Apply a continuous torque to the rigidbody.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody3d_add_torque")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -14195,6 +15086,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Apply an instant torque impulse to the rigidbody.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody3d_add_torque_impulse")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -14217,6 +15110,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Apply a continuous force at a world-space point on the rigidbody.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody3d_add_force_at_point")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -14239,6 +15134,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Apply an instant impulse at a world-space point on the rigidbody.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody3d_add_impulse_at_point")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -14261,6 +15158,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Read the linear velocity of the rigidbody.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody3d_get_velocity")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -14283,6 +15182,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Set the linear velocity of the rigidbody.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody3d_set_velocity")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -14305,6 +15206,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Read the angular velocity of the rigidbody.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody3d_get_angular_velocity")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -14327,6 +15230,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Set the angular velocity of the rigidbody.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody3d_set_angular_velocity")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -14349,6 +15254,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Move a kinematic rigidbody to a target position on the next physics step.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody3d_move_position")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -14371,6 +15278,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Rotate a kinematic rigidbody to a target rotation on the next physics step.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody3d_move_rotation")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -14393,6 +15302,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Get the computed mass of the rigidbody (auto-computed or overridden).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody3d_get_mass")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -14415,6 +15326,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Get the world-space center of mass of the rigidbody.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody3d_get_center_of_mass")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -14437,6 +15350,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Check whether the rigidbody is currently sleeping.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody3d_is_sleeping")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -14459,6 +15374,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Wake up a sleeping rigidbody.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody3d_wake_up")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -14481,6 +15398,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Put a rigidbody to sleep.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody3d_sleep")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -14503,6 +15422,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Read the Rigidbody2D component from an entity.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody2d_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -14525,6 +15446,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Write the Rigidbody2D component on an entity.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody2d_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -14547,6 +15470,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Push a force or impulse into the 2D force buffer. `mode` is 0 for ForceMode2D::Force, 1 for ForceMode2D::Impulse.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody2d_apply_force")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -14569,6 +15494,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Apply an instant impulse to the rigidbody (shorthand for apply_force with mode = Impulse).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody2d_apply_impulse")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -14591,6 +15518,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Apply a continuous torque to the rigidbody (scalar in 2D).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody2d_apply_torque")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -14613,6 +15542,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Apply an instant torque impulse to the rigidbody (scalar in 2D).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody2d_apply_torque_impulse")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -14635,6 +15566,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Apply a continuous force at a world-space point on the 2D rigidbody.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody2d_apply_force_at_point")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -14657,6 +15590,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Apply an instant impulse at a world-space point on the 2D rigidbody.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody2d_apply_impulse_at_point")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -14679,6 +15614,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Read the linear velocity of the rigidbody from the live rapier body.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody2d_get_linear_velocity")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -14701,6 +15638,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Set the linear velocity of the rigidbody on the live rapier body.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody2d_set_linear_velocity")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -14723,6 +15662,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Read the angular velocity of the rigidbody (scalar in 2D).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody2d_get_angular_velocity")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -14745,6 +15686,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Set the angular velocity of the rigidbody (scalar in 2D).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody2d_set_angular_velocity")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -14767,6 +15710,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     /// <summary>Wake up a sleeping rigidbody.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_rigidbody2d_wake_up")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -14789,6 +15734,7 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
     /// <summary>Register a script type with the engine.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_script_register_type")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -15031,6 +15977,7 @@ internal static partial class NativeMethods
         }
     }
 
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
     /// <summary>Replace the Sprite handle on an entity's SpriteRenderer2D component.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_render2d_sprite_renderer2d_set_sprite")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -15053,6 +16000,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
     /// <summary>Read the current Sprite asset id from an entity's SpriteRenderer2D component.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_render2d_sprite_renderer2d_get_sprite")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -15075,6 +16024,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN
     /// <summary>Try to sample terrain height at a world-space XZ position.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain_try_sample_height")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -15097,6 +16048,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN
     /// <summary>Probe whether a world-space XZ position is a terrain hole.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain_is_hole")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -15119,6 +16072,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN
     /// <summary>Sample the terrain surface normal at a world-space XZ position.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain_sample_normal")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -15141,6 +16096,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN
     /// <summary>Sample terrain splat weights at a world-space XZ position.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain_sample_splat")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -15163,6 +16120,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN
     /// <summary>Raycast against terrain and write hit position, normal, and distance.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain_raycast")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -15185,6 +16144,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN
     /// <summary>Read the terrain height range.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain_get_height_range")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -15207,6 +16168,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN
     /// <summary>Read the terrain grid size.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain_get_grid_size")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -15229,6 +16192,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN
     /// <summary>Read the terrain layer count.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain_get_layer_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -15251,6 +16216,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN
     /// <summary>Read the terrain tile world size.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain_get_tile_world_size")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -15273,6 +16240,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN
     /// <summary>Set terrain height inside an editor brush footprint.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain_editor_set_height")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -15295,6 +16264,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN
     /// <summary>Add terrain height inside an editor brush footprint.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain_editor_add_height")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -15317,6 +16288,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN
     /// <summary>Smooth terrain height inside an editor brush footprint.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain_editor_smooth")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -15339,6 +16312,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN
     /// <summary>Flatten terrain inside an editor brush footprint.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain_editor_flatten")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -15361,6 +16336,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN
     /// <summary>Paint a terrain splat layer inside an editor brush footprint.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain_editor_paint")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -15383,6 +16360,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN
     /// <summary>Set or clear terrain hole bits inside an editor brush footprint.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain_editor_set_hole")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -15405,6 +16384,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN
     /// <summary>Fill an empty terrain grid cell with caller-supplied tile content; the new tile becomes resident immediately. Returns AlreadyExists if the cell is occupied.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain_create_tile")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -15427,6 +16408,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN
     /// <summary>Whole-tile replace of a resident tile's content. Returns InvalidHandle if the tile is not resident.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain_update_tile")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -15449,6 +16432,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN
     /// <summary>Write a sub-rectangle of world-space heights into a resident tile's heightmap, row-major.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain_write_heights")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -15471,6 +16456,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN
     /// <summary>Read a sub-rectangle of a resident tile's heightmap into the caller's buffer as world-space floats, row-major.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain_read_heights")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -15493,6 +16480,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN
     /// <summary>Evict a script-created tile: drop its CPU data, release its GPU slot, remove its collider. Returns InvalidHandle for a streamed tile or an empty cell.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain_release_tile")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -15515,6 +16504,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN
     /// <summary>Write the tile state at (x, y) as a u32: 0 = Unloaded, 1 = Loading, 2 = Loaded, 3 = Active.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_terrain_get_tile_state")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -15537,6 +16528,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Create a new runtime Texture2D with the given dimensions and format.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_texture2d_create")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -15559,6 +16552,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Destroy a runtime Texture2D, freeing its CPU buffer and GPU texture.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_texture2d_destroy")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -15581,6 +16576,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Set a single pixel in the Texture2D CPU buffer.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_texture2d_set_pixel")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -15603,6 +16600,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Get a single pixel from the Texture2D CPU buffer.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_texture2d_get_pixel")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -15625,6 +16624,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Replace the entire CPU pixel buffer of a Texture2D.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_texture2d_set_pixels")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -15647,6 +16648,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Copy the CPU pixel buffer of a Texture2D into a caller-provided buffer.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_texture2d_get_pixels")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -15669,6 +16672,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Upload the CPU buffer to the GPU texture. Currently marks dirty flag.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_texture2d_apply")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -15691,6 +16696,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Get the width of a Texture2D.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_texture2d_get_width")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -15713,6 +16720,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Get the height of a Texture2D.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_texture2d_get_height")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -15735,6 +16744,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Set the filter mode of a Texture2D.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_texture2d_set_filter_mode")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -15757,6 +16768,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Set the wrap mode of a Texture2D.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_texture2d_set_wrap_mode")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -15779,6 +16792,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Create a new RenderTexture with the given dimensions and format.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_texture_create")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -15801,6 +16816,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Destroy a RenderTexture.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_texture_destroy")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -15823,6 +16840,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Get the width of a RenderTexture.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_texture_get_width")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -15845,6 +16864,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Get the height of a RenderTexture.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_texture_get_height")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -15867,6 +16888,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     /// <summary>Blit a source runtime texture to a destination render texture.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_graphics_blit")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -15889,6 +16912,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
     /// <summary>Read the grid dimensions of an entity's Tilemap component.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_get_size")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -15911,6 +16936,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
     /// <summary>Read the Tilemap projection: 0 = Orthogonal, 1 = Isometric.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_get_projection")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -15933,6 +16960,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
     /// <summary>Read the tile id at a cell (-1 = empty). Out-of-bounds coordinates fail with InvalidArgument.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_get_tile")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -15955,6 +16984,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
     /// <summary>Write the tile id at a cell (-1 clears). The id is validated against the loaded tileset; out-of-bounds coordinates or unknown ids fail with InvalidArgument.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_set_tile")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -15977,6 +17008,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
     /// <summary>Whether the cell holds a tile whose tileset definition carries a collision shape. Requires the tileset asset to be loaded.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_cell_has_collision")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -15999,6 +17032,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
     /// <summary>Whether a tileset tile definition carries a collision shape. Requires the tileset asset to be loaded; out-of-range ids fail with InvalidArgument.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_tile_has_collision")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -16021,6 +17056,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
     /// <summary>Look up a boolean tile property. Missing key or non-boolean value sets out_found = 0 and still returns Ok.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_tile_property_bool")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -16043,6 +17080,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
     /// <summary>Look up an integer tile property. Missing key or non-integer value sets out_found = 0 and still returns Ok.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_tile_property_i64")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -16065,6 +17104,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
     /// <summary>Look up a float tile property. Missing key or non-float value sets out_found = 0 and still returns Ok.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_tile_property_f64")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -16087,6 +17128,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
     /// <summary>Look up a string tile property. out_len always receives the UTF-8 byte length; the bytes are copied into out_buf only when buf_len is large enough. Missing key or non-string value sets out_found = 0 and still returns Ok.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_tile_property_string")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -16109,6 +17152,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
     /// <summary>Convert a world position to the containing cell using the tilemap's global transform, projection, and tile size. Pure math: out-of-range cells are returned, not clamped.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_world_to_tile")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -16131,6 +17176,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
     /// <summary>Convert a cell to its world-space centre using the tilemap's global transform, projection, and tile size. Pure math: out-of-range cells are accepted.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap_tile_to_world")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -16153,6 +17200,7 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
     /// <summary>Get elapsed time in seconds since engine start.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_time_get_elapsed")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -16219,6 +17267,7 @@ internal static partial class NativeMethods
         }
     }
 
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Read whether the TrailRenderer3D updates and emits draw data.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_trail_renderer3d_get_enabled")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -16241,6 +17290,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Set whether the TrailRenderer3D updates and emits draw data.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_trail_renderer3d_set_enabled")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -16263,6 +17314,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Set the TrailRenderer3D lifetime in seconds.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_trail_renderer3d_set_time")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -16285,6 +17338,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Set the minimum distance before a new TrailRenderer3D point is recorded.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_trail_renderer3d_set_min_vertex_distance")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -16307,6 +17362,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Set the TrailRenderer3D start width.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_trail_renderer3d_set_start_width")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -16329,6 +17386,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Set the TrailRenderer3D end width.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_trail_renderer3d_set_end_width")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -16351,6 +17410,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Set the start color of the TrailRenderer3D (RGBA).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_trail_renderer3d_set_start_color")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -16373,6 +17434,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Set the end color of the TrailRenderer3D (RGBA).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_trail_renderer3d_set_end_color")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -16395,6 +17458,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Set whether the entity is destroyed when the TrailRenderer3D fully fades.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_trail_renderer3d_set_autodestruct")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -16417,6 +17482,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     /// <summary>Set whether the TrailRenderer3D records new points.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_trail_renderer3d_set_emitting")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -16439,6 +17506,7 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
     /// <summary>Read the entity's local 3D transform into the output pointer.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_get_transform_3d")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -17099,6 +18167,7 @@ internal static partial class NativeMethods
         }
     }
 
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CAMERA
     /// <summary>Initialize the tween pool, registry, completion table, and FFI queue resources. Idempotent.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tween_init")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -17121,6 +18190,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CAMERA
     /// <summary>Create a position tween from the entity's current LocalTransform3D.position to (to_x, to_y, to_z).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tween_create_position")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -17143,6 +18214,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CAMERA
     /// <summary>Create a rotation tween (slerp) from the entity's current rotation to the given quaternion.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tween_create_rotation")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -17165,6 +18238,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CAMERA
     /// <summary>Create a non-uniform scale tween from the entity's current LocalTransform3D.scale to (to_x, to_y, to_z).</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tween_create_scale")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -17187,6 +18262,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CAMERA
     /// <summary>Create a uniform scale tween broadcast to every component of LocalTransform3D.scale.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tween_create_uniform_scale")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -17209,6 +18286,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CAMERA
     /// <summary>Create an f32 tween at byte_offset inside the named component.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tween_create_float")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -17231,6 +18310,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CAMERA
     /// <summary>Create a Vec4 color tween at byte_offset inside the named component.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tween_create_color")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -17253,6 +18334,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CAMERA
     /// <summary>Set the easing function for a live tween. `ease` must be a valid EaseKind discriminant.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tween_set_ease")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -17275,6 +18358,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CAMERA
     /// <summary>Set the initial delay (seconds) before interpolation begins.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tween_set_delay")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -17297,6 +18382,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CAMERA
     /// <summary>Configure loop behaviour. mode: 0=Once, 1=Loop, 2=PingPong. count=0 means infinite for Loop and PingPong.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tween_set_loops")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -17319,6 +18406,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CAMERA
     /// <summary>Override the tween's start value. The four floats are reinterpreted to match the tween's property variant.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tween_set_from")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -17341,6 +18430,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CAMERA
     /// <summary>Pause a running tween. The tween system stops advancing elapsed time.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tween_pause")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -17363,6 +18454,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CAMERA
     /// <summary>Resume a paused tween.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tween_resume")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -17385,6 +18478,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CAMERA
     /// <summary>Free the slot immediately. Does not write the target component and does not fire OnComplete.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tween_kill")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -17407,6 +18502,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CAMERA
     /// <summary>Jump the tween to t=1.0, fire OnComplete if registered, and free the slot.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tween_complete")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -17429,6 +18526,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CAMERA
     /// <summary>Write 1 to out_active when the slot is allocated (paused tweens count as active), 0 otherwise.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tween_is_active")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -17451,6 +18550,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CAMERA
     /// <summary>Register an opaque callback id surfaced via acacia_tween_drain_completions when the tween finishes.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tween_set_on_complete")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -17473,6 +18574,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CAMERA
     /// <summary>Kill every live tween targeting the given entity. Returns Ok even when nothing was killed.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tween_kill_all_for_entity")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -17495,6 +18598,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CAMERA
     /// <summary>Write the number of currently-live tweens into out_count.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tween_active_count")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -17517,6 +18622,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CAMERA
     /// <summary>Drain up to buffer_capacity completion records into out_buffer. Writes the actual count into out_count.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tween_drain_completions")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -17539,6 +18646,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CAMERA
     /// <summary>Fill out_buffer with debug snapshots for up to buffer_capacity live tweens. Writes the actual count into out_count.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tween_debug_list")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -17561,6 +18670,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
     /// <summary>Get UICanvas data for an entity.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_canvas_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -17583,6 +18694,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
     /// <summary>Set UICanvas data on an entity.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_canvas_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -17605,6 +18718,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
     /// <summary>Add a UICanvas component to an entity.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_canvas_add")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -17627,6 +18742,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
     /// <summary>Remove the UICanvas component from an entity.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_canvas_remove")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -17649,6 +18766,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
     /// <summary>Replace a canvas document with UTF-8 UI markup.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_canvas_set_markup")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -17671,6 +18790,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
     /// <summary>Query the UI DOM of a canvas by CSS selector. Returns an opaque element handle.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_query")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -17693,6 +18814,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
     /// <summary>Query a specific canvas entity's UI document by CSS selector.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_query_on")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -17715,6 +18838,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
     /// <summary>Hit-test a specific canvas in canvas layout coordinates. Returns zero handle when no element is hit.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_hit_test")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -17737,6 +18862,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
     /// <summary>Hit-test a specific canvas in window coordinates using the same mapping as runtime UI input. Returns zero handle when no element is hit.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_hit_test_window")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -17759,6 +18886,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
     /// <summary>Get an element's text content as UTF-8.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_get_text")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -17781,6 +18910,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
     /// <summary>Set an element's text content.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_set_text")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -17803,6 +18934,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
     /// <summary>Set an attribute on an element.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_set_attribute")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -17825,6 +18958,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
     /// <summary>Get an attribute value from an element.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_get_attribute")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -17847,6 +18982,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
     /// <summary>Set a CSS style property on an element.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_set_style")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -17869,6 +19006,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
     /// <summary>Get a computed CSS style property value.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_get_style")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -17891,6 +19030,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
     /// <summary>Add a CSS class to an element.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_add_class")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -17913,6 +19054,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
     /// <summary>Remove a CSS class from an element.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_remove_class")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -17935,6 +19078,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
     /// <summary>Check if an element has a CSS class.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_has_class")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -17957,6 +19102,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
     /// <summary>Read the pseudo-state bitset of a UI element.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_element_get_pseudo_state")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -17979,6 +19126,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
     /// <summary>Drain queued UI lifecycle and pointer events into the caller buffer.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_events_read")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -18001,6 +19150,8 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
     /// <summary>Free a string returned by get_text/get_attribute/get_style.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_ui_free_string")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -18023,6 +19174,7 @@ internal static partial class NativeMethods
         }
     }
 
+#endif
     /// <summary>Return the stable id of the primary runtime window.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_window_primary_id")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

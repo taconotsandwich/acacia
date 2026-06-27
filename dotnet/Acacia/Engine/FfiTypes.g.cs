@@ -13,6 +13,7 @@ public enum HandleState : byte
     Missing = 4,
 }
 
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiAudioSource
 {
@@ -27,12 +28,16 @@ internal struct FfiAudioSource
     public byte IsPlaying;
 }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
 public enum ProjectionType : byte
 {
     Perspective = 0,
     Orthographic = 1,
 }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
 public enum CameraClearMode : byte
 {
     Skybox = 0,
@@ -41,12 +46,16 @@ public enum CameraClearMode : byte
     DontClear = 3,
 }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
 public enum CameraRenderType : byte
 {
     Base = 0,
     Overlay = 1,
 }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiCamera3D
 {
@@ -72,6 +81,8 @@ internal struct FfiCamera3D
     public CameraRenderType RenderType;
 }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiAabb
 {
@@ -79,6 +90,8 @@ internal struct FfiAabb
     public Vec3 Max;
 }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiSpatialHandle
 {
@@ -86,6 +99,8 @@ internal struct FfiSpatialHandle
     public uint Generation;
 }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiBvhHandle
 {
@@ -93,6 +108,8 @@ internal struct FfiBvhHandle
     public uint Generation;
 }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiNearestResult
 {
@@ -101,6 +118,8 @@ internal struct FfiNearestResult
     public float DistanceSq;
 }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiRayHit
 {
@@ -108,6 +127,8 @@ internal struct FfiRayHit
     public float Distance;
 }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
 [StructLayout(LayoutKind.Sequential)]
 internal struct ColliderProps
 {
@@ -121,18 +142,24 @@ internal struct ColliderProps
     public byte RestitutionCombine;
 }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiBoxCollider
 {
     public Vec3 HalfExtents;
 }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiSphereCollider
 {
     public float Radius;
 }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiCapsuleCollider
 {
@@ -140,6 +167,8 @@ internal struct FfiCapsuleCollider
     public float Radius;
 }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiCylinderCollider
 {
@@ -147,6 +176,8 @@ internal struct FfiCylinderCollider
     public float Radius;
 }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiConeCollider
 {
@@ -154,6 +185,8 @@ internal struct FfiConeCollider
     public float Radius;
 }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiColliderProps2D
 {
@@ -163,18 +196,24 @@ internal struct FfiColliderProps2D
     public byte IsTrigger;
 }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiCircleCollider2D
 {
     public float Radius;
 }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiBoxCollider2D
 {
     public Vec2 HalfExtents;
 }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiCapsuleCollider2D
 {
@@ -182,6 +221,8 @@ internal struct FfiCapsuleCollider2D
     public float Radius;
 }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiEdgeCollider2D
 {
@@ -189,6 +230,8 @@ internal struct FfiEdgeCollider2D
     public Vec2 B;
 }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiContactPoint
 {
@@ -202,6 +245,7 @@ internal struct FfiContactPoint
     public float Impulse;
 }
 
+#endif
 public enum ActionPhase : byte
 {
     Waiting = 0,
@@ -280,6 +324,7 @@ internal struct ControlValue
     public int PayloadLen;
 }
 
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
 public enum JointType : byte
 {
     Fixed = 0,
@@ -291,6 +336,8 @@ public enum JointType : byte
     Spring = 6,
 }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiJoint
 {
@@ -317,6 +364,8 @@ internal struct FfiJoint
     public byte HasMotor;
 }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
 public enum JointType2D : byte
 {
     Fixed = 0,
@@ -326,6 +375,8 @@ public enum JointType2D : byte
     Spring = 4,
 }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiJoint2D
 {
@@ -349,12 +400,16 @@ internal struct FfiJoint2D
     public byte HasMotor;
 }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiLayers2D
 {
     public uint Bits;
 }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
 public enum LightType : byte
 {
     Directional = 0,
@@ -362,6 +417,8 @@ public enum LightType : byte
     Spot = 2,
 }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiLight
 {
@@ -376,12 +433,16 @@ internal struct FfiLight
     public byte Enabled;
 }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiMeshFilter
 {
     public FfiAssetRef Mesh;
 }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiMeshRenderer
 {
@@ -392,6 +453,8 @@ internal struct FfiMeshRenderer
     public byte CastsShadows;
 }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiSkinInfluence
 {
@@ -405,6 +468,8 @@ internal struct FfiSkinInfluence
     public float Weight3;
 }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiDecal
 {
@@ -415,6 +480,8 @@ internal struct FfiDecal
     public byte Enabled;
 }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiBillboardRenderer
 {
@@ -426,6 +493,8 @@ internal struct FfiBillboardRenderer
     public byte SortLayer;
 }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiNavMeshHit
 {
@@ -436,6 +505,8 @@ internal struct FfiNavMeshHit
     public uint Area;
 }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiOffMeshLinkData
 {
@@ -449,6 +520,8 @@ internal struct FfiOffMeshLinkData
     public uint TagLen;
 }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
 [StructLayout(LayoutKind.Sequential)]
 public struct FfiNavMeshBakeSettings
 {
@@ -470,6 +543,8 @@ public struct FfiNavMeshBakeSettings
     public byte Pad5;
 }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiNavMeshStats
 {
@@ -482,6 +557,8 @@ internal struct FfiNavMeshStats
     public Vec3 BoundsMax;
 }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiParticleEmitter
 {
@@ -492,6 +569,8 @@ internal struct FfiParticleEmitter
     public byte AutoPlay;
 }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiPhysicsQuery
 {
@@ -503,6 +582,8 @@ internal struct FfiPhysicsQuery
     public ulong IgnoreEntity;
 }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiRaycastHit
 {
@@ -512,6 +593,8 @@ internal struct FfiRaycastHit
     public ulong Entity;
 }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiPhysicsQuery2D
 {
@@ -523,6 +606,8 @@ internal struct FfiPhysicsQuery2D
     public ulong IgnoreEntity;
 }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiRaycastHit2D
 {
@@ -533,6 +618,8 @@ internal struct FfiRaycastHit2D
     public ulong Entity;
 }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
 public enum BodyType : byte
 {
     Dynamic = 0,
@@ -540,6 +627,8 @@ public enum BodyType : byte
     Static = 2,
 }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
 [StructLayout(LayoutKind.Sequential)]
 public struct BVec3
 {
@@ -548,6 +637,8 @@ public struct BVec3
     public byte Z;
 }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiRigidbody3D
 {
@@ -562,6 +653,8 @@ internal struct FfiRigidbody3D
     public byte HasMassOverride;
 }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
 [StructLayout(LayoutKind.Sequential)]
 public struct BVec2
 {
@@ -569,6 +662,8 @@ public struct BVec2
     public byte Y;
 }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiRigidbody2D
 {
@@ -585,6 +680,8 @@ internal struct FfiRigidbody2D
     public byte Interpolation;
 }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CAMERA
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiTweenCompleted
 {
@@ -594,6 +691,8 @@ internal struct FfiTweenCompleted
     public ulong CallbackId;
 }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CAMERA
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiTweenDebugInfo
 {
@@ -610,6 +709,7 @@ internal struct FfiTweenDebugInfo
     public float Progress;
 }
 
+#endif
 [StructLayout(LayoutKind.Sequential)]
 internal struct Entity
 {
@@ -656,6 +756,7 @@ internal struct FfiTransform2D
     public Vec2 Scale;
 }
 
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiCamera2D
 {
@@ -675,6 +776,7 @@ internal struct FfiCamera2D
     public byte ClearMode;
 }
 
+#endif
 [StructLayout(LayoutKind.Sequential)]
 internal struct ComponentTypeId
 {
@@ -717,6 +819,7 @@ internal struct FfiColor
     public float A;
 }
 
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
 public enum FfiRenderMode : byte
 {
     ScreenSpaceOverlay = 0,
@@ -724,12 +827,16 @@ public enum FfiRenderMode : byte
     WorldSpace = 2,
 }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
 public enum FfiCanvasScaleMode : byte
 {
     ConstantPixelSize = 0,
     ScaleWithScreenSize = 1,
 }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
 public enum FfiCanvasScreenMatchMode : byte
 {
     MatchWidthOrHeight = 0,
@@ -737,6 +844,8 @@ public enum FfiCanvasScreenMatchMode : byte
     Shrink = 2,
 }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
 [StructLayout(LayoutKind.Sequential)]
 internal unsafe struct FfiUiCanvas
 {
@@ -758,6 +867,8 @@ internal unsafe struct FfiUiCanvas
     public byte FaceCamera;
 }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiUiEvent
 {
@@ -771,6 +882,8 @@ internal struct FfiUiEvent
     public byte Button;
 }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_VIDEO
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiVideoPlayer
 {
@@ -791,6 +904,8 @@ internal struct FfiVideoPlayer
     public byte IsPrepared;
 }
 
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_VIDEO
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiVideoEvent
 {
@@ -799,6 +914,7 @@ internal struct FfiVideoEvent
     public byte EventType;
 }
 
+#endif
 [StructLayout(LayoutKind.Sequential)]
 internal struct FfiWindowDescriptor
 {

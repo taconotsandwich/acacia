@@ -77,13 +77,27 @@ internal enum ManagedComponentKind : uint
 internal enum NativeComponentCategory : uint
 {
     Component = 0,
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     Collider2D = 1,
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     Collider3D = 2,
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
     Joint2D = 3,
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     Joint3D = 4,
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
     Renderer = 5,
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
     Renderer2D = 6,
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     Renderer3D = 7,
+#endif
 }
 
 internal static partial class ComponentRegistry
@@ -219,7 +233,7 @@ internal static partial class ComponentRegistry
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
         RegisterNativeKind<global::Acacia.Engine.Lighting2D.ShadowCaster2D>(ManagedComponentKind.ShadowCaster2D);
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
         RegisterNativeKind<Layers2D>(ManagedComponentKind.Layers2D);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
@@ -293,13 +307,27 @@ internal static partial class ComponentRegistry
         RegisterNativeKind<VideoPlayer>(ManagedComponentKind.VideoPlayer);
 #endif
         RegisterNativeCategory<Component>(NativeComponentCategory.Component);
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
         RegisterNativeCategory<Collider2D>(NativeComponentCategory.Collider2D);
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
         RegisterNativeCategory<Collider3D>(NativeComponentCategory.Collider3D);
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
         RegisterNativeCategory<Joint2D>(NativeComponentCategory.Joint2D);
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
         RegisterNativeCategory<Joint3D>(NativeComponentCategory.Joint3D);
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
         RegisterNativeCategory<Renderer>(NativeComponentCategory.Renderer);
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
         RegisterNativeCategory<Renderer2D>(NativeComponentCategory.Renderer2D);
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
         RegisterNativeCategory<Renderer3D>(NativeComponentCategory.Renderer3D);
+#endif
     }
 
     private static void RegisterNativeKind<T>(ManagedComponentKind kind) where T : Component
@@ -452,7 +480,7 @@ internal static partial class ComponentRegistry
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
             ManagedComponentKind.ShadowCaster2D => new global::Acacia.Engine.Lighting2D.ShadowCaster2D(entityRef),
 #endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D
             ManagedComponentKind.Layers2D => new Layers2D(entityRef),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D

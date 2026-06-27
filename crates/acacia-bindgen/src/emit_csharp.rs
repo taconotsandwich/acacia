@@ -83,6 +83,7 @@ pub fn emit_csharp_native_methods(model: &ApiModel) -> Vec<(String, String)> {
         let emit_out_params = root_ns != DEFAULT_NAMESPACE;
 
         for func in funcs {
+            write_package_if(&mut out, csharp_function_package(func));
             if !func.doc.is_empty() {
                 writeln!(out, "    /// <summary>{}</summary>", func.doc).unwrap();
             }
@@ -172,6 +173,7 @@ pub fn emit_csharp_native_methods(model: &ApiModel) -> Vec<(String, String)> {
                 out.push_str("        }\n");
             }
             out.push_str("    }\n\n");
+            write_package_endif(&mut out, csharp_function_package(func));
         }
 
         out.push_str("}\n");
@@ -303,6 +305,8 @@ pub fn emit_csharp_ffi_types(model: &ApiModel) -> Vec<(String, String)> {
             continue;
         }
 
+        let package = csharp_type_package(ty);
+        write_package_if(&mut out, package);
         let visibility = if ty.public { "public" } else { "internal" };
         let cs_name = ffi_type_name(ty.name.as_str(), &comp_names);
 
@@ -354,6 +358,7 @@ pub fn emit_csharp_ffi_types(model: &ApiModel) -> Vec<(String, String)> {
                 out.push_str("}\n\n");
             }
         }
+        write_package_endif(&mut out, package);
     }
 
     vec![("FfiTypes.g.cs".to_string(), out)]
@@ -386,7 +391,9 @@ pub fn emit_csharp_managed_component_kinds(model: &ApiModel) -> Vec<(String, Str
     out.push_str("internal enum NativeComponentCategory : uint\n{\n");
     out.push_str("    Component = 0,\n");
     for (index, category) in category_names.iter().enumerate() {
+        write_package_if(&mut out, native_component_category_package(category));
         writeln!(out, "    {} = {},", category, index + 1).unwrap();
+        write_package_endif(&mut out, native_component_category_package(category));
     }
     out.push_str("}\n\n");
 
@@ -413,12 +420,14 @@ pub fn emit_csharp_managed_component_kinds(model: &ApiModel) -> Vec<(String, Str
     }
     out.push_str("        RegisterNativeCategory<Component>(NativeComponentCategory.Component);\n");
     for category in &category_names {
+        write_package_if(&mut out, native_component_category_package(category));
         writeln!(
             out,
             "        RegisterNativeCategory<{}>(NativeComponentCategory.{});",
             category, category
         )
         .unwrap();
+        write_package_endif(&mut out, native_component_category_package(category));
     }
     out.push_str("    }\n\n");
 
@@ -472,21 +481,34 @@ pub fn emit_csharp_managed_component_kinds(model: &ApiModel) -> Vec<(String, Str
 }
 
 fn write_managed_component_package_if(out: &mut String, package: Option<&str>) {
-    if let Some(condition) = package.and_then(managed_component_package_condition) {
+    write_package_if(out, package);
+}
+
+fn write_managed_component_package_endif(out: &mut String, package: Option<&str>) {
+    write_package_endif(out, package);
+}
+
+fn write_package_if(out: &mut String, package: Option<&str>) {
+    if let Some(condition) = package.and_then(csharp_package_condition) {
         writeln!(out, "#if {condition}").unwrap();
     }
 }
 
-fn write_managed_component_package_endif(out: &mut String, package: Option<&str>) {
-    if package
-        .and_then(managed_component_package_condition)
-        .is_some()
-    {
+fn write_package_endif(out: &mut String, package: Option<&str>) {
+    if package.and_then(csharp_package_condition).is_some() {
         out.push_str("#endif\n");
     }
 }
 
-fn managed_component_package_condition(package: &str) -> Option<&'static str> {
+fn csharp_function_package(function: &FunctionDesc) -> Option<&str> {
+    let package = function.package.trim();
+    if !package.is_empty() {
+        return Some(package);
+    }
+    crate::emit_rust::inferred_ffi_package(function.name.as_str())
+}
+
+fn csharp_package_condition(package: &str) -> Option<&'static str> {
     match package {
         "acacia-animation" => Some(
             "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION",
@@ -524,7 +546,37 @@ fn managed_component_package_condition(package: &str) -> Option<&'static str> {
         "acacia-video" => {
             Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_VIDEO")
         }
+        "acacia-render" => {
+            Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER")
+        }
+        "acacia-terrain" => {
+            Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN")
+        }
+        "acacia-camera" => {
+            Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CAMERA")
+        }
+        "acacia-net" => {
+            Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NET")
+        }
+        "acacia-storage" => {
+            Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_STORAGE")
+        }
+        "acacia-collections" => {
+            Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS")
+        }
+        "internal-physics" => Some(
+            "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D",
+        ),
+        "internal-navigation" => Some(
+            "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D",
+        ),
+        "internal-particles" => Some(
+            "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D",
+        ),
         "acacia-core" => None,
+        "engine" | "editor-core" | "internal-window" | "internal-core2d" | "internal-core3d" => {
+            None
+        }
         _ => None,
     }
 }
@@ -563,12 +615,13 @@ fn managed_component_package(component: &ManagedComponentDesc) -> Option<&'stati
         | "SkinnedMeshRenderer3D"
         | "BillboardRenderer3D" => Some("acacia-render3d"),
         "SpriteRenderer2D" | "Camera2D" | "Animator2D" | "PointLight2D" | "DirectionalLight2D"
-        | "AmbientLight2D" | "ShadowCaster2D" | "Layers2D" | "Tilemap" => Some("acacia-render2d"),
+        | "AmbientLight2D" | "ShadowCaster2D" | "Tilemap" => Some("acacia-render2d"),
         "ParticleEmitter" | "ParticleEmitter2D" | "ParticleSystemRenderer3D" => {
             Some("acacia-particles")
         }
         "Rigidbody2D"
         | "CharacterController2D"
+        | "Layers2D"
         | "CircleCollider2D"
         | "BoxCollider2D"
         | "CapsuleCollider2D"
@@ -584,6 +637,100 @@ fn managed_component_package(component: &ManagedComponentDesc) -> Option<&'stati
         "NavMeshAgent2D" | "NavMeshSurface2D" | "NavMeshObstacle2D" => Some("acacia-navigation2d"),
         "VideoPlayer" => Some("acacia-video"),
         "Transform2D" | "Transform3D" => Some("acacia-core"),
+        _ => None,
+    }
+}
+
+fn native_component_category_package(category: &str) -> Option<&'static str> {
+    match category {
+        "Collider2D" | "Joint2D" => Some("acacia-physics2d"),
+        "Collider3D" | "Joint3D" => Some("acacia-physics3d"),
+        "Renderer2D" => Some("acacia-render2d"),
+        "Renderer3D" => Some("acacia-render3d"),
+        "Renderer" => Some("acacia-render"),
+        "Component" => Some("acacia-core"),
+        _ => None,
+    }
+}
+
+fn csharp_type_package(ty: &crate::schema::TypeDef) -> Option<&'static str> {
+    let name = if ty.csharp_name.is_empty() {
+        ty.name.as_str()
+    } else {
+        ty.csharp_name.as_str()
+    };
+
+    match name {
+        "FfiAudioSource" => Some("acacia-audio"),
+        "CameraClearMode" => Some("acacia-render"),
+        "ProjectionType"
+        | "CameraRenderType"
+        | "FfiCamera3D"
+        | "LightType"
+        | "FfiLight"
+        | "FfiMeshFilter"
+        | "FfiMeshRenderer"
+        | "FfiSkinInfluence"
+        | "FfiDecal"
+        | "FfiBillboardRenderer" => Some("acacia-render3d"),
+        "FfiCamera2D" => Some("acacia-render2d"),
+        "FfiAabb" | "FfiSpatialHandle" | "FfiBvhHandle" | "FfiNearestResult" | "FfiRayHit" => {
+            Some("acacia-collections")
+        }
+        "ColliderProps"
+        | "FfiBoxCollider"
+        | "FfiSphereCollider"
+        | "FfiCapsuleCollider"
+        | "FfiCylinderCollider"
+        | "FfiConeCollider"
+        | "FfiContactPoint"
+        | "JointType"
+        | "FfiJoint"
+        | "FfiPhysicsQuery"
+        | "FfiRaycastHit"
+        | "BVec3"
+        | "FfiRigidbody3D" => Some("acacia-physics3d"),
+        "BodyType" => Some("internal-physics"),
+        "FfiLayers2D"
+        | "FfiColliderProps2D"
+        | "FfiCircleCollider2D"
+        | "FfiBoxCollider2D"
+        | "FfiCapsuleCollider2D"
+        | "FfiEdgeCollider2D"
+        | "JointType2D"
+        | "FfiJoint2D"
+        | "FfiPhysicsQuery2D"
+        | "FfiRaycastHit2D"
+        | "BVec2"
+        | "FfiRigidbody2D" => Some("acacia-physics2d"),
+        "ActionPhase" | "GamepadModel" | "ActionEvent" | "IntentEntry" | "ControlValue" => {
+            Some("acacia-input")
+        }
+        "FfiNavMeshHit" | "FfiNavMeshBakeSettings" | "FfiNavMeshStats" => {
+            Some("internal-navigation")
+        }
+        "FfiOffMeshLinkData" => Some("acacia-navigation3d"),
+        "FfiParticleEmitter" => Some("acacia-particles"),
+        "FfiTweenCompleted" | "FfiTweenDebugInfo" => Some("acacia-camera"),
+        "FfiRenderMode"
+        | "FfiCanvasScaleMode"
+        | "FfiCanvasScreenMatchMode"
+        | "FfiUiCanvas"
+        | "FfiUiEvent" => Some("acacia-ui"),
+        "FfiVideoPlayer" | "FfiVideoEvent" => Some("acacia-video"),
+        "HandleState"
+        | "Entity"
+        | "Vec2"
+        | "Vec3"
+        | "Quat"
+        | "FfiTransform3D"
+        | "FfiTransform2D"
+        | "ComponentTypeId"
+        | "ScriptTypeId"
+        | "GCHandle"
+        | "StatusCode"
+        | "FfiColor"
+        | "FfiWindowDescriptor" => Some("acacia-core"),
         _ => None,
     }
 }
@@ -1073,18 +1220,42 @@ mod tests {
             name = "Cloth3D"
             csharp_type = "Cloth3D"
             rust_probe = "false"
+            csharp_bases = ["Component"]
 
             [[managed_components]]
             id = 20
             name = "UICanvas"
             csharp_type = "UICanvas"
             rust_probe = "false"
+            csharp_bases = ["Component"]
 
             [[managed_components]]
             id = 33
             name = "Transform3D"
             csharp_type = "Transform3D"
             rust_probe = "false"
+            csharp_bases = ["Component"]
+
+            [[managed_components]]
+            id = 44
+            name = "BoxCollider3D"
+            csharp_type = "BoxCollider3D"
+            rust_probe = "false"
+            csharp_bases = ["Component", "Collider3D"]
+
+            [[managed_components]]
+            id = 55
+            name = "SpriteRenderer2D"
+            csharp_type = "SpriteRenderer2D"
+            rust_probe = "false"
+            csharp_bases = ["Component", "Renderer", "Renderer2D"]
+
+            [[managed_components]]
+            id = 66
+            name = "Layers2D"
+            csharp_type = "Layers2D"
+            rust_probe = "false"
+            csharp_bases = ["Component"]
         "#,
         )
         .unwrap();
@@ -1101,7 +1272,158 @@ mod tests {
         assert!(
             content.contains("RegisterNativeKind<Transform3D>(ManagedComponentKind.Transform3D);")
         );
+        assert!(content.contains(
+            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D\n        RegisterNativeCategory<Collider3D>(NativeComponentCategory.Collider3D);\n#endif"
+        ));
+        assert!(content.contains(
+            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D\n        RegisterNativeCategory<Renderer2D>(NativeComponentCategory.Renderer2D);\n#endif"
+        ));
+        assert!(content.contains(
+            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D\n        RegisterNativeKind<Layers2D>(ManagedComponentKind.Layers2D);\n#endif"
+        ));
         assert!(!content.contains("ACACIA_ENGINE_PACKAGE_ACACIA_CORE"));
+    }
+
+    #[test]
+    fn native_methods_are_package_guarded() {
+        let model = ApiModel::load_str(
+            r#"
+            [[types]]
+            name = "StatusCode"
+            kind = "primitive"
+
+            [[types]]
+            name = "Entity"
+            kind = "primitive"
+
+            [[functions]]
+            name = "acacia_entity_create"
+            returns = "StatusCode"
+
+            [[functions]]
+            name = "acacia_camera3d_get"
+            returns = "StatusCode"
+            params = [
+                { name = "entity", type = "Entity" },
+            ]
+
+            [[functions]]
+            name = "acacia_ui_canvas_add"
+            returns = "StatusCode"
+            params = [
+                { name = "entity", type = "Entity" },
+            ]
+
+            [[functions]]
+            name = "acacia_entity_get_transform_3d"
+            returns = "StatusCode"
+            params = [
+                { name = "entity", type = "Entity" },
+            ]
+        "#,
+        )
+        .unwrap();
+
+        let files = emit_csharp_native_methods(&model);
+        let (_, content) = &files[0];
+
+        assert!(content.contains("internal static StatusCode acacia_entity_create("));
+        assert!(!content.contains(
+            "ACACIA_ENGINE_PACKAGE_ACACIA_CORE\n    internal static StatusCode acacia_entity_create"
+        ));
+        assert!(content.contains(
+            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D\n    [LibraryImport(BindgenLibName, EntryPoint = \"acacia_camera3d_get\")]"
+        ));
+        assert!(content.contains("internal static StatusCode acacia_camera3d_get("));
+        assert!(content.contains(
+            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI\n    [LibraryImport(BindgenLibName, EntryPoint = \"acacia_ui_canvas_add\")]"
+        ));
+        assert!(content.contains("internal static StatusCode acacia_ui_canvas_add("));
+        assert!(content.contains("internal static StatusCode acacia_entity_get_transform_3d("));
+        assert!(!content.contains(
+            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D\n    [LibraryImport(BindgenLibName, EntryPoint = \"acacia_entity_get_transform_3d\")]"
+        ));
+    }
+
+    #[test]
+    fn ffi_types_are_package_guarded() {
+        let model = ApiModel::load_str(
+            r#"
+            [[types]]
+            name = "f32"
+            kind = "primitive"
+
+            [[types]]
+            name = "u8"
+            kind = "primitive"
+
+            [[types]]
+            name = "u64"
+            kind = "primitive"
+
+            [[types]]
+            name = "Entity"
+            kind = "struct"
+            fields = [{ name = "bits", type = "u64" }]
+
+            [[types]]
+            name = "CameraClearMode"
+            kind = "enum"
+            public = true
+            repr = "u8"
+            variants = ["Skybox", "SolidColor"]
+
+            [[types]]
+            name = "ProjectionType"
+            kind = "enum"
+            public = true
+            repr = "u8"
+            variants = ["Perspective", "Orthographic"]
+
+            [[types]]
+            name = "FfiCamera3D"
+            kind = "struct"
+            fields = [
+                { name = "fov", type = "f32" },
+                { name = "projection_type", type = "ProjectionType" },
+                { name = "clear_mode", type = "CameraClearMode" },
+            ]
+
+            [[types]]
+            name = "FfiLayers2D"
+            kind = "struct"
+            fields = [{ name = "mask", type = "u64" }]
+
+            [[types]]
+            name = "BodyType"
+            kind = "enum"
+            public = true
+            repr = "u8"
+            variants = ["Dynamic", "Kinematic", "Static"]
+        "#,
+        )
+        .unwrap();
+
+        let files = emit_csharp_ffi_types(&model);
+        let (_, content) = &files[0];
+
+        assert!(content.contains("internal struct Entity"));
+        assert!(!content.contains("ACACIA_ENGINE_PACKAGE_ACACIA_CORE\ninternal struct Entity"));
+        assert!(content.contains(
+            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER\npublic enum CameraClearMode : byte"
+        ));
+        assert!(content.contains(
+            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D\npublic enum ProjectionType : byte"
+        ));
+        assert!(content.contains(
+            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D\n[StructLayout(LayoutKind.Sequential)]\ninternal struct FfiCamera3D"
+        ));
+        assert!(content.contains(
+            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D\n[StructLayout(LayoutKind.Sequential)]\ninternal struct FfiLayers2D"
+        ));
+        assert!(content.contains(
+            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D\npublic enum BodyType : byte"
+        ));
     }
 
     #[test]
