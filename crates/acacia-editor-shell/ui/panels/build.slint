@@ -1,0 +1,214 @@
+import { Theme } from "../theme.slint";
+import { EditorBridge } from "../bridge.slint";
+import { ComboField, FlatButton, PanelScopeHeader } from "../widgets.slint";
+
+component BuildProfileButton inherits Rectangle {
+    in property <string> label;
+    in property <string> detail;
+    in property <bool> active;
+    in property <bool> enabled: true;
+    callback clicked;
+
+    min-height: 40px;
+    border-radius: Theme.control-radius;
+    border-width: root.active ? 1px : 0px;
+    border-color: root.active ? Theme.accent : transparent;
+    background: !root.enabled
+        ? Theme.panel-bg
+        : (root.active ? Theme.tool-active-bg : (touch.has-hover ? Theme.hover-bg : Theme.field-bg));
+
+    VerticalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        padding-top: 6px;
+        padding-bottom: 6px;
+        spacing: 1px;
+
+        Text {
+            text: root.label;
+            color: root.enabled ? Theme.text : Theme.dim-text;
+            font-size: Theme.font-label;
+            font-family: Theme.ui-font;
+            font-weight: 700;
+            horizontal-alignment: center;
+            overflow: elide;
+        }
+        Text {
+            text: root.detail;
+            color: Theme.dim-text;
+            font-size: Theme.font-caption;
+            font-family: Theme.ui-font;
+            horizontal-alignment: center;
+            overflow: elide;
+        }
+    }
+
+    touch := TouchArea {
+        mouse-cursor: root.enabled ? MouseCursor.pointer : MouseCursor.default;
+        clicked => {
+            if root.enabled {
+                root.clicked();
+            }
+        }
+    }
+}
+
+export component BuildPanel inherits Rectangle {
+    background: Theme.panel-bg;
+
+    PanelScopeHeader {
+        x: 0;
+        y: 0;
+        width: 100%;
+        title: "Build";
+        detail: EditorBridge.build-targets.length > 0
+            ? "Platform output"
+            : "No platform targets";
+    }
+
+    body := Rectangle {
+        x: 0;
+        y: Theme.row-height;
+        width: root.width;
+        height: Math.max(0px, root.height - Theme.row-height - Theme.toolbar-height);
+        background: Theme.panel-bg;
+        clip: true;
+
+        Text {
+            x: Theme.content-inset;
+            y: Theme.content-inset;
+            text: "Platform";
+            color: Theme.dim-text;
+            font-size: Theme.font-label;
+            font-family: Theme.ui-font;
+        }
+        ComboField {
+            x: Theme.content-inset;
+            y: Theme.content-inset + Theme.field-height;
+            width: Math.max(0px, parent.width - Theme.content-inset * 2);
+            enabled: EditorBridge.build-targets.length > 0
+                && !EditorBridge.is-building
+                && !EditorBridge.is-playing;
+            options: EditorBridge.build-targets;
+            selected-index: EditorBridge.build-target-index;
+            current-value: EditorBridge.build-targets.length > 0
+                && EditorBridge.build-target-index >= 0
+                && EditorBridge.build-target-index < EditorBridge.build-targets.length
+                ? EditorBridge.build-targets[EditorBridge.build-target-index]
+                : "No platform targets enabled";
+            tooltip: "Choose the platform to build for";
+            selected(value, index) => {
+                EditorBridge.set-build-target(index);
+            }
+        }
+
+        Text {
+            x: Theme.content-inset;
+            y: Theme.content-inset + Theme.field-height * 2 + Theme.spacing-loose;
+            text: "Profile";
+            color: Theme.dim-text;
+            font-size: Theme.font-label;
+            font-family: Theme.ui-font;
+        }
+
+        HorizontalLayout {
+            x: Theme.content-inset;
+            y: Theme.content-inset + Theme.field-height * 3 + Theme.spacing-loose;
+            width: Math.max(0px, parent.width - Theme.content-inset * 2);
+            height: 40px;
+            spacing: Theme.spacing-norm;
+
+            BuildProfileButton {
+                horizontal-stretch: 1;
+                label: "Dev";
+                detail: "Debug, fast iteration";
+                active: !EditorBridge.build-release-mode;
+                enabled: !EditorBridge.is-building && !EditorBridge.is-playing;
+                clicked => {
+                    EditorBridge.build-release-mode = false;
+                }
+            }
+            BuildProfileButton {
+                horizontal-stretch: 1;
+                label: "Release";
+                detail: "Optimized build";
+                active: EditorBridge.build-release-mode;
+                enabled: !EditorBridge.is-building && !EditorBridge.is-playing;
+                clicked => {
+                    EditorBridge.build-release-mode = true;
+                }
+            }
+        }
+
+        if EditorBridge.build-window-error != "": Rectangle {
+            x: Theme.content-inset;
+            y: Theme.content-inset + Theme.field-height * 4 + Theme.spacing-loose * 2 + 40px;
+            width: Math.max(0px, parent.width - Theme.content-inset * 2);
+            min-height: error-text.preferred-height + 16px;
+            background: Theme.field-bg;
+            border-color: Theme.error-text;
+            border-width: 1px;
+            border-radius: Theme.control-radius;
+
+            error-text := Text {
+                x: 8px;
+                y: 8px;
+                width: parent.width - 16px;
+                text: EditorBridge.build-window-error;
+                color: Theme.error-text;
+                font-size: Theme.font-body;
+                font-family: Theme.ui-font;
+                wrap: word-wrap;
+            }
+        }
+    }
+
+    Rectangle {
+        x: 0;
+        y: Math.max(0px, root.height - Theme.toolbar-height);
+        width: 100%;
+        height: Theme.toolbar-height;
+        background: Theme.header-bg;
+        border-width: 1px;
+        border-color: Theme.border;
+
+        HorizontalLayout {
+            padding-left: Theme.content-inset;
+            padding-right: Theme.content-inset;
+            spacing: Theme.spacing-norm;
+            alignment: end;
+
+            Text {
+                horizontal-stretch: 1;
+                text: EditorBridge.is-building ? "Build running in Tasks" : "";
+                color: Theme.dim-text;
+                font-size: Theme.font-body;
+                font-family: Theme.ui-font;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            FlatButton {
+                text: "Build & Run";
+                enabled: EditorBridge.build-run-supported
+                    && EditorBridge.build-targets.length > 0
+                    && !EditorBridge.is-building
+                    && !EditorBridge.is-playing;
+                tooltip: EditorBridge.build-run-supported
+                    ? "Build, deploy, and launch on a connected device"
+                    : "Build & Run is only available for Android";
+                clicked => {
+                    EditorBridge.start-build(true);
+                }
+            }
+            FlatButton {
+                text: "Build";
+                enabled: EditorBridge.build-targets.length > 0
+                    && !EditorBridge.is-building
+                    && !EditorBridge.is-playing;
+                clicked => {
+                    EditorBridge.start-build(false);
+                }
+            }
+        }
+    }
+}

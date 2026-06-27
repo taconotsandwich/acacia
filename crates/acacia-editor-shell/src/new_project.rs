@@ -17,7 +17,7 @@ use acacia_editor::project::ProjectTemplate;
 pub enum ProjectTemplateChoice {
     /// Default 3D project (full deferred/forward+ renderer set, C# scripts).
     Default3D,
-    /// 2D project (`[plugins] groups = ["2D"]`, a `Camera2D`, no C# scaffold).
+    /// 2D project (`acacia-render2d`, a `Camera2D`, no C# scaffold).
     Game2D,
 }
 

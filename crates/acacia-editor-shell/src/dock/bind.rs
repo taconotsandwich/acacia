@@ -225,6 +225,20 @@ impl DockState {
         self.tree.select_panel(panel)
     }
 
+    pub fn open_or_select_panel(&mut self, panel: &str) -> bool {
+        if self.is_floating(panel) {
+            return true;
+        }
+        if self.tree.is_mounted(panel) {
+            return self.tree.select_panel(panel);
+        }
+        if !self.is_known_panel(panel) {
+            return false;
+        }
+        self.open_panel(panel);
+        self.tree.select_panel(panel)
+    }
+
     /// Select tab `tab_index` in the leaf at solve-order `leaf_index`.
     pub fn select_tab(&mut self, leaf_index: usize, tab_index: usize) {
         if let Some(leaf) = self.layout.leaves.get(leaf_index) {

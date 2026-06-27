@@ -425,6 +425,7 @@ dependencies = [
  "acacia-editor",
  "acacia-editor-manifest",
  "acacia-editor-runtime",
+ "acacia-engine-packages",
  "acacia-gizmos",
  "acacia-gpu",
  "acacia-image",

@@ -16,6 +16,7 @@ pub const DEBUGGER: &str = "debugger";
 pub const PROFILER: &str = "profiler";
 pub const TIMELINE: &str = "timeline";
 pub const ANIMATION: &str = "animation";
+pub const BUILD: &str = "build";
 pub const TASKS: &str = "tasks";
 
 /// A coarse home region, used to place a panel when it is opened from the Window
@@ -137,6 +138,13 @@ const DESCRIPTORS: &[PanelDescriptor] = &[
         default_region: Region::Bottom,
     },
     PanelDescriptor {
+        id: BUILD,
+        title: "Build",
+        closable: true,
+        role: PanelRole::Tool,
+        default_region: Region::Bottom,
+    },
+    PanelDescriptor {
         id: TASKS,
         title: "Tasks",
         closable: true,
@@ -202,8 +210,8 @@ fn child(weight: f32, node: DockNode) -> DockChild {
 }
 
 /// The factory layout: world and asset structure on the left, Viewport/Asset
-/// Preview/Game View over Assets/Log/Debugger/Profiler/Timeline/Animation/Tasks
-/// in the center, Inspector on the right.
+/// Preview/Game View over Assets/Log/Debugger/Profiler/Timeline/Animation/Build/
+/// Tasks in the center, Inspector on the right.
 pub fn default_tree() -> DockTree {
     DockTree::new(DockNode::Split {
         orientation: Orientation::Horizontal,
@@ -237,6 +245,7 @@ pub fn default_tree() -> DockTree {
                                 PROFILER.to_string(),
                                 TIMELINE.to_string(),
                                 ANIMATION.to_string(),
+                                BUILD.to_string(),
                                 TASKS.to_string(),
                             ]),
                         ),

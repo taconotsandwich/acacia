@@ -95,7 +95,7 @@ public static class BuiltinEditorDeclarations
             NodeDimension.General,
             "rectangle-group",
             110,
-            new ComponentTypeRef("UIElement", "UIElement"));
+            new ComponentTypeRef("UICanvas", "UICanvas"));
         RegisterCreate(
             "acacia.create.ui.label",
             "Create/UI/Label",
@@ -103,7 +103,7 @@ public static class BuiltinEditorDeclarations
             NodeDimension.General,
             "document-text",
             120,
-            new ComponentTypeRef("UIElement", "UIElement"));
+            new ComponentTypeRef("UICanvas", "UICanvas"));
         RegisterCreate(
             "acacia.create.ui.image",
             "Create/UI/Image",
@@ -111,7 +111,7 @@ public static class BuiltinEditorDeclarations
             NodeDimension.General,
             "photo",
             130,
-            new ComponentTypeRef("UIElement", "UIElement"));
+            new ComponentTypeRef("UICanvas", "UICanvas"));
 
         EditorTools.Register(new EditorToolDescriptor(
             "acacia.tool.select",

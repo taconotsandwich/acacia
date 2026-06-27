@@ -498,28 +498,28 @@ impl RuntimePlayBackend {
                 "failed to resolve engine packages for play mode: {err}"
             ))
         })?;
-        if packages.contains("physics") {
+        if packages.contains("acacia-physics2d") || packages.contains("acacia-physics3d") {
             app.add_plugin(PhysicsPlugin);
         }
-        if packages.contains("animation") {
+        if packages.contains("acacia-animation") {
             app.add_plugin(acacia_animation::AnimationPlugin);
         }
-        if packages.contains("audio") {
+        if packages.contains("acacia-audio") {
             app.add_plugin(acacia_audio::AudioPlugin::without_output());
         }
-        if packages.contains("tweening") {
+        if packages.contains("acacia-camera") {
             app.add_plugin(acacia_tween::TweenPlugin::default());
         }
-        if packages.contains("ui") {
+        if packages.contains("acacia-ui") {
             app.add_plugin(acacia_ui::UiPlugin);
         }
-        if packages.contains("video") {
+        if packages.contains("acacia-video") {
             // Register the VideoPlayer component so scripts can resolve/drive it
             // via the FFI (Play/Pause/seek/SetClip). This backend has no render
             // stack, so `video_world_system` early-returns.
             app.add_plugin(acacia_video::VideoPlugin);
         }
-        if packages.contains("rendering-2d") {
+        if packages.contains("acacia-render2d") {
             if let Some(angle) = manifest.rendering_2d.isometric_angle {
                 app.add_resource(acacia_sprite::IsometricProjection::from_angle_degrees(
                     angle,
@@ -527,10 +527,10 @@ impl RuntimePlayBackend {
             }
             app.add_plugin(acacia_sprite::SpritePlugin);
         }
-        if packages.contains("physics-2d") {
+        if packages.contains("acacia-physics2d") {
             app.add_plugin(acacia_physics2d::Physics2DPlugin);
         }
-        if packages.contains("tilemap") {
+        if packages.contains("acacia-render2d") {
             app.add_plugin(acacia_tilemap::TilemapPlugin);
         }
 
@@ -544,7 +544,7 @@ impl RuntimePlayBackend {
                 "failed to resolve engine packages for play mode persistence: {err}"
             ))
         })?;
-        if !packages.contains("persistence") {
+        if !packages.contains("acacia-storage") {
             return Ok(());
         }
 
@@ -1802,7 +1802,7 @@ mod tests {
     #[test]
     fn enter_configures_project_scoped_persistence() {
         let project = tempfile::tempdir().unwrap();
-        write_test_manifest(project.path(), &["persistence"], "");
+        write_test_manifest(project.path(), &["acacia-storage"], "");
         let mut backend = RuntimePlayBackend::new();
         let world = two_root_world();
 
@@ -1831,7 +1831,7 @@ mod tests {
     #[test]
     fn enter_without_persistence_package_does_not_install_persistence() {
         let project = tempfile::tempdir().unwrap();
-        write_test_manifest(project.path(), &["rendering-2d"], "");
+        write_test_manifest(project.path(), &["acacia-render2d"], "");
         let mut backend = RuntimePlayBackend::new();
 
         backend.enter(&two_root_world(), project.path()).unwrap();
@@ -1852,7 +1852,7 @@ mod tests {
         let project = tempfile::tempdir().unwrap();
         write_test_manifest(
             project.path(),
-            &["persistence"],
+            &["acacia-storage"],
             "[persistence]\nmax_save_slots = 2\n",
         );
         let mut backend = RuntimePlayBackend::new();
@@ -1873,7 +1873,7 @@ mod tests {
         let project = tempfile::tempdir().unwrap();
         write_test_manifest(
             project.path(),
-            &["persistence"],
+            &["acacia-storage"],
             "[persistence]\nencryption = \"aes-256-gcm\"\n",
         );
         let mut backend = RuntimePlayBackend::new();
@@ -1892,7 +1892,7 @@ mod tests {
     #[test]
     fn scripting_play_app_registers_tween_runtime() {
         let project = tempfile::tempdir().unwrap();
-        write_test_manifest(project.path(), &["tweening"], "");
+        write_test_manifest(project.path(), &["acacia-camera"], "");
         let mut app = RuntimePlayBackend::build_scripting_app();
         RuntimePlayBackend::apply_project_engine_packages(&mut app, project.path()).unwrap();
 
@@ -2033,7 +2033,7 @@ mod tests {
         std::fs::write(
             dir.path().join("acacia.toml"),
             r#"[engine.packages]
-enabled = ["rendering-2d", "physics-2d", "tilemap"]
+enabled = ["acacia-render2d", "acacia-physics2d"]
 "#,
         )
         .unwrap();
@@ -2067,7 +2067,7 @@ enabled = ["rendering-2d", "physics-2d", "tilemap"]
         let project = tempfile::tempdir().unwrap();
         write_test_manifest(
             project.path(),
-            &["rendering-2d", "audio-2d", "animation-2d"],
+            &["acacia-render2d", "acacia-audio", "acacia-animation"],
             "",
         );
 
@@ -2117,7 +2117,11 @@ enabled = ["rendering-2d", "physics-2d", "tilemap"]
     #[test]
     fn play_apps_register_video_player_and_render_app_splices_cutscene() {
         let project = tempfile::tempdir().unwrap();
-        write_test_manifest(project.path(), &["video", "ui", "rendering-3d"], "");
+        write_test_manifest(
+            project.path(),
+            &["acacia-video", "acacia-ui", "acacia-render3d", "acacia-audio"],
+            "",
+        );
 
         let mut app = RuntimePlayBackend::build_app();
         RuntimePlayBackend::apply_project_engine_packages(&mut app, project.path()).unwrap();

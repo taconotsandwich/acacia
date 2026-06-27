@@ -5,6 +5,25 @@ version = "0.1.0"
 [engine]
 version = "0.1.0"
 
+[engine.packages]
+enabled = [
+  "acacia-input",
+  "acacia-render2d",
+  "acacia-render3d",
+  "acacia-ui",
+  "acacia-physics2d",
+  "acacia-physics3d",
+  "acacia-audio",
+  "acacia-animation",
+  "acacia-camera",
+  "acacia-navigation2d",
+  "acacia-navigation3d",
+  "acacia-net",
+  "acacia-storage",
+  "acacia-platform-build",
+  "acacia-platform-macos",
+]
+
 [build]
 startup_world = "nodes/chess.node.toml"
 

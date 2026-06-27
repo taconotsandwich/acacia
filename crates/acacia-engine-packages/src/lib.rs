@@ -1,7 +1,8 @@
 use std::collections::{BTreeSet, HashSet};
 
-pub const REQUIRED_ENGINE_PACKAGE: &str = "engine";
-pub const EDITOR_CORE_PACKAGE: &str = "editor-core";
+pub const REQUIRED_ENGINE_PACKAGE: &str = "acacia-core";
+pub const EDITOR_CORE_PACKAGE: &str = "acacia-editor";
+pub const PLATFORM_BUILD_PACKAGE: &str = "acacia-platform-build";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EnginePackageKind {
@@ -10,12 +11,32 @@ pub enum EnginePackageKind {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EnginePackageDomain {
+    Core,
+    Editor,
+    Feature,
+    BuildFoundation,
+    Platform,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct EnginePackageSpec {
     pub id: &'static str,
     pub display_name: &'static str,
     pub description: &'static str,
     pub kind: EnginePackageKind,
+    pub domain: EnginePackageDomain,
     pub requires: &'static [&'static str],
+    pub runtime_features: &'static [&'static str],
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PlatformBuildTargetSpec {
+    pub token: &'static str,
+    pub label: &'static str,
+    pub package_id: &'static str,
+    pub first_target: bool,
+    pub run_supported: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -56,306 +77,358 @@ pub enum EnginePackageError {
 pub static CATALOG: &[EnginePackageSpec] = &[
     EnginePackageSpec {
         id: REQUIRED_ENGINE_PACKAGE,
-        display_name: "Engine Core",
-        description: "General nodes, components, assets, scripting lifecycle, time, and debug services.",
+        display_name: "Acacia Core",
+        description: "General nodes, assets, serialization, scripting lifecycle, time, and debug services.",
         kind: EnginePackageKind::Required,
+        domain: EnginePackageDomain::Core,
         requires: &[],
+        runtime_features: &["engine"],
     },
     EnginePackageSpec {
-        id: "window",
-        display_name: "Window",
-        description: "Window creation, surface sizing, and platform frame integration.",
-        kind: EnginePackageKind::Optional,
+        id: EDITOR_CORE_PACKAGE,
+        display_name: "Acacia Editor",
+        description: "Editor shell, inspector, hierarchy, viewport, asset browser, and editor plugin host.",
+        kind: EnginePackageKind::Required,
+        domain: EnginePackageDomain::Editor,
         requires: &[REQUIRED_ENGINE_PACKAGE],
+        runtime_features: &[],
     },
     EnginePackageSpec {
-        id: "input",
+        id: "acacia-input",
         display_name: "Input",
-        description: "Keyboard, pointer, and gamepad input.",
+        description: "Keyboard, mouse, pointer, touch, and gamepad input.",
         kind: EnginePackageKind::Optional,
-        requires: &["window"],
-    },
-    EnginePackageSpec {
-        id: "core-2d",
-        display_name: "2D Core",
-        description: "2D nodes, transforms, cameras, and bounds.",
-        kind: EnginePackageKind::Optional,
+        domain: EnginePackageDomain::Feature,
         requires: &[REQUIRED_ENGINE_PACKAGE],
+        runtime_features: &["input"],
     },
     EnginePackageSpec {
-        id: "core-3d",
-        display_name: "3D Core",
-        description: "3D nodes, transforms, cameras, and bounds.",
-        kind: EnginePackageKind::Optional,
-        requires: &[REQUIRED_ENGINE_PACKAGE],
-    },
-    EnginePackageSpec {
-        id: "rendering",
-        display_name: "Rendering",
-        description: "Shared render graph, materials, meshes, images, GPU, and render targets.",
-        kind: EnginePackageKind::Optional,
-        requires: &["window"],
-    },
-    EnginePackageSpec {
-        id: "rendering-2d",
+        id: "acacia-render2d",
         display_name: "2D Rendering",
-        description: "Sprites, 2D camera output, 2D sorting, and 2D render pipelines.",
+        description: "2D renderer, sprites, tilemaps, Camera2D, 2D materials, and 2D lighting.",
         kind: EnginePackageKind::Optional,
-        requires: &["rendering", "core-2d"],
+        domain: EnginePackageDomain::Feature,
+        requires: &[REQUIRED_ENGINE_PACKAGE],
+        runtime_features: &["rendering-2d", "tilemap", "lighting-2d"],
     },
     EnginePackageSpec {
-        id: "rendering-3d",
+        id: "acacia-render3d",
         display_name: "3D Rendering",
-        description: "3D camera output, mesh rendering, 3D lights, sky, post effects, and 3D render pipelines.",
+        description: "3D renderer, meshes, materials, lights, Camera3D, sky, and post effects.",
         kind: EnginePackageKind::Optional,
-        requires: &["rendering", "core-3d"],
+        domain: EnginePackageDomain::Feature,
+        requires: &[REQUIRED_ENGINE_PACKAGE],
+        runtime_features: &["rendering-3d"],
     },
     EnginePackageSpec {
-        id: "ui",
+        id: "acacia-ui",
         display_name: "UI",
-        description: "General-node UI documents, layout, style, painting, and UI input routing.",
+        description: "General-node UI documents, HTML/CSS layout, painting, and UI input routing.",
         kind: EnginePackageKind::Optional,
-        requires: &["rendering", "input", "window"],
+        domain: EnginePackageDomain::Feature,
+        requires: &["acacia-input"],
+        runtime_features: &["ui"],
     },
     EnginePackageSpec {
-        id: "physics",
-        display_name: "Physics",
-        description: "Shared physics scheduling and collision data.",
-        kind: EnginePackageKind::Optional,
-        requires: &[REQUIRED_ENGINE_PACKAGE],
-    },
-    EnginePackageSpec {
-        id: "physics-2d",
-        display_name: "2D Physics",
-        description: "2D rigid bodies, colliders, sensors, joints, and queries.",
-        kind: EnginePackageKind::Optional,
-        requires: &["physics", "core-2d"],
-    },
-    EnginePackageSpec {
-        id: "physics-3d",
-        display_name: "3D Physics",
-        description: "3D rigid bodies, colliders, sensors, joints, and queries.",
-        kind: EnginePackageKind::Optional,
-        requires: &["physics", "core-3d"],
-    },
-    EnginePackageSpec {
-        id: "audio",
+        id: "acacia-audio",
         display_name: "Audio",
-        description: "Audio buses, sources, listeners, and runtime mixing.",
+        description: "Audio clips, sources, listeners, mixer routing, and 2D/3D spatial audio.",
         kind: EnginePackageKind::Optional,
+        domain: EnginePackageDomain::Feature,
         requires: &[REQUIRED_ENGINE_PACKAGE],
+        runtime_features: &["audio", "audio-2d", "audio-3d"],
     },
     EnginePackageSpec {
-        id: "audio-2d",
-        display_name: "2D Audio",
-        description: "2D spatial audio authoring and routing.",
-        kind: EnginePackageKind::Optional,
-        requires: &["audio", "core-2d"],
-    },
-    EnginePackageSpec {
-        id: "audio-3d",
-        display_name: "3D Audio",
-        description: "3D spatial audio authoring and routing.",
-        kind: EnginePackageKind::Optional,
-        requires: &["audio", "core-3d"],
-    },
-    EnginePackageSpec {
-        id: "animation",
-        display_name: "Animation",
-        description: "Animation clips, timelines, tracks, curves, and playback.",
-        kind: EnginePackageKind::Optional,
-        requires: &[REQUIRED_ENGINE_PACKAGE],
-    },
-    EnginePackageSpec {
-        id: "animation-2d",
-        display_name: "2D Animation",
-        description: "2D animation bindings and authoring helpers.",
-        kind: EnginePackageKind::Optional,
-        requires: &["animation", "rendering-2d"],
-    },
-    EnginePackageSpec {
-        id: "animation-3d",
-        display_name: "3D Animation",
-        description: "3D animation bindings and authoring helpers.",
-        kind: EnginePackageKind::Optional,
-        requires: &["animation", "core-3d"],
-    },
-    EnginePackageSpec {
-        id: "tweening",
-        display_name: "Tweening",
-        description: "Tween tracks and runtime interpolation helpers.",
-        kind: EnginePackageKind::Optional,
-        requires: &[REQUIRED_ENGINE_PACKAGE],
-    },
-    EnginePackageSpec {
-        id: "cinemachine",
-        display_name: "Camera Motion",
-        description: "Camera controller foundations.",
-        kind: EnginePackageKind::Optional,
-        requires: &[REQUIRED_ENGINE_PACKAGE],
-    },
-    EnginePackageSpec {
-        id: "cinemachine-2d",
-        display_name: "2D Camera Motion",
-        description: "2D camera follow and framing controllers.",
-        kind: EnginePackageKind::Optional,
-        requires: &["cinemachine", "core-2d"],
-    },
-    EnginePackageSpec {
-        id: "cinemachine-3d",
-        display_name: "3D Camera Motion",
-        description: "3D camera follow and framing controllers.",
-        kind: EnginePackageKind::Optional,
-        requires: &["cinemachine", "core-3d"],
-    },
-    EnginePackageSpec {
-        id: "tilemap",
-        display_name: "Tilemap",
-        description: "Tilemap nodes, chunks, colliders, and rendering.",
-        kind: EnginePackageKind::Optional,
-        requires: &["rendering-2d"],
-    },
-    EnginePackageSpec {
-        id: "lighting-2d",
-        display_name: "2D Lighting",
-        description: "2D lights, shadows, ambient light, and light-aware 2D render passes.",
-        kind: EnginePackageKind::Optional,
-        requires: &["rendering-2d"],
-    },
-    EnginePackageSpec {
-        id: "navigation",
-        display_name: "Navigation",
-        description: "Navigation surfaces, agents, and path queries.",
-        kind: EnginePackageKind::Optional,
-        requires: &[REQUIRED_ENGINE_PACKAGE],
-    },
-    EnginePackageSpec {
-        id: "navigation-2d",
-        display_name: "2D Navigation",
-        description: "2D navigation surfaces, agents, and path queries.",
-        kind: EnginePackageKind::Optional,
-        requires: &["navigation", "core-2d"],
-    },
-    EnginePackageSpec {
-        id: "navigation-3d",
-        display_name: "3D Navigation",
-        description: "3D navigation surfaces, agents, and path queries.",
-        kind: EnginePackageKind::Optional,
-        requires: &["navigation", "core-3d"],
-    },
-    EnginePackageSpec {
-        id: "terrain",
-        display_name: "Terrain",
-        description: "Terrain data, import, and runtime terrain components.",
-        kind: EnginePackageKind::Optional,
-        requires: &[REQUIRED_ENGINE_PACKAGE],
-    },
-    EnginePackageSpec {
-        id: "terrain-2d",
-        display_name: "2D Terrain",
-        description: "2D terrain data and authoring.",
-        kind: EnginePackageKind::Optional,
-        requires: &["terrain", "core-2d"],
-    },
-    EnginePackageSpec {
-        id: "terrain-3d",
-        display_name: "3D Terrain",
-        description: "3D terrain components, editing, and rendering.",
-        kind: EnginePackageKind::Optional,
-        requires: &["terrain", "core-3d", "rendering-3d"],
-    },
-    EnginePackageSpec {
-        id: "vfx",
-        display_name: "VFX",
-        description: "Visual effects authoring, simulation, and rendering foundations.",
-        kind: EnginePackageKind::Optional,
-        requires: &["rendering"],
-    },
-    EnginePackageSpec {
-        id: "vfx-2d",
-        display_name: "2D VFX",
-        description: "2D visual effects bindings and render passes.",
-        kind: EnginePackageKind::Optional,
-        requires: &["vfx", "rendering-2d"],
-    },
-    EnginePackageSpec {
-        id: "vfx-3d",
-        display_name: "3D VFX",
-        description: "3D visual effects bindings and render passes.",
-        kind: EnginePackageKind::Optional,
-        requires: &["vfx", "rendering-3d"],
-    },
-    EnginePackageSpec {
-        id: "video",
+        id: "acacia-video",
         display_name: "Video",
-        description: "Video playback through UI, world components, audio, and cutscene output.",
+        description: "Video assets, playback components, video textures, UI output, world output, and audio routing.",
         kind: EnginePackageKind::Optional,
-        requires: &["rendering", "ui", "audio"],
+        domain: EnginePackageDomain::Feature,
+        requires: &["acacia-ui", "acacia-audio"],
+        runtime_features: &["video"],
     },
     EnginePackageSpec {
-        id: "persistence",
-        display_name: "Persistence",
-        description: "Save slots, persistence policies, and project data storage.",
+        id: "acacia-physics2d",
+        display_name: "2D Physics",
+        description: "2D colliders, rigid bodies, triggers, raycasts, queries, contacts, and joints.",
         kind: EnginePackageKind::Optional,
+        domain: EnginePackageDomain::Feature,
         requires: &[REQUIRED_ENGINE_PACKAGE],
+        runtime_features: &["physics-2d"],
     },
     EnginePackageSpec {
-        id: "behavior",
-        display_name: "Behavior",
-        description: "Behavior-tree and gameplay behavior authoring.",
+        id: "acacia-physics3d",
+        display_name: "3D Physics",
+        description: "3D colliders, rigid bodies, triggers, raycasts, queries, contacts, and joints.",
         kind: EnginePackageKind::Optional,
+        domain: EnginePackageDomain::Feature,
         requires: &[REQUIRED_ENGINE_PACKAGE],
+        runtime_features: &["physics-3d"],
     },
     EnginePackageSpec {
-        id: "collections",
-        display_name: "Collections",
-        description: "Collection assets and collection runtime helpers.",
+        id: "acacia-animation",
+        display_name: "Animation",
+        description: "Animation clips, curves, animation playback, and animated property binding.",
         kind: EnginePackageKind::Optional,
+        domain: EnginePackageDomain::Feature,
         requires: &[REQUIRED_ENGINE_PACKAGE],
+        runtime_features: &["animation"],
     },
     EnginePackageSpec {
-        id: "networking",
+        id: "acacia-timeline",
+        display_name: "Timeline",
+        description: "Timeline assets, tracks, clips, director runtime sequencing, and timeline editor windows.",
+        kind: EnginePackageKind::Optional,
+        domain: EnginePackageDomain::Feature,
+        requires: &["acacia-animation"],
+        runtime_features: &[],
+    },
+    EnginePackageSpec {
+        id: "acacia-camera",
+        display_name: "Camera",
+        description: "Virtual cameras, follow cameras, camera rigs, blends, priorities, and constraints.",
+        kind: EnginePackageKind::Optional,
+        domain: EnginePackageDomain::Feature,
+        requires: &[REQUIRED_ENGINE_PACKAGE],
+        runtime_features: &["cinemachine", "cinemachine-2d", "cinemachine-3d"],
+    },
+    EnginePackageSpec {
+        id: "acacia-navigation2d",
+        display_name: "2D Navigation",
+        description: "2D navmesh/grid navigation, agents, obstacles, and path queries.",
+        kind: EnginePackageKind::Optional,
+        domain: EnginePackageDomain::Feature,
+        requires: &[REQUIRED_ENGINE_PACKAGE],
+        runtime_features: &["navigation-2d"],
+    },
+    EnginePackageSpec {
+        id: "acacia-navigation3d",
+        display_name: "3D Navigation",
+        description: "3D navmesh navigation, agents, obstacles, and path queries.",
+        kind: EnginePackageKind::Optional,
+        domain: EnginePackageDomain::Feature,
+        requires: &[REQUIRED_ENGINE_PACKAGE],
+        runtime_features: &["navigation-3d"],
+    },
+    EnginePackageSpec {
+        id: "acacia-net",
         display_name: "Networking",
-        description: "Client/server transport, sessions, and networked gameplay helpers.",
+        description: "Sessions, transports, replication-facing APIs, and network diagnostics.",
         kind: EnginePackageKind::Optional,
+        domain: EnginePackageDomain::Feature,
         requires: &[REQUIRED_ENGINE_PACKAGE],
+        runtime_features: &["networking"],
     },
     EnginePackageSpec {
-        id: "cloth",
-        display_name: "Cloth",
-        description: "Cloth simulation components and authoring.",
+        id: "acacia-storage",
+        display_name: "Storage",
+        description: "Save/load, persistence policies, save slots, and project/user data paths.",
         kind: EnginePackageKind::Optional,
-        requires: &["physics-3d"],
+        domain: EnginePackageDomain::Feature,
+        requires: &[REQUIRED_ENGINE_PACKAGE],
+        runtime_features: &["persistence"],
+    },
+    EnginePackageSpec {
+        id: "acacia-particles2d",
+        display_name: "2D Particles",
+        description: "2D particle emitters, shapes, materials, and simulation.",
+        kind: EnginePackageKind::Optional,
+        domain: EnginePackageDomain::Feature,
+        requires: &["acacia-render2d"],
+        runtime_features: &["vfx-2d"],
+    },
+    EnginePackageSpec {
+        id: "acacia-particles3d",
+        display_name: "3D Particles",
+        description: "3D particle emitters, shapes, materials, and simulation.",
+        kind: EnginePackageKind::Optional,
+        domain: EnginePackageDomain::Feature,
+        requires: &["acacia-render3d"],
+        runtime_features: &["vfx-3d"],
+    },
+    EnginePackageSpec {
+        id: PLATFORM_BUILD_PACKAGE,
+        display_name: "Platform Build",
+        description: "Shared build/export pipeline, artifact staging, diagnostics, and platform target registry.",
+        kind: EnginePackageKind::Optional,
+        domain: EnginePackageDomain::BuildFoundation,
+        requires: &[REQUIRED_ENGINE_PACKAGE],
+        runtime_features: &[],
+    },
+    EnginePackageSpec {
+        id: "acacia-platform-macos",
+        display_name: "macOS Platform",
+        description: "macOS app bundle export, runtime collection, plist/icon hooks, and local signing hooks.",
+        kind: EnginePackageKind::Optional,
+        domain: EnginePackageDomain::Platform,
+        requires: &[PLATFORM_BUILD_PACKAGE],
+        runtime_features: &[],
+    },
+    EnginePackageSpec {
+        id: "acacia-platform-steamos",
+        display_name: "SteamOS Platform",
+        description: "SteamOS export profile, Steam Deck/controller defaults, and Linux runtime dependency validation.",
+        kind: EnginePackageKind::Optional,
+        domain: EnginePackageDomain::Platform,
+        requires: &[PLATFORM_BUILD_PACKAGE],
+        runtime_features: &[],
+    },
+    EnginePackageSpec {
+        id: "acacia-platform-fedora",
+        display_name: "Fedora Platform",
+        description: "Fedora desktop export profile and runtime dependency validation.",
+        kind: EnginePackageKind::Optional,
+        domain: EnginePackageDomain::Platform,
+        requires: &[PLATFORM_BUILD_PACKAGE],
+        runtime_features: &[],
+    },
+    EnginePackageSpec {
+        id: "acacia-platform-ubuntu",
+        display_name: "Ubuntu Platform",
+        description: "Ubuntu desktop export profile and runtime dependency validation.",
+        kind: EnginePackageKind::Optional,
+        domain: EnginePackageDomain::Platform,
+        requires: &[PLATFORM_BUILD_PACKAGE],
+        runtime_features: &[],
+    },
+    EnginePackageSpec {
+        id: "acacia-platform-windows",
+        display_name: "Windows Platform",
+        description: "Windows desktop export profile and runtime dependency validation.",
+        kind: EnginePackageKind::Optional,
+        domain: EnginePackageDomain::Platform,
+        requires: &[PLATFORM_BUILD_PACKAGE],
+        runtime_features: &[],
+    },
+    EnginePackageSpec {
+        id: "acacia-platform-linux",
+        display_name: "General Linux Platform",
+        description: "Generic Linux desktop export profile and runtime dependency validation.",
+        kind: EnginePackageKind::Optional,
+        domain: EnginePackageDomain::Platform,
+        requires: &[PLATFORM_BUILD_PACKAGE],
+        runtime_features: &[],
+    },
+    EnginePackageSpec {
+        id: "acacia-platform-android",
+        display_name: "Android Platform",
+        description: "Android export profile, NDK toolchain probes, and APK/AAB staging.",
+        kind: EnginePackageKind::Optional,
+        domain: EnginePackageDomain::Platform,
+        requires: &[PLATFORM_BUILD_PACKAGE],
+        runtime_features: &[],
+    },
+    EnginePackageSpec {
+        id: "acacia-platform-ios",
+        display_name: "iOS Platform",
+        description: "iOS device export profile, Xcode toolchain probes, and app bundle staging.",
+        kind: EnginePackageKind::Optional,
+        domain: EnginePackageDomain::Platform,
+        requires: &[PLATFORM_BUILD_PACKAGE],
+        runtime_features: &[],
+    },
+    EnginePackageSpec {
+        id: "acacia-platform-ios-sim",
+        display_name: "iOS Simulator Platform",
+        description: "iOS Simulator export profile, Xcode toolchain probes, and simulator bundle staging.",
+        kind: EnginePackageKind::Optional,
+        domain: EnginePackageDomain::Platform,
+        requires: &[PLATFORM_BUILD_PACKAGE],
+        runtime_features: &[],
     },
 ];
 
 pub static DEFAULT_3D_PACKAGES: &[&str] = &[
-    "window",
-    "input",
-    "core-3d",
-    "rendering-3d",
-    "ui",
-    "physics-3d",
-    "audio-3d",
-    "animation-3d",
-    "tweening",
-    "terrain-3d",
-    "vfx-3d",
-    "persistence",
+    "acacia-input",
+    "acacia-render3d",
+    "acacia-ui",
+    "acacia-physics3d",
+    "acacia-audio",
+    "acacia-animation",
+    "acacia-camera",
+    "acacia-storage",
+    PLATFORM_BUILD_PACKAGE,
+    "acacia-platform-macos",
 ];
 
 pub static GAME_2D_PACKAGES: &[&str] = &[
-    "window",
-    "input",
-    "core-2d",
-    "rendering-2d",
-    "ui",
-    "physics-2d",
-    "audio-2d",
-    "animation-2d",
-    "tweening",
-    "tilemap",
-    "persistence",
+    "acacia-input",
+    "acacia-render2d",
+    "acacia-ui",
+    "acacia-physics2d",
+    "acacia-audio",
+    "acacia-animation",
+    "acacia-camera",
+    "acacia-navigation2d",
+    "acacia-storage",
+    PLATFORM_BUILD_PACKAGE,
+    "acacia-platform-macos",
+];
+
+pub static PLATFORM_BUILD_TARGETS: &[PlatformBuildTargetSpec] = &[
+    PlatformBuildTargetSpec {
+        token: "macos",
+        label: "macOS",
+        package_id: "acacia-platform-macos",
+        first_target: true,
+        run_supported: false,
+    },
+    PlatformBuildTargetSpec {
+        token: "steamos",
+        label: "SteamOS",
+        package_id: "acacia-platform-steamos",
+        first_target: true,
+        run_supported: false,
+    },
+    PlatformBuildTargetSpec {
+        token: "fedora",
+        label: "Fedora",
+        package_id: "acacia-platform-fedora",
+        first_target: true,
+        run_supported: false,
+    },
+    PlatformBuildTargetSpec {
+        token: "ubuntu",
+        label: "Ubuntu",
+        package_id: "acacia-platform-ubuntu",
+        first_target: true,
+        run_supported: false,
+    },
+    PlatformBuildTargetSpec {
+        token: "windows",
+        label: "Windows",
+        package_id: "acacia-platform-windows",
+        first_target: false,
+        run_supported: false,
+    },
+    PlatformBuildTargetSpec {
+        token: "linux",
+        label: "General Linux",
+        package_id: "acacia-platform-linux",
+        first_target: false,
+        run_supported: false,
+    },
+    PlatformBuildTargetSpec {
+        token: "android",
+        label: "Android",
+        package_id: "acacia-platform-android",
+        first_target: false,
+        run_supported: true,
+    },
+    PlatformBuildTargetSpec {
+        token: "ios",
+        label: "iOS",
+        package_id: "acacia-platform-ios",
+        first_target: false,
+        run_supported: false,
+    },
+    PlatformBuildTargetSpec {
+        token: "ios-sim",
+        label: "iOS Simulator",
+        package_id: "acacia-platform-ios-sim",
+        first_target: false,
+        run_supported: false,
+    },
 ];
 
 pub fn catalog() -> &'static [EnginePackageSpec] {
@@ -366,8 +439,32 @@ pub fn package_spec(id: &str) -> Option<&'static EnginePackageSpec> {
     CATALOG.iter().find(|spec| spec.id == id)
 }
 
-pub fn cargo_feature_for_package(id: &str) -> String {
-    format!("engine-package-{id}")
+pub fn runtime_cargo_features_for_package(id: &str) -> &'static [&'static str] {
+    package_spec(id)
+        .map(|spec| spec.runtime_features)
+        .unwrap_or(&[])
+}
+
+pub fn platform_build_targets() -> &'static [PlatformBuildTargetSpec] {
+    PLATFORM_BUILD_TARGETS
+}
+
+pub fn platform_build_target(token: &str) -> Option<&'static PlatformBuildTargetSpec> {
+    PLATFORM_BUILD_TARGETS
+        .iter()
+        .find(|target| target.token == token)
+}
+
+pub fn enabled_platform_build_targets(
+    packages: &ResolvedEnginePackages,
+) -> Vec<&'static PlatformBuildTargetSpec> {
+    if !packages.contains(PLATFORM_BUILD_PACKAGE) {
+        return Vec::new();
+    }
+    PLATFORM_BUILD_TARGETS
+        .iter()
+        .filter(|target| packages.contains(target.package_id))
+        .collect()
 }
 
 pub fn resolve_engine_packages<I, S>(
@@ -398,6 +495,7 @@ where
 
     let mut enabled_set = BTreeSet::new();
     enable_package(REQUIRED_ENGINE_PACKAGE, &mut enabled_set, &mut Vec::new())?;
+    enable_package(EDITOR_CORE_PACKAGE, &mut enabled_set, &mut Vec::new())?;
     for id in &requested {
         enable_package(id, &mut enabled_set, &mut Vec::new())?;
     }
@@ -436,15 +534,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn resolves_required_engine_and_transitive_dependencies() {
-        let resolved = resolve_engine_packages(["ui"]).unwrap();
-        assert!(resolved.contains("engine"));
-        assert!(resolved.contains("ui"));
-        assert!(resolved.contains("rendering"));
-        assert!(resolved.contains("input"));
-        assert!(resolved.contains("window"));
-        assert!(!resolved.contains("rendering-2d"));
-        assert!(!resolved.contains("rendering-3d"));
+    fn resolves_required_core_editor_and_transitive_dependencies() {
+        let resolved = resolve_engine_packages(["acacia-ui"]).unwrap();
+        assert!(resolved.contains("acacia-core"));
+        assert!(resolved.contains("acacia-editor"));
+        assert!(resolved.contains("acacia-ui"));
+        assert!(resolved.contains("acacia-input"));
+        assert!(!resolved.contains("acacia-render2d"));
+        assert!(!resolved.contains("acacia-render3d"));
     }
 
     #[test]
@@ -457,42 +554,84 @@ mod tests {
     }
 
     #[test]
+    fn rejects_removed_old_package_ids() {
+        for id in [
+            "engine",
+            "rendering-2d",
+            "rendering-3d",
+            "physics-2d",
+            "navigation-2d",
+            "cinemachine",
+        ] {
+            let err = resolve_engine_packages([id]).unwrap_err();
+            if id == "engine" {
+                assert_eq!(err, EnginePackageError::Unknown(id.to_string()));
+            } else {
+                assert_eq!(err, EnginePackageError::Unknown(id.to_string()));
+            }
+        }
+    }
+
+    #[test]
     fn rejects_duplicate_requested_packages() {
-        let err = resolve_engine_packages(["ui", "ui"]).unwrap_err();
-        assert_eq!(err, EnginePackageError::Duplicate("ui".to_string()));
+        let err = resolve_engine_packages(["acacia-ui", "acacia-ui"]).unwrap_err();
+        assert_eq!(err, EnginePackageError::Duplicate("acacia-ui".to_string()));
     }
 
     #[test]
     fn rejects_required_package_in_enabled_list() {
-        let err = resolve_engine_packages(["engine"]).unwrap_err();
+        let err = resolve_engine_packages(["acacia-core"]).unwrap_err();
         assert_eq!(
             err,
-            EnginePackageError::RequiredListed("engine".to_string())
+            EnginePackageError::RequiredListed("acacia-core".to_string())
+        );
+        let err = resolve_engine_packages(["acacia-editor"]).unwrap_err();
+        assert_eq!(
+            err,
+            EnginePackageError::RequiredListed("acacia-editor".to_string())
         );
     }
 
     #[test]
-    fn ui_is_general_and_does_not_require_2d_or_3d() {
-        let spec = package_spec("ui").unwrap();
-        assert!(!spec.requires.contains(&"core-2d"));
-        assert!(!spec.requires.contains(&"core-3d"));
-        assert!(!spec.requires.contains(&"rendering-2d"));
-        assert!(!spec.requires.contains(&"rendering-3d"));
+    fn ui_is_general_and_does_not_require_2d_or_3d_rendering() {
+        let spec = package_spec("acacia-ui").unwrap();
+        assert!(!spec.requires.contains(&"acacia-render2d"));
+        assert!(!spec.requires.contains(&"acacia-render3d"));
     }
 
     #[test]
-    fn default_presets_do_not_list_required_engine() {
+    fn default_presets_do_not_list_required_packages() {
         assert!(!DEFAULT_3D_PACKAGES.contains(&REQUIRED_ENGINE_PACKAGE));
+        assert!(!DEFAULT_3D_PACKAGES.contains(&EDITOR_CORE_PACKAGE));
         assert!(!GAME_2D_PACKAGES.contains(&REQUIRED_ENGINE_PACKAGE));
+        assert!(!GAME_2D_PACKAGES.contains(&EDITOR_CORE_PACKAGE));
         resolve_engine_packages(DEFAULT_3D_PACKAGES.iter().copied()).unwrap();
         resolve_engine_packages(GAME_2D_PACKAGES.iter().copied()).unwrap();
     }
 
     #[test]
-    fn game_2d_preset_keeps_lighting_explicit() {
-        assert!(GAME_2D_PACKAGES.contains(&"rendering-2d"));
-        assert!(!GAME_2D_PACKAGES.contains(&"lighting-2d"));
-        let resolved = resolve_engine_packages(GAME_2D_PACKAGES.iter().copied()).unwrap();
-        assert!(!resolved.contains("lighting-2d"));
+    fn render2d_package_owns_tilemap_and_lighting_runtime_features() {
+        let features = runtime_cargo_features_for_package("acacia-render2d");
+        assert!(features.contains(&"rendering-2d"));
+        assert!(features.contains(&"tilemap"));
+        assert!(features.contains(&"lighting-2d"));
+    }
+
+    #[test]
+    fn platform_build_package_registers_no_target_by_itself() {
+        let resolved = resolve_engine_packages([PLATFORM_BUILD_PACKAGE]).unwrap();
+        assert!(resolved.contains(PLATFORM_BUILD_PACKAGE));
+        assert!(enabled_platform_build_targets(&resolved).is_empty());
+    }
+
+    #[test]
+    fn platform_targets_are_package_filtered() {
+        let resolved = resolve_engine_packages(["acacia-platform-macos"]).unwrap();
+        let targets = enabled_platform_build_targets(&resolved);
+        assert_eq!(targets.len(), 1);
+        assert_eq!(targets[0].token, "macos");
+        assert_eq!(targets[0].package_id, "acacia-platform-macos");
+        assert!(resolved.contains(PLATFORM_BUILD_PACKAGE));
+        assert!(!targets.iter().any(|target| target.token == "linux"));
     }
 }

@@ -561,12 +561,12 @@ public sealed class EditorApiSurfaceTests
         using (EditorApi.InstallNativeHost(transport))
         {
             var state = EnginePackages.GetPackages();
-            Assert.Contains("engine", state.Enabled);
-            Assert.Contains(state.Packages, package => package.Id == "ui" && package.Enabled);
+            Assert.Contains("acacia-core", state.Enabled);
+            Assert.Contains(state.Packages, package => package.Id == "acacia-ui" && package.Enabled);
 
-            var selection = EnginePackages.SetEnabled(["ui", "rendering-2d"]);
-            Assert.Equal(["ui"], selection.Requested);
-            Assert.Contains("engine", selection.Enabled);
+            var selection = EnginePackages.SetEnabled(["acacia-ui", "acacia-render2d"]);
+            Assert.Equal(["acacia-ui"], selection.Requested);
+            Assert.Contains("acacia-core", selection.Enabled);
         }
 
         Assert.Equal(
@@ -577,8 +577,8 @@ public sealed class EditorApiSurfaceTests
             .GetProperty("arguments")
             .GetProperty("enabled")
             .GetProperty("List");
-        Assert.Equal("ui", enabled[0].GetProperty("String").GetString());
-        Assert.Equal("rendering-2d", enabled[1].GetProperty("String").GetString());
+        Assert.Equal("acacia-ui", enabled[0].GetProperty("String").GetString());
+        Assert.Equal("acacia-render2d", enabled[1].GetProperty("String").GetString());
     }
 
     [Fact]
@@ -1396,7 +1396,10 @@ public sealed class EditorApiSurfaceTests
         Assert.Contains(declarations.LoadedPluginAssemblies, assembly => assembly == "Acacia.Editor");
         Assert.Contains(declarations.NodeCreations, creation => creation.Id == "acacia.create.general");
         Assert.Contains(declarations.NodeCreations, creation => creation.Id == "acacia.create.camera2d");
-        Assert.Contains(declarations.NodeCreations, creation => creation.Id == "acacia.create.ui.image");
+        var uiImage = Assert.Single(declarations.NodeCreations, creation => creation.Id == "acacia.create.ui.image");
+        Assert.Equal("UICanvas", Assert.Single(uiImage.Components).StableId);
+        Assert.DoesNotContain(declarations.NodeCreations, creation =>
+            creation.Components.Any(component => component.StableId == "UIElement"));
         Assert.Contains(declarations.Tools, tool => tool.Id == "acacia.tool.move");
     }
 
@@ -1956,14 +1959,14 @@ public sealed class EditorApiSurfaceTests
         {
           "value": {
             "Object": {
-              "requested": { "List": [{ "String": "ui" }] },
-              "enabled": { "List": [{ "String": "engine" }, { "String": "ui" }] },
+              "requested": { "List": [{ "String": "acacia-ui" }] },
+              "enabled": { "List": [{ "String": "acacia-core" }, { "String": "acacia-editor" }, { "String": "acacia-ui" }] },
               "packages": {
                 "List": [
                   {
                     "Object": {
-                      "id": { "String": "engine" },
-                      "displayName": { "String": "Engine Core" },
+                      "id": { "String": "acacia-core" },
+                      "displayName": { "String": "Acacia Core" },
                       "description": { "String": "Core package." },
                       "required": { "Bool": true },
                       "requires": { "List": [] },
@@ -1973,11 +1976,11 @@ public sealed class EditorApiSurfaceTests
                   },
                   {
                     "Object": {
-                      "id": { "String": "ui" },
+                      "id": { "String": "acacia-ui" },
                       "displayName": { "String": "UI" },
                       "description": { "String": "UI package." },
                       "required": { "Bool": false },
-                      "requires": { "List": [{ "String": "rendering" }] },
+                      "requires": { "List": [{ "String": "acacia-input" }] },
                       "requested": { "Bool": true },
                       "enabled": { "Bool": true }
                     }
@@ -1997,8 +2000,8 @@ public sealed class EditorApiSurfaceTests
         {
           "value": {
             "Object": {
-              "requested": { "List": [{ "String": "ui" }] },
-              "enabled": { "List": [{ "String": "engine" }, { "String": "ui" }] }
+              "requested": { "List": [{ "String": "acacia-ui" }] },
+              "enabled": { "List": [{ "String": "acacia-core" }, { "String": "acacia-editor" }, { "String": "acacia-ui" }] }
             }
           },
           "error": null,

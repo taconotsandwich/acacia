@@ -10720,21 +10720,27 @@ mod tests {
             panic!("enabled should be a list");
         };
         assert!(
-            enabled.iter().any(|value| value.as_str() == Some("engine")),
-            "resolved package list must include required engine package"
+            enabled.iter().any(|value| value.as_str() == Some("acacia-core")),
+            "resolved package list must include required core package"
+        );
+        assert!(
+            enabled
+                .iter()
+                .any(|value| value.as_str() == Some("acacia-editor")),
+            "resolved package list must include required editor package"
         );
 
         let set = host.dispatch(
             EditorHostRequest::command("Acacia.Editor.Packages.EnginePackages.SetEnabled")
                 .with_argument(
                     "enabled",
-                    EditorHostValue::List(vec!["ui".into(), "rendering-2d".into()]),
+                    EditorHostValue::List(vec!["acacia-ui".into(), "acacia-render2d".into()]),
                 ),
         );
         assert!(set.is_success(), "SetEnabled failed: {set:?}");
         let manifest = std::fs::read_to_string(project_dir.join("acacia.toml")).unwrap();
-        assert!(manifest.contains(r#""ui""#));
-        assert!(manifest.contains(r#""rendering-2d""#));
+        assert!(manifest.contains(r#""acacia-ui""#));
+        assert!(manifest.contains(r#""acacia-render2d""#));
         assert!(!manifest.contains("[plugins]"));
     }
 
@@ -10749,7 +10755,7 @@ mod tests {
 
         let response = host.dispatch(
             EditorHostRequest::command("Acacia.Editor.Packages.EnginePackages.SetEnabled")
-                .with_argument("enabled", EditorHostValue::List(vec!["engine".into()])),
+                .with_argument("enabled", EditorHostValue::List(vec!["acacia-core".into()])),
         );
 
         assert_eq!(

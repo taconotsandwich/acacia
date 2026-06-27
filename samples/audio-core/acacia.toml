@@ -5,6 +5,19 @@ version = "0.1.0"
 [engine]
 version = "0.1.0"
 
+[engine.packages]
+enabled = [
+  "acacia-input",
+  "acacia-render3d",
+  "acacia-ui",
+  "acacia-audio",
+  "acacia-navigation3d",
+  "acacia-particles3d",
+  "acacia-storage",
+  "acacia-platform-build",
+  "acacia-platform-macos",
+]
+
 [build]
 startup_world = "Worlds/AudioCore.world.toml"
 

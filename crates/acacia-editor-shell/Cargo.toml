@@ -9,6 +9,7 @@ path = "src/main.rs"
 
 [dependencies]
 acacia-editor = { path = "../acacia-editor" }
+acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-editor-manifest = { path = "../acacia-editor-manifest" }
 acacia-editor-runtime = { path = "../acacia-editor-runtime" }
 acacia-animation = { path = "../acacia-animation" }

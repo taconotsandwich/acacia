@@ -313,22 +313,6 @@ mod tests {
         let temp = tempfile::tempdir().unwrap();
         let project = temp.path().join("audio-core");
         copy_dir_all(&sample, &project);
-        let manifest = project.join("acacia.toml");
-        let mut text = fs::read_to_string(&manifest).unwrap();
-        text.push_str(
-            r#"
-
-[engine.packages]
-enabled = [
-    "audio-3d",
-    "navigation-3d",
-    "rendering-3d",
-    "terrain-3d",
-    "vfx-3d",
-]
-"#,
-        );
-        fs::write(&manifest, text).unwrap();
         (temp, project)
     }
 

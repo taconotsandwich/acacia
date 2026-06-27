@@ -25,9 +25,9 @@ pub enum Template {
     #[default]
     Default,
 
-    /// 2D-flavored: 2D rendering, physics, tilemap, lighting, UI, input,
-    /// audio, animation, tweening, and persistence packages. The startup world
-    /// contains a `Camera2D` node ready to render.
+    /// 2D-flavored: 2D rendering, physics, UI, input, audio, animation, camera,
+    /// navigation, and storage packages. The startup world contains a `Camera2D`
+    /// node ready to render.
     Game2D,
 }
 
@@ -59,18 +59,16 @@ version = "0.1.0"
 
 [engine.packages]
 enabled = [
-  "window",
-  "input",
-  "core-3d",
-  "rendering-3d",
-  "ui",
-  "physics-3d",
-  "audio-3d",
-  "animation-3d",
-  "tweening",
-  "terrain-3d",
-  "vfx-3d",
-  "persistence",
+  "acacia-input",
+  "acacia-render3d",
+  "acacia-ui",
+  "acacia-physics3d",
+  "acacia-audio",
+  "acacia-animation",
+  "acacia-camera",
+  "acacia-storage",
+  "acacia-platform-build",
+  "acacia-platform-macos",
 ]
 
 [build]
@@ -97,17 +95,17 @@ version = "0.1.0"
 
 [engine.packages]
 enabled = [
-  "window",
-  "input",
-  "core-2d",
-  "rendering-2d",
-  "ui",
-  "physics-2d",
-  "audio-2d",
-  "animation-2d",
-  "tweening",
-  "tilemap",
-  "persistence",
+  "acacia-input",
+  "acacia-render2d",
+  "acacia-ui",
+  "acacia-physics2d",
+  "acacia-audio",
+  "acacia-animation",
+  "acacia-camera",
+  "acacia-navigation2d",
+  "acacia-storage",
+  "acacia-platform-build",
+  "acacia-platform-macos",
 ]
 
 [build]
@@ -1566,12 +1564,12 @@ mod tests {
             "2D manifest must include [engine.packages] section"
         );
         assert!(
-            manifest.contains("\"rendering-2d\""),
-            "2D manifest must opt into rendering-2d"
+            manifest.contains("\"acacia-render2d\""),
+            "2D manifest must opt into acacia-render2d"
         );
         assert!(
-            manifest.contains("\"tilemap\""),
-            "2D manifest must opt into tilemap"
+            manifest.contains("\"acacia-navigation2d\""),
+            "2D manifest must opt into acacia-navigation2d"
         );
         assert!(
             !manifest.contains("[plugins]"),
@@ -1678,10 +1676,11 @@ mod tests {
 
         let manifest = crate::manifest::ProjectManifest::load(&project_path).unwrap();
         let packages = manifest.resolve_engine_packages().unwrap();
-        assert!(packages.contains("engine"));
-        assert!(packages.contains("rendering-2d"));
-        assert!(packages.contains("tilemap"));
-        assert!(!packages.contains("rendering-3d"));
+        assert!(packages.contains("acacia-core"));
+        assert!(packages.contains("acacia-editor"));
+        assert!(packages.contains("acacia-render2d"));
+        assert!(packages.contains("acacia-navigation2d"));
+        assert!(!packages.contains("acacia-render3d"));
     }
 
     #[test]
@@ -1730,14 +1729,14 @@ mod tests {
             "default manifest must write [engine.packages]"
         );
         assert!(
-            manifest.contains("\"rendering-3d\""),
-            "default manifest must opt into rendering-3d"
+            manifest.contains("\"acacia-render3d\""),
+            "default manifest must opt into acacia-render3d"
         );
 
         let parsed = crate::manifest::ProjectManifest::load(&project_path).unwrap();
         let packages = parsed.resolve_engine_packages().unwrap();
-        assert!(packages.contains("rendering-3d"));
-        assert!(!packages.contains("rendering-2d"));
+        assert!(packages.contains("acacia-render3d"));
+        assert!(!packages.contains("acacia-render2d"));
     }
 
     #[test]

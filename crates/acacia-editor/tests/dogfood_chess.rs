@@ -243,20 +243,6 @@ fn dogfood_project_copy() -> (tempfile::TempDir, PathBuf) {
     let temp = tempfile::tempdir().unwrap();
     let project = temp.path().join("dogfood-chess");
     copy_dir_all(Path::new(DOGFOOD_CHESS), &project);
-    let manifest = project.join("acacia.toml");
-    let mut text = std::fs::read_to_string(&manifest).unwrap();
-    text.push_str(
-        r#"
-
-[engine.packages]
-enabled = [
-    "input",
-    "rendering-3d",
-    "ui",
-]
-"#,
-    );
-    std::fs::write(&manifest, text).unwrap();
     (temp, project)
 }
 

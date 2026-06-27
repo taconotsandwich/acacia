@@ -5,7 +5,7 @@ use acacia_import::profile::{PlatformProfile, TextureFormatOverride};
 #[derive(Debug, thiserror::Error)]
 pub enum PlatformError {
     #[error(
-        "unknown target platform '{0}'. Valid targets: windows, linux, macos, android, ios, ios-sim, web"
+        "unknown target platform '{0}'. Valid targets: windows, linux, macos, steamos, fedora, ubuntu, android, ios, ios-sim, web"
     )]
     UnknownPlatform(String),
 
@@ -17,6 +17,9 @@ pub enum PlatformError {
 pub enum TargetPlatform {
     Windows,
     Linux,
+    SteamOS,
+    Fedora,
+    Ubuntu,
     MacOS,
     Android,
     Ios,
@@ -31,6 +34,9 @@ impl FromStr for TargetPlatform {
         match s.to_lowercase().as_str() {
             "windows" | "win" => Ok(Self::Windows),
             "linux" => Ok(Self::Linux),
+            "steamos" | "steam-os" | "steamdeck" | "steam-deck" => Ok(Self::SteamOS),
+            "fedora" => Ok(Self::Fedora),
+            "ubuntu" => Ok(Self::Ubuntu),
             "macos" | "osx" | "mac" => Ok(Self::MacOS),
             "android" => Ok(Self::Android),
             "ios" => Ok(Self::Ios),
@@ -48,7 +54,9 @@ impl TargetPlatform {
             // that cross-links from a Unix host (macOS/Linux) without the MSVC
             // toolchain. The MinGW linker is wired in `configure_runtime_build_env`.
             Self::Windows => "x86_64-pc-windows-gnu",
-            Self::Linux => "x86_64-unknown-linux-gnu",
+            Self::Linux | Self::SteamOS | Self::Fedora | Self::Ubuntu => {
+                "x86_64-unknown-linux-gnu"
+            }
             Self::MacOS => "aarch64-apple-darwin",
             Self::Android => "aarch64-linux-android",
             Self::Ios => "aarch64-apple-ios",
@@ -60,7 +68,7 @@ impl TargetPlatform {
     pub fn dotnet_rid(&self) -> &'static str {
         match self {
             Self::Windows => "win-x64",
-            Self::Linux => "linux-x64",
+            Self::Linux | Self::SteamOS | Self::Fedora | Self::Ubuntu => "linux-x64",
             Self::MacOS => "osx-arm64",
             // NativeAOT for Android uses the raw-bionic RID, NOT `android-arm64`
             // (a Mono/MAUI RID) or `linux-arm64` (glibc). `linux-bionic-arm64`
@@ -112,6 +120,21 @@ impl TargetPlatform {
                 texture_format: TextureFormatOverride::Bc,
                 max_texture_size: 4096,
             },
+            Self::SteamOS => PlatformProfile {
+                name: "steamos".to_string(),
+                texture_format: TextureFormatOverride::Bc,
+                max_texture_size: 4096,
+            },
+            Self::Fedora => PlatformProfile {
+                name: "fedora".to_string(),
+                texture_format: TextureFormatOverride::Bc,
+                max_texture_size: 4096,
+            },
+            Self::Ubuntu => PlatformProfile {
+                name: "ubuntu".to_string(),
+                texture_format: TextureFormatOverride::Bc,
+                max_texture_size: 4096,
+            },
             Self::Android => PlatformProfile {
                 name: "android".to_string(),
                 texture_format: TextureFormatOverride::Astc,
@@ -133,7 +156,25 @@ impl TargetPlatform {
     pub fn as_str(&self) -> &'static str {
         match self {
             Self::Web => "web",
+            Self::SteamOS => "steamos",
+            Self::Fedora => "fedora",
+            Self::Ubuntu => "ubuntu",
             _ => self.rust_target(),
+        }
+    }
+
+    pub fn package_token(&self) -> &'static str {
+        match self {
+            Self::Windows => "windows",
+            Self::Linux => "linux",
+            Self::SteamOS => "steamos",
+            Self::Fedora => "fedora",
+            Self::Ubuntu => "ubuntu",
+            Self::MacOS => "macos",
+            Self::Android => "android",
+            Self::Ios => "ios",
+            Self::IosSimulator => "ios-sim",
+            Self::Web => "web",
         }
     }
 }
@@ -178,6 +219,18 @@ mod tests {
         assert_eq!(
             "linux".parse::<TargetPlatform>().unwrap(),
             TargetPlatform::Linux
+        );
+        assert_eq!(
+            "steamos".parse::<TargetPlatform>().unwrap(),
+            TargetPlatform::SteamOS
+        );
+        assert_eq!(
+            "fedora".parse::<TargetPlatform>().unwrap(),
+            TargetPlatform::Fedora
+        );
+        assert_eq!(
+            "ubuntu".parse::<TargetPlatform>().unwrap(),
+            TargetPlatform::Ubuntu
         );
         assert_eq!(
             "macos".parse::<TargetPlatform>().unwrap(),
@@ -250,6 +303,18 @@ mod tests {
             TargetPlatform::Linux.rust_target(),
             "x86_64-unknown-linux-gnu"
         );
+        assert_eq!(
+            TargetPlatform::SteamOS.rust_target(),
+            "x86_64-unknown-linux-gnu"
+        );
+        assert_eq!(
+            TargetPlatform::Fedora.rust_target(),
+            "x86_64-unknown-linux-gnu"
+        );
+        assert_eq!(
+            TargetPlatform::Ubuntu.rust_target(),
+            "x86_64-unknown-linux-gnu"
+        );
         assert_eq!(TargetPlatform::MacOS.rust_target(), "aarch64-apple-darwin");
         assert_eq!(TargetPlatform::Ios.rust_target(), "aarch64-apple-ios");
         assert_eq!(
@@ -263,6 +328,9 @@ mod tests {
     fn dotnet_rid_mappings() {
         assert_eq!(TargetPlatform::Windows.dotnet_rid(), "win-x64");
         assert_eq!(TargetPlatform::Linux.dotnet_rid(), "linux-x64");
+        assert_eq!(TargetPlatform::SteamOS.dotnet_rid(), "linux-x64");
+        assert_eq!(TargetPlatform::Fedora.dotnet_rid(), "linux-x64");
+        assert_eq!(TargetPlatform::Ubuntu.dotnet_rid(), "linux-x64");
         assert_eq!(TargetPlatform::MacOS.dotnet_rid(), "osx-arm64");
         assert_eq!(TargetPlatform::Android.dotnet_rid(), "linux-bionic-arm64");
         assert_eq!(TargetPlatform::Ios.dotnet_rid(), "ios-arm64");
@@ -303,6 +371,9 @@ mod tests {
         let profile = TargetPlatform::Windows.platform_profile();
         assert_eq!(profile.name, "desktop");
         assert_eq!(profile.texture_format, TextureFormatOverride::Bc);
+        assert_eq!(TargetPlatform::SteamOS.platform_profile().name, "steamos");
+        assert_eq!(TargetPlatform::Fedora.platform_profile().name, "fedora");
+        assert_eq!(TargetPlatform::Ubuntu.platform_profile().name, "ubuntu");
     }
 
     #[test]

@@ -134,11 +134,11 @@ pub fn build_builtin_manifest_for_packages(
 
 pub fn component_package_id(component_name: &str) -> &'static str {
     match component_name {
-        "LocalTransform2D" | "GlobalTransform2D" => "core-2d",
-        "LocalTransform3D" | "GlobalTransform3D" => "core-3d",
+        "LocalTransform2D" | "GlobalTransform2D" => "acacia-render2d",
+        "LocalTransform3D" | "GlobalTransform3D" => "acacia-render3d",
 
         "Camera2D" | "SpriteRenderer2D" | "Animator2D" | "YSort" | "IsometricSort"
-        | "ParallaxLayer" => "rendering-2d",
+        | "ParallaxLayer" => "acacia-render2d",
 
         "Camera3D"
         | "MeshFilter3D"
@@ -150,44 +150,44 @@ pub fn component_package_id(component_name: &str) -> &'static str {
         | "ShadowCaster"
         | "LodGroup"
         | "LodIndex"
-        | "LodCrossfade" => "rendering-3d",
+        | "LodCrossfade" => "acacia-render3d",
 
         "Rigidbody2D" | "Collider2D" | "ColliderProps2D" | "Layers2D" | "CharacterController2D" => {
-            "physics-2d"
+            "acacia-physics2d"
         }
 
         "Rigidbody3D" | "Collider3D" | "ColliderProps3D" | "CharacterController3D" | "Joint3D" => {
-            "physics-3d"
+            "acacia-physics3d"
         }
 
-        "AudioSource2D" | "AudioListener2D" => "audio-2d",
-        "AudioSource3D" | "AudioListener3D" => "audio-3d",
+        "AudioSource2D" | "AudioListener2D" => "acacia-audio",
+        "AudioSource3D" | "AudioListener3D" => "acacia-audio",
 
-        "RootMotionDelta" => "animation",
-        "SkeletonRef" | "PoseOutput" | "SocketAttachment" | "Animator3D" => "animation-3d",
+        "RootMotionDelta" => "acacia-animation",
+        "SkeletonRef" | "PoseOutput" | "SocketAttachment" | "Animator3D" => "acacia-animation",
 
         "Tilemap" | "TilemapHydrationState" | "TilemapColliderState" | "TilemapColliderChild" => {
-            "tilemap"
+            "acacia-render2d"
         }
 
         "PointLight2D" | "DirectionalLight2D" | "AmbientLight2D" | "ShadowCaster2D" => {
-            "lighting-2d"
+            "acacia-render2d"
         }
 
         "NavMeshSurface"
         | "NavMeshAgent"
         | "NavMeshObstacle"
         | "NavMeshAreaModifier"
-        | "OffMeshLink" => "navigation-3d",
-        "NavMeshSurface2D" | "NavMeshAgent2D" | "NavMeshObstacle2D" => "navigation-2d",
+        | "OffMeshLink" => "acacia-navigation3d",
+        "NavMeshSurface2D" | "NavMeshAgent2D" | "NavMeshObstacle2D" => "acacia-navigation2d",
 
-        "Terrain" | "TerrainTile" | "TerrainCollider" | "TerrainGpuStorage" => "terrain-3d",
+        "Terrain" | "TerrainTile" | "TerrainCollider" | "TerrainGpuStorage" => "acacia-render3d",
 
-        "ParticleEmitter" => "vfx-3d",
-        "ParticleEmitter2D" => "vfx-2d",
+        "ParticleEmitter" => "acacia-particles3d",
+        "ParticleEmitter2D" => "acacia-particles2d",
 
-        "UICanvas" => "ui",
-        "VideoPlayer" => "video",
+        "UICanvas" => "acacia-ui",
+        "VideoPlayer" => "acacia-video",
 
         _ => REQUIRED_ENGINE_PACKAGE,
     }
@@ -617,7 +617,7 @@ mod tests {
 
     #[test]
     fn package_filtered_manifest_keeps_ui_general_without_dimension_rendering() {
-        let packages = acacia_engine_packages::resolve_engine_packages(["ui"]).unwrap();
+        let packages = acacia_engine_packages::resolve_engine_packages(["acacia-ui"]).unwrap();
         let manifest = build_builtin_manifest_for_packages(&packages);
 
         component(&manifest, "UICanvas");
@@ -630,7 +630,8 @@ mod tests {
     #[test]
     fn package_filtered_manifest_separates_2d_and_3d_rendering() {
         let packages =
-            acacia_engine_packages::resolve_engine_packages(["rendering-2d", "ui"]).unwrap();
+            acacia_engine_packages::resolve_engine_packages(["acacia-render2d", "acacia-ui"])
+                .unwrap();
         let manifest = build_builtin_manifest_for_packages(&packages);
 
         component(&manifest, "Camera2D");
@@ -640,7 +641,8 @@ mod tests {
         assert!(component_opt(&manifest, "MeshRenderer3D").is_none());
 
         let packages =
-            acacia_engine_packages::resolve_engine_packages(["rendering-3d", "ui"]).unwrap();
+            acacia_engine_packages::resolve_engine_packages(["acacia-render3d", "acacia-ui"])
+                .unwrap();
         let manifest = build_builtin_manifest_for_packages(&packages);
 
         component(&manifest, "Camera3D");
@@ -652,13 +654,15 @@ mod tests {
 
     #[test]
     fn package_filtered_manifest_separates_navigation_dimensions() {
-        let packages = acacia_engine_packages::resolve_engine_packages(["navigation-2d"]).unwrap();
+        let packages =
+            acacia_engine_packages::resolve_engine_packages(["acacia-navigation2d"]).unwrap();
         let manifest = build_builtin_manifest_for_packages(&packages);
 
         component(&manifest, "NavMeshAgent2D");
         assert!(component_opt(&manifest, "NavMeshAgent").is_none());
 
-        let packages = acacia_engine_packages::resolve_engine_packages(["navigation-3d"]).unwrap();
+        let packages =
+            acacia_engine_packages::resolve_engine_packages(["acacia-navigation3d"]).unwrap();
         let manifest = build_builtin_manifest_for_packages(&packages);
 
         component(&manifest, "NavMeshAgent");

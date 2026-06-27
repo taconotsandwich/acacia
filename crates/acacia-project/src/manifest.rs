@@ -820,17 +820,16 @@ name = "test"
 version = "0.1.0"
 
 [engine.packages]
-enabled = ["ui"]
+enabled = ["acacia-ui"]
 "#;
         let manifest = ProjectManifest::from_toml(toml).unwrap();
         let resolved = manifest.resolve_engine_packages().unwrap();
-        assert!(resolved.contains("engine"));
-        assert!(resolved.contains("ui"));
-        assert!(resolved.contains("rendering"));
-        assert!(resolved.contains("input"));
-        assert!(resolved.contains("window"));
-        assert!(!resolved.contains("rendering-2d"));
-        assert!(!resolved.contains("rendering-3d"));
+        assert!(resolved.contains("acacia-core"));
+        assert!(resolved.contains("acacia-editor"));
+        assert!(resolved.contains("acacia-ui"));
+        assert!(resolved.contains("acacia-input"));
+        assert!(!resolved.contains("acacia-render2d"));
+        assert!(!resolved.contains("acacia-render3d"));
     }
 
     #[test]
@@ -841,7 +840,7 @@ name = "test"
 version = "0.1.0"
 
 [engine.packages]
-enabled = ["engine"]
+enabled = ["acacia-core"]
 "#;
         let result = ProjectManifest::from_toml(toml);
         assert!(matches!(
@@ -858,7 +857,7 @@ name = "test"
 version = "0.1.0"
 
 [engine.packages]
-enabled = ["rendering-2d"]
+enabled = ["acacia-render2d"]
 
 [plugins]
 groups = ["2D"]
