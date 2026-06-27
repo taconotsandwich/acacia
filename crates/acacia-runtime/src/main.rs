@@ -1,4 +1,4 @@
-#[cfg(feature = "engine-package-window")]
+#[cfg(feature = "internal-window")]
 fn main() {
     if let Err(err) = acacia_runtime::run_native() {
         eprintln!("acacia runtime failed: {err}");
@@ -6,7 +6,7 @@ fn main() {
     }
 }
 
-#[cfg(not(feature = "engine-package-window"))]
+#[cfg(not(feature = "internal-window"))]
 fn main() {
     acacia_runtime::init_logging();
     let mut app = acacia_runtime::build_app();

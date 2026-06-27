@@ -69,8 +69,8 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
     {
         let server = app.world.resource_mut::<AssetServer>();
         server.register_loader(acacia_image::ImageLoader);
-        server.register_loader(acacia_sprite::SpriteLoader);
-        server.register_loader(acacia_sprite::TextureAtlasLoader);
+        server.register_loader(acacia_render2d::SpriteLoader);
+        server.register_loader(acacia_render2d::TextureAtlasLoader);
         server.register_loader(UIDocumentLoader);
         server.register_loader(CssLoader);
     }

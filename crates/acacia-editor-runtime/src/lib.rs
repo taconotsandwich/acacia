@@ -352,7 +352,7 @@ impl RuntimePlayBackend {
     fn apply_viewport_size_to_world(world: &mut World, width: u32, height: u32, resized: bool) {
         let width = width.max(1);
         let height = height.max(1);
-        world.insert_resource(acacia_sprite::ScreenSize { width, height });
+        world.insert_resource(acacia_render2d::ScreenSize { width, height });
         if world.get_resource::<WindowState>().is_none() {
             world.insert_resource(WindowState::default());
         }
@@ -521,11 +521,11 @@ impl RuntimePlayBackend {
         }
         if packages.contains("acacia-render2d") {
             if let Some(angle) = manifest.rendering_2d.isometric_angle {
-                app.add_resource(acacia_sprite::IsometricProjection::from_angle_degrees(
+                app.add_resource(acacia_render2d::IsometricProjection::from_angle_degrees(
                     angle,
                 ));
             }
-            app.add_plugin(acacia_sprite::SpritePlugin);
+            app.add_plugin(acacia_render2d::SpritePlugin);
         }
         if packages.contains("acacia-physics2d") {
             app.add_plugin(acacia_physics2d::Physics2DPlugin);
@@ -2052,7 +2052,7 @@ enabled = ["acacia-render2d", "acacia-physics2d"]
         );
         assert!(
             app.world
-                .get_resource::<acacia_sprite::SortLayers>()
+                .get_resource::<acacia_render2d::SortLayers>()
                 .is_some(),
             "2D editor play must install sprite runtime resources"
         );
@@ -2080,7 +2080,7 @@ enabled = ["acacia-render2d", "acacia-physics2d"]
             .add_component(entity, acacia_audio::AudioSource2D::default());
         app.world.add_component(
             entity,
-            acacia_sprite::Animator2D::new(Handle::<acacia_sprite::AnimationClip2D>::new(
+            acacia_render2d::Animator2D::new(Handle::<acacia_render2d::AnimationClip2D>::new(
                 AssetId::new(),
             )),
         );
@@ -2119,7 +2119,12 @@ enabled = ["acacia-render2d", "acacia-physics2d"]
         let project = tempfile::tempdir().unwrap();
         write_test_manifest(
             project.path(),
-            &["acacia-video", "acacia-ui", "acacia-render3d", "acacia-audio"],
+            &[
+                "acacia-video",
+                "acacia-ui",
+                "acacia-render3d",
+                "acacia-audio",
+            ],
             "",
         );
 

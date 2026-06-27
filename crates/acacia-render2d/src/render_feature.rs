@@ -614,7 +614,7 @@ fn sprite_matches_batch(
 
 impl RenderFeature for SpriteRenderFeature {
     fn id(&self) -> &'static str {
-        "acacia::sprite"
+        "acacia::render2d"
     }
 
     fn name(&self) -> &str {

@@ -5134,7 +5134,8 @@ fn import_project_file(
     if changed {
         write_asset_registry(&registry_path, &registry)?;
     }
-    let mut pipeline = ImporterRegistry::with_defaults().into_pipeline(project_dir, &cache_dir);
+    let mut pipeline = importer_registry_for_project(project_dir, PlatformProfile::default())?
+        .into_pipeline(project_dir, &cache_dir);
     pipeline.load_state_from_paths(&registry_path, &manifest_path)?;
     let outcome = pipeline.import_file_with_options(
         source_file,
@@ -5145,6 +5146,17 @@ fn import_project_file(
     )?;
     pipeline.save_state_to_paths(&registry_path, &manifest_path)?;
     Ok(project_import_outcome(outcome))
+}
+
+fn importer_registry_for_project(
+    project_dir: &Path,
+    profile: PlatformProfile,
+) -> Result<ImporterRegistry, EditorProjectError> {
+    let manifest = ProjectManifest::load(project_dir)?;
+    let packages = manifest.resolve_engine_packages()?;
+    Ok(ImporterRegistry::with_profile_and_packages(
+        profile, &packages,
+    ))
 }
 
 fn project_import_outcome(outcome: ImportOutcome) -> ProjectImportOutcome {
@@ -7029,7 +7041,7 @@ fn asset_lifecycle_state(
         return Ok(AssetLifecycleState::Imported);
     }
 
-    let importers = ImporterRegistry::with_profile(active_profile.clone());
+    let importers = importer_registry_for_project(project_dir, active_profile.clone())?;
     if !importers.has_importer_for_file(&source_file) {
         return Ok(AssetLifecycleState::Imported);
     }

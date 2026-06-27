@@ -10,7 +10,7 @@ use acacia_render::{
     Camera3D, CurrentRenderCamera, CurrentRenderView, Projection, RenderFeature, RenderGraph,
     RenderViewSpace,
 };
-use acacia_sprite::{build_view_projection, Camera2D, PixelsPerUnit, ScreenSize};
+use acacia_render2d::{build_view_projection, Camera2D, PixelsPerUnit, ScreenSize};
 use acacia_ui_paint::{
     BatchKind, UiBatch, UiCanvasDrawEntry, UiDrawList, UiGpuBuffers, UiOverlayDrawList,
     UiOverlayFeature, UiPipelineRes, UiRectInstance, UiScreenCameraAuthoringPreview,

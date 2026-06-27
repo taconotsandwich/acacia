@@ -26,11 +26,11 @@ pub fn build_editor_viewport_app() -> App {
     app.add_plugin(RenderGraphPlugin);
     app.add_plugin(GpuPlugin);
     app.add_plugin(UnlitPlugin);
-    app.add_plugin(acacia_sprite::SpritePlugin);
+    app.add_plugin(acacia_render2d::SpritePlugin);
     app.add_plugin(acacia_physics2d::Physics2DPlugin);
     app.add_plugin(acacia_tilemap::TilemapPlugin);
     app.add_plugin(acacia_tilemap::TilemapRenderPlugin);
-    app.add_plugin(acacia_sprite::SpriteRenderPlugin);
+    app.add_plugin(acacia_render2d::SpriteRenderPlugin);
     // In-world video: registers the `VideoPlayer` component/descriptor and the
     // world system that decodes clips into runtime textures (driving a mesh
     // material, an API texture, or the cutscene resource). Data-only here — the
@@ -56,7 +56,7 @@ fn route_2d_features_through_editor_composite(app: &mut App) {
         "editor viewport pipeline must contain tilemap rendering"
     );
     assert!(
-        pipeline.remove_feature("acacia::sprite"),
+        pipeline.remove_feature("acacia::render2d"),
         "editor viewport pipeline must contain sprite rendering"
     );
     assert!(
@@ -72,7 +72,7 @@ fn route_2d_features_through_editor_composite(app: &mut App) {
     pipeline.add_feature(Box::new(acacia_tilemap::TilemapRenderFeature::with_target(
         "ldr",
     )));
-    pipeline.add_feature(Box::new(acacia_sprite::SpriteRenderFeature::with_target(
+    pipeline.add_feature(Box::new(acacia_render2d::SpriteRenderFeature::with_target(
         "ldr",
     )));
     pipeline.add_feature(Box::new(acacia_ui_paint::UiWorldSpaceFeature));
@@ -556,7 +556,7 @@ mod tests {
 
         let tonemap = pos("acacia::tonemap");
         let tilemap = pos("acacia::tilemap");
-        let sprite = pos("acacia::sprite");
+        let sprite = pos("acacia::render2d");
         let world_ui = pos("acacia::ui_world_space");
         let camera_ui = pos("acacia::ui_screen_camera");
         let ui = pos("acacia::ui_overlay");
@@ -616,7 +616,7 @@ mod tests {
         };
 
         let tilemap = pos("acacia::tilemap");
-        let sprite = pos("acacia::sprite");
+        let sprite = pos("acacia::render2d");
         let cutscene = pos("acacia::video_cutscene");
         let ui = pos("acacia::ui_overlay");
         let composite = pos("acacia::composite");
@@ -803,7 +803,7 @@ mod tests {
 
         let camera = app.world.spawn();
         app.world
-            .add_component(camera, acacia_sprite::Camera2D::default());
+            .add_component(camera, acacia_render2d::Camera2D::default());
         let entity = app.world.spawn();
         app.world.add_component(
             entity,

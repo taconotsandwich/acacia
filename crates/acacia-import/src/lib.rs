@@ -20,6 +20,7 @@ pub mod sprite_settings;
 pub mod sprite_sheet_importer;
 pub mod sprite_slicing;
 pub mod systems;
+pub mod terrain_data_importer;
 pub mod tile_data_importer;
 pub mod tiled_map;
 pub mod tiled_map_importer;
@@ -44,6 +45,7 @@ pub use shader_importer::ShaderImporter;
 pub use sprite_atlas_importer::SpriteAtlasImporter;
 pub use sprite_sheet_importer::SpriteSheetImporter;
 pub use systems::poll_watcher_system;
+pub use terrain_data_importer::{TerrainDataImporter, TERRAIN_DATA_IMPORTER_VERSION};
 pub use tile_data_importer::TileDataImporter;
 pub use tiled_map::{
     from_str as tiled_from_str, from_tmj_str, from_tmx_str, EmbeddedTileset, Layer, ObjectLayer,

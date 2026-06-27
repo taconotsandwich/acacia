@@ -16,7 +16,7 @@
 //! The effect reference is stored as a serializable [`AssetRef<ParticleEffect>`]
 //! (a typed `AssetId` wrapper), *not* a [`Handle<ParticleEffect>`]: handles are
 //! runtime-only and not `serde`-friendly, matching how `acacia-render` /
-//! `acacia-sprite` store asset references in their serde components. The
+//! `acacia-render2d` store asset references in their serde components. The
 //! ergonomic [`new`](ParticleEmitter::new) constructor still accepts a
 //! `Handle<ParticleEffect>` and records its id; the asset system resolves the
 //! id back into a live handle when simulation needs the effect data.

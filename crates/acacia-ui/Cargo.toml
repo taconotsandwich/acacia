@@ -18,7 +18,7 @@ acacia-image = { path = "../acacia-image" }
 acacia-loader = { path = "../acacia-loader" }
 acacia-render = { path = "../acacia-render" }
 acacia-gpu = { path = "../acacia-gpu" }
-acacia-sprite = { path = "../acacia-sprite" }
+acacia-render2d = { path = "../acacia-render2d" }
 acacia-ui-style = { path = "../acacia-ui-style" }
 acacia-ui-layout = { path = "../acacia-ui-layout" }
 acacia-ui-text = { path = "../acacia-ui-text" }

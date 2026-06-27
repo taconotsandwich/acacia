@@ -37,7 +37,7 @@ dependencies = [
  "acacia-physics",
  "acacia-physics2d",
  "acacia-render",
- "acacia-sprite",
+ "acacia-render2d",
  "acacia-tilemap",
  "acacia-vfx",
  "acacia-window",
@@ -356,7 +356,7 @@ dependencies = [
  "acacia-physics",
  "acacia-physics2d",
  "acacia-render",
- "acacia-sprite",
+ "acacia-render2d",
  "acacia-terrain",
  "acacia-tilemap",
  "acacia-ui",
@@ -398,10 +398,10 @@ dependencies = [
  "acacia-physics2d",
  "acacia-project",
  "acacia-render",
+ "acacia-render2d",
  "acacia-runtime",
  "acacia-scripting",
  "acacia-scripting-ffi",
- "acacia-sprite",
  "acacia-tilemap",
  "acacia-tween",
  "acacia-ui",
@@ -444,9 +444,9 @@ dependencies = [
  "acacia-profiler",
  "acacia-project",
  "acacia-render",
+ "acacia-render2d",
  "acacia-runtime",
  "acacia-scripting",
- "acacia-sprite",
  "acacia-tilemap",
  "acacia-ui",
  "acacia-ui-paint",
@@ -556,13 +556,14 @@ dependencies = [
  "acacia-audio",
  "acacia-core",
  "acacia-ecs",
+ "acacia-engine-packages",
  "acacia-fbx",
  "acacia-gltf",
  "acacia-image",
  "acacia-loader",
  "acacia-mesh",
  "acacia-node",
- "acacia-sprite",
+ "acacia-render2d",
  "acacia-tilemap",
  "acacia-video",
  "asefile",
@@ -953,6 +954,47 @@ dependencies = [
 ]
 
 [[package]]
+name = "acacia-render2d"
+version = "0.1.0"
+dependencies = [
+ "acacia-animation",
+ "acacia-api-desc",
+ "acacia-app",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-gpu",
+ "acacia-image",
+ "acacia-light2d",
+ "acacia-loader",
+ "acacia-node",
+ "acacia-render",
+ "acacia-shader",
+ "bytemuck",
+ "glam 0.30.10",
+ "half",
+ "insta",
+ "proptest",
+ "serde",
+ "toml 0.8.23",
+ "tracing",
+ "wgpu",
+]
+
+[[package]]
+name = "acacia-render2d-core-sample"
+version = "0.1.0"
+dependencies = [
+ "acacia-asset",
+ "acacia-core",
+ "acacia-image",
+ "acacia-import",
+ "acacia-loader",
+ "acacia-render2d",
+ "image 0.25.10",
+ "toml 0.8.23",
+]
+
+[[package]]
 name = "acacia-runtime"
 version = "0.1.0"
 dependencies = [
@@ -976,8 +1018,8 @@ dependencies = [
  "acacia-physics",
  "acacia-physics2d",
  "acacia-render",
+ "acacia-render2d",
  "acacia-scripting",
- "acacia-sprite",
  "acacia-terrain",
  "acacia-tilemap",
  "acacia-tween",
@@ -1081,9 +1123,9 @@ dependencies = [
  "acacia-post",
  "acacia-profiler",
  "acacia-render",
+ "acacia-render2d",
  "acacia-scripting-core",
  "acacia-shader",
- "acacia-sprite",
  "acacia-terrain",
  "acacia-tilemap",
  "acacia-tween",
@@ -1132,47 +1174,6 @@ dependencies = [
  "acacia-core",
  "acacia-material",
  "acacia-render",
-]
-
-[[package]]
-name = "acacia-sprite"
-version = "0.1.0"
-dependencies = [
- "acacia-animation",
- "acacia-api-desc",
- "acacia-app",
- "acacia-core",
- "acacia-ecs",
- "acacia-gpu",
- "acacia-image",
- "acacia-light2d",
- "acacia-loader",
- "acacia-node",
- "acacia-render",
- "acacia-shader",
- "bytemuck",
- "glam 0.30.10",
- "half",
- "insta",
- "proptest",
- "serde",
- "toml 0.8.23",
- "tracing",
- "wgpu",
-]
-
-[[package]]
-name = "acacia-sprite-core-sample"
-version = "0.1.0"
-dependencies = [
- "acacia-asset",
- "acacia-core",
- "acacia-image",
- "acacia-import",
- "acacia-loader",
- "acacia-sprite",
- "image 0.25.10",
- "toml 0.8.23",
 ]
 
 [[package]]
@@ -1249,7 +1250,7 @@ dependencies = [
  "acacia-node",
  "acacia-physics2d",
  "acacia-render",
- "acacia-sprite",
+ "acacia-render2d",
  "bytemuck",
  "glam 0.30.10",
  "image 0.25.10",
@@ -1293,7 +1294,7 @@ dependencies = [
  "acacia-loader",
  "acacia-node",
  "acacia-render",
- "acacia-sprite",
+ "acacia-render2d",
  "acacia-ui-layout",
  "acacia-ui-paint",
  "acacia-ui-style",
@@ -1329,7 +1330,7 @@ dependencies = [
  "acacia-gpu",
  "acacia-image",
  "acacia-render",
- "acacia-sprite",
+ "acacia-render2d",
  "acacia-ui-layout",
  "acacia-ui-text",
  "acacia-window",
@@ -1381,8 +1382,8 @@ dependencies = [
  "acacia-physics",
  "acacia-physics2d",
  "acacia-render",
+ "acacia-render2d",
  "acacia-shader",
- "acacia-sprite",
  "bytemuck",
  "glam 0.30.10",
  "image 0.25.10",

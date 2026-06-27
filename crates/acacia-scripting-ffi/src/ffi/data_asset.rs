@@ -1,6 +1,6 @@
-#[cfg(feature = "engine-package-input")]
+#[cfg(feature = "acacia-input")]
 use acacia_input::config::InputConfig;
-#[cfg(feature = "engine-package-input")]
+#[cfg(feature = "acacia-input")]
 use acacia_input::InputResource;
 
 use acacia_scripting_core::data_dispatch::DataDispatcher;
@@ -12,7 +12,7 @@ use acacia_scripting_core::ffi::asset_database;
 use acacia_scripting_core::ffi::world_ptr;
 use acacia_scripting_core::StatusCode;
 
-#[cfg(feature = "engine-package-input")]
+#[cfg(feature = "acacia-input")]
 const INPUT_ACTION_MAP_ASSET_TYPE: &str = "InputActionMapAsset";
 
 /// Register a data asset type from C# so the engine knows about it.
@@ -125,7 +125,7 @@ pub unsafe extern "C" fn acacia_data_load(
             return StatusCode::InternalError;
         }
 
-        #[cfg(feature = "engine-package-input")]
+        #[cfg(feature = "acacia-input")]
         {
             // For InputActionMapAsset, parse the config and merge into InputResource.
             if type_name == INPUT_ACTION_MAP_ASSET_TYPE {
@@ -353,7 +353,7 @@ pub unsafe extern "C" fn acacia_data_reload(
             return StatusCode::InternalError;
         }
 
-        #[cfg(feature = "engine-package-input")]
+        #[cfg(feature = "acacia-input")]
         {
             // For InputActionMapAsset, re-parse and re-merge input config.
             let is_input_asset = world
@@ -406,7 +406,7 @@ pub unsafe extern "C" fn acacia_data_reload(
 
 /// Strip the `type = "..."` line from a TOML string, leaving the rest for
 /// direct parsing as an InputConfig.
-#[cfg(any(feature = "engine-package-input", test))]
+#[cfg(any(feature = "acacia-input", test))]
 fn strip_type_line(toml: &str) -> String {
     // Remove only the root-level `type = "..."` envelope line (the asset type the catalog
     // dispatches on). A TOML table header ends the root section: per-table `type = "..."`

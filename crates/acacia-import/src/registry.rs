@@ -2,6 +2,7 @@ use std::collections::HashMap;
 use std::path::Path;
 
 use acacia_asset::{Importer, PlatformProfile, TextureFormatOverride};
+use acacia_engine_packages::ResolvedEnginePackages;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ImporterDescriptor {
@@ -113,31 +114,60 @@ impl ImporterRegistry {
     /// that consume per-platform overrides (currently only `ImageImporter`)
     /// are seeded with the profile's texture-format and size-cap values.
     pub fn with_profile(profile: PlatformProfile) -> Self {
+        Self::with_profile_and_filter(profile, |_| true)
+    }
+
+    pub fn with_profile_and_packages(
+        profile: PlatformProfile,
+        packages: &ResolvedEnginePackages,
+    ) -> Self {
+        Self::with_profile_and_filter(profile, |package| packages.contains(package))
+    }
+
+    fn with_profile_and_filter(
+        profile: PlatformProfile,
+        package_enabled: impl Fn(&str) -> bool,
+    ) -> Self {
         let mut registry = Self::new(crate::copy_importer::CopyImporter);
-        registry.register(crate::gltf_importer::GltfImporter);
-        registry.register(crate::fbx_importer::FbxImporter);
-        registry.register(crate::mesh_importer::MeshImporter);
         let texture_format = if matches!(profile.texture_format, TextureFormatOverride::Original) {
             crate::compression::format_for_profile(&profile.name)
         } else {
             profile.texture_format
         };
-        registry.register(crate::image_importer::ImageImporter {
-            max_texture_size: profile.max_texture_size,
-            texture_format,
-            ..crate::image_importer::ImageImporter::default()
-        });
-        registry.register(crate::shader_importer::ShaderImporter);
-        registry.register(crate::audio_importer::AudioImporter);
-        registry.register(crate::video_importer::VideoImporter);
+        if package_enabled("acacia-render") {
+            registry.register(crate::image_importer::ImageImporter {
+                max_texture_size: profile.max_texture_size,
+                texture_format,
+                ..crate::image_importer::ImageImporter::default()
+            });
+            registry.register(crate::shader_importer::ShaderImporter);
+        }
+        if package_enabled("acacia-render3d") {
+            registry.register(crate::gltf_importer::GltfImporter);
+            registry.register(crate::fbx_importer::FbxImporter);
+            registry.register(crate::mesh_importer::MeshImporter);
+        }
+        if package_enabled("acacia-audio") {
+            registry.register(crate::audio_importer::AudioImporter);
+        }
+        if package_enabled("acacia-video") {
+            registry.register(crate::video_importer::VideoImporter);
+        }
         registry.register(crate::acaciadata_importer::AcaciaDataImporter);
-        registry.register(crate::sprite_atlas_importer::SpriteAtlasImporter);
-        registry.register(crate::sprite_sheet_importer::SpriteSheetImporter);
-        registry.register(crate::aseprite_importer::AsepriteImporter);
-        registry.register(crate::tileset_importer::TilesetImporter);
-        registry.register(crate::tiled_map_importer::TiledMapImporter);
-        registry.register(crate::tile_data_importer::TileDataImporter);
-        registry.register(crate::ui_document_importer::UIDocumentImporter);
+        if package_enabled("acacia-render2d") {
+            registry.register(crate::sprite_atlas_importer::SpriteAtlasImporter);
+            registry.register(crate::sprite_sheet_importer::SpriteSheetImporter);
+            registry.register(crate::aseprite_importer::AsepriteImporter);
+            registry.register(crate::tileset_importer::TilesetImporter);
+            registry.register(crate::tiled_map_importer::TiledMapImporter);
+            registry.register(crate::tile_data_importer::TileDataImporter);
+        }
+        if package_enabled("acacia-terrain") {
+            registry.register(crate::terrain_data_importer::TerrainDataImporter);
+        }
+        if package_enabled("acacia-ui") {
+            registry.register(crate::ui_document_importer::UIDocumentImporter);
+        }
         registry.register(crate::node_importer::NodeImporter);
         registry
     }
@@ -240,6 +270,14 @@ mod tests {
             "tmx should map to TiledMapImporter"
         );
 
+        let terrain = registry.get_for_file(Path::new("world.terrain"));
+        assert!(terrain.extensions().contains(&"terrain"));
+        assert_eq!(
+            terrain.version(),
+            crate::TERRAIN_DATA_IMPORTER_VERSION,
+            "terrain should map to TerrainDataImporter"
+        );
+
         let tmj = registry.get_for_file(Path::new("level.tmj"));
         assert!(tmj.extensions().contains(&"tmj"));
         assert_eq!(
@@ -264,6 +302,41 @@ mod tests {
         assert!(ids.contains(&"copy".to_string()));
         assert!(ids.contains(&"image".to_string()));
         assert!(ids.contains(&"shader".to_string()));
+    }
+
+    #[test]
+    fn registry_with_packages_only_registers_enabled_package_importers() {
+        let packages = acacia_engine_packages::resolve_engine_packages(["acacia-ui"]).unwrap();
+        let registry =
+            ImporterRegistry::with_profile_and_packages(PlatformProfile::default(), &packages);
+
+        assert!(registry.has_importer_for_file(Path::new("ui/hud.html")));
+        assert!(registry.has_importer_for_file(Path::new("copy.txt")));
+        assert!(registry.has_importer_for_file(Path::new("data.acaciadata")));
+        assert!(!registry.has_importer_for_file(Path::new("level.tmx")));
+        assert!(!registry.has_importer_for_file(Path::new("model.fbx")));
+        assert!(!registry.has_importer_for_file(Path::new("sound.wav")));
+        assert!(!registry.has_importer_for_file(Path::new("world.terrain")));
+
+        let ids = registry
+            .descriptors()
+            .into_iter()
+            .map(|descriptor| descriptor.id)
+            .collect::<Vec<_>>();
+        assert!(!ids.contains(&"tiled-map".to_string()));
+        assert!(!ids.contains(&"fbx".to_string()));
+        assert!(!ids.contains(&"audio".to_string()));
+        assert!(!ids.contains(&"terrain-data".to_string()));
+    }
+
+    #[test]
+    fn registry_with_terrain_package_registers_terrain_importer() {
+        let packages = acacia_engine_packages::resolve_engine_packages(["acacia-terrain"]).unwrap();
+        let registry =
+            ImporterRegistry::with_profile_and_packages(PlatformProfile::default(), &packages);
+        assert!(registry.has_importer_for_file(Path::new("world.terrain")));
+        assert!(registry.has_importer_for_file(Path::new("model.fbx")));
+        assert!(!registry.has_importer_for_file(Path::new("level.tmx")));
     }
 
     #[test]

@@ -7,7 +7,7 @@
 //! from a `.tileset` TOML cache file.
 //!
 //! These types follow the same pattern as `Sprite` / `TextureAtlas` in
-//! `acacia-sprite`: the runtime form holds a typed [`Handle`] and `glam`
+//! `acacia-render2d`: the runtime form holds a typed [`Handle`] and `glam`
 //! vector types, while the stored form holds raw `AssetId` and `[f32; 2]`
 //! arrays so the on-disk representation is portable and TOML-friendly.
 
@@ -15,7 +15,7 @@ use std::collections::HashMap;
 
 use acacia_core::{Asset, AssetId, Resource};
 use acacia_loader::Handle;
-use acacia_sprite::{Rect2, TextureAtlas};
+use acacia_render2d::{Rect2, TextureAtlas};
 use glam::{UVec2, Vec2};
 use serde::{Deserialize, Serialize};
 

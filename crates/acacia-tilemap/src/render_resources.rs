@@ -2,7 +2,7 @@
 //! the tilemap renderer, plus a shared sampler for atlas binding.
 //!
 //! Bootstrapped lazily by `prepare_tilemap_render_resources_system` during
-//! `EarlyUpdate`, mirroring `acacia-sprite::SpriteRenderResources`.
+//! `EarlyUpdate`, mirroring `acacia-render2d::SpriteRenderResources`.
 //! Re-creates the pipeline if the target color format or sample count
 //! changes (e.g. MSAA toggle, swapchain reconfigure).
 
@@ -11,7 +11,7 @@ use acacia_ecs::{Phase, Resource};
 use acacia_gpu::GpuDevice;
 use acacia_render::target_settings::RenderTargetSettings;
 use acacia_render::{FrameTarget, PipelineSlot, RenderPipeline, FRAME_TARGET_GRAPH_OUTPUT};
-use acacia_sprite::{atlas_bind_group_layout, view_bind_group_layout};
+use acacia_render2d::{atlas_bind_group_layout, view_bind_group_layout};
 
 use crate::render_feature::TILEMAP_FEATURE_ID;
 

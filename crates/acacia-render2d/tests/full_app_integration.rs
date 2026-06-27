@@ -23,7 +23,7 @@ use acacia_loader::Handle;
 use acacia_render::feature::RenderFeature;
 use acacia_render::graph::RenderGraph;
 use acacia_render::target_settings::RenderTargetSettings;
-use acacia_sprite::{
+use acacia_render2d::{
     AlphaMode, AtlasSpriteEntry, Camera2D, FilterMode, PixelsPerUnit, ScreenSize, Sprite,
     SpriteRenderFeature, SpriteRenderer2D, TextureAtlas,
 };
@@ -85,7 +85,7 @@ fn make_atlas_handle(textures: &mut TextureStore, gpu: &GpuDevice) -> Handle<Tex
         sprites: vec![AtlasSpriteEntry {
             name: "s".to_string(),
             sprite_id: AssetId::new(),
-            rect: acacia_sprite::Rect2::new(Vec2::ZERO, Vec2::splat(4.0)),
+            rect: acacia_render2d::Rect2::new(Vec2::ZERO, Vec2::splat(4.0)),
             pivot: Vec2::splat(0.5),
         }],
         sprites_by_name: Default::default(),
@@ -107,7 +107,7 @@ fn make_sprite_handle(atlas: Handle<TextureAtlas>) -> Handle<Sprite> {
     // PixelsPerUnit(16.0) below.
     let sprite = Sprite::from_atlas(
         atlas,
-        acacia_sprite::Rect2::new(Vec2::ZERO, Vec2::splat(4.0)),
+        acacia_render2d::Rect2::new(Vec2::ZERO, Vec2::splat(4.0)),
         Vec2::splat(0.5),
         5.0,
     );
@@ -236,8 +236,8 @@ fn full_app_pipeline_renders_sprite_through_schedule_and_graph() {
     // facade `acacia` crate bundles these plus 2D-physics and tilemap; we
     // skip the bundle here because the sprite crate doesn't depend on the
     // facade. Exercising the two plugins directly proves the same wiring.)
-    acacia_sprite::SpritePlugin.build(&mut app);
-    acacia_sprite::SpriteRenderPlugin.build(&mut app);
+    acacia_render2d::SpritePlugin.build(&mut app);
+    acacia_render2d::SpriteRenderPlugin.build(&mut app);
 
     // The RenderGraphPlugin would normally insert a `RenderPipeline`
     // resource for `SpriteRenderPlugin` to register its feature into.
@@ -285,25 +285,25 @@ fn full_app_pipeline_renders_sprite_through_schedule_and_graph() {
     // SpriteInstanceBuffer / SpritePreparedFrame should all be populated.
     assert!(
         app.world
-            .get_resource::<acacia_sprite::SpriteRenderResources>()
+            .get_resource::<acacia_render2d::SpriteRenderResources>()
             .is_some(),
         "prepare_sprite_render_resources_system did not insert SpriteRenderResources"
     );
     assert!(
         app.world
-            .get_resource::<acacia_sprite::SpriteViewBuffer>()
+            .get_resource::<acacia_render2d::SpriteViewBuffer>()
             .is_some(),
         "prepare_sprite_view_uniform_system did not insert SpriteViewBuffer"
     );
     assert!(
         app.world
-            .get_resource::<acacia_sprite::SpriteInstanceBuffer>()
+            .get_resource::<acacia_render2d::SpriteInstanceBuffer>()
             .is_some(),
         "prepare_sprite_frame_system did not insert SpriteInstanceBuffer"
     );
     assert!(
         app.world
-            .get_resource::<acacia_sprite::SpritePreparedFrame>()
+            .get_resource::<acacia_render2d::SpritePreparedFrame>()
             .is_some(),
         "prepare_sprite_frame_system did not insert SpritePreparedFrame"
     );

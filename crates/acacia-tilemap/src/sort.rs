@@ -1,7 +1,7 @@
 //! Sort key encoding for tilemap layers.
 //!
 //! Tilemaps share the same 64-bit sort-key encoding as sprites
-//! (`acacia_sprite::sort_key`). A tilemap layer is always opaque — translucent
+//! (`acacia_render2d::sort_key`). A tilemap layer is always opaque — translucent
 //! tile passes would defeat the single-draw-call advantage of the storage-
 //! buffer pipeline — so the translucency bit is fixed at `0`. The tag field
 //! is reserved for future use and emits `0` for now.
@@ -12,7 +12,7 @@
 //! therefore tie at the layer/order level.
 //!
 //! The atlas index, by contrast, is **not** shared between the two paths.
-//! Sprite collect (`acacia_sprite::collect_sprites`) builds a dense
+//! Sprite collect (`acacia_render2d::collect_sprites`) builds a dense
 //! `(sprite_atlas_id → u32)` table per frame; tilemap prep
 //! (`prepare_tilemap_frame_system`) builds its own dense
 //! `(tileset_atlas_id → u32)` table per frame. The same `AssetId` can land
@@ -21,7 +21,7 @@
 //! features. This keeps each path's table small and avoids coupling sprite
 //! collect to the tilemap prep system.
 
-use acacia_sprite::sort_key;
+use acacia_render2d::sort_key;
 
 /// Encode a tilemap layer's sort key. Opaque, no tag.
 #[inline]
@@ -32,7 +32,7 @@ pub fn encode_tilemap_sort_key(sort_layer: u8, sort_order: i16, atlas_index: u32
 #[cfg(test)]
 mod tests {
     use super::*;
-    use acacia_sprite::sort_key::{decode_atlas, decode_layer, decode_order, decode_translucent};
+    use acacia_render2d::sort_key::{decode_atlas, decode_layer, decode_order, decode_translucent};
 
     #[test]
     fn tilemap_sort_key_round_trips_fields() {
@@ -57,7 +57,7 @@ mod tests {
             assert_eq!(decode_order(key), order, "order round-trip");
             // Atlas index above 24 bits is clamped by `sort_key::encode`; we
             // assert the decode reflects the clamp rather than the raw input.
-            let expected_atlas = atlas.min(acacia_sprite::sort_key::MAX_ATLAS_INDEX);
+            let expected_atlas = atlas.min(acacia_render2d::sort_key::MAX_ATLAS_INDEX);
             assert_eq!(decode_atlas(key), expected_atlas, "atlas round-trip");
             assert!(!decode_translucent(key));
         }
@@ -78,7 +78,7 @@ mod tests {
         // A sprite with `sort_layer=0, order=5` sorts identically to a
         // tilemap with the same values — both share the same key encoding.
         let tilemap_key = encode_tilemap_sort_key(0, 5, 1);
-        let sprite_key = acacia_sprite::sort_key::encode(0, false, 5, 1, 0);
+        let sprite_key = acacia_render2d::sort_key::encode(0, false, 5, 1, 0);
         assert_eq!(tilemap_key, sprite_key);
     }
 

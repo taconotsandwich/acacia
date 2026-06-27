@@ -14,10 +14,10 @@ use acacia_asset::PlatformProfile;
 use acacia_core::AssetId;
 use acacia_import::ImporterRegistry;
 use acacia_loader::{AssetLoader, Handle, LoadContext};
-use acacia_sprite::sprite_asset::{
+use acacia_render2d::sprite_asset::{
     AnimationClip2D, StoredAnimationClip2D, StoredSprite, StoredTextureAtlas,
 };
-use acacia_sprite::{AnimationClip2DLoader, Animator2D, SpriteLoader, TextureAtlasLoader};
+use acacia_render2d::{AnimationClip2DLoader, Animator2D, SpriteLoader, TextureAtlasLoader};
 use image::ImageEncoder;
 
 fn main() -> ExitCode {

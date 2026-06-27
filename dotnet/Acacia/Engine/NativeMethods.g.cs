@@ -1708,46 +1708,46 @@ internal static partial class NativeMethods
     }
 
     /// <summary>Copy the parent atlas id of a loaded Sprite as a 16-byte UUID.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_atlas_id")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render2d_atlas_id")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_sprite_atlas_id_native(ulong handle, IntPtr out_asset_id_ptr);
+    private static partial StatusCode acacia_render2d_atlas_id_native(ulong handle, IntPtr out_asset_id_ptr);
 
-    internal static StatusCode acacia_sprite_atlas_id(ulong handle, IntPtr out_asset_id_ptr)
+    internal static StatusCode acacia_render2d_atlas_id(ulong handle, IntPtr out_asset_id_ptr)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_sprite_atlas_id_native(handle, out_asset_id_ptr);
+            return acacia_render2d_atlas_id_native(handle, out_asset_id_ptr);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_sprite_atlas_id_native(handle, out_asset_id_ptr);
+            return acacia_render2d_atlas_id_native(handle, out_asset_id_ptr);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_sprite_atlas_id", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_render2d_atlas_id", __ffiStart);
         }
     }
 
     /// <summary>Pixels-per-unit baked into a loaded Sprite.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_pixels_per_unit")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render2d_pixels_per_unit")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial float acacia_sprite_pixels_per_unit_native(ulong handle);
+    private static partial float acacia_render2d_pixels_per_unit_native(ulong handle);
 
-    internal static float acacia_sprite_pixels_per_unit(ulong handle)
+    internal static float acacia_render2d_pixels_per_unit(ulong handle)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_sprite_pixels_per_unit_native(handle);
+            return acacia_render2d_pixels_per_unit_native(handle);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_sprite_pixels_per_unit_native(handle);
+            return acacia_render2d_pixels_per_unit_native(handle);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_sprite_pixels_per_unit", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_render2d_pixels_per_unit", __ffiStart);
         }
     }
 
@@ -15032,46 +15032,46 @@ internal static partial class NativeMethods
     }
 
     /// <summary>Replace the Sprite handle on an entity's SpriteRenderer2D component.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_renderer2d_set_sprite")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render2d_sprite_renderer2d_set_sprite")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_sprite_renderer2d_set_sprite_native(Entity entity, IntPtr asset_id_ptr);
+    private static partial StatusCode acacia_render2d_sprite_renderer2d_set_sprite_native(Entity entity, IntPtr asset_id_ptr);
 
-    internal static StatusCode acacia_sprite_renderer2d_set_sprite(Entity entity, IntPtr asset_id_ptr)
+    internal static StatusCode acacia_render2d_sprite_renderer2d_set_sprite(Entity entity, IntPtr asset_id_ptr)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_sprite_renderer2d_set_sprite_native(entity, asset_id_ptr);
+            return acacia_render2d_sprite_renderer2d_set_sprite_native(entity, asset_id_ptr);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_sprite_renderer2d_set_sprite_native(entity, asset_id_ptr);
+            return acacia_render2d_sprite_renderer2d_set_sprite_native(entity, asset_id_ptr);
         }
         finally
         {
-            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_sprite_renderer2d_set_sprite", __ffiStart);
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_render2d_sprite_renderer2d_set_sprite", __ffiStart);
         }
     }
 
     /// <summary>Read the current Sprite asset id from an entity's SpriteRenderer2D component.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_renderer2d_get_sprite")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render2d_sprite_renderer2d_get_sprite")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_sprite_renderer2d_get_sprite_native(Entity entity, IntPtr out_asset_id_ptr);
+    private static partial StatusCode acacia_render2d_sprite_renderer2d_get_sprite_native(Entity entity, IntPtr out_asset_id_ptr);
 
-    internal static StatusCode acacia_sprite_renderer2d_get_sprite(Entity entity, IntPtr out_asset_id_ptr)
+    internal static StatusCode acacia_render2d_sprite_renderer2d_get_sprite(Entity entity, IntPtr out_asset_id_ptr)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_sprite_renderer2d_get_sprite_native(entity, out_asset_id_ptr);
+            return acacia_render2d_sprite_renderer2d_get_sprite_native(entity, out_asset_id_ptr);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_sprite_renderer2d_get_sprite_native(entity, out_asset_id_ptr);
+            return acacia_render2d_sprite_renderer2d_get_sprite_native(entity, out_asset_id_ptr);
         }
         finally
         {
-            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_sprite_renderer2d_get_sprite", __ffiStart);
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_render2d_sprite_renderer2d_get_sprite", __ffiStart);
         }
     }
 

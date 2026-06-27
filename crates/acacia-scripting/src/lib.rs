@@ -32,9 +32,9 @@ pub mod ffi {
 
 // --- Unified conversions module ---
 #[cfg(any(
-    feature = "engine-package-input",
-    feature = "engine-package-physics",
-    feature = "engine-package-animation-3d",
+    feature = "acacia-input",
+    feature = "internal-physics",
+    feature = "acacia-animation",
 ))]
 pub mod conversions {
     pub use acacia_scripting_ffi::conversions::*;

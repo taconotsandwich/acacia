@@ -1,4 +1,4 @@
-#![cfg(feature = "engine-package-collections")]
+#![cfg(feature = "acacia-collections")]
 
 //! Smoke tests for the `acacia_collections_*` FFI surface.
 //!

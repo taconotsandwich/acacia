@@ -1,23 +1,23 @@
 use acacia_app::app::App;
 use acacia_app::plugin::Plugin;
-#[cfg(feature = "engine-package-rendering-2d")]
+#[cfg(feature = "acacia-render2d")]
 use acacia_core::Entity;
 use acacia_ecs::tags::LayerNames;
-#[cfg(not(feature = "engine-package-rendering-2d"))]
+#[cfg(not(feature = "acacia-render2d"))]
 use acacia_ecs::Phase;
-#[cfg(feature = "engine-package-rendering-2d")]
+#[cfg(feature = "acacia-render2d")]
 use acacia_ecs::{GlobalTransform2D, LocalTransform2D, Phase, World};
-#[cfg(feature = "engine-package-rendering-2d")]
+#[cfg(feature = "acacia-render2d")]
+use acacia_render2d::{Camera2D, PixelsPerUnit, ScreenSize};
+#[cfg(feature = "acacia-render2d")]
 use acacia_scripting_core::ffi::camera_2d::{
     install_camera2d_projection_adapters, Camera2DProjectionError,
 };
-#[cfg(feature = "engine-package-rendering-2d")]
+#[cfg(feature = "acacia-render2d")]
 use acacia_scripting_core::types::FfiVec2;
-#[cfg(feature = "engine-package-rendering-2d")]
+#[cfg(feature = "acacia-render2d")]
 use acacia_scripting_core::StatusCode;
-#[cfg(feature = "engine-package-rendering-2d")]
-use acacia_sprite::{Camera2D, PixelsPerUnit, ScreenSize};
-#[cfg(feature = "engine-package-rendering-2d")]
+#[cfg(feature = "acacia-render2d")]
 use glam::Vec2;
 
 use crate::systems::{
@@ -41,7 +41,7 @@ pub struct ScriptingPlugin;
 
 impl Plugin for ScriptingPlugin {
     fn build(&self, app: &mut App) {
-        #[cfg(feature = "engine-package-rendering-2d")]
+        #[cfg(feature = "acacia-render2d")]
         install_camera2d_projection_adapters(camera2d_screen_to_world, camera2d_world_to_screen);
 
         app.add_resource(ScriptDispatcher::new());
@@ -112,7 +112,7 @@ impl Plugin for ScriptingPlugin {
     }
 }
 
-#[cfg(feature = "engine-package-rendering-2d")]
+#[cfg(feature = "acacia-render2d")]
 fn camera2d_context(
     world: &World,
     entity: Entity,
@@ -144,14 +144,14 @@ fn camera2d_context(
     Ok((camera, position, screen, ppu))
 }
 
-#[cfg(feature = "engine-package-rendering-2d")]
+#[cfg(feature = "acacia-render2d")]
 fn camera2d_screen_to_world(
     world: &World,
     entity: Entity,
     screen_point: FfiVec2,
 ) -> Result<FfiVec2, Camera2DProjectionError> {
     let (camera, position, screen, ppu) = camera2d_context(world, entity)?;
-    let result = acacia_sprite::screen_to_world(
+    let result = acacia_render2d::screen_to_world(
         &camera,
         position,
         Vec2::new(screen_point.x, screen_point.y),
@@ -164,14 +164,14 @@ fn camera2d_screen_to_world(
     })
 }
 
-#[cfg(feature = "engine-package-rendering-2d")]
+#[cfg(feature = "acacia-render2d")]
 fn camera2d_world_to_screen(
     world: &World,
     entity: Entity,
     world_point: FfiVec2,
 ) -> Result<FfiVec2, Camera2DProjectionError> {
     let (camera, position, screen, ppu) = camera2d_context(world, entity)?;
-    let result = acacia_sprite::world_to_screen(
+    let result = acacia_render2d::world_to_screen(
         &camera,
         position,
         Vec2::new(world_point.x, world_point.y),

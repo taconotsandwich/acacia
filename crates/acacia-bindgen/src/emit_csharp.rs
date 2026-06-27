@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt::Write as _;
 
 use crate::loader::{namespace_to_subfolder, resolve_namespace, ApiModel, DEFAULT_NAMESPACE};
-use crate::schema::{FunctionDesc, TypeKind};
+use crate::schema::{FunctionDesc, ManagedComponentDesc, TypeKind};
 
 struct CSharpParam {
     ty: String,
@@ -402,12 +402,14 @@ pub fn emit_csharp_managed_component_kinds(model: &ApiModel) -> Vec<(String, Str
     out.push_str("    static ComponentRegistry()\n");
     out.push_str("    {\n");
     for component in &components {
+        write_managed_component_package_if(&mut out, managed_component_package(component));
         writeln!(
             out,
             "        RegisterNativeKind<{}>(ManagedComponentKind.{});",
             component.csharp_type, component.name
         )
         .unwrap();
+        write_managed_component_package_endif(&mut out, managed_component_package(component));
     }
     out.push_str("        RegisterNativeCategory<Component>(NativeComponentCategory.Component);\n");
     for category in &category_names {
@@ -452,12 +454,14 @@ pub fn emit_csharp_managed_component_kinds(model: &ApiModel) -> Vec<(String, Str
     out.push_str("        return kind switch\n");
     out.push_str("        {\n");
     for component in &components {
+        write_managed_component_package_if(&mut out, managed_component_package(component));
         writeln!(
             out,
             "            ManagedComponentKind.{} => new {}(entityRef),",
             component.name, component.csharp_type
         )
         .unwrap();
+        write_managed_component_package_endif(&mut out, managed_component_package(component));
     }
     out.push_str("            _ => null,\n");
     out.push_str("        };\n");
@@ -465,6 +469,123 @@ pub fn emit_csharp_managed_component_kinds(model: &ApiModel) -> Vec<(String, Str
     out.push_str("}\n");
 
     vec![("Engine/ManagedComponentKinds.g.cs".to_string(), out)]
+}
+
+fn write_managed_component_package_if(out: &mut String, package: Option<&str>) {
+    if let Some(condition) = package.and_then(managed_component_package_condition) {
+        writeln!(out, "#if {condition}").unwrap();
+    }
+}
+
+fn write_managed_component_package_endif(out: &mut String, package: Option<&str>) {
+    if package
+        .and_then(managed_component_package_condition)
+        .is_some()
+    {
+        out.push_str("#endif\n");
+    }
+}
+
+fn managed_component_package_condition(package: &str) -> Option<&'static str> {
+    match package {
+        "acacia-animation" => Some(
+            "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION",
+        ),
+        "acacia-audio" => {
+            Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO")
+        }
+        "acacia-cloth" => {
+            Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CLOTH")
+        }
+        "acacia-physics2d" => Some(
+            "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS2D",
+        ),
+        "acacia-physics3d" => Some(
+            "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D",
+        ),
+        "acacia-render2d" => Some(
+            "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D",
+        ),
+        "acacia-render3d" => Some(
+            "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D",
+        ),
+        "acacia-ui" => {
+            Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI")
+        }
+        "acacia-navigation2d" => Some(
+            "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION2D",
+        ),
+        "acacia-navigation3d" => Some(
+            "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NAVIGATION3D",
+        ),
+        "acacia-particles" => Some(
+            "!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D",
+        ),
+        "acacia-video" => {
+            Some("!ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_VIDEO")
+        }
+        "acacia-core" => None,
+        _ => None,
+    }
+}
+
+fn managed_component_package(component: &ManagedComponentDesc) -> Option<&'static str> {
+    match component.name.as_str() {
+        "Animator3D" => Some("acacia-animation"),
+        "AudioSource3D" | "AudioListener3D" | "AudioSource2D" | "AudioListener2D" => {
+            Some("acacia-audio")
+        }
+        "BoxCollider3D"
+        | "SphereCollider3D"
+        | "CapsuleCollider3D"
+        | "CylinderCollider3D"
+        | "ConeCollider3D"
+        | "MeshCollider3D"
+        | "HeightfieldCollider3D"
+        | "CharacterController3D"
+        | "Rigidbody3D"
+        | "FixedJoint3D"
+        | "RevoluteJoint3D"
+        | "PrismaticJoint3D"
+        | "SphericalJoint3D"
+        | "RopeJoint3D"
+        | "SpringJoint3D" => Some("acacia-physics3d"),
+        "Cloth3D" => Some("acacia-cloth"),
+        "Camera3D"
+        | "DirectionalLight3D"
+        | "PointLight3D"
+        | "SpotLight3D"
+        | "LineRenderer3D"
+        | "TrailRenderer3D"
+        | "MeshRenderer3D"
+        | "MeshFilter3D"
+        | "Decal3D"
+        | "SkinnedMeshRenderer3D"
+        | "BillboardRenderer3D" => Some("acacia-render3d"),
+        "SpriteRenderer2D" | "Camera2D" | "Animator2D" | "PointLight2D" | "DirectionalLight2D"
+        | "AmbientLight2D" | "ShadowCaster2D" | "Layers2D" | "Tilemap" => Some("acacia-render2d"),
+        "ParticleEmitter" | "ParticleEmitter2D" | "ParticleSystemRenderer3D" => {
+            Some("acacia-particles")
+        }
+        "Rigidbody2D"
+        | "CharacterController2D"
+        | "CircleCollider2D"
+        | "BoxCollider2D"
+        | "CapsuleCollider2D"
+        | "PolygonCollider2D"
+        | "EdgeCollider2D"
+        | "FixedJoint2D"
+        | "RevoluteJoint2D"
+        | "PrismaticJoint2D"
+        | "DistanceJoint2D"
+        | "SpringJoint2D" => Some("acacia-physics2d"),
+        "UICanvas" => Some("acacia-ui"),
+        "NavMeshAgent" | "NavMeshSurface" | "NavMeshObstacle" => Some("acacia-navigation3d"),
+        "NavMeshAgent2D" | "NavMeshSurface2D" | "NavMeshObstacle2D" => Some("acacia-navigation2d"),
+        "VideoPlayer" => Some("acacia-video"),
+        "Transform2D" | "Transform3D" => Some("acacia-core"),
+        _ => None,
+    }
 }
 
 /// Extract the root namespace (first two dotted segments).
@@ -941,6 +1062,46 @@ mod tests {
         // using is needed. Verify the file still compiles with only the default using.
         assert!(content.contains("using System.Runtime.CompilerServices;"));
         assert!(content.contains("using System.Runtime.InteropServices;"));
+    }
+
+    #[test]
+    fn managed_component_kinds_are_package_guarded() {
+        let model = ApiModel::load_str(
+            r#"
+            [[managed_components]]
+            id = 11
+            name = "Cloth3D"
+            csharp_type = "Cloth3D"
+            rust_probe = "false"
+
+            [[managed_components]]
+            id = 20
+            name = "UICanvas"
+            csharp_type = "UICanvas"
+            rust_probe = "false"
+
+            [[managed_components]]
+            id = 33
+            name = "Transform3D"
+            csharp_type = "Transform3D"
+            rust_probe = "false"
+        "#,
+        )
+        .unwrap();
+
+        let files = emit_csharp_managed_component_kinds(&model);
+        let (_, content) = &files[0];
+
+        assert!(content.contains(
+            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_CLOTH\n        RegisterNativeKind<Cloth3D>(ManagedComponentKind.Cloth3D);\n#endif"
+        ));
+        assert!(content.contains(
+            "#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI\n        RegisterNativeKind<UICanvas>(ManagedComponentKind.UICanvas);\n#endif"
+        ));
+        assert!(
+            content.contains("RegisterNativeKind<Transform3D>(ManagedComponentKind.Transform3D);")
+        );
+        assert!(!content.contains("ACACIA_ENGINE_PACKAGE_ACACIA_CORE"));
     }
 
     #[test]

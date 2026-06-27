@@ -4,7 +4,7 @@ use acacia_app::Time;
 use acacia_ecs::{Resource, World};
 use acacia_image::Image;
 use acacia_loader::{AssetServer, BinaryAsset, CatalogEntry, HandleState};
-use acacia_sprite::{Sprite, TextureAtlas};
+use acacia_render2d::{Sprite, TextureAtlas};
 use acacia_ui_layout::{computed_to_taffy, DirtyFlags, LayoutTree};
 use acacia_ui_paint::{
     BatchKind, PaintList, UiBatch, UiCanvasDrawEntry, UiDrawList, UiGpuBuffers, UiImageInstance,
@@ -1035,9 +1035,11 @@ fn screen_camera_viewports_into(
             ]),
         );
     });
-    world.query_each::<(acacia_core::Entity, &acacia_sprite::Camera2D), ()>(|(entity, camera)| {
-        viewports.insert(entity, sanitized_normalized_viewport(camera.viewport));
-    });
+    world.query_each::<(acacia_core::Entity, &acacia_render2d::Camera2D), ()>(
+        |(entity, camera)| {
+            viewports.insert(entity, sanitized_normalized_viewport(camera.viewport));
+        },
+    );
 }
 
 fn screen_camera_viewport_for_state(

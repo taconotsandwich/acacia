@@ -15,12 +15,12 @@
 
 use acacia_app::App;
 use acacia_render::RenderPipeline;
-use acacia_sprite::SpriteRenderPlugin;
+use acacia_render2d::SpriteRenderPlugin;
 
 /// Stable ID exported by `SpriteRenderFeature::id()`. Hard-coded here on
 /// purpose: if someone renames the feature without considering the impact on
 /// scene serialization / editor IDs, this test will fail.
-const SPRITE_FEATURE_ID: &str = "acacia::sprite";
+const SPRITE_FEATURE_ID: &str = "acacia::render2d";
 
 #[test]
 fn sprite_render_plugin_registers_feature_into_render_pipeline() {

@@ -1,7 +1,7 @@
 //! End-to-end GPU pixel test: drive a real `App` + render graph through one
 //! frame and assert the tilemap actually rasterises into the framebuffer.
 //!
-//! Mirrors the structure of `acacia-sprite/tests/full_app_integration.rs`.
+//! Mirrors the structure of `acacia-render2d/tests/full_app_integration.rs`.
 //! Skips gracefully on hosts without a wgpu adapter (CI runners without GPU).
 //!
 //! The scene: a 4×4 tilemap of solid-red tiles, centred at world origin.
@@ -20,7 +20,7 @@ use acacia_render::feature::RenderFeature;
 use acacia_render::graph::RenderGraph;
 use acacia_render::target_settings::RenderTargetSettings;
 use acacia_render::RenderPipeline;
-use acacia_sprite::{
+use acacia_render2d::{
     AlphaMode, Camera2D, FilterMode, PixelsPerUnit, Rect2, ScreenSize, SpritePlugin,
     SpriteRenderPlugin, TextureAtlas,
 };

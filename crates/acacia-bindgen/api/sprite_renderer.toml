@@ -1,5 +1,5 @@
 [[functions]]
-name = "acacia_sprite_renderer2d_set_sprite"
+name = "acacia_render2d_sprite_renderer2d_set_sprite"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
@@ -8,7 +8,7 @@ params = [
 doc = "Replace the Sprite handle on an entity's SpriteRenderer2D component."
 
 [[functions]]
-name = "acacia_sprite_renderer2d_get_sprite"
+name = "acacia_render2d_sprite_renderer2d_get_sprite"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },

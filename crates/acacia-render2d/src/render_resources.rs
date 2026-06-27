@@ -401,7 +401,7 @@ fn sprite_target_format(
         if let Some(feature) = pipeline
             .feature_info()
             .into_iter()
-            .find(|feature| feature.id == "acacia::sprite")
+            .find(|feature| feature.id == "acacia::render2d")
         {
             if feature
                 .produces

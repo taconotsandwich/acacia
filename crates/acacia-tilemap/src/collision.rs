@@ -63,7 +63,7 @@ use acacia_ecs::transform2d::LocalTransform2D;
 use acacia_ecs::world::World;
 use acacia_ecs::Component;
 use acacia_physics2d::{Collider2D, Rigidbody2D};
-use acacia_sprite::camera2d::PixelsPerUnit;
+use acacia_render2d::camera2d::PixelsPerUnit;
 use glam::{UVec2, Vec2};
 
 use crate::tilemap::{iso_grid_to_local, Projection, Tilemap};
@@ -86,7 +86,7 @@ pub struct TilemapColliderChild {
 }
 
 /// Default pixels-per-unit used when no `PixelsPerUnit` resource is present.
-/// Mirrors `acacia_sprite::DEFAULT_PIXELS_PER_UNIT` so headless tests behave
+/// Mirrors `acacia_render2d::DEFAULT_PIXELS_PER_UNIT` so headless tests behave
 /// the same as the full plugin stack.
 const DEFAULT_PPU: f32 = 100.0;
 
@@ -380,7 +380,7 @@ mod tests {
     use acacia_ecs::World;
     use acacia_loader::Handle;
     use acacia_physics2d::{BodyType, Rigidbody2D};
-    use acacia_sprite::{Rect2, TextureAtlas};
+    use acacia_render2d::{Rect2, TextureAtlas};
     use glam::Vec2;
     use proptest::prelude::*;
 

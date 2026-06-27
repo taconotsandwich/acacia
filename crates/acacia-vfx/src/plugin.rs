@@ -59,7 +59,7 @@ impl VfxPlugin {
 
 impl Plugin for VfxPlugin {
     fn build(&self, app: &mut App) {
-        // Emitter component registration (mirrors acacia-render / acacia-sprite).
+        // Emitter component registration (mirrors acacia-render / acacia-render2d).
         app.world
             .register_component::<ParticleEmitter>("ParticleEmitter");
         app.world
@@ -126,7 +126,7 @@ impl Plugin for VfxPlugin {
 
 /// Plugin that wires the CPU particle *rendering* path into the engine.
 ///
-/// Mirrors `acacia_sprite::SpriteRenderPlugin`: it adds
+/// Mirrors `acacia_render2d::SpriteRenderPlugin`: it adds
 /// [`VfxBillboardFeature`](crate::render::VfxBillboardFeature) to the active
 /// [`RenderPipeline`] resource (if present) and registers the lazy-init + per-
 /// frame prep systems that build the cached GPU resources, view uniform, and

@@ -1,9 +1,9 @@
 //! wgpu pipeline + bind group layout construction for the tilemap renderer.
 //!
-//! Mirrors the structure of `acacia-sprite::pipeline`: free functions that
+//! Mirrors the structure of `acacia-render2d::pipeline`: free functions that
 //! produce the shader module, the tilemap-specific bind group layouts, and
 //! the render pipeline. The view bind group layout and the atlas bind group
-//! layout are deliberately reused from `acacia-sprite` — the shader's
+//! layout are deliberately reused from `acacia-render2d` — the shader's
 //! group-0 view uniform and group-2 atlas (texture + sampler) bindings
 //! match the sprite renderer's bit-for-bit, so a `SpriteViewBuffer` and a
 //! sprite-side atlas bind group both bind cleanly into this pipeline.
@@ -121,7 +121,7 @@ pub struct TilemapPipelineDescriptor {
 }
 
 /// Build the tilemap render pipeline. `view_bgl` and `atlas_bgl` come from
-/// `acacia-sprite` so the view uniform + atlas bindings stay compatible
+/// `acacia-render2d` so the view uniform + atlas bindings stay compatible
 /// between the sprite and tilemap features.
 pub fn create_tilemap_pipeline(
     device: &Device,

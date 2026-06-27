@@ -290,6 +290,7 @@ export component AssetsPanel inherits Rectangle {
                 }
                 MenuItem {
                     title: "New Material";
+                    enabled: EditorBridge.can-create-material;
                     activated => {
                         EditorBridge.create-material();
                     }
@@ -308,18 +309,21 @@ export component AssetsPanel inherits Rectangle {
                 }
                 MenuItem {
                     title: "New Animation Clip";
+                    enabled: EditorBridge.can-create-animation-clip;
                     activated => {
                         EditorBridge.create-animation-clip();
                     }
                 }
                 MenuItem {
                     title: "New Timeline";
+                    enabled: EditorBridge.can-create-timeline;
                     activated => {
                         EditorBridge.create-timeline();
                     }
                 }
                 MenuItem {
                     title: "New UI Document";
+                    enabled: EditorBridge.can-create-ui-document;
                     activated => {
                         EditorBridge.create-ui-document();
                     }
@@ -333,24 +337,28 @@ export component AssetsPanel inherits Rectangle {
                 MenuSeparator { }
                 MenuItem {
                     title: "New Cube";
+                    enabled: EditorBridge.can-create-primitive-mesh;
                     activated => {
                         EditorBridge.create-primitive-mesh("cube");
                     }
                 }
                 MenuItem {
                     title: "New Sphere";
+                    enabled: EditorBridge.can-create-primitive-mesh;
                     activated => {
                         EditorBridge.create-primitive-mesh("sphere");
                     }
                 }
                 MenuItem {
                     title: "New Plane";
+                    enabled: EditorBridge.can-create-primitive-mesh;
                     activated => {
                         EditorBridge.create-primitive-mesh("plane");
                     }
                 }
                 MenuItem {
                     title: "New Capsule";
+                    enabled: EditorBridge.can-create-primitive-mesh;
                     activated => {
                         EditorBridge.create-primitive-mesh("capsule");
                     }

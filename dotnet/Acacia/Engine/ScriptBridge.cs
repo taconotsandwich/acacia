@@ -368,24 +368,24 @@ public static class ScriptBridge
 
     public static void InvokeSwapEvents()
     {
-#if ACACIA_ENGINE_PACKAGE_UI
+#if ACACIA_ENGINE_PACKAGE_ACACIA_UI
         UI.DispatchEventsToEventBus();
 #endif
-#if ACACIA_ENGINE_PACKAGE_VFX
+#if ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D || ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D
         ParticleEventDispatcher.DrainAndDispatch();
 #endif
-#if ACACIA_ENGINE_PACKAGE_VIDEO
+#if ACACIA_ENGINE_PACKAGE_ACACIA_VIDEO
         VideoEvents.DrainAndDispatch();
 #endif
         Events.Swap();
-#if ACACIA_ENGINE_PACKAGE_INPUT
+#if ACACIA_ENGINE_PACKAGE_ACACIA_INPUT
         InputCallbackDispatcher.DrainAndDispatch();
         SchemeChangedDispatcher.DrainAndDispatch();
 #endif
-#if ACACIA_ENGINE_PACKAGE_NETWORKING
+#if ACACIA_ENGINE_PACKAGE_ACACIA_NET
         NetPump.Tick();
 #endif
-#if ACACIA_ENGINE_PACKAGE_PERSISTENCE
+#if ACACIA_ENGINE_PACKAGE_ACACIA_STORAGE
         Persistence.SaveSystem.TickAsyncOperations();
         Persistence.SaveSystem.TickAutoSave(Time.DeltaTime);
 #endif

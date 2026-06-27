@@ -7,7 +7,7 @@ use acacia_render::graph::RenderGraph;
 use acacia_render::{
     CurrentRenderCamera, CurrentRenderView, RenderTargetSettings, RenderViewSpace,
 };
-use acacia_sprite::ScreenSize;
+use acacia_render2d::ScreenSize;
 use acacia_window::{CurrentRenderWindow, PRIMARY_WINDOW_ID};
 use glam::{Mat4, Quat, Vec3};
 

@@ -14,8 +14,8 @@ use acacia_asset::{
     ImportOutput, ImportResult, Importer,
 };
 use acacia_core::AssetId;
-use acacia_sprite::sprite_asset::StoredAnimationClip2D;
-use acacia_sprite::{LoopMode, PlaybackDirection};
+use acacia_render2d::sprite_asset::StoredAnimationClip2D;
+use acacia_render2d::{LoopMode, PlaybackDirection};
 use glam::{Quat, Vec3};
 use serde::Deserialize;
 

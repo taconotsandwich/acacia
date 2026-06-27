@@ -143,7 +143,7 @@ fn validate_target_camera(
         .get_component::<acacia_render::Camera3D>(target_camera)
         .is_none()
         && world
-            .get_component::<acacia_sprite::Camera2D>(target_camera)
+            .get_component::<acacia_render2d::Camera2D>(target_camera)
             .is_none()
     {
         set_last_error("target camera component has no Camera2D or Camera3D component");
@@ -1992,12 +1992,12 @@ mod tests {
     #[test]
     fn canvas_add_get_set_round_trips_target_camera() {
         let mut world = setup();
-        world.register_component::<acacia_sprite::Camera2D>("Camera2D");
+        world.register_component::<acacia_render2d::Camera2D>("Camera2D");
         set_world_ptr(&mut world as *mut World);
 
         let canvas_entity = world.spawn();
         let camera_entity = world.spawn();
-        world.add_component(camera_entity, acacia_sprite::Camera2D::default());
+        world.add_component(camera_entity, acacia_render2d::Camera2D::default());
 
         let mut data = default_ffi_canvas();
         data.document_id = [3; 16];

@@ -101,7 +101,7 @@ impl Plugin for Light2DPlugin {
 
         // Render feature registration (no-op when RenderPipeline is absent, e.g.
         // headless builds). Mirrors SpriteRenderPlugin at
-        // `crates/acacia-sprite/src/render_plugin.rs:24-31`. The shadow pass
+        // `crates/acacia-render2d/src/render_plugin.rs:24-31`. The shadow pass
         // must register before the light pass so the graph topology orders
         // shadow2d -> light2d when light2d reads `shadow_map_2d`.
         if let Some(pipeline) = app.world.get_resource_mut::<RenderPipeline>() {

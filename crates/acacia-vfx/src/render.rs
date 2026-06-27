@@ -1,6 +1,6 @@
 //! CPU particle billboard rendering.
 //!
-//! This module mirrors `acacia-sprite`'s instanced renderer
+//! This module mirrors `acacia-render2d`'s instanced renderer
 //! (`render_feature.rs` + `render_resources.rs` + `view_uniform.rs` +
 //! `pipeline.rs`) as closely as possible — correctness-by-imitation. The
 //! proven shape is:
@@ -62,7 +62,7 @@ use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
 use acacia_render::target_settings::RenderTargetSettings;
 use acacia_render::{Camera3D, CurrentRenderCamera};
-use acacia_sprite::{build_view_projection, Camera2D, PixelsPerUnit, ScreenSize};
+use acacia_render2d::{build_view_projection, Camera2D, PixelsPerUnit, ScreenSize};
 use bytemuck::{Pod, Zeroable};
 use glam::{Vec2, Vec3};
 use wgpu::util::DeviceExt;
@@ -127,7 +127,7 @@ impl Resource for VfxBillboardTarget {}
 /// (falling back to `hdr_format` in headless builds with no swapchain yet);
 /// any other target (e.g. [`VFX_HDR_COLOR_TARGET`]) is an offscreen HDR
 /// attachment and uses `hdr_format`. Mirrors the format selection in
-/// `acacia_sprite`'s render feature + lazy-init so the cached pipeline always
+/// `acacia_render2d`'s render feature + lazy-init so the cached pipeline always
 /// matches the attachment it draws into.
 pub(crate) fn billboard_color_format(world: &World, target: &str) -> wgpu::TextureFormat {
     let settings = world

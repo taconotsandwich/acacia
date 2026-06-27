@@ -15,11 +15,57 @@
     <DefineConstants>$(DefineConstants);ACACIA_BROWSER</DefineConstants>
   </PropertyGroup>
   <PropertyGroup Condition="'$(AcaciaEnginePackageDefines)' != ''">
-    <DefineConstants>$(DefineConstants);$(AcaciaEnginePackageDefines)</DefineConstants>
+    <DefineConstants>$(DefineConstants);ACACIA_ENGINE_PACKAGE_FILTERED;$(AcaciaEnginePackageDefines)</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
     <Compile Remove="Tests/**" />
     <Compile Remove="Benchmarks/**" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR'))">
+    <Compile Remove="Behavior/**/*.cs" />
+    <Compile Remove="Gameplay/AgentBrain.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_COLLECTIONS'))">
+    <Compile Remove="Collections/**/*.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_STORAGE'))">
+    <Compile Remove="Persistence/**/*.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_TIMELINE'))">
+    <Compile Remove="Timeline/**/*.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_CAMERA'))">
+    <Compile Remove="Cinemachine/**/*.cs" />
+    <Compile Remove="Tweening/**/*.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN'))">
+    <Compile Remove="Terrain/**/*.cs" />
+    <Compile Remove="TerrainSettings.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D')) And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES3D'))">
+    <Compile Remove="Particles.cs" />
+    <Compile Remove="ParticleEventDispatcher.cs" />
+    <Compile Remove="ParticleEventNativeMethods.cs" />
+    <Compile Remove="ParticleSystem2D.cs" />
+    <Compile Remove="ParticleSystem3D.cs" />
+    <Compile Remove="ParticleSystemRenderer3D.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_VIDEO'))">
+    <Compile Remove="VideoEvents.cs" />
+    <Compile Remove="VideoNativeMethods.cs" />
+    <Compile Remove="VideoPlayer.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_NET'))">
+    <Compile Remove="AcaciaNet.cs" />
+    <Compile Remove="AcaciaNetBincode.cs" />
+    <Compile Remove="NativeMethodsNet.cs" />
+    <Compile Remove="NetBackend.cs" />
+    <Compile Remove="NetSession.cs" />
+    <Compile Remove="NetworkingAttributes.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' != '' And !$(AcaciaEnginePackageDefines.Contains('ACACIA_ENGINE_PACKAGE_ACACIA_CLOTH'))">
+    <Compile Remove="Cloth3D.cs" />
+    <Compile Remove="ClothSkinningCoefficient.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="System.IO.Hashing" Version="9.0.0" />

@@ -12,27 +12,12 @@ impl Importer for CopyImporter {
 
     fn extensions(&self) -> &[&str] {
         &[
-            "txt",
-            "json",
-            "toml",
-            "yaml",
+            "txt", "json", "toml", "yaml",
             // Packaged web/native UI support files. They are copied verbatim
             // and typed as BinaryAsset until a runtime loader claims them.
-            "cur",
-            "eot",
-            "otf",
-            "svg",
-            "ttf",
-            "woff",
-            "woff2",
+            "cur", "eot", "otf", "svg", "ttf", "woff", "woff2",
             // .acmorph is bincode-binary, kept separate from .acaciadata.
-            "acmorph",
-            "morph",
-            // Terrain descriptor TOML + binary tile blobs. Copied verbatim;
-            // typed so the runtime's TerrainDataLoader/TerrainTileDataLoader
-            // pass the catalog type check when streaming from a packed build.
-            "terrain",
-            "terrain-tile",
+            "acmorph", "morph",
         ]
     }
 
@@ -54,8 +39,6 @@ impl Importer for CopyImporter {
             .unwrap_or("");
         let type_name = match extension {
             "acmorph" | "morph" => "MorphTargetData".to_string(),
-            "terrain" => "TerrainData".to_string(),
-            "terrain-tile" => "TerrainTileData".to_string(),
             "txt" | "json" | "toml" | "yaml" => "TextAsset".to_string(),
             _ => "BinaryAsset".to_string(),
         };
@@ -100,12 +83,13 @@ mod tests {
     }
 
     #[test]
-    fn terrain_files_are_typed_for_the_runtime_loaders() {
+    fn copied_text_and_binary_files_keep_core_types() {
         let asset_dir = temp();
         let cache_dir = temp();
         for (file_name, expected_type) in [
-            ("world.terrain", "TerrainData"),
-            ("world-x0-y0.terrain-tile", "TerrainTileData"),
+            ("notes.txt", "TextAsset"),
+            ("config.json", "TextAsset"),
+            ("font.woff2", "BinaryAsset"),
         ] {
             let source = asset_dir.join(file_name);
             fs::write(&source, b"payload").expect("write source");

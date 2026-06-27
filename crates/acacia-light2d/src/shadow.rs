@@ -285,7 +285,7 @@ pub(crate) fn register_shadow_prep_system(app: &mut acacia_app::App) {
         prepare_shadow_frame,
     );
     // Order: viewport -> shadow prep -> light upload.
-    // `"PrepareLight2DViewport"` lives in acacia-sprite; the order is a soft
+    // `"PrepareLight2DViewport"` lives in acacia-render2d; the order is a soft
     // dependency expressed as a string label so the schedule resolves it when
     // both crates are loaded.
     app.schedule.configure_set_order(

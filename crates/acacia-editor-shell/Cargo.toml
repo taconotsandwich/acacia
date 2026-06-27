@@ -34,7 +34,7 @@ acacia-physics2d = { path = "../acacia-physics2d" }
 acacia-render = { path = "../acacia-render", features = ["profiler-gpu"] }
 acacia-profiler = { path = "../acacia-profiler" }
 acacia-project = { path = "../acacia-project" }
-acacia-sprite = { path = "../acacia-sprite" }
+acacia-render2d = { path = "../acacia-render2d" }
 acacia-runtime = { path = "../acacia-runtime" }
 acacia-scripting = { path = "../acacia-scripting", features = ["dotnet"] }
 acacia-tilemap = { path = "../acacia-tilemap" }

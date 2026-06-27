@@ -2,14 +2,14 @@
 //! runtime [`Tileset`] handle graph.
 //!
 //! Pattern mirrors `acacia-material` (the original reference) via
-//! `acacia-sprite::loader`: deserialise the stored form, resolve every
+//! `acacia-render2d::loader`: deserialise the stored form, resolve every
 //! `AssetId` field through `LoadContext::add_dependency`, then wrap the
 //! resolved id in a typed [`Handle`].
 
 use acacia_loader::error::AssetError;
 use acacia_loader::loader::{AssetLoader, LoadContext};
 use acacia_loader::Handle;
-use acacia_sprite::TextureAtlas;
+use acacia_render2d::TextureAtlas;
 use glam::{UVec2, Vec2};
 
 use crate::tileset::{StoredTileCollision, StoredTileset, TileCollision, TileDef, Tileset};
@@ -65,7 +65,7 @@ fn stored_to_runtime_collision(stored: StoredTileCollision) -> TileCollision {
 mod tests {
     use super::*;
     use acacia_core::AssetId;
-    use acacia_sprite::Rect2;
+    use acacia_render2d::Rect2;
     use std::collections::HashMap;
 
     use crate::tileset::StoredTileDef;

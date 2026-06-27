@@ -438,6 +438,16 @@ mod tests {
     #[test]
     fn agent_session_lists_new_subsystem_components_as_attachable() {
         let (_temp, project) = sample_project_copy();
+        let manifest_path = project.join("acacia.toml");
+        let manifest = fs::read_to_string(&manifest_path).unwrap();
+        fs::write(
+            &manifest_path,
+            manifest.replace(
+                "  \"acacia-navigation3d\",\n",
+                "  \"acacia-navigation3d\",\n  \"acacia-terrain\",\n",
+            ),
+        )
+        .unwrap();
         let mut host = editor_host_with_manifest(Some(&project)).unwrap();
 
         let responses = run_lines(

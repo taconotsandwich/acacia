@@ -23,7 +23,7 @@ use acacia_api_desc as desc;
 use acacia_core::{AssetId, ComponentTypeId};
 use acacia_loader::Handle;
 use acacia_node::{NodeComponentDescriptor, NodeComponentRegistry, NodeError};
-use acacia_sprite::serde_helpers::{int_field, parse_asset_id_field};
+use acacia_render2d::serde_helpers::{int_field, parse_asset_id_field};
 use glam::UVec2;
 
 use crate::tile_data::TileData;
@@ -96,7 +96,7 @@ pub fn register_tilemap_descriptor(registry: &mut NodeComponentRegistry) {
         // the TextureAtlas) start loading. Falling back to bare `Handle::new`
         // when no server is wired preserves test fixtures that hand-populate
         // handles via `set_loaded`. Mirrors the pattern in
-        // `acacia_sprite::sprite_renderer_serde::deserialize_fn`.
+        // `acacia_render2d::sprite_renderer_serde::deserialize_fn`.
         let (tileset_handle, tile_data_handle) = {
             let server_opt = world.get_resource::<acacia_loader::AssetServer>();
             let ts = if tileset_id != AssetId::NIL {

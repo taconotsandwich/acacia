@@ -11,23 +11,23 @@
 //! pre-sorted by `prepare_tilemap_frame_system`) through the uploaded
 //! [`TilemapGpuPreparedFrame`], binds each prepared draw, and issues
 //! `draw(0..6 * visible_cells)` against the storage-buffer-backed pipeline. View uniform binding
-//! (`group 0`) reuses [`acacia_sprite::SpriteViewBuffer`] so a single
+//! (`group 0`) reuses [`acacia_render2d::SpriteViewBuffer`] so a single
 //! camera populates the view matrix for both sprite and tilemap draws.
 
 use acacia_ecs::World;
 use acacia_render::feature::{PipelineSlot, RenderFeature};
 use acacia_render::graph::RenderGraph;
 use acacia_render::target_settings::RenderTargetSettings;
-use acacia_sprite::{active_camera2d_background, active_camera2d_clear_color, SpriteViewBuffer};
+use acacia_render2d::{active_camera2d_background, active_camera2d_clear_color, SpriteViewBuffer};
 
 use crate::gpu_frame::TilemapGpuPreparedFrame;
 use crate::render_resources::TilemapRenderResources;
 
 /// Stable id used by the render pipeline registry. Matches the `acacia::*`
-/// namespace convention established by [`acacia_sprite::SpriteRenderFeature`].
+/// namespace convention established by [`acacia_render2d::SpriteRenderFeature`].
 pub const TILEMAP_FEATURE_ID: &str = "acacia::tilemap";
 
-/// 2D tilemap render feature. Mirrors [`acacia_sprite::SpriteRenderFeature`]'s
+/// 2D tilemap render feature. Mirrors [`acacia_render2d::SpriteRenderFeature`]'s
 /// configurable target so a 2D-only pipeline can render directly to the
 /// swapchain.
 pub struct TilemapRenderFeature {

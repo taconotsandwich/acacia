@@ -1,5 +1,5 @@
 [package]
-name = "acacia-sprite"
+name = "acacia-render2d"
 version = "0.1.0"
 edition = "2021"
 

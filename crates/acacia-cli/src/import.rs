@@ -9,6 +9,7 @@ use acacia_asset::PlatformProfile;
 use acacia_import::ImporterRegistry;
 
 use crate::error::CliError;
+use crate::manifest::ProjectManifest;
 
 /// Import every asset under `<project>/assets/` for the given platform
 /// profile name. Writes per-profile cache files and persists the registry +
@@ -28,10 +29,13 @@ pub fn cmd_import(project: &Path, profile_name: &str) -> Result<(), CliError> {
         name: profile_name.to_string(),
         ..PlatformProfile::default()
     };
+    let manifest = ProjectManifest::load(project)?;
+    let engine_packages = manifest.resolve_engine_packages()?;
     // Apply texture-format default from the profile name so the CLI selects
     // a sensible compressor (BC for desktop, ASTC for mobile, ETC2 for web).
-    let mut pipeline = ImporterRegistry::with_profile(profile.clone())
-        .into_pipeline_with_profile(&asset_dir, &cache_dir, profile);
+    let mut pipeline =
+        ImporterRegistry::with_profile_and_packages(profile.clone(), &engine_packages)
+            .into_pipeline_with_profile(&asset_dir, &cache_dir, profile);
     pipeline.load_state()?;
     let imported = pipeline.import_all()?;
     pipeline.save_state()?;

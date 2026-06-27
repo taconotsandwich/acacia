@@ -12,12 +12,12 @@ use acacia_asset::{ImportContext, Importer, PlatformProfile};
 use acacia_core::AssetId;
 use acacia_import::sprite_atlas_importer::SpriteAtlasImporter;
 use acacia_import::{ImageImporter, ImportPipeline, ImporterRegistry};
-use acacia_sprite::sprite_asset::{StoredAnimationClip2D, StoredSprite, StoredTextureAtlas};
+use acacia_render2d::sprite_asset::{StoredAnimationClip2D, StoredSprite, StoredTextureAtlas};
 use image::ImageEncoder;
 
 fn temp_dir(label: &str) -> PathBuf {
     let id = AssetId::new();
-    let path = std::env::temp_dir().join(format!("acacia-sprite-int-{label}-{id}"));
+    let path = std::env::temp_dir().join(format!("acacia-render2d-int-{label}-{id}"));
     fs::create_dir_all(&path).expect("create temp dir");
     path
 }

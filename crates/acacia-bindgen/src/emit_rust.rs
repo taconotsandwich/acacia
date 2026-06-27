@@ -266,11 +266,7 @@ pub fn emit_rust_ffi_retain(model: &ApiModel) -> String {
 
 fn write_package_cfg(out: &mut String, indent: &str, package: Option<&str>) {
     if let Some(package) = package {
-        writeln!(
-            out,
-            "{indent}#[cfg(feature = \"engine-package-{package}\")]"
-        )
-        .unwrap();
+        writeln!(out, "{indent}#[cfg(feature = \"{package}\")]").unwrap();
     }
 }
 
@@ -291,60 +287,59 @@ fn retainable_package(package: &str) -> Option<&str> {
 
 fn inferred_ffi_package(name: &str) -> Option<&'static str> {
     if name.starts_with("acacia_window") || name.starts_with("acacia_windows") {
-        return Some("window");
+        return Some("internal-window");
     }
     if name.starts_with("acacia_input") || name.starts_with("acacia_cursor") {
-        return Some("input");
+        return Some("acacia-input");
     }
     if name.starts_with("acacia_ui") {
-        return Some("ui");
+        return Some("acacia-ui");
     }
     if name.starts_with("acacia_video") {
-        return Some("video");
+        return Some("acacia-video");
     }
     if name.starts_with("acacia_save") || name.starts_with("acacia_options") {
-        return Some("persistence");
+        return Some("acacia-storage");
     }
     if name.starts_with("acacia_tween") {
-        return Some("tweening");
+        return Some("acacia-camera");
     }
     if name.starts_with("acacia_tilemap") {
-        return Some("tilemap");
+        return Some("acacia-render2d");
     }
     if name.starts_with("acacia_light2d") || name.starts_with("acacia_shadow_caster2d") {
-        return Some("lighting-2d");
+        return Some("acacia-render2d");
     }
     if name.starts_with("acacia_terrain") {
-        return Some("terrain");
+        return Some("acacia-terrain");
     }
     if name.starts_with("acacia_collections") {
-        return Some("collections");
+        return Some("acacia-collections");
     }
     if name.starts_with("acacia_cloth") {
-        return Some("cloth");
+        return Some("acacia-cloth");
     }
     if name.starts_with("acacia_particle") {
-        return Some("vfx");
+        return Some("internal-particles");
     }
     if name.starts_with("acacia_nav_agent2d") {
-        return Some("navigation-2d");
+        return Some("acacia-navigation2d");
     }
     if name.starts_with("acacia_nav_agent_") || name.starts_with("acacia_nav_agent") {
-        return Some("navigation-3d");
+        return Some("acacia-navigation3d");
     }
     if name.starts_with("acacia_nav") || name.starts_with("acacia_tiled_nav") {
-        return Some("navigation");
+        return Some("internal-navigation");
     }
 
     if name.starts_with("acacia_animator2d") {
-        return Some("animation-2d");
+        return Some("acacia-animation");
     }
     if name.starts_with("acacia_animator3d")
         || name.starts_with("acacia_animation_clip")
         || name.starts_with("acacia_skeleton")
-        || name.starts_with("acacia_skinned_mesh")
     {
-        return Some("animation-3d");
+        return Some("acacia-animation");
     }
 
     if name.starts_with("acacia_audio_clip")
@@ -354,19 +349,19 @@ fn inferred_ffi_package(name: &str) -> Option<&'static str> {
         || name.starts_with("acacia_audio_mixer")
         || name == "acacia_audio_play"
     {
-        return Some("audio");
+        return Some("acacia-audio");
     }
     if name.starts_with("acacia_audio_listener2d")
         || name.starts_with("acacia_audio_source2d")
         || name == "acacia_audio_play_at_2d"
     {
-        return Some("audio-2d");
+        return Some("acacia-audio");
     }
     if name.starts_with("acacia_audio_listener3d")
         || name.starts_with("acacia_audio_source3d")
         || name == "acacia_audio_play_at"
     {
-        return Some("audio-3d");
+        return Some("acacia-audio");
     }
 
     if name.starts_with("acacia_character_controller2d")
@@ -376,7 +371,7 @@ fn inferred_ffi_package(name: &str) -> Option<&'static str> {
         || name.starts_with("acacia_collision_matrix_2d")
         || (name.contains("_2d") && name.contains("collider"))
     {
-        return Some("physics-2d");
+        return Some("acacia-physics2d");
     }
     if name.starts_with("acacia_box_collider")
         || name.starts_with("acacia_capsule_collider")
@@ -391,17 +386,17 @@ fn inferred_ffi_package(name: &str) -> Option<&'static str> {
         || name.starts_with("acacia_sphere_collider")
         || name.starts_with("acacia_trimesh_collider")
     {
-        return Some("physics-3d");
+        return Some("acacia-physics3d");
     }
     if name.starts_with("acacia_script_register_collision")
         || name.starts_with("acacia_script_register_trigger")
         || name.starts_with("acacia_physics_debug")
     {
-        return Some("physics");
+        return Some("internal-physics");
     }
 
     if name.starts_with("acacia_camera2d") || name.ends_with("_2d") || name.contains("_2d_") {
-        return Some("core-2d");
+        return Some("internal-core2d");
     }
     if name.starts_with("acacia_camera3d")
         || name.ends_with("_3d")
@@ -413,14 +408,15 @@ fn inferred_ffi_package(name: &str) -> Option<&'static str> {
         || name.starts_with("acacia_decal")
         || name.starts_with("acacia_mesh_filter")
         || name.starts_with("acacia_mesh_renderer")
+        || name.starts_with("acacia_skinned_mesh_renderer")
     {
-        return Some("rendering-3d");
+        return Some("acacia-render3d");
     }
-    if name.starts_with("acacia_sprite")
+    if name.starts_with("acacia_render2d")
         || name.starts_with("acacia_texture_atlas")
-        || name.starts_with("acacia_sprite_renderer2d")
+        || name.starts_with("acacia_render2d_sprite_renderer2d")
     {
-        return Some("rendering-2d");
+        return Some("acacia-render2d");
     }
     if name.starts_with("acacia_compute")
         || name.starts_with("acacia_graphics")
@@ -431,7 +427,7 @@ fn inferred_ffi_package(name: &str) -> Option<&'static str> {
         || name.starts_with("acacia_shader")
         || name.starts_with("acacia_texture")
     {
-        return Some("rendering");
+        return Some("acacia-render");
     }
 
     None
@@ -641,7 +637,7 @@ mod tests {
 
             [[functions]]
             name = "acacia_ui_canvas_add"
-            package = "ui"
+            package = "acacia-ui"
             returns = "StatusCode"
 
             [[functions]]
@@ -657,17 +653,17 @@ mod tests {
         let output = emit_rust_ffi_retain(&model);
 
         assert!(output.contains("fn acacia_entity_create();"));
+        assert!(
+            output.contains("#[cfg(feature = \"acacia-ui\")]\n        fn acacia_ui_canvas_add();")
+        );
         assert!(output.contains(
-            "#[cfg(feature = \"engine-package-ui\")]\n        fn acacia_ui_canvas_add();"
+            "#[cfg(feature = \"acacia-render\")]\n        fn acacia_texture_asset_width();"
         ));
         assert!(output.contains(
-            "#[cfg(feature = \"engine-package-rendering\")]\n        fn acacia_texture_asset_width();"
+            "#[cfg(feature = \"acacia-physics2d\")]\n        fn acacia_rigidbody2d_get();"
         ));
         assert!(output.contains(
-            "#[cfg(feature = \"engine-package-physics-2d\")]\n        fn acacia_rigidbody2d_get();"
-        ));
-        assert!(output.contains(
-            "#[cfg(feature = \"engine-package-ui\")]\n    black_box(acacia_ui_canvas_add as *const () as usize);"
+            "#[cfg(feature = \"acacia-ui\")]\n    black_box(acacia_ui_canvas_add as *const () as usize);"
         ));
     }
 

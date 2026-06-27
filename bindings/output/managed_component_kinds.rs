@@ -52,11 +52,11 @@ pub fn managed_component_exists(world: &acacia_ecs::world::World, entity: acacia
         29 => Some(world.get_component::<acacia_render::SkinnedMeshRenderer>(entity).is_some()),
         30 => Some(world.get_component::<acacia_render::BillboardRenderer>(entity).is_some()),
         31 => Some(world.get_component::<acacia_vfx::emitter::ParticleEmitter>(entity).is_some()),
-        32 => Some(world.get_component::<acacia_sprite::SpriteRenderer2D>(entity).is_some()),
+        32 => Some(world.get_component::<acacia_render2d::SpriteRenderer2D>(entity).is_some()),
         33 => Some(world.get_component::<acacia_ecs::transform3d::LocalTransform3D>(entity).is_some()),
-        34 => Some(world.get_component::<acacia_sprite::Camera2D>(entity).is_some()),
+        34 => Some(world.get_component::<acacia_render2d::Camera2D>(entity).is_some()),
         35 => Some(world.get_component::<acacia_physics2d::Rigidbody2D>(entity).is_some()),
-        36 => Some(world.get_component::<acacia_sprite::Animator2D>(entity).is_some()),
+        36 => Some(world.get_component::<acacia_render2d::Animator2D>(entity).is_some()),
         37 => Some(world.get_component::<acacia_light2d::PointLight2D>(entity).is_some()),
         38 => Some(world.get_component::<acacia_light2d::DirectionalLight2D>(entity).is_some()),
         39 => Some(world.get_component::<acacia_light2d::AmbientLight2D>(entity).is_some()),
@@ -126,11 +126,11 @@ pub fn managed_component_first(world: &acacia_ecs::world::World, entity: acacia_
     if managed_component_kind_in_category(29, category) && (world.get_component::<acacia_render::SkinnedMeshRenderer>(entity).is_some()) { return Some(29); }
     if managed_component_kind_in_category(30, category) && (world.get_component::<acacia_render::BillboardRenderer>(entity).is_some()) { return Some(30); }
     if managed_component_kind_in_category(31, category) && (world.get_component::<acacia_vfx::emitter::ParticleEmitter>(entity).is_some()) { return Some(31); }
-    if managed_component_kind_in_category(32, category) && (world.get_component::<acacia_sprite::SpriteRenderer2D>(entity).is_some()) { return Some(32); }
+    if managed_component_kind_in_category(32, category) && (world.get_component::<acacia_render2d::SpriteRenderer2D>(entity).is_some()) { return Some(32); }
     if managed_component_kind_in_category(33, category) && (world.get_component::<acacia_ecs::transform3d::LocalTransform3D>(entity).is_some()) { return Some(33); }
-    if managed_component_kind_in_category(34, category) && (world.get_component::<acacia_sprite::Camera2D>(entity).is_some()) { return Some(34); }
+    if managed_component_kind_in_category(34, category) && (world.get_component::<acacia_render2d::Camera2D>(entity).is_some()) { return Some(34); }
     if managed_component_kind_in_category(35, category) && (world.get_component::<acacia_physics2d::Rigidbody2D>(entity).is_some()) { return Some(35); }
-    if managed_component_kind_in_category(36, category) && (world.get_component::<acacia_sprite::Animator2D>(entity).is_some()) { return Some(36); }
+    if managed_component_kind_in_category(36, category) && (world.get_component::<acacia_render2d::Animator2D>(entity).is_some()) { return Some(36); }
     if managed_component_kind_in_category(37, category) && (world.get_component::<acacia_light2d::PointLight2D>(entity).is_some()) { return Some(37); }
     if managed_component_kind_in_category(38, category) && (world.get_component::<acacia_light2d::DirectionalLight2D>(entity).is_some()) { return Some(38); }
     if managed_component_kind_in_category(39, category) && (world.get_component::<acacia_light2d::AmbientLight2D>(entity).is_some()) { return Some(39); }
@@ -200,11 +200,11 @@ pub fn managed_component_count(world: &acacia_ecs::world::World, entity: acacia_
     if managed_component_kind_in_category(29, category) && (world.get_component::<acacia_render::SkinnedMeshRenderer>(entity).is_some()) { count += 1; }
     if managed_component_kind_in_category(30, category) && (world.get_component::<acacia_render::BillboardRenderer>(entity).is_some()) { count += 1; }
     if managed_component_kind_in_category(31, category) && (world.get_component::<acacia_vfx::emitter::ParticleEmitter>(entity).is_some()) { count += 1; }
-    if managed_component_kind_in_category(32, category) && (world.get_component::<acacia_sprite::SpriteRenderer2D>(entity).is_some()) { count += 1; }
+    if managed_component_kind_in_category(32, category) && (world.get_component::<acacia_render2d::SpriteRenderer2D>(entity).is_some()) { count += 1; }
     if managed_component_kind_in_category(33, category) && (world.get_component::<acacia_ecs::transform3d::LocalTransform3D>(entity).is_some()) { count += 1; }
-    if managed_component_kind_in_category(34, category) && (world.get_component::<acacia_sprite::Camera2D>(entity).is_some()) { count += 1; }
+    if managed_component_kind_in_category(34, category) && (world.get_component::<acacia_render2d::Camera2D>(entity).is_some()) { count += 1; }
     if managed_component_kind_in_category(35, category) && (world.get_component::<acacia_physics2d::Rigidbody2D>(entity).is_some()) { count += 1; }
-    if managed_component_kind_in_category(36, category) && (world.get_component::<acacia_sprite::Animator2D>(entity).is_some()) { count += 1; }
+    if managed_component_kind_in_category(36, category) && (world.get_component::<acacia_render2d::Animator2D>(entity).is_some()) { count += 1; }
     if managed_component_kind_in_category(37, category) && (world.get_component::<acacia_light2d::PointLight2D>(entity).is_some()) { count += 1; }
     if managed_component_kind_in_category(38, category) && (world.get_component::<acacia_light2d::DirectionalLight2D>(entity).is_some()) { count += 1; }
     if managed_component_kind_in_category(39, category) && (world.get_component::<acacia_light2d::AmbientLight2D>(entity).is_some()) { count += 1; }
@@ -274,11 +274,11 @@ pub fn managed_component_at(world: &acacia_ecs::world::World, entity: acacia_cor
     if managed_component_kind_in_category(29, category) && (world.get_component::<acacia_render::SkinnedMeshRenderer>(entity).is_some()) { if current == index { return Some(29); } current += 1; }
     if managed_component_kind_in_category(30, category) && (world.get_component::<acacia_render::BillboardRenderer>(entity).is_some()) { if current == index { return Some(30); } current += 1; }
     if managed_component_kind_in_category(31, category) && (world.get_component::<acacia_vfx::emitter::ParticleEmitter>(entity).is_some()) { if current == index { return Some(31); } current += 1; }
-    if managed_component_kind_in_category(32, category) && (world.get_component::<acacia_sprite::SpriteRenderer2D>(entity).is_some()) { if current == index { return Some(32); } current += 1; }
+    if managed_component_kind_in_category(32, category) && (world.get_component::<acacia_render2d::SpriteRenderer2D>(entity).is_some()) { if current == index { return Some(32); } current += 1; }
     if managed_component_kind_in_category(33, category) && (world.get_component::<acacia_ecs::transform3d::LocalTransform3D>(entity).is_some()) { if current == index { return Some(33); } current += 1; }
-    if managed_component_kind_in_category(34, category) && (world.get_component::<acacia_sprite::Camera2D>(entity).is_some()) { if current == index { return Some(34); } current += 1; }
+    if managed_component_kind_in_category(34, category) && (world.get_component::<acacia_render2d::Camera2D>(entity).is_some()) { if current == index { return Some(34); } current += 1; }
     if managed_component_kind_in_category(35, category) && (world.get_component::<acacia_physics2d::Rigidbody2D>(entity).is_some()) { if current == index { return Some(35); } current += 1; }
-    if managed_component_kind_in_category(36, category) && (world.get_component::<acacia_sprite::Animator2D>(entity).is_some()) { if current == index { return Some(36); } current += 1; }
+    if managed_component_kind_in_category(36, category) && (world.get_component::<acacia_render2d::Animator2D>(entity).is_some()) { if current == index { return Some(36); } current += 1; }
     if managed_component_kind_in_category(37, category) && (world.get_component::<acacia_light2d::PointLight2D>(entity).is_some()) { if current == index { return Some(37); } current += 1; }
     if managed_component_kind_in_category(38, category) && (world.get_component::<acacia_light2d::DirectionalLight2D>(entity).is_some()) { if current == index { return Some(38); } current += 1; }
     if managed_component_kind_in_category(39, category) && (world.get_component::<acacia_light2d::AmbientLight2D>(entity).is_some()) { if current == index { return Some(39); } current += 1; }

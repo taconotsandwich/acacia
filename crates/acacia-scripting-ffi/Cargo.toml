@@ -4,12 +4,12 @@ version = "0.1.0"
 edition = "2021"
 
 [features]
-engine-package-engine = []
-engine-package-window = ["dep:acacia-window"]
-engine-package-input = ["dep:acacia-input"]
-engine-package-core-2d = []
-engine-package-core-3d = []
-engine-package-rendering = [
+acacia-core = []
+internal-window = ["dep:acacia-window"]
+acacia-input = ["dep:acacia-input"]
+internal-core2d = []
+internal-core3d = []
+acacia-render = [
     "dep:acacia-gpu",
     "dep:acacia-image",
     "dep:acacia-line",
@@ -19,35 +19,43 @@ engine-package-rendering = [
     "dep:acacia-render",
     "dep:acacia-shader",
 ]
-engine-package-rendering-2d = ["dep:acacia-sprite", "engine-package-rendering", "engine-package-core-2d"]
-engine-package-rendering-3d = ["dep:acacia-animation", "engine-package-rendering", "engine-package-core-3d"]
-engine-package-ui = ["dep:acacia-ui", "dep:acacia-ui-layout", "dep:acacia-ui-paint", "engine-package-rendering", "engine-package-input", "engine-package-window"]
-engine-package-physics = ["dep:acacia-physics"]
-engine-package-physics-2d = ["dep:acacia-physics2d", "engine-package-physics", "engine-package-core-2d"]
-engine-package-physics-3d = ["engine-package-physics", "engine-package-core-3d"]
-engine-package-audio = ["dep:acacia-audio"]
-engine-package-audio-2d = ["engine-package-audio", "engine-package-core-2d"]
-engine-package-audio-3d = ["engine-package-audio", "engine-package-core-3d"]
-engine-package-animation = ["dep:acacia-animation"]
-engine-package-animation-2d = ["engine-package-animation", "engine-package-rendering-2d"]
-engine-package-animation-3d = ["engine-package-animation", "engine-package-core-3d"]
-engine-package-tweening = ["dep:acacia-tween"]
-engine-package-tilemap = ["dep:acacia-tilemap", "engine-package-rendering-2d"]
-engine-package-lighting-2d = ["dep:acacia-light2d", "engine-package-rendering-2d", "acacia-sprite/lighting-2d"]
-engine-package-navigation = ["dep:acacia-navigation"]
-engine-package-navigation-2d = ["engine-package-navigation", "engine-package-core-2d"]
-engine-package-navigation-3d = ["engine-package-navigation", "engine-package-core-3d"]
-engine-package-terrain = ["dep:acacia-terrain"]
-engine-package-terrain-2d = ["engine-package-terrain", "engine-package-core-2d"]
-engine-package-terrain-3d = ["engine-package-terrain", "engine-package-rendering-3d"]
-engine-package-vfx = ["dep:acacia-vfx", "engine-package-rendering"]
-engine-package-vfx-2d = ["engine-package-vfx", "engine-package-rendering-2d"]
-engine-package-vfx-3d = ["engine-package-vfx", "engine-package-rendering-3d"]
-engine-package-video = ["dep:acacia-video", "engine-package-rendering", "engine-package-ui", "engine-package-audio"]
-engine-package-persistence = []
-engine-package-collections = ["dep:acacia-collections"]
-engine-package-networking = []
-engine-package-cloth = ["dep:acacia-cloth", "engine-package-physics-3d"]
+acacia-render2d = [
+    "dep:acacia-render2d",
+    "dep:acacia-tilemap",
+    "dep:acacia-light2d",
+    "acacia-render",
+    "internal-core2d",
+    "acacia-render2d/lighting-2d",
+]
+acacia-render3d = ["dep:acacia-animation", "acacia-render", "internal-core3d"]
+acacia-ui = [
+    "dep:acacia-ui",
+    "dep:acacia-ui-layout",
+    "dep:acacia-ui-paint",
+    "acacia-render",
+    "acacia-input",
+    "internal-window",
+]
+internal-physics = ["dep:acacia-physics"]
+acacia-physics2d = ["dep:acacia-physics2d", "internal-physics", "internal-core2d"]
+acacia-physics3d = ["internal-physics", "internal-core3d"]
+acacia-audio = ["dep:acacia-audio"]
+acacia-animation = ["dep:acacia-animation"]
+acacia-camera = ["dep:acacia-tween"]
+acacia-timeline = []
+internal-navigation = ["dep:acacia-navigation"]
+acacia-navigation2d = ["internal-navigation", "internal-core2d"]
+acacia-navigation3d = ["internal-navigation", "internal-core3d"]
+acacia-terrain = ["dep:acacia-terrain"]
+internal-particles = ["dep:acacia-vfx", "acacia-render"]
+acacia-particles2d = ["internal-particles", "acacia-render2d"]
+acacia-particles3d = ["internal-particles", "acacia-render3d"]
+acacia-video = ["dep:acacia-video", "acacia-render", "acacia-ui", "acacia-audio"]
+acacia-storage = []
+acacia-behavior = []
+acacia-collections = ["dep:acacia-collections"]
+acacia-net = []
+acacia-cloth = ["dep:acacia-cloth", "acacia-physics3d"]
 
 [dependencies]
 acacia-api-desc = { path = "../acacia-api-desc" }
@@ -81,7 +89,7 @@ acacia-console = { path = "../acacia-console" }
 acacia-profiler = { path = "../acacia-profiler" }
 acacia-window = { path = "../acacia-window", optional = true }
 acacia-shader = { path = "../acacia-shader", optional = true }
-acacia-sprite = { path = "../acacia-sprite", optional = true }
+acacia-render2d = { path = "../acacia-render2d", optional = true }
 acacia-terrain = { path = "../acacia-terrain", optional = true }
 acacia-tilemap = { path = "../acacia-tilemap", optional = true }
 acacia-tween = { path = "../acacia-tween", optional = true }

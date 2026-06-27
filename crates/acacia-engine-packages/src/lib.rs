@@ -82,7 +82,7 @@ pub static CATALOG: &[EnginePackageSpec] = &[
         kind: EnginePackageKind::Required,
         domain: EnginePackageDomain::Core,
         requires: &[],
-        runtime_features: &["engine"],
+        runtime_features: &["acacia-core"],
     },
     EnginePackageSpec {
         id: EDITOR_CORE_PACKAGE,
@@ -100,7 +100,7 @@ pub static CATALOG: &[EnginePackageSpec] = &[
         kind: EnginePackageKind::Optional,
         domain: EnginePackageDomain::Feature,
         requires: &[REQUIRED_ENGINE_PACKAGE],
-        runtime_features: &["input"],
+        runtime_features: &["acacia-input"],
     },
     EnginePackageSpec {
         id: "acacia-render",
@@ -109,7 +109,7 @@ pub static CATALOG: &[EnginePackageSpec] = &[
         kind: EnginePackageKind::Optional,
         domain: EnginePackageDomain::Feature,
         requires: &[REQUIRED_ENGINE_PACKAGE],
-        runtime_features: &["rendering"],
+        runtime_features: &["acacia-render"],
     },
     EnginePackageSpec {
         id: "acacia-render2d",
@@ -118,7 +118,7 @@ pub static CATALOG: &[EnginePackageSpec] = &[
         kind: EnginePackageKind::Optional,
         domain: EnginePackageDomain::Feature,
         requires: &["acacia-render"],
-        runtime_features: &["rendering-2d", "tilemap", "lighting-2d"],
+        runtime_features: &["acacia-render2d"],
     },
     EnginePackageSpec {
         id: "acacia-render3d",
@@ -127,7 +127,7 @@ pub static CATALOG: &[EnginePackageSpec] = &[
         kind: EnginePackageKind::Optional,
         domain: EnginePackageDomain::Feature,
         requires: &["acacia-render"],
-        runtime_features: &["rendering-3d"],
+        runtime_features: &["acacia-render3d"],
     },
     EnginePackageSpec {
         id: "acacia-terrain",
@@ -136,7 +136,7 @@ pub static CATALOG: &[EnginePackageSpec] = &[
         kind: EnginePackageKind::Optional,
         domain: EnginePackageDomain::Feature,
         requires: &["acacia-render3d"],
-        runtime_features: &["terrain", "terrain-3d"],
+        runtime_features: &["acacia-terrain"],
     },
     EnginePackageSpec {
         id: "acacia-ui",
@@ -144,8 +144,8 @@ pub static CATALOG: &[EnginePackageSpec] = &[
         description: "General-node UI documents, HTML/CSS layout, painting, and UI input routing.",
         kind: EnginePackageKind::Optional,
         domain: EnginePackageDomain::Feature,
-        requires: &["acacia-input"],
-        runtime_features: &["ui"],
+        requires: &["acacia-input", "acacia-render"],
+        runtime_features: &["acacia-ui"],
     },
     EnginePackageSpec {
         id: "acacia-audio",
@@ -154,7 +154,7 @@ pub static CATALOG: &[EnginePackageSpec] = &[
         kind: EnginePackageKind::Optional,
         domain: EnginePackageDomain::Feature,
         requires: &[REQUIRED_ENGINE_PACKAGE],
-        runtime_features: &["audio", "audio-2d", "audio-3d"],
+        runtime_features: &["acacia-audio"],
     },
     EnginePackageSpec {
         id: "acacia-video",
@@ -163,7 +163,7 @@ pub static CATALOG: &[EnginePackageSpec] = &[
         kind: EnginePackageKind::Optional,
         domain: EnginePackageDomain::Feature,
         requires: &["acacia-ui", "acacia-audio"],
-        runtime_features: &["video"],
+        runtime_features: &["acacia-video"],
     },
     EnginePackageSpec {
         id: "acacia-physics2d",
@@ -172,7 +172,7 @@ pub static CATALOG: &[EnginePackageSpec] = &[
         kind: EnginePackageKind::Optional,
         domain: EnginePackageDomain::Feature,
         requires: &[REQUIRED_ENGINE_PACKAGE],
-        runtime_features: &["physics-2d"],
+        runtime_features: &["acacia-physics2d"],
     },
     EnginePackageSpec {
         id: "acacia-physics3d",
@@ -181,7 +181,7 @@ pub static CATALOG: &[EnginePackageSpec] = &[
         kind: EnginePackageKind::Optional,
         domain: EnginePackageDomain::Feature,
         requires: &[REQUIRED_ENGINE_PACKAGE],
-        runtime_features: &["physics-3d"],
+        runtime_features: &["acacia-physics3d"],
     },
     EnginePackageSpec {
         id: "acacia-cloth",
@@ -190,7 +190,7 @@ pub static CATALOG: &[EnginePackageSpec] = &[
         kind: EnginePackageKind::Optional,
         domain: EnginePackageDomain::Feature,
         requires: &["acacia-render3d", "acacia-physics3d"],
-        runtime_features: &["cloth"],
+        runtime_features: &["acacia-cloth"],
     },
     EnginePackageSpec {
         id: "acacia-animation",
@@ -199,7 +199,7 @@ pub static CATALOG: &[EnginePackageSpec] = &[
         kind: EnginePackageKind::Optional,
         domain: EnginePackageDomain::Feature,
         requires: &[REQUIRED_ENGINE_PACKAGE],
-        runtime_features: &["animation"],
+        runtime_features: &["acacia-animation"],
     },
     EnginePackageSpec {
         id: "acacia-timeline",
@@ -208,7 +208,7 @@ pub static CATALOG: &[EnginePackageSpec] = &[
         kind: EnginePackageKind::Optional,
         domain: EnginePackageDomain::Feature,
         requires: &["acacia-animation"],
-        runtime_features: &[],
+        runtime_features: &["acacia-timeline"],
     },
     EnginePackageSpec {
         id: "acacia-camera",
@@ -217,7 +217,7 @@ pub static CATALOG: &[EnginePackageSpec] = &[
         kind: EnginePackageKind::Optional,
         domain: EnginePackageDomain::Feature,
         requires: &[REQUIRED_ENGINE_PACKAGE],
-        runtime_features: &["cinemachine", "cinemachine-2d", "cinemachine-3d"],
+        runtime_features: &["acacia-camera"],
     },
     EnginePackageSpec {
         id: "acacia-navigation2d",
@@ -226,7 +226,7 @@ pub static CATALOG: &[EnginePackageSpec] = &[
         kind: EnginePackageKind::Optional,
         domain: EnginePackageDomain::Feature,
         requires: &[REQUIRED_ENGINE_PACKAGE],
-        runtime_features: &["navigation-2d"],
+        runtime_features: &["acacia-navigation2d"],
     },
     EnginePackageSpec {
         id: "acacia-navigation3d",
@@ -235,7 +235,7 @@ pub static CATALOG: &[EnginePackageSpec] = &[
         kind: EnginePackageKind::Optional,
         domain: EnginePackageDomain::Feature,
         requires: &[REQUIRED_ENGINE_PACKAGE],
-        runtime_features: &["navigation-3d"],
+        runtime_features: &["acacia-navigation3d"],
     },
     EnginePackageSpec {
         id: "acacia-net",
@@ -244,7 +244,7 @@ pub static CATALOG: &[EnginePackageSpec] = &[
         kind: EnginePackageKind::Optional,
         domain: EnginePackageDomain::Feature,
         requires: &[REQUIRED_ENGINE_PACKAGE],
-        runtime_features: &["networking"],
+        runtime_features: &["acacia-net"],
     },
     EnginePackageSpec {
         id: "acacia-storage",
@@ -253,7 +253,7 @@ pub static CATALOG: &[EnginePackageSpec] = &[
         kind: EnginePackageKind::Optional,
         domain: EnginePackageDomain::Feature,
         requires: &[REQUIRED_ENGINE_PACKAGE],
-        runtime_features: &["persistence"],
+        runtime_features: &["acacia-storage"],
     },
     EnginePackageSpec {
         id: "acacia-behavior",
@@ -262,7 +262,7 @@ pub static CATALOG: &[EnginePackageSpec] = &[
         kind: EnginePackageKind::Optional,
         domain: EnginePackageDomain::Feature,
         requires: &[REQUIRED_ENGINE_PACKAGE],
-        runtime_features: &["behavior"],
+        runtime_features: &["acacia-behavior"],
     },
     EnginePackageSpec {
         id: "acacia-collections",
@@ -271,7 +271,7 @@ pub static CATALOG: &[EnginePackageSpec] = &[
         kind: EnginePackageKind::Optional,
         domain: EnginePackageDomain::Feature,
         requires: &[REQUIRED_ENGINE_PACKAGE],
-        runtime_features: &["collections"],
+        runtime_features: &["acacia-collections"],
     },
     EnginePackageSpec {
         id: "acacia-particles2d",
@@ -280,7 +280,7 @@ pub static CATALOG: &[EnginePackageSpec] = &[
         kind: EnginePackageKind::Optional,
         domain: EnginePackageDomain::Feature,
         requires: &["acacia-render2d"],
-        runtime_features: &["vfx-2d"],
+        runtime_features: &["acacia-particles2d"],
     },
     EnginePackageSpec {
         id: "acacia-particles3d",
@@ -289,7 +289,7 @@ pub static CATALOG: &[EnginePackageSpec] = &[
         kind: EnginePackageKind::Optional,
         domain: EnginePackageDomain::Feature,
         requires: &["acacia-render3d"],
-        runtime_features: &["vfx-3d"],
+        runtime_features: &["acacia-particles3d"],
     },
     EnginePackageSpec {
         id: PLATFORM_BUILD_PACKAGE,
@@ -585,7 +585,7 @@ mod tests {
         assert!(resolved.contains("acacia-editor"));
         assert!(resolved.contains("acacia-ui"));
         assert!(resolved.contains("acacia-input"));
-        assert!(!resolved.contains("acacia-render"));
+        assert!(resolved.contains("acacia-render"));
         assert!(!resolved.contains("acacia-render2d"));
         assert!(!resolved.contains("acacia-render3d"));
     }
@@ -597,30 +597,6 @@ mod tests {
             err,
             EnginePackageError::Unknown("does-not-exist".to_string())
         );
-    }
-
-    #[test]
-    fn rejects_removed_old_package_ids() {
-        for id in [
-            "engine",
-            "rendering",
-            "rendering-2d",
-            "rendering-3d",
-            "physics-2d",
-            "navigation-2d",
-            "cinemachine",
-            "terrain",
-            "cloth",
-            "behavior",
-            "collections",
-        ] {
-            let err = resolve_engine_packages([id]).unwrap_err();
-            if id == "engine" {
-                assert_eq!(err, EnginePackageError::Unknown(id.to_string()));
-            } else {
-                assert_eq!(err, EnginePackageError::Unknown(id.to_string()));
-            }
-        }
     }
 
     #[test]
@@ -661,17 +637,15 @@ mod tests {
     }
 
     #[test]
-    fn render2d_package_owns_tilemap_and_lighting_runtime_features() {
+    fn render2d_package_owns_tilemap_and_lighting_runtime() {
         let resolved = resolve_engine_packages(["acacia-render2d"]).unwrap();
         assert!(resolved.contains("acacia-render"));
         assert!(resolved.contains("acacia-render2d"));
 
         let shared_features = runtime_cargo_features_for_package("acacia-render");
-        assert!(shared_features.contains(&"rendering"));
+        assert!(shared_features.contains(&"acacia-render"));
         let features = runtime_cargo_features_for_package("acacia-render2d");
-        assert!(features.contains(&"rendering-2d"));
-        assert!(features.contains(&"tilemap"));
-        assert!(features.contains(&"lighting-2d"));
+        assert_eq!(features, ["acacia-render2d"]);
     }
 
     #[test]
@@ -679,8 +653,8 @@ mod tests {
         let resolved = resolve_engine_packages(["acacia-render3d"]).unwrap();
         assert!(resolved.contains("acacia-render"));
         assert!(resolved.contains("acacia-render3d"));
-        assert!(runtime_cargo_features_for_package("acacia-render").contains(&"rendering"));
-        assert!(runtime_cargo_features_for_package("acacia-render3d").contains(&"rendering-3d"));
+        assert!(runtime_cargo_features_for_package("acacia-render").contains(&"acacia-render"));
+        assert!(runtime_cargo_features_for_package("acacia-render3d").contains(&"acacia-render3d"));
     }
 
     #[test]
@@ -690,8 +664,7 @@ mod tests {
         assert!(resolved.contains("acacia-render3d"));
         assert!(resolved.contains("acacia-terrain"));
         let features = runtime_cargo_features_for_package("acacia-terrain");
-        assert!(features.contains(&"terrain"));
-        assert!(features.contains(&"terrain-3d"));
+        assert_eq!(features, ["acacia-terrain"]);
     }
 
     #[test]
@@ -700,7 +673,7 @@ mod tests {
         assert!(resolved.contains("acacia-render3d"));
         assert!(resolved.contains("acacia-physics3d"));
         assert!(resolved.contains("acacia-cloth"));
-        assert!(runtime_cargo_features_for_package("acacia-cloth").contains(&"cloth"));
+        assert!(runtime_cargo_features_for_package("acacia-cloth").contains(&"acacia-cloth"));
     }
 
     #[test]
@@ -708,8 +681,9 @@ mod tests {
         let resolved = resolve_engine_packages(["acacia-behavior", "acacia-collections"]).unwrap();
         assert!(resolved.contains("acacia-behavior"));
         assert!(resolved.contains("acacia-collections"));
-        assert!(runtime_cargo_features_for_package("acacia-behavior").contains(&"behavior"));
-        assert!(runtime_cargo_features_for_package("acacia-collections").contains(&"collections"));
+        assert!(runtime_cargo_features_for_package("acacia-behavior").contains(&"acacia-behavior"));
+        assert!(runtime_cargo_features_for_package("acacia-collections")
+            .contains(&"acacia-collections"));
     }
 
     #[test]

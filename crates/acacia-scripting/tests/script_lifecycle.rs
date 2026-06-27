@@ -147,6 +147,14 @@ fn retain_managed_pinvoke_exports() {
             as unsafe extern "C" fn(FfiEntity, *mut u8) -> StatusCode,
     );
     std::hint::black_box(
+        acacia_scripting::ffi::transform3d::acacia_entity_get_transform_3d
+            as unsafe extern "C" fn(FfiEntity, *mut FfiTransform3D) -> StatusCode,
+    );
+    std::hint::black_box(
+        acacia_scripting::ffi::transform3d::acacia_entity_set_transform_3d
+            as unsafe extern "C" fn(FfiEntity, *const FfiTransform3D) -> StatusCode,
+    );
+    std::hint::black_box(
         acacia_scripting::ffi::transform3d::acacia_entity_get_position_3d
             as unsafe extern "C" fn(FfiEntity, *mut FfiVec3) -> StatusCode,
     );
@@ -760,10 +768,16 @@ fn end_to_end_component_lookup_is_unified_for_scripts_and_native_components() {
     script_update(&mut world, 0.016);
 
     let flags = get_flags_fn();
+    let expected_component_flags = 0b0010_1111
+        | if cfg!(feature = "acacia-physics3d") {
+            0b0100_0000
+        } else {
+            0
+        };
     assert_eq!(
         flags & 0b0110_1111,
-        0b0110_1111,
-        "LookupProbe must resolve sibling scripts and native Rigidbody through the unified Get/TryGet/Require path; flags={flags:#010b}"
+        expected_component_flags,
+        "LookupProbe must resolve sibling scripts, and native Rigidbody only when acacia-physics3d is enabled; flags={flags:#010b}"
     );
     assert_eq!(
         flags & 0b0001_0000,

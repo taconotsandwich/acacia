@@ -29,20 +29,19 @@ acacia-physics2d = { path = "../acacia-physics2d" }
 acacia-project = { path = "../acacia-project" }
 acacia-render = { path = "../acacia-render" }
 acacia-runtime = { path = "../acacia-runtime", features = [
-    "engine-package-window",
-    "engine-package-input",
-    "engine-package-rendering-2d",
-    "engine-package-ui",
-    "engine-package-physics-2d",
-    "engine-package-audio-2d",
-    "engine-package-animation-2d",
-    "engine-package-tweening",
-    "engine-package-tilemap",
-    "engine-package-persistence",
+    "internal-window",
+    "acacia-input",
+    "acacia-render2d",
+    "acacia-ui",
+    "acacia-physics2d",
+    "acacia-audio",
+    "acacia-animation",
+    "acacia-camera",
+    "acacia-storage",
 ] }
 acacia-scripting = { path = "../acacia-scripting" }
 acacia-scripting-ffi = { path = "../acacia-scripting-ffi" }
-acacia-sprite = { path = "../acacia-sprite" }
+acacia-render2d = { path = "../acacia-render2d" }
 acacia-tilemap = { path = "../acacia-tilemap" }
 acacia-tween = { path = "../acacia-tween" }
 acacia-ui = { path = "../acacia-ui" }

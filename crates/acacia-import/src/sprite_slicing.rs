@@ -7,7 +7,7 @@
 
 use std::collections::VecDeque;
 
-use acacia_sprite::rect2::Rect2;
+use acacia_render2d::rect2::Rect2;
 use glam::Vec2;
 
 use crate::sprite_settings::{FrameEntry, ResolvedSpriteSettings, SpriteMode};

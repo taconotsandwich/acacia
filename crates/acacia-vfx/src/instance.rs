@@ -1,7 +1,7 @@
 //! GPU per-particle instance struct + its wgpu vertex layout, plus the CPU
 //! path that packs a [`ParticleBuffer`] into a `Vec<ParticleInstance3D>`.
 //!
-//! This mirrors `acacia-sprite`'s `instance.rs`: a `#[repr(C)]` POD instance
+//! This mirrors `acacia-render2d`'s `instance.rs`: a `#[repr(C)]` POD instance
 //! struct, a packed-color helper, and a vertex-buffer layout consumed by the
 //! billboard shader (`shaders/vfx/billboard.wgsl`). The billboard expansion
 //! (camera-facing quad from a world-space center + size + rotation) happens in

@@ -12,13 +12,13 @@ use std::sync::Arc;
 use acacia_ecs::transform2d::GlobalTransform2D;
 use acacia_ecs::World;
 use acacia_loader::AssetServer;
+use acacia_render2d::{PixelsPerUnit, DEFAULT_PIXELS_PER_UNIT};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
 use acacia_scripting_core::script_commands::{
     is_deferred, overlay_get_tilemap_tile, overlay_record_tilemap_tile,
 };
 use acacia_scripting_core::{FfiEntity, FfiVec2, StatusCode};
-use acacia_sprite::{PixelsPerUnit, DEFAULT_PIXELS_PER_UNIT};
 use acacia_tilemap::{canonical_tileset_handle, Projection, Tilemap, Tileset};
 use glam::{IVec2, Vec2};
 
@@ -641,12 +641,12 @@ mod tests {
     use super::*;
     use acacia_core::AssetId;
     use acacia_loader::Handle;
+    use acacia_render2d::{Rect2, TextureAtlas};
     use acacia_scripting_core::ffi::entity::acacia_entity_create;
     use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
     use acacia_scripting_core::script_commands::{
         begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred,
     };
-    use acacia_sprite::{Rect2, TextureAtlas};
     use acacia_tilemap::{TileCollision, TileDef};
     use glam::UVec2;
 

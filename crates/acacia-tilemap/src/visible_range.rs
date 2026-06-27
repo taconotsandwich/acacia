@@ -17,7 +17,7 @@
 //!   produce an empty range — a degenerate tilemap can't intersect anything
 //!   meaningfully.
 
-use acacia_sprite::Rect2;
+use acacia_render2d::Rect2;
 use glam::{UVec2, Vec2};
 
 /// A half-open rectangle of tile indices. Iterate as
@@ -63,7 +63,7 @@ impl TileRange {
 ///   (`tileset.tile_size / pixels_per_unit` scaled by the tilemap transform).
 /// - `grid_size` — the `Tilemap.size` field.
 /// - `viewport` — the camera's world-space viewport rect (from
-///   `acacia_sprite::camera2d::viewport_rect`).
+///   `acacia_render2d::camera2d::viewport_rect`).
 pub fn visible_tile_range(
     tilemap_origin: Vec2,
     tile_world_size: Vec2,

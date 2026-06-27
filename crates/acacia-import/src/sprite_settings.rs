@@ -15,7 +15,7 @@ use std::path::Path;
 use acacia_asset::AssetRegistryError;
 use serde::{Deserialize, Serialize};
 
-/// Sampler filter mode (mirrors `acacia_sprite::SpriteFilter`).
+/// Sampler filter mode (mirrors `acacia_render2d::SpriteFilter`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SidecarFilter {
@@ -23,7 +23,7 @@ pub enum SidecarFilter {
     Linear,
 }
 
-/// Sampler wrap mode (mirrors `acacia_sprite::SpriteWrap`).
+/// Sampler wrap mode (mirrors `acacia_render2d::SpriteWrap`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SidecarWrap {
@@ -43,7 +43,7 @@ pub enum SidecarCompression {
     Etc2,
 }
 
-/// Stored colour-space classification (mirrors `acacia_sprite::ColorSpace`).
+/// Stored colour-space classification (mirrors `acacia_render2d::ColorSpace`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SidecarColorSpace {

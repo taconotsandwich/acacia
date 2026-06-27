@@ -7,65 +7,65 @@
 pub fn retain_generated_ffi_exports() {
     use std::hint::black_box;
     extern "C" {
-        #[cfg(feature = "engine-package-animation-3d")]
+        #[cfg(feature = "acacia-animation")]
         fn acacia_animation_clip_duration();
-        #[cfg(feature = "engine-package-animation-3d")]
+        #[cfg(feature = "acacia-animation")]
         fn acacia_animation_clip_sample_rate();
-        #[cfg(feature = "engine-package-animation-3d")]
+        #[cfg(feature = "acacia-animation")]
         fn acacia_animation_clip_track_count();
-        #[cfg(feature = "engine-package-animation-2d")]
+        #[cfg(feature = "acacia-animation")]
         fn acacia_animator2d_current_frame();
-        #[cfg(feature = "engine-package-animation-2d")]
+        #[cfg(feature = "acacia-animation")]
         fn acacia_animator2d_just_finished();
-        #[cfg(feature = "engine-package-animation-2d")]
+        #[cfg(feature = "acacia-animation")]
         fn acacia_animator2d_pause();
-        #[cfg(feature = "engine-package-animation-2d")]
+        #[cfg(feature = "acacia-animation")]
         fn acacia_animator2d_play();
-        #[cfg(feature = "engine-package-animation-2d")]
+        #[cfg(feature = "acacia-animation")]
         fn acacia_animator2d_resume();
-        #[cfg(feature = "engine-package-animation-2d")]
+        #[cfg(feature = "acacia-animation")]
         fn acacia_animator2d_set_speed();
-        #[cfg(feature = "engine-package-animation-3d")]
+        #[cfg(feature = "acacia-animation")]
         fn acacia_animator3d_get_bool();
-        #[cfg(feature = "engine-package-animation-3d")]
+        #[cfg(feature = "acacia-animation")]
         fn acacia_animator3d_get_enabled();
-        #[cfg(feature = "engine-package-animation-3d")]
+        #[cfg(feature = "acacia-animation")]
         fn acacia_animator3d_get_float();
-        #[cfg(feature = "engine-package-animation-3d")]
+        #[cfg(feature = "acacia-animation")]
         fn acacia_animator3d_get_int();
-        #[cfg(feature = "engine-package-animation-3d")]
+        #[cfg(feature = "acacia-animation")]
         fn acacia_animator3d_get_root_motion_delta();
-        #[cfg(feature = "engine-package-animation-3d")]
+        #[cfg(feature = "acacia-animation")]
         fn acacia_animator3d_get_root_motion_mode();
-        #[cfg(feature = "engine-package-animation-3d")]
+        #[cfg(feature = "acacia-animation")]
         fn acacia_animator3d_get_speed();
-        #[cfg(feature = "engine-package-animation-3d")]
+        #[cfg(feature = "acacia-animation")]
         fn acacia_animator3d_get_vec3();
-        #[cfg(feature = "engine-package-animation-3d")]
+        #[cfg(feature = "acacia-animation")]
         fn acacia_animator3d_is_montage_active();
-        #[cfg(feature = "engine-package-animation-3d")]
+        #[cfg(feature = "acacia-animation")]
         fn acacia_animator3d_is_tag_active();
-        #[cfg(feature = "engine-package-animation-3d")]
+        #[cfg(feature = "acacia-animation")]
         fn acacia_animator3d_montage_jump();
-        #[cfg(feature = "engine-package-animation-3d")]
+        #[cfg(feature = "acacia-animation")]
         fn acacia_animator3d_play_montage();
-        #[cfg(feature = "engine-package-animation-3d")]
+        #[cfg(feature = "acacia-animation")]
         fn acacia_animator3d_set_bool();
-        #[cfg(feature = "engine-package-animation-3d")]
+        #[cfg(feature = "acacia-animation")]
         fn acacia_animator3d_set_enabled();
-        #[cfg(feature = "engine-package-animation-3d")]
+        #[cfg(feature = "acacia-animation")]
         fn acacia_animator3d_set_float();
-        #[cfg(feature = "engine-package-animation-3d")]
+        #[cfg(feature = "acacia-animation")]
         fn acacia_animator3d_set_int();
-        #[cfg(feature = "engine-package-animation-3d")]
+        #[cfg(feature = "acacia-animation")]
         fn acacia_animator3d_set_root_motion_mode();
-        #[cfg(feature = "engine-package-animation-3d")]
+        #[cfg(feature = "acacia-animation")]
         fn acacia_animator3d_set_speed();
-        #[cfg(feature = "engine-package-animation-3d")]
+        #[cfg(feature = "acacia-animation")]
         fn acacia_animator3d_set_trigger();
-        #[cfg(feature = "engine-package-animation-3d")]
+        #[cfg(feature = "acacia-animation")]
         fn acacia_animator3d_set_vec3();
-        #[cfg(feature = "engine-package-animation-3d")]
+        #[cfg(feature = "acacia-animation")]
         fn acacia_animator3d_stop_montage();
         fn acacia_asset_add_catalog();
         fn acacia_asset_dependency_count_ref();
@@ -83,348 +83,348 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_asset_type_compatible_ref();
         fn acacia_asset_type_name_ref();
         fn acacia_asset_unload_label();
-        #[cfg(feature = "engine-package-audio")]
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_clip_channels();
-        #[cfg(feature = "engine-package-audio")]
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_clip_duration();
-        #[cfg(feature = "engine-package-audio")]
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_clip_load_type();
-        #[cfg(feature = "engine-package-audio")]
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_clip_sample_rate();
-        #[cfg(feature = "engine-package-audio")]
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_get_dsp_time();
-        #[cfg(feature = "engine-package-audio")]
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_get_master_volume();
-        #[cfg(feature = "engine-package-audio")]
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_get_paused();
-        #[cfg(feature = "engine-package-audio")]
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_get_speed_of_sound();
-        #[cfg(feature = "engine-package-audio-2d")]
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_listener2d_get_volume();
-        #[cfg(feature = "engine-package-audio-2d")]
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_listener2d_set_volume();
-        #[cfg(feature = "engine-package-audio-3d")]
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_listener3d_get_volume();
-        #[cfg(feature = "engine-package-audio-3d")]
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_listener3d_set_volume();
-        #[cfg(feature = "engine-package-audio")]
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_mixer_get_bus_muted();
-        #[cfg(feature = "engine-package-audio")]
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_mixer_get_bus_paused();
-        #[cfg(feature = "engine-package-audio")]
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_mixer_get_bus_volume();
-        #[cfg(feature = "engine-package-audio")]
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_mixer_set_bus_muted();
-        #[cfg(feature = "engine-package-audio")]
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_mixer_set_bus_paused();
-        #[cfg(feature = "engine-package-audio")]
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_mixer_set_bus_volume();
-        #[cfg(feature = "engine-package-audio")]
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_play();
-        #[cfg(feature = "engine-package-audio-3d")]
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_play_at();
-        #[cfg(feature = "engine-package-audio-2d")]
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_play_at_2d();
-        #[cfg(feature = "engine-package-audio")]
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_set_master_volume();
-        #[cfg(feature = "engine-package-audio")]
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_set_paused();
-        #[cfg(feature = "engine-package-audio")]
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_set_speed_of_sound();
-        #[cfg(feature = "engine-package-audio-2d")]
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_source2d_add();
-        #[cfg(feature = "engine-package-audio-2d")]
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_source2d_clear_sound();
-        #[cfg(feature = "engine-package-audio-2d")]
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_source2d_get();
-        #[cfg(feature = "engine-package-audio-2d")]
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_source2d_has_sound();
-        #[cfg(feature = "engine-package-audio-2d")]
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_source2d_pause_all();
-        #[cfg(feature = "engine-package-audio-2d")]
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_source2d_play();
-        #[cfg(feature = "engine-package-audio-2d")]
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_source2d_resume_all();
-        #[cfg(feature = "engine-package-audio-2d")]
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_source2d_set();
-        #[cfg(feature = "engine-package-audio-2d")]
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_source2d_set_sound();
-        #[cfg(feature = "engine-package-audio-2d")]
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_source2d_stop_all();
-        #[cfg(feature = "engine-package-audio-3d")]
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_source3d_add();
-        #[cfg(feature = "engine-package-audio-3d")]
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_source3d_clear_sound();
-        #[cfg(feature = "engine-package-audio-3d")]
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_source3d_get();
-        #[cfg(feature = "engine-package-audio-3d")]
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_source3d_has_sound();
-        #[cfg(feature = "engine-package-audio-3d")]
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_source3d_pause_all();
-        #[cfg(feature = "engine-package-audio-3d")]
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_source3d_play();
-        #[cfg(feature = "engine-package-audio-3d")]
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_source3d_resume_all();
-        #[cfg(feature = "engine-package-audio-3d")]
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_source3d_set();
-        #[cfg(feature = "engine-package-audio-3d")]
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_source3d_set_sound();
-        #[cfg(feature = "engine-package-audio-3d")]
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_source3d_stop_all();
-        #[cfg(feature = "engine-package-audio")]
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_voice_get_pan();
-        #[cfg(feature = "engine-package-audio")]
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_voice_get_pitch();
-        #[cfg(feature = "engine-package-audio")]
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_voice_get_state();
-        #[cfg(feature = "engine-package-audio")]
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_voice_get_volume();
-        #[cfg(feature = "engine-package-audio")]
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_voice_is_finished();
-        #[cfg(feature = "engine-package-audio")]
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_voice_pause();
-        #[cfg(feature = "engine-package-audio")]
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_voice_resume();
-        #[cfg(feature = "engine-package-audio")]
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_voice_set_pan();
-        #[cfg(feature = "engine-package-audio")]
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_voice_set_pitch();
-        #[cfg(feature = "engine-package-audio")]
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_voice_set_volume();
-        #[cfg(feature = "engine-package-audio")]
+        #[cfg(feature = "acacia-audio")]
         fn acacia_audio_voice_stop();
-        #[cfg(feature = "engine-package-rendering-3d")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_billboard_renderer_get();
-        #[cfg(feature = "engine-package-rendering-3d")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_billboard_renderer_set();
         fn acacia_binary_asset_bytes();
         fn acacia_binary_asset_len();
-        #[cfg(feature = "engine-package-physics-2d")]
+        #[cfg(feature = "acacia-physics2d")]
         fn acacia_box_collider_2d_get();
-        #[cfg(feature = "engine-package-physics-2d")]
+        #[cfg(feature = "acacia-physics2d")]
         fn acacia_box_collider_2d_set();
-        #[cfg(feature = "engine-package-physics-3d")]
+        #[cfg(feature = "acacia-physics3d")]
         fn acacia_box_collider_get();
-        #[cfg(feature = "engine-package-physics-3d")]
+        #[cfg(feature = "acacia-physics3d")]
         fn acacia_box_collider_set();
-        #[cfg(feature = "engine-package-core-2d")]
+        #[cfg(feature = "internal-core2d")]
         fn acacia_camera2d_get();
-        #[cfg(feature = "engine-package-core-2d")]
+        #[cfg(feature = "internal-core2d")]
         fn acacia_camera2d_screen_to_world();
-        #[cfg(feature = "engine-package-core-2d")]
+        #[cfg(feature = "internal-core2d")]
         fn acacia_camera2d_set();
-        #[cfg(feature = "engine-package-core-2d")]
+        #[cfg(feature = "internal-core2d")]
         fn acacia_camera2d_world_to_screen();
-        #[cfg(feature = "engine-package-rendering-3d")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_camera3d_add_overlay();
-        #[cfg(feature = "engine-package-rendering-3d")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_camera3d_clear_overlays();
-        #[cfg(feature = "engine-package-rendering-3d")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_camera3d_get();
-        #[cfg(feature = "engine-package-rendering-3d")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_camera3d_get_culling_mask();
-        #[cfg(feature = "engine-package-rendering-3d")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_camera3d_get_main();
-        #[cfg(feature = "engine-package-rendering-3d")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_camera3d_get_overlay();
-        #[cfg(feature = "engine-package-rendering-3d")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_camera3d_get_overlay_count();
-        #[cfg(feature = "engine-package-rendering-3d")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_camera3d_remove_overlay();
-        #[cfg(feature = "engine-package-rendering-3d")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_camera3d_screen_point_to_ray();
-        #[cfg(feature = "engine-package-rendering-3d")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_camera3d_screen_to_world();
-        #[cfg(feature = "engine-package-rendering-3d")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_camera3d_set();
-        #[cfg(feature = "engine-package-rendering-3d")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_camera3d_set_culling_mask();
-        #[cfg(feature = "engine-package-rendering-3d")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_camera3d_world_to_screen();
-        #[cfg(feature = "engine-package-physics-2d")]
+        #[cfg(feature = "acacia-physics2d")]
         fn acacia_capsule_collider_2d_get();
-        #[cfg(feature = "engine-package-physics-2d")]
+        #[cfg(feature = "acacia-physics2d")]
         fn acacia_capsule_collider_2d_set();
-        #[cfg(feature = "engine-package-physics-3d")]
+        #[cfg(feature = "acacia-physics3d")]
         fn acacia_capsule_collider_get();
-        #[cfg(feature = "engine-package-physics-3d")]
+        #[cfg(feature = "acacia-physics3d")]
         fn acacia_capsule_collider_set();
-        #[cfg(feature = "engine-package-physics-2d")]
+        #[cfg(feature = "acacia-physics2d")]
         fn acacia_character_controller2d_get_ground_normal();
-        #[cfg(feature = "engine-package-physics-2d")]
+        #[cfg(feature = "acacia-physics2d")]
         fn acacia_character_controller2d_get_is_grounded();
-        #[cfg(feature = "engine-package-physics-2d")]
+        #[cfg(feature = "acacia-physics2d")]
         fn acacia_character_controller2d_get_velocity();
-        #[cfg(feature = "engine-package-physics-2d")]
+        #[cfg(feature = "acacia-physics2d")]
         fn acacia_character_controller2d_move();
-        #[cfg(feature = "engine-package-physics-2d")]
+        #[cfg(feature = "acacia-physics2d")]
         fn acacia_character_controller2d_set_skin_width();
-        #[cfg(feature = "engine-package-physics-2d")]
+        #[cfg(feature = "acacia-physics2d")]
         fn acacia_character_controller2d_set_slope_limit();
-        #[cfg(feature = "engine-package-physics-2d")]
+        #[cfg(feature = "acacia-physics2d")]
         fn acacia_character_controller2d_set_step_height();
-        #[cfg(feature = "engine-package-physics-3d")]
+        #[cfg(feature = "acacia-physics3d")]
         fn acacia_character_controller3d_get_ground_normal();
-        #[cfg(feature = "engine-package-physics-3d")]
+        #[cfg(feature = "acacia-physics3d")]
         fn acacia_character_controller3d_get_is_grounded();
-        #[cfg(feature = "engine-package-physics-3d")]
+        #[cfg(feature = "acacia-physics3d")]
         fn acacia_character_controller3d_get_velocity();
-        #[cfg(feature = "engine-package-physics-3d")]
+        #[cfg(feature = "acacia-physics3d")]
         fn acacia_character_controller3d_move();
-        #[cfg(feature = "engine-package-physics-3d")]
+        #[cfg(feature = "acacia-physics3d")]
         fn acacia_character_controller3d_set_skin_width();
-        #[cfg(feature = "engine-package-physics-3d")]
+        #[cfg(feature = "acacia-physics3d")]
         fn acacia_character_controller3d_set_slope_limit();
-        #[cfg(feature = "engine-package-physics-3d")]
+        #[cfg(feature = "acacia-physics3d")]
         fn acacia_character_controller3d_set_step_height();
-        #[cfg(feature = "engine-package-physics-2d")]
+        #[cfg(feature = "acacia-physics2d")]
         fn acacia_circle_collider_2d_get();
-        #[cfg(feature = "engine-package-physics-2d")]
+        #[cfg(feature = "acacia-physics2d")]
         fn acacia_circle_collider_2d_set();
         fn acacia_clear_error();
-        #[cfg(feature = "engine-package-cloth")]
+        #[cfg(feature = "acacia-cloth")]
         fn acacia_cloth_add_capsule_collider();
-        #[cfg(feature = "engine-package-cloth")]
+        #[cfg(feature = "acacia-cloth")]
         fn acacia_cloth_add_sphere_collider();
-        #[cfg(feature = "engine-package-cloth")]
+        #[cfg(feature = "acacia-cloth")]
         fn acacia_cloth_set_bend_stiffness();
-        #[cfg(feature = "engine-package-cloth")]
+        #[cfg(feature = "acacia-cloth")]
         fn acacia_cloth_set_coefficients();
-        #[cfg(feature = "engine-package-cloth")]
+        #[cfg(feature = "acacia-cloth")]
         fn acacia_cloth_set_damping();
-        #[cfg(feature = "engine-package-cloth")]
+        #[cfg(feature = "acacia-cloth")]
         fn acacia_cloth_set_external_acceleration();
-        #[cfg(feature = "engine-package-cloth")]
+        #[cfg(feature = "acacia-cloth")]
         fn acacia_cloth_set_friction();
-        #[cfg(feature = "engine-package-cloth")]
+        #[cfg(feature = "acacia-cloth")]
         fn acacia_cloth_set_self_collision_distance();
-        #[cfg(feature = "engine-package-cloth")]
+        #[cfg(feature = "acacia-cloth")]
         fn acacia_cloth_set_solver_frequency();
-        #[cfg(feature = "engine-package-cloth")]
+        #[cfg(feature = "acacia-cloth")]
         fn acacia_cloth_set_stretch_stiffness();
-        #[cfg(feature = "engine-package-cloth")]
+        #[cfg(feature = "acacia-cloth")]
         fn acacia_cloth_set_use_gravity();
-        #[cfg(feature = "engine-package-cloth")]
+        #[cfg(feature = "acacia-cloth")]
         fn acacia_cloth_set_world_collision_distance();
-        #[cfg(feature = "engine-package-collections")]
+        #[cfg(feature = "acacia-collections")]
         fn acacia_collections_bvh_tree_build();
-        #[cfg(feature = "engine-package-collections")]
+        #[cfg(feature = "acacia-collections")]
         fn acacia_collections_bvh_tree_clear();
-        #[cfg(feature = "engine-package-collections")]
+        #[cfg(feature = "acacia-collections")]
         fn acacia_collections_bvh_tree_dispose();
-        #[cfg(feature = "engine-package-collections")]
+        #[cfg(feature = "acacia-collections")]
         fn acacia_collections_bvh_tree_insert();
-        #[cfg(feature = "engine-package-collections")]
+        #[cfg(feature = "acacia-collections")]
         fn acacia_collections_bvh_tree_len();
-        #[cfg(feature = "engine-package-collections")]
+        #[cfg(feature = "acacia-collections")]
         fn acacia_collections_bvh_tree_query_aabb();
-        #[cfg(feature = "engine-package-collections")]
+        #[cfg(feature = "acacia-collections")]
         fn acacia_collections_bvh_tree_raycast();
-        #[cfg(feature = "engine-package-collections")]
+        #[cfg(feature = "acacia-collections")]
         fn acacia_collections_bvh_tree_rebuild();
-        #[cfg(feature = "engine-package-collections")]
+        #[cfg(feature = "acacia-collections")]
         fn acacia_collections_bvh_tree_remove();
-        #[cfg(feature = "engine-package-collections")]
+        #[cfg(feature = "acacia-collections")]
         fn acacia_collections_bvh_tree_update();
-        #[cfg(feature = "engine-package-collections")]
+        #[cfg(feature = "acacia-collections")]
         fn acacia_collections_kd_tree_build();
-        #[cfg(feature = "engine-package-collections")]
+        #[cfg(feature = "acacia-collections")]
         fn acacia_collections_kd_tree_dispose();
-        #[cfg(feature = "engine-package-collections")]
+        #[cfg(feature = "acacia-collections")]
         fn acacia_collections_kd_tree_k_nearest();
-        #[cfg(feature = "engine-package-collections")]
+        #[cfg(feature = "acacia-collections")]
         fn acacia_collections_kd_tree_len();
-        #[cfg(feature = "engine-package-collections")]
+        #[cfg(feature = "acacia-collections")]
         fn acacia_collections_kd_tree_nearest();
-        #[cfg(feature = "engine-package-collections")]
+        #[cfg(feature = "acacia-collections")]
         fn acacia_collections_kd_tree_within_radius();
-        #[cfg(feature = "engine-package-collections")]
+        #[cfg(feature = "acacia-collections")]
         fn acacia_collections_spatial_map_clear();
-        #[cfg(feature = "engine-package-collections")]
+        #[cfg(feature = "acacia-collections")]
         fn acacia_collections_spatial_map_dispose();
-        #[cfg(feature = "engine-package-collections")]
+        #[cfg(feature = "acacia-collections")]
         fn acacia_collections_spatial_map_insert();
-        #[cfg(feature = "engine-package-collections")]
+        #[cfg(feature = "acacia-collections")]
         fn acacia_collections_spatial_map_len();
-        #[cfg(feature = "engine-package-collections")]
+        #[cfg(feature = "acacia-collections")]
         fn acacia_collections_spatial_map_new();
-        #[cfg(feature = "engine-package-collections")]
+        #[cfg(feature = "acacia-collections")]
         fn acacia_collections_spatial_map_query_aabb();
-        #[cfg(feature = "engine-package-collections")]
+        #[cfg(feature = "acacia-collections")]
         fn acacia_collections_spatial_map_query_sphere();
-        #[cfg(feature = "engine-package-collections")]
+        #[cfg(feature = "acacia-collections")]
         fn acacia_collections_spatial_map_rebuild();
-        #[cfg(feature = "engine-package-collections")]
+        #[cfg(feature = "acacia-collections")]
         fn acacia_collections_spatial_map_remove();
-        #[cfg(feature = "engine-package-collections")]
+        #[cfg(feature = "acacia-collections")]
         fn acacia_collections_spatial_map_update();
-        #[cfg(feature = "engine-package-physics-2d")]
+        #[cfg(feature = "acacia-physics2d")]
         fn acacia_collider_2d_get_type();
-        #[cfg(feature = "engine-package-physics-3d")]
+        #[cfg(feature = "acacia-physics3d")]
         fn acacia_collider_get_type();
-        #[cfg(feature = "engine-package-physics-2d")]
+        #[cfg(feature = "acacia-physics2d")]
         fn acacia_collider_props_2d_get();
-        #[cfg(feature = "engine-package-physics-2d")]
+        #[cfg(feature = "acacia-physics2d")]
         fn acacia_collider_props_2d_set();
-        #[cfg(feature = "engine-package-physics-3d")]
+        #[cfg(feature = "acacia-physics3d")]
         fn acacia_collider_props_get();
-        #[cfg(feature = "engine-package-physics-3d")]
+        #[cfg(feature = "acacia-physics3d")]
         fn acacia_collider_props_set();
-        #[cfg(feature = "engine-package-physics-2d")]
+        #[cfg(feature = "acacia-physics2d")]
         fn acacia_collision_matrix_2d_disable();
-        #[cfg(feature = "engine-package-physics-2d")]
+        #[cfg(feature = "acacia-physics2d")]
         fn acacia_collision_matrix_2d_enable();
-        #[cfg(feature = "engine-package-physics-2d")]
+        #[cfg(feature = "acacia-physics2d")]
         fn acacia_collision_matrix_2d_get();
-        #[cfg(feature = "engine-package-physics-2d")]
+        #[cfg(feature = "acacia-physics2d")]
         fn acacia_collision_matrix_2d_set();
         fn acacia_component_at();
         fn acacia_component_count();
         fn acacia_component_exists();
         fn acacia_component_first();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_compute_buffer_create();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_compute_buffer_destroy();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_compute_buffer_get_count();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_compute_buffer_get_data();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_compute_buffer_get_stride();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_compute_buffer_set_data();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_compute_shader_destroy();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_compute_shader_dispatch();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_compute_shader_find_kernel();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_compute_shader_load();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_compute_shader_set_buffer();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_compute_shader_set_float();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_compute_shader_set_int();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_compute_shader_set_texture();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_compute_shader_set_vector();
-        #[cfg(feature = "engine-package-physics-3d")]
+        #[cfg(feature = "acacia-physics3d")]
         fn acacia_cone_collider_get();
-        #[cfg(feature = "engine-package-physics-3d")]
+        #[cfg(feature = "acacia-physics3d")]
         fn acacia_cone_collider_set();
-        #[cfg(feature = "engine-package-input")]
+        #[cfg(feature = "acacia-input")]
         fn acacia_cursor_set_custom();
-        #[cfg(feature = "engine-package-input")]
+        #[cfg(feature = "acacia-input")]
         fn acacia_cursor_set_lock_mode();
-        #[cfg(feature = "engine-package-input")]
+        #[cfg(feature = "acacia-input")]
         fn acacia_cursor_set_visible();
-        #[cfg(feature = "engine-package-physics-3d")]
+        #[cfg(feature = "acacia-physics3d")]
         fn acacia_cylinder_collider_get();
-        #[cfg(feature = "engine-package-physics-3d")]
+        #[cfg(feature = "acacia-physics3d")]
         fn acacia_cylinder_collider_set();
         fn acacia_data_evict();
         fn acacia_data_load();
@@ -433,13 +433,13 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_data_reload();
         fn acacia_debug_draw_line();
         fn acacia_debug_log();
-        #[cfg(feature = "engine-package-rendering-3d")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_decal_get();
-        #[cfg(feature = "engine-package-rendering-3d")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_decal_set();
-        #[cfg(feature = "engine-package-physics-2d")]
+        #[cfg(feature = "acacia-physics2d")]
         fn acacia_edge_collider_2d_get();
-        #[cfg(feature = "engine-package-physics-2d")]
+        #[cfg(feature = "acacia-physics2d")]
         fn acacia_edge_collider_2d_set();
         fn acacia_entity_add_component();
         fn acacia_entity_add_instance();
@@ -458,54 +458,54 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_entity_get_child_count_batch();
         fn acacia_entity_get_children_batch();
         fn acacia_entity_get_component();
-        #[cfg(feature = "engine-package-core-2d")]
+        #[cfg(feature = "internal-core2d")]
         fn acacia_entity_get_global_position_2d();
-        #[cfg(feature = "engine-package-core-2d")]
+        #[cfg(feature = "internal-core2d")]
         fn acacia_entity_get_global_position_2d_batch();
-        #[cfg(feature = "engine-package-rendering-3d")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_entity_get_global_position_3d();
-        #[cfg(feature = "engine-package-rendering-3d")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_entity_get_global_position_3d_batch();
-        #[cfg(feature = "engine-package-core-2d")]
+        #[cfg(feature = "internal-core2d")]
         fn acacia_entity_get_global_rotation_2d();
-        #[cfg(feature = "engine-package-core-2d")]
+        #[cfg(feature = "internal-core2d")]
         fn acacia_entity_get_global_rotation_2d_batch();
-        #[cfg(feature = "engine-package-rendering-3d")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_entity_get_global_rotation_3d();
-        #[cfg(feature = "engine-package-rendering-3d")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_entity_get_global_rotation_3d_batch();
-        #[cfg(feature = "engine-package-core-2d")]
+        #[cfg(feature = "internal-core2d")]
         fn acacia_entity_get_global_transform_2d();
-        #[cfg(feature = "engine-package-core-2d")]
+        #[cfg(feature = "internal-core2d")]
         fn acacia_entity_get_global_transform_2d_batch();
-        #[cfg(feature = "engine-package-rendering-3d")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_entity_get_global_transform_3d();
-        #[cfg(feature = "engine-package-rendering-3d")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_entity_get_global_transform_3d_batch();
         fn acacia_entity_get_instance();
         fn acacia_entity_get_instance_count();
         fn acacia_entity_get_layer();
-        #[cfg(feature = "engine-package-physics-2d")]
+        #[cfg(feature = "acacia-physics2d")]
         fn acacia_entity_get_layers_2d();
         fn acacia_entity_get_name();
         fn acacia_entity_get_parent();
         fn acacia_entity_get_parent_batch();
-        #[cfg(feature = "engine-package-core-2d")]
+        #[cfg(feature = "internal-core2d")]
         fn acacia_entity_get_position_2d();
-        #[cfg(feature = "engine-package-core-2d")]
+        #[cfg(feature = "internal-core2d")]
         fn acacia_entity_get_position_2d_batch();
-        #[cfg(feature = "engine-package-rendering-3d")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_entity_get_position_3d();
-        #[cfg(feature = "engine-package-rendering-3d")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_entity_get_position_3d_batch();
-        #[cfg(feature = "engine-package-core-2d")]
+        #[cfg(feature = "internal-core2d")]
         fn acacia_entity_get_rotation_2d();
-        #[cfg(feature = "engine-package-core-2d")]
+        #[cfg(feature = "internal-core2d")]
         fn acacia_entity_get_rotation_2d_batch();
         fn acacia_entity_get_tag();
-        #[cfg(feature = "engine-package-core-2d")]
+        #[cfg(feature = "internal-core2d")]
         fn acacia_entity_get_transform_2d();
-        #[cfg(feature = "engine-package-rendering-3d")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_entity_get_transform_3d();
         fn acacia_entity_has_component();
         fn acacia_entity_is_alive();
@@ -517,37 +517,37 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_entity_set_active();
         fn acacia_entity_set_active_batch();
         fn acacia_entity_set_layer();
-        #[cfg(feature = "engine-package-physics-2d")]
+        #[cfg(feature = "acacia-physics2d")]
         fn acacia_entity_set_layers_2d();
         fn acacia_entity_set_name();
         fn acacia_entity_set_parent();
         fn acacia_entity_set_parent_batch();
-        #[cfg(feature = "engine-package-core-2d")]
+        #[cfg(feature = "internal-core2d")]
         fn acacia_entity_set_position_2d();
-        #[cfg(feature = "engine-package-core-2d")]
+        #[cfg(feature = "internal-core2d")]
         fn acacia_entity_set_position_2d_batch();
-        #[cfg(feature = "engine-package-rendering-3d")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_entity_set_position_3d();
-        #[cfg(feature = "engine-package-rendering-3d")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_entity_set_position_3d_batch();
-        #[cfg(feature = "engine-package-core-2d")]
+        #[cfg(feature = "internal-core2d")]
         fn acacia_entity_set_rotation_2d();
-        #[cfg(feature = "engine-package-core-2d")]
+        #[cfg(feature = "internal-core2d")]
         fn acacia_entity_set_rotation_2d_batch();
         fn acacia_entity_set_tag();
-        #[cfg(feature = "engine-package-core-2d")]
+        #[cfg(feature = "internal-core2d")]
         fn acacia_entity_set_transform_2d();
-        #[cfg(feature = "engine-package-core-2d")]
+        #[cfg(feature = "internal-core2d")]
         fn acacia_entity_set_transform_2d_batch();
-        #[cfg(feature = "engine-package-rendering-3d")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_entity_set_transform_3d();
-        #[cfg(feature = "engine-package-rendering-3d")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_entity_set_transform_3d_batch();
         fn acacia_field_map_load();
         fn acacia_find_entities_by_tag();
         fn acacia_find_entity_by_name();
         fn acacia_get_last_error();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_graphics_blit();
         fn acacia_group_dispose();
         fn acacia_group_error_count();
@@ -563,439 +563,439 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_handle_progress();
         fn acacia_handle_release();
         fn acacia_handle_state();
-        #[cfg(feature = "engine-package-physics-3d")]
+        #[cfg(feature = "acacia-physics3d")]
         fn acacia_heightfield_collider_set();
-        #[cfg(feature = "engine-package-input")]
+        #[cfg(feature = "acacia-input")]
         fn acacia_input_action_value_kind();
-        #[cfg(feature = "engine-package-input")]
+        #[cfg(feature = "acacia-input")]
         fn acacia_input_action_value_schema_hash();
-        #[cfg(feature = "engine-package-input")]
+        #[cfg(feature = "acacia-input")]
         fn acacia_input_action_value_type_id();
-        #[cfg(feature = "engine-package-input")]
+        #[cfg(feature = "acacia-input")]
         fn acacia_input_active_scheme();
-        #[cfg(feature = "engine-package-input")]
+        #[cfg(feature = "acacia-input")]
         fn acacia_input_consume();
-        #[cfg(feature = "engine-package-input")]
+        #[cfg(feature = "acacia-input")]
         fn acacia_input_context_consumer_bit();
-        #[cfg(feature = "engine-package-input")]
+        #[cfg(feature = "acacia-input")]
         fn acacia_input_device_control_binding_kind();
-        #[cfg(feature = "engine-package-input")]
+        #[cfg(feature = "acacia-input")]
         fn acacia_input_device_control_count();
-        #[cfg(feature = "engine-package-input")]
+        #[cfg(feature = "acacia-input")]
         fn acacia_input_device_control_name();
-        #[cfg(feature = "engine-package-input")]
+        #[cfg(feature = "acacia-input")]
         fn acacia_input_device_control_value_kind();
-        #[cfg(feature = "engine-package-input")]
+        #[cfg(feature = "acacia-input")]
         fn acacia_input_device_control_value_schema_hash();
-        #[cfg(feature = "engine-package-input")]
+        #[cfg(feature = "acacia-input")]
         fn acacia_input_device_control_value_type_id();
-        #[cfg(feature = "engine-package-input")]
+        #[cfg(feature = "acacia-input")]
         fn acacia_input_device_count();
-        #[cfg(feature = "engine-package-input")]
+        #[cfg(feature = "acacia-input")]
         fn acacia_input_device_id();
-        #[cfg(feature = "engine-package-input")]
+        #[cfg(feature = "acacia-input")]
         fn acacia_input_device_name();
-        #[cfg(feature = "engine-package-input")]
+        #[cfg(feature = "acacia-input")]
         fn acacia_input_device_type();
-        #[cfg(feature = "engine-package-input")]
+        #[cfg(feature = "acacia-input")]
         fn acacia_input_drain_events();
-        #[cfg(feature = "engine-package-input")]
+        #[cfg(feature = "acacia-input")]
         fn acacia_input_drain_events_with_payloads();
-        #[cfg(feature = "engine-package-input")]
+        #[cfg(feature = "acacia-input")]
         fn acacia_input_drain_scheme_changes();
-        #[cfg(feature = "engine-package-input")]
+        #[cfg(feature = "acacia-input")]
         fn acacia_input_find_action();
-        #[cfg(feature = "engine-package-input")]
+        #[cfg(feature = "acacia-input")]
         fn acacia_input_gamepad_axis();
-        #[cfg(feature = "engine-package-input")]
+        #[cfg(feature = "acacia-input")]
         fn acacia_input_gamepad_count();
-        #[cfg(feature = "engine-package-input")]
+        #[cfg(feature = "acacia-input")]
         fn acacia_input_gamepad_is_connected();
-        #[cfg(feature = "engine-package-input")]
+        #[cfg(feature = "acacia-input")]
         fn acacia_input_gamepad_is_down();
-        #[cfg(feature = "engine-package-input")]
+        #[cfg(feature = "acacia-input")]
         fn acacia_input_gamepad_is_held();
-        #[cfg(feature = "engine-package-input")]
+        #[cfg(feature = "acacia-input")]
         fn acacia_input_gamepad_is_up();
-        #[cfg(feature = "engine-package-input")]
+        #[cfg(feature = "acacia-input")]
         fn acacia_input_gamepad_model();
-        #[cfg(feature = "engine-package-input")]
+        #[cfg(feature = "acacia-input")]
         fn acacia_input_gamepad_name();
-        #[cfg(feature = "engine-package-input")]
+        #[cfg(feature = "acacia-input")]
         fn acacia_input_get_frame_number();
-        #[cfg(feature = "engine-package-input")]
+        #[cfg(feature = "acacia-input")]
         fn acacia_input_get_frame_timestamp();
-        #[cfg(feature = "engine-package-input")]
+        #[cfg(feature = "acacia-input")]
         fn acacia_input_get_phase();
-        #[cfg(feature = "engine-package-input")]
+        #[cfg(feature = "acacia-input")]
         fn acacia_input_get_value();
-        #[cfg(feature = "engine-package-input")]
+        #[cfg(feature = "acacia-input")]
         fn acacia_input_get_value_bool();
-        #[cfg(feature = "engine-package-input")]
+        #[cfg(feature = "acacia-input")]
         fn acacia_input_get_value_custom();
-        #[cfg(feature = "engine-package-input")]
+        #[cfg(feature = "acacia-input")]
         fn acacia_input_get_value_tagged();
-        #[cfg(feature = "engine-package-input")]
+        #[cfg(feature = "acacia-input")]
         fn acacia_input_get_value_vec2();
-        #[cfg(feature = "engine-package-input")]
+        #[cfg(feature = "acacia-input")]
         fn acacia_input_has_keyboard();
-        #[cfg(feature = "engine-package-input")]
+        #[cfg(feature = "acacia-input")]
         fn acacia_input_has_mouse();
-        #[cfg(feature = "engine-package-input")]
+        #[cfg(feature = "acacia-input")]
         fn acacia_input_is_pressed();
-        #[cfg(feature = "engine-package-input")]
+        #[cfg(feature = "acacia-input")]
         fn acacia_input_keyboard_is_down();
-        #[cfg(feature = "engine-package-input")]
+        #[cfg(feature = "acacia-input")]
         fn acacia_input_keyboard_is_held();
-        #[cfg(feature = "engine-package-input")]
+        #[cfg(feature = "acacia-input")]
         fn acacia_input_keyboard_is_up();
-        #[cfg(feature = "engine-package-input")]
+        #[cfg(feature = "acacia-input")]
         fn acacia_input_keyboard_text();
-        #[cfg(feature = "engine-package-input")]
+        #[cfg(feature = "acacia-input")]
         fn acacia_input_mouse_delta();
-        #[cfg(feature = "engine-package-input")]
+        #[cfg(feature = "acacia-input")]
         fn acacia_input_mouse_is_down();
-        #[cfg(feature = "engine-package-input")]
+        #[cfg(feature = "acacia-input")]
         fn acacia_input_mouse_is_held();
-        #[cfg(feature = "engine-package-input")]
+        #[cfg(feature = "acacia-input")]
         fn acacia_input_mouse_is_up();
-        #[cfg(feature = "engine-package-input")]
+        #[cfg(feature = "acacia-input")]
         fn acacia_input_mouse_locked();
-        #[cfg(feature = "engine-package-input")]
+        #[cfg(feature = "acacia-input")]
         fn acacia_input_mouse_position();
-        #[cfg(feature = "engine-package-input")]
+        #[cfg(feature = "acacia-input")]
         fn acacia_input_mouse_scroll_delta();
-        #[cfg(feature = "engine-package-input")]
+        #[cfg(feature = "acacia-input")]
         fn acacia_input_mouse_visible();
-        #[cfg(feature = "engine-package-input")]
+        #[cfg(feature = "acacia-input")]
         fn acacia_input_phase_duration();
-        #[cfg(feature = "engine-package-input")]
+        #[cfg(feature = "acacia-input")]
         fn acacia_input_pop_context();
-        #[cfg(feature = "engine-package-input")]
+        #[cfg(feature = "acacia-input")]
         fn acacia_input_press_count();
-        #[cfg(feature = "engine-package-input")]
+        #[cfg(feature = "acacia-input")]
         fn acacia_input_push_context();
-        #[cfg(feature = "engine-package-input")]
+        #[cfg(feature = "acacia-input")]
         fn acacia_input_read_control();
-        #[cfg(feature = "engine-package-input")]
+        #[cfg(feature = "acacia-input")]
         fn acacia_input_read_control_custom();
-        #[cfg(feature = "engine-package-input")]
+        #[cfg(feature = "acacia-input")]
         fn acacia_input_read_history();
-        #[cfg(feature = "engine-package-input")]
+        #[cfg(feature = "acacia-input")]
         fn acacia_input_read_history_with_payloads();
-        #[cfg(feature = "engine-package-input")]
+        #[cfg(feature = "acacia-input")]
         fn acacia_input_set_scheme();
-        #[cfg(feature = "engine-package-input")]
+        #[cfg(feature = "acacia-input")]
         fn acacia_input_was_performed();
-        #[cfg(feature = "engine-package-input")]
+        #[cfg(feature = "acacia-input")]
         fn acacia_input_was_performed_within();
-        #[cfg(feature = "engine-package-input")]
+        #[cfg(feature = "acacia-input")]
         fn acacia_input_was_pressed();
-        #[cfg(feature = "engine-package-input")]
+        #[cfg(feature = "acacia-input")]
         fn acacia_input_was_released();
-        #[cfg(feature = "engine-package-input")]
+        #[cfg(feature = "acacia-input")]
         fn acacia_input_was_released_within();
-        #[cfg(feature = "engine-package-physics-2d")]
+        #[cfg(feature = "acacia-physics2d")]
         fn acacia_joint_2d_get();
-        #[cfg(feature = "engine-package-physics-2d")]
+        #[cfg(feature = "acacia-physics2d")]
         fn acacia_joint_2d_remove();
-        #[cfg(feature = "engine-package-physics-2d")]
+        #[cfg(feature = "acacia-physics2d")]
         fn acacia_joint_2d_set();
-        #[cfg(feature = "engine-package-physics-3d")]
+        #[cfg(feature = "acacia-physics3d")]
         fn acacia_joint_get();
-        #[cfg(feature = "engine-package-physics-3d")]
+        #[cfg(feature = "acacia-physics3d")]
         fn acacia_joint_remove();
-        #[cfg(feature = "engine-package-physics-3d")]
+        #[cfg(feature = "acacia-physics3d")]
         fn acacia_joint_set();
         fn acacia_layer_get_by_name();
         fn acacia_layer_get_name();
-        #[cfg(feature = "engine-package-lighting-2d")]
+        #[cfg(feature = "acacia-render2d")]
         fn acacia_light2d_get();
-        #[cfg(feature = "engine-package-lighting-2d")]
+        #[cfg(feature = "acacia-render2d")]
         fn acacia_light2d_set();
-        #[cfg(feature = "engine-package-rendering-3d")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_light_get();
-        #[cfg(feature = "engine-package-rendering-3d")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_light_set();
-        #[cfg(feature = "engine-package-rendering-3d")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_line_renderer3d_get_enabled();
-        #[cfg(feature = "engine-package-rendering-3d")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_line_renderer3d_get_position();
-        #[cfg(feature = "engine-package-rendering-3d")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_line_renderer3d_set_alignment();
-        #[cfg(feature = "engine-package-rendering-3d")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_line_renderer3d_set_corner_vertices();
-        #[cfg(feature = "engine-package-rendering-3d")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_line_renderer3d_set_enabled();
-        #[cfg(feature = "engine-package-rendering-3d")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_line_renderer3d_set_end_cap_vertices();
-        #[cfg(feature = "engine-package-rendering-3d")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_line_renderer3d_set_end_color();
-        #[cfg(feature = "engine-package-rendering-3d")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_line_renderer3d_set_end_width();
-        #[cfg(feature = "engine-package-rendering-3d")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_line_renderer3d_set_point_count();
-        #[cfg(feature = "engine-package-rendering-3d")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_line_renderer3d_set_position();
-        #[cfg(feature = "engine-package-rendering-3d")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_line_renderer3d_set_positions();
-        #[cfg(feature = "engine-package-rendering-3d")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_line_renderer3d_set_start_color();
-        #[cfg(feature = "engine-package-rendering-3d")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_line_renderer3d_set_start_width();
-        #[cfg(feature = "engine-package-rendering-3d")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_line_renderer3d_set_texture_mode();
-        #[cfg(feature = "engine-package-rendering-3d")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_line_renderer3d_set_use_world_space();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_material_asset_base_color();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_material_asset_metallic();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_material_asset_roughness();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_material_create_lit();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_material_create_pbr();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_material_create_stylized();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_material_create_unlit();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_material_destroy();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_material_exists();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_material_get_alpha_mode();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_material_get_base_runtime_texture();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_material_get_base_texture();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_material_get_color();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_material_get_emissive();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_material_get_emissive_strength();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_material_get_emissive_texture();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_material_get_metallic();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_material_get_metallic_roughness_texture();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_material_get_normal_scale();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_material_get_normal_texture();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_material_get_occlusion_strength();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_material_get_occlusion_texture();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_material_get_offset();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_material_get_pipeline_kind();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_material_get_roughness();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_material_get_shininess();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_material_get_stylized_color();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_material_get_stylized_double_sided();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_material_get_stylized_scalar();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_material_get_stylized_texture();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_material_get_tiling();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_material_set_alpha_mode();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_material_set_base_runtime_texture();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_material_set_base_texture();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_material_set_color();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_material_set_emissive();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_material_set_emissive_strength();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_material_set_emissive_texture();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_material_set_metallic();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_material_set_metallic_roughness_texture();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_material_set_normal_scale();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_material_set_normal_texture();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_material_set_occlusion_strength();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_material_set_occlusion_texture();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_material_set_offset();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_material_set_roughness();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_material_set_shininess();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_material_set_stylized_color();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_material_set_stylized_double_sided();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_material_set_stylized_scalar();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_material_set_stylized_texture();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_material_set_tiling();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_mesh_asset_bounds();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_mesh_asset_index_count();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_mesh_asset_vertex_count();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_mesh_create_from_data();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_mesh_create_primitive();
-        #[cfg(feature = "engine-package-rendering-3d")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_mesh_filter_get();
-        #[cfg(feature = "engine-package-rendering-3d")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_mesh_filter_set();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_mesh_release();
-        #[cfg(feature = "engine-package-rendering-3d")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_mesh_renderer_get();
-        #[cfg(feature = "engine-package-rendering-3d")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_mesh_renderer_set();
-        #[cfg(feature = "engine-package-rendering-3d")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_mesh_renderer_set_color();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_mesh_update_from_data();
-        #[cfg(feature = "engine-package-navigation-2d")]
+        #[cfg(feature = "acacia-navigation2d")]
         fn acacia_nav_agent2d_get_desired_velocity();
-        #[cfg(feature = "engine-package-navigation-2d")]
+        #[cfg(feature = "acacia-navigation2d")]
         fn acacia_nav_agent2d_get_destination();
-        #[cfg(feature = "engine-package-navigation-2d")]
+        #[cfg(feature = "acacia-navigation2d")]
         fn acacia_nav_agent2d_get_path();
-        #[cfg(feature = "engine-package-navigation-2d")]
+        #[cfg(feature = "acacia-navigation2d")]
         fn acacia_nav_agent2d_get_velocity();
-        #[cfg(feature = "engine-package-navigation-2d")]
+        #[cfg(feature = "acacia-navigation2d")]
         fn acacia_nav_agent2d_has_path();
-        #[cfg(feature = "engine-package-navigation-2d")]
+        #[cfg(feature = "acacia-navigation2d")]
         fn acacia_nav_agent2d_has_reached();
-        #[cfg(feature = "engine-package-navigation-2d")]
+        #[cfg(feature = "acacia-navigation2d")]
         fn acacia_nav_agent2d_move();
-        #[cfg(feature = "engine-package-navigation-2d")]
+        #[cfg(feature = "acacia-navigation2d")]
         fn acacia_nav_agent2d_path_pending();
-        #[cfg(feature = "engine-package-navigation-2d")]
+        #[cfg(feature = "acacia-navigation2d")]
         fn acacia_nav_agent2d_remaining_distance();
-        #[cfg(feature = "engine-package-navigation-2d")]
+        #[cfg(feature = "acacia-navigation2d")]
         fn acacia_nav_agent2d_reset_path();
-        #[cfg(feature = "engine-package-navigation-2d")]
+        #[cfg(feature = "acacia-navigation2d")]
         fn acacia_nav_agent2d_set_destination();
-        #[cfg(feature = "engine-package-navigation-2d")]
+        #[cfg(feature = "acacia-navigation2d")]
         fn acacia_nav_agent2d_warp();
-        #[cfg(feature = "engine-package-navigation-3d")]
+        #[cfg(feature = "acacia-navigation3d")]
         fn acacia_nav_agent_complete_off_mesh_link();
-        #[cfg(feature = "engine-package-navigation-3d")]
+        #[cfg(feature = "acacia-navigation3d")]
         fn acacia_nav_agent_get_current_off_mesh_link();
-        #[cfg(feature = "engine-package-navigation-3d")]
+        #[cfg(feature = "acacia-navigation3d")]
         fn acacia_nav_agent_get_current_off_mesh_link_tag();
-        #[cfg(feature = "engine-package-navigation-3d")]
+        #[cfg(feature = "acacia-navigation3d")]
         fn acacia_nav_agent_get_desired_velocity();
-        #[cfg(feature = "engine-package-navigation-3d")]
+        #[cfg(feature = "acacia-navigation3d")]
         fn acacia_nav_agent_get_destination();
-        #[cfg(feature = "engine-package-navigation-3d")]
+        #[cfg(feature = "acacia-navigation3d")]
         fn acacia_nav_agent_get_path();
-        #[cfg(feature = "engine-package-navigation-3d")]
+        #[cfg(feature = "acacia-navigation3d")]
         fn acacia_nav_agent_get_velocity();
-        #[cfg(feature = "engine-package-navigation-3d")]
+        #[cfg(feature = "acacia-navigation3d")]
         fn acacia_nav_agent_has_path();
-        #[cfg(feature = "engine-package-navigation-3d")]
+        #[cfg(feature = "acacia-navigation3d")]
         fn acacia_nav_agent_has_reached();
-        #[cfg(feature = "engine-package-navigation-3d")]
+        #[cfg(feature = "acacia-navigation3d")]
         fn acacia_nav_agent_is_on_off_mesh_link();
-        #[cfg(feature = "engine-package-navigation-3d")]
+        #[cfg(feature = "acacia-navigation3d")]
         fn acacia_nav_agent_move();
-        #[cfg(feature = "engine-package-navigation-3d")]
+        #[cfg(feature = "acacia-navigation3d")]
         fn acacia_nav_agent_path_pending();
-        #[cfg(feature = "engine-package-navigation-3d")]
+        #[cfg(feature = "acacia-navigation3d")]
         fn acacia_nav_agent_remaining_distance();
-        #[cfg(feature = "engine-package-navigation-3d")]
+        #[cfg(feature = "acacia-navigation3d")]
         fn acacia_nav_agent_reset_path();
-        #[cfg(feature = "engine-package-navigation-3d")]
+        #[cfg(feature = "acacia-navigation3d")]
         fn acacia_nav_agent_set_destination();
-        #[cfg(feature = "engine-package-navigation-3d")]
+        #[cfg(feature = "acacia-navigation3d")]
         fn acacia_nav_agent_warp();
-        #[cfg(feature = "engine-package-navigation")]
+        #[cfg(feature = "internal-navigation")]
         fn acacia_nav_bake_tiled();
-        #[cfg(feature = "engine-package-navigation")]
+        #[cfg(feature = "internal-navigation")]
         fn acacia_nav_bake_tiled_copy_bytes();
-        #[cfg(feature = "engine-package-navigation")]
+        #[cfg(feature = "internal-navigation")]
         fn acacia_nav_bake_tiled_count();
-        #[cfg(feature = "engine-package-navigation")]
+        #[cfg(feature = "internal-navigation")]
         fn acacia_nav_bake_tiled_destroy();
-        #[cfg(feature = "engine-package-navigation")]
+        #[cfg(feature = "internal-navigation")]
         fn acacia_nav_bake_tiled_get_tile();
-        #[cfg(feature = "engine-package-navigation")]
+        #[cfg(feature = "internal-navigation")]
         fn acacia_nav_builder_add_area_modifier();
-        #[cfg(feature = "engine-package-navigation")]
+        #[cfg(feature = "internal-navigation")]
         fn acacia_nav_builder_add_obstacle_box();
-        #[cfg(feature = "engine-package-navigation")]
+        #[cfg(feature = "internal-navigation")]
         fn acacia_nav_builder_add_obstacle_capsule();
-        #[cfg(feature = "engine-package-navigation")]
+        #[cfg(feature = "internal-navigation")]
         fn acacia_nav_builder_add_off_mesh_link();
-        #[cfg(feature = "engine-package-navigation")]
+        #[cfg(feature = "internal-navigation")]
         fn acacia_nav_builder_add_surface();
-        #[cfg(feature = "engine-package-navigation")]
+        #[cfg(feature = "internal-navigation")]
         fn acacia_nav_builder_bake_tiled();
-        #[cfg(feature = "engine-package-navigation")]
+        #[cfg(feature = "internal-navigation")]
         fn acacia_nav_builder_clear();
-        #[cfg(feature = "engine-package-navigation")]
+        #[cfg(feature = "internal-navigation")]
         fn acacia_nav_builder_create();
-        #[cfg(feature = "engine-package-navigation")]
+        #[cfg(feature = "internal-navigation")]
         fn acacia_nav_builder_destroy();
-        #[cfg(feature = "engine-package-navigation")]
+        #[cfg(feature = "internal-navigation")]
         fn acacia_nav_debug_get_flags();
-        #[cfg(feature = "engine-package-navigation")]
+        #[cfg(feature = "internal-navigation")]
         fn acacia_nav_debug_get_overlay_alpha();
-        #[cfg(feature = "engine-package-navigation")]
+        #[cfg(feature = "internal-navigation")]
         fn acacia_nav_debug_get_stats();
-        #[cfg(feature = "engine-package-navigation")]
+        #[cfg(feature = "internal-navigation")]
         fn acacia_nav_debug_loaded_agent_types();
-        #[cfg(feature = "engine-package-navigation")]
+        #[cfg(feature = "internal-navigation")]
         fn acacia_nav_debug_set_enabled();
-        #[cfg(feature = "engine-package-navigation")]
+        #[cfg(feature = "internal-navigation")]
         fn acacia_nav_debug_set_flags();
-        #[cfg(feature = "engine-package-navigation")]
+        #[cfg(feature = "internal-navigation")]
         fn acacia_nav_debug_set_overlay_alpha();
-        #[cfg(feature = "engine-package-navigation")]
+        #[cfg(feature = "internal-navigation")]
         fn acacia_nav_find_path();
-        #[cfg(feature = "engine-package-navigation")]
+        #[cfg(feature = "internal-navigation")]
         fn acacia_nav_find_path_async();
-        #[cfg(feature = "engine-package-navigation")]
+        #[cfg(feature = "internal-navigation")]
         fn acacia_nav_get_area_cost();
-        #[cfg(feature = "engine-package-navigation")]
+        #[cfg(feature = "internal-navigation")]
         fn acacia_nav_is_reachable();
-        #[cfg(feature = "engine-package-navigation")]
+        #[cfg(feature = "internal-navigation")]
         fn acacia_nav_path_handle_destroy();
-        #[cfg(feature = "engine-package-navigation")]
+        #[cfg(feature = "internal-navigation")]
         fn acacia_nav_path_handle_is_complete();
-        #[cfg(feature = "engine-package-navigation")]
+        #[cfg(feature = "internal-navigation")]
         fn acacia_nav_path_handle_try_take();
-        #[cfg(feature = "engine-package-navigation")]
+        #[cfg(feature = "internal-navigation")]
         fn acacia_nav_raycast();
-        #[cfg(feature = "engine-package-navigation")]
+        #[cfg(feature = "internal-navigation")]
         fn acacia_nav_sample_position();
-        #[cfg(feature = "engine-package-navigation")]
+        #[cfg(feature = "internal-navigation")]
         fn acacia_nav_set_area_cost();
-        #[cfg(feature = "engine-package-navigation")]
+        #[cfg(feature = "internal-navigation")]
         fn acacia_nav_world_register_tiled();
-        #[cfg(feature = "engine-package-navigation")]
+        #[cfg(feature = "internal-navigation")]
         fn acacia_nav_world_unregister_tiled();
         fn acacia_node_asset_instantiate();
         fn acacia_node_asset_load_ref();
@@ -1034,238 +1034,262 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_node_load_is_ready();
         fn acacia_node_load_progress();
         fn acacia_node_unload();
-        #[cfg(feature = "engine-package-persistence")]
+        #[cfg(feature = "acacia-storage")]
         fn acacia_options_load();
-        #[cfg(feature = "engine-package-persistence")]
+        #[cfg(feature = "acacia-storage")]
         fn acacia_options_reset();
-        #[cfg(feature = "engine-package-persistence")]
+        #[cfg(feature = "acacia-storage")]
         fn acacia_options_save();
-        #[cfg(feature = "engine-package-vfx")]
+        #[cfg(feature = "internal-particles")]
         fn acacia_particle_collision_events_read();
-        #[cfg(feature = "engine-package-vfx")]
+        #[cfg(feature = "internal-particles")]
         fn acacia_particle_death_events_read();
-        #[cfg(feature = "engine-package-vfx")]
+        #[cfg(feature = "internal-particles")]
         fn acacia_particle_emitter_2d_clear();
-        #[cfg(feature = "engine-package-vfx")]
+        #[cfg(feature = "internal-particles")]
         fn acacia_particle_emitter_2d_emit();
-        #[cfg(feature = "engine-package-vfx")]
+        #[cfg(feature = "internal-particles")]
         fn acacia_particle_emitter_2d_get();
-        #[cfg(feature = "engine-package-vfx")]
+        #[cfg(feature = "internal-particles")]
         fn acacia_particle_emitter_2d_get_particle_count();
-        #[cfg(feature = "engine-package-vfx")]
+        #[cfg(feature = "internal-particles")]
         fn acacia_particle_emitter_2d_is_playing();
-        #[cfg(feature = "engine-package-vfx")]
+        #[cfg(feature = "internal-particles")]
         fn acacia_particle_emitter_2d_pause();
-        #[cfg(feature = "engine-package-vfx")]
+        #[cfg(feature = "internal-particles")]
         fn acacia_particle_emitter_2d_play();
-        #[cfg(feature = "engine-package-vfx")]
+        #[cfg(feature = "internal-particles")]
         fn acacia_particle_emitter_2d_restart();
-        #[cfg(feature = "engine-package-vfx")]
+        #[cfg(feature = "internal-particles")]
         fn acacia_particle_emitter_2d_set();
-        #[cfg(feature = "engine-package-vfx")]
+        #[cfg(feature = "internal-particles")]
         fn acacia_particle_emitter_2d_stop();
-        #[cfg(feature = "engine-package-vfx")]
+        #[cfg(feature = "internal-particles")]
         fn acacia_particle_emitter_clear();
-        #[cfg(feature = "engine-package-vfx")]
+        #[cfg(feature = "internal-particles")]
         fn acacia_particle_emitter_emit();
-        #[cfg(feature = "engine-package-vfx")]
+        #[cfg(feature = "internal-particles")]
         fn acacia_particle_emitter_get();
-        #[cfg(feature = "engine-package-vfx")]
+        #[cfg(feature = "internal-particles")]
         fn acacia_particle_emitter_get_particle_count();
-        #[cfg(feature = "engine-package-vfx")]
+        #[cfg(feature = "internal-particles")]
         fn acacia_particle_emitter_is_playing();
-        #[cfg(feature = "engine-package-vfx")]
+        #[cfg(feature = "internal-particles")]
         fn acacia_particle_emitter_pause();
-        #[cfg(feature = "engine-package-vfx")]
+        #[cfg(feature = "internal-particles")]
         fn acacia_particle_emitter_play();
-        #[cfg(feature = "engine-package-vfx")]
+        #[cfg(feature = "internal-particles")]
         fn acacia_particle_emitter_restart();
-        #[cfg(feature = "engine-package-vfx")]
+        #[cfg(feature = "internal-particles")]
         fn acacia_particle_emitter_set();
-        #[cfg(feature = "engine-package-vfx")]
+        #[cfg(feature = "internal-particles")]
         fn acacia_particle_emitter_stop();
-        #[cfg(feature = "engine-package-physics-2d")]
+        #[cfg(feature = "acacia-physics2d")]
         fn acacia_physics_2d_get_gravity();
-        #[cfg(feature = "engine-package-physics-2d")]
+        #[cfg(feature = "acacia-physics2d")]
         fn acacia_physics_2d_overlap_box();
-        #[cfg(feature = "engine-package-physics-2d")]
+        #[cfg(feature = "acacia-physics2d")]
         fn acacia_physics_2d_overlap_circle();
-        #[cfg(feature = "engine-package-physics-2d")]
+        #[cfg(feature = "acacia-physics2d")]
         fn acacia_physics_2d_point_inside();
-        #[cfg(feature = "engine-package-physics-2d")]
+        #[cfg(feature = "acacia-physics2d")]
         fn acacia_physics_2d_raycast();
-        #[cfg(feature = "engine-package-physics-2d")]
+        #[cfg(feature = "acacia-physics2d")]
         fn acacia_physics_2d_raycast_all();
-        #[cfg(feature = "engine-package-physics-2d")]
+        #[cfg(feature = "acacia-physics2d")]
         fn acacia_physics_2d_set_gravity();
-        #[cfg(feature = "engine-package-physics-2d")]
+        #[cfg(feature = "acacia-physics2d")]
         fn acacia_physics_2d_shapecast_box();
-        #[cfg(feature = "engine-package-physics-2d")]
+        #[cfg(feature = "acacia-physics2d")]
         fn acacia_physics_2d_shapecast_circle();
-        #[cfg(feature = "engine-package-physics-3d")]
+        #[cfg(feature = "acacia-physics3d")]
         fn acacia_physics_boxcast();
-        #[cfg(feature = "engine-package-physics-3d")]
+        #[cfg(feature = "acacia-physics3d")]
         fn acacia_physics_capsulecast();
-        #[cfg(feature = "engine-package-physics-3d")]
+        #[cfg(feature = "acacia-physics3d")]
         fn acacia_physics_debug_set_enabled();
-        #[cfg(feature = "engine-package-physics-3d")]
+        #[cfg(feature = "acacia-physics3d")]
         fn acacia_physics_debug_set_flags();
-        #[cfg(feature = "engine-package-physics-3d")]
+        #[cfg(feature = "acacia-physics3d")]
         fn acacia_physics_get_gravity();
-        #[cfg(feature = "engine-package-physics-3d")]
+        #[cfg(feature = "acacia-physics3d")]
         fn acacia_physics_overlap_box();
-        #[cfg(feature = "engine-package-physics-3d")]
+        #[cfg(feature = "acacia-physics3d")]
         fn acacia_physics_overlap_capsule();
-        #[cfg(feature = "engine-package-physics-3d")]
+        #[cfg(feature = "acacia-physics3d")]
         fn acacia_physics_overlap_sphere();
-        #[cfg(feature = "engine-package-physics-3d")]
+        #[cfg(feature = "acacia-physics3d")]
         fn acacia_physics_point_inside();
-        #[cfg(feature = "engine-package-physics-3d")]
+        #[cfg(feature = "acacia-physics3d")]
         fn acacia_physics_raycast();
-        #[cfg(feature = "engine-package-physics-3d")]
+        #[cfg(feature = "acacia-physics3d")]
         fn acacia_physics_raycast_all();
-        #[cfg(feature = "engine-package-physics-3d")]
+        #[cfg(feature = "acacia-physics3d")]
         fn acacia_physics_set_gravity();
-        #[cfg(feature = "engine-package-physics-3d")]
+        #[cfg(feature = "acacia-physics3d")]
         fn acacia_physics_spherecast();
-        #[cfg(feature = "engine-package-physics-2d")]
+        #[cfg(feature = "acacia-physics2d")]
         fn acacia_polygon_collider_2d_get_vertex_count();
-        #[cfg(feature = "engine-package-physics-2d")]
+        #[cfg(feature = "acacia-physics2d")]
         fn acacia_polygon_collider_2d_get_vertices();
-        #[cfg(feature = "engine-package-physics-2d")]
+        #[cfg(feature = "acacia-physics2d")]
         fn acacia_polygon_collider_2d_set();
         fn acacia_profiler_begin_scope();
         fn acacia_profiler_end_scope();
         fn acacia_query_begin();
         fn acacia_query_end();
         fn acacia_query_next_archetype();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_readback_get_data();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_readback_poll();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_readback_release();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_readback_request_buffer();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render2d")]
+        fn acacia_render2d_atlas_id();
+        #[cfg(feature = "acacia-render2d")]
+        fn acacia_render2d_pixels_per_unit();
+        #[cfg(feature = "acacia-render2d")]
+        fn acacia_render2d_sprite_renderer2d_get_flip_x();
+        #[cfg(feature = "acacia-render2d")]
+        fn acacia_render2d_sprite_renderer2d_get_flip_y();
+        #[cfg(feature = "acacia-render2d")]
+        fn acacia_render2d_sprite_renderer2d_get_sorting_order();
+        #[cfg(feature = "acacia-render2d")]
+        fn acacia_render2d_sprite_renderer2d_get_sprite();
+        #[cfg(feature = "acacia-render2d")]
+        fn acacia_render2d_sprite_renderer2d_get_visible();
+        #[cfg(feature = "acacia-render2d")]
+        fn acacia_render2d_sprite_renderer2d_set_flip_x();
+        #[cfg(feature = "acacia-render2d")]
+        fn acacia_render2d_sprite_renderer2d_set_flip_y();
+        #[cfg(feature = "acacia-render2d")]
+        fn acacia_render2d_sprite_renderer2d_set_sorting_order();
+        #[cfg(feature = "acacia-render2d")]
+        fn acacia_render2d_sprite_renderer2d_set_sprite();
+        #[cfg(feature = "acacia-render2d")]
+        fn acacia_render2d_sprite_renderer2d_set_visible();
+        #[cfg(feature = "acacia-render")]
         fn acacia_render_pipeline_apply_config();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_render_pipeline_apply_config_additive();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_render_pipeline_get_feature_count();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_render_pipeline_get_feature_enabled();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_render_pipeline_get_feature_id();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_render_pipeline_get_feature_name();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_render_pipeline_set_feature_enabled();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_render_texture_create();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_render_texture_destroy();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_render_texture_get_height();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_render_texture_get_width();
-        #[cfg(feature = "engine-package-physics-2d")]
+        #[cfg(feature = "acacia-physics2d")]
         fn acacia_rigidbody2d_apply_force();
-        #[cfg(feature = "engine-package-physics-2d")]
+        #[cfg(feature = "acacia-physics2d")]
         fn acacia_rigidbody2d_apply_force_at_point();
-        #[cfg(feature = "engine-package-physics-2d")]
+        #[cfg(feature = "acacia-physics2d")]
         fn acacia_rigidbody2d_apply_impulse();
-        #[cfg(feature = "engine-package-physics-2d")]
+        #[cfg(feature = "acacia-physics2d")]
         fn acacia_rigidbody2d_apply_impulse_at_point();
-        #[cfg(feature = "engine-package-physics-2d")]
+        #[cfg(feature = "acacia-physics2d")]
         fn acacia_rigidbody2d_apply_torque();
-        #[cfg(feature = "engine-package-physics-2d")]
+        #[cfg(feature = "acacia-physics2d")]
         fn acacia_rigidbody2d_apply_torque_impulse();
-        #[cfg(feature = "engine-package-physics-2d")]
+        #[cfg(feature = "acacia-physics2d")]
         fn acacia_rigidbody2d_get();
-        #[cfg(feature = "engine-package-physics-2d")]
+        #[cfg(feature = "acacia-physics2d")]
         fn acacia_rigidbody2d_get_angular_velocity();
-        #[cfg(feature = "engine-package-physics-2d")]
+        #[cfg(feature = "acacia-physics2d")]
         fn acacia_rigidbody2d_get_linear_velocity();
-        #[cfg(feature = "engine-package-physics-2d")]
+        #[cfg(feature = "acacia-physics2d")]
         fn acacia_rigidbody2d_set();
-        #[cfg(feature = "engine-package-physics-2d")]
+        #[cfg(feature = "acacia-physics2d")]
         fn acacia_rigidbody2d_set_angular_velocity();
-        #[cfg(feature = "engine-package-physics-2d")]
+        #[cfg(feature = "acacia-physics2d")]
         fn acacia_rigidbody2d_set_linear_velocity();
-        #[cfg(feature = "engine-package-physics-2d")]
+        #[cfg(feature = "acacia-physics2d")]
         fn acacia_rigidbody2d_wake_up();
-        #[cfg(feature = "engine-package-physics-3d")]
+        #[cfg(feature = "acacia-physics3d")]
         fn acacia_rigidbody3d_add_force();
-        #[cfg(feature = "engine-package-physics-3d")]
+        #[cfg(feature = "acacia-physics3d")]
         fn acacia_rigidbody3d_add_force_at_point();
-        #[cfg(feature = "engine-package-physics-3d")]
+        #[cfg(feature = "acacia-physics3d")]
         fn acacia_rigidbody3d_add_impulse();
-        #[cfg(feature = "engine-package-physics-3d")]
+        #[cfg(feature = "acacia-physics3d")]
         fn acacia_rigidbody3d_add_impulse_at_point();
-        #[cfg(feature = "engine-package-physics-3d")]
+        #[cfg(feature = "acacia-physics3d")]
         fn acacia_rigidbody3d_add_torque();
-        #[cfg(feature = "engine-package-physics-3d")]
+        #[cfg(feature = "acacia-physics3d")]
         fn acacia_rigidbody3d_add_torque_impulse();
-        #[cfg(feature = "engine-package-physics-3d")]
+        #[cfg(feature = "acacia-physics3d")]
         fn acacia_rigidbody3d_get();
-        #[cfg(feature = "engine-package-physics-3d")]
+        #[cfg(feature = "acacia-physics3d")]
         fn acacia_rigidbody3d_get_angular_velocity();
-        #[cfg(feature = "engine-package-physics-3d")]
+        #[cfg(feature = "acacia-physics3d")]
         fn acacia_rigidbody3d_get_center_of_mass();
-        #[cfg(feature = "engine-package-physics-3d")]
+        #[cfg(feature = "acacia-physics3d")]
         fn acacia_rigidbody3d_get_mass();
-        #[cfg(feature = "engine-package-physics-3d")]
+        #[cfg(feature = "acacia-physics3d")]
         fn acacia_rigidbody3d_get_velocity();
-        #[cfg(feature = "engine-package-physics-3d")]
+        #[cfg(feature = "acacia-physics3d")]
         fn acacia_rigidbody3d_is_sleeping();
-        #[cfg(feature = "engine-package-physics-3d")]
+        #[cfg(feature = "acacia-physics3d")]
         fn acacia_rigidbody3d_move_position();
-        #[cfg(feature = "engine-package-physics-3d")]
+        #[cfg(feature = "acacia-physics3d")]
         fn acacia_rigidbody3d_move_rotation();
-        #[cfg(feature = "engine-package-physics-3d")]
+        #[cfg(feature = "acacia-physics3d")]
         fn acacia_rigidbody3d_set();
-        #[cfg(feature = "engine-package-physics-3d")]
+        #[cfg(feature = "acacia-physics3d")]
         fn acacia_rigidbody3d_set_angular_velocity();
-        #[cfg(feature = "engine-package-physics-3d")]
+        #[cfg(feature = "acacia-physics3d")]
         fn acacia_rigidbody3d_set_velocity();
-        #[cfg(feature = "engine-package-physics-3d")]
+        #[cfg(feature = "acacia-physics3d")]
         fn acacia_rigidbody3d_sleep();
-        #[cfg(feature = "engine-package-physics-3d")]
+        #[cfg(feature = "acacia-physics3d")]
         fn acacia_rigidbody3d_wake_up();
-        #[cfg(feature = "engine-package-persistence")]
+        #[cfg(feature = "acacia-storage")]
         fn acacia_save_async_dispose();
-        #[cfg(feature = "engine-package-persistence")]
+        #[cfg(feature = "acacia-storage")]
         fn acacia_save_async_is_complete();
-        #[cfg(feature = "engine-package-persistence")]
+        #[cfg(feature = "acacia-storage")]
         fn acacia_save_async_take();
-        #[cfg(feature = "engine-package-persistence")]
+        #[cfg(feature = "acacia-storage")]
         fn acacia_save_delete();
-        #[cfg(feature = "engine-package-persistence")]
+        #[cfg(feature = "acacia-storage")]
         fn acacia_save_delete_async();
-        #[cfg(feature = "engine-package-persistence")]
+        #[cfg(feature = "acacia-storage")]
         fn acacia_save_exists();
-        #[cfg(feature = "engine-package-persistence")]
+        #[cfg(feature = "acacia-storage")]
         fn acacia_save_exists_async();
-        #[cfg(feature = "engine-package-persistence")]
+        #[cfg(feature = "acacia-storage")]
         fn acacia_save_list_slots();
-        #[cfg(feature = "engine-package-persistence")]
+        #[cfg(feature = "acacia-storage")]
         fn acacia_save_list_slots_async();
-        #[cfg(feature = "engine-package-persistence")]
+        #[cfg(feature = "acacia-storage")]
         fn acacia_save_read();
-        #[cfg(feature = "engine-package-persistence")]
+        #[cfg(feature = "acacia-storage")]
         fn acacia_save_read_async();
-        #[cfg(feature = "engine-package-persistence")]
+        #[cfg(feature = "acacia-storage")]
         fn acacia_save_write();
-        #[cfg(feature = "engine-package-persistence")]
+        #[cfg(feature = "acacia-storage")]
         fn acacia_save_write_async();
         fn acacia_script_attach();
         fn acacia_script_detach();
         fn acacia_script_get_dynamic_field();
-        #[cfg(feature = "engine-package-physics")]
+        #[cfg(feature = "internal-physics")]
         fn acacia_script_register_collision_callback();
         fn acacia_script_register_field_blob();
-        #[cfg(feature = "engine-package-physics")]
+        #[cfg(feature = "internal-physics")]
         fn acacia_script_register_trigger_callback();
         fn acacia_script_register_type();
         fn acacia_script_set_disallow_multiple();
@@ -1273,436 +1297,412 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_script_set_enabled();
         fn acacia_script_set_execution_order();
         fn acacia_script_set_required_components();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_shader_asset_entry_point_count();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_shader_asset_name();
-        #[cfg(feature = "engine-package-lighting-2d")]
+        #[cfg(feature = "acacia-render2d")]
         fn acacia_shadow_caster2d_clear();
-        #[cfg(feature = "engine-package-lighting-2d")]
+        #[cfg(feature = "acacia-render2d")]
         fn acacia_shadow_caster2d_get();
-        #[cfg(feature = "engine-package-lighting-2d")]
+        #[cfg(feature = "acacia-render2d")]
         fn acacia_shadow_caster2d_set();
-        #[cfg(feature = "engine-package-animation-3d")]
+        #[cfg(feature = "acacia-animation")]
         fn acacia_skeleton_bone_count();
-        #[cfg(feature = "engine-package-animation-3d")]
+        #[cfg(feature = "acacia-animation")]
         fn acacia_skeleton_get_bone_index();
-        #[cfg(feature = "engine-package-animation-3d")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_skinned_mesh_renderer_clear_blend_shape_weights();
-        #[cfg(feature = "engine-package-animation-3d")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_skinned_mesh_renderer_find_blend_shape();
-        #[cfg(feature = "engine-package-animation-3d")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_skinned_mesh_renderer_get_blend_shape_count();
-        #[cfg(feature = "engine-package-animation-3d")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_skinned_mesh_renderer_get_blend_shape_name();
-        #[cfg(feature = "engine-package-animation-3d")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_skinned_mesh_renderer_get_blend_shape_weight();
-        #[cfg(feature = "engine-package-animation-3d")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_skinned_mesh_renderer_get_blend_shape_weight_index();
-        #[cfg(feature = "engine-package-animation-3d")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_skinned_mesh_renderer_get_skin_influence_count();
-        #[cfg(feature = "engine-package-animation-3d")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_skinned_mesh_renderer_get_skin_matrix_count();
-        #[cfg(feature = "engine-package-animation-3d")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_skinned_mesh_renderer_set_blend_shape_weight();
-        #[cfg(feature = "engine-package-animation-3d")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_skinned_mesh_renderer_set_blend_shape_weight_index();
-        #[cfg(feature = "engine-package-animation-3d")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_skinned_mesh_renderer_set_skin_influences();
-        #[cfg(feature = "engine-package-animation-3d")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_skinned_mesh_renderer_set_skin_matrices();
-        #[cfg(feature = "engine-package-physics-3d")]
+        #[cfg(feature = "acacia-physics3d")]
         fn acacia_sphere_collider_get();
-        #[cfg(feature = "engine-package-physics-3d")]
+        #[cfg(feature = "acacia-physics3d")]
         fn acacia_sphere_collider_set();
-        #[cfg(feature = "engine-package-rendering-2d")]
-        fn acacia_sprite_atlas_id();
-        #[cfg(feature = "engine-package-rendering-2d")]
-        fn acacia_sprite_pixels_per_unit();
-        #[cfg(feature = "engine-package-rendering-2d")]
-        fn acacia_sprite_renderer2d_get_flip_x();
-        #[cfg(feature = "engine-package-rendering-2d")]
-        fn acacia_sprite_renderer2d_get_flip_y();
-        #[cfg(feature = "engine-package-rendering-2d")]
-        fn acacia_sprite_renderer2d_get_sorting_order();
-        #[cfg(feature = "engine-package-rendering-2d")]
-        fn acacia_sprite_renderer2d_get_sprite();
-        #[cfg(feature = "engine-package-rendering-2d")]
-        fn acacia_sprite_renderer2d_get_visible();
-        #[cfg(feature = "engine-package-rendering-2d")]
-        fn acacia_sprite_renderer2d_set_flip_x();
-        #[cfg(feature = "engine-package-rendering-2d")]
-        fn acacia_sprite_renderer2d_set_flip_y();
-        #[cfg(feature = "engine-package-rendering-2d")]
-        fn acacia_sprite_renderer2d_set_sorting_order();
-        #[cfg(feature = "engine-package-rendering-2d")]
-        fn acacia_sprite_renderer2d_set_sprite();
-        #[cfg(feature = "engine-package-rendering-2d")]
-        fn acacia_sprite_renderer2d_set_visible();
-        #[cfg(feature = "engine-package-terrain")]
+        #[cfg(feature = "acacia-terrain")]
         fn acacia_terrain_create_tile();
-        #[cfg(feature = "engine-package-terrain")]
+        #[cfg(feature = "acacia-terrain")]
         fn acacia_terrain_editor_add_height();
-        #[cfg(feature = "engine-package-terrain")]
+        #[cfg(feature = "acacia-terrain")]
         fn acacia_terrain_editor_flatten();
-        #[cfg(feature = "engine-package-terrain")]
+        #[cfg(feature = "acacia-terrain")]
         fn acacia_terrain_editor_paint();
-        #[cfg(feature = "engine-package-terrain")]
+        #[cfg(feature = "acacia-terrain")]
         fn acacia_terrain_editor_set_height();
-        #[cfg(feature = "engine-package-terrain")]
+        #[cfg(feature = "acacia-terrain")]
         fn acacia_terrain_editor_set_hole();
-        #[cfg(feature = "engine-package-terrain")]
+        #[cfg(feature = "acacia-terrain")]
         fn acacia_terrain_editor_smooth();
-        #[cfg(feature = "engine-package-terrain")]
+        #[cfg(feature = "acacia-terrain")]
         fn acacia_terrain_get_grid_size();
-        #[cfg(feature = "engine-package-terrain")]
+        #[cfg(feature = "acacia-terrain")]
         fn acacia_terrain_get_height_range();
-        #[cfg(feature = "engine-package-terrain")]
+        #[cfg(feature = "acacia-terrain")]
         fn acacia_terrain_get_layer_count();
-        #[cfg(feature = "engine-package-terrain")]
+        #[cfg(feature = "acacia-terrain")]
         fn acacia_terrain_get_tile_state();
-        #[cfg(feature = "engine-package-terrain")]
+        #[cfg(feature = "acacia-terrain")]
         fn acacia_terrain_get_tile_world_size();
-        #[cfg(feature = "engine-package-terrain")]
+        #[cfg(feature = "acacia-terrain")]
         fn acacia_terrain_is_hole();
-        #[cfg(feature = "engine-package-terrain")]
+        #[cfg(feature = "acacia-terrain")]
         fn acacia_terrain_raycast();
-        #[cfg(feature = "engine-package-terrain")]
+        #[cfg(feature = "acacia-terrain")]
         fn acacia_terrain_read_heights();
-        #[cfg(feature = "engine-package-terrain")]
+        #[cfg(feature = "acacia-terrain")]
         fn acacia_terrain_release_tile();
-        #[cfg(feature = "engine-package-terrain")]
+        #[cfg(feature = "acacia-terrain")]
         fn acacia_terrain_sample_normal();
-        #[cfg(feature = "engine-package-terrain")]
+        #[cfg(feature = "acacia-terrain")]
         fn acacia_terrain_sample_splat();
-        #[cfg(feature = "engine-package-terrain")]
+        #[cfg(feature = "acacia-terrain")]
         fn acacia_terrain_try_sample_height();
-        #[cfg(feature = "engine-package-terrain")]
+        #[cfg(feature = "acacia-terrain")]
         fn acacia_terrain_update_tile();
-        #[cfg(feature = "engine-package-terrain")]
+        #[cfg(feature = "acacia-terrain")]
         fn acacia_terrain_write_heights();
         fn acacia_text_asset_text();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_texture2d_apply();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_texture2d_create();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_texture2d_destroy();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_texture2d_get_height();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_texture2d_get_pixel();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_texture2d_get_pixels();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_texture2d_get_width();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_texture2d_set_filter_mode();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_texture2d_set_pixel();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_texture2d_set_pixels();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_texture2d_set_wrap_mode();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_texture_asset_format();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_texture_asset_height();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_texture_asset_mip_count();
-        #[cfg(feature = "engine-package-rendering")]
+        #[cfg(feature = "acacia-render")]
         fn acacia_texture_asset_width();
-        #[cfg(feature = "engine-package-rendering-2d")]
+        #[cfg(feature = "acacia-render2d")]
         fn acacia_texture_atlas_image_id();
-        #[cfg(feature = "engine-package-rendering-2d")]
+        #[cfg(feature = "acacia-render2d")]
         fn acacia_texture_atlas_sprite_count();
-        #[cfg(feature = "engine-package-rendering-2d")]
+        #[cfg(feature = "acacia-render2d")]
         fn acacia_texture_atlas_sprite_id_at();
-        #[cfg(feature = "engine-package-rendering-2d")]
+        #[cfg(feature = "acacia-render2d")]
         fn acacia_texture_atlas_sprite_id_for_name();
-        #[cfg(feature = "engine-package-rendering-2d")]
+        #[cfg(feature = "acacia-render2d")]
         fn acacia_texture_atlas_sprite_name_at();
-        #[cfg(feature = "engine-package-navigation")]
+        #[cfg(feature = "internal-navigation")]
         fn acacia_tiled_nav_create();
-        #[cfg(feature = "engine-package-navigation")]
+        #[cfg(feature = "internal-navigation")]
         fn acacia_tiled_nav_destroy();
-        #[cfg(feature = "engine-package-navigation")]
+        #[cfg(feature = "internal-navigation")]
         fn acacia_tiled_nav_find_path();
-        #[cfg(feature = "engine-package-navigation")]
+        #[cfg(feature = "internal-navigation")]
         fn acacia_tiled_nav_load_tile_from_bytes();
-        #[cfg(feature = "engine-package-navigation")]
+        #[cfg(feature = "internal-navigation")]
         fn acacia_tiled_nav_set_filesystem_source();
-        #[cfg(feature = "engine-package-navigation")]
+        #[cfg(feature = "internal-navigation")]
         fn acacia_tiled_nav_set_streaming_policy();
-        #[cfg(feature = "engine-package-navigation")]
+        #[cfg(feature = "internal-navigation")]
         fn acacia_tiled_nav_set_streaming_policy_with_retry();
-        #[cfg(feature = "engine-package-navigation")]
+        #[cfg(feature = "internal-navigation")]
         fn acacia_tiled_nav_tick_streaming();
-        #[cfg(feature = "engine-package-navigation")]
+        #[cfg(feature = "internal-navigation")]
         fn acacia_tiled_nav_unload_tile();
-        #[cfg(feature = "engine-package-tilemap")]
+        #[cfg(feature = "acacia-render2d")]
         fn acacia_tilemap_cell_has_collision();
-        #[cfg(feature = "engine-package-tilemap")]
+        #[cfg(feature = "acacia-render2d")]
         fn acacia_tilemap_get_projection();
-        #[cfg(feature = "engine-package-tilemap")]
+        #[cfg(feature = "acacia-render2d")]
         fn acacia_tilemap_get_size();
-        #[cfg(feature = "engine-package-tilemap")]
+        #[cfg(feature = "acacia-render2d")]
         fn acacia_tilemap_get_tile();
-        #[cfg(feature = "engine-package-tilemap")]
+        #[cfg(feature = "acacia-render2d")]
         fn acacia_tilemap_set_tile();
-        #[cfg(feature = "engine-package-tilemap")]
+        #[cfg(feature = "acacia-render2d")]
         fn acacia_tilemap_tile_has_collision();
-        #[cfg(feature = "engine-package-tilemap")]
+        #[cfg(feature = "acacia-render2d")]
         fn acacia_tilemap_tile_property_bool();
-        #[cfg(feature = "engine-package-tilemap")]
+        #[cfg(feature = "acacia-render2d")]
         fn acacia_tilemap_tile_property_f64();
-        #[cfg(feature = "engine-package-tilemap")]
+        #[cfg(feature = "acacia-render2d")]
         fn acacia_tilemap_tile_property_i64();
-        #[cfg(feature = "engine-package-tilemap")]
+        #[cfg(feature = "acacia-render2d")]
         fn acacia_tilemap_tile_property_string();
-        #[cfg(feature = "engine-package-tilemap")]
+        #[cfg(feature = "acacia-render2d")]
         fn acacia_tilemap_tile_to_world();
-        #[cfg(feature = "engine-package-tilemap")]
+        #[cfg(feature = "acacia-render2d")]
         fn acacia_tilemap_world_to_tile();
         fn acacia_time_get_elapsed();
         fn acacia_time_get_scale();
         fn acacia_time_set_scale();
-        #[cfg(feature = "engine-package-rendering-3d")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_trail_renderer3d_get_enabled();
-        #[cfg(feature = "engine-package-rendering-3d")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_trail_renderer3d_set_autodestruct();
-        #[cfg(feature = "engine-package-rendering-3d")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_trail_renderer3d_set_emitting();
-        #[cfg(feature = "engine-package-rendering-3d")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_trail_renderer3d_set_enabled();
-        #[cfg(feature = "engine-package-rendering-3d")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_trail_renderer3d_set_end_color();
-        #[cfg(feature = "engine-package-rendering-3d")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_trail_renderer3d_set_end_width();
-        #[cfg(feature = "engine-package-rendering-3d")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_trail_renderer3d_set_min_vertex_distance();
-        #[cfg(feature = "engine-package-rendering-3d")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_trail_renderer3d_set_start_color();
-        #[cfg(feature = "engine-package-rendering-3d")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_trail_renderer3d_set_start_width();
-        #[cfg(feature = "engine-package-rendering-3d")]
+        #[cfg(feature = "acacia-render3d")]
         fn acacia_trail_renderer3d_set_time();
-        #[cfg(feature = "engine-package-physics-3d")]
+        #[cfg(feature = "acacia-physics3d")]
         fn acacia_trimesh_collider_set();
-        #[cfg(feature = "engine-package-tweening")]
+        #[cfg(feature = "acacia-camera")]
         fn acacia_tween_active_count();
-        #[cfg(feature = "engine-package-tweening")]
+        #[cfg(feature = "acacia-camera")]
         fn acacia_tween_complete();
-        #[cfg(feature = "engine-package-tweening")]
+        #[cfg(feature = "acacia-camera")]
         fn acacia_tween_create_color();
-        #[cfg(feature = "engine-package-tweening")]
+        #[cfg(feature = "acacia-camera")]
         fn acacia_tween_create_float();
-        #[cfg(feature = "engine-package-tweening")]
+        #[cfg(feature = "acacia-camera")]
         fn acacia_tween_create_position();
-        #[cfg(feature = "engine-package-tweening")]
+        #[cfg(feature = "acacia-camera")]
         fn acacia_tween_create_rotation();
-        #[cfg(feature = "engine-package-tweening")]
+        #[cfg(feature = "acacia-camera")]
         fn acacia_tween_create_scale();
-        #[cfg(feature = "engine-package-tweening")]
+        #[cfg(feature = "acacia-camera")]
         fn acacia_tween_create_uniform_scale();
-        #[cfg(feature = "engine-package-tweening")]
+        #[cfg(feature = "acacia-camera")]
         fn acacia_tween_debug_list();
-        #[cfg(feature = "engine-package-tweening")]
+        #[cfg(feature = "acacia-camera")]
         fn acacia_tween_drain_completions();
-        #[cfg(feature = "engine-package-tweening")]
+        #[cfg(feature = "acacia-camera")]
         fn acacia_tween_init();
-        #[cfg(feature = "engine-package-tweening")]
+        #[cfg(feature = "acacia-camera")]
         fn acacia_tween_is_active();
-        #[cfg(feature = "engine-package-tweening")]
+        #[cfg(feature = "acacia-camera")]
         fn acacia_tween_kill();
-        #[cfg(feature = "engine-package-tweening")]
+        #[cfg(feature = "acacia-camera")]
         fn acacia_tween_kill_all_for_entity();
-        #[cfg(feature = "engine-package-tweening")]
+        #[cfg(feature = "acacia-camera")]
         fn acacia_tween_pause();
-        #[cfg(feature = "engine-package-tweening")]
+        #[cfg(feature = "acacia-camera")]
         fn acacia_tween_resume();
-        #[cfg(feature = "engine-package-tweening")]
+        #[cfg(feature = "acacia-camera")]
         fn acacia_tween_set_delay();
-        #[cfg(feature = "engine-package-tweening")]
+        #[cfg(feature = "acacia-camera")]
         fn acacia_tween_set_ease();
-        #[cfg(feature = "engine-package-tweening")]
+        #[cfg(feature = "acacia-camera")]
         fn acacia_tween_set_from();
-        #[cfg(feature = "engine-package-tweening")]
+        #[cfg(feature = "acacia-camera")]
         fn acacia_tween_set_loops();
-        #[cfg(feature = "engine-package-tweening")]
+        #[cfg(feature = "acacia-camera")]
         fn acacia_tween_set_on_complete();
-        #[cfg(feature = "engine-package-ui")]
+        #[cfg(feature = "acacia-ui")]
         fn acacia_ui_canvas_add();
-        #[cfg(feature = "engine-package-ui")]
+        #[cfg(feature = "acacia-ui")]
         fn acacia_ui_canvas_get();
-        #[cfg(feature = "engine-package-ui")]
+        #[cfg(feature = "acacia-ui")]
         fn acacia_ui_canvas_remove();
-        #[cfg(feature = "engine-package-ui")]
+        #[cfg(feature = "acacia-ui")]
         fn acacia_ui_canvas_set();
-        #[cfg(feature = "engine-package-ui")]
+        #[cfg(feature = "acacia-ui")]
         fn acacia_ui_canvas_set_markup();
-        #[cfg(feature = "engine-package-ui")]
+        #[cfg(feature = "acacia-ui")]
         fn acacia_ui_element_add_class();
-        #[cfg(feature = "engine-package-ui")]
+        #[cfg(feature = "acacia-ui")]
         fn acacia_ui_element_get_attribute();
-        #[cfg(feature = "engine-package-ui")]
+        #[cfg(feature = "acacia-ui")]
         fn acacia_ui_element_get_pseudo_state();
-        #[cfg(feature = "engine-package-ui")]
+        #[cfg(feature = "acacia-ui")]
         fn acacia_ui_element_get_style();
-        #[cfg(feature = "engine-package-ui")]
+        #[cfg(feature = "acacia-ui")]
         fn acacia_ui_element_get_text();
-        #[cfg(feature = "engine-package-ui")]
+        #[cfg(feature = "acacia-ui")]
         fn acacia_ui_element_has_class();
-        #[cfg(feature = "engine-package-ui")]
+        #[cfg(feature = "acacia-ui")]
         fn acacia_ui_element_remove_class();
-        #[cfg(feature = "engine-package-ui")]
+        #[cfg(feature = "acacia-ui")]
         fn acacia_ui_element_set_attribute();
-        #[cfg(feature = "engine-package-ui")]
+        #[cfg(feature = "acacia-ui")]
         fn acacia_ui_element_set_style();
-        #[cfg(feature = "engine-package-ui")]
+        #[cfg(feature = "acacia-ui")]
         fn acacia_ui_element_set_text();
-        #[cfg(feature = "engine-package-ui")]
+        #[cfg(feature = "acacia-ui")]
         fn acacia_ui_events_read();
-        #[cfg(feature = "engine-package-ui")]
+        #[cfg(feature = "acacia-ui")]
         fn acacia_ui_free_string();
-        #[cfg(feature = "engine-package-ui")]
+        #[cfg(feature = "acacia-ui")]
         fn acacia_ui_hit_test();
-        #[cfg(feature = "engine-package-ui")]
+        #[cfg(feature = "acacia-ui")]
         fn acacia_ui_hit_test_window();
-        #[cfg(feature = "engine-package-ui")]
+        #[cfg(feature = "acacia-ui")]
         fn acacia_ui_query();
-        #[cfg(feature = "engine-package-ui")]
+        #[cfg(feature = "acacia-ui")]
         fn acacia_ui_query_on();
-        #[cfg(feature = "engine-package-video")]
+        #[cfg(feature = "acacia-video")]
         fn acacia_video_events_read();
-        #[cfg(feature = "engine-package-video")]
+        #[cfg(feature = "acacia-video")]
         fn acacia_video_player_clear_clip();
-        #[cfg(feature = "engine-package-video")]
+        #[cfg(feature = "acacia-video")]
         fn acacia_video_player_get();
-        #[cfg(feature = "engine-package-video")]
+        #[cfg(feature = "acacia-video")]
         fn acacia_video_player_seek();
-        #[cfg(feature = "engine-package-video")]
+        #[cfg(feature = "acacia-video")]
         fn acacia_video_player_seek_frame();
-        #[cfg(feature = "engine-package-video")]
+        #[cfg(feature = "acacia-video")]
         fn acacia_video_player_set();
-        #[cfg(feature = "engine-package-video")]
+        #[cfg(feature = "acacia-video")]
         fn acacia_video_player_set_clip();
-        #[cfg(feature = "engine-package-window")]
+        #[cfg(feature = "internal-window")]
         fn acacia_window_create();
-        #[cfg(feature = "engine-package-window")]
+        #[cfg(feature = "internal-window")]
         fn acacia_window_exists();
-        #[cfg(feature = "engine-package-window")]
+        #[cfg(feature = "internal-window")]
         fn acacia_window_get_cursor_lock_mode_by_id();
-        #[cfg(feature = "engine-package-window")]
+        #[cfg(feature = "internal-window")]
         fn acacia_window_get_height_by_id();
-        #[cfg(feature = "engine-package-window")]
+        #[cfg(feature = "internal-window")]
         fn acacia_window_get_mode_by_id();
-        #[cfg(feature = "engine-package-window")]
+        #[cfg(feature = "internal-window")]
         fn acacia_window_get_scale_factor_by_id();
-        #[cfg(feature = "engine-package-window")]
+        #[cfg(feature = "internal-window")]
         fn acacia_window_get_title_by_id();
-        #[cfg(feature = "engine-package-window")]
+        #[cfg(feature = "internal-window")]
         fn acacia_window_get_width_by_id();
-        #[cfg(feature = "engine-package-window")]
+        #[cfg(feature = "internal-window")]
         fn acacia_window_is_close_requested_by_id();
-        #[cfg(feature = "engine-package-window")]
+        #[cfg(feature = "internal-window")]
         fn acacia_window_is_cursor_visible_by_id();
-        #[cfg(feature = "engine-package-window")]
+        #[cfg(feature = "internal-window")]
         fn acacia_window_is_focused_by_id();
-        #[cfg(feature = "engine-package-window")]
+        #[cfg(feature = "internal-window")]
         fn acacia_window_is_minimized_by_id();
-        #[cfg(feature = "engine-package-window")]
+        #[cfg(feature = "internal-window")]
         fn acacia_window_is_resizable_by_id();
-        #[cfg(feature = "engine-package-window")]
+        #[cfg(feature = "internal-window")]
         fn acacia_window_is_resized_this_frame_by_id();
-        #[cfg(feature = "engine-package-window")]
+        #[cfg(feature = "internal-window")]
         fn acacia_window_is_text_input_enabled_by_id();
-        #[cfg(feature = "engine-package-window")]
+        #[cfg(feature = "internal-window")]
         fn acacia_window_is_vsync_enabled_by_id();
-        #[cfg(feature = "engine-package-window")]
+        #[cfg(feature = "internal-window")]
         fn acacia_window_primary_id();
-        #[cfg(feature = "engine-package-window")]
+        #[cfg(feature = "internal-window")]
         fn acacia_window_request_close_by_id();
-        #[cfg(feature = "engine-package-window")]
+        #[cfg(feature = "internal-window")]
         fn acacia_window_set_cursor_lock_mode_by_id();
-        #[cfg(feature = "engine-package-window")]
+        #[cfg(feature = "internal-window")]
         fn acacia_window_set_cursor_visible_by_id();
-        #[cfg(feature = "engine-package-window")]
+        #[cfg(feature = "internal-window")]
         fn acacia_window_set_mode_by_id();
-        #[cfg(feature = "engine-package-window")]
+        #[cfg(feature = "internal-window")]
         fn acacia_window_set_resizable_by_id();
-        #[cfg(feature = "engine-package-window")]
+        #[cfg(feature = "internal-window")]
         fn acacia_window_set_size_by_id();
-        #[cfg(feature = "engine-package-window")]
+        #[cfg(feature = "internal-window")]
         fn acacia_window_set_text_input_enabled_by_id();
-        #[cfg(feature = "engine-package-window")]
+        #[cfg(feature = "internal-window")]
         fn acacia_window_set_title_by_id();
-        #[cfg(feature = "engine-package-window")]
+        #[cfg(feature = "internal-window")]
         fn acacia_window_set_vsync_by_id();
-        #[cfg(feature = "engine-package-window")]
+        #[cfg(feature = "internal-window")]
         fn acacia_windows_count();
-        #[cfg(feature = "engine-package-window")]
+        #[cfg(feature = "internal-window")]
         fn acacia_windows_get_ids();
     }
-    #[cfg(feature = "engine-package-animation-3d")]
+    #[cfg(feature = "acacia-animation")]
     black_box(acacia_animation_clip_duration as *const () as usize);
-    #[cfg(feature = "engine-package-animation-3d")]
+    #[cfg(feature = "acacia-animation")]
     black_box(acacia_animation_clip_sample_rate as *const () as usize);
-    #[cfg(feature = "engine-package-animation-3d")]
+    #[cfg(feature = "acacia-animation")]
     black_box(acacia_animation_clip_track_count as *const () as usize);
-    #[cfg(feature = "engine-package-animation-2d")]
+    #[cfg(feature = "acacia-animation")]
     black_box(acacia_animator2d_current_frame as *const () as usize);
-    #[cfg(feature = "engine-package-animation-2d")]
+    #[cfg(feature = "acacia-animation")]
     black_box(acacia_animator2d_just_finished as *const () as usize);
-    #[cfg(feature = "engine-package-animation-2d")]
+    #[cfg(feature = "acacia-animation")]
     black_box(acacia_animator2d_pause as *const () as usize);
-    #[cfg(feature = "engine-package-animation-2d")]
+    #[cfg(feature = "acacia-animation")]
     black_box(acacia_animator2d_play as *const () as usize);
-    #[cfg(feature = "engine-package-animation-2d")]
+    #[cfg(feature = "acacia-animation")]
     black_box(acacia_animator2d_resume as *const () as usize);
-    #[cfg(feature = "engine-package-animation-2d")]
+    #[cfg(feature = "acacia-animation")]
     black_box(acacia_animator2d_set_speed as *const () as usize);
-    #[cfg(feature = "engine-package-animation-3d")]
+    #[cfg(feature = "acacia-animation")]
     black_box(acacia_animator3d_get_bool as *const () as usize);
-    #[cfg(feature = "engine-package-animation-3d")]
+    #[cfg(feature = "acacia-animation")]
     black_box(acacia_animator3d_get_enabled as *const () as usize);
-    #[cfg(feature = "engine-package-animation-3d")]
+    #[cfg(feature = "acacia-animation")]
     black_box(acacia_animator3d_get_float as *const () as usize);
-    #[cfg(feature = "engine-package-animation-3d")]
+    #[cfg(feature = "acacia-animation")]
     black_box(acacia_animator3d_get_int as *const () as usize);
-    #[cfg(feature = "engine-package-animation-3d")]
+    #[cfg(feature = "acacia-animation")]
     black_box(acacia_animator3d_get_root_motion_delta as *const () as usize);
-    #[cfg(feature = "engine-package-animation-3d")]
+    #[cfg(feature = "acacia-animation")]
     black_box(acacia_animator3d_get_root_motion_mode as *const () as usize);
-    #[cfg(feature = "engine-package-animation-3d")]
+    #[cfg(feature = "acacia-animation")]
     black_box(acacia_animator3d_get_speed as *const () as usize);
-    #[cfg(feature = "engine-package-animation-3d")]
+    #[cfg(feature = "acacia-animation")]
     black_box(acacia_animator3d_get_vec3 as *const () as usize);
-    #[cfg(feature = "engine-package-animation-3d")]
+    #[cfg(feature = "acacia-animation")]
     black_box(acacia_animator3d_is_montage_active as *const () as usize);
-    #[cfg(feature = "engine-package-animation-3d")]
+    #[cfg(feature = "acacia-animation")]
     black_box(acacia_animator3d_is_tag_active as *const () as usize);
-    #[cfg(feature = "engine-package-animation-3d")]
+    #[cfg(feature = "acacia-animation")]
     black_box(acacia_animator3d_montage_jump as *const () as usize);
-    #[cfg(feature = "engine-package-animation-3d")]
+    #[cfg(feature = "acacia-animation")]
     black_box(acacia_animator3d_play_montage as *const () as usize);
-    #[cfg(feature = "engine-package-animation-3d")]
+    #[cfg(feature = "acacia-animation")]
     black_box(acacia_animator3d_set_bool as *const () as usize);
-    #[cfg(feature = "engine-package-animation-3d")]
+    #[cfg(feature = "acacia-animation")]
     black_box(acacia_animator3d_set_enabled as *const () as usize);
-    #[cfg(feature = "engine-package-animation-3d")]
+    #[cfg(feature = "acacia-animation")]
     black_box(acacia_animator3d_set_float as *const () as usize);
-    #[cfg(feature = "engine-package-animation-3d")]
+    #[cfg(feature = "acacia-animation")]
     black_box(acacia_animator3d_set_int as *const () as usize);
-    #[cfg(feature = "engine-package-animation-3d")]
+    #[cfg(feature = "acacia-animation")]
     black_box(acacia_animator3d_set_root_motion_mode as *const () as usize);
-    #[cfg(feature = "engine-package-animation-3d")]
+    #[cfg(feature = "acacia-animation")]
     black_box(acacia_animator3d_set_speed as *const () as usize);
-    #[cfg(feature = "engine-package-animation-3d")]
+    #[cfg(feature = "acacia-animation")]
     black_box(acacia_animator3d_set_trigger as *const () as usize);
-    #[cfg(feature = "engine-package-animation-3d")]
+    #[cfg(feature = "acacia-animation")]
     black_box(acacia_animator3d_set_vec3 as *const () as usize);
-    #[cfg(feature = "engine-package-animation-3d")]
+    #[cfg(feature = "acacia-animation")]
     black_box(acacia_animator3d_stop_montage as *const () as usize);
     black_box(acacia_asset_add_catalog as *const () as usize);
     black_box(acacia_asset_dependency_count_ref as *const () as usize);
@@ -1720,348 +1720,348 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_asset_type_compatible_ref as *const () as usize);
     black_box(acacia_asset_type_name_ref as *const () as usize);
     black_box(acacia_asset_unload_label as *const () as usize);
-    #[cfg(feature = "engine-package-audio")]
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_clip_channels as *const () as usize);
-    #[cfg(feature = "engine-package-audio")]
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_clip_duration as *const () as usize);
-    #[cfg(feature = "engine-package-audio")]
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_clip_load_type as *const () as usize);
-    #[cfg(feature = "engine-package-audio")]
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_clip_sample_rate as *const () as usize);
-    #[cfg(feature = "engine-package-audio")]
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_get_dsp_time as *const () as usize);
-    #[cfg(feature = "engine-package-audio")]
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_get_master_volume as *const () as usize);
-    #[cfg(feature = "engine-package-audio")]
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_get_paused as *const () as usize);
-    #[cfg(feature = "engine-package-audio")]
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_get_speed_of_sound as *const () as usize);
-    #[cfg(feature = "engine-package-audio-2d")]
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_listener2d_get_volume as *const () as usize);
-    #[cfg(feature = "engine-package-audio-2d")]
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_listener2d_set_volume as *const () as usize);
-    #[cfg(feature = "engine-package-audio-3d")]
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_listener3d_get_volume as *const () as usize);
-    #[cfg(feature = "engine-package-audio-3d")]
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_listener3d_set_volume as *const () as usize);
-    #[cfg(feature = "engine-package-audio")]
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_mixer_get_bus_muted as *const () as usize);
-    #[cfg(feature = "engine-package-audio")]
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_mixer_get_bus_paused as *const () as usize);
-    #[cfg(feature = "engine-package-audio")]
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_mixer_get_bus_volume as *const () as usize);
-    #[cfg(feature = "engine-package-audio")]
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_mixer_set_bus_muted as *const () as usize);
-    #[cfg(feature = "engine-package-audio")]
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_mixer_set_bus_paused as *const () as usize);
-    #[cfg(feature = "engine-package-audio")]
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_mixer_set_bus_volume as *const () as usize);
-    #[cfg(feature = "engine-package-audio")]
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_play as *const () as usize);
-    #[cfg(feature = "engine-package-audio-3d")]
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_play_at as *const () as usize);
-    #[cfg(feature = "engine-package-audio-2d")]
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_play_at_2d as *const () as usize);
-    #[cfg(feature = "engine-package-audio")]
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_set_master_volume as *const () as usize);
-    #[cfg(feature = "engine-package-audio")]
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_set_paused as *const () as usize);
-    #[cfg(feature = "engine-package-audio")]
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_set_speed_of_sound as *const () as usize);
-    #[cfg(feature = "engine-package-audio-2d")]
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_source2d_add as *const () as usize);
-    #[cfg(feature = "engine-package-audio-2d")]
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_source2d_clear_sound as *const () as usize);
-    #[cfg(feature = "engine-package-audio-2d")]
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_source2d_get as *const () as usize);
-    #[cfg(feature = "engine-package-audio-2d")]
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_source2d_has_sound as *const () as usize);
-    #[cfg(feature = "engine-package-audio-2d")]
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_source2d_pause_all as *const () as usize);
-    #[cfg(feature = "engine-package-audio-2d")]
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_source2d_play as *const () as usize);
-    #[cfg(feature = "engine-package-audio-2d")]
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_source2d_resume_all as *const () as usize);
-    #[cfg(feature = "engine-package-audio-2d")]
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_source2d_set as *const () as usize);
-    #[cfg(feature = "engine-package-audio-2d")]
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_source2d_set_sound as *const () as usize);
-    #[cfg(feature = "engine-package-audio-2d")]
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_source2d_stop_all as *const () as usize);
-    #[cfg(feature = "engine-package-audio-3d")]
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_source3d_add as *const () as usize);
-    #[cfg(feature = "engine-package-audio-3d")]
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_source3d_clear_sound as *const () as usize);
-    #[cfg(feature = "engine-package-audio-3d")]
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_source3d_get as *const () as usize);
-    #[cfg(feature = "engine-package-audio-3d")]
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_source3d_has_sound as *const () as usize);
-    #[cfg(feature = "engine-package-audio-3d")]
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_source3d_pause_all as *const () as usize);
-    #[cfg(feature = "engine-package-audio-3d")]
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_source3d_play as *const () as usize);
-    #[cfg(feature = "engine-package-audio-3d")]
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_source3d_resume_all as *const () as usize);
-    #[cfg(feature = "engine-package-audio-3d")]
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_source3d_set as *const () as usize);
-    #[cfg(feature = "engine-package-audio-3d")]
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_source3d_set_sound as *const () as usize);
-    #[cfg(feature = "engine-package-audio-3d")]
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_source3d_stop_all as *const () as usize);
-    #[cfg(feature = "engine-package-audio")]
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_voice_get_pan as *const () as usize);
-    #[cfg(feature = "engine-package-audio")]
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_voice_get_pitch as *const () as usize);
-    #[cfg(feature = "engine-package-audio")]
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_voice_get_state as *const () as usize);
-    #[cfg(feature = "engine-package-audio")]
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_voice_get_volume as *const () as usize);
-    #[cfg(feature = "engine-package-audio")]
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_voice_is_finished as *const () as usize);
-    #[cfg(feature = "engine-package-audio")]
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_voice_pause as *const () as usize);
-    #[cfg(feature = "engine-package-audio")]
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_voice_resume as *const () as usize);
-    #[cfg(feature = "engine-package-audio")]
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_voice_set_pan as *const () as usize);
-    #[cfg(feature = "engine-package-audio")]
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_voice_set_pitch as *const () as usize);
-    #[cfg(feature = "engine-package-audio")]
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_voice_set_volume as *const () as usize);
-    #[cfg(feature = "engine-package-audio")]
+    #[cfg(feature = "acacia-audio")]
     black_box(acacia_audio_voice_stop as *const () as usize);
-    #[cfg(feature = "engine-package-rendering-3d")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_billboard_renderer_get as *const () as usize);
-    #[cfg(feature = "engine-package-rendering-3d")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_billboard_renderer_set as *const () as usize);
     black_box(acacia_binary_asset_bytes as *const () as usize);
     black_box(acacia_binary_asset_len as *const () as usize);
-    #[cfg(feature = "engine-package-physics-2d")]
+    #[cfg(feature = "acacia-physics2d")]
     black_box(acacia_box_collider_2d_get as *const () as usize);
-    #[cfg(feature = "engine-package-physics-2d")]
+    #[cfg(feature = "acacia-physics2d")]
     black_box(acacia_box_collider_2d_set as *const () as usize);
-    #[cfg(feature = "engine-package-physics-3d")]
+    #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_box_collider_get as *const () as usize);
-    #[cfg(feature = "engine-package-physics-3d")]
+    #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_box_collider_set as *const () as usize);
-    #[cfg(feature = "engine-package-core-2d")]
+    #[cfg(feature = "internal-core2d")]
     black_box(acacia_camera2d_get as *const () as usize);
-    #[cfg(feature = "engine-package-core-2d")]
+    #[cfg(feature = "internal-core2d")]
     black_box(acacia_camera2d_screen_to_world as *const () as usize);
-    #[cfg(feature = "engine-package-core-2d")]
+    #[cfg(feature = "internal-core2d")]
     black_box(acacia_camera2d_set as *const () as usize);
-    #[cfg(feature = "engine-package-core-2d")]
+    #[cfg(feature = "internal-core2d")]
     black_box(acacia_camera2d_world_to_screen as *const () as usize);
-    #[cfg(feature = "engine-package-rendering-3d")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_camera3d_add_overlay as *const () as usize);
-    #[cfg(feature = "engine-package-rendering-3d")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_camera3d_clear_overlays as *const () as usize);
-    #[cfg(feature = "engine-package-rendering-3d")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_camera3d_get as *const () as usize);
-    #[cfg(feature = "engine-package-rendering-3d")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_camera3d_get_culling_mask as *const () as usize);
-    #[cfg(feature = "engine-package-rendering-3d")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_camera3d_get_main as *const () as usize);
-    #[cfg(feature = "engine-package-rendering-3d")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_camera3d_get_overlay as *const () as usize);
-    #[cfg(feature = "engine-package-rendering-3d")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_camera3d_get_overlay_count as *const () as usize);
-    #[cfg(feature = "engine-package-rendering-3d")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_camera3d_remove_overlay as *const () as usize);
-    #[cfg(feature = "engine-package-rendering-3d")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_camera3d_screen_point_to_ray as *const () as usize);
-    #[cfg(feature = "engine-package-rendering-3d")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_camera3d_screen_to_world as *const () as usize);
-    #[cfg(feature = "engine-package-rendering-3d")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_camera3d_set as *const () as usize);
-    #[cfg(feature = "engine-package-rendering-3d")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_camera3d_set_culling_mask as *const () as usize);
-    #[cfg(feature = "engine-package-rendering-3d")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_camera3d_world_to_screen as *const () as usize);
-    #[cfg(feature = "engine-package-physics-2d")]
+    #[cfg(feature = "acacia-physics2d")]
     black_box(acacia_capsule_collider_2d_get as *const () as usize);
-    #[cfg(feature = "engine-package-physics-2d")]
+    #[cfg(feature = "acacia-physics2d")]
     black_box(acacia_capsule_collider_2d_set as *const () as usize);
-    #[cfg(feature = "engine-package-physics-3d")]
+    #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_capsule_collider_get as *const () as usize);
-    #[cfg(feature = "engine-package-physics-3d")]
+    #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_capsule_collider_set as *const () as usize);
-    #[cfg(feature = "engine-package-physics-2d")]
+    #[cfg(feature = "acacia-physics2d")]
     black_box(acacia_character_controller2d_get_ground_normal as *const () as usize);
-    #[cfg(feature = "engine-package-physics-2d")]
+    #[cfg(feature = "acacia-physics2d")]
     black_box(acacia_character_controller2d_get_is_grounded as *const () as usize);
-    #[cfg(feature = "engine-package-physics-2d")]
+    #[cfg(feature = "acacia-physics2d")]
     black_box(acacia_character_controller2d_get_velocity as *const () as usize);
-    #[cfg(feature = "engine-package-physics-2d")]
+    #[cfg(feature = "acacia-physics2d")]
     black_box(acacia_character_controller2d_move as *const () as usize);
-    #[cfg(feature = "engine-package-physics-2d")]
+    #[cfg(feature = "acacia-physics2d")]
     black_box(acacia_character_controller2d_set_skin_width as *const () as usize);
-    #[cfg(feature = "engine-package-physics-2d")]
+    #[cfg(feature = "acacia-physics2d")]
     black_box(acacia_character_controller2d_set_slope_limit as *const () as usize);
-    #[cfg(feature = "engine-package-physics-2d")]
+    #[cfg(feature = "acacia-physics2d")]
     black_box(acacia_character_controller2d_set_step_height as *const () as usize);
-    #[cfg(feature = "engine-package-physics-3d")]
+    #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_character_controller3d_get_ground_normal as *const () as usize);
-    #[cfg(feature = "engine-package-physics-3d")]
+    #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_character_controller3d_get_is_grounded as *const () as usize);
-    #[cfg(feature = "engine-package-physics-3d")]
+    #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_character_controller3d_get_velocity as *const () as usize);
-    #[cfg(feature = "engine-package-physics-3d")]
+    #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_character_controller3d_move as *const () as usize);
-    #[cfg(feature = "engine-package-physics-3d")]
+    #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_character_controller3d_set_skin_width as *const () as usize);
-    #[cfg(feature = "engine-package-physics-3d")]
+    #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_character_controller3d_set_slope_limit as *const () as usize);
-    #[cfg(feature = "engine-package-physics-3d")]
+    #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_character_controller3d_set_step_height as *const () as usize);
-    #[cfg(feature = "engine-package-physics-2d")]
+    #[cfg(feature = "acacia-physics2d")]
     black_box(acacia_circle_collider_2d_get as *const () as usize);
-    #[cfg(feature = "engine-package-physics-2d")]
+    #[cfg(feature = "acacia-physics2d")]
     black_box(acacia_circle_collider_2d_set as *const () as usize);
     black_box(acacia_clear_error as *const () as usize);
-    #[cfg(feature = "engine-package-cloth")]
+    #[cfg(feature = "acacia-cloth")]
     black_box(acacia_cloth_add_capsule_collider as *const () as usize);
-    #[cfg(feature = "engine-package-cloth")]
+    #[cfg(feature = "acacia-cloth")]
     black_box(acacia_cloth_add_sphere_collider as *const () as usize);
-    #[cfg(feature = "engine-package-cloth")]
+    #[cfg(feature = "acacia-cloth")]
     black_box(acacia_cloth_set_bend_stiffness as *const () as usize);
-    #[cfg(feature = "engine-package-cloth")]
+    #[cfg(feature = "acacia-cloth")]
     black_box(acacia_cloth_set_coefficients as *const () as usize);
-    #[cfg(feature = "engine-package-cloth")]
+    #[cfg(feature = "acacia-cloth")]
     black_box(acacia_cloth_set_damping as *const () as usize);
-    #[cfg(feature = "engine-package-cloth")]
+    #[cfg(feature = "acacia-cloth")]
     black_box(acacia_cloth_set_external_acceleration as *const () as usize);
-    #[cfg(feature = "engine-package-cloth")]
+    #[cfg(feature = "acacia-cloth")]
     black_box(acacia_cloth_set_friction as *const () as usize);
-    #[cfg(feature = "engine-package-cloth")]
+    #[cfg(feature = "acacia-cloth")]
     black_box(acacia_cloth_set_self_collision_distance as *const () as usize);
-    #[cfg(feature = "engine-package-cloth")]
+    #[cfg(feature = "acacia-cloth")]
     black_box(acacia_cloth_set_solver_frequency as *const () as usize);
-    #[cfg(feature = "engine-package-cloth")]
+    #[cfg(feature = "acacia-cloth")]
     black_box(acacia_cloth_set_stretch_stiffness as *const () as usize);
-    #[cfg(feature = "engine-package-cloth")]
+    #[cfg(feature = "acacia-cloth")]
     black_box(acacia_cloth_set_use_gravity as *const () as usize);
-    #[cfg(feature = "engine-package-cloth")]
+    #[cfg(feature = "acacia-cloth")]
     black_box(acacia_cloth_set_world_collision_distance as *const () as usize);
-    #[cfg(feature = "engine-package-collections")]
+    #[cfg(feature = "acacia-collections")]
     black_box(acacia_collections_bvh_tree_build as *const () as usize);
-    #[cfg(feature = "engine-package-collections")]
+    #[cfg(feature = "acacia-collections")]
     black_box(acacia_collections_bvh_tree_clear as *const () as usize);
-    #[cfg(feature = "engine-package-collections")]
+    #[cfg(feature = "acacia-collections")]
     black_box(acacia_collections_bvh_tree_dispose as *const () as usize);
-    #[cfg(feature = "engine-package-collections")]
+    #[cfg(feature = "acacia-collections")]
     black_box(acacia_collections_bvh_tree_insert as *const () as usize);
-    #[cfg(feature = "engine-package-collections")]
+    #[cfg(feature = "acacia-collections")]
     black_box(acacia_collections_bvh_tree_len as *const () as usize);
-    #[cfg(feature = "engine-package-collections")]
+    #[cfg(feature = "acacia-collections")]
     black_box(acacia_collections_bvh_tree_query_aabb as *const () as usize);
-    #[cfg(feature = "engine-package-collections")]
+    #[cfg(feature = "acacia-collections")]
     black_box(acacia_collections_bvh_tree_raycast as *const () as usize);
-    #[cfg(feature = "engine-package-collections")]
+    #[cfg(feature = "acacia-collections")]
     black_box(acacia_collections_bvh_tree_rebuild as *const () as usize);
-    #[cfg(feature = "engine-package-collections")]
+    #[cfg(feature = "acacia-collections")]
     black_box(acacia_collections_bvh_tree_remove as *const () as usize);
-    #[cfg(feature = "engine-package-collections")]
+    #[cfg(feature = "acacia-collections")]
     black_box(acacia_collections_bvh_tree_update as *const () as usize);
-    #[cfg(feature = "engine-package-collections")]
+    #[cfg(feature = "acacia-collections")]
     black_box(acacia_collections_kd_tree_build as *const () as usize);
-    #[cfg(feature = "engine-package-collections")]
+    #[cfg(feature = "acacia-collections")]
     black_box(acacia_collections_kd_tree_dispose as *const () as usize);
-    #[cfg(feature = "engine-package-collections")]
+    #[cfg(feature = "acacia-collections")]
     black_box(acacia_collections_kd_tree_k_nearest as *const () as usize);
-    #[cfg(feature = "engine-package-collections")]
+    #[cfg(feature = "acacia-collections")]
     black_box(acacia_collections_kd_tree_len as *const () as usize);
-    #[cfg(feature = "engine-package-collections")]
+    #[cfg(feature = "acacia-collections")]
     black_box(acacia_collections_kd_tree_nearest as *const () as usize);
-    #[cfg(feature = "engine-package-collections")]
+    #[cfg(feature = "acacia-collections")]
     black_box(acacia_collections_kd_tree_within_radius as *const () as usize);
-    #[cfg(feature = "engine-package-collections")]
+    #[cfg(feature = "acacia-collections")]
     black_box(acacia_collections_spatial_map_clear as *const () as usize);
-    #[cfg(feature = "engine-package-collections")]
+    #[cfg(feature = "acacia-collections")]
     black_box(acacia_collections_spatial_map_dispose as *const () as usize);
-    #[cfg(feature = "engine-package-collections")]
+    #[cfg(feature = "acacia-collections")]
     black_box(acacia_collections_spatial_map_insert as *const () as usize);
-    #[cfg(feature = "engine-package-collections")]
+    #[cfg(feature = "acacia-collections")]
     black_box(acacia_collections_spatial_map_len as *const () as usize);
-    #[cfg(feature = "engine-package-collections")]
+    #[cfg(feature = "acacia-collections")]
     black_box(acacia_collections_spatial_map_new as *const () as usize);
-    #[cfg(feature = "engine-package-collections")]
+    #[cfg(feature = "acacia-collections")]
     black_box(acacia_collections_spatial_map_query_aabb as *const () as usize);
-    #[cfg(feature = "engine-package-collections")]
+    #[cfg(feature = "acacia-collections")]
     black_box(acacia_collections_spatial_map_query_sphere as *const () as usize);
-    #[cfg(feature = "engine-package-collections")]
+    #[cfg(feature = "acacia-collections")]
     black_box(acacia_collections_spatial_map_rebuild as *const () as usize);
-    #[cfg(feature = "engine-package-collections")]
+    #[cfg(feature = "acacia-collections")]
     black_box(acacia_collections_spatial_map_remove as *const () as usize);
-    #[cfg(feature = "engine-package-collections")]
+    #[cfg(feature = "acacia-collections")]
     black_box(acacia_collections_spatial_map_update as *const () as usize);
-    #[cfg(feature = "engine-package-physics-2d")]
+    #[cfg(feature = "acacia-physics2d")]
     black_box(acacia_collider_2d_get_type as *const () as usize);
-    #[cfg(feature = "engine-package-physics-3d")]
+    #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_collider_get_type as *const () as usize);
-    #[cfg(feature = "engine-package-physics-2d")]
+    #[cfg(feature = "acacia-physics2d")]
     black_box(acacia_collider_props_2d_get as *const () as usize);
-    #[cfg(feature = "engine-package-physics-2d")]
+    #[cfg(feature = "acacia-physics2d")]
     black_box(acacia_collider_props_2d_set as *const () as usize);
-    #[cfg(feature = "engine-package-physics-3d")]
+    #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_collider_props_get as *const () as usize);
-    #[cfg(feature = "engine-package-physics-3d")]
+    #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_collider_props_set as *const () as usize);
-    #[cfg(feature = "engine-package-physics-2d")]
+    #[cfg(feature = "acacia-physics2d")]
     black_box(acacia_collision_matrix_2d_disable as *const () as usize);
-    #[cfg(feature = "engine-package-physics-2d")]
+    #[cfg(feature = "acacia-physics2d")]
     black_box(acacia_collision_matrix_2d_enable as *const () as usize);
-    #[cfg(feature = "engine-package-physics-2d")]
+    #[cfg(feature = "acacia-physics2d")]
     black_box(acacia_collision_matrix_2d_get as *const () as usize);
-    #[cfg(feature = "engine-package-physics-2d")]
+    #[cfg(feature = "acacia-physics2d")]
     black_box(acacia_collision_matrix_2d_set as *const () as usize);
     black_box(acacia_component_at as *const () as usize);
     black_box(acacia_component_count as *const () as usize);
     black_box(acacia_component_exists as *const () as usize);
     black_box(acacia_component_first as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_compute_buffer_create as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_compute_buffer_destroy as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_compute_buffer_get_count as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_compute_buffer_get_data as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_compute_buffer_get_stride as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_compute_buffer_set_data as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_compute_shader_destroy as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_compute_shader_dispatch as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_compute_shader_find_kernel as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_compute_shader_load as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_compute_shader_set_buffer as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_compute_shader_set_float as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_compute_shader_set_int as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_compute_shader_set_texture as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_compute_shader_set_vector as *const () as usize);
-    #[cfg(feature = "engine-package-physics-3d")]
+    #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_cone_collider_get as *const () as usize);
-    #[cfg(feature = "engine-package-physics-3d")]
+    #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_cone_collider_set as *const () as usize);
-    #[cfg(feature = "engine-package-input")]
+    #[cfg(feature = "acacia-input")]
     black_box(acacia_cursor_set_custom as *const () as usize);
-    #[cfg(feature = "engine-package-input")]
+    #[cfg(feature = "acacia-input")]
     black_box(acacia_cursor_set_lock_mode as *const () as usize);
-    #[cfg(feature = "engine-package-input")]
+    #[cfg(feature = "acacia-input")]
     black_box(acacia_cursor_set_visible as *const () as usize);
-    #[cfg(feature = "engine-package-physics-3d")]
+    #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_cylinder_collider_get as *const () as usize);
-    #[cfg(feature = "engine-package-physics-3d")]
+    #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_cylinder_collider_set as *const () as usize);
     black_box(acacia_data_evict as *const () as usize);
     black_box(acacia_data_load as *const () as usize);
@@ -2070,13 +2070,13 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_data_reload as *const () as usize);
     black_box(acacia_debug_draw_line as *const () as usize);
     black_box(acacia_debug_log as *const () as usize);
-    #[cfg(feature = "engine-package-rendering-3d")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_decal_get as *const () as usize);
-    #[cfg(feature = "engine-package-rendering-3d")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_decal_set as *const () as usize);
-    #[cfg(feature = "engine-package-physics-2d")]
+    #[cfg(feature = "acacia-physics2d")]
     black_box(acacia_edge_collider_2d_get as *const () as usize);
-    #[cfg(feature = "engine-package-physics-2d")]
+    #[cfg(feature = "acacia-physics2d")]
     black_box(acacia_edge_collider_2d_set as *const () as usize);
     black_box(acacia_entity_add_component as *const () as usize);
     black_box(acacia_entity_add_instance as *const () as usize);
@@ -2095,54 +2095,54 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_entity_get_child_count_batch as *const () as usize);
     black_box(acacia_entity_get_children_batch as *const () as usize);
     black_box(acacia_entity_get_component as *const () as usize);
-    #[cfg(feature = "engine-package-core-2d")]
+    #[cfg(feature = "internal-core2d")]
     black_box(acacia_entity_get_global_position_2d as *const () as usize);
-    #[cfg(feature = "engine-package-core-2d")]
+    #[cfg(feature = "internal-core2d")]
     black_box(acacia_entity_get_global_position_2d_batch as *const () as usize);
-    #[cfg(feature = "engine-package-rendering-3d")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_entity_get_global_position_3d as *const () as usize);
-    #[cfg(feature = "engine-package-rendering-3d")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_entity_get_global_position_3d_batch as *const () as usize);
-    #[cfg(feature = "engine-package-core-2d")]
+    #[cfg(feature = "internal-core2d")]
     black_box(acacia_entity_get_global_rotation_2d as *const () as usize);
-    #[cfg(feature = "engine-package-core-2d")]
+    #[cfg(feature = "internal-core2d")]
     black_box(acacia_entity_get_global_rotation_2d_batch as *const () as usize);
-    #[cfg(feature = "engine-package-rendering-3d")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_entity_get_global_rotation_3d as *const () as usize);
-    #[cfg(feature = "engine-package-rendering-3d")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_entity_get_global_rotation_3d_batch as *const () as usize);
-    #[cfg(feature = "engine-package-core-2d")]
+    #[cfg(feature = "internal-core2d")]
     black_box(acacia_entity_get_global_transform_2d as *const () as usize);
-    #[cfg(feature = "engine-package-core-2d")]
+    #[cfg(feature = "internal-core2d")]
     black_box(acacia_entity_get_global_transform_2d_batch as *const () as usize);
-    #[cfg(feature = "engine-package-rendering-3d")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_entity_get_global_transform_3d as *const () as usize);
-    #[cfg(feature = "engine-package-rendering-3d")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_entity_get_global_transform_3d_batch as *const () as usize);
     black_box(acacia_entity_get_instance as *const () as usize);
     black_box(acacia_entity_get_instance_count as *const () as usize);
     black_box(acacia_entity_get_layer as *const () as usize);
-    #[cfg(feature = "engine-package-physics-2d")]
+    #[cfg(feature = "acacia-physics2d")]
     black_box(acacia_entity_get_layers_2d as *const () as usize);
     black_box(acacia_entity_get_name as *const () as usize);
     black_box(acacia_entity_get_parent as *const () as usize);
     black_box(acacia_entity_get_parent_batch as *const () as usize);
-    #[cfg(feature = "engine-package-core-2d")]
+    #[cfg(feature = "internal-core2d")]
     black_box(acacia_entity_get_position_2d as *const () as usize);
-    #[cfg(feature = "engine-package-core-2d")]
+    #[cfg(feature = "internal-core2d")]
     black_box(acacia_entity_get_position_2d_batch as *const () as usize);
-    #[cfg(feature = "engine-package-rendering-3d")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_entity_get_position_3d as *const () as usize);
-    #[cfg(feature = "engine-package-rendering-3d")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_entity_get_position_3d_batch as *const () as usize);
-    #[cfg(feature = "engine-package-core-2d")]
+    #[cfg(feature = "internal-core2d")]
     black_box(acacia_entity_get_rotation_2d as *const () as usize);
-    #[cfg(feature = "engine-package-core-2d")]
+    #[cfg(feature = "internal-core2d")]
     black_box(acacia_entity_get_rotation_2d_batch as *const () as usize);
     black_box(acacia_entity_get_tag as *const () as usize);
-    #[cfg(feature = "engine-package-core-2d")]
+    #[cfg(feature = "internal-core2d")]
     black_box(acacia_entity_get_transform_2d as *const () as usize);
-    #[cfg(feature = "engine-package-rendering-3d")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_entity_get_transform_3d as *const () as usize);
     black_box(acacia_entity_has_component as *const () as usize);
     black_box(acacia_entity_is_alive as *const () as usize);
@@ -2154,37 +2154,37 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_entity_set_active as *const () as usize);
     black_box(acacia_entity_set_active_batch as *const () as usize);
     black_box(acacia_entity_set_layer as *const () as usize);
-    #[cfg(feature = "engine-package-physics-2d")]
+    #[cfg(feature = "acacia-physics2d")]
     black_box(acacia_entity_set_layers_2d as *const () as usize);
     black_box(acacia_entity_set_name as *const () as usize);
     black_box(acacia_entity_set_parent as *const () as usize);
     black_box(acacia_entity_set_parent_batch as *const () as usize);
-    #[cfg(feature = "engine-package-core-2d")]
+    #[cfg(feature = "internal-core2d")]
     black_box(acacia_entity_set_position_2d as *const () as usize);
-    #[cfg(feature = "engine-package-core-2d")]
+    #[cfg(feature = "internal-core2d")]
     black_box(acacia_entity_set_position_2d_batch as *const () as usize);
-    #[cfg(feature = "engine-package-rendering-3d")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_entity_set_position_3d as *const () as usize);
-    #[cfg(feature = "engine-package-rendering-3d")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_entity_set_position_3d_batch as *const () as usize);
-    #[cfg(feature = "engine-package-core-2d")]
+    #[cfg(feature = "internal-core2d")]
     black_box(acacia_entity_set_rotation_2d as *const () as usize);
-    #[cfg(feature = "engine-package-core-2d")]
+    #[cfg(feature = "internal-core2d")]
     black_box(acacia_entity_set_rotation_2d_batch as *const () as usize);
     black_box(acacia_entity_set_tag as *const () as usize);
-    #[cfg(feature = "engine-package-core-2d")]
+    #[cfg(feature = "internal-core2d")]
     black_box(acacia_entity_set_transform_2d as *const () as usize);
-    #[cfg(feature = "engine-package-core-2d")]
+    #[cfg(feature = "internal-core2d")]
     black_box(acacia_entity_set_transform_2d_batch as *const () as usize);
-    #[cfg(feature = "engine-package-rendering-3d")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_entity_set_transform_3d as *const () as usize);
-    #[cfg(feature = "engine-package-rendering-3d")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_entity_set_transform_3d_batch as *const () as usize);
     black_box(acacia_field_map_load as *const () as usize);
     black_box(acacia_find_entities_by_tag as *const () as usize);
     black_box(acacia_find_entity_by_name as *const () as usize);
     black_box(acacia_get_last_error as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_graphics_blit as *const () as usize);
     black_box(acacia_group_dispose as *const () as usize);
     black_box(acacia_group_error_count as *const () as usize);
@@ -2200,439 +2200,439 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_handle_progress as *const () as usize);
     black_box(acacia_handle_release as *const () as usize);
     black_box(acacia_handle_state as *const () as usize);
-    #[cfg(feature = "engine-package-physics-3d")]
+    #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_heightfield_collider_set as *const () as usize);
-    #[cfg(feature = "engine-package-input")]
+    #[cfg(feature = "acacia-input")]
     black_box(acacia_input_action_value_kind as *const () as usize);
-    #[cfg(feature = "engine-package-input")]
+    #[cfg(feature = "acacia-input")]
     black_box(acacia_input_action_value_schema_hash as *const () as usize);
-    #[cfg(feature = "engine-package-input")]
+    #[cfg(feature = "acacia-input")]
     black_box(acacia_input_action_value_type_id as *const () as usize);
-    #[cfg(feature = "engine-package-input")]
+    #[cfg(feature = "acacia-input")]
     black_box(acacia_input_active_scheme as *const () as usize);
-    #[cfg(feature = "engine-package-input")]
+    #[cfg(feature = "acacia-input")]
     black_box(acacia_input_consume as *const () as usize);
-    #[cfg(feature = "engine-package-input")]
+    #[cfg(feature = "acacia-input")]
     black_box(acacia_input_context_consumer_bit as *const () as usize);
-    #[cfg(feature = "engine-package-input")]
+    #[cfg(feature = "acacia-input")]
     black_box(acacia_input_device_control_binding_kind as *const () as usize);
-    #[cfg(feature = "engine-package-input")]
+    #[cfg(feature = "acacia-input")]
     black_box(acacia_input_device_control_count as *const () as usize);
-    #[cfg(feature = "engine-package-input")]
+    #[cfg(feature = "acacia-input")]
     black_box(acacia_input_device_control_name as *const () as usize);
-    #[cfg(feature = "engine-package-input")]
+    #[cfg(feature = "acacia-input")]
     black_box(acacia_input_device_control_value_kind as *const () as usize);
-    #[cfg(feature = "engine-package-input")]
+    #[cfg(feature = "acacia-input")]
     black_box(acacia_input_device_control_value_schema_hash as *const () as usize);
-    #[cfg(feature = "engine-package-input")]
+    #[cfg(feature = "acacia-input")]
     black_box(acacia_input_device_control_value_type_id as *const () as usize);
-    #[cfg(feature = "engine-package-input")]
+    #[cfg(feature = "acacia-input")]
     black_box(acacia_input_device_count as *const () as usize);
-    #[cfg(feature = "engine-package-input")]
+    #[cfg(feature = "acacia-input")]
     black_box(acacia_input_device_id as *const () as usize);
-    #[cfg(feature = "engine-package-input")]
+    #[cfg(feature = "acacia-input")]
     black_box(acacia_input_device_name as *const () as usize);
-    #[cfg(feature = "engine-package-input")]
+    #[cfg(feature = "acacia-input")]
     black_box(acacia_input_device_type as *const () as usize);
-    #[cfg(feature = "engine-package-input")]
+    #[cfg(feature = "acacia-input")]
     black_box(acacia_input_drain_events as *const () as usize);
-    #[cfg(feature = "engine-package-input")]
+    #[cfg(feature = "acacia-input")]
     black_box(acacia_input_drain_events_with_payloads as *const () as usize);
-    #[cfg(feature = "engine-package-input")]
+    #[cfg(feature = "acacia-input")]
     black_box(acacia_input_drain_scheme_changes as *const () as usize);
-    #[cfg(feature = "engine-package-input")]
+    #[cfg(feature = "acacia-input")]
     black_box(acacia_input_find_action as *const () as usize);
-    #[cfg(feature = "engine-package-input")]
+    #[cfg(feature = "acacia-input")]
     black_box(acacia_input_gamepad_axis as *const () as usize);
-    #[cfg(feature = "engine-package-input")]
+    #[cfg(feature = "acacia-input")]
     black_box(acacia_input_gamepad_count as *const () as usize);
-    #[cfg(feature = "engine-package-input")]
+    #[cfg(feature = "acacia-input")]
     black_box(acacia_input_gamepad_is_connected as *const () as usize);
-    #[cfg(feature = "engine-package-input")]
+    #[cfg(feature = "acacia-input")]
     black_box(acacia_input_gamepad_is_down as *const () as usize);
-    #[cfg(feature = "engine-package-input")]
+    #[cfg(feature = "acacia-input")]
     black_box(acacia_input_gamepad_is_held as *const () as usize);
-    #[cfg(feature = "engine-package-input")]
+    #[cfg(feature = "acacia-input")]
     black_box(acacia_input_gamepad_is_up as *const () as usize);
-    #[cfg(feature = "engine-package-input")]
+    #[cfg(feature = "acacia-input")]
     black_box(acacia_input_gamepad_model as *const () as usize);
-    #[cfg(feature = "engine-package-input")]
+    #[cfg(feature = "acacia-input")]
     black_box(acacia_input_gamepad_name as *const () as usize);
-    #[cfg(feature = "engine-package-input")]
+    #[cfg(feature = "acacia-input")]
     black_box(acacia_input_get_frame_number as *const () as usize);
-    #[cfg(feature = "engine-package-input")]
+    #[cfg(feature = "acacia-input")]
     black_box(acacia_input_get_frame_timestamp as *const () as usize);
-    #[cfg(feature = "engine-package-input")]
+    #[cfg(feature = "acacia-input")]
     black_box(acacia_input_get_phase as *const () as usize);
-    #[cfg(feature = "engine-package-input")]
+    #[cfg(feature = "acacia-input")]
     black_box(acacia_input_get_value as *const () as usize);
-    #[cfg(feature = "engine-package-input")]
+    #[cfg(feature = "acacia-input")]
     black_box(acacia_input_get_value_bool as *const () as usize);
-    #[cfg(feature = "engine-package-input")]
+    #[cfg(feature = "acacia-input")]
     black_box(acacia_input_get_value_custom as *const () as usize);
-    #[cfg(feature = "engine-package-input")]
+    #[cfg(feature = "acacia-input")]
     black_box(acacia_input_get_value_tagged as *const () as usize);
-    #[cfg(feature = "engine-package-input")]
+    #[cfg(feature = "acacia-input")]
     black_box(acacia_input_get_value_vec2 as *const () as usize);
-    #[cfg(feature = "engine-package-input")]
+    #[cfg(feature = "acacia-input")]
     black_box(acacia_input_has_keyboard as *const () as usize);
-    #[cfg(feature = "engine-package-input")]
+    #[cfg(feature = "acacia-input")]
     black_box(acacia_input_has_mouse as *const () as usize);
-    #[cfg(feature = "engine-package-input")]
+    #[cfg(feature = "acacia-input")]
     black_box(acacia_input_is_pressed as *const () as usize);
-    #[cfg(feature = "engine-package-input")]
+    #[cfg(feature = "acacia-input")]
     black_box(acacia_input_keyboard_is_down as *const () as usize);
-    #[cfg(feature = "engine-package-input")]
+    #[cfg(feature = "acacia-input")]
     black_box(acacia_input_keyboard_is_held as *const () as usize);
-    #[cfg(feature = "engine-package-input")]
+    #[cfg(feature = "acacia-input")]
     black_box(acacia_input_keyboard_is_up as *const () as usize);
-    #[cfg(feature = "engine-package-input")]
+    #[cfg(feature = "acacia-input")]
     black_box(acacia_input_keyboard_text as *const () as usize);
-    #[cfg(feature = "engine-package-input")]
+    #[cfg(feature = "acacia-input")]
     black_box(acacia_input_mouse_delta as *const () as usize);
-    #[cfg(feature = "engine-package-input")]
+    #[cfg(feature = "acacia-input")]
     black_box(acacia_input_mouse_is_down as *const () as usize);
-    #[cfg(feature = "engine-package-input")]
+    #[cfg(feature = "acacia-input")]
     black_box(acacia_input_mouse_is_held as *const () as usize);
-    #[cfg(feature = "engine-package-input")]
+    #[cfg(feature = "acacia-input")]
     black_box(acacia_input_mouse_is_up as *const () as usize);
-    #[cfg(feature = "engine-package-input")]
+    #[cfg(feature = "acacia-input")]
     black_box(acacia_input_mouse_locked as *const () as usize);
-    #[cfg(feature = "engine-package-input")]
+    #[cfg(feature = "acacia-input")]
     black_box(acacia_input_mouse_position as *const () as usize);
-    #[cfg(feature = "engine-package-input")]
+    #[cfg(feature = "acacia-input")]
     black_box(acacia_input_mouse_scroll_delta as *const () as usize);
-    #[cfg(feature = "engine-package-input")]
+    #[cfg(feature = "acacia-input")]
     black_box(acacia_input_mouse_visible as *const () as usize);
-    #[cfg(feature = "engine-package-input")]
+    #[cfg(feature = "acacia-input")]
     black_box(acacia_input_phase_duration as *const () as usize);
-    #[cfg(feature = "engine-package-input")]
+    #[cfg(feature = "acacia-input")]
     black_box(acacia_input_pop_context as *const () as usize);
-    #[cfg(feature = "engine-package-input")]
+    #[cfg(feature = "acacia-input")]
     black_box(acacia_input_press_count as *const () as usize);
-    #[cfg(feature = "engine-package-input")]
+    #[cfg(feature = "acacia-input")]
     black_box(acacia_input_push_context as *const () as usize);
-    #[cfg(feature = "engine-package-input")]
+    #[cfg(feature = "acacia-input")]
     black_box(acacia_input_read_control as *const () as usize);
-    #[cfg(feature = "engine-package-input")]
+    #[cfg(feature = "acacia-input")]
     black_box(acacia_input_read_control_custom as *const () as usize);
-    #[cfg(feature = "engine-package-input")]
+    #[cfg(feature = "acacia-input")]
     black_box(acacia_input_read_history as *const () as usize);
-    #[cfg(feature = "engine-package-input")]
+    #[cfg(feature = "acacia-input")]
     black_box(acacia_input_read_history_with_payloads as *const () as usize);
-    #[cfg(feature = "engine-package-input")]
+    #[cfg(feature = "acacia-input")]
     black_box(acacia_input_set_scheme as *const () as usize);
-    #[cfg(feature = "engine-package-input")]
+    #[cfg(feature = "acacia-input")]
     black_box(acacia_input_was_performed as *const () as usize);
-    #[cfg(feature = "engine-package-input")]
+    #[cfg(feature = "acacia-input")]
     black_box(acacia_input_was_performed_within as *const () as usize);
-    #[cfg(feature = "engine-package-input")]
+    #[cfg(feature = "acacia-input")]
     black_box(acacia_input_was_pressed as *const () as usize);
-    #[cfg(feature = "engine-package-input")]
+    #[cfg(feature = "acacia-input")]
     black_box(acacia_input_was_released as *const () as usize);
-    #[cfg(feature = "engine-package-input")]
+    #[cfg(feature = "acacia-input")]
     black_box(acacia_input_was_released_within as *const () as usize);
-    #[cfg(feature = "engine-package-physics-2d")]
+    #[cfg(feature = "acacia-physics2d")]
     black_box(acacia_joint_2d_get as *const () as usize);
-    #[cfg(feature = "engine-package-physics-2d")]
+    #[cfg(feature = "acacia-physics2d")]
     black_box(acacia_joint_2d_remove as *const () as usize);
-    #[cfg(feature = "engine-package-physics-2d")]
+    #[cfg(feature = "acacia-physics2d")]
     black_box(acacia_joint_2d_set as *const () as usize);
-    #[cfg(feature = "engine-package-physics-3d")]
+    #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_joint_get as *const () as usize);
-    #[cfg(feature = "engine-package-physics-3d")]
+    #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_joint_remove as *const () as usize);
-    #[cfg(feature = "engine-package-physics-3d")]
+    #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_joint_set as *const () as usize);
     black_box(acacia_layer_get_by_name as *const () as usize);
     black_box(acacia_layer_get_name as *const () as usize);
-    #[cfg(feature = "engine-package-lighting-2d")]
+    #[cfg(feature = "acacia-render2d")]
     black_box(acacia_light2d_get as *const () as usize);
-    #[cfg(feature = "engine-package-lighting-2d")]
+    #[cfg(feature = "acacia-render2d")]
     black_box(acacia_light2d_set as *const () as usize);
-    #[cfg(feature = "engine-package-rendering-3d")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_light_get as *const () as usize);
-    #[cfg(feature = "engine-package-rendering-3d")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_light_set as *const () as usize);
-    #[cfg(feature = "engine-package-rendering-3d")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_line_renderer3d_get_enabled as *const () as usize);
-    #[cfg(feature = "engine-package-rendering-3d")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_line_renderer3d_get_position as *const () as usize);
-    #[cfg(feature = "engine-package-rendering-3d")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_line_renderer3d_set_alignment as *const () as usize);
-    #[cfg(feature = "engine-package-rendering-3d")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_line_renderer3d_set_corner_vertices as *const () as usize);
-    #[cfg(feature = "engine-package-rendering-3d")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_line_renderer3d_set_enabled as *const () as usize);
-    #[cfg(feature = "engine-package-rendering-3d")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_line_renderer3d_set_end_cap_vertices as *const () as usize);
-    #[cfg(feature = "engine-package-rendering-3d")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_line_renderer3d_set_end_color as *const () as usize);
-    #[cfg(feature = "engine-package-rendering-3d")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_line_renderer3d_set_end_width as *const () as usize);
-    #[cfg(feature = "engine-package-rendering-3d")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_line_renderer3d_set_point_count as *const () as usize);
-    #[cfg(feature = "engine-package-rendering-3d")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_line_renderer3d_set_position as *const () as usize);
-    #[cfg(feature = "engine-package-rendering-3d")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_line_renderer3d_set_positions as *const () as usize);
-    #[cfg(feature = "engine-package-rendering-3d")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_line_renderer3d_set_start_color as *const () as usize);
-    #[cfg(feature = "engine-package-rendering-3d")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_line_renderer3d_set_start_width as *const () as usize);
-    #[cfg(feature = "engine-package-rendering-3d")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_line_renderer3d_set_texture_mode as *const () as usize);
-    #[cfg(feature = "engine-package-rendering-3d")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_line_renderer3d_set_use_world_space as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_material_asset_base_color as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_material_asset_metallic as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_material_asset_roughness as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_material_create_lit as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_material_create_pbr as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_material_create_stylized as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_material_create_unlit as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_material_destroy as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_material_exists as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_material_get_alpha_mode as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_material_get_base_runtime_texture as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_material_get_base_texture as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_material_get_color as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_material_get_emissive as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_material_get_emissive_strength as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_material_get_emissive_texture as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_material_get_metallic as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_material_get_metallic_roughness_texture as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_material_get_normal_scale as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_material_get_normal_texture as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_material_get_occlusion_strength as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_material_get_occlusion_texture as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_material_get_offset as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_material_get_pipeline_kind as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_material_get_roughness as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_material_get_shininess as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_material_get_stylized_color as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_material_get_stylized_double_sided as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_material_get_stylized_scalar as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_material_get_stylized_texture as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_material_get_tiling as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_material_set_alpha_mode as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_material_set_base_runtime_texture as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_material_set_base_texture as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_material_set_color as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_material_set_emissive as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_material_set_emissive_strength as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_material_set_emissive_texture as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_material_set_metallic as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_material_set_metallic_roughness_texture as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_material_set_normal_scale as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_material_set_normal_texture as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_material_set_occlusion_strength as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_material_set_occlusion_texture as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_material_set_offset as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_material_set_roughness as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_material_set_shininess as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_material_set_stylized_color as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_material_set_stylized_double_sided as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_material_set_stylized_scalar as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_material_set_stylized_texture as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_material_set_tiling as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_mesh_asset_bounds as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_mesh_asset_index_count as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_mesh_asset_vertex_count as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_mesh_create_from_data as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_mesh_create_primitive as *const () as usize);
-    #[cfg(feature = "engine-package-rendering-3d")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_mesh_filter_get as *const () as usize);
-    #[cfg(feature = "engine-package-rendering-3d")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_mesh_filter_set as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_mesh_release as *const () as usize);
-    #[cfg(feature = "engine-package-rendering-3d")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_mesh_renderer_get as *const () as usize);
-    #[cfg(feature = "engine-package-rendering-3d")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_mesh_renderer_set as *const () as usize);
-    #[cfg(feature = "engine-package-rendering-3d")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_mesh_renderer_set_color as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_mesh_update_from_data as *const () as usize);
-    #[cfg(feature = "engine-package-navigation-2d")]
+    #[cfg(feature = "acacia-navigation2d")]
     black_box(acacia_nav_agent2d_get_desired_velocity as *const () as usize);
-    #[cfg(feature = "engine-package-navigation-2d")]
+    #[cfg(feature = "acacia-navigation2d")]
     black_box(acacia_nav_agent2d_get_destination as *const () as usize);
-    #[cfg(feature = "engine-package-navigation-2d")]
+    #[cfg(feature = "acacia-navigation2d")]
     black_box(acacia_nav_agent2d_get_path as *const () as usize);
-    #[cfg(feature = "engine-package-navigation-2d")]
+    #[cfg(feature = "acacia-navigation2d")]
     black_box(acacia_nav_agent2d_get_velocity as *const () as usize);
-    #[cfg(feature = "engine-package-navigation-2d")]
+    #[cfg(feature = "acacia-navigation2d")]
     black_box(acacia_nav_agent2d_has_path as *const () as usize);
-    #[cfg(feature = "engine-package-navigation-2d")]
+    #[cfg(feature = "acacia-navigation2d")]
     black_box(acacia_nav_agent2d_has_reached as *const () as usize);
-    #[cfg(feature = "engine-package-navigation-2d")]
+    #[cfg(feature = "acacia-navigation2d")]
     black_box(acacia_nav_agent2d_move as *const () as usize);
-    #[cfg(feature = "engine-package-navigation-2d")]
+    #[cfg(feature = "acacia-navigation2d")]
     black_box(acacia_nav_agent2d_path_pending as *const () as usize);
-    #[cfg(feature = "engine-package-navigation-2d")]
+    #[cfg(feature = "acacia-navigation2d")]
     black_box(acacia_nav_agent2d_remaining_distance as *const () as usize);
-    #[cfg(feature = "engine-package-navigation-2d")]
+    #[cfg(feature = "acacia-navigation2d")]
     black_box(acacia_nav_agent2d_reset_path as *const () as usize);
-    #[cfg(feature = "engine-package-navigation-2d")]
+    #[cfg(feature = "acacia-navigation2d")]
     black_box(acacia_nav_agent2d_set_destination as *const () as usize);
-    #[cfg(feature = "engine-package-navigation-2d")]
+    #[cfg(feature = "acacia-navigation2d")]
     black_box(acacia_nav_agent2d_warp as *const () as usize);
-    #[cfg(feature = "engine-package-navigation-3d")]
+    #[cfg(feature = "acacia-navigation3d")]
     black_box(acacia_nav_agent_complete_off_mesh_link as *const () as usize);
-    #[cfg(feature = "engine-package-navigation-3d")]
+    #[cfg(feature = "acacia-navigation3d")]
     black_box(acacia_nav_agent_get_current_off_mesh_link as *const () as usize);
-    #[cfg(feature = "engine-package-navigation-3d")]
+    #[cfg(feature = "acacia-navigation3d")]
     black_box(acacia_nav_agent_get_current_off_mesh_link_tag as *const () as usize);
-    #[cfg(feature = "engine-package-navigation-3d")]
+    #[cfg(feature = "acacia-navigation3d")]
     black_box(acacia_nav_agent_get_desired_velocity as *const () as usize);
-    #[cfg(feature = "engine-package-navigation-3d")]
+    #[cfg(feature = "acacia-navigation3d")]
     black_box(acacia_nav_agent_get_destination as *const () as usize);
-    #[cfg(feature = "engine-package-navigation-3d")]
+    #[cfg(feature = "acacia-navigation3d")]
     black_box(acacia_nav_agent_get_path as *const () as usize);
-    #[cfg(feature = "engine-package-navigation-3d")]
+    #[cfg(feature = "acacia-navigation3d")]
     black_box(acacia_nav_agent_get_velocity as *const () as usize);
-    #[cfg(feature = "engine-package-navigation-3d")]
+    #[cfg(feature = "acacia-navigation3d")]
     black_box(acacia_nav_agent_has_path as *const () as usize);
-    #[cfg(feature = "engine-package-navigation-3d")]
+    #[cfg(feature = "acacia-navigation3d")]
     black_box(acacia_nav_agent_has_reached as *const () as usize);
-    #[cfg(feature = "engine-package-navigation-3d")]
+    #[cfg(feature = "acacia-navigation3d")]
     black_box(acacia_nav_agent_is_on_off_mesh_link as *const () as usize);
-    #[cfg(feature = "engine-package-navigation-3d")]
+    #[cfg(feature = "acacia-navigation3d")]
     black_box(acacia_nav_agent_move as *const () as usize);
-    #[cfg(feature = "engine-package-navigation-3d")]
+    #[cfg(feature = "acacia-navigation3d")]
     black_box(acacia_nav_agent_path_pending as *const () as usize);
-    #[cfg(feature = "engine-package-navigation-3d")]
+    #[cfg(feature = "acacia-navigation3d")]
     black_box(acacia_nav_agent_remaining_distance as *const () as usize);
-    #[cfg(feature = "engine-package-navigation-3d")]
+    #[cfg(feature = "acacia-navigation3d")]
     black_box(acacia_nav_agent_reset_path as *const () as usize);
-    #[cfg(feature = "engine-package-navigation-3d")]
+    #[cfg(feature = "acacia-navigation3d")]
     black_box(acacia_nav_agent_set_destination as *const () as usize);
-    #[cfg(feature = "engine-package-navigation-3d")]
+    #[cfg(feature = "acacia-navigation3d")]
     black_box(acacia_nav_agent_warp as *const () as usize);
-    #[cfg(feature = "engine-package-navigation")]
+    #[cfg(feature = "internal-navigation")]
     black_box(acacia_nav_bake_tiled as *const () as usize);
-    #[cfg(feature = "engine-package-navigation")]
+    #[cfg(feature = "internal-navigation")]
     black_box(acacia_nav_bake_tiled_copy_bytes as *const () as usize);
-    #[cfg(feature = "engine-package-navigation")]
+    #[cfg(feature = "internal-navigation")]
     black_box(acacia_nav_bake_tiled_count as *const () as usize);
-    #[cfg(feature = "engine-package-navigation")]
+    #[cfg(feature = "internal-navigation")]
     black_box(acacia_nav_bake_tiled_destroy as *const () as usize);
-    #[cfg(feature = "engine-package-navigation")]
+    #[cfg(feature = "internal-navigation")]
     black_box(acacia_nav_bake_tiled_get_tile as *const () as usize);
-    #[cfg(feature = "engine-package-navigation")]
+    #[cfg(feature = "internal-navigation")]
     black_box(acacia_nav_builder_add_area_modifier as *const () as usize);
-    #[cfg(feature = "engine-package-navigation")]
+    #[cfg(feature = "internal-navigation")]
     black_box(acacia_nav_builder_add_obstacle_box as *const () as usize);
-    #[cfg(feature = "engine-package-navigation")]
+    #[cfg(feature = "internal-navigation")]
     black_box(acacia_nav_builder_add_obstacle_capsule as *const () as usize);
-    #[cfg(feature = "engine-package-navigation")]
+    #[cfg(feature = "internal-navigation")]
     black_box(acacia_nav_builder_add_off_mesh_link as *const () as usize);
-    #[cfg(feature = "engine-package-navigation")]
+    #[cfg(feature = "internal-navigation")]
     black_box(acacia_nav_builder_add_surface as *const () as usize);
-    #[cfg(feature = "engine-package-navigation")]
+    #[cfg(feature = "internal-navigation")]
     black_box(acacia_nav_builder_bake_tiled as *const () as usize);
-    #[cfg(feature = "engine-package-navigation")]
+    #[cfg(feature = "internal-navigation")]
     black_box(acacia_nav_builder_clear as *const () as usize);
-    #[cfg(feature = "engine-package-navigation")]
+    #[cfg(feature = "internal-navigation")]
     black_box(acacia_nav_builder_create as *const () as usize);
-    #[cfg(feature = "engine-package-navigation")]
+    #[cfg(feature = "internal-navigation")]
     black_box(acacia_nav_builder_destroy as *const () as usize);
-    #[cfg(feature = "engine-package-navigation")]
+    #[cfg(feature = "internal-navigation")]
     black_box(acacia_nav_debug_get_flags as *const () as usize);
-    #[cfg(feature = "engine-package-navigation")]
+    #[cfg(feature = "internal-navigation")]
     black_box(acacia_nav_debug_get_overlay_alpha as *const () as usize);
-    #[cfg(feature = "engine-package-navigation")]
+    #[cfg(feature = "internal-navigation")]
     black_box(acacia_nav_debug_get_stats as *const () as usize);
-    #[cfg(feature = "engine-package-navigation")]
+    #[cfg(feature = "internal-navigation")]
     black_box(acacia_nav_debug_loaded_agent_types as *const () as usize);
-    #[cfg(feature = "engine-package-navigation")]
+    #[cfg(feature = "internal-navigation")]
     black_box(acacia_nav_debug_set_enabled as *const () as usize);
-    #[cfg(feature = "engine-package-navigation")]
+    #[cfg(feature = "internal-navigation")]
     black_box(acacia_nav_debug_set_flags as *const () as usize);
-    #[cfg(feature = "engine-package-navigation")]
+    #[cfg(feature = "internal-navigation")]
     black_box(acacia_nav_debug_set_overlay_alpha as *const () as usize);
-    #[cfg(feature = "engine-package-navigation")]
+    #[cfg(feature = "internal-navigation")]
     black_box(acacia_nav_find_path as *const () as usize);
-    #[cfg(feature = "engine-package-navigation")]
+    #[cfg(feature = "internal-navigation")]
     black_box(acacia_nav_find_path_async as *const () as usize);
-    #[cfg(feature = "engine-package-navigation")]
+    #[cfg(feature = "internal-navigation")]
     black_box(acacia_nav_get_area_cost as *const () as usize);
-    #[cfg(feature = "engine-package-navigation")]
+    #[cfg(feature = "internal-navigation")]
     black_box(acacia_nav_is_reachable as *const () as usize);
-    #[cfg(feature = "engine-package-navigation")]
+    #[cfg(feature = "internal-navigation")]
     black_box(acacia_nav_path_handle_destroy as *const () as usize);
-    #[cfg(feature = "engine-package-navigation")]
+    #[cfg(feature = "internal-navigation")]
     black_box(acacia_nav_path_handle_is_complete as *const () as usize);
-    #[cfg(feature = "engine-package-navigation")]
+    #[cfg(feature = "internal-navigation")]
     black_box(acacia_nav_path_handle_try_take as *const () as usize);
-    #[cfg(feature = "engine-package-navigation")]
+    #[cfg(feature = "internal-navigation")]
     black_box(acacia_nav_raycast as *const () as usize);
-    #[cfg(feature = "engine-package-navigation")]
+    #[cfg(feature = "internal-navigation")]
     black_box(acacia_nav_sample_position as *const () as usize);
-    #[cfg(feature = "engine-package-navigation")]
+    #[cfg(feature = "internal-navigation")]
     black_box(acacia_nav_set_area_cost as *const () as usize);
-    #[cfg(feature = "engine-package-navigation")]
+    #[cfg(feature = "internal-navigation")]
     black_box(acacia_nav_world_register_tiled as *const () as usize);
-    #[cfg(feature = "engine-package-navigation")]
+    #[cfg(feature = "internal-navigation")]
     black_box(acacia_nav_world_unregister_tiled as *const () as usize);
     black_box(acacia_node_asset_instantiate as *const () as usize);
     black_box(acacia_node_asset_load_ref as *const () as usize);
@@ -2671,238 +2671,262 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_node_load_is_ready as *const () as usize);
     black_box(acacia_node_load_progress as *const () as usize);
     black_box(acacia_node_unload as *const () as usize);
-    #[cfg(feature = "engine-package-persistence")]
+    #[cfg(feature = "acacia-storage")]
     black_box(acacia_options_load as *const () as usize);
-    #[cfg(feature = "engine-package-persistence")]
+    #[cfg(feature = "acacia-storage")]
     black_box(acacia_options_reset as *const () as usize);
-    #[cfg(feature = "engine-package-persistence")]
+    #[cfg(feature = "acacia-storage")]
     black_box(acacia_options_save as *const () as usize);
-    #[cfg(feature = "engine-package-vfx")]
+    #[cfg(feature = "internal-particles")]
     black_box(acacia_particle_collision_events_read as *const () as usize);
-    #[cfg(feature = "engine-package-vfx")]
+    #[cfg(feature = "internal-particles")]
     black_box(acacia_particle_death_events_read as *const () as usize);
-    #[cfg(feature = "engine-package-vfx")]
+    #[cfg(feature = "internal-particles")]
     black_box(acacia_particle_emitter_2d_clear as *const () as usize);
-    #[cfg(feature = "engine-package-vfx")]
+    #[cfg(feature = "internal-particles")]
     black_box(acacia_particle_emitter_2d_emit as *const () as usize);
-    #[cfg(feature = "engine-package-vfx")]
+    #[cfg(feature = "internal-particles")]
     black_box(acacia_particle_emitter_2d_get as *const () as usize);
-    #[cfg(feature = "engine-package-vfx")]
+    #[cfg(feature = "internal-particles")]
     black_box(acacia_particle_emitter_2d_get_particle_count as *const () as usize);
-    #[cfg(feature = "engine-package-vfx")]
+    #[cfg(feature = "internal-particles")]
     black_box(acacia_particle_emitter_2d_is_playing as *const () as usize);
-    #[cfg(feature = "engine-package-vfx")]
+    #[cfg(feature = "internal-particles")]
     black_box(acacia_particle_emitter_2d_pause as *const () as usize);
-    #[cfg(feature = "engine-package-vfx")]
+    #[cfg(feature = "internal-particles")]
     black_box(acacia_particle_emitter_2d_play as *const () as usize);
-    #[cfg(feature = "engine-package-vfx")]
+    #[cfg(feature = "internal-particles")]
     black_box(acacia_particle_emitter_2d_restart as *const () as usize);
-    #[cfg(feature = "engine-package-vfx")]
+    #[cfg(feature = "internal-particles")]
     black_box(acacia_particle_emitter_2d_set as *const () as usize);
-    #[cfg(feature = "engine-package-vfx")]
+    #[cfg(feature = "internal-particles")]
     black_box(acacia_particle_emitter_2d_stop as *const () as usize);
-    #[cfg(feature = "engine-package-vfx")]
+    #[cfg(feature = "internal-particles")]
     black_box(acacia_particle_emitter_clear as *const () as usize);
-    #[cfg(feature = "engine-package-vfx")]
+    #[cfg(feature = "internal-particles")]
     black_box(acacia_particle_emitter_emit as *const () as usize);
-    #[cfg(feature = "engine-package-vfx")]
+    #[cfg(feature = "internal-particles")]
     black_box(acacia_particle_emitter_get as *const () as usize);
-    #[cfg(feature = "engine-package-vfx")]
+    #[cfg(feature = "internal-particles")]
     black_box(acacia_particle_emitter_get_particle_count as *const () as usize);
-    #[cfg(feature = "engine-package-vfx")]
+    #[cfg(feature = "internal-particles")]
     black_box(acacia_particle_emitter_is_playing as *const () as usize);
-    #[cfg(feature = "engine-package-vfx")]
+    #[cfg(feature = "internal-particles")]
     black_box(acacia_particle_emitter_pause as *const () as usize);
-    #[cfg(feature = "engine-package-vfx")]
+    #[cfg(feature = "internal-particles")]
     black_box(acacia_particle_emitter_play as *const () as usize);
-    #[cfg(feature = "engine-package-vfx")]
+    #[cfg(feature = "internal-particles")]
     black_box(acacia_particle_emitter_restart as *const () as usize);
-    #[cfg(feature = "engine-package-vfx")]
+    #[cfg(feature = "internal-particles")]
     black_box(acacia_particle_emitter_set as *const () as usize);
-    #[cfg(feature = "engine-package-vfx")]
+    #[cfg(feature = "internal-particles")]
     black_box(acacia_particle_emitter_stop as *const () as usize);
-    #[cfg(feature = "engine-package-physics-2d")]
+    #[cfg(feature = "acacia-physics2d")]
     black_box(acacia_physics_2d_get_gravity as *const () as usize);
-    #[cfg(feature = "engine-package-physics-2d")]
+    #[cfg(feature = "acacia-physics2d")]
     black_box(acacia_physics_2d_overlap_box as *const () as usize);
-    #[cfg(feature = "engine-package-physics-2d")]
+    #[cfg(feature = "acacia-physics2d")]
     black_box(acacia_physics_2d_overlap_circle as *const () as usize);
-    #[cfg(feature = "engine-package-physics-2d")]
+    #[cfg(feature = "acacia-physics2d")]
     black_box(acacia_physics_2d_point_inside as *const () as usize);
-    #[cfg(feature = "engine-package-physics-2d")]
+    #[cfg(feature = "acacia-physics2d")]
     black_box(acacia_physics_2d_raycast as *const () as usize);
-    #[cfg(feature = "engine-package-physics-2d")]
+    #[cfg(feature = "acacia-physics2d")]
     black_box(acacia_physics_2d_raycast_all as *const () as usize);
-    #[cfg(feature = "engine-package-physics-2d")]
+    #[cfg(feature = "acacia-physics2d")]
     black_box(acacia_physics_2d_set_gravity as *const () as usize);
-    #[cfg(feature = "engine-package-physics-2d")]
+    #[cfg(feature = "acacia-physics2d")]
     black_box(acacia_physics_2d_shapecast_box as *const () as usize);
-    #[cfg(feature = "engine-package-physics-2d")]
+    #[cfg(feature = "acacia-physics2d")]
     black_box(acacia_physics_2d_shapecast_circle as *const () as usize);
-    #[cfg(feature = "engine-package-physics-3d")]
+    #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_physics_boxcast as *const () as usize);
-    #[cfg(feature = "engine-package-physics-3d")]
+    #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_physics_capsulecast as *const () as usize);
-    #[cfg(feature = "engine-package-physics-3d")]
+    #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_physics_debug_set_enabled as *const () as usize);
-    #[cfg(feature = "engine-package-physics-3d")]
+    #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_physics_debug_set_flags as *const () as usize);
-    #[cfg(feature = "engine-package-physics-3d")]
+    #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_physics_get_gravity as *const () as usize);
-    #[cfg(feature = "engine-package-physics-3d")]
+    #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_physics_overlap_box as *const () as usize);
-    #[cfg(feature = "engine-package-physics-3d")]
+    #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_physics_overlap_capsule as *const () as usize);
-    #[cfg(feature = "engine-package-physics-3d")]
+    #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_physics_overlap_sphere as *const () as usize);
-    #[cfg(feature = "engine-package-physics-3d")]
+    #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_physics_point_inside as *const () as usize);
-    #[cfg(feature = "engine-package-physics-3d")]
+    #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_physics_raycast as *const () as usize);
-    #[cfg(feature = "engine-package-physics-3d")]
+    #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_physics_raycast_all as *const () as usize);
-    #[cfg(feature = "engine-package-physics-3d")]
+    #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_physics_set_gravity as *const () as usize);
-    #[cfg(feature = "engine-package-physics-3d")]
+    #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_physics_spherecast as *const () as usize);
-    #[cfg(feature = "engine-package-physics-2d")]
+    #[cfg(feature = "acacia-physics2d")]
     black_box(acacia_polygon_collider_2d_get_vertex_count as *const () as usize);
-    #[cfg(feature = "engine-package-physics-2d")]
+    #[cfg(feature = "acacia-physics2d")]
     black_box(acacia_polygon_collider_2d_get_vertices as *const () as usize);
-    #[cfg(feature = "engine-package-physics-2d")]
+    #[cfg(feature = "acacia-physics2d")]
     black_box(acacia_polygon_collider_2d_set as *const () as usize);
     black_box(acacia_profiler_begin_scope as *const () as usize);
     black_box(acacia_profiler_end_scope as *const () as usize);
     black_box(acacia_query_begin as *const () as usize);
     black_box(acacia_query_end as *const () as usize);
     black_box(acacia_query_next_archetype as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_readback_get_data as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_readback_poll as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_readback_release as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_readback_request_buffer as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render2d")]
+    black_box(acacia_render2d_atlas_id as *const () as usize);
+    #[cfg(feature = "acacia-render2d")]
+    black_box(acacia_render2d_pixels_per_unit as *const () as usize);
+    #[cfg(feature = "acacia-render2d")]
+    black_box(acacia_render2d_sprite_renderer2d_get_flip_x as *const () as usize);
+    #[cfg(feature = "acacia-render2d")]
+    black_box(acacia_render2d_sprite_renderer2d_get_flip_y as *const () as usize);
+    #[cfg(feature = "acacia-render2d")]
+    black_box(acacia_render2d_sprite_renderer2d_get_sorting_order as *const () as usize);
+    #[cfg(feature = "acacia-render2d")]
+    black_box(acacia_render2d_sprite_renderer2d_get_sprite as *const () as usize);
+    #[cfg(feature = "acacia-render2d")]
+    black_box(acacia_render2d_sprite_renderer2d_get_visible as *const () as usize);
+    #[cfg(feature = "acacia-render2d")]
+    black_box(acacia_render2d_sprite_renderer2d_set_flip_x as *const () as usize);
+    #[cfg(feature = "acacia-render2d")]
+    black_box(acacia_render2d_sprite_renderer2d_set_flip_y as *const () as usize);
+    #[cfg(feature = "acacia-render2d")]
+    black_box(acacia_render2d_sprite_renderer2d_set_sorting_order as *const () as usize);
+    #[cfg(feature = "acacia-render2d")]
+    black_box(acacia_render2d_sprite_renderer2d_set_sprite as *const () as usize);
+    #[cfg(feature = "acacia-render2d")]
+    black_box(acacia_render2d_sprite_renderer2d_set_visible as *const () as usize);
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_render_pipeline_apply_config as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_render_pipeline_apply_config_additive as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_render_pipeline_get_feature_count as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_render_pipeline_get_feature_enabled as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_render_pipeline_get_feature_id as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_render_pipeline_get_feature_name as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_render_pipeline_set_feature_enabled as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_render_texture_create as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_render_texture_destroy as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_render_texture_get_height as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_render_texture_get_width as *const () as usize);
-    #[cfg(feature = "engine-package-physics-2d")]
+    #[cfg(feature = "acacia-physics2d")]
     black_box(acacia_rigidbody2d_apply_force as *const () as usize);
-    #[cfg(feature = "engine-package-physics-2d")]
+    #[cfg(feature = "acacia-physics2d")]
     black_box(acacia_rigidbody2d_apply_force_at_point as *const () as usize);
-    #[cfg(feature = "engine-package-physics-2d")]
+    #[cfg(feature = "acacia-physics2d")]
     black_box(acacia_rigidbody2d_apply_impulse as *const () as usize);
-    #[cfg(feature = "engine-package-physics-2d")]
+    #[cfg(feature = "acacia-physics2d")]
     black_box(acacia_rigidbody2d_apply_impulse_at_point as *const () as usize);
-    #[cfg(feature = "engine-package-physics-2d")]
+    #[cfg(feature = "acacia-physics2d")]
     black_box(acacia_rigidbody2d_apply_torque as *const () as usize);
-    #[cfg(feature = "engine-package-physics-2d")]
+    #[cfg(feature = "acacia-physics2d")]
     black_box(acacia_rigidbody2d_apply_torque_impulse as *const () as usize);
-    #[cfg(feature = "engine-package-physics-2d")]
+    #[cfg(feature = "acacia-physics2d")]
     black_box(acacia_rigidbody2d_get as *const () as usize);
-    #[cfg(feature = "engine-package-physics-2d")]
+    #[cfg(feature = "acacia-physics2d")]
     black_box(acacia_rigidbody2d_get_angular_velocity as *const () as usize);
-    #[cfg(feature = "engine-package-physics-2d")]
+    #[cfg(feature = "acacia-physics2d")]
     black_box(acacia_rigidbody2d_get_linear_velocity as *const () as usize);
-    #[cfg(feature = "engine-package-physics-2d")]
+    #[cfg(feature = "acacia-physics2d")]
     black_box(acacia_rigidbody2d_set as *const () as usize);
-    #[cfg(feature = "engine-package-physics-2d")]
+    #[cfg(feature = "acacia-physics2d")]
     black_box(acacia_rigidbody2d_set_angular_velocity as *const () as usize);
-    #[cfg(feature = "engine-package-physics-2d")]
+    #[cfg(feature = "acacia-physics2d")]
     black_box(acacia_rigidbody2d_set_linear_velocity as *const () as usize);
-    #[cfg(feature = "engine-package-physics-2d")]
+    #[cfg(feature = "acacia-physics2d")]
     black_box(acacia_rigidbody2d_wake_up as *const () as usize);
-    #[cfg(feature = "engine-package-physics-3d")]
+    #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_rigidbody3d_add_force as *const () as usize);
-    #[cfg(feature = "engine-package-physics-3d")]
+    #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_rigidbody3d_add_force_at_point as *const () as usize);
-    #[cfg(feature = "engine-package-physics-3d")]
+    #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_rigidbody3d_add_impulse as *const () as usize);
-    #[cfg(feature = "engine-package-physics-3d")]
+    #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_rigidbody3d_add_impulse_at_point as *const () as usize);
-    #[cfg(feature = "engine-package-physics-3d")]
+    #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_rigidbody3d_add_torque as *const () as usize);
-    #[cfg(feature = "engine-package-physics-3d")]
+    #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_rigidbody3d_add_torque_impulse as *const () as usize);
-    #[cfg(feature = "engine-package-physics-3d")]
+    #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_rigidbody3d_get as *const () as usize);
-    #[cfg(feature = "engine-package-physics-3d")]
+    #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_rigidbody3d_get_angular_velocity as *const () as usize);
-    #[cfg(feature = "engine-package-physics-3d")]
+    #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_rigidbody3d_get_center_of_mass as *const () as usize);
-    #[cfg(feature = "engine-package-physics-3d")]
+    #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_rigidbody3d_get_mass as *const () as usize);
-    #[cfg(feature = "engine-package-physics-3d")]
+    #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_rigidbody3d_get_velocity as *const () as usize);
-    #[cfg(feature = "engine-package-physics-3d")]
+    #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_rigidbody3d_is_sleeping as *const () as usize);
-    #[cfg(feature = "engine-package-physics-3d")]
+    #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_rigidbody3d_move_position as *const () as usize);
-    #[cfg(feature = "engine-package-physics-3d")]
+    #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_rigidbody3d_move_rotation as *const () as usize);
-    #[cfg(feature = "engine-package-physics-3d")]
+    #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_rigidbody3d_set as *const () as usize);
-    #[cfg(feature = "engine-package-physics-3d")]
+    #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_rigidbody3d_set_angular_velocity as *const () as usize);
-    #[cfg(feature = "engine-package-physics-3d")]
+    #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_rigidbody3d_set_velocity as *const () as usize);
-    #[cfg(feature = "engine-package-physics-3d")]
+    #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_rigidbody3d_sleep as *const () as usize);
-    #[cfg(feature = "engine-package-physics-3d")]
+    #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_rigidbody3d_wake_up as *const () as usize);
-    #[cfg(feature = "engine-package-persistence")]
+    #[cfg(feature = "acacia-storage")]
     black_box(acacia_save_async_dispose as *const () as usize);
-    #[cfg(feature = "engine-package-persistence")]
+    #[cfg(feature = "acacia-storage")]
     black_box(acacia_save_async_is_complete as *const () as usize);
-    #[cfg(feature = "engine-package-persistence")]
+    #[cfg(feature = "acacia-storage")]
     black_box(acacia_save_async_take as *const () as usize);
-    #[cfg(feature = "engine-package-persistence")]
+    #[cfg(feature = "acacia-storage")]
     black_box(acacia_save_delete as *const () as usize);
-    #[cfg(feature = "engine-package-persistence")]
+    #[cfg(feature = "acacia-storage")]
     black_box(acacia_save_delete_async as *const () as usize);
-    #[cfg(feature = "engine-package-persistence")]
+    #[cfg(feature = "acacia-storage")]
     black_box(acacia_save_exists as *const () as usize);
-    #[cfg(feature = "engine-package-persistence")]
+    #[cfg(feature = "acacia-storage")]
     black_box(acacia_save_exists_async as *const () as usize);
-    #[cfg(feature = "engine-package-persistence")]
+    #[cfg(feature = "acacia-storage")]
     black_box(acacia_save_list_slots as *const () as usize);
-    #[cfg(feature = "engine-package-persistence")]
+    #[cfg(feature = "acacia-storage")]
     black_box(acacia_save_list_slots_async as *const () as usize);
-    #[cfg(feature = "engine-package-persistence")]
+    #[cfg(feature = "acacia-storage")]
     black_box(acacia_save_read as *const () as usize);
-    #[cfg(feature = "engine-package-persistence")]
+    #[cfg(feature = "acacia-storage")]
     black_box(acacia_save_read_async as *const () as usize);
-    #[cfg(feature = "engine-package-persistence")]
+    #[cfg(feature = "acacia-storage")]
     black_box(acacia_save_write as *const () as usize);
-    #[cfg(feature = "engine-package-persistence")]
+    #[cfg(feature = "acacia-storage")]
     black_box(acacia_save_write_async as *const () as usize);
     black_box(acacia_script_attach as *const () as usize);
     black_box(acacia_script_detach as *const () as usize);
     black_box(acacia_script_get_dynamic_field as *const () as usize);
-    #[cfg(feature = "engine-package-physics")]
+    #[cfg(feature = "internal-physics")]
     black_box(acacia_script_register_collision_callback as *const () as usize);
     black_box(acacia_script_register_field_blob as *const () as usize);
-    #[cfg(feature = "engine-package-physics")]
+    #[cfg(feature = "internal-physics")]
     black_box(acacia_script_register_trigger_callback as *const () as usize);
     black_box(acacia_script_register_type as *const () as usize);
     black_box(acacia_script_set_disallow_multiple as *const () as usize);
@@ -2910,374 +2934,350 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_script_set_enabled as *const () as usize);
     black_box(acacia_script_set_execution_order as *const () as usize);
     black_box(acacia_script_set_required_components as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_shader_asset_entry_point_count as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_shader_asset_name as *const () as usize);
-    #[cfg(feature = "engine-package-lighting-2d")]
+    #[cfg(feature = "acacia-render2d")]
     black_box(acacia_shadow_caster2d_clear as *const () as usize);
-    #[cfg(feature = "engine-package-lighting-2d")]
+    #[cfg(feature = "acacia-render2d")]
     black_box(acacia_shadow_caster2d_get as *const () as usize);
-    #[cfg(feature = "engine-package-lighting-2d")]
+    #[cfg(feature = "acacia-render2d")]
     black_box(acacia_shadow_caster2d_set as *const () as usize);
-    #[cfg(feature = "engine-package-animation-3d")]
+    #[cfg(feature = "acacia-animation")]
     black_box(acacia_skeleton_bone_count as *const () as usize);
-    #[cfg(feature = "engine-package-animation-3d")]
+    #[cfg(feature = "acacia-animation")]
     black_box(acacia_skeleton_get_bone_index as *const () as usize);
-    #[cfg(feature = "engine-package-animation-3d")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_skinned_mesh_renderer_clear_blend_shape_weights as *const () as usize);
-    #[cfg(feature = "engine-package-animation-3d")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_skinned_mesh_renderer_find_blend_shape as *const () as usize);
-    #[cfg(feature = "engine-package-animation-3d")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_skinned_mesh_renderer_get_blend_shape_count as *const () as usize);
-    #[cfg(feature = "engine-package-animation-3d")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_skinned_mesh_renderer_get_blend_shape_name as *const () as usize);
-    #[cfg(feature = "engine-package-animation-3d")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_skinned_mesh_renderer_get_blend_shape_weight as *const () as usize);
-    #[cfg(feature = "engine-package-animation-3d")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_skinned_mesh_renderer_get_blend_shape_weight_index as *const () as usize);
-    #[cfg(feature = "engine-package-animation-3d")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_skinned_mesh_renderer_get_skin_influence_count as *const () as usize);
-    #[cfg(feature = "engine-package-animation-3d")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_skinned_mesh_renderer_get_skin_matrix_count as *const () as usize);
-    #[cfg(feature = "engine-package-animation-3d")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_skinned_mesh_renderer_set_blend_shape_weight as *const () as usize);
-    #[cfg(feature = "engine-package-animation-3d")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_skinned_mesh_renderer_set_blend_shape_weight_index as *const () as usize);
-    #[cfg(feature = "engine-package-animation-3d")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_skinned_mesh_renderer_set_skin_influences as *const () as usize);
-    #[cfg(feature = "engine-package-animation-3d")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_skinned_mesh_renderer_set_skin_matrices as *const () as usize);
-    #[cfg(feature = "engine-package-physics-3d")]
+    #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_sphere_collider_get as *const () as usize);
-    #[cfg(feature = "engine-package-physics-3d")]
+    #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_sphere_collider_set as *const () as usize);
-    #[cfg(feature = "engine-package-rendering-2d")]
-    black_box(acacia_sprite_atlas_id as *const () as usize);
-    #[cfg(feature = "engine-package-rendering-2d")]
-    black_box(acacia_sprite_pixels_per_unit as *const () as usize);
-    #[cfg(feature = "engine-package-rendering-2d")]
-    black_box(acacia_sprite_renderer2d_get_flip_x as *const () as usize);
-    #[cfg(feature = "engine-package-rendering-2d")]
-    black_box(acacia_sprite_renderer2d_get_flip_y as *const () as usize);
-    #[cfg(feature = "engine-package-rendering-2d")]
-    black_box(acacia_sprite_renderer2d_get_sorting_order as *const () as usize);
-    #[cfg(feature = "engine-package-rendering-2d")]
-    black_box(acacia_sprite_renderer2d_get_sprite as *const () as usize);
-    #[cfg(feature = "engine-package-rendering-2d")]
-    black_box(acacia_sprite_renderer2d_get_visible as *const () as usize);
-    #[cfg(feature = "engine-package-rendering-2d")]
-    black_box(acacia_sprite_renderer2d_set_flip_x as *const () as usize);
-    #[cfg(feature = "engine-package-rendering-2d")]
-    black_box(acacia_sprite_renderer2d_set_flip_y as *const () as usize);
-    #[cfg(feature = "engine-package-rendering-2d")]
-    black_box(acacia_sprite_renderer2d_set_sorting_order as *const () as usize);
-    #[cfg(feature = "engine-package-rendering-2d")]
-    black_box(acacia_sprite_renderer2d_set_sprite as *const () as usize);
-    #[cfg(feature = "engine-package-rendering-2d")]
-    black_box(acacia_sprite_renderer2d_set_visible as *const () as usize);
-    #[cfg(feature = "engine-package-terrain")]
+    #[cfg(feature = "acacia-terrain")]
     black_box(acacia_terrain_create_tile as *const () as usize);
-    #[cfg(feature = "engine-package-terrain")]
+    #[cfg(feature = "acacia-terrain")]
     black_box(acacia_terrain_editor_add_height as *const () as usize);
-    #[cfg(feature = "engine-package-terrain")]
+    #[cfg(feature = "acacia-terrain")]
     black_box(acacia_terrain_editor_flatten as *const () as usize);
-    #[cfg(feature = "engine-package-terrain")]
+    #[cfg(feature = "acacia-terrain")]
     black_box(acacia_terrain_editor_paint as *const () as usize);
-    #[cfg(feature = "engine-package-terrain")]
+    #[cfg(feature = "acacia-terrain")]
     black_box(acacia_terrain_editor_set_height as *const () as usize);
-    #[cfg(feature = "engine-package-terrain")]
+    #[cfg(feature = "acacia-terrain")]
     black_box(acacia_terrain_editor_set_hole as *const () as usize);
-    #[cfg(feature = "engine-package-terrain")]
+    #[cfg(feature = "acacia-terrain")]
     black_box(acacia_terrain_editor_smooth as *const () as usize);
-    #[cfg(feature = "engine-package-terrain")]
+    #[cfg(feature = "acacia-terrain")]
     black_box(acacia_terrain_get_grid_size as *const () as usize);
-    #[cfg(feature = "engine-package-terrain")]
+    #[cfg(feature = "acacia-terrain")]
     black_box(acacia_terrain_get_height_range as *const () as usize);
-    #[cfg(feature = "engine-package-terrain")]
+    #[cfg(feature = "acacia-terrain")]
     black_box(acacia_terrain_get_layer_count as *const () as usize);
-    #[cfg(feature = "engine-package-terrain")]
+    #[cfg(feature = "acacia-terrain")]
     black_box(acacia_terrain_get_tile_state as *const () as usize);
-    #[cfg(feature = "engine-package-terrain")]
+    #[cfg(feature = "acacia-terrain")]
     black_box(acacia_terrain_get_tile_world_size as *const () as usize);
-    #[cfg(feature = "engine-package-terrain")]
+    #[cfg(feature = "acacia-terrain")]
     black_box(acacia_terrain_is_hole as *const () as usize);
-    #[cfg(feature = "engine-package-terrain")]
+    #[cfg(feature = "acacia-terrain")]
     black_box(acacia_terrain_raycast as *const () as usize);
-    #[cfg(feature = "engine-package-terrain")]
+    #[cfg(feature = "acacia-terrain")]
     black_box(acacia_terrain_read_heights as *const () as usize);
-    #[cfg(feature = "engine-package-terrain")]
+    #[cfg(feature = "acacia-terrain")]
     black_box(acacia_terrain_release_tile as *const () as usize);
-    #[cfg(feature = "engine-package-terrain")]
+    #[cfg(feature = "acacia-terrain")]
     black_box(acacia_terrain_sample_normal as *const () as usize);
-    #[cfg(feature = "engine-package-terrain")]
+    #[cfg(feature = "acacia-terrain")]
     black_box(acacia_terrain_sample_splat as *const () as usize);
-    #[cfg(feature = "engine-package-terrain")]
+    #[cfg(feature = "acacia-terrain")]
     black_box(acacia_terrain_try_sample_height as *const () as usize);
-    #[cfg(feature = "engine-package-terrain")]
+    #[cfg(feature = "acacia-terrain")]
     black_box(acacia_terrain_update_tile as *const () as usize);
-    #[cfg(feature = "engine-package-terrain")]
+    #[cfg(feature = "acacia-terrain")]
     black_box(acacia_terrain_write_heights as *const () as usize);
     black_box(acacia_text_asset_text as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_texture2d_apply as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_texture2d_create as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_texture2d_destroy as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_texture2d_get_height as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_texture2d_get_pixel as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_texture2d_get_pixels as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_texture2d_get_width as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_texture2d_set_filter_mode as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_texture2d_set_pixel as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_texture2d_set_pixels as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_texture2d_set_wrap_mode as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_texture_asset_format as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_texture_asset_height as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_texture_asset_mip_count as *const () as usize);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     black_box(acacia_texture_asset_width as *const () as usize);
-    #[cfg(feature = "engine-package-rendering-2d")]
+    #[cfg(feature = "acacia-render2d")]
     black_box(acacia_texture_atlas_image_id as *const () as usize);
-    #[cfg(feature = "engine-package-rendering-2d")]
+    #[cfg(feature = "acacia-render2d")]
     black_box(acacia_texture_atlas_sprite_count as *const () as usize);
-    #[cfg(feature = "engine-package-rendering-2d")]
+    #[cfg(feature = "acacia-render2d")]
     black_box(acacia_texture_atlas_sprite_id_at as *const () as usize);
-    #[cfg(feature = "engine-package-rendering-2d")]
+    #[cfg(feature = "acacia-render2d")]
     black_box(acacia_texture_atlas_sprite_id_for_name as *const () as usize);
-    #[cfg(feature = "engine-package-rendering-2d")]
+    #[cfg(feature = "acacia-render2d")]
     black_box(acacia_texture_atlas_sprite_name_at as *const () as usize);
-    #[cfg(feature = "engine-package-navigation")]
+    #[cfg(feature = "internal-navigation")]
     black_box(acacia_tiled_nav_create as *const () as usize);
-    #[cfg(feature = "engine-package-navigation")]
+    #[cfg(feature = "internal-navigation")]
     black_box(acacia_tiled_nav_destroy as *const () as usize);
-    #[cfg(feature = "engine-package-navigation")]
+    #[cfg(feature = "internal-navigation")]
     black_box(acacia_tiled_nav_find_path as *const () as usize);
-    #[cfg(feature = "engine-package-navigation")]
+    #[cfg(feature = "internal-navigation")]
     black_box(acacia_tiled_nav_load_tile_from_bytes as *const () as usize);
-    #[cfg(feature = "engine-package-navigation")]
+    #[cfg(feature = "internal-navigation")]
     black_box(acacia_tiled_nav_set_filesystem_source as *const () as usize);
-    #[cfg(feature = "engine-package-navigation")]
+    #[cfg(feature = "internal-navigation")]
     black_box(acacia_tiled_nav_set_streaming_policy as *const () as usize);
-    #[cfg(feature = "engine-package-navigation")]
+    #[cfg(feature = "internal-navigation")]
     black_box(acacia_tiled_nav_set_streaming_policy_with_retry as *const () as usize);
-    #[cfg(feature = "engine-package-navigation")]
+    #[cfg(feature = "internal-navigation")]
     black_box(acacia_tiled_nav_tick_streaming as *const () as usize);
-    #[cfg(feature = "engine-package-navigation")]
+    #[cfg(feature = "internal-navigation")]
     black_box(acacia_tiled_nav_unload_tile as *const () as usize);
-    #[cfg(feature = "engine-package-tilemap")]
+    #[cfg(feature = "acacia-render2d")]
     black_box(acacia_tilemap_cell_has_collision as *const () as usize);
-    #[cfg(feature = "engine-package-tilemap")]
+    #[cfg(feature = "acacia-render2d")]
     black_box(acacia_tilemap_get_projection as *const () as usize);
-    #[cfg(feature = "engine-package-tilemap")]
+    #[cfg(feature = "acacia-render2d")]
     black_box(acacia_tilemap_get_size as *const () as usize);
-    #[cfg(feature = "engine-package-tilemap")]
+    #[cfg(feature = "acacia-render2d")]
     black_box(acacia_tilemap_get_tile as *const () as usize);
-    #[cfg(feature = "engine-package-tilemap")]
+    #[cfg(feature = "acacia-render2d")]
     black_box(acacia_tilemap_set_tile as *const () as usize);
-    #[cfg(feature = "engine-package-tilemap")]
+    #[cfg(feature = "acacia-render2d")]
     black_box(acacia_tilemap_tile_has_collision as *const () as usize);
-    #[cfg(feature = "engine-package-tilemap")]
+    #[cfg(feature = "acacia-render2d")]
     black_box(acacia_tilemap_tile_property_bool as *const () as usize);
-    #[cfg(feature = "engine-package-tilemap")]
+    #[cfg(feature = "acacia-render2d")]
     black_box(acacia_tilemap_tile_property_f64 as *const () as usize);
-    #[cfg(feature = "engine-package-tilemap")]
+    #[cfg(feature = "acacia-render2d")]
     black_box(acacia_tilemap_tile_property_i64 as *const () as usize);
-    #[cfg(feature = "engine-package-tilemap")]
+    #[cfg(feature = "acacia-render2d")]
     black_box(acacia_tilemap_tile_property_string as *const () as usize);
-    #[cfg(feature = "engine-package-tilemap")]
+    #[cfg(feature = "acacia-render2d")]
     black_box(acacia_tilemap_tile_to_world as *const () as usize);
-    #[cfg(feature = "engine-package-tilemap")]
+    #[cfg(feature = "acacia-render2d")]
     black_box(acacia_tilemap_world_to_tile as *const () as usize);
     black_box(acacia_time_get_elapsed as *const () as usize);
     black_box(acacia_time_get_scale as *const () as usize);
     black_box(acacia_time_set_scale as *const () as usize);
-    #[cfg(feature = "engine-package-rendering-3d")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_trail_renderer3d_get_enabled as *const () as usize);
-    #[cfg(feature = "engine-package-rendering-3d")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_trail_renderer3d_set_autodestruct as *const () as usize);
-    #[cfg(feature = "engine-package-rendering-3d")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_trail_renderer3d_set_emitting as *const () as usize);
-    #[cfg(feature = "engine-package-rendering-3d")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_trail_renderer3d_set_enabled as *const () as usize);
-    #[cfg(feature = "engine-package-rendering-3d")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_trail_renderer3d_set_end_color as *const () as usize);
-    #[cfg(feature = "engine-package-rendering-3d")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_trail_renderer3d_set_end_width as *const () as usize);
-    #[cfg(feature = "engine-package-rendering-3d")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_trail_renderer3d_set_min_vertex_distance as *const () as usize);
-    #[cfg(feature = "engine-package-rendering-3d")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_trail_renderer3d_set_start_color as *const () as usize);
-    #[cfg(feature = "engine-package-rendering-3d")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_trail_renderer3d_set_start_width as *const () as usize);
-    #[cfg(feature = "engine-package-rendering-3d")]
+    #[cfg(feature = "acacia-render3d")]
     black_box(acacia_trail_renderer3d_set_time as *const () as usize);
-    #[cfg(feature = "engine-package-physics-3d")]
+    #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_trimesh_collider_set as *const () as usize);
-    #[cfg(feature = "engine-package-tweening")]
+    #[cfg(feature = "acacia-camera")]
     black_box(acacia_tween_active_count as *const () as usize);
-    #[cfg(feature = "engine-package-tweening")]
+    #[cfg(feature = "acacia-camera")]
     black_box(acacia_tween_complete as *const () as usize);
-    #[cfg(feature = "engine-package-tweening")]
+    #[cfg(feature = "acacia-camera")]
     black_box(acacia_tween_create_color as *const () as usize);
-    #[cfg(feature = "engine-package-tweening")]
+    #[cfg(feature = "acacia-camera")]
     black_box(acacia_tween_create_float as *const () as usize);
-    #[cfg(feature = "engine-package-tweening")]
+    #[cfg(feature = "acacia-camera")]
     black_box(acacia_tween_create_position as *const () as usize);
-    #[cfg(feature = "engine-package-tweening")]
+    #[cfg(feature = "acacia-camera")]
     black_box(acacia_tween_create_rotation as *const () as usize);
-    #[cfg(feature = "engine-package-tweening")]
+    #[cfg(feature = "acacia-camera")]
     black_box(acacia_tween_create_scale as *const () as usize);
-    #[cfg(feature = "engine-package-tweening")]
+    #[cfg(feature = "acacia-camera")]
     black_box(acacia_tween_create_uniform_scale as *const () as usize);
-    #[cfg(feature = "engine-package-tweening")]
+    #[cfg(feature = "acacia-camera")]
     black_box(acacia_tween_debug_list as *const () as usize);
-    #[cfg(feature = "engine-package-tweening")]
+    #[cfg(feature = "acacia-camera")]
     black_box(acacia_tween_drain_completions as *const () as usize);
-    #[cfg(feature = "engine-package-tweening")]
+    #[cfg(feature = "acacia-camera")]
     black_box(acacia_tween_init as *const () as usize);
-    #[cfg(feature = "engine-package-tweening")]
+    #[cfg(feature = "acacia-camera")]
     black_box(acacia_tween_is_active as *const () as usize);
-    #[cfg(feature = "engine-package-tweening")]
+    #[cfg(feature = "acacia-camera")]
     black_box(acacia_tween_kill as *const () as usize);
-    #[cfg(feature = "engine-package-tweening")]
+    #[cfg(feature = "acacia-camera")]
     black_box(acacia_tween_kill_all_for_entity as *const () as usize);
-    #[cfg(feature = "engine-package-tweening")]
+    #[cfg(feature = "acacia-camera")]
     black_box(acacia_tween_pause as *const () as usize);
-    #[cfg(feature = "engine-package-tweening")]
+    #[cfg(feature = "acacia-camera")]
     black_box(acacia_tween_resume as *const () as usize);
-    #[cfg(feature = "engine-package-tweening")]
+    #[cfg(feature = "acacia-camera")]
     black_box(acacia_tween_set_delay as *const () as usize);
-    #[cfg(feature = "engine-package-tweening")]
+    #[cfg(feature = "acacia-camera")]
     black_box(acacia_tween_set_ease as *const () as usize);
-    #[cfg(feature = "engine-package-tweening")]
+    #[cfg(feature = "acacia-camera")]
     black_box(acacia_tween_set_from as *const () as usize);
-    #[cfg(feature = "engine-package-tweening")]
+    #[cfg(feature = "acacia-camera")]
     black_box(acacia_tween_set_loops as *const () as usize);
-    #[cfg(feature = "engine-package-tweening")]
+    #[cfg(feature = "acacia-camera")]
     black_box(acacia_tween_set_on_complete as *const () as usize);
-    #[cfg(feature = "engine-package-ui")]
+    #[cfg(feature = "acacia-ui")]
     black_box(acacia_ui_canvas_add as *const () as usize);
-    #[cfg(feature = "engine-package-ui")]
+    #[cfg(feature = "acacia-ui")]
     black_box(acacia_ui_canvas_get as *const () as usize);
-    #[cfg(feature = "engine-package-ui")]
+    #[cfg(feature = "acacia-ui")]
     black_box(acacia_ui_canvas_remove as *const () as usize);
-    #[cfg(feature = "engine-package-ui")]
+    #[cfg(feature = "acacia-ui")]
     black_box(acacia_ui_canvas_set as *const () as usize);
-    #[cfg(feature = "engine-package-ui")]
+    #[cfg(feature = "acacia-ui")]
     black_box(acacia_ui_canvas_set_markup as *const () as usize);
-    #[cfg(feature = "engine-package-ui")]
+    #[cfg(feature = "acacia-ui")]
     black_box(acacia_ui_element_add_class as *const () as usize);
-    #[cfg(feature = "engine-package-ui")]
+    #[cfg(feature = "acacia-ui")]
     black_box(acacia_ui_element_get_attribute as *const () as usize);
-    #[cfg(feature = "engine-package-ui")]
+    #[cfg(feature = "acacia-ui")]
     black_box(acacia_ui_element_get_pseudo_state as *const () as usize);
-    #[cfg(feature = "engine-package-ui")]
+    #[cfg(feature = "acacia-ui")]
     black_box(acacia_ui_element_get_style as *const () as usize);
-    #[cfg(feature = "engine-package-ui")]
+    #[cfg(feature = "acacia-ui")]
     black_box(acacia_ui_element_get_text as *const () as usize);
-    #[cfg(feature = "engine-package-ui")]
+    #[cfg(feature = "acacia-ui")]
     black_box(acacia_ui_element_has_class as *const () as usize);
-    #[cfg(feature = "engine-package-ui")]
+    #[cfg(feature = "acacia-ui")]
     black_box(acacia_ui_element_remove_class as *const () as usize);
-    #[cfg(feature = "engine-package-ui")]
+    #[cfg(feature = "acacia-ui")]
     black_box(acacia_ui_element_set_attribute as *const () as usize);
-    #[cfg(feature = "engine-package-ui")]
+    #[cfg(feature = "acacia-ui")]
     black_box(acacia_ui_element_set_style as *const () as usize);
-    #[cfg(feature = "engine-package-ui")]
+    #[cfg(feature = "acacia-ui")]
     black_box(acacia_ui_element_set_text as *const () as usize);
-    #[cfg(feature = "engine-package-ui")]
+    #[cfg(feature = "acacia-ui")]
     black_box(acacia_ui_events_read as *const () as usize);
-    #[cfg(feature = "engine-package-ui")]
+    #[cfg(feature = "acacia-ui")]
     black_box(acacia_ui_free_string as *const () as usize);
-    #[cfg(feature = "engine-package-ui")]
+    #[cfg(feature = "acacia-ui")]
     black_box(acacia_ui_hit_test as *const () as usize);
-    #[cfg(feature = "engine-package-ui")]
+    #[cfg(feature = "acacia-ui")]
     black_box(acacia_ui_hit_test_window as *const () as usize);
-    #[cfg(feature = "engine-package-ui")]
+    #[cfg(feature = "acacia-ui")]
     black_box(acacia_ui_query as *const () as usize);
-    #[cfg(feature = "engine-package-ui")]
+    #[cfg(feature = "acacia-ui")]
     black_box(acacia_ui_query_on as *const () as usize);
-    #[cfg(feature = "engine-package-video")]
+    #[cfg(feature = "acacia-video")]
     black_box(acacia_video_events_read as *const () as usize);
-    #[cfg(feature = "engine-package-video")]
+    #[cfg(feature = "acacia-video")]
     black_box(acacia_video_player_clear_clip as *const () as usize);
-    #[cfg(feature = "engine-package-video")]
+    #[cfg(feature = "acacia-video")]
     black_box(acacia_video_player_get as *const () as usize);
-    #[cfg(feature = "engine-package-video")]
+    #[cfg(feature = "acacia-video")]
     black_box(acacia_video_player_seek as *const () as usize);
-    #[cfg(feature = "engine-package-video")]
+    #[cfg(feature = "acacia-video")]
     black_box(acacia_video_player_seek_frame as *const () as usize);
-    #[cfg(feature = "engine-package-video")]
+    #[cfg(feature = "acacia-video")]
     black_box(acacia_video_player_set as *const () as usize);
-    #[cfg(feature = "engine-package-video")]
+    #[cfg(feature = "acacia-video")]
     black_box(acacia_video_player_set_clip as *const () as usize);
-    #[cfg(feature = "engine-package-window")]
+    #[cfg(feature = "internal-window")]
     black_box(acacia_window_create as *const () as usize);
-    #[cfg(feature = "engine-package-window")]
+    #[cfg(feature = "internal-window")]
     black_box(acacia_window_exists as *const () as usize);
-    #[cfg(feature = "engine-package-window")]
+    #[cfg(feature = "internal-window")]
     black_box(acacia_window_get_cursor_lock_mode_by_id as *const () as usize);
-    #[cfg(feature = "engine-package-window")]
+    #[cfg(feature = "internal-window")]
     black_box(acacia_window_get_height_by_id as *const () as usize);
-    #[cfg(feature = "engine-package-window")]
+    #[cfg(feature = "internal-window")]
     black_box(acacia_window_get_mode_by_id as *const () as usize);
-    #[cfg(feature = "engine-package-window")]
+    #[cfg(feature = "internal-window")]
     black_box(acacia_window_get_scale_factor_by_id as *const () as usize);
-    #[cfg(feature = "engine-package-window")]
+    #[cfg(feature = "internal-window")]
     black_box(acacia_window_get_title_by_id as *const () as usize);
-    #[cfg(feature = "engine-package-window")]
+    #[cfg(feature = "internal-window")]
     black_box(acacia_window_get_width_by_id as *const () as usize);
-    #[cfg(feature = "engine-package-window")]
+    #[cfg(feature = "internal-window")]
     black_box(acacia_window_is_close_requested_by_id as *const () as usize);
-    #[cfg(feature = "engine-package-window")]
+    #[cfg(feature = "internal-window")]
     black_box(acacia_window_is_cursor_visible_by_id as *const () as usize);
-    #[cfg(feature = "engine-package-window")]
+    #[cfg(feature = "internal-window")]
     black_box(acacia_window_is_focused_by_id as *const () as usize);
-    #[cfg(feature = "engine-package-window")]
+    #[cfg(feature = "internal-window")]
     black_box(acacia_window_is_minimized_by_id as *const () as usize);
-    #[cfg(feature = "engine-package-window")]
+    #[cfg(feature = "internal-window")]
     black_box(acacia_window_is_resizable_by_id as *const () as usize);
-    #[cfg(feature = "engine-package-window")]
+    #[cfg(feature = "internal-window")]
     black_box(acacia_window_is_resized_this_frame_by_id as *const () as usize);
-    #[cfg(feature = "engine-package-window")]
+    #[cfg(feature = "internal-window")]
     black_box(acacia_window_is_text_input_enabled_by_id as *const () as usize);
-    #[cfg(feature = "engine-package-window")]
+    #[cfg(feature = "internal-window")]
     black_box(acacia_window_is_vsync_enabled_by_id as *const () as usize);
-    #[cfg(feature = "engine-package-window")]
+    #[cfg(feature = "internal-window")]
     black_box(acacia_window_primary_id as *const () as usize);
-    #[cfg(feature = "engine-package-window")]
+    #[cfg(feature = "internal-window")]
     black_box(acacia_window_request_close_by_id as *const () as usize);
-    #[cfg(feature = "engine-package-window")]
+    #[cfg(feature = "internal-window")]
     black_box(acacia_window_set_cursor_lock_mode_by_id as *const () as usize);
-    #[cfg(feature = "engine-package-window")]
+    #[cfg(feature = "internal-window")]
     black_box(acacia_window_set_cursor_visible_by_id as *const () as usize);
-    #[cfg(feature = "engine-package-window")]
+    #[cfg(feature = "internal-window")]
     black_box(acacia_window_set_mode_by_id as *const () as usize);
-    #[cfg(feature = "engine-package-window")]
+    #[cfg(feature = "internal-window")]
     black_box(acacia_window_set_resizable_by_id as *const () as usize);
-    #[cfg(feature = "engine-package-window")]
+    #[cfg(feature = "internal-window")]
     black_box(acacia_window_set_size_by_id as *const () as usize);
-    #[cfg(feature = "engine-package-window")]
+    #[cfg(feature = "internal-window")]
     black_box(acacia_window_set_text_input_enabled_by_id as *const () as usize);
-    #[cfg(feature = "engine-package-window")]
+    #[cfg(feature = "internal-window")]
     black_box(acacia_window_set_title_by_id as *const () as usize);
-    #[cfg(feature = "engine-package-window")]
+    #[cfg(feature = "internal-window")]
     black_box(acacia_window_set_vsync_by_id as *const () as usize);
-    #[cfg(feature = "engine-package-window")]
+    #[cfg(feature = "internal-window")]
     black_box(acacia_windows_count as *const () as usize);
-    #[cfg(feature = "engine-package-window")]
+    #[cfg(feature = "internal-window")]
     black_box(acacia_windows_get_ids as *const () as usize);
 }

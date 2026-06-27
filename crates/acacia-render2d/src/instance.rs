@@ -1,6 +1,6 @@
 //! GPU per-sprite instance struct + its wgpu vertex layout.
 //!
-//! See `crates/acacia-sprite/src/shaders/sprite.wgsl` for the shader side.
+//! See `crates/acacia-render2d/src/shaders/sprite.wgsl` for the shader side.
 
 use bytemuck::{Pod, Zeroable};
 use wgpu::{VertexAttribute, VertexBufferLayout, VertexFormat, VertexStepMode};

@@ -10,7 +10,7 @@
 //! `tilemap_serde`) parses the asset reference from the node file; a
 //! hydration system attaches the decoded data to the component once the
 //! asset is loaded. The handle field is not part of the public spec data
-//! shape but mirrors the way `acacia-sprite::SpriteRenderer` carries
+//! shape but mirrors the way `acacia-render2d::SpriteRenderer` carries
 //! `Handle<Sprite>` alongside the spec fields.
 
 use acacia_ecs::Component;

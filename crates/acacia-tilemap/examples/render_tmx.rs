@@ -40,7 +40,7 @@ use acacia_render::feature::RenderFeature;
 use acacia_render::graph::RenderGraph;
 use acacia_render::target_settings::RenderTargetSettings;
 use acacia_render::RenderPipeline;
-use acacia_sprite::{
+use acacia_render2d::{
     AlphaMode, Camera2D, FilterMode, PixelsPerUnit, Rect2, ScreenSize, SpritePlugin,
     SpriteRenderPlugin, TextureAtlas,
 };

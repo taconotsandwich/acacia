@@ -12,7 +12,7 @@ use std::path::PathBuf;
 use acacia_asset::{ImportContext, Importer, PlatformProfile};
 use acacia_core::AssetId;
 use acacia_import::aseprite_importer::AsepriteImporter;
-use acacia_sprite::sprite_asset::{PlaybackDirection, StoredAnimationClip2D};
+use acacia_render2d::sprite_asset::{PlaybackDirection, StoredAnimationClip2D};
 
 // --- fixture builder --------------------------------------------------------
 

@@ -6,6 +6,7 @@ use acacia_core::AssetId;
 use acacia_import::ImporterRegistry;
 
 use crate::error::CliError;
+use crate::manifest::ProjectManifest;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StagedSidecar {
@@ -36,8 +37,12 @@ pub fn cmd_import_fbx(project_dir: &Path, source_path: &Path) -> Result<ImportFb
     let staged = stage_external_fbx(project_dir, source_path)?;
     let asset_dir = project_dir.join("assets");
     let cache_dir = project_dir.join(".acacia-cache");
+    let manifest = ProjectManifest::load(project_dir)?;
+    let engine_packages = manifest.resolve_engine_packages()?;
 
-    let mut pipeline = ImporterRegistry::with_defaults().into_pipeline(&asset_dir, &cache_dir);
+    let mut pipeline =
+        ImporterRegistry::with_profile_and_packages(Default::default(), &engine_packages)
+            .into_pipeline(&asset_dir, &cache_dir);
     pipeline.load_state()?;
 
     let mut imported_sidecar_ids = Vec::new();

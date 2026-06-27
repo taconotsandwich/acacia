@@ -15,7 +15,7 @@
 use std::sync::OnceLock;
 
 use acacia_gpu::GpuDevice;
-use acacia_sprite::{
+use acacia_render2d::{
     compile_sprite_lit_shader, compile_sprite_shader, create_sprite_pipeline, AlphaMode,
     SpriteInstance, SpritePipelineDescriptor, UNIT_QUAD_INDICES, UNIT_QUAD_VERTICES,
 };
@@ -169,8 +169,8 @@ fn make_normal_map(
     (view, sampler)
 }
 
-fn identity_view_uniform() -> acacia_sprite::ViewUniform {
-    acacia_sprite::ViewUniform {
+fn identity_view_uniform() -> acacia_render2d::ViewUniform {
+    acacia_render2d::ViewUniform {
         view_projection: [
             [1.0, 0.0, 0.0, 0.0],
             [0.0, 1.0, 0.0, 0.0],
@@ -199,13 +199,13 @@ fn make_instance_rotated(
     SpriteInstance {
         affine2_row0: [cos_r * scale, -sin_r * scale, position_x],
         affine2_row1: [sin_r * scale, cos_r * scale, position_y],
-        region_uv: acacia_sprite::pack_region_uv(0.0, 0.0, 1.0, 1.0),
+        region_uv: acacia_render2d::pack_region_uv(0.0, 0.0, 1.0, 1.0),
         pivot: [
-            acacia_sprite::quantize_unorm16(0.5),
-            acacia_sprite::quantize_unorm16(0.5),
+            acacia_render2d::quantize_unorm16(0.5),
+            acacia_render2d::quantize_unorm16(0.5),
         ],
         color: [255, 255, 255, 255],
-        flags_atlas: acacia_sprite::pack_flags_atlas(false, false, 0),
+        flags_atlas: acacia_render2d::pack_flags_atlas(false, false, 0),
     }
 }
 
@@ -350,8 +350,8 @@ fn render_single_sprite_center_pixel(
     let queue = gpu.queue();
 
     let shader = compile_sprite_shader(device);
-    let view_bgl = acacia_sprite::view_bind_group_layout(device);
-    let atlas_bgl = acacia_sprite::atlas_bind_group_layout(device);
+    let view_bgl = acacia_render2d::view_bind_group_layout(device);
+    let atlas_bgl = acacia_render2d::atlas_bind_group_layout(device);
     let pipeline = create_sprite_pipeline(
         device,
         &shader,
@@ -463,8 +463,8 @@ fn shader_compiles_without_panicking() {
 fn pipeline_builds_for_premultiplied_and_straight() {
     let Some(gpu) = try_init_gpu() else { return };
     let shader = compile_sprite_shader(gpu.device());
-    let view_bgl = acacia_sprite::view_bind_group_layout(gpu.device());
-    let atlas_bgl = acacia_sprite::atlas_bind_group_layout(gpu.device());
+    let view_bgl = acacia_render2d::view_bind_group_layout(gpu.device());
+    let atlas_bgl = acacia_render2d::atlas_bind_group_layout(gpu.device());
     for mode in [AlphaMode::Premultiplied, AlphaMode::Straight] {
         let _pipeline = create_sprite_pipeline(
             gpu.device(),
@@ -489,9 +489,9 @@ fn lit_rotated_sprite_rotates_tangent_space_normal() {
     let queue = gpu.queue();
 
     let shader = compile_sprite_lit_shader(device);
-    let view_bgl = acacia_sprite::view_bind_group_layout(device);
-    let atlas_bgl = acacia_sprite::atlas_bind_group_layout(device);
-    let normal_bgl = acacia_sprite::normal_bind_group_layout(device);
+    let view_bgl = acacia_render2d::view_bind_group_layout(device);
+    let atlas_bgl = acacia_render2d::atlas_bind_group_layout(device);
+    let normal_bgl = acacia_render2d::normal_bind_group_layout(device);
     let pipeline = create_sprite_pipeline(
         device,
         &shader,
@@ -517,7 +517,7 @@ fn lit_rotated_sprite_rotates_tangent_space_normal() {
         mip_level_count: 1,
         sample_count: 1,
         dimension: wgpu::TextureDimension::D2,
-        format: acacia_sprite::SPRITE_NORMAL_FORMAT,
+        format: acacia_render2d::SPRITE_NORMAL_FORMAT,
         usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
         view_formats: &[],
     });
@@ -642,8 +642,8 @@ fn single_sprite_renders_centre_pixel_non_black() {
     let queue = gpu.queue();
 
     let shader = compile_sprite_shader(device);
-    let view_bgl = acacia_sprite::view_bind_group_layout(device);
-    let atlas_bgl = acacia_sprite::atlas_bind_group_layout(device);
+    let view_bgl = acacia_render2d::view_bind_group_layout(device);
+    let atlas_bgl = acacia_render2d::atlas_bind_group_layout(device);
     let pipeline = create_sprite_pipeline(
         device,
         &shader,
@@ -775,8 +775,8 @@ fn two_sprites_two_atlases_render_to_separate_halves() {
     let queue = gpu.queue();
 
     let shader = compile_sprite_shader(device);
-    let view_bgl = acacia_sprite::view_bind_group_layout(device);
-    let atlas_bgl = acacia_sprite::atlas_bind_group_layout(device);
+    let view_bgl = acacia_render2d::view_bind_group_layout(device);
+    let atlas_bgl = acacia_render2d::atlas_bind_group_layout(device);
     let pipeline = create_sprite_pipeline(
         device,
         &shader,
@@ -949,8 +949,8 @@ fn rotated_sprite_swaps_top_to_left_and_bottom_to_right() {
     let queue = gpu.queue();
 
     let shader = compile_sprite_shader(device);
-    let view_bgl = acacia_sprite::view_bind_group_layout(device);
-    let atlas_bgl = acacia_sprite::atlas_bind_group_layout(device);
+    let view_bgl = acacia_render2d::view_bind_group_layout(device);
+    let atlas_bgl = acacia_render2d::atlas_bind_group_layout(device);
     let pipeline = create_sprite_pipeline(
         device,
         &shader,

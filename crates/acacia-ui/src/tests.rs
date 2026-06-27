@@ -632,9 +632,9 @@ fn ui_canvas_descriptor_accepts_screen_space_camera_with_camera2d_target() {
     let camera = app.world.spawn();
     let camera_id = app.world.assign_id(camera);
     app.world
-        .register_component::<acacia_sprite::Camera2D>("Camera2D");
+        .register_component::<acacia_render2d::Camera2D>("Camera2D");
     app.world
-        .add_component(camera, acacia_sprite::Camera2D::default());
+        .add_component(camera, acacia_render2d::Camera2D::default());
 
     let registry = app
         .world

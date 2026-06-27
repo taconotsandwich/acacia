@@ -119,8 +119,8 @@ mod tests {
         let pipeline = app.world.get_resource::<RenderPipeline>().unwrap();
         let ids: Vec<&'static str> = pipeline.feature_info().iter().map(|i| i.id).collect();
         assert!(
-            ids.contains(&"acacia::sprite"),
-            "SpriteRenderPlugin failed to register acacia::sprite into RenderPipeline; \
+            ids.contains(&"acacia::render2d"),
+            "SpriteRenderPlugin failed to register acacia::render2d into RenderPipeline; \
              features: {ids:?}"
         );
         assert_eq!(pipeline.feature_count(), 1);
@@ -147,14 +147,14 @@ mod tests {
             ids,
             vec![
                 "acacia::tonemap",
-                "acacia::sprite",
+                "acacia::render2d",
                 "acacia::ui_overlay",
                 "acacia::composite"
             ]
         );
         let sprite = info
             .iter()
-            .find(|feature| feature.id == "acacia::sprite")
+            .find(|feature| feature.id == "acacia::render2d")
             .expect("sprite feature should be registered");
         assert!(sprite
             .produces
@@ -170,7 +170,7 @@ mod tests {
         let sprite = pipeline
             .feature_info()
             .into_iter()
-            .find(|feature| feature.id == "acacia::sprite")
+            .find(|feature| feature.id == "acacia::render2d")
             .expect("sprite feature should be registered");
         assert!(sprite
             .produces
@@ -194,7 +194,7 @@ mod tests {
             ids,
             vec![
                 "acacia::light2d::shadow",
-                "acacia::sprite",
+                "acacia::render2d",
                 "acacia::light2d"
             ]
         );

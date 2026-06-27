@@ -3,7 +3,7 @@
 //! Cross-references the spec at the design notes:
 //! - `Affine2D` composition associativity (formally verifiable property)
 //! - `LocalTransform2D` propagation is correct for an n-parent chain
-//! - `Camera2D` viewport rect formula (lives in acacia-sprite; that crate
+//! - `Camera2D` viewport rect formula (lives in acacia-render2d; that crate
 //!   has its own unit test for the formula. Here we only test the
 //!   ECS-side propagation/associativity properties.)
 

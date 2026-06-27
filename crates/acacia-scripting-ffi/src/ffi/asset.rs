@@ -3,23 +3,23 @@ use std::sync::{Arc, OnceLock};
 
 use dashmap::DashMap;
 
-#[cfg(feature = "engine-package-animation-3d")]
+#[cfg(feature = "acacia-animation")]
 use acacia_animation::AnimationClip3D;
-#[cfg(feature = "engine-package-audio")]
+#[cfg(feature = "acacia-audio")]
 use acacia_audio::{AudioClip, AudioClipLoadType};
 use acacia_core::AssetId;
-#[cfg(feature = "engine-package-rendering")]
+#[cfg(feature = "acacia-render")]
 use acacia_image::Image;
 use acacia_loader::binary_catalog::BinaryCatalog;
 use acacia_loader::catalog::GroupId;
 use acacia_loader::group_handle::GroupHandle;
 use acacia_loader::handle::{HandleState, UntypedHandle};
 use acacia_loader::{AssetServer, BinaryAsset, TextAsset};
-#[cfg(feature = "engine-package-rendering")]
+#[cfg(feature = "acacia-render")]
 use acacia_material::{LitMaterial, PbrMaterial, UnlitMaterial};
-#[cfg(feature = "engine-package-rendering")]
+#[cfg(feature = "acacia-render")]
 use acacia_mesh::Mesh;
-#[cfg(feature = "engine-package-rendering")]
+#[cfg(feature = "acacia-render")]
 use acacia_shader::Shader;
 
 use acacia_scripting_core::error_buffer::set_last_error;
@@ -134,7 +134,7 @@ pub(crate) fn loaded_asset<T: acacia_core::Asset>(handle: u64) -> Option<Arc<T>>
     typed.get()
 }
 
-#[cfg(feature = "engine-package-audio")]
+#[cfg(feature = "acacia-audio")]
 pub(crate) fn typed_asset_handle<T: acacia_core::Asset>(
     handle: u64,
 ) -> Option<acacia_loader::Handle<T>> {
@@ -932,7 +932,7 @@ pub unsafe extern "C" fn acacia_text_asset_text(
 }
 
 /// Width of a loaded `TextureAsset`.
-#[cfg(feature = "engine-package-rendering")]
+#[cfg(feature = "acacia-render")]
 #[no_mangle]
 pub extern "C" fn acacia_texture_asset_width(handle: u64) -> i32 {
     loaded_asset::<Image>(handle)
@@ -944,7 +944,7 @@ pub extern "C" fn acacia_texture_asset_width(handle: u64) -> i32 {
 }
 
 /// Height of a loaded `TextureAsset`.
-#[cfg(feature = "engine-package-rendering")]
+#[cfg(feature = "acacia-render")]
 #[no_mangle]
 pub extern "C" fn acacia_texture_asset_height(handle: u64) -> i32 {
     loaded_asset::<Image>(handle)
@@ -956,7 +956,7 @@ pub extern "C" fn acacia_texture_asset_height(handle: u64) -> i32 {
 }
 
 /// Format of a loaded `TextureAsset`: 0=Rgba8, 1=Bc7, 2=Astc4x4, 3=Etc2.
-#[cfg(feature = "engine-package-rendering")]
+#[cfg(feature = "acacia-render")]
 #[no_mangle]
 pub extern "C" fn acacia_texture_asset_format(handle: u64) -> i32 {
     loaded_asset::<Image>(handle)
@@ -973,7 +973,7 @@ pub extern "C" fn acacia_texture_asset_format(handle: u64) -> i32 {
 }
 
 /// Mip count of a loaded `TextureAsset`.
-#[cfg(feature = "engine-package-rendering")]
+#[cfg(feature = "acacia-render")]
 #[no_mangle]
 pub extern "C" fn acacia_texture_asset_mip_count(handle: u64) -> i32 {
     loaded_asset::<Image>(handle)
@@ -985,7 +985,7 @@ pub extern "C" fn acacia_texture_asset_mip_count(handle: u64) -> i32 {
 }
 
 /// Vertex count of a loaded `MeshAsset`.
-#[cfg(feature = "engine-package-rendering")]
+#[cfg(feature = "acacia-render")]
 #[no_mangle]
 pub extern "C" fn acacia_mesh_asset_vertex_count(handle: u64) -> i32 {
     loaded_asset::<Mesh>(handle)
@@ -997,7 +997,7 @@ pub extern "C" fn acacia_mesh_asset_vertex_count(handle: u64) -> i32 {
 }
 
 /// Index count of a loaded `MeshAsset`.
-#[cfg(feature = "engine-package-rendering")]
+#[cfg(feature = "acacia-render")]
 #[no_mangle]
 pub extern "C" fn acacia_mesh_asset_index_count(handle: u64) -> i32 {
     loaded_asset::<Mesh>(handle)
@@ -1013,7 +1013,7 @@ pub extern "C" fn acacia_mesh_asset_index_count(handle: u64) -> i32 {
 /// # Safety
 ///
 /// `out_ptr` must point to at least six writable f32 values.
-#[cfg(feature = "engine-package-rendering")]
+#[cfg(feature = "acacia-render")]
 #[no_mangle]
 pub unsafe extern "C" fn acacia_mesh_asset_bounds(handle: u64, out_ptr: *mut f32) -> StatusCode {
     if out_ptr.is_null() {
@@ -1039,7 +1039,7 @@ pub unsafe extern "C" fn acacia_mesh_asset_bounds(handle: u64, out_ptr: *mut f32
     StatusCode::Ok
 }
 
-#[cfg(feature = "engine-package-audio")]
+#[cfg(feature = "acacia-audio")]
 #[no_mangle]
 pub extern "C" fn acacia_audio_clip_duration(handle: u64) -> f64 {
     loaded_asset::<AudioClip>(handle)
@@ -1050,7 +1050,7 @@ pub extern "C" fn acacia_audio_clip_duration(handle: u64) -> f64 {
         })
 }
 
-#[cfg(feature = "engine-package-audio")]
+#[cfg(feature = "acacia-audio")]
 #[no_mangle]
 pub extern "C" fn acacia_audio_clip_channels(handle: u64) -> i32 {
     loaded_asset::<AudioClip>(handle)
@@ -1061,7 +1061,7 @@ pub extern "C" fn acacia_audio_clip_channels(handle: u64) -> i32 {
         })
 }
 
-#[cfg(feature = "engine-package-audio")]
+#[cfg(feature = "acacia-audio")]
 #[no_mangle]
 pub extern "C" fn acacia_audio_clip_sample_rate(handle: u64) -> i32 {
     loaded_asset::<AudioClip>(handle)
@@ -1072,7 +1072,7 @@ pub extern "C" fn acacia_audio_clip_sample_rate(handle: u64) -> i32 {
         })
 }
 
-#[cfg(feature = "engine-package-audio")]
+#[cfg(feature = "acacia-audio")]
 #[no_mangle]
 pub extern "C" fn acacia_audio_clip_load_type(handle: u64) -> i32 {
     loaded_asset::<AudioClip>(handle)
@@ -1086,7 +1086,7 @@ pub extern "C" fn acacia_audio_clip_load_type(handle: u64) -> i32 {
         })
 }
 
-#[cfg(feature = "engine-package-rendering")]
+#[cfg(feature = "acacia-render")]
 #[no_mangle]
 pub unsafe extern "C" fn acacia_shader_asset_name(
     handle: u64,
@@ -1101,7 +1101,7 @@ pub unsafe extern "C" fn acacia_shader_asset_name(
     unsafe { copy_utf8(&asset.name, out_ptr, out_len) }
 }
 
-#[cfg(feature = "engine-package-rendering")]
+#[cfg(feature = "acacia-render")]
 #[no_mangle]
 pub extern "C" fn acacia_shader_asset_entry_point_count(handle: u64) -> i32 {
     loaded_asset::<Shader>(handle)
@@ -1117,7 +1117,7 @@ pub extern "C" fn acacia_shader_asset_entry_point_count(handle: u64) -> i32 {
 /// # Safety
 ///
 /// `out_ptr` must point to at least four writable f32 values.
-#[cfg(feature = "engine-package-rendering")]
+#[cfg(feature = "acacia-render")]
 #[no_mangle]
 pub unsafe extern "C" fn acacia_material_asset_base_color(
     handle: u64,
@@ -1145,7 +1145,7 @@ pub unsafe extern "C" fn acacia_material_asset_base_color(
     StatusCode::Ok
 }
 
-#[cfg(feature = "engine-package-rendering")]
+#[cfg(feature = "acacia-render")]
 #[no_mangle]
 pub extern "C" fn acacia_material_asset_metallic(handle: u64) -> f32 {
     if let Some(asset) = loaded_asset::<PbrMaterial>(handle) {
@@ -1160,7 +1160,7 @@ pub extern "C" fn acacia_material_asset_metallic(handle: u64) -> f32 {
     }
 }
 
-#[cfg(feature = "engine-package-rendering")]
+#[cfg(feature = "acacia-render")]
 #[no_mangle]
 pub extern "C" fn acacia_material_asset_roughness(handle: u64) -> f32 {
     if let Some(asset) = loaded_asset::<PbrMaterial>(handle) {
@@ -1175,7 +1175,7 @@ pub extern "C" fn acacia_material_asset_roughness(handle: u64) -> f32 {
     }
 }
 
-#[cfg(feature = "engine-package-animation-3d")]
+#[cfg(feature = "acacia-animation")]
 #[no_mangle]
 pub extern "C" fn acacia_animation_clip_duration(handle: u64) -> f32 {
     loaded_asset::<AnimationClip3D>(handle)
@@ -1186,7 +1186,7 @@ pub extern "C" fn acacia_animation_clip_duration(handle: u64) -> f32 {
         })
 }
 
-#[cfg(feature = "engine-package-animation-3d")]
+#[cfg(feature = "acacia-animation")]
 #[no_mangle]
 pub extern "C" fn acacia_animation_clip_sample_rate(handle: u64) -> f32 {
     loaded_asset::<AnimationClip3D>(handle)
@@ -1197,7 +1197,7 @@ pub extern "C" fn acacia_animation_clip_sample_rate(handle: u64) -> f32 {
         })
 }
 
-#[cfg(feature = "engine-package-animation-3d")]
+#[cfg(feature = "acacia-animation")]
 #[no_mangle]
 pub extern "C" fn acacia_animation_clip_track_count(handle: u64) -> i32 {
     loaded_asset::<AnimationClip3D>(handle)
@@ -1562,6 +1562,7 @@ pub unsafe extern "C" fn acacia_asset_unload_label(label_ptr: *const u8, label_l
 mod tests {
     use super::*;
     use acacia_ecs::World;
+    #[cfg(any(feature = "acacia-audio", feature = "acacia-render"))]
     use acacia_loader::handle::{Handle, UntypedHandle};
     use acacia_loader::{HandleState, TextAsset, TextAssetLoader, TomlCatalog};
     use acacia_scripting_core::ffi::world_ptr::{clear_world_ptr, set_world_ptr};
@@ -1609,7 +1610,7 @@ mod tests {
         assert!(!catalog_type_matches_request("Texture", "Material"));
     }
 
-    #[cfg(feature = "engine-package-audio")]
+    #[cfg(feature = "acacia-audio")]
     fn make_loaded_audio_clip_handle(clip: AudioClip) -> u64 {
         let handle = Handle::<AudioClip>::new(AssetId::new());
         handle.set_loading();
@@ -1617,7 +1618,7 @@ mod tests {
         alloc_asset_handle(UntypedHandle::from_typed(&handle))
     }
 
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     fn make_loaded_image_handle(image: Image) -> u64 {
         let handle = Handle::<Image>::new(AssetId::new());
         handle.set_loading();
@@ -1632,7 +1633,7 @@ mod tests {
         assert_eq!(status, StatusCode::InvalidArgument);
     }
 
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     #[test]
     fn texture_asset_metadata_reports_format_and_mips() {
         let handle = make_loaded_image_handle(Image {
@@ -1686,7 +1687,7 @@ mod tests {
         assert_eq!(status, StatusCode::InternalError);
     }
 
-    #[cfg(feature = "engine-package-audio")]
+    #[cfg(feature = "acacia-audio")]
     #[test]
     fn audio_clip_load_type_reports_buffer() {
         let handle = make_loaded_audio_clip_handle(AudioClip::buffered(
@@ -1700,7 +1701,7 @@ mod tests {
         assert_eq!(acacia_audio_clip_load_type(handle), 0);
     }
 
-    #[cfg(feature = "engine-package-audio")]
+    #[cfg(feature = "acacia-audio")]
     #[test]
     fn audio_clip_load_type_reports_streaming() {
         let handle = make_loaded_audio_clip_handle(AudioClip::streaming(
@@ -2022,7 +2023,7 @@ keys = ["texts/dependency.txt"]
         assert_eq!(len, -1);
     }
 
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     #[test]
     fn material_asset_scalars_invalid_handle_return_negative() {
         assert_eq!(acacia_material_asset_metallic(99999), -1.0);

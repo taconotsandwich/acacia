@@ -219,7 +219,7 @@ pub struct PendingRigidbody2D {
 /// The only deferred 2D-camera value-write (`acacia_camera2d_set`) always
 /// replaces the *whole* component, so the overlay mirrors that granularity:
 /// presence of an entry means this script replaced the entire `Camera2D`.
-/// `Camera2D` (`acacia_sprite::Camera2D`) lives in a crate this module cannot
+/// `Camera2D` (`acacia_render2d::Camera2D`) lives in a crate this module cannot
 /// depend on, so the fields are stored here as primitives (mirroring
 /// [`PendingCamera3D`]/[`PendingRigidbody2D`]); the FFI boundary converts to/from
 /// the layout-compatible `FfiCamera2D`.

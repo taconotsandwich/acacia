@@ -1,10 +1,10 @@
 [package]
-name = "acacia-sprite-core-sample"
+name = "acacia-render2d-core-sample"
 version = "0.1.0"
 edition = "2021"
 
 [[bin]]
-name = "acacia-sprite-core"
+name = "acacia-render2d-core"
 path = "src/main.rs"
 
 [dependencies]
@@ -13,6 +13,6 @@ acacia-core = { path = "../../crates/acacia-core" }
 acacia-image = { path = "../../crates/acacia-image" }
 acacia-import = { path = "../../crates/acacia-import" }
 acacia-loader = { path = "../../crates/acacia-loader" }
-acacia-sprite = { path = "../../crates/acacia-sprite" }
+acacia-render2d = { path = "../../crates/acacia-render2d" }
 image = { workspace = true }
 toml = { workspace = true }

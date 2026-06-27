@@ -218,11 +218,13 @@ public static class DataBridge
         Dictionary<string, object> fields,
         out AcaciaData asset)
     {
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR
         if (IsBehaviorGraphAssetType(typeName))
         {
             asset = DecodeBehaviorGraphAsset(fields);
             return true;
         }
+#endif
 
         asset = null!;
         return false;
@@ -233,6 +235,7 @@ public static class DataBridge
         string typeName,
         Dictionary<string, object> fields)
     {
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR
         if (instance is Behavior.BehaviorGraphAsset target && IsBehaviorGraphAssetType(typeName))
         {
             var decoded = DecodeBehaviorGraphAsset(fields);
@@ -240,10 +243,12 @@ public static class DataBridge
             target.TargetBrain = decoded.TargetBrain;
             return true;
         }
+#endif
 
         return false;
     }
 
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_BEHAVIOR
     private static Behavior.BehaviorGraphAsset DecodeBehaviorGraphAsset(Dictionary<string, object> fields)
     {
         return Behavior.BehaviorGraphAsset.FromAcaciaDataFields(fields);
@@ -251,6 +256,7 @@ public static class DataBridge
 
     private static bool IsBehaviorGraphAssetType(string typeName) =>
         string.Equals(typeName, Behavior.BehaviorGraphAsset.AcaciaDataTypeName, StringComparison.Ordinal);
+#endif
 
     private sealed record DataTypeRegistration(
         Func<AcaciaData> Create,

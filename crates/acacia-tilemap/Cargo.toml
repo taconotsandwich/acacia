@@ -14,7 +14,7 @@ acacia-loader = { path = "../acacia-loader" }
 acacia-node = { path = "../acacia-node" }
 acacia-physics2d = { path = "../acacia-physics2d" }
 acacia-render = { path = "../acacia-render" }
-acacia-sprite = { path = "../acacia-sprite" }
+acacia-render2d = { path = "../acacia-render2d" }
 bytemuck.workspace = true
 glam.workspace = true
 serde.workspace = true

@@ -13,7 +13,7 @@ use std::path::Path;
 
 use acacia_asset::{hash_bytes, ImportContext, ImportOutput};
 use acacia_core::AssetId;
-use acacia_sprite::sprite_asset::{
+use acacia_render2d::sprite_asset::{
     ColorSpace, SpriteFilter, SpriteWrap, StoredAtlasEntry, StoredSprite, StoredSpriteMesh,
     StoredTextureAtlas,
 };

@@ -24,7 +24,7 @@ use acacia_loader::Handle;
 use acacia_render::feature::RenderFeature;
 use acacia_render::graph::RenderGraph;
 use acacia_render::target_settings::RenderTargetSettings;
-use acacia_sprite::{
+use acacia_render2d::{
     AlphaMode, AtlasSpriteEntry, Camera2D, FilterMode, PixelsPerUnit, ScreenSize, Sprite,
     SpriteRenderFeature, SpriteRenderResources, SpriteRenderer2D, TextureAtlas,
 };
@@ -147,7 +147,7 @@ fn make_atlas_asset(
         sprites: vec![AtlasSpriteEntry {
             name: "s".to_string(),
             sprite_id: AssetId::new(),
-            rect: acacia_sprite::Rect2::new(Vec2::ZERO, Vec2::splat(4.0)),
+            rect: acacia_render2d::Rect2::new(Vec2::ZERO, Vec2::splat(4.0)),
             pivot: Vec2::splat(0.5),
         }],
         sprites_by_name: Default::default(),
@@ -170,7 +170,7 @@ fn make_sprite_asset(atlas: Handle<TextureAtlas>) -> Handle<Sprite> {
     // (matches draw_smoke for easy pixel asserts).
     let sprite = Sprite::from_atlas(
         atlas,
-        acacia_sprite::Rect2::new(Vec2::ZERO, Vec2::splat(4.0)),
+        acacia_render2d::Rect2::new(Vec2::ZERO, Vec2::splat(4.0)),
         Vec2::splat(0.5),
         5.0,
     );
@@ -326,7 +326,7 @@ fn render_feature_through_graph_paints_centre_pixel() {
     // requires `GpuDevice` in the World as an owned resource; we build the
     // same end state (SpriteViewBuffer with the matching VP for our camera)
     // inline.
-    use acacia_sprite::pipeline::ViewUniform;
+    use acacia_render2d::pipeline::ViewUniform;
     let view_buffer = {
         let resources = world.get_resource::<SpriteRenderResources>().unwrap();
         let buf = gpu.device().create_buffer(&wgpu::BufferDescriptor {
@@ -349,13 +349,13 @@ fn render_feature_through_graph_paints_centre_pixel() {
             height: TARGET_H,
         };
         let ppu = PixelsPerUnit(16.0);
-        let vp = acacia_sprite::build_view_projection(&cam2d, Vec2::ZERO, &screen, &ppu);
+        let vp = acacia_render2d::build_view_projection(&cam2d, Vec2::ZERO, &screen, &ppu);
         let uniform = ViewUniform {
             view_projection: vp.to_cols_array_2d(),
         };
         gpu.queue()
             .write_buffer(&buf, 0, bytemuck::bytes_of(&uniform));
-        acacia_sprite::SpriteViewBuffer {
+        acacia_render2d::SpriteViewBuffer {
             buffer: buf,
             bind_group: bg,
         }
@@ -364,7 +364,7 @@ fn render_feature_through_graph_paints_centre_pixel() {
 
     // Run the production prepare-frame system semantics: collect, build
     // instance buffer, build prepared frame.
-    let collected = acacia_sprite::collect_sprites(&world);
+    let collected = acacia_render2d::collect_sprites(&world);
     assert_eq!(collected.sprites.len(), 1, "expected one collected sprite");
     let instances: Vec<_> = collected.sprites.iter().map(|s| s.instance).collect();
     let instance_buf = gpu
@@ -376,7 +376,7 @@ fn render_feature_through_graph_paints_centre_pixel() {
         });
 
     // Convert collected.atlases into PreparedAtlas list.
-    let prepared_atlases: Vec<acacia_sprite::PreparedAtlas> = collected
+    let prepared_atlases: Vec<acacia_render2d::PreparedAtlas> = collected
         .atlases
         .iter()
         .map(|id| {
@@ -386,7 +386,7 @@ fn render_feature_through_graph_paints_centre_pixel() {
                 .find(|s| &s.atlas_asset == id)
                 .map(|s| (s.atlas_texture, s.atlas_alpha_mode))
                 .unwrap();
-            acacia_sprite::PreparedAtlas {
+            acacia_render2d::PreparedAtlas {
                 asset_id: *id,
                 texture: metadata.0.unwrap(),
                 alpha_mode: metadata.1,
@@ -399,12 +399,12 @@ fn render_feature_through_graph_paints_centre_pixel() {
     // Build the same end state inline via `SpriteInstanceBuffer::from_buffer`
     // and `SpritePreparedFrame`.
     let written = instances.len();
-    world.insert_resource(acacia_sprite::SpriteInstanceBuffer::from_buffer(
+    world.insert_resource(acacia_render2d::SpriteInstanceBuffer::from_buffer(
         instance_buf,
         written.max(64),
         written,
     ));
-    let frame = acacia_sprite::SpritePreparedFrame {
+    let frame = acacia_render2d::SpritePreparedFrame {
         sprites: collected.sprites,
         atlases: prepared_atlases,
     };
@@ -494,7 +494,7 @@ fn empty_world_through_graph_clears_to_black() {
     ));
 
     // Empty prepared frame.
-    world.insert_resource(acacia_sprite::SpritePreparedFrame::default());
+    world.insert_resource(acacia_render2d::SpritePreparedFrame::default());
 
     let mut graph = RenderGraph::new(TARGET_W, TARGET_H);
     graph.import_texture("hdr", output);

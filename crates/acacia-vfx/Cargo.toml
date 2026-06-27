@@ -14,7 +14,7 @@ acacia-node = { path = "../acacia-node" }
 acacia-physics = { path = "../acacia-physics" }
 acacia-physics2d = { path = "../acacia-physics2d" }
 acacia-render = { path = "../acacia-render" }
-acacia-sprite = { path = "../acacia-sprite" }
+acacia-render2d = { path = "../acacia-render2d" }
 acacia-gpu = { path = "../acacia-gpu" }
 acacia-shader = { path = "../acacia-shader" }
 glam = { workspace = true }

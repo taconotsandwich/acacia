@@ -29,7 +29,7 @@ use acacia_node::{NodeComponentRegistry, NodePlugin};
 use acacia_physics::PhysicsPlugin;
 use acacia_physics2d::Physics2DPlugin;
 use acacia_render::RenderGraphPlugin;
-use acacia_sprite::SpritePlugin;
+use acacia_render2d::SpritePlugin;
 use acacia_terrain::TerrainPlugin;
 use acacia_tilemap::TilemapPlugin;
 use acacia_ui::UiPlugin;

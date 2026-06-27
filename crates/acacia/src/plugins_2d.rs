@@ -1,7 +1,7 @@
 //! `Plugins2D` — opt-in plugin group bundling 2D-focused subsystems.
 //!
 //! Lives in the `acacia` facade crate (rather than `acacia-app`) because
-//! `acacia-sprite` already depends on `acacia-app` for the `Plugin` trait,
+//! `acacia-render2d` already depends on `acacia-app` for the `Plugin` trait,
 //! which would create a cycle if `acacia-app` depended back on the 2D crates.
 //! The facade is downstream of everything and is the natural place to bundle
 //! cross-cutting plugin groups.
@@ -35,11 +35,11 @@ pub struct Plugins2D;
 
 impl PluginGroup for Plugins2D {
     fn build(self, app: &mut App) {
-        app.add_plugin(acacia_sprite::SpritePlugin);
+        app.add_plugin(acacia_render2d::SpritePlugin);
         app.add_plugin(acacia_physics2d::Physics2DPlugin);
         app.add_plugin(acacia_tilemap::TilemapPlugin);
         app.add_plugin(acacia_tilemap::TilemapRenderPlugin);
-        app.add_plugin(acacia_sprite::SpriteRenderPlugin);
+        app.add_plugin(acacia_render2d::SpriteRenderPlugin);
         // CPU particle VFX: simulation foundation + billboard renderer. The
         // render plugin is a no-op without a RenderPipeline (headless/server).
         app.add_plugin(acacia_vfx::VfxPlugin);

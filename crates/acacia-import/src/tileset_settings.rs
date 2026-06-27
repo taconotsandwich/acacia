@@ -23,7 +23,7 @@ use std::collections::BTreeMap;
 use std::collections::HashMap;
 
 use acacia_core::AssetId;
-use acacia_sprite::Rect2;
+use acacia_render2d::Rect2;
 use acacia_tilemap::tileset::{StoredTileCollision, StoredTileDef, StoredTileset};
 use glam::Vec2;
 use serde::Deserialize;
@@ -69,7 +69,7 @@ pub enum TilesetSettingsError {
 // Enums mirroring sprite_settings
 // ---------------------------------------------------------------------------
 
-/// Sampler filter mode (mirrors `acacia_sprite::SpriteFilter`).
+/// Sampler filter mode (mirrors `acacia_render2d::SpriteFilter`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TilesetFilter {
@@ -77,7 +77,7 @@ pub enum TilesetFilter {
     Linear,
 }
 
-/// Sampler wrap mode (mirrors `acacia_sprite::SpriteWrap`).
+/// Sampler wrap mode (mirrors `acacia_render2d::SpriteWrap`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum TilesetWrap {

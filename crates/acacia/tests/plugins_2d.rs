@@ -6,7 +6,7 @@ use acacia_core::AssetId;
 use acacia_ecs::transform2d::{GlobalTransform2D, LocalTransform2D};
 use acacia_loader::Handle;
 use acacia_render::RenderPipeline;
-use acacia_sprite::{
+use acacia_render2d::{
     AnimationClip2D, Animator2D, Camera2D, IsometricSort, ParallaxLayer, ParallaxOffset,
     SortLayers, Sprite, SpriteRenderer2D, YSort,
 };
@@ -81,7 +81,7 @@ fn plugins_2d_draws_tilemaps_before_sprites() {
         .expect("Plugins2D should register the tilemap render feature");
     let sprite = features
         .iter()
-        .position(|id| *id == "acacia::sprite")
+        .position(|id| *id == "acacia::render2d")
         .expect("Plugins2D should register the sprite render feature");
 
     assert!(

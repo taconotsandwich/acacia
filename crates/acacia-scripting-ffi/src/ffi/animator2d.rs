@@ -10,7 +10,7 @@
 //!
 //! `play` routes the clip handle through the world's [`AssetServer`] so the
 //! 2D clip handle participates in the catalog reference graph, the
-//! same way [`acacia_sprite_renderer2d_set_sprite`](super::sprite_renderer)
+//! same way [`acacia_render2d_sprite_renderer2d_set_sprite`](super::sprite_renderer)
 //! resolves a `Sprite`. Unlike the sprite renderer setter, these entry points
 //! **get-or-insert** the `Animator2D` component, so a script can
 //! attach playback to any live entity without authoring the component in the
@@ -18,11 +18,11 @@
 
 use acacia_core::AssetId;
 use acacia_loader::AssetServer;
+use acacia_render2d::sprite_asset::AnimationClip2D;
+use acacia_render2d::Animator2D;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 use acacia_scripting_core::{FfiEntity, StatusCode};
-use acacia_sprite::sprite_asset::AnimationClip2D;
-use acacia_sprite::Animator2D;
 
 unsafe fn asset_id_from_ptr(asset_id_ptr: *const u8) -> Option<AssetId> {
     if asset_id_ptr.is_null() {

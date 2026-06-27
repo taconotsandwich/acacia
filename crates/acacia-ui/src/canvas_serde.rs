@@ -82,7 +82,7 @@ fn validate_target_camera_component(
         .get_component::<acacia_render::Camera3D>(target_camera)
         .is_some()
         || world
-            .get_component::<acacia_sprite::Camera2D>(target_camera)
+            .get_component::<acacia_render2d::Camera2D>(target_camera)
             .is_some()
     {
         return Ok(());

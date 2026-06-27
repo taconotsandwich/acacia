@@ -2,10 +2,10 @@
 //!
 //! The component get/set bridge lives in `acacia-scripting-core` because core
 //! can operate through layout-compatible reads/writes against the registered
-//! "Camera2D" component. Screen/world projection needs `acacia-sprite`
+//! "Camera2D" component. Screen/world projection needs `acacia-render2d`
 //! resources, so the domain FFI crate installs projection adapters at plugin
 //! build time. This keeps the public C ABI stable without adding an
-//! `acacia-sprite` dependency cycle to core.
+//! `acacia-render2d` dependency cycle to core.
 
 use std::sync::OnceLock;
 
@@ -17,7 +17,7 @@ use crate::script_commands::PendingCamera2D;
 use crate::status::StatusCode;
 use crate::types::{FfiCamera2D, FfiEntity, FfiVec2};
 
-/// Layout-equivalent mirror of `acacia_sprite::Camera2D`. Validated by the
+/// Layout-equivalent mirror of `acacia_render2d::Camera2D`. Validated by the
 /// workspace-wide layout assertions emitted by bindgen.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -159,7 +159,7 @@ fn layout_from_ffi(f: FfiCamera2D) -> Camera2DLayout {
 
 /// Lower an `FfiCamera2D` into the core read-through overlay representation.
 ///
-/// `Camera2DLayout`/`acacia_sprite::Camera2D` cannot be named in the command/
+/// `Camera2DLayout`/`acacia_render2d::Camera2D` cannot be named in the command/
 /// overlay layer of `acacia-scripting-core`, so the overlay carries the fields
 /// as primitives. Mirrors the 3D camera's `pending_camera_from_ffi`.
 fn pending_from_ffi(f: FfiCamera2D) -> PendingCamera2D {
@@ -487,10 +487,10 @@ mod tests {
     };
     use acacia_ecs::world::World;
 
-    /// Layout-compatible stand-in for `acacia_sprite::Camera2D`. The FFI looks
+    /// Layout-compatible stand-in for `acacia_render2d::Camera2D`. The FFI looks
     /// the component up by the registered name "Camera2D" and reinterprets it as
     /// `Camera2DLayout`, so the test crate (which cannot depend on
-    /// `acacia-sprite`) registers this identical-layout type under that name.
+    /// `acacia-render2d`) registers this identical-layout type under that name.
     /// The layout is pinned by `Camera2DLayout` and the workspace layout
     /// assertions; a mismatch here would scramble fields exactly as in prod.
     #[repr(C)]

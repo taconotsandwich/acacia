@@ -54,9 +54,7 @@ impl TargetPlatform {
             // that cross-links from a Unix host (macOS/Linux) without the MSVC
             // toolchain. The MinGW linker is wired in `configure_runtime_build_env`.
             Self::Windows => "x86_64-pc-windows-gnu",
-            Self::Linux | Self::SteamOS | Self::Fedora | Self::Ubuntu => {
-                "x86_64-unknown-linux-gnu"
-            }
+            Self::Linux | Self::SteamOS | Self::Fedora | Self::Ubuntu => "x86_64-unknown-linux-gnu",
             Self::MacOS => "aarch64-apple-darwin",
             Self::Android => "aarch64-linux-android",
             Self::Ios => "aarch64-apple-ios",

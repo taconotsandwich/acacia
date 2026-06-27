@@ -26,7 +26,7 @@ use acacia_ecs::transform2d::GlobalTransform2D;
 use acacia_ecs::world::World;
 use acacia_gpu::TextureHandle;
 use acacia_loader::{AssetServer, Handle};
-use acacia_sprite::{
+use acacia_render2d::{
     camera2d::{viewport_rect, Camera2D, PixelsPerUnit, ScreenSize},
     Rect2, SpriteAtlasTextures, TextureAtlas,
 };
@@ -226,7 +226,7 @@ pub struct CollectedTilemap {
     pub atlas_asset: acacia_core::AssetId,
     /// GPU texture handle for the atlas. `None` means the atlas asset is
     /// loaded but its texture upload hasn't completed; the render feature
-    /// skips draws in this case (mirrors `acacia-sprite::CollectedSprite`).
+    /// skips draws in this case (mirrors `acacia-render2d::CollectedSprite`).
     pub atlas_texture: Option<TextureHandle>,
     /// Per-frame dense atlas index (also encoded into `sort_key`).
     pub atlas_index: u32,
@@ -695,7 +695,7 @@ impl TilemapFramePrepScratch {
 /// - The tilemap is degenerate (`size = (0, 0)`) or doesn't intersect the
 ///   viewport.
 ///
-/// The atlas-index assignment matches `acacia-sprite::collect_sprites`:
+/// The atlas-index assignment matches `acacia-render2d::collect_sprites`:
 /// atlases are sorted by their stable `AssetId` so identical scenes produce
 /// identical sort keys across runs.
 pub fn prepare_tilemap_frame_system(world: &mut World) {
@@ -745,7 +745,7 @@ pub fn prepare_tilemap_frame_system(world: &mut World) {
     // these are *independent* HandleInner objects, not the server's tracked
     // handles. To observe atlas load completion we resolve through the
     // server's canonical handle table (mirrors
-    // `acacia_sprite::atlas_upload::upload_sprite_atlas_textures_system`).
+    // `acacia_render2d::atlas_upload::upload_sprite_atlas_textures_system`).
 
     // First pass: gather distinct loaded atlases by AssetId so we can assign
     // a deterministic per-frame index. Sort the resulting list by AssetId for
@@ -873,7 +873,7 @@ pub fn prepare_tilemap_frame_system(world: &mut World) {
             // atlases; the actual handle lives in the shared
             // `SpriteAtlasTextures` side-table written by
             // `upload_tilemap_atlas_textures_system` (mirrors the sprite path's
-            // `acacia_sprite::render_feature::collect_sprites` fallback).
+            // `acacia_render2d::render_feature::collect_sprites` fallback).
             collected.atlas_texture = atlas_texture;
             scratch.live_prepared_keys.insert(prepared_key);
             prep_cache.prepared.insert(prepared_key, collected.clone());
@@ -905,7 +905,7 @@ pub fn prepare_tilemap_frame_system(world: &mut World) {
 /// and return its world-space viewport. Returns `None` when no camera is
 /// present or its transform is missing.
 ///
-/// Tiebreak matches `acacia-sprite::render_feature::collect_sprites` (strict
+/// Tiebreak matches `acacia-render2d::render_feature::collect_sprites` (strict
 /// `>` comparison, so the first iterated camera at a given priority wins).
 /// Cross-feature consistency: a scene with two equal-priority `Camera2D`s
 /// must yield the same active camera for sprite culling, sprite view
@@ -1367,7 +1367,7 @@ mod tests {
         let viewport = Rect2::new(Vec2::splat(-100.0), Vec2::splat(100.0));
         let result =
             prepare_tilemap(&tilemap, &tileset, &atlas, 9, Vec2::ZERO, 100.0, viewport).unwrap();
-        let expected = acacia_sprite::sort_key::encode(4, false, -2, 9, 0);
+        let expected = acacia_render2d::sort_key::encode(4, false, -2, 9, 0);
         assert_eq!(result.sort_key, expected);
         assert_eq!(result.atlas_index, 9);
     }
@@ -1403,7 +1403,7 @@ mod tests {
     #[test]
     fn build_tile_uv_table_normalises_sprite_rects_to_atlas_dimensions() {
         use crate::tileset::TileDef;
-        use acacia_sprite::Rect2;
+        use acacia_render2d::Rect2;
 
         // 1024x512 atlas, one tile at rect (100, 50) - (200, 100).
         // Expected normalised UV = [100/1024, 50/512, 200/1024, 100/512].
@@ -1441,7 +1441,7 @@ mod tests {
     #[test]
     fn build_tile_uv_table_handles_multiple_tiles() {
         use crate::tileset::TileDef;
-        use acacia_sprite::Rect2;
+        use acacia_render2d::Rect2;
 
         // 4 tiles in a 32x32 atlas, each 16x16.
         let atlas = make_atlas(32, 32);

@@ -17,7 +17,8 @@ acacia-video = { path = "../acacia-video", default-features = false }
 acacia-loader = { path = "../acacia-loader" }
 acacia-node = { path = "../acacia-node" }
 acacia-api-desc = { path = "../acacia-api-desc" }
-acacia-sprite = { path = "../acacia-sprite" }
+acacia-engine-packages = { path = "../acacia-engine-packages" }
+acacia-render2d = { path = "../acacia-render2d" }
 acacia-tilemap = { path = "../acacia-tilemap" }
 bincode.workspace = true
 thiserror.workspace = true

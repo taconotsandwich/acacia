@@ -249,7 +249,7 @@ pub fn retain_managed_pinvoke_exports() {
     // Supplement: FFI exports not (yet) in the API model -- audio, 2D sprite,
     // and networking surfaces. Retain these the legacy way until they are
     // migrated into the descriptors.
-    #[cfg(feature = "engine-package-audio")]
+    #[cfg(feature = "acacia-audio")]
     {
         retain!(acacia_scripting::ffi::audio::acacia_audio_play);
         retain!(acacia_scripting::ffi::audio::acacia_audio_play_at);
@@ -274,18 +274,30 @@ pub fn retain_managed_pinvoke_exports() {
         retain!(acacia_scripting::ffi::audio_source::acacia_audio_source2d_pause_all);
         retain!(acacia_scripting::ffi::audio_source::acacia_audio_source2d_resume_all);
     }
-    #[cfg(feature = "engine-package-rendering-2d")]
+    #[cfg(feature = "acacia-render2d")]
     {
-        retain!(acacia_scripting::ffi::sprite_renderer::acacia_sprite_renderer2d_set_flip_x);
-        retain!(acacia_scripting::ffi::sprite_renderer::acacia_sprite_renderer2d_set_flip_y);
-        retain!(acacia_scripting::ffi::sprite_renderer::acacia_sprite_renderer2d_get_flip_x);
-        retain!(acacia_scripting::ffi::sprite_renderer::acacia_sprite_renderer2d_get_flip_y);
-        retain!(acacia_scripting::ffi::sprite_renderer::acacia_sprite_renderer2d_set_visible);
-        retain!(acacia_scripting::ffi::sprite_renderer::acacia_sprite_renderer2d_get_visible);
-        retain!(acacia_scripting::ffi::sprite_renderer::acacia_sprite_renderer2d_set_sorting_order);
-        retain!(acacia_scripting::ffi::sprite_renderer::acacia_sprite_renderer2d_get_sorting_order);
+        retain!(
+            acacia_scripting::ffi::sprite_renderer::acacia_render2d_sprite_renderer2d_set_flip_x
+        );
+        retain!(
+            acacia_scripting::ffi::sprite_renderer::acacia_render2d_sprite_renderer2d_set_flip_y
+        );
+        retain!(
+            acacia_scripting::ffi::sprite_renderer::acacia_render2d_sprite_renderer2d_get_flip_x
+        );
+        retain!(
+            acacia_scripting::ffi::sprite_renderer::acacia_render2d_sprite_renderer2d_get_flip_y
+        );
+        retain!(
+            acacia_scripting::ffi::sprite_renderer::acacia_render2d_sprite_renderer2d_set_visible
+        );
+        retain!(
+            acacia_scripting::ffi::sprite_renderer::acacia_render2d_sprite_renderer2d_get_visible
+        );
+        retain!(acacia_scripting::ffi::sprite_renderer::acacia_render2d_sprite_renderer2d_set_sorting_order);
+        retain!(acacia_scripting::ffi::sprite_renderer::acacia_render2d_sprite_renderer2d_get_sorting_order);
     }
-    #[cfg(feature = "engine-package-physics-2d")]
+    #[cfg(feature = "acacia-physics2d")]
     {
         retain!(acacia_physics2d::ffi::acacia_entity_get_layers_2d);
         retain!(acacia_physics2d::ffi::acacia_entity_set_layers_2d);
@@ -294,7 +306,7 @@ pub fn retain_managed_pinvoke_exports() {
         retain!(acacia_physics2d::ffi::acacia_collision_matrix_2d_enable);
         retain!(acacia_physics2d::ffi::acacia_collision_matrix_2d_disable);
     }
-    #[cfg(feature = "engine-package-vfx")]
+    #[cfg(feature = "internal-particles")]
     {
         retain!(acacia_scripting::ffi::particle_events::acacia_particle_death_events_read);
         retain!(acacia_scripting::ffi::particle_events::acacia_particle_collision_events_read);
@@ -303,7 +315,7 @@ pub fn retain_managed_pinvoke_exports() {
     // binding generation, but the generated `ffi_retain.rs` is stale and does
     // not yet cover terrain, so these are pinned here alongside the other
     // hand-supplemented exports to survive the AOT-linked mobile targets.
-    #[cfg(feature = "engine-package-terrain")]
+    #[cfg(feature = "acacia-terrain")]
     {
         retain!(acacia_scripting::ffi::terrain::acacia_terrain_create_tile);
         retain!(acacia_scripting::ffi::terrain::acacia_terrain_update_tile);
@@ -312,7 +324,7 @@ pub fn retain_managed_pinvoke_exports() {
         retain!(acacia_scripting::ffi::terrain::acacia_terrain_release_tile);
         retain!(acacia_scripting::ffi::terrain::acacia_terrain_get_tile_state);
     }
-    #[cfg(all(not(target_arch = "wasm32"), feature = "engine-package-networking"))]
+    #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-net"))]
     {
         retain!(acacia_net::ffi::acacia_net_message_type_id_from_path);
         retain!(acacia_net::ffi::acacia_net_listen);
@@ -337,11 +349,11 @@ fn add_platform_plugins(app: &mut App) {
 }
 
 fn add_platform_plugins_for_config(app: &mut App, config: &RuntimeConfig) {
-    #[cfg(feature = "engine-package-rendering-2d")]
+    #[cfg(feature = "acacia-render2d")]
     if config.is_2d_only() {
         add_platform_plugins_before_render_core(app, config);
         app.add_plugin(acacia_render::RenderCorePlugin);
-        #[cfg(all(not(target_arch = "wasm32"), feature = "engine-package-rendering"))]
+        #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-render"))]
         app.add_plugin(acacia_gpu::GpuPlugin);
         add_2d_render_pipeline(app);
         apply_runtime_config(app, config);
@@ -350,7 +362,7 @@ fn add_platform_plugins_for_config(app: &mut App, config: &RuntimeConfig) {
     }
 
     add_platform_plugins_before_gpu(app, config);
-    #[cfg(all(not(target_arch = "wasm32"), feature = "engine-package-rendering"))]
+    #[cfg(all(not(target_arch = "wasm32"), feature = "acacia-render"))]
     app.add_plugin(acacia_gpu::GpuPlugin);
     add_platform_plugins_after_gpu(app, config);
     apply_runtime_config(app, config);
@@ -360,7 +372,7 @@ fn add_platform_plugins_before_gpu(app: &mut App, config: &RuntimeConfig) {
     let _ = config;
 
     add_platform_plugins_before_render_core(app, config);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     if config.has_rendering() {
         app.add_plugin(acacia_render::RenderGraphPlugin);
     }
@@ -372,36 +384,36 @@ fn add_platform_plugins_before_render_core(app: &mut App, config: &RuntimeConfig
     app.add_plugin(acacia_node::NodePlugin);
     app.add_plugin(acacia_loader::AssetLoaderPlugin);
     app.add_plugin(acacia_scripting::ScriptingPlugin);
-    #[cfg(feature = "engine-package-rendering")]
+    #[cfg(feature = "acacia-render")]
     if config.has_rendering() {
         app.add_plugin(acacia_mesh::MeshPlugin);
         app.add_plugin(acacia_image::ImagePlugin);
     }
-    #[cfg(feature = "engine-package-input")]
+    #[cfg(feature = "acacia-input")]
     if config.has_package("acacia-input") {
         app.add_plugin(acacia_input::InputPlugin);
     }
-    #[cfg(feature = "engine-package-physics")]
+    #[cfg(feature = "internal-physics")]
     if config.has_physics() {
         app.add_plugin(acacia_physics::PhysicsPlugin);
     }
-    #[cfg(feature = "engine-package-terrain")]
+    #[cfg(feature = "acacia-terrain")]
     if config.has_package("acacia-terrain") {
         app.add_plugin(acacia_terrain::TerrainPlugin);
     }
-    #[cfg(feature = "engine-package-animation")]
+    #[cfg(feature = "acacia-animation")]
     if config.has_package("acacia-animation") {
         app.add_plugin(acacia_animation::AnimationPlugin);
     }
-    #[cfg(feature = "engine-package-cloth")]
+    #[cfg(feature = "acacia-cloth")]
     if config.has_package("acacia-cloth") {
         app.add_plugin(acacia_cloth::ClothPlugin);
     }
-    #[cfg(feature = "engine-package-tweening")]
+    #[cfg(feature = "acacia-camera")]
     if config.has_package("acacia-camera") {
         app.add_plugin(acacia_tween::TweenPlugin::default());
     }
-    #[cfg(feature = "engine-package-audio")]
+    #[cfg(feature = "acacia-audio")]
     if config.has_package("acacia-audio") {
         #[cfg(not(target_arch = "wasm32"))]
         app.add_plugin(acacia_audio::AudioPlugin);
@@ -412,7 +424,7 @@ fn add_platform_plugins_before_render_core(app: &mut App, config: &RuntimeConfig
     // by `AssetLoaderPlugin`) and registers the `ParticleEmitter` component
     // descriptors before the startup world loads. Render wiring lives in a
     // separate `VfxRenderPlugin` that runs after the geometry render plugins.
-    #[cfg(feature = "engine-package-vfx")]
+    #[cfg(feature = "internal-particles")]
     if config.has_particles() {
         app.add_plugin(acacia_vfx::VfxPlugin);
     }
@@ -422,7 +434,7 @@ fn add_platform_plugins_before_render_core(app: &mut App, config: &RuntimeConfig
     // with no registered descriptor, so without this a built game would fail to
     // load a scene authored with a `VideoPlayer`. The fullscreen-cutscene render
     // splice lives in the separate `VideoCutsceneRenderPlugin` (tail plugins).
-    #[cfg(feature = "engine-package-video")]
+    #[cfg(feature = "acacia-video")]
     if config.has_package("acacia-video") {
         app.add_plugin(acacia_video::VideoPlugin);
     }
@@ -436,13 +448,13 @@ fn add_platform_plugins_after_gpu(app: &mut App, config: &RuntimeConfig) {
 fn add_platform_render_plugins_after_gpu(app: &mut App, config: &RuntimeConfig) {
     let _ = (&mut *app, config);
 
-    #[cfg(feature = "engine-package-rendering-3d")]
+    #[cfg(feature = "acacia-render3d")]
     if config.has_package("acacia-render3d") {
         app.add_plugin(acacia_material::UnlitPlugin);
         app.add_plugin(acacia_material::LitPlugin);
         app.add_plugin(acacia_material::PbrPlugin);
     }
-    #[cfg(feature = "engine-package-terrain-3d")]
+    #[cfg(feature = "acacia-terrain")]
     if config.has_package("acacia-terrain") {
         app.add_plugin(acacia_terrain::TerrainRenderPlugin);
     }
@@ -450,7 +462,7 @@ fn add_platform_render_plugins_after_gpu(app: &mut App, config: &RuntimeConfig) 
     // passes that produce the `"depth"` slot (the GBuffer from `UnlitPlugin` /
     // `TerrainRenderPlugin`) and before the UI features, so particles
     // depth-test against the world and draw under the HUD.
-    #[cfg(feature = "engine-package-vfx")]
+    #[cfg(feature = "internal-particles")]
     if config.has_particles() {
         app.add_plugin(acacia_vfx::VfxRenderPlugin);
     }
@@ -459,7 +471,7 @@ fn add_platform_render_plugins_after_gpu(app: &mut App, config: &RuntimeConfig) 
 fn add_platform_tail_plugins(app: &mut App, config: &RuntimeConfig) {
     let _ = (&mut *app, config);
 
-    #[cfg(feature = "engine-package-ui")]
+    #[cfg(feature = "acacia-ui")]
     if config.has_package("acacia-ui") {
         app.add_plugin(acacia_ui::UiPlugin);
     }
@@ -467,11 +479,11 @@ fn add_platform_tail_plugins(app: &mut App, config: &RuntimeConfig) {
     // just before it, yielding `tonemap -> video_cutscene -> ui_overlay` so a
     // `CameraNearPlane` video draws over the scene but under the HUD. No-op
     // (warns) if no `RenderPipeline` is present.
-    #[cfg(feature = "engine-package-video")]
+    #[cfg(feature = "acacia-video")]
     if config.has_package("acacia-video") {
         app.add_plugin(acacia_video::VideoCutsceneRenderPlugin::ldr());
     }
-    #[cfg(feature = "engine-package-window")]
+    #[cfg(feature = "internal-window")]
     if config.has_window_output() {
         app.add_plugin(acacia_winit::WinitPlugin);
     }
@@ -480,9 +492,9 @@ fn add_platform_tail_plugins(app: &mut App, config: &RuntimeConfig) {
 /// Tail plugins for the 2D-only render path: the UI overlays the 2D
 /// pipeline's graph-output target, then windowing closes out the plugin set.
 /// Shared by the native and web 2D-only boot paths.
-#[cfg(feature = "engine-package-rendering-2d")]
+#[cfg(feature = "acacia-render2d")]
 fn add_2d_tail_plugins(app: &mut App, config: &RuntimeConfig) {
-    #[cfg(feature = "engine-package-ui")]
+    #[cfg(feature = "acacia-ui")]
     if config.has_package("acacia-ui") {
         app.add_plugin(acacia_ui::UiPlugin::with_overlay_target(
             acacia_render::FRAME_TARGET_GRAPH_OUTPUT,
@@ -490,13 +502,13 @@ fn add_2d_tail_plugins(app: &mut App, config: &RuntimeConfig) {
     }
     // Same as the 3D tail: splice the cutscene under the UI overlay so a 2D
     // project with a `CameraNearPlane` video also presents it.
-    #[cfg(feature = "engine-package-video")]
+    #[cfg(feature = "acacia-video")]
     if config.has_package("acacia-video") {
         app.add_plugin(acacia_video::VideoCutsceneRenderPlugin::new(
             acacia_render::FRAME_TARGET_GRAPH_OUTPUT,
         ));
     }
-    #[cfg(feature = "engine-package-window")]
+    #[cfg(feature = "internal-window")]
     if config.has_window_output() {
         app.add_plugin(acacia_winit::WinitPlugin);
     }
@@ -507,7 +519,7 @@ fn add_2d_tail_plugins(app: &mut App, config: &RuntimeConfig) {
 /// each frame from `Phase::Render`. Shared by the native and web 2D-only boot
 /// paths; must run before the `2D` plugin group so the sprite/tilemap render
 /// features have a `RenderPipeline` to register into.
-#[cfg(feature = "engine-package-rendering-2d")]
+#[cfg(feature = "acacia-render2d")]
 fn add_2d_render_pipeline(app: &mut App) {
     if app
         .world
@@ -525,45 +537,45 @@ fn add_2d_render_pipeline(app: &mut App) {
 fn apply_runtime_config(app: &mut App, config: &RuntimeConfig) {
     let _ = (&mut *app, config);
 
-    #[cfg(feature = "engine-package-rendering-2d")]
+    #[cfg(feature = "acacia-render2d")]
     if config.has_package("acacia-render2d") {
         tracing::info!("registering acacia-render2d package plugins");
         if let Some(angle) = config.isometric_angle {
             tracing::info!("installing IsometricProjection({angle} deg) from acacia.toml");
-            app.add_resource(acacia_sprite::IsometricProjection::from_angle_degrees(
+            app.add_resource(acacia_render2d::IsometricProjection::from_angle_degrees(
                 angle,
             ));
         }
         if let Some(scale) = config.y_sort_scale {
             tracing::info!("installing YSortScale({scale}) from acacia.toml");
-            app.add_resource(acacia_sprite::YSortScale(scale));
+            app.add_resource(acacia_render2d::YSortScale(scale));
         }
-        app.add_plugin(acacia_sprite::SpritePlugin);
+        app.add_plugin(acacia_render2d::SpritePlugin);
         // Mirror the windowing layer's surface size into the sprite
         // `ScreenSize` resource so `prepare_sprite_view_uniform_system`
         // computes a non-degenerate ortho projection.
         app.add_exclusive_system(acacia_ecs::Phase::EarlyUpdate, sync_screen_size_from_window);
     }
-    #[cfg(feature = "engine-package-physics-2d")]
+    #[cfg(feature = "acacia-physics2d")]
     if config.has_package("acacia-physics2d") {
         app.add_plugin(acacia_physics2d::Physics2DPlugin);
     }
-    #[cfg(feature = "engine-package-tilemap")]
+    #[cfg(feature = "acacia-render2d")]
     if config.has_package("acacia-render2d") {
         app.add_plugin(acacia_tilemap::TilemapPlugin);
         app.add_plugin(acacia_tilemap::TilemapRenderPlugin);
     }
-    #[cfg(feature = "engine-package-lighting-2d")]
+    #[cfg(feature = "acacia-render2d")]
     if config.has_package("acacia-render2d") {
         app.add_plugin(acacia_light2d::Light2DPlugin);
     }
-    #[cfg(feature = "engine-package-rendering-2d")]
+    #[cfg(feature = "acacia-render2d")]
     if config.has_package("acacia-render2d") {
-        app.add_plugin(acacia_sprite::SpriteRenderPlugin);
+        app.add_plugin(acacia_render2d::SpriteRenderPlugin);
     }
 }
 
-#[cfg(feature = "engine-package-rendering-2d")]
+#[cfg(feature = "acacia-render2d")]
 fn sync_screen_size_from_window(world: &mut acacia_ecs::World) {
     let Some(window) = world.get_resource::<acacia_window::WindowState>() else {
         return;
@@ -574,11 +586,11 @@ fn sync_screen_size_from_window(world: &mut acacia_ecs::World) {
         return;
     }
     let needs_update = world
-        .get_resource::<acacia_sprite::ScreenSize>()
+        .get_resource::<acacia_render2d::ScreenSize>()
         .map(|s| s.width != width || s.height != height)
         .unwrap_or(true);
     if needs_update {
-        world.insert_resource(acacia_sprite::ScreenSize { width, height });
+        world.insert_resource(acacia_render2d::ScreenSize { width, height });
     }
 }
 
@@ -602,7 +614,7 @@ fn boot_project(app: &mut App) {
     };
     if !config.project_name.is_empty() {
         tracing::info!("starting Acacia project '{}'", config.project_name);
-        #[cfg(feature = "engine-package-window")]
+        #[cfg(feature = "internal-window")]
         if let Some(window) = app.world.get_resource_mut::<acacia_window::WindowState>() {
             window.title = config.project_name.clone();
         }
@@ -690,14 +702,14 @@ struct RuntimeConfig {
     /// installs `IsometricProjection::from_angle_degrees(angle)` before
     /// `SpritePlugin` runs when the `acacia-render2d` package is enabled.
     #[serde(default)]
-    #[cfg_attr(not(feature = "engine-package-rendering-2d"), allow(dead_code))]
+    #[cfg_attr(not(feature = "acacia-render2d"), allow(dead_code))]
     isometric_angle: Option<f32>,
     /// Project-configured YSort/IsometricSort depth scale, sourced from
     /// `acacia.toml`'s `[rendering_2d].y_sort_scale`. The runtime installs
     /// `YSortScale(scale)` before `SpritePlugin` runs when the `rendering-2d`
     /// package is enabled.
     #[serde(default)]
-    #[cfg_attr(not(feature = "engine-package-rendering-2d"), allow(dead_code))]
+    #[cfg_attr(not(feature = "acacia-render2d"), allow(dead_code))]
     y_sort_scale: Option<f32>,
     #[serde(default = "default_max_save_slots")]
     max_save_slots: u32,
@@ -771,7 +783,7 @@ impl RuntimeConfig {
         self.engine_packages.iter().any(|package| package == id)
     }
 
-    #[cfg_attr(not(feature = "engine-package-rendering"), allow(dead_code))]
+    #[cfg_attr(not(feature = "acacia-render"), allow(dead_code))]
     fn has_rendering(&self) -> bool {
         self.has_package("acacia-render")
             || self.has_package("acacia-render2d")
@@ -780,17 +792,17 @@ impl RuntimeConfig {
             || self.has_package("acacia-video")
     }
 
-    #[cfg_attr(not(feature = "engine-package-window"), allow(dead_code))]
+    #[cfg_attr(not(feature = "internal-window"), allow(dead_code))]
     fn has_window_output(&self) -> bool {
         self.has_rendering()
     }
 
-    #[cfg_attr(not(feature = "engine-package-physics"), allow(dead_code))]
+    #[cfg_attr(not(feature = "internal-physics"), allow(dead_code))]
     fn has_physics(&self) -> bool {
         self.has_package("acacia-physics2d") || self.has_package("acacia-physics3d")
     }
 
-    #[cfg_attr(not(feature = "engine-package-vfx"), allow(dead_code))]
+    #[cfg_attr(not(feature = "internal-particles"), allow(dead_code))]
     fn has_particles(&self) -> bool {
         self.has_package("acacia-particles2d") || self.has_package("acacia-particles3d")
     }
@@ -2814,10 +2826,10 @@ fn encode_pending_managed_script_entries(entries: &[PendingManagedScriptEntry]) 
 }
 
 fn ensure_visible_world(app: &mut App) {
-    #[cfg(not(feature = "engine-package-rendering-3d"))]
+    #[cfg(not(feature = "acacia-render3d"))]
     let _ = app;
 
-    #[cfg(feature = "engine-package-rendering-3d")]
+    #[cfg(feature = "acacia-render3d")]
     {
         let has_camera = app.world.all_entities().any(|entity| {
             app.world
@@ -2829,37 +2841,37 @@ fn ensure_visible_world(app: &mut App) {
                 .get_component::<acacia_render::MeshRenderer>(entity)
                 .is_some()
         });
-        #[cfg(feature = "engine-package-ui")]
+        #[cfg(feature = "acacia-ui")]
         let has_ui = app.world.all_entities().any(|entity| {
             app.world
                 .get_component::<acacia_ui::UICanvas>(entity)
                 .is_some()
         });
-        #[cfg(not(feature = "engine-package-ui"))]
+        #[cfg(not(feature = "acacia-ui"))]
         let has_ui = false;
-        #[cfg(feature = "engine-package-rendering-2d")]
+        #[cfg(feature = "acacia-render2d")]
         let has_camera_2d = app.world.all_entities().any(|entity| {
             app.world
-                .get_component::<acacia_sprite::Camera2D>(entity)
+                .get_component::<acacia_render2d::Camera2D>(entity)
                 .is_some()
         });
-        #[cfg(not(feature = "engine-package-rendering-2d"))]
+        #[cfg(not(feature = "acacia-render2d"))]
         let has_camera_2d = false;
-        #[cfg(feature = "engine-package-rendering-2d")]
+        #[cfg(feature = "acacia-render2d")]
         let has_sprite = app.world.all_entities().any(|entity| {
             app.world
-                .get_component::<acacia_sprite::SpriteRenderer2D>(entity)
+                .get_component::<acacia_render2d::SpriteRenderer2D>(entity)
                 .is_some()
         });
-        #[cfg(not(feature = "engine-package-rendering-2d"))]
+        #[cfg(not(feature = "acacia-render2d"))]
         let has_sprite = false;
-        #[cfg(feature = "engine-package-tilemap")]
+        #[cfg(feature = "acacia-render2d")]
         let has_tilemap = app.world.all_entities().any(|entity| {
             app.world
                 .get_component::<acacia_tilemap::Tilemap>(entity)
                 .is_some()
         });
-        #[cfg(not(feature = "engine-package-tilemap"))]
+        #[cfg(not(feature = "acacia-render2d"))]
         let has_tilemap = false;
 
         // 2D worlds own their own camera + renderer set (`Camera2D` +
@@ -2876,7 +2888,7 @@ fn ensure_visible_world(app: &mut App) {
     }
 }
 
-#[cfg(feature = "engine-package-rendering-3d")]
+#[cfg(feature = "acacia-render3d")]
 fn spawn_default_camera(app: &mut App) {
     let entity = acacia_node::create_node(&mut app.world, acacia_node::NodeDimension::D3);
     let transform = acacia_ecs::GlobalTransform3D {
@@ -2899,7 +2911,7 @@ fn spawn_default_camera(app: &mut App) {
     app.world.add_component(entity, camera);
 }
 
-#[cfg(feature = "engine-package-rendering-3d")]
+#[cfg(feature = "acacia-render3d")]
 fn spawn_default_cube(app: &mut App) {
     let mesh_id = acacia_core::AssetId::from_uuid(uuid::Uuid::from_u128(
         0xacac_1a00_0000_0000_0000_000000000001,
@@ -2971,7 +2983,7 @@ fn collect_files_inner(
     Ok(())
 }
 
-#[cfg(all(not(target_arch = "wasm32"), feature = "engine-package-window"))]
+#[cfg(all(not(target_arch = "wasm32"), feature = "internal-window"))]
 pub fn run_native() -> Result<(), acacia_winit::WinitError> {
     init_logging();
     acacia_winit::run_winit(build_app())
@@ -2988,7 +3000,7 @@ pub extern "C" fn acacia_runtime_entry() {
 #[cfg(all(
     not(target_os = "android"),
     not(target_arch = "wasm32"),
-    feature = "engine-package-window"
+    feature = "internal-window"
 ))]
 #[no_mangle]
 pub extern "C" fn acacia_runtime_run_native() {
@@ -2998,7 +3010,7 @@ pub extern "C" fn acacia_runtime_run_native() {
     }
 }
 
-#[cfg(all(target_os = "android", feature = "engine-package-window"))]
+#[cfg(all(target_os = "android", feature = "internal-window"))]
 #[no_mangle]
 fn android_main(android_app: acacia_winit::AndroidApp) {
     init_logging();
@@ -3094,7 +3106,7 @@ mod tests {
         std::fs::remove_dir_all(root).expect("clean temp dir");
     }
 
-    #[cfg(all(feature = "engine-package-rendering-3d", feature = "engine-package-ui"))]
+    #[cfg(all(feature = "acacia-render3d", feature = "acacia-ui"))]
     #[test]
     fn default_world_has_camera_and_renderable() {
         let mut app = App::new();
@@ -3118,7 +3130,7 @@ mod tests {
         }));
     }
 
-    #[cfg(feature = "engine-package-rendering-2d")]
+    #[cfg(feature = "acacia-render2d")]
     #[test]
     fn isometric_angle_from_config_is_installed_before_sprite_plugin() {
         let config = RuntimeConfig {
@@ -3134,7 +3146,7 @@ mod tests {
 
         let proj = app
             .world
-            .get_resource::<acacia_sprite::IsometricProjection>()
+            .get_resource::<acacia_render2d::IsometricProjection>()
             .expect("IsometricProjection resource should be present");
         let expected_cos = 30_f32.to_radians().cos();
         let expected_sin = 30_f32.to_radians().sin();
@@ -3150,7 +3162,7 @@ mod tests {
         );
     }
 
-    #[cfg(feature = "engine-package-rendering-2d")]
+    #[cfg(feature = "acacia-render2d")]
     #[test]
     fn y_sort_scale_from_config_is_installed_before_sprite_plugin() {
         let config = RuntimeConfig {
@@ -3166,12 +3178,12 @@ mod tests {
 
         let scale = app
             .world
-            .get_resource::<acacia_sprite::YSortScale>()
+            .get_resource::<acacia_render2d::YSortScale>()
             .expect("YSortScale resource should be present");
         assert_eq!(scale.0, 100.0);
     }
 
-    #[cfg(feature = "engine-package-rendering-2d")]
+    #[cfg(feature = "acacia-render2d")]
     #[test]
     fn y_sort_scale_defaults_to_one_when_unconfigured() {
         let config = runtime_2d_config();
@@ -3184,15 +3196,12 @@ mod tests {
 
         let scale = app
             .world
-            .get_resource::<acacia_sprite::YSortScale>()
+            .get_resource::<acacia_render2d::YSortScale>()
             .expect("SpritePlugin should default the YSortScale resource");
         assert_eq!(scale.0, 1.0);
     }
 
-    #[cfg(all(
-        feature = "engine-package-rendering-2d",
-        feature = "engine-package-tilemap"
-    ))]
+    #[cfg(all(feature = "acacia-render2d", feature = "acacia-render2d"))]
     #[test]
     fn runtime_2d_group_draws_tilemaps_before_sprites() {
         let config = runtime_2d_config();
@@ -3211,7 +3220,7 @@ mod tests {
             .expect("runtime 2D group should register tilemap rendering");
         let sprite = features
             .iter()
-            .position(|id| *id == "acacia::sprite")
+            .position(|id| *id == "acacia::render2d")
             .expect("runtime 2D group should register sprite rendering");
 
         assert!(
@@ -3221,9 +3230,9 @@ mod tests {
     }
 
     #[cfg(all(
-        feature = "engine-package-rendering-2d",
-        feature = "engine-package-ui",
-        feature = "engine-package-video"
+        feature = "acacia-render2d",
+        feature = "acacia-ui",
+        feature = "acacia-video"
     ))]
     #[test]
     fn runtime_2d_only_tail_targets_graph_output() {
@@ -3332,7 +3341,7 @@ mod tests {
         );
     }
 
-    #[cfg(feature = "engine-package-video")]
+    #[cfg(feature = "acacia-video")]
     #[test]
     fn platform_plugins_register_video_player_descriptor() {
         // The data-only plugin assembly every boot path runs before loading the
@@ -3376,9 +3385,9 @@ mod tests {
     }
 
     #[cfg(all(
-        feature = "engine-package-rendering-3d",
-        feature = "engine-package-ui",
-        feature = "engine-package-video"
+        feature = "acacia-render3d",
+        feature = "acacia-ui",
+        feature = "acacia-video"
     ))]
     #[test]
     fn platform_tail_splices_video_cutscene_under_ui_overlay() {

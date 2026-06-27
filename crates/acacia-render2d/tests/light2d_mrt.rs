@@ -17,7 +17,7 @@ use acacia_loader::Handle;
 use acacia_node::NodePlugin;
 use acacia_render::feature::RenderFeature;
 use acacia_render::graph::RenderGraph;
-use acacia_sprite::{
+use acacia_render2d::{
     AlphaMode, SpriteNormalMapBindings, SpritePlugin, SpriteRenderFeature, SPRITE_NORMAL_TARGET,
 };
 
@@ -67,7 +67,7 @@ fn frame_prep_resolves_normal_handle_via_bindings_resource() {
     // Build a sprite-with-normal-map carry path through `CollectedSprite` →
     // `build_prepared_atlases` (via the public re-export). This is a unit
     // exercise of the resolver, separate from the render-graph test above.
-    use acacia_sprite::{CollectedSprite, SpriteInstance};
+    use acacia_render2d::{CollectedSprite, SpriteInstance};
 
     let atlas = AssetId::new();
     let normal_image_id = AssetId::new();
@@ -113,7 +113,7 @@ fn frame_prep_resolves_normal_handle_via_bindings_resource() {
     bindings.insert(normal_image_id, known_normal_texture);
 
     // The first sprite has a normal map → its handle gets resolved.
-    let prepared = acacia_sprite::frame_prep::build_prepared_atlases_for_test(
+    let prepared = acacia_render2d::frame_prep::build_prepared_atlases_for_test(
         &[sprite_with_normal],
         &[atlas],
         Some(&bindings),
@@ -127,7 +127,7 @@ fn frame_prep_resolves_normal_handle_via_bindings_resource() {
 
     // The second sprite has no normal map → falls back to None (renderer
     // uses default-normal at draw time).
-    let prepared = acacia_sprite::frame_prep::build_prepared_atlases_for_test(
+    let prepared = acacia_render2d::frame_prep::build_prepared_atlases_for_test(
         &[sprite_without_normal],
         &[atlas],
         Some(&bindings),
@@ -187,7 +187,7 @@ fn full_plugin_path_with_light2d_declares_sprite_normal() {
 fn frame_prep_both_sprites_land_in_prepared_frame() {
     // Spawn two sprites — one with normal, one without — and assert both
     // end up represented in the prepared frame's atlas list.
-    use acacia_sprite::{CollectedSprite, SpriteInstance};
+    use acacia_render2d::{CollectedSprite, SpriteInstance};
 
     let atlas_a = AssetId::new();
     let atlas_b = AssetId::new();
@@ -228,7 +228,7 @@ fn frame_prep_both_sprites_land_in_prepared_frame() {
     let mut bindings = SpriteNormalMapBindings::new();
     bindings.insert(normal_id, TextureHandle::PLACEHOLDER);
 
-    let prepared = acacia_sprite::frame_prep::build_prepared_atlases_for_test(
+    let prepared = acacia_render2d::frame_prep::build_prepared_atlases_for_test(
         &[with_n, without_n],
         &[atlas_a, atlas_b],
         Some(&bindings),

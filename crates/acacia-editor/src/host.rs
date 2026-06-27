@@ -3,7 +3,7 @@ use std::{collections::BTreeMap, path::PathBuf, ptr, slice, str};
 use acacia_api_desc::{
     ComponentDescriptor, DescriptorManifest, DescriptorValue, FieldDescriptor, FieldType,
 };
-use acacia_asset::ImportManifest;
+use acacia_asset::{ImportManifest, PlatformProfile};
 use acacia_core::AssetId;
 use acacia_engine_packages::{catalog, resolve_engine_packages, EnginePackageKind};
 use acacia_node::Transform2DData;
@@ -1497,12 +1497,40 @@ impl EditorHost {
                 self.assets_create_timeline_route(&request)
             }
             "Acacia.Editor.Assets.AssetImporterRegistry.GetImporters" => {
+                let project_path = self.service.project_path();
+                if project_path.is_empty() {
+                    return EditorHostResponse::error(
+                        EditorHostErrorKind::State,
+                        "No project is open.",
+                    );
+                }
+                let manifest = match ProjectManifest::load(std::path::Path::new(project_path)) {
+                    Ok(manifest) => manifest,
+                    Err(err) => {
+                        return EditorHostResponse::error(
+                            EditorHostErrorKind::Project,
+                            err.to_string(),
+                        )
+                    }
+                };
+                let packages = match manifest.resolve_engine_packages() {
+                    Ok(packages) => packages,
+                    Err(err) => {
+                        return EditorHostResponse::error(
+                            EditorHostErrorKind::Project,
+                            err.to_string(),
+                        )
+                    }
+                };
                 EditorHostResponse::success(Some(EditorHostValue::List(
-                    acacia_import::ImporterRegistry::with_defaults()
-                        .descriptors()
-                        .into_iter()
-                        .map(importer_descriptor_value)
-                        .collect(),
+                    acacia_import::ImporterRegistry::with_profile_and_packages(
+                        PlatformProfile::default(),
+                        &packages,
+                    )
+                    .descriptors()
+                    .into_iter()
+                    .map(importer_descriptor_value)
+                    .collect(),
                 )))
             }
             "Acacia.Editor.Assets.ManagedAssetImporter.Commit" => {
@@ -10720,7 +10748,9 @@ mod tests {
             panic!("enabled should be a list");
         };
         assert!(
-            enabled.iter().any(|value| value.as_str() == Some("acacia-core")),
+            enabled
+                .iter()
+                .any(|value| value.as_str() == Some("acacia-core")),
             "resolved package list must include required core package"
         );
         assert!(

@@ -364,7 +364,7 @@ public sealed class AudioClipAsset : AudioAsset
 }
 
 /// <summary>Decoded video clip loaded through the AssetServer, assignable to a
-/// <see cref="VideoPlayer"/> component. Clip metadata (duration, dimensions)
+/// <c>VideoPlayer</c> component. Clip metadata (duration, dimensions)
 /// is read from the player after the clip is assigned.</summary>
 [AssetCatalogType("VideoClip")]
 public sealed class VideoClipAsset : Asset
