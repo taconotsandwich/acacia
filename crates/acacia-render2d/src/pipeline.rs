@@ -102,7 +102,7 @@ pub fn quad_vertex_buffer_layout() -> VertexBufferLayout<'static> {
 /// every pipeline derived from it.
 pub fn compile_sprite_shader(device: &Device) -> ShaderModule {
     device.create_shader_module(ShaderModuleDescriptor {
-        label: Some("acacia.sprite.shader"),
+        label: Some("acacia.render2d.shader"),
         source: ShaderSource::Wgsl(SPRITE_SHADER_SRC.into()),
     })
 }
@@ -113,7 +113,7 @@ pub fn compile_sprite_shader(device: &Device) -> ShaderModule {
 /// `lit: true` when `Light2DPlugin` is installed.
 pub fn compile_sprite_lit_shader(device: &Device) -> ShaderModule {
     device.create_shader_module(ShaderModuleDescriptor {
-        label: Some("acacia.sprite.shader_lit"),
+        label: Some("acacia.render2d.shader_lit"),
         source: ShaderSource::Wgsl(SPRITE_LIT_SHADER_SRC.into()),
     })
 }
@@ -121,7 +121,7 @@ pub fn compile_sprite_lit_shader(device: &Device) -> ShaderModule {
 /// Bind group layout for group 0 (per-frame view uniform).
 pub fn view_bind_group_layout(device: &Device) -> BindGroupLayout {
     device.create_bind_group_layout(&BindGroupLayoutDescriptor {
-        label: Some("acacia.sprite.view_bgl"),
+        label: Some("acacia.render2d.view_bgl"),
         entries: &[BindGroupLayoutEntry {
             binding: 0,
             visibility: ShaderStages::VERTEX,
@@ -138,7 +138,7 @@ pub fn view_bind_group_layout(device: &Device) -> BindGroupLayout {
 /// Bind group layout for group 1 (per-atlas texture + sampler).
 pub fn atlas_bind_group_layout(device: &Device) -> BindGroupLayout {
     device.create_bind_group_layout(&BindGroupLayoutDescriptor {
-        label: Some("acacia.sprite.atlas_bgl"),
+        label: Some("acacia.render2d.atlas_bgl"),
         entries: &[
             BindGroupLayoutEntry {
                 binding: 0,
@@ -166,7 +166,7 @@ pub fn atlas_bind_group_layout(device: &Device) -> BindGroupLayout {
 /// pipeline does not include this layout.
 pub fn normal_bind_group_layout(device: &Device) -> BindGroupLayout {
     device.create_bind_group_layout(&BindGroupLayoutDescriptor {
-        label: Some("acacia.sprite.normal_bgl"),
+        label: Some("acacia.render2d.normal_bgl"),
         entries: &[
             BindGroupLayoutEntry {
                 binding: 0,
@@ -264,20 +264,20 @@ pub fn create_sprite_pipeline(
     desc: SpritePipelineDescriptor,
 ) -> RenderPipeline {
     let label = if desc.lit {
-        "acacia.sprite.pipeline_lit"
+        "acacia.render2d.pipeline_lit"
     } else {
-        "acacia.sprite.pipeline"
+        "acacia.render2d.pipeline"
     };
     let layout = if desc.lit {
         let normal_bgl = normal_bgl.expect("create_sprite_pipeline: lit=true requires normal_bgl");
         device.create_pipeline_layout(&PipelineLayoutDescriptor {
-            label: Some("acacia.sprite.pipeline_layout_lit"),
+            label: Some("acacia.render2d.pipeline_layout_lit"),
             bind_group_layouts: &[view_bgl, atlas_bgl, normal_bgl],
             immediate_size: 0,
         })
     } else {
         device.create_pipeline_layout(&PipelineLayoutDescriptor {
-            label: Some("acacia.sprite.pipeline_layout"),
+            label: Some("acacia.render2d.pipeline_layout"),
             bind_group_layouts: &[view_bgl, atlas_bgl],
             immediate_size: 0,
         })

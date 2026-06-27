@@ -100,12 +100,12 @@ fn write_solid_png(path: &PathBuf, w: u32, h: u32, rgba: [u8; 4]) {
 }
 
 fn tilemap_field_key(name: &str) -> String {
-    let key = DescriptorKey::new("acacia.tilemap.Tilemap").expect("valid descriptor key");
+    let key = DescriptorKey::new("acacia.render2d.Tilemap").expect("valid descriptor key");
     FieldId::from_component_field(&key, name).to_string()
 }
 
 fn tilemap_descriptor_id() -> String {
-    DescriptorKey::new("acacia.tilemap.Tilemap")
+    DescriptorKey::new("acacia.render2d.Tilemap")
         .expect("valid descriptor key")
         .descriptor_id()
         .to_string()

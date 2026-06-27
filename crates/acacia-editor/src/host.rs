@@ -8497,7 +8497,7 @@ mod tests {
             ("id", "mesh-editor".to_string().into()),
             (
                 "componentType",
-                "acacia.render.MeshRenderer3D".to_string().into(),
+                "acacia.render3d.MeshRenderer3D".to_string().into(),
             ),
             ("displayName", "Mesh Renderer Editor".to_string().into()),
         ]);

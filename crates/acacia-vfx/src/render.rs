@@ -239,14 +239,14 @@ pub const BILLBOARD_SHADER_SRC: &str = include_str!("../../../shaders/vfx/billbo
 
 fn compile_billboard_shader(device: &wgpu::Device) -> wgpu::ShaderModule {
     device.create_shader_module(wgpu::ShaderModuleDescriptor {
-        label: Some("acacia.vfx.billboard.shader"),
+        label: Some("acacia.particles.billboard.shader"),
         source: wgpu::ShaderSource::Wgsl(BILLBOARD_SHADER_SRC.into()),
     })
 }
 
 fn view_bind_group_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
     device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-        label: Some("acacia.vfx.view_bgl"),
+        label: Some("acacia.particles.view_bgl"),
         entries: &[wgpu::BindGroupLayoutEntry {
             binding: 0,
             visibility: wgpu::ShaderStages::VERTEX,
@@ -262,7 +262,7 @@ fn view_bind_group_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
 
 fn texture_bind_group_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
     device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-        label: Some("acacia.vfx.texture_bgl"),
+        label: Some("acacia.particles.texture_bgl"),
         entries: &[
             wgpu::BindGroupLayoutEntry {
                 binding: 0,
@@ -315,7 +315,7 @@ fn create_billboard_pipeline(
     sample_count: u32,
 ) -> wgpu::RenderPipeline {
     let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-        label: Some("acacia.vfx.billboard.pipeline_layout"),
+        label: Some("acacia.particles.billboard.pipeline_layout"),
         bind_group_layouts: &[view_bgl, texture_bgl],
         immediate_size: 0,
     });
@@ -332,7 +332,7 @@ fn create_billboard_pipeline(
     };
 
     device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-        label: Some("acacia.vfx.billboard.pipeline"),
+        label: Some("acacia.particles.billboard.pipeline"),
         layout: Some(&layout),
         vertex: wgpu::VertexState {
             module: shader,
@@ -478,18 +478,18 @@ impl VfxRenderResources {
         );
 
         let quad_vertex_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("acacia.vfx.unit_quad_vb"),
+            label: Some("acacia.particles.unit_quad_vb"),
             contents: bytemuck::cast_slice(&UNIT_QUAD_VERTICES),
             usage: wgpu::BufferUsages::VERTEX,
         });
         let quad_index_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("acacia.vfx.unit_quad_ib"),
+            label: Some("acacia.particles.unit_quad_ib"),
             contents: bytemuck::cast_slice(&UNIT_QUAD_INDICES),
             usage: wgpu::BufferUsages::INDEX,
         });
 
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
-            label: Some("acacia.vfx.sampler"),
+            label: Some("acacia.particles.sampler"),
             mag_filter: wgpu::FilterMode::Linear,
             min_filter: wgpu::FilterMode::Linear,
             mipmap_filter: wgpu::MipmapFilterMode::Linear,
@@ -545,7 +545,7 @@ impl VfxRenderResources {
         };
         if needs_new {
             let buffer = device.create_buffer(&wgpu::BufferDescriptor {
-                label: Some("acacia.vfx.instance_buffer"),
+                label: Some("acacia.particles.instance_buffer"),
                 size: cap as u64 * std::mem::size_of::<ParticleInstance3D>() as u64,
                 usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
                 mapped_at_creation: false,
@@ -686,7 +686,7 @@ fn create_default_white_texture(
     sampler: &wgpu::Sampler,
 ) -> (wgpu::TextureView, wgpu::BindGroup) {
     let texture = device.create_texture(&wgpu::TextureDescriptor {
-        label: Some("acacia.vfx.default_white"),
+        label: Some("acacia.particles.default_white"),
         size: wgpu::Extent3d {
             width: 1,
             height: 1,
@@ -720,7 +720,7 @@ fn create_default_white_texture(
     );
     let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
     let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-        label: Some("acacia.vfx.default_white_bg"),
+        label: Some("acacia.particles.default_white_bg"),
         layout: texture_bgl,
         entries: &[
             wgpu::BindGroupEntry {
@@ -759,13 +759,13 @@ impl Resource for VfxViewBuffer {}
 impl VfxViewBuffer {
     fn new(gpu: &GpuDevice, layout: &wgpu::BindGroupLayout) -> Self {
         let buffer_3d = gpu.device().create_buffer(&wgpu::BufferDescriptor {
-            label: Some("acacia.vfx.view_uniform"),
+            label: Some("acacia.particles.view_uniform"),
             size: std::mem::size_of::<VfxViewUniform>() as u64,
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
         let bind_group_3d = gpu.device().create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("acacia.vfx.view_bg"),
+            label: Some("acacia.particles.view_bg"),
             layout,
             entries: &[wgpu::BindGroupEntry {
                 binding: 0,
@@ -773,13 +773,13 @@ impl VfxViewBuffer {
             }],
         });
         let buffer_2d = gpu.device().create_buffer(&wgpu::BufferDescriptor {
-            label: Some("acacia.vfx.view_uniform_2d"),
+            label: Some("acacia.particles.view_uniform_2d"),
             size: std::mem::size_of::<VfxViewUniform>() as u64,
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
         let bind_group_2d = gpu.device().create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("acacia.vfx.view_bg_2d"),
+            label: Some("acacia.particles.view_bg_2d"),
             layout,
             entries: &[wgpu::BindGroupEntry {
                 binding: 0,

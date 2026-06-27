@@ -20,7 +20,7 @@ use crate::serde_helpers::{bool_field, float_field, int_field, parse_asset_id_fi
 use crate::sprite_asset::Sprite;
 
 const SCHEMA_NAME: &str = "SpriteRenderer2D";
-const DESCRIPTOR_KEY: &str = "acacia.sprite.SpriteRenderer2D";
+const DESCRIPTOR_KEY: &str = "acacia.render2d.SpriteRenderer2D";
 
 pub fn register_sprite_renderer_descriptor(registry: &mut NodeComponentRegistry) {
     if registry.get_by_name(SCHEMA_NAME).is_some() {

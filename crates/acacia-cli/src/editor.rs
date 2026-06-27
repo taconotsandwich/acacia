@@ -493,8 +493,8 @@ mod tests {
             .collect();
         for expected in [
             "acacia.terrain.Terrain",
-            "acacia.navigation.NavMeshAgent",
-            "acacia.vfx.ParticleEmitter",
+            "acacia.navigation3d.NavMeshAgent",
+            "acacia.particles3d.ParticleSystem3D",
         ] {
             assert!(
                 keys.iter().any(|key| key == expected),

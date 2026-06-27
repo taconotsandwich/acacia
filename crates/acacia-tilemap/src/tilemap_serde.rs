@@ -31,7 +31,7 @@ use crate::tilemap::{Projection, Tilemap};
 use crate::tileset::Tileset;
 
 const SCHEMA_NAME: &str = "Tilemap";
-const DESCRIPTOR_KEY: &str = "acacia.tilemap.Tilemap";
+const DESCRIPTOR_KEY: &str = "acacia.render2d.Tilemap";
 
 pub fn register_tilemap_descriptor(registry: &mut NodeComponentRegistry) {
     if registry.get_by_name(SCHEMA_NAME).is_some() {

@@ -181,13 +181,13 @@ fn dummy_luts_buffer(device: &wgpu::Device) -> wgpu::Buffer {
 fn readback_u32(gpu: &GpuDevice, buffer: &wgpu::Buffer, len_bytes: u64) -> Vec<u32> {
     let device = gpu.device();
     let staging = device.create_buffer(&wgpu::BufferDescriptor {
-        label: Some("acacia.vfx.test.staging"),
+        label: Some("acacia.particles.test.staging"),
         size: len_bytes,
         usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
         mapped_at_creation: false,
     });
     let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
-        label: Some("acacia.vfx.test.copy"),
+        label: Some("acacia.particles.test.copy"),
     });
     encoder.copy_buffer_to_buffer(buffer, 0, &staging, 0, len_bytes);
     gpu.submit(encoder.finish());
@@ -207,13 +207,13 @@ fn readback_particles(gpu: &GpuDevice, buffer: &wgpu::Buffer, count: usize) -> V
     let device = gpu.device();
     let len_bytes = (std::mem::size_of::<ParticleGpu>() * count) as u64;
     let staging = device.create_buffer(&wgpu::BufferDescriptor {
-        label: Some("acacia.vfx.test.particle_staging"),
+        label: Some("acacia.particles.test.particle_staging"),
         size: len_bytes,
         usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
         mapped_at_creation: false,
     });
     let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
-        label: Some("acacia.vfx.test.particle_copy"),
+        label: Some("acacia.particles.test.particle_copy"),
     });
     encoder.copy_buffer_to_buffer(buffer, 0, &staging, 0, len_bytes);
     gpu.submit(encoder.finish());

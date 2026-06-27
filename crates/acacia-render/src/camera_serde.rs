@@ -348,7 +348,7 @@ pub fn register_camera_descriptor(registry: &mut NodeComponentRegistry) {
     }));
 
     let mut component_descriptor = desc::ComponentDescriptor::new(
-        desc::DescriptorKey::new("acacia.render.Camera3D").unwrap(),
+        desc::DescriptorKey::new("acacia.render3d.Camera3D").unwrap(),
         "Camera3D",
         "Camera3D",
         desc::ComponentCategory::Rendering,

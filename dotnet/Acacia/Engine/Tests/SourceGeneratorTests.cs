@@ -565,16 +565,16 @@ value = "HandJoint"
             "\n",
             result.GeneratedSources.Select(generated => generated.SourceText.ToString()));
 
-        Assert.Contains("acacia.vfx.ParticleEmitter", source);
-        Assert.Contains("acacia.navigation.NavMeshAgent", source);
-        Assert.Contains("acacia.navigation.NavMeshSurface", source);
-        Assert.Contains("acacia.navigation.NavMeshObstacle", source);
-        Assert.Contains("acacia.physics.Collider3D", source);
+        Assert.Contains("acacia.particles3d.ParticleSystem3D", source);
+        Assert.Contains("acacia.navigation3d.NavMeshAgent", source);
+        Assert.Contains("acacia.navigation3d.NavMeshSurface", source);
+        Assert.Contains("acacia.navigation3d.NavMeshObstacle", source);
+        Assert.Contains("acacia.physics3d.Collider3D", source);
         Assert.Contains("acacia.physics2d.Collider2D", source);
-        Assert.Contains("acacia.render.SkinnedMeshRenderer3D", source);
-        Assert.Contains("acacia.render.Decal3D", source);
-        Assert.Contains("acacia.vfx.ParticleEmitter2D", source);
-        Assert.DoesNotContain("acacia.render.ParticleSystem3D", source);
+        Assert.Contains("acacia.render3d.SkinnedMeshRenderer3D", source);
+        Assert.Contains("acacia.render3d.Decal3D", source);
+        Assert.Contains("acacia.particles2d.ParticleSystem2D", source);
+        Assert.DoesNotContain("acacia.render3d.ParticleSystem3D", source);
         Assert.DoesNotContain("acacia.component.ParticleSystemRenderer3D", source);
         Assert.DoesNotContain("acacia.component.NavMeshAgent3D", source);
         Assert.DoesNotContain("acacia.component.NavMeshSurface3D", source);
@@ -695,8 +695,8 @@ value = "HandJoint"
             "acacia.core.GameTag",
             "acacia.core.Disabled",
             "acacia.core.DisabledByParent",
-            "acacia.tilemap.Tilemap",
-            "acacia.physics.ColliderProps",
+            "acacia.render2d.Tilemap",
+            "acacia.physics3d.ColliderProps",
             "acacia.physics2d.ColliderProps2D",
         };
 

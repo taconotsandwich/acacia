@@ -264,7 +264,7 @@ pub fn prepare_sprite_frame_system(world: &mut World) {
                 };
                 let size_bytes = (new_capacity * std::mem::size_of::<SpriteInstance>()) as u64;
                 gpu.device().create_buffer(&wgpu::BufferDescriptor {
-                    label: Some("acacia.sprite.instance_buffer"),
+                    label: Some("acacia.render2d.instance_buffer"),
                     size: size_bytes,
                     usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
                     mapped_at_creation: false,

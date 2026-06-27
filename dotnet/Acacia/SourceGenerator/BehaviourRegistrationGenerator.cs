@@ -3202,40 +3202,40 @@ namespace Acacia.SourceGenerator
                 case "Transform2D":
                     return "acacia.core.Transform2D";
                 case "Camera3D":
-                    return "acacia.render.Camera3D";
+                    return "acacia.render3d.Camera3D";
                 case "MeshFilter3D":
-                    return "acacia.render.MeshFilter3D";
+                    return "acacia.render3d.MeshFilter3D";
                 case "MeshRenderer3D":
-                    return "acacia.render.MeshRenderer3D";
+                    return "acacia.render3d.MeshRenderer3D";
                 case "SkinnedMeshRenderer3D":
-                    return "acacia.render.SkinnedMeshRenderer3D";
+                    return "acacia.render3d.SkinnedMeshRenderer3D";
                 case "BillboardRenderer3D":
-                    return "acacia.render.BillboardRenderer3D";
+                    return "acacia.render3d.BillboardRenderer3D";
                 case "Decal3D":
-                    return "acacia.render.Decal3D";
+                    return "acacia.render3d.Decal3D";
                 case "ParticleSystem3D":
                 case "ParticleSystemRenderer3D":
-                    return "acacia.vfx.ParticleEmitter";
+                    return "acacia.particles3d.ParticleSystem3D";
                 case "ParticleSystem2D":
-                    return "acacia.vfx.ParticleEmitter2D";
+                    return "acacia.particles2d.ParticleSystem2D";
                 case "DirectionalLight3D":
-                    return "acacia.render.DirectionalLight3D";
+                    return "acacia.render3d.DirectionalLight3D";
                 case "PointLight3D":
-                    return "acacia.render.PointLight3D";
+                    return "acacia.render3d.PointLight3D";
                 case "SpotLight3D":
-                    return "acacia.render.SpotLight3D";
+                    return "acacia.render3d.SpotLight3D";
                 case "LineRenderer3D":
-                    return "acacia.line.LineRenderer3D";
+                    return "acacia.render3d.LineRenderer3D";
                 case "TrailRenderer3D":
-                    return "acacia.line.TrailRenderer3D";
+                    return "acacia.render3d.TrailRenderer3D";
                 case "Animator3D":
                     return "acacia.animation.Animator3D";
                 case "Camera2D":
-                    return "acacia.sprite.Camera2D";
+                    return "acacia.render2d.Camera2D";
                 case "SpriteRenderer2D":
-                    return "acacia.sprite.SpriteRenderer2D";
+                    return "acacia.render2d.SpriteRenderer2D";
                 case "Animator2D":
-                    return "acacia.sprite.Animator2D";
+                    return "acacia.render2d.Animator2D";
                 case "Cloth3D":
                     return "acacia.cloth.Cloth3D";
                 case "BoxCollider3D":
@@ -3246,11 +3246,11 @@ namespace Acacia.SourceGenerator
                 case "MeshCollider3D":
                 case "HeightfieldCollider3D":
                 case "Collider3D":
-                    return "acacia.physics.Collider3D";
+                    return "acacia.physics3d.Collider3D";
                 case "Rigidbody3D":
-                    return "acacia.physics.Rigidbody3D";
+                    return "acacia.physics3d.Rigidbody3D";
                 case "CharacterController3D":
-                    return "acacia.physics.CharacterController3D";
+                    return "acacia.physics3d.CharacterController3D";
                 case "Rigidbody2D":
                     return "acacia.physics2d.Rigidbody2D";
                 case "CircleCollider2D":
@@ -3265,13 +3265,13 @@ namespace Acacia.SourceGenerator
                 case "Layers2D":
                     return "acacia.physics2d.Layers2D";
                 case "PointLight2D":
-                    return "acacia.light2d.PointLight2D";
+                    return "acacia.render2d.PointLight2D";
                 case "DirectionalLight2D":
-                    return "acacia.light2d.DirectionalLight2D";
+                    return "acacia.render2d.DirectionalLight2D";
                 case "AmbientLight2D":
-                    return "acacia.light2d.AmbientLight2D";
+                    return "acacia.render2d.AmbientLight2D";
                 case "ShadowCaster2D":
-                    return "acacia.light2d.ShadowCaster2D";
+                    return "acacia.render2d.ShadowCaster2D";
                 case "AudioSource3D":
                     return "acacia.audio.AudioSource3D";
                 case "AudioListener3D":
@@ -3283,11 +3283,11 @@ namespace Acacia.SourceGenerator
                 case "UICanvas":
                     return "acacia.ui.Canvas";
                 case "NavMeshAgent3D":
-                    return "acacia.navigation.NavMeshAgent";
+                    return "acacia.navigation3d.NavMeshAgent";
                 case "NavMeshSurface3D":
-                    return "acacia.navigation.NavMeshSurface";
+                    return "acacia.navigation3d.NavMeshSurface";
                 case "NavMeshObstacle3D":
-                    return "acacia.navigation.NavMeshObstacle";
+                    return "acacia.navigation3d.NavMeshObstacle";
                 default:
                     if (name.Contains("://") || name.StartsWith("acacia.", StringComparison.Ordinal))
                         return name;

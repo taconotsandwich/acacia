@@ -6,7 +6,7 @@ use acacia_scripting_core::StatusCode;
 
 use acacia_line::{LineAlignment, LineRendererData, TextureMode};
 
-const LINE_POINTS_KEY: &str = "acacia.line_renderer.points";
+const LINE_POINTS_KEY: &str = "acacia.render3d.line_renderer.points";
 
 fn bool_from_u8(value: u8, name: &str) -> Result<bool, StatusCode> {
     match value {

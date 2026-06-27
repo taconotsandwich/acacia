@@ -119,12 +119,12 @@ pub fn register_rigidbody_descriptor(registry: &mut NodeComponentRegistry) {
                 field(
                     "freeze_rotation",
                     "Freeze Rotation",
-                    custom_ref("acacia.physics.BVec3"),
+                    custom_ref("acacia.physics3d.BVec3"),
                 ),
                 field(
                     "freeze_position",
                     "Freeze Position",
-                    custom_ref("acacia.physics.BVec3"),
+                    custom_ref("acacia.physics3d.BVec3"),
                 ),
                 field("ccd_enabled", "CCD Enabled", desc::FieldType::Bool),
                 field("mass_override", "Mass Override", desc::FieldType::F32),
@@ -143,7 +143,7 @@ pub fn register_character_controller_descriptor(registry: &mut NodeComponentRegi
                 field(
                     "shape",
                     "Shape",
-                    custom_ref("acacia.physics.CharacterShape"),
+                    custom_ref("acacia.physics3d.CharacterShape"),
                 ),
                 field("skin_width", "Skin Width", desc::FieldType::F32),
                 field("slope_limit", "Slope Limit", desc::FieldType::F32),
@@ -163,7 +163,7 @@ fn physics_descriptor(
 ) -> desc::ComponentDescriptor {
     let display_name = dimensioned_component_display_name(name, display_name);
     let mut descriptor = desc::ComponentDescriptor::new(
-        desc::DescriptorKey::new(format!("acacia.physics.{name}")).unwrap(),
+        desc::DescriptorKey::new(format!("acacia.physics3d.{name}")).unwrap(),
         name,
         display_name,
         desc::ComponentCategory::Physics,
@@ -225,5 +225,29 @@ fn combine_mode_field(name: &'static str, display_name: &'static str) -> desc::F
 fn custom_ref(key: &'static str) -> desc::FieldType {
     desc::FieldType::Custom {
         descriptor: desc::DescriptorRef::new(desc::DescriptorKey::new(key).unwrap()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn physics_descriptors_use_physics3d_keys() {
+        let mut registry = NodeComponentRegistry::new();
+        register_collider_descriptor(&mut registry);
+        register_collider_props_descriptor(&mut registry);
+        register_rigidbody_descriptor(&mut registry);
+        register_character_controller_descriptor(&mut registry);
+
+        for key in [
+            "acacia.physics3d.Collider3D",
+            "acacia.physics3d.ColliderProps",
+            "acacia.physics3d.Rigidbody3D",
+            "acacia.physics3d.CharacterController3D",
+        ] {
+            let key = desc::DescriptorKey::new(key).unwrap();
+            assert!(registry.get_by_descriptor_key(&key).is_some());
+        }
     }
 }

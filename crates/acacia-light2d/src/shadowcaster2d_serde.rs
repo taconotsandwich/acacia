@@ -15,7 +15,7 @@ use crate::components::ShadowCaster2D;
 use crate::serde_helpers::field_error;
 
 const SCHEMA_NAME: &str = "ShadowCaster2D";
-const DESCRIPTOR_KEY: &str = "acacia.light2d.ShadowCaster2D";
+const DESCRIPTOR_KEY: &str = "acacia.render2d.ShadowCaster2D";
 
 fn vec2_to_toml(v: Vec2) -> toml::Value {
     toml::Value::Array(vec![

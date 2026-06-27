@@ -66,7 +66,7 @@ impl Plugin for VfxPlugin {
             .register_component::<ParticleEmitter2D>("ParticleEmitter2D");
 
         // Node serialization descriptors so emitters resolve under their stable
-        // keys (acacia.vfx.ParticleEmitter / acacia.vfx.ParticleEmitter2D) when
+        // keys (acacia.particles3d.ParticleSystem3D / acacia.particles2d.ParticleSystem2D) when
         // a scene is saved/loaded/inspected. No-op if the NodeComponentRegistry
         // resource is absent (e.g. a headless build without NodePlugin), exactly
         // as acacia-render's RenderGraphPlugin guards it.
@@ -200,7 +200,7 @@ mod tests {
 
         let server = app.world.get_resource::<AssetServer>().unwrap();
         let bytes = br#"
-type = "acacia.vfx.ParticleEffect"
+type = "acacia.particles.ParticleEffect"
 spawn_rate = 0.0
 speed_range = [1.0, 2.0]
 lifetime_range = [0.5, 1.0]
@@ -215,7 +215,7 @@ max_particles = 16
 
     #[test]
     fn plugin_registers_emitter_node_descriptors() {
-        // VfxPlugin must register node descriptors under the stable vfx keys so
+        // VfxPlugin must register node descriptors under the stable particle keys so
         // a saved scene can resolve the emitter components.
         use acacia_api_desc::DescriptorKey;
         use acacia_node::{NodeComponentRegistry, NodePlugin};
@@ -228,10 +228,10 @@ max_particles = 16
             .world
             .get_resource::<NodeComponentRegistry>()
             .expect("NodePlugin installs the registry");
-        let key = DescriptorKey::new("acacia.vfx.ParticleEmitter").unwrap();
+        let key = DescriptorKey::new("acacia.particles3d.ParticleSystem3D").unwrap();
         let descriptor = registry
             .get_by_descriptor_key(&key)
-            .expect("ParticleEmitter resolves by acacia.vfx.ParticleEmitter");
+            .expect("ParticleEmitter resolves by acacia.particles3d.ParticleSystem3D");
         assert_eq!(descriptor.name, "ParticleEmitter");
         assert!(registry.get_by_name("ParticleEmitter2D").is_some());
     }

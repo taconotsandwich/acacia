@@ -27,7 +27,7 @@ use crate::TILEMAP_SHADER_SRC;
 /// Compile the tilemap WGSL shader.
 pub fn compile_tilemap_shader(device: &Device) -> ShaderModule {
     device.create_shader_module(ShaderModuleDescriptor {
-        label: Some("acacia.tilemap.shader"),
+        label: Some("acacia.render2d.shader"),
         source: ShaderSource::Wgsl(TILEMAP_SHADER_SRC.into()),
     })
 }
@@ -38,7 +38,7 @@ pub fn compile_tilemap_shader(device: &Device) -> ShaderModule {
 /// shader only samples the atlas.
 pub fn info_tiles_bind_group_layout(device: &Device) -> BindGroupLayout {
     device.create_bind_group_layout(&BindGroupLayoutDescriptor {
-        label: Some("acacia.tilemap.info_tiles_bgl"),
+        label: Some("acacia.render2d.info_tiles_bgl"),
         entries: &[
             BindGroupLayoutEntry {
                 binding: 0,
@@ -132,14 +132,14 @@ pub fn create_tilemap_pipeline(
     desc: TilemapPipelineDescriptor,
 ) -> RenderPipeline {
     let layout = device.create_pipeline_layout(&PipelineLayoutDescriptor {
-        label: Some("acacia.tilemap.pipeline_layout"),
+        label: Some("acacia.render2d.pipeline_layout"),
         bind_group_layouts: &[view_bgl, info_tiles_bgl, atlas_bgl],
         immediate_size: 0,
     });
     let fragment_constants = target_color_constants(desc.color_format);
 
     device.create_render_pipeline(&RenderPipelineDescriptor {
-        label: Some("acacia.tilemap.pipeline"),
+        label: Some("acacia.render2d.pipeline"),
         layout: Some(&layout),
         vertex: VertexState {
             module: shader,

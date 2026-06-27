@@ -13,7 +13,7 @@ use crate::camera2d::Camera2D;
 use crate::serde_helpers::{bool_field, float_field, int_field};
 
 const SCHEMA_NAME: &str = "Camera2D";
-const DESCRIPTOR_KEY: &str = "acacia.sprite.Camera2D";
+const DESCRIPTOR_KEY: &str = "acacia.render2d.Camera2D";
 
 fn clear_mode_to_str(mode: u8) -> &'static str {
     match mode {

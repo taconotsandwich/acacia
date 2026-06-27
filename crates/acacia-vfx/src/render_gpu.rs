@@ -113,7 +113,7 @@ impl VfxGpuPipelines {
             compile_kernel(device, "vfx/particle_spawn.wgsl", PARTICLE_SPAWN_SRC, &[]);
         let spawn_pipeline = create_compute_pipeline(
             device,
-            "acacia.vfx.gpu.spawn",
+            "acacia.particles.gpu.spawn",
             &spawn_layout,
             &spawn_module,
             "cs_main",
@@ -127,14 +127,14 @@ impl VfxGpuPipelines {
         );
         let compact_pipeline = create_compute_pipeline(
             device,
-            "acacia.vfx.gpu.compact",
+            "acacia.particles.gpu.compact",
             &compact_layout,
             &compact_module,
             "cs_main",
         );
         let compact_reset_pipeline = create_compute_pipeline(
             device,
-            "acacia.vfx.gpu.compact_reset",
+            "acacia.particles.gpu.compact_reset",
             &compact_layout,
             &compact_module,
             "cs_reset",
@@ -162,7 +162,7 @@ impl VfxGpuPipelines {
         }
         let defines: Vec<&str> = key.defines().iter().map(String::as_str).collect();
         let module = compile_kernel(device, "vfx/particle_sim.wgsl", PARTICLE_SIM_SRC, &defines);
-        let label = format!("acacia.vfx.gpu.sim.{}", key.cache_id());
+        let label = format!("acacia.particles.gpu.sim.{}", key.cache_id());
         let pipeline =
             create_compute_pipeline(device, &label, &self.sim_layout, &module, "cs_main");
         self.sim_pipelines.insert(key.clone(), pipeline);
@@ -235,7 +235,7 @@ impl VfxGpuPipelines {
         let compact_groups = dispatch_size(capacity, WORKGROUP_SIZE);
 
         let spawn_bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("acacia.vfx.gpu.spawn_bg"),
+            label: Some("acacia.particles.gpu.spawn_bg"),
             layout: &self.spawn_layout,
             entries: &[
                 bind(0, params_buffer),
@@ -245,7 +245,7 @@ impl VfxGpuPipelines {
             ],
         });
         let sim_bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("acacia.vfx.gpu.sim_bg"),
+            label: Some("acacia.particles.gpu.sim_bg"),
             layout: &self.sim_layout,
             entries: &[
                 bind(0, params_buffer),
@@ -254,7 +254,7 @@ impl VfxGpuPipelines {
             ],
         });
         let compact_bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("acacia.vfx.gpu.compact_bg"),
+            label: Some("acacia.particles.gpu.compact_bg"),
             layout: &self.compact_layout,
             entries: &[
                 bind(0, params_buffer),
@@ -266,7 +266,7 @@ impl VfxGpuPipelines {
         });
 
         let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
-            label: Some("acacia.vfx.gpu.spawn_sim_compact"),
+            label: Some("acacia.particles.gpu.spawn_sim_compact"),
             timestamp_writes: None,
         });
         if spawn_groups > 0 {
@@ -384,7 +384,7 @@ fn spawn_bind_group_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
     // emitters) so the layout is uniform across every shape; the kernel only reads
     // it when `params.mesh_triangle_count > 0`.
     device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-        label: Some("acacia.vfx.gpu.spawn_bgl"),
+        label: Some("acacia.particles.gpu.spawn_bgl"),
         entries: &[
             uniform_entry(0),        // params
             storage_entry(1, false), // particles
@@ -401,7 +401,7 @@ fn sim_bind_group_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
     // uniform across sim variants; a zeroed dummy LUT is bound for emitters with
     // no over-lifetime modifier (the kernel never samples it then).
     device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-        label: Some("acacia.vfx.gpu.sim_bgl"),
+        label: Some("acacia.particles.gpu.sim_bgl"),
         entries: &[
             uniform_entry(0),        // params
             storage_entry(1, false), // particles
@@ -415,7 +415,7 @@ fn compact_bind_group_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
     // indirect_args) — within the downlevel maxStorageBuffersPerShaderStage = 4
     // limit. The alive count is folded into indirect_args.instance_count.
     device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-        label: Some("acacia.vfx.gpu.compact_bgl"),
+        label: Some("acacia.particles.gpu.compact_bgl"),
         entries: &[
             uniform_entry(0),        // params
             storage_entry(1, true),  // particles (read)
@@ -738,7 +738,7 @@ fn dispatch_emitter(
     );
     params.mesh_triangle_count = mesh_triangle_count;
     let params_buffer = device.create_buffer(&wgpu::BufferDescriptor {
-        label: Some("acacia.vfx.gpu.sim_params"),
+        label: Some("acacia.particles.gpu.sim_params"),
         size: std::mem::size_of::<SimParams>() as u64,
         usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
         mapped_at_creation: false,
@@ -753,7 +753,7 @@ fn dispatch_emitter(
     // downlevel cap.
     let luts = OverLifetimeLuts::from_effect(&step.effect);
     let luts_buffer = device.create_buffer(&wgpu::BufferDescriptor {
-        label: Some("acacia.vfx.gpu.sim_luts"),
+        label: Some("acacia.particles.gpu.sim_luts"),
         size: std::mem::size_of::<OverLifetimeLuts>() as u64,
         usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
         mapped_at_creation: false,
@@ -766,7 +766,7 @@ fn dispatch_emitter(
     };
 
     let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
-        label: Some("acacia.vfx.gpu.particles"),
+        label: Some("acacia.particles.gpu.particles"),
     });
     pipelines.record_emitter_frame(
         device,
@@ -827,7 +827,7 @@ fn gpu_billboard_storage_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout 
         count: None,
     };
     device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-        label: Some("acacia.vfx.gpu.billboard_storage_bgl"),
+        label: Some("acacia.particles.gpu.billboard_storage_bgl"),
         entries: &[
             storage(0), // particles: array<Particle> (read)
             storage(1), // alive_indices: array<u32> (read)
@@ -842,7 +842,7 @@ fn gpu_billboard_storage_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout 
 /// camera buffer written once per frame.
 fn gpu_billboard_view_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
     device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-        label: Some("acacia.vfx.gpu.billboard_view_bgl"),
+        label: Some("acacia.particles.gpu.billboard_view_bgl"),
         entries: &[wgpu::BindGroupLayoutEntry {
             binding: 0,
             visibility: wgpu::ShaderStages::VERTEX,
@@ -921,12 +921,12 @@ impl VfxGpuBillboardPipeline {
         );
 
         let quad_vertex_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("acacia.vfx.gpu.unit_quad_vb"),
+            label: Some("acacia.particles.gpu.unit_quad_vb"),
             contents: bytemuck::cast_slice(&UNIT_QUAD_VERTICES),
             usage: wgpu::BufferUsages::VERTEX,
         });
         let quad_index_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("acacia.vfx.gpu.unit_quad_ib"),
+            label: Some("acacia.particles.gpu.unit_quad_ib"),
             contents: bytemuck::cast_slice(&UNIT_QUAD_INDICES),
             usage: wgpu::BufferUsages::INDEX,
         });
@@ -996,7 +996,7 @@ fn create_gpu_billboard_pipeline(
     sample_count: u32,
 ) -> wgpu::RenderPipeline {
     let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-        label: Some("acacia.vfx.gpu.billboard.pipeline_layout"),
+        label: Some("acacia.particles.gpu.billboard.pipeline_layout"),
         bind_group_layouts: &[view_layout, storage_layout],
         immediate_size: 0,
     });
@@ -1012,7 +1012,7 @@ fn create_gpu_billboard_pipeline(
     };
 
     device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-        label: Some("acacia.vfx.gpu.billboard.pipeline"),
+        label: Some("acacia.particles.gpu.billboard.pipeline"),
         layout: Some(&layout),
         vertex: wgpu::VertexState {
             module: shader,
@@ -1204,7 +1204,7 @@ impl RenderFeature for VfxGpuRenderFeature {
                 for (_entity, buffers) in state.iter_emitters() {
                     let particle_buffer = buffers.read_write().1;
                     let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-                        label: Some("acacia.vfx.gpu.billboard_storage_bg"),
+                        label: Some("acacia.particles.gpu.billboard_storage_bg"),
                         layout: &billboard.storage_layout,
                         entries: &[
                             wgpu::BindGroupEntry {

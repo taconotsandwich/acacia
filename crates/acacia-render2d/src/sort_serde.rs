@@ -15,7 +15,7 @@ pub fn register_ysort_descriptor(registry: &mut NodeComponentRegistry) {
     register_marker(
         registry,
         "YSort",
-        "acacia.sprite.YSort",
+        "acacia.render2d.YSort",
         "Y Sort",
         |w, e| {
             w.add_component(e, YSort);
@@ -28,7 +28,7 @@ pub fn register_isometric_sort_descriptor(registry: &mut NodeComponentRegistry) 
     register_marker(
         registry,
         "IsometricSort",
-        "acacia.sprite.IsometricSort",
+        "acacia.render2d.IsometricSort",
         "Isometric Sort",
         |w, e| {
             w.add_component(e, IsometricSort);
@@ -84,7 +84,7 @@ pub fn register_parallax_layer_descriptor(registry: &mut NodeComponentRegistry) 
     }));
 
     let mut cd = desc::ComponentDescriptor::new(
-        desc::DescriptorKey::new("acacia.sprite.ParallaxLayer").unwrap(),
+        desc::DescriptorKey::new("acacia.render2d.ParallaxLayer").unwrap(),
         schema_name,
         "Parallax Layer",
         desc::ComponentCategory::Rendering,

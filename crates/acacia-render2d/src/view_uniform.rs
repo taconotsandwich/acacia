@@ -38,13 +38,13 @@ unsafe impl Sync for SpriteViewBuffer {}
 impl SpriteViewBuffer {
     fn new(gpu: &GpuDevice, layout: &wgpu::BindGroupLayout) -> Self {
         let buffer = gpu.device().create_buffer(&wgpu::BufferDescriptor {
-            label: Some("acacia.sprite.view_uniform"),
+            label: Some("acacia.render2d.view_uniform"),
             size: std::mem::size_of::<ViewUniform>() as u64,
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
         let bind_group = gpu.device().create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("acacia.sprite.view_bg"),
+            label: Some("acacia.render2d.view_bg"),
             layout,
             entries: &[wgpu::BindGroupEntry {
                 binding: 0,

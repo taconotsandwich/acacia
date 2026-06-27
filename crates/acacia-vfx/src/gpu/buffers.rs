@@ -196,26 +196,26 @@ impl ParticleGpuBuffers {
             device,
             dead_indices_size(cap),
             usage,
-            "acacia.vfx.gpu.dead_indices",
+            "acacia.particles.gpu.dead_indices",
         );
         // Seed the free list so spawn sees `cap` free slots on the very first
         // frame (and to scrub any stale contents of a pool-recycled buffer).
         seed_free_list(queue, &dead_indices, cap);
         Self {
-            buffer_a: pool.acquire(device, pbytes, usage, "acacia.vfx.gpu.particles_a"),
-            buffer_b: pool.acquire(device, pbytes, usage, "acacia.vfx.gpu.particles_b"),
+            buffer_a: pool.acquire(device, pbytes, usage, "acacia.particles.gpu.particles_a"),
+            buffer_b: pool.acquire(device, pbytes, usage, "acacia.particles.gpu.particles_b"),
             dead_indices,
             alive_indices: pool.acquire(
                 device,
                 alive_indices_size(cap),
                 usage,
-                "acacia.vfx.gpu.alive_indices",
+                "acacia.particles.gpu.alive_indices",
             ),
             indirect_args: pool.acquire(
                 device,
                 INDIRECT_ARGS_SIZE,
                 indirect_args_usage(),
-                "acacia.vfx.gpu.indirect_args",
+                "acacia.particles.gpu.indirect_args",
             ),
             capacity: cap,
             read_is_b: false,

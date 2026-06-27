@@ -109,7 +109,7 @@ impl TilemapGpuPreparedFrame {
                 } else {
                     let bind_group =
                         Arc::new(gpu.device().create_bind_group(&wgpu::BindGroupDescriptor {
-                            label: Some("acacia.tilemap.atlas_bg"),
+                            label: Some("acacia.render2d.atlas_bg"),
                             layout: &resources.atlas_bgl,
                             entries: &[
                                 wgpu::BindGroupEntry {
@@ -202,35 +202,35 @@ impl TilemapGpuSlot {
     ) -> Arc<wgpu::BindGroup> {
         self.info.write(
             gpu,
-            "acacia.tilemap.info_uniform",
+            "acacia.render2d.info_uniform",
             bytemuck::bytes_of(&collected.info),
             self.info_key != Some(collected.upload_keys.info),
         );
         self.info_key = Some(collected.upload_keys.info);
         self.tiles.write(
             gpu,
-            "acacia.tilemap.tile_storage",
+            "acacia.render2d.tile_storage",
             cast_slice(collected.tile_buffer.as_ref()),
             self.tiles_key != Some(collected.upload_keys.tiles),
         );
         self.tiles_key = Some(collected.upload_keys.tiles);
         self.tile_uvs.write(
             gpu,
-            "acacia.tilemap.tile_uvs_storage",
+            "acacia.render2d.tile_uvs_storage",
             cast_slice(collected.tile_uvs.as_ref()),
             self.tile_uvs_key != Some(collected.upload_keys.tile_uvs),
         );
         self.tile_uvs_key = Some(collected.upload_keys.tile_uvs);
         self.cell_coords.write(
             gpu,
-            "acacia.tilemap.cell_coords_storage",
+            "acacia.render2d.cell_coords_storage",
             cast_slice(collected.cell_coords.as_ref()),
             self.cell_coords_key != Some(collected.upload_keys.cell_coords),
         );
         self.cell_coords_key = Some(collected.upload_keys.cell_coords);
         self.tile_geom.write(
             gpu,
-            "acacia.tilemap.tile_geom_storage",
+            "acacia.render2d.tile_geom_storage",
             cast_slice(collected.tile_geom.as_ref()),
             self.tile_geom_key != Some(collected.upload_keys.tile_geom),
         );
@@ -246,7 +246,7 @@ impl TilemapGpuSlot {
         if self.bind_group.is_none() || self.bind_group_revisions != revisions {
             self.bind_group = Some(Arc::new(gpu.device().create_bind_group(
                 &wgpu::BindGroupDescriptor {
-                    label: Some("acacia.tilemap.info_tiles_bg"),
+                    label: Some("acacia.render2d.info_tiles_bg"),
                     layout: &resources.info_tiles_bgl,
                     entries: &[
                         wgpu::BindGroupEntry {

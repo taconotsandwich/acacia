@@ -181,7 +181,7 @@ pub fn register_nav_mesh_obstacle_descriptor(registry: &mut NodeComponentRegistr
                     "Shape",
                     desc::FieldType::Custom {
                         descriptor: desc::DescriptorRef::new(
-                            desc::DescriptorKey::new("acacia.navigation.ObstacleShape").unwrap(),
+                            desc::DescriptorKey::new("acacia.navigation3d.ObstacleShape").unwrap(),
                         ),
                     },
                 ),
@@ -211,7 +211,8 @@ pub fn register_nav_mesh_obstacle_2d_descriptor(registry: &mut NodeComponentRegi
                     "Shape",
                     desc::FieldType::Custom {
                         descriptor: desc::DescriptorRef::new(
-                            desc::DescriptorKey::new("acacia.navigation.ObstacleShape2D").unwrap(),
+                            desc::DescriptorKey::new("acacia.navigation2d.ObstacleShape2D")
+                                .unwrap(),
                         ),
                     },
                 ),
@@ -241,7 +242,7 @@ pub fn register_nav_mesh_area_modifier_descriptor(registry: &mut NodeComponentRe
                     "Shape",
                     desc::FieldType::Custom {
                         descriptor: desc::DescriptorRef::new(
-                            desc::DescriptorKey::new("acacia.navigation.AreaModifierShape")
+                            desc::DescriptorKey::new("acacia.navigation3d.AreaModifierShape")
                                 .unwrap(),
                         ),
                     },
@@ -288,8 +289,13 @@ fn navigation_descriptor_for_dimension(
     dimension: desc::ComponentDimension,
     fields: Vec<desc::FieldDescriptor>,
 ) -> desc::ComponentDescriptor {
+    let package = match dimension {
+        desc::ComponentDimension::Requires2D => "acacia.navigation2d",
+        desc::ComponentDimension::Requires3D => "acacia.navigation3d",
+        desc::ComponentDimension::Any => "acacia.navigation",
+    };
     let mut descriptor = desc::ComponentDescriptor::new(
-        desc::DescriptorKey::new(format!("acacia.navigation.{name}")).unwrap(),
+        desc::DescriptorKey::new(format!("{package}.{name}")).unwrap(),
         name,
         display_name,
         desc::ComponentCategory::Custom("navigation".to_string()),
@@ -324,4 +330,55 @@ fn field_with_range(
         arguments: serde_json::json!({ "min": min, "max": max }),
     });
     descriptor
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn obstacle_2d_descriptor_uses_navigation2d_shape_namespace() {
+        let mut registry = NodeComponentRegistry::new();
+        register_nav_mesh_obstacle_2d_descriptor(&mut registry);
+        let descriptor = registry
+            .get_by_name("NavMeshObstacle2D")
+            .expect("NavMeshObstacle2D descriptor")
+            .component_descriptor
+            .fields
+            .iter()
+            .find(|field| field.name == "shape")
+            .expect("shape field");
+
+        let desc::FieldType::Custom { descriptor } = &descriptor.ty else {
+            panic!("shape should be a custom descriptor");
+        };
+
+        assert_eq!(
+            descriptor.key.as_str(),
+            "acacia.navigation2d.ObstacleShape2D"
+        );
+    }
+
+    #[test]
+    fn navigation_descriptors_use_dimension_owned_package_keys() {
+        let mut registry = NodeComponentRegistry::new();
+        register_nav_mesh_agent_descriptor(&mut registry);
+        register_nav_mesh_surface_descriptor(&mut registry);
+        register_nav_mesh_obstacle_descriptor(&mut registry);
+        register_nav_mesh_agent_2d_descriptor(&mut registry);
+        register_nav_mesh_surface_2d_descriptor(&mut registry);
+        register_nav_mesh_obstacle_2d_descriptor(&mut registry);
+
+        for key in [
+            "acacia.navigation3d.NavMeshAgent",
+            "acacia.navigation3d.NavMeshSurface",
+            "acacia.navigation3d.NavMeshObstacle",
+            "acacia.navigation2d.NavMeshAgent2D",
+            "acacia.navigation2d.NavMeshSurface2D",
+            "acacia.navigation2d.NavMeshObstacle2D",
+        ] {
+            let key = desc::DescriptorKey::new(key).unwrap();
+            assert!(registry.get_by_descriptor_key(&key).is_some());
+        }
+    }
 }

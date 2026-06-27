@@ -198,18 +198,18 @@ impl SpriteRenderResources {
         );
 
         let quad_vertex_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("acacia.sprite.unit_quad_vb"),
+            label: Some("acacia.render2d.unit_quad_vb"),
             contents: cast_slice(&UNIT_QUAD_VERTICES),
             usage: wgpu::BufferUsages::VERTEX,
         });
         let quad_index_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("acacia.sprite.unit_quad_ib"),
+            label: Some("acacia.render2d.unit_quad_ib"),
             contents: cast_slice(&UNIT_QUAD_INDICES),
             usage: wgpu::BufferUsages::INDEX,
         });
 
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
-            label: Some("acacia.sprite.sampler"),
+            label: Some("acacia.render2d.sampler"),
             mag_filter: wgpu::FilterMode::Nearest,
             min_filter: wgpu::FilterMode::Nearest,
             mipmap_filter: wgpu::MipmapFilterMode::Nearest,
@@ -256,7 +256,7 @@ impl SpriteRenderResources {
             return bind_group.clone();
         }
         let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("acacia.sprite.atlas_bg"),
+            label: Some("acacia.render2d.atlas_bg"),
             layout: &self.atlas_bgl,
             entries: &[
                 wgpu::BindGroupEntry {
@@ -287,7 +287,7 @@ impl SpriteRenderResources {
             return bind_group.clone();
         }
         let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("acacia.sprite.normal_bg"),
+            label: Some("acacia.render2d.normal_bg"),
             layout: &self.normal_bgl,
             entries: &[
                 wgpu::BindGroupEntry {
@@ -445,7 +445,7 @@ fn create_default_normal_texture(gpu: &GpuDevice, textures: &mut TextureStore) -
     let handle = textures.create(
         gpu,
         &TextureDescriptor {
-            label: "acacia.sprite.default_normal",
+            label: "acacia.render2d.default_normal",
             size: wgpu::Extent3d {
                 width: 1,
                 height: 1,

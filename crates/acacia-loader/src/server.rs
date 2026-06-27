@@ -1644,7 +1644,7 @@ fn catalog_type_names_for_runtime_type(short_type_name: &str) -> &'static [&'sta
         // Authored particle effects use the namespaced type string emitted by
         // the importer reading the `.acaciadata` envelope's `type = "..."`
         // header.
-        "ParticleEffect" => &["acacia.vfx.ParticleEffect"],
+        "ParticleEffect" => &["acacia.particles.ParticleEffect"],
         _ => &[],
     }
 }
@@ -1938,7 +1938,7 @@ keys = ["asset.txt"]
         // importer writes into the `.acaciadata` envelope.
         assert_eq!(
             catalog_type_names_for_runtime_type("ParticleEffect"),
-            &["acacia.vfx.ParticleEffect"]
+            &["acacia.particles.ParticleEffect"]
         );
     }
 
