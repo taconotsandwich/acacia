@@ -1,9 +1,14 @@
 use std::path::{Path, PathBuf};
 
+use acacia_engine_packages::{resolve_engine_packages, DEFAULT_3D_PACKAGES, GAME_2D_PACKAGES};
+
 #[derive(Debug, thiserror::Error)]
 pub enum ProjectError {
     #[error(transparent)]
     Io(#[from] std::io::Error),
+
+    #[error("{0}")]
+    EnginePackages(#[from] acacia_engine_packages::EnginePackageError),
 
     #[error("{0}")]
     Other(String),
@@ -50,76 +55,19 @@ pub struct ScaffoldOptions<'a> {
     pub engine_paths: Option<&'a EnginePaths>,
 }
 
-const DEFAULT_MANIFEST: &str = r#"[project]
-name = "{name}"
-version = "0.1.0"
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StartupWorld {
+    Empty3D,
+    Camera2D,
+}
 
-[engine]
-version = "0.1.0"
-
-[engine.packages]
-enabled = [
-  "acacia-input",
-  "acacia-render3d",
-  "acacia-ui",
-  "acacia-physics3d",
-  "acacia-audio",
-  "acacia-animation",
-  "acacia-camera",
-  "acacia-storage",
-  "acacia-platform-build",
-  "acacia-platform-macos",
-]
-
-[build]
-startup_world = "assets/worlds/main.acacia"
-
-[audio]
-backend = "builtin"
-
-[scripting]
-runtime = "coreclr"
-entry_assembly = "GameAssembly"
-
-[editor]
-"#;
-
-/// 2D-flavored manifest with a package set that owns 2D runtime and authoring
-/// systems explicitly.
-const DEFAULT_MANIFEST_2D: &str = r#"[project]
-name = "{name}"
-version = "0.1.0"
-
-[engine]
-version = "0.1.0"
-
-[engine.packages]
-enabled = [
-  "acacia-input",
-  "acacia-render2d",
-  "acacia-ui",
-  "acacia-physics2d",
-  "acacia-audio",
-  "acacia-animation",
-  "acacia-camera",
-  "acacia-navigation2d",
-  "acacia-storage",
-  "acacia-platform-build",
-  "acacia-platform-macos",
-]
-
-[build]
-startup_world = "assets/worlds/main.acacia"
-
-[audio]
-backend = "builtin"
-
-[scripting]
-runtime = "coreclr"
-entry_assembly = "GameAssembly"
-
-[editor]
-"#;
+#[derive(Default)]
+pub struct PackageScaffoldOptions<'a> {
+    pub force: bool,
+    pub engine_packages: Vec<String>,
+    pub skip_git_init: bool,
+    pub engine_paths: Option<&'a EnginePaths>,
+}
 
 const DEFAULT_GITATTRIBUTES: &str = "*.acacia merge=acacia\n";
 
@@ -722,11 +670,54 @@ fn asset_registry_toml(
     Ok(content)
 }
 
-/// Create a new Acacia project at `project_dir` with the given `name`.
-///
-/// Behavior is controlled by [`ScaffoldOptions`]: which template to emit,
-/// whether to overwrite an existing directory, whether to skip the trailing
-/// `git init`, and the engine DLL paths to use for `Directory.Build.props`.
+fn startup_world_for_packages(engine_packages: &[String]) -> StartupWorld {
+    let has_render2d = engine_packages
+        .iter()
+        .any(|package| package == "acacia-render2d");
+    let has_render3d = engine_packages
+        .iter()
+        .any(|package| package == "acacia-render3d");
+    if has_render2d && !has_render3d {
+        StartupWorld::Camera2D
+    } else {
+        StartupWorld::Empty3D
+    }
+}
+
+fn manifest_for_packages(name: &str, engine_packages: &[String]) -> String {
+    let enabled = engine_packages
+        .iter()
+        .map(|package| format!("  \"{package}\","))
+        .collect::<Vec<_>>()
+        .join("\n");
+    format!(
+        r#"[project]
+name = "{name}"
+version = "0.1.0"
+
+[engine]
+version = "0.1.0"
+
+[engine.packages]
+enabled = [
+{enabled}
+]
+
+[build]
+startup_world = "assets/worlds/main.acacia"
+
+[audio]
+backend = "builtin"
+
+[scripting]
+runtime = "coreclr"
+entry_assembly = "GameAssembly"
+
+[editor]
+"#
+    )
+}
+
 pub fn create_project(
     project_dir: &Path,
     name: &str,
@@ -738,6 +729,66 @@ pub fn create_project(
         skip_git_init,
         engine_paths,
     } = options;
+    let (packages, startup_world) = match template {
+        Template::Default => (
+            DEFAULT_3D_PACKAGES
+                .iter()
+                .map(|package| (*package).to_string())
+                .collect::<Vec<_>>(),
+            StartupWorld::Empty3D,
+        ),
+        Template::Game2D => (
+            GAME_2D_PACKAGES
+                .iter()
+                .map(|package| (*package).to_string())
+                .collect::<Vec<_>>(),
+            StartupWorld::Camera2D,
+        ),
+    };
+    create_project_package_driven(
+        project_dir,
+        name,
+        force,
+        &packages,
+        startup_world,
+        skip_git_init,
+        engine_paths,
+    )
+}
+
+pub fn create_project_with_packages(
+    project_dir: &Path,
+    name: &str,
+    options: PackageScaffoldOptions<'_>,
+) -> Result<(), ProjectError> {
+    let PackageScaffoldOptions {
+        force,
+        engine_packages,
+        skip_git_init,
+        engine_paths,
+    } = options;
+    let startup_world = startup_world_for_packages(&engine_packages);
+    create_project_package_driven(
+        project_dir,
+        name,
+        force,
+        &engine_packages,
+        startup_world,
+        skip_git_init,
+        engine_paths,
+    )
+}
+
+fn create_project_package_driven(
+    project_dir: &Path,
+    name: &str,
+    force: bool,
+    engine_packages: &[String],
+    startup_world: StartupWorld,
+    skip_git_init: bool,
+    engine_paths: Option<&EnginePaths>,
+) -> Result<(), ProjectError> {
+    resolve_engine_packages(engine_packages.iter().map(String::as_str))?;
 
     if project_dir.exists() && !force {
         return Err(ProjectError::Other(format!(
@@ -780,13 +831,9 @@ pub fn create_project(
     std::fs::create_dir_all(project_dir.join("ProjectSettings"))?;
     std::fs::create_dir_all(project_dir.join("assets/scripts"))?;
 
-    let manifest_template = match template {
-        Template::Default => DEFAULT_MANIFEST,
-        Template::Game2D => DEFAULT_MANIFEST_2D,
-    };
     std::fs::write(
         project_dir.join("acacia.toml"),
-        manifest_template.replace("{name}", name),
+        manifest_for_packages(name, engine_packages),
     )?;
     let render_assets = [
         ("rendering/default_renderer.acaciadata", renderer_id),
@@ -874,11 +921,11 @@ pub fn create_project(
         std::fs::set_permissions(&hook_path, std::fs::Permissions::from_mode(0o755))?;
     }
 
-    let world_contents = match template {
-        Template::Default => DEFAULT_NODE_TREE
+    let world_contents = match startup_world {
+        StartupWorld::Empty3D => DEFAULT_NODE_TREE
             .replace("{tree_id}", &tree_id.to_string())
             .replace("{root_id}", &root_id.to_string()),
-        Template::Game2D => DEFAULT_NODE_TREE_2D
+        StartupWorld::Camera2D => DEFAULT_NODE_TREE_2D
             .replace("{tree_id}", &tree_id.to_string())
             .replace("{root_id}", &root_id.to_string())
             .replace("{camera_id}", &camera_id.to_string()),
@@ -1026,10 +1073,7 @@ pub fn create_project(
     )?;
 
     let namespace = to_pascal_case(name);
-    // C# scaffolding is opt-in via template. `Template::Game2D` skips it so a
-    // freshly scaffolded 2D project builds without needing the dotnet engine
-    // DLLs. Users can add C# scripts manually when they want behaviour.
-    let scaffold_csharp = !matches!(template, Template::Game2D);
+    let scaffold_csharp = !matches!(startup_world, StartupWorld::Camera2D);
     if scaffold_csharp {
         std::fs::write(
             project_dir.join(format!("assets/scripts/{}.csproj", namespace)),
@@ -1080,7 +1124,7 @@ pub fn create_project(
         DEFAULT_AUDIO_MIXER,
     )?;
     // `audio_mixer.toml` drives the C# audio-bus generator. Only emit it when
-    // C# scaffolding is enabled so the 2D template doesn't pull in dotnet.
+    // C# scaffolding is enabled so render-only starter projects do not need dotnet.
     if scaffold_csharp {
         std::fs::write(
             project_dir.join("ProjectSettings/audio_mixer.toml"),
@@ -1682,6 +1726,57 @@ mod tests {
         assert!(packages.contains("acacia-render2d"));
         assert!(packages.contains("acacia-navigation2d"));
         assert!(!packages.contains("acacia-render3d"));
+    }
+
+    #[test]
+    fn package_driven_scaffold_writes_selected_packages_and_camera2d_world() {
+        let dir = tempfile::tempdir().unwrap();
+        let project_path = dir.path().join("package-driven-2d");
+        let engine_packages = vec![
+            "acacia-input".to_string(),
+            "acacia-render2d".to_string(),
+            "acacia-ui".to_string(),
+            "acacia-camera".to_string(),
+            "acacia-platform-macos".to_string(),
+        ];
+
+        create_project_with_packages(
+            &project_path,
+            "package-driven-2d",
+            PackageScaffoldOptions {
+                engine_packages: engine_packages.clone(),
+                skip_git_init: true,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+
+        let manifest = crate::manifest::ProjectManifest::load(&project_path).unwrap();
+        let world =
+            std::fs::read_to_string(project_path.join("assets/worlds/main.acacia")).unwrap();
+
+        assert_eq!(manifest.engine.packages.enabled, engine_packages);
+        assert!(world.contains("[node.components.Camera2D]"));
+        assert!(world.contains("[node.transform_2d]"));
+    }
+
+    #[test]
+    fn package_driven_scaffold_rejects_required_package_selection() {
+        let dir = tempfile::tempdir().unwrap();
+        let project_path = dir.path().join("package-driven-reject");
+
+        let err = create_project_with_packages(
+            &project_path,
+            "package-driven-reject",
+            PackageScaffoldOptions {
+                engine_packages: vec!["acacia-core".to_string()],
+                skip_git_init: true,
+                ..Default::default()
+            },
+        )
+        .unwrap_err();
+
+        assert!(matches!(err, ProjectError::EnginePackages(_)));
     }
 
     #[test]

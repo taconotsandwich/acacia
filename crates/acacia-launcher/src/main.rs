@@ -1,11 +1,12 @@
 use std::cell::RefCell;
+use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::rc::Rc;
 
 use acacia_launcher::{
-    create_project, delete_project, launch_project, register_project, reveal_project,
-    scan_projects, set_editor_path, set_project_root, LauncherConfig, LauncherStore, ProjectInfo,
-    ProjectTemplate, SystemTrash,
+    create_project, delete_project, launch_project, package_options_for_selection,
+    register_project, reveal_project, scan_projects, set_editor_path, set_project_root,
+    LauncherConfig, LauncherStore, ProjectInfo, ProjectPackageInfo, SystemTrash,
 };
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
@@ -15,6 +16,8 @@ struct LauncherUiState {
     store: LauncherStore,
     config: LauncherConfig,
     projects: Vec<ProjectInfo>,
+    create_packages: BTreeSet<String>,
+    create_package_options: Vec<ProjectPackageInfo>,
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -24,6 +27,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         store,
         config,
         projects: Vec::new(),
+        create_packages: BTreeSet::new(),
+        create_package_options: Vec::new(),
     }));
 
     let window = AppWindow::new()?;
@@ -90,23 +95,89 @@ fn bind_callbacks(window: &AppWindow, state: Rc<RefCell<LauncherUiState>>) {
 
     let weak = window.as_weak();
     let callback_state = state.clone();
-    window.on_create_project(move |name, game_2d| {
-        let message = {
+    window.on_start_create_project(move || {
+        let rows = {
+            let mut state = callback_state.borrow_mut();
+            state.create_packages.clear();
+            refresh_create_package_options(&mut state);
+            state
+                .create_package_options
+                .iter()
+                .map(package_row)
+                .collect::<Vec<PackageRow>>()
+        };
+        if let Some(window) = weak.upgrade() {
+            window.set_create_mode(true);
+            window.set_new_project_name(SharedString::new());
+            window.set_create_package_rows(ModelRc::new(VecModel::from(rows)));
+            window.set_status_message("Choose packages for a new project".into());
+        }
+    });
+
+    let weak = window.as_weak();
+    window.on_cancel_create_project(move || {
+        if let Some(window) = weak.upgrade() {
+            window.set_create_mode(false);
+            window.set_new_project_name(SharedString::new());
+            window.set_status_message("Create canceled".into());
+        }
+    });
+
+    let weak = window.as_weak();
+    let callback_state = state.clone();
+    window.on_toggle_create_package(move |index, enabled| {
+        let (rows, message) = {
+            let mut state = callback_state.borrow_mut();
+            let package_id = state
+                .create_package_options
+                .get(index as usize)
+                .filter(|package| package.editable)
+                .map(|package| package.id.clone());
+            let message = match package_id {
+                Some(package_id) => {
+                    if enabled {
+                        state.create_packages.insert(package_id.clone());
+                        format!("Selected {package_id}")
+                    } else {
+                        state.create_packages.remove(&package_id);
+                        format!("Removed {package_id}")
+                    }
+                }
+                None => "Package cannot be changed".to_string(),
+            };
+            refresh_create_package_options(&mut state);
+            let rows = state
+                .create_package_options
+                .iter()
+                .map(package_row)
+                .collect::<Vec<PackageRow>>();
+            (rows, message)
+        };
+        if let Some(window) = weak.upgrade() {
+            window.set_create_package_rows(ModelRc::new(VecModel::from(rows)));
+            window.set_status_message(message.into());
+        }
+    });
+
+    let weak = window.as_weak();
+    let callback_state = state.clone();
+    window.on_create_project(move |name| {
+        let (message, select_path) = {
             let mut state = callback_state.borrow_mut();
             let store = state.store.clone();
-            let template = if game_2d {
-                ProjectTemplate::Game2D
-            } else {
-                ProjectTemplate::Default3D
-            };
-            match create_project(&store, &mut state.config, name.as_str(), template) {
-                Ok(project) => format!("Created {}", project.name),
-                Err(err) => format!("Create failed: {err}"),
+            let packages = state.create_packages.iter().cloned().collect::<Vec<_>>();
+            match create_project(&store, &mut state.config, name.as_str(), &packages) {
+                Ok(project) => (format!("Created {}", project.name), Some(project.path)),
+                Err(err) => (format!("Create failed: {err}"), None),
             }
         };
         if let Some(window) = weak.upgrade() {
             window.set_new_project_name(SharedString::new());
+            window.set_create_mode(false);
             refresh_window(&window, callback_state.clone(), message);
+            if let Some(path) = select_path {
+                select_project_by_path(&window, callback_state.clone(), &path);
+            }
         }
     });
 
@@ -262,7 +333,7 @@ fn refresh_window(
 
 fn select_project(window: &AppWindow, state: Rc<RefCell<LauncherUiState>>, index: i32) {
     let state = state.borrow();
-    let Some(project) = state.projects.get(index as usize) else {
+    let Some(project) = state.projects.get(index as usize).cloned() else {
         clear_selection(window);
         return;
     };
@@ -272,7 +343,7 @@ fn select_project(window: &AppWindow, state: Rc<RefCell<LauncherUiState>>, index
     window.set_selected_name(project.name.clone().into());
     window.set_selected_path(project.path.display().to_string().into());
     window.set_selected_status(project.status.clone().into());
-    window.set_selected_details(project_details(project).into());
+    window.set_selected_details(project_details(&project).into());
     window.set_selected_valid(project.valid);
 }
 
@@ -285,6 +356,22 @@ fn clear_selection(window: &AppWindow) {
     window.set_selected_status(SharedString::new());
     window.set_selected_details(SharedString::new());
     window.set_selected_valid(false);
+}
+
+fn select_project_by_path(window: &AppWindow, state: Rc<RefCell<LauncherUiState>>, path: &PathBuf) {
+    let index = state
+        .borrow()
+        .projects
+        .iter()
+        .position(|project| project.path == *path)
+        .map(|index| index as i32)
+        .unwrap_or(-1);
+    window.set_selected_index(index);
+    if index >= 0 {
+        select_project(window, state, index);
+    } else {
+        clear_selection(window);
+    }
 }
 
 fn selected_path(state: &LauncherUiState, index: i32) -> Option<PathBuf> {
@@ -302,6 +389,49 @@ fn project_row(project: &ProjectInfo) -> ProjectRow {
         details: project_details(project).into(),
         valid: project.valid,
         external: project.external,
+    }
+}
+
+fn refresh_create_package_options(state: &mut LauncherUiState) {
+    let selected = state.create_packages.iter().cloned().collect::<Vec<_>>();
+    state.create_package_options = package_options_for_selection(&selected).unwrap_or_default();
+}
+
+fn package_row(package: &ProjectPackageInfo) -> PackageRow {
+    PackageRow {
+        id: package.id.clone().into(),
+        name: package.display_name.clone().into(),
+        description: package.description.clone().into(),
+        domain: package.domain.clone().into(),
+        state: package_state(package).into(),
+        action: package_action(package).into(),
+        requested: package.requested,
+        enabled: package.enabled,
+        editable: package.editable,
+    }
+}
+
+fn package_state(package: &ProjectPackageInfo) -> &'static str {
+    if !package.editable {
+        "Required"
+    } else if package.requested {
+        "Selected"
+    } else if package.enabled {
+        "Dependency"
+    } else if package.editable {
+        "Available"
+    } else {
+        "Required"
+    }
+}
+
+fn package_action(package: &ProjectPackageInfo) -> &'static str {
+    if !package.editable {
+        ""
+    } else if package.requested {
+        "Remove"
+    } else {
+        "Add"
     }
 }
 

@@ -10875,7 +10875,19 @@ mod tests {
 
     #[test]
     fn host_lists_builtin_importer_descriptors() {
-        let mut host = EditorHost::new();
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("sample-project");
+        let launcher = LauncherService::new();
+        launcher
+            .create_project(&project_dir, crate::project::ProjectTemplate::Default)
+            .unwrap();
+        let mut host = EditorHost::with_parts(EditorService::new(), launcher);
+
+        let opened = host.dispatch(
+            EditorHostRequest::command("Acacia.Editor.Launcher.Launcher.OpenProject")
+                .with_argument("path", project_dir.display().to_string().into()),
+        );
+        assert!(opened.is_success());
 
         let response = host.dispatch(EditorHostRequest::value(
             "Acacia.Editor.Assets.AssetImporterRegistry.GetImporters",

@@ -9,6 +9,18 @@ export struct ProjectRow {
     external: bool,
 }
 
+export struct PackageRow {
+    id: string,
+    name: string,
+    description: string,
+    domain: string,
+    state: string,
+    action: string,
+    requested: bool,
+    enabled: bool,
+    editable: bool,
+}
+
 export global Theme {
     out property <color> window-bg: #050505;
     out property <color> panel-bg: #0a0a0a;
@@ -181,6 +193,69 @@ component ProjectCard inherits Rectangle {
     }
 }
 
+component PackageCard inherits Rectangle {
+    in property <PackageRow> package;
+    callback apply(bool);
+
+    height: 58px;
+    background: Theme.panel-bg;
+
+    Rectangle {
+        y: parent.height - 1px;
+        height: 1px;
+        background: Theme.soft-border;
+    }
+    Rectangle {
+        x: 0px;
+        y: 0px;
+        width: 3px;
+        height: parent.height;
+        background: root.package.requested
+            ? Theme.accent
+            : (root.package.enabled ? Theme.loud-border : Theme.soft-border);
+    }
+    HorizontalLayout {
+        padding-left: Theme.content-inset + 8px;
+        padding-right: Theme.content-inset;
+        padding-top: 5px;
+        padding-bottom: 5px;
+        spacing: Theme.spacing;
+        VerticalLayout {
+            spacing: 2px;
+            horizontal-stretch: 1;
+            Text {
+                text: root.package.name + "  " + root.package.id;
+                color: Theme.text;
+                font-size: Theme.font-label;
+                font-family: Theme.ui-font;
+                font-weight: 700;
+                overflow: elide;
+            }
+            Text {
+                text: root.package.description;
+                color: Theme.dim-text;
+                font-size: Theme.font-body;
+                font-family: Theme.ui-font;
+                overflow: elide;
+            }
+            Text {
+                text: root.package.domain + " | " + root.package.state;
+                color: root.package.requested ? Theme.text : Theme.dim-text;
+                font-size: Theme.font-caption;
+                font-family: Theme.ui-font;
+                overflow: elide;
+            }
+        }
+        ActionButton {
+            text: root.package.action;
+            enabled: root.package.editable && root.package.action != "";
+            clicked => {
+                root.apply(!root.package.requested);
+            }
+        }
+    }
+}
+
 component PanelHeader inherits Rectangle {
     in property <string> title;
     in property <string> detail;
@@ -232,6 +307,8 @@ export component AppWindow inherits Window {
     in-out property <string> new-project-name;
     in-out property <string> external-project-path;
     in-out property <string> status-message;
+    in-out property <bool> create-mode: false;
+    in-out property <[PackageRow]> create-package-rows;
     in property <string> selected-name;
     in property <string> selected-path;
     in property <string> selected-status;
@@ -242,9 +319,12 @@ export component AppWindow inherits Window {
     in-out property <string> pending-delete-name;
 
     callback refresh();
+    callback start-create-project();
+    callback cancel-create-project();
     callback apply-project-root(string);
     callback apply-editor-path(string);
-    callback create-project(string, bool);
+    callback create-project(string);
+    callback toggle-create-package(int, bool);
     callback add-external-project(string);
     callback open-selected(int);
     callback reveal-selected(int);
@@ -287,6 +367,12 @@ export component AppWindow inherits Window {
                 Rectangle {
                     horizontal-stretch: 1;
                     background: transparent;
+                }
+                ActionButton {
+                    text: "New Project";
+                    clicked => {
+                        root.start-create-project();
+                    }
                 }
                 ActionButton {
                     text: "Refresh";
@@ -336,8 +422,8 @@ export component AppWindow inherits Window {
 
                 VerticalLayout {
                     PanelHeader {
-                        title: root.has-selection ? root.selected-name : "No project selected";
-                        detail: root.has-selection ? root.selected-path : "Select a project from the list.";
+                        title: root.create-mode ? "New Project" : (root.has-selection ? root.selected-name : "No project selected");
+                        detail: root.create-mode ? root.project-root : (root.has-selection ? root.selected-path : "Select a project from the list.");
                     }
 
                     Rectangle {
@@ -353,29 +439,42 @@ export component AppWindow inherits Window {
                             padding-right: Theme.content-inset;
                             spacing: Theme.spacing;
                             Text {
-                                text: root.has-selection ? root.selected-status : "";
-                                color: root.selected-valid ? Theme.dim-text : Theme.warn;
+                                text: root.create-mode ? "Choose engine packages before creating." : (root.has-selection ? root.selected-status : "");
+                                color: root.create-mode ? Theme.dim-text : (root.selected-valid ? Theme.dim-text : Theme.warn);
                                 font-size: Theme.font-body;
                                 font-family: Theme.ui-font;
                                 vertical-alignment: center;
                                 horizontal-stretch: 1;
                                 overflow: elide;
                             }
-                            ActionButton {
+                            if root.create-mode: ActionButton {
+                                text: "Cancel";
+                                clicked => {
+                                    root.cancel-create-project();
+                                }
+                            }
+                            if root.create-mode: ActionButton {
+                                text: "Create Project";
+                                enabled: root.new-project-name != "";
+                                clicked => {
+                                    root.create-project(root.new-project-name);
+                                }
+                            }
+                            if !root.create-mode: ActionButton {
                                 text: "Open Editor";
                                 enabled: root.has-selection && root.selected-valid;
                                 clicked => {
                                     root.open-selected(root.selected-index);
                                 }
                             }
-                            ActionButton {
+                            if !root.create-mode: ActionButton {
                                 text: "Reveal";
                                 enabled: root.has-selection;
                                 clicked => {
                                     root.reveal-selected(root.selected-index);
                                 }
                             }
-                            ActionButton {
+                            if !root.create-mode: ActionButton {
                                 text: "Delete";
                                 enabled: root.has-selection;
                                 clicked => {
@@ -423,7 +522,46 @@ export component AppWindow inherits Window {
                         }
                     }
 
-                    Rectangle {
+                    if root.create-mode: Rectangle {
+                        height: 72px;
+                        background: Theme.window-bg;
+                        Rectangle {
+                            y: parent.height - 1px;
+                            height: 1px;
+                            background: Theme.soft-border;
+                        }
+                        VerticalLayout {
+                            padding-left: Theme.content-inset;
+                            padding-right: Theme.content-inset;
+                            padding-top: 8px;
+                            padding-bottom: 8px;
+                            spacing: Theme.spacing;
+                            HorizontalLayout {
+                                spacing: Theme.spacing;
+                                LabelField {
+                                    label: "Project name";
+                                    value <=> root.new-project-name;
+                                    placeholder: "project name";
+                                    horizontal-stretch: 1;
+                                }
+                                LabelField {
+                                    label: "Project root";
+                                    value <=> root.project-root;
+                                    placeholder: "~/Documents/Acacia";
+                                    horizontal-stretch: 1;
+                                }
+                                ActionButton {
+                                    text: "Apply Root";
+                                    y: 18px;
+                                    clicked => {
+                                        root.apply-project-root(root.project-root);
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if !root.create-mode: Rectangle {
                         height: 86px;
                         background: Theme.window-bg;
                         Rectangle {
@@ -447,12 +585,36 @@ export component AppWindow inherits Window {
                         }
                     }
 
-                    Rectangle {
+                    if root.create-mode: Rectangle {
                         height: 1px;
                         background: Theme.border;
                     }
 
-                    VerticalLayout {
+                    if root.create-mode: PanelHeader {
+                        title: "Engine Packages";
+                        detail: "acacia.toml";
+                    }
+
+                    if root.create-mode: Rectangle {
+                        vertical-stretch: 1;
+                        background: Theme.panel-bg;
+                        clip: true;
+                        Rectangle {
+                            y: parent.height - 1px;
+                            height: 1px;
+                            background: Theme.border;
+                        }
+                        ListView {
+                            for package[index] in root.create-package-rows: PackageCard {
+                                package: package;
+                                apply(enabled) => {
+                                    root.toggle-create-package(index, enabled);
+                                }
+                            }
+                        }
+                    }
+
+                    if !root.create-mode: VerticalLayout {
                         padding-left: Theme.content-inset;
                         padding-right: Theme.content-inset;
                         padding-top: Theme.content-inset;
@@ -496,30 +658,6 @@ export component AppWindow inherits Window {
                         Rectangle {
                             height: 1px;
                             background: Theme.soft-border;
-                        }
-
-                        HorizontalLayout {
-                            spacing: Theme.spacing;
-                            LabelField {
-                                label: "New project";
-                                value <=> root.new-project-name;
-                                placeholder: "project name";
-                                horizontal-stretch: 1;
-                            }
-                            ActionButton {
-                                text: "Create 3D";
-                                y: 18px;
-                                clicked => {
-                                    root.create-project(root.new-project-name, false);
-                                }
-                            }
-                            ActionButton {
-                                text: "Create 2D";
-                                y: 18px;
-                                clicked => {
-                                    root.create-project(root.new-project-name, true);
-                                }
-                            }
                         }
 
                         HorizontalLayout {

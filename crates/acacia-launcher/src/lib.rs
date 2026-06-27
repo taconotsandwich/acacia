@@ -4,9 +4,12 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use acacia_engine_packages::enabled_platform_build_targets;
+use acacia_engine_packages::{
+    catalog, enabled_platform_build_targets, resolve_engine_packages, EnginePackageDomain,
+    EnginePackageKind,
+};
 use acacia_project::manifest::{ManifestError, ProjectManifest};
-use acacia_project::scaffold::{ScaffoldOptions, Template};
+use acacia_project::scaffold::PackageScaffoldOptions;
 use serde::{Deserialize, Serialize};
 
 #[cfg(target_os = "macos")]
@@ -53,6 +56,9 @@ pub enum LauncherError {
     #[error("failed to load project manifest: {0}")]
     Manifest(#[from] ManifestError),
 
+    #[error("{0}")]
+    EnginePackages(#[from] acacia_engine_packages::EnginePackageError),
+
     #[error("failed to move project to OS Trash: {0}")]
     TrashFailed(String),
 
@@ -97,21 +103,6 @@ impl Default for LauncherConfig {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ProjectTemplate {
-    Default3D,
-    Game2D,
-}
-
-impl ProjectTemplate {
-    fn scaffold(self) -> Template {
-        match self {
-            Self::Default3D => Template::Default,
-            Self::Game2D => Template::Game2D,
-        }
-    }
-}
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ProjectInfo {
     pub name: String,
@@ -119,9 +110,21 @@ pub struct ProjectInfo {
     pub valid: bool,
     pub external: bool,
     pub status: String,
+    pub requested_engine_packages: Vec<String>,
     pub engine_packages: Vec<String>,
     pub platform_targets: Vec<String>,
     pub last_opened_unix: Option<u64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ProjectPackageInfo {
+    pub id: String,
+    pub display_name: String,
+    pub description: String,
+    pub domain: String,
+    pub requested: bool,
+    pub enabled: bool,
+    pub editable: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -200,15 +203,10 @@ impl LauncherStore {
         self.home.join("cache")
     }
 
-    pub fn templates_dir(&self) -> PathBuf {
-        self.home.join("templates")
-    }
-
     pub fn ensure_dirs(&self) -> Result<(), LauncherError> {
         fs::create_dir_all(&self.home)?;
         fs::create_dir_all(self.logs_dir())?;
         fs::create_dir_all(self.cache_dir())?;
-        fs::create_dir_all(self.templates_dir())?;
         Ok(())
     }
 
@@ -342,6 +340,7 @@ fn project_info(
             valid: false,
             external,
             status: "Missing folder".to_string(),
+            requested_engine_packages: Vec::new(),
             engine_packages: Vec::new(),
             platform_targets: Vec::new(),
             last_opened_unix,
@@ -359,6 +358,7 @@ fn project_info(
                         valid: false,
                         external,
                         status: err.to_string(),
+                        requested_engine_packages: manifest.engine.packages.enabled.clone(),
                         engine_packages: Vec::new(),
                         platform_targets: Vec::new(),
                         last_opened_unix,
@@ -375,6 +375,7 @@ fn project_info(
                 valid: true,
                 external,
                 status: "Ready".to_string(),
+                requested_engine_packages: manifest.engine.packages.enabled.clone(),
                 engine_packages: resolved.enabled().to_vec(),
                 platform_targets,
                 last_opened_unix,
@@ -390,6 +391,7 @@ fn project_info(
             valid: false,
             external,
             status: err.to_string(),
+            requested_engine_packages: Vec::new(),
             engine_packages: Vec::new(),
             platform_targets: Vec::new(),
             last_opened_unix,
@@ -401,16 +403,16 @@ pub fn create_project(
     store: &LauncherStore,
     config: &mut LauncherConfig,
     name: &str,
-    template: ProjectTemplate,
+    engine_packages: &[String],
 ) -> Result<ProjectInfo, LauncherError> {
-    create_project_with_git(store, config, name, template, false)
+    create_project_with_git(store, config, name, engine_packages, false)
 }
 
 pub fn create_project_with_git(
     store: &LauncherStore,
     config: &mut LauncherConfig,
     name: &str,
-    template: ProjectTemplate,
+    engine_packages: &[String],
     skip_git_init: bool,
 ) -> Result<ProjectInfo, LauncherError> {
     let slug = slug_from_project_name(name)?;
@@ -422,12 +424,12 @@ pub fn create_project_with_git(
         ));
     }
 
-    acacia_project::scaffold::create_project(
+    acacia_project::scaffold::create_project_with_packages(
         &project_dir,
         &slug,
-        ScaffoldOptions {
+        PackageScaffoldOptions {
             force: false,
-            template: template.scaffold(),
+            engine_packages: engine_packages.to_vec(),
             skip_git_init,
             engine_paths: None,
         },
@@ -477,6 +479,38 @@ pub fn register_project(
     add_known_project(config, path.clone());
     store.save_config(config)?;
     Ok(project_info(config, path, None))
+}
+
+pub fn package_options_for_selection(
+    selected_engine_packages: &[String],
+) -> Result<Vec<ProjectPackageInfo>, LauncherError> {
+    let resolved = resolve_engine_packages(selected_engine_packages.iter().map(String::as_str))?;
+    let selected = selected_engine_packages
+        .iter()
+        .cloned()
+        .collect::<BTreeSet<_>>();
+    Ok(catalog()
+        .iter()
+        .map(|spec| ProjectPackageInfo {
+            id: spec.id.to_string(),
+            display_name: spec.display_name.to_string(),
+            description: spec.description.to_string(),
+            domain: package_domain_label(spec.domain).to_string(),
+            requested: selected.contains(spec.id),
+            enabled: resolved.contains(spec.id),
+            editable: spec.kind == EnginePackageKind::Optional,
+        })
+        .collect())
+}
+
+fn package_domain_label(domain: EnginePackageDomain) -> &'static str {
+    match domain {
+        EnginePackageDomain::Core => "Core",
+        EnginePackageDomain::Editor => "Editor",
+        EnginePackageDomain::Feature => "Feature",
+        EnginePackageDomain::BuildFoundation => "Build",
+        EnginePackageDomain::Platform => "Platform",
+    }
 }
 
 fn add_known_project(config: &mut LauncherConfig, path: PathBuf) {
@@ -717,6 +751,10 @@ mod tests {
         }
     }
 
+    fn packages(ids: &[&str]) -> Vec<String> {
+        ids.iter().map(|id| (*id).to_string()).collect()
+    }
+
     #[test]
     fn store_creates_launcher_json_with_default_project_root() {
         let temp = tempfile::tempdir().unwrap();
@@ -727,7 +765,6 @@ mod tests {
         assert!(store.config_path().exists());
         assert!(store.logs_dir().is_dir());
         assert!(store.cache_dir().is_dir());
-        assert!(store.templates_dir().is_dir());
     }
 
     #[test]
@@ -783,7 +820,7 @@ mod tests {
             &store,
             &mut config,
             "Card Grid",
-            ProjectTemplate::Game2D,
+            &packages(acacia_engine_packages::GAME_2D_PACKAGES),
             true,
         )
         .unwrap();
@@ -809,7 +846,7 @@ mod tests {
             &store,
             &mut config,
             "Sample",
-            ProjectTemplate::Default3D,
+            &packages(acacia_engine_packages::DEFAULT_3D_PACKAGES),
             true,
         )
         .unwrap();
@@ -817,12 +854,76 @@ mod tests {
             &store,
             &mut config,
             "Sample",
-            ProjectTemplate::Default3D,
+            &packages(acacia_engine_packages::DEFAULT_3D_PACKAGES),
             true,
         )
         .unwrap_err();
 
         assert!(matches!(err, LauncherError::ProjectAlreadyExists(_)));
+    }
+
+    #[test]
+    fn package_options_for_selection_show_selected_dependencies_and_required_packages() {
+        let selected = packages(&["acacia-render2d", "acacia-ui"]);
+        let packages = package_options_for_selection(&selected).unwrap();
+        let core = packages
+            .iter()
+            .find(|package| package.id == "acacia-core")
+            .unwrap();
+        let render = packages
+            .iter()
+            .find(|package| package.id == "acacia-render")
+            .unwrap();
+        let render2d = packages
+            .iter()
+            .find(|package| package.id == "acacia-render2d")
+            .unwrap();
+
+        assert!(core.enabled);
+        assert!(!core.requested);
+        assert!(!core.editable);
+        assert!(render.enabled);
+        assert!(!render.requested);
+        assert!(render.editable);
+        assert!(render2d.enabled);
+        assert!(render2d.requested);
+        assert!(render2d.editable);
+    }
+
+    #[test]
+    fn create_project_with_selected_packages_writes_requested_manifest_packages() {
+        let temp = tempfile::tempdir().unwrap();
+        let store = LauncherStore::at(temp.path().join("state"));
+        let mut config = store.load_config().unwrap();
+        set_project_root(&store, &mut config, temp.path().join("projects")).unwrap();
+        let selected = packages(&["acacia-render2d", "acacia-ui", "acacia-platform-macos"]);
+        let info = create_project_with_git(&store, &mut config, "Package Choice", &selected, true)
+            .unwrap();
+
+        let manifest = ProjectManifest::load(&info.path).unwrap();
+        assert_eq!(manifest.engine.packages.enabled, selected);
+        assert!(info
+            .engine_packages
+            .iter()
+            .any(|package| package == "acacia-render"));
+        assert!(info
+            .engine_packages
+            .iter()
+            .any(|package| package == "acacia-input"));
+    }
+
+    #[test]
+    fn create_project_rejects_required_package_selection() {
+        let temp = tempfile::tempdir().unwrap();
+        let store = LauncherStore::at(temp.path().join("state"));
+        let mut config = store.load_config().unwrap();
+        set_project_root(&store, &mut config, temp.path().join("projects")).unwrap();
+        let selected = packages(&["acacia-core"]);
+
+        let err = create_project_with_git(&store, &mut config, "Package Reject", &selected, true)
+            .unwrap_err();
+
+        assert!(matches!(err, LauncherError::ProjectCreate(_)));
     }
 
     #[test]
@@ -837,7 +938,7 @@ mod tests {
             &store,
             &mut config,
             "Root Project",
-            ProjectTemplate::Default3D,
+            &packages(acacia_engine_packages::DEFAULT_3D_PACKAGES),
             true,
         )
         .unwrap();
@@ -845,9 +946,9 @@ mod tests {
         acacia_project::scaffold::create_project(
             &external,
             "external",
-            ScaffoldOptions {
+            acacia_project::scaffold::ScaffoldOptions {
                 skip_git_init: true,
-                ..ScaffoldOptions::default()
+                ..acacia_project::scaffold::ScaffoldOptions::default()
             },
         )
         .unwrap();
@@ -908,7 +1009,7 @@ mod tests {
             &store,
             &mut config,
             "Delete Me",
-            ProjectTemplate::Default3D,
+            &packages(acacia_engine_packages::DEFAULT_3D_PACKAGES),
             true,
         )
         .unwrap();

@@ -828,7 +828,7 @@ enabled = ["acacia-ui"]
         assert!(resolved.contains("acacia-editor"));
         assert!(resolved.contains("acacia-ui"));
         assert!(resolved.contains("acacia-input"));
-        assert!(!resolved.contains("acacia-render"));
+        assert!(resolved.contains("acacia-render"));
         assert!(!resolved.contains("acacia-render2d"));
         assert!(!resolved.contains("acacia-render3d"));
     }
