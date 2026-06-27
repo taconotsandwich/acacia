@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 
 namespace Acacia.Engine;
 
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
 /// <summary>The phase of a physics contact event.</summary>
 public enum PhysicsEventPhase : byte
 {
@@ -102,6 +103,7 @@ public readonly struct TriggerEvent
         Phase = phase;
     }
 }
+#endif
 
 /// <summary>Raised after a node has been fully loaded.</summary>
 public readonly struct NodeLoadedEvent

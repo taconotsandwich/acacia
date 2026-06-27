@@ -222,11 +222,15 @@ public sealed class UICanvas : Component
         }
     }
 
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     public void SetTargetCamera(Camera3D? camera) =>
         TargetCamera = camera is null ? null : CameraRef.From(camera);
+#endif
 
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
     public void SetTargetCamera(Camera2D? camera) =>
         TargetCamera = camera is null ? null : CameraRef.From(camera);
+#endif
 
     /// <summary>Node placement used by <see cref="RenderMode.WorldSpace"/>.</summary>
     public UIWorldPlacement? WorldPlacement

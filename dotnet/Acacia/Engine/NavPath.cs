@@ -45,7 +45,7 @@ public readonly struct NavPath
 }
 
 /// <summary>
-/// Computed 2D navigation path returned by <see cref="NavMesh2D.FindPath"/>.
+/// Computed 2D navigation path returned by <c>NavMesh2D.FindPath</c>.
 /// Immutable; iterate <see cref="Waypoints"/> in order from start to goal.
 /// </summary>
 public readonly struct NavPath2D

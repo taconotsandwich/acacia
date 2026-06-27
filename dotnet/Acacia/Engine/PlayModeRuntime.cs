@@ -243,6 +243,7 @@ public static class PlayModeRuntime
 
     public static int InvokeApplyProjectRenderer()
     {
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER
         try
         {
             AcaciaRenderPipeline.ApplyProjectSettings();
@@ -253,6 +254,9 @@ public static class PlayModeRuntime
             Console.Error.WriteLine($"[Acacia] PlayModeRuntime.ApplyProjectRenderer failed: {ex}");
             return -1;
         }
+#else
+        return 0;
+#endif
     }
 
 }

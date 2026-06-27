@@ -17,17 +17,21 @@ public readonly struct CameraRef : IEquatable<CameraRef>
 
     public EntityRef Entity => Inner;
 
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D
     public static CameraRef From(Camera2D camera)
     {
         ArgumentNullException.ThrowIfNull(camera);
         return new CameraRef(camera.Entity);
     }
+#endif
 
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D
     public static CameraRef From(Camera3D camera)
     {
         ArgumentNullException.ThrowIfNull(camera);
         return new CameraRef(camera.Entity);
     }
+#endif
 
     internal static CameraRef FromEntityUnchecked(EntityRef entity) => new(entity);
 

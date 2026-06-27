@@ -229,6 +229,7 @@ public static class ScriptBridge
         MarshalHelper.Free(gcHandle);
     }
 
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Dispatches a collision event to the managed event bus.</summary>
     [UnmanagedCallersOnly(EntryPoint = "managed_on_collision")]
     public static void OnCollision(
@@ -283,7 +284,9 @@ public static class ScriptBridge
 
         Events.SendTo(behaviour, evt);
     }
+#endif
 
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Dispatches a trigger event to the managed event bus.</summary>
     [UnmanagedCallersOnly(EntryPoint = "managed_on_trigger")]
     public static void OnTrigger(
@@ -315,6 +318,7 @@ public static class ScriptBridge
 
         Events.SendTo(behaviour, evt);
     }
+#endif
 
     /// <summary>Copies managed serialized fields into the ECS blob (managed -> ECS).</summary>
     [UnmanagedCallersOnly(EntryPoint = "managed_sync_to_ecs")]

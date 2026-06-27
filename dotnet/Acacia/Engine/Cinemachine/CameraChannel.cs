@@ -2,8 +2,7 @@ namespace Acacia.Engine.Cinemachine;
 
 /// <summary>
 /// Bitmask that pairs virtual cameras with camera brains. A virtual camera broadcasts
-/// on its <see cref="VirtualCamera3D.OutputChannel"/> (or
-/// <see cref="VirtualCamera2D.OutputChannel"/>). A brain considers a vcam only when the
+/// on its <c>OutputChannel</c>. A brain considers a vcam only when the
 /// two masks share at least one bit — i.e.
 /// <c>(vcam.OutputChannel &amp; brain.ChannelMask) != 0</c>.
 /// <para>

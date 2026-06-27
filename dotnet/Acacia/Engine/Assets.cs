@@ -163,8 +163,8 @@ public static class Assets
     /// <summary>
     /// Count the assets of type <typeparamref name="T"/> currently resident (tracked) in the
     /// asset server. This is a diagnostic for catching leaks of runtime-created assets — e.g.
-    /// a <see cref="Mesh.Create"/> whose <see cref="AssetRef{MeshAsset}"/> was dropped without a
-    /// matching <see cref="Mesh.Release"/> — without hand-rolling a create/release balance counter.
+    /// a runtime mesh whose <see cref="AssetRef{MeshAsset}"/> was dropped without a
+    /// matching release — without hand-rolling a create/release balance counter.
     /// </summary>
     /// <remarks>
     /// The count includes EVERY resident asset of the type: authored assets loaded from the
