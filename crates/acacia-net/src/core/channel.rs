@@ -19,7 +19,7 @@ pub enum ChannelKind {
     /// different types sent in sequence on the same engine thread may
     /// arrive at the receiver in *either* order. Consumers porting from
     /// TCP / WebSocket / "single ordered stream" mental models are often
-    /// surprised here -- the editor-livesync dogfood (W8) hit this when
+    /// surprised here -- historical live-sync dogfood hit this when
     /// a `Spawn` and a `Move` for the same entity arrived out of order.
     ///
     /// If cross-type ordering matters, use one of:

@@ -1,4 +1,0 @@
-type = "acacia.material.unlit"
-
-base_color = [0.16, 0.13, 0.10, 1.0]
-alpha_mode = "opaque"

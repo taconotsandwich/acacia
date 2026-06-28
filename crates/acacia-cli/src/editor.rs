@@ -308,11 +308,11 @@ mod tests {
         }
     }
 
-    fn sample_project_copy() -> (tempfile::TempDir, PathBuf) {
-        let sample = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../samples/audio-core");
+    fn scaffold_project_copy() -> (tempfile::TempDir, PathBuf) {
         let temp = tempfile::tempdir().unwrap();
-        let project = temp.path().join("audio-core");
-        copy_dir_all(&sample, &project);
+        let project = temp.path().join("scaffold-project");
+        let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../samples/scaffold-project");
+        copy_dir_all(&fixture, &project);
         (temp, project)
     }
 
@@ -330,8 +330,8 @@ mod tests {
 
     #[test]
     fn session_persists_state_across_requests_and_saves_to_disk() {
-        let (_temp, project) = sample_project_copy();
-        let world_file = project.join("Worlds/AudioCore.world.toml");
+        let (_temp, project) = scaffold_project_copy();
+        let world_file = project.join("assets/worlds/main.acacia");
         assert!(!fs::read_to_string(&world_file)
             .unwrap()
             .contains("SessionTestNode"));
@@ -437,14 +437,14 @@ mod tests {
     /// attachable. Without `editor_host_with_manifest`, this list is empty.
     #[test]
     fn agent_session_lists_new_subsystem_components_as_attachable() {
-        let (_temp, project) = sample_project_copy();
+        let (_temp, project) = scaffold_project_copy();
         let manifest_path = project.join("acacia.toml");
         let manifest = fs::read_to_string(&manifest_path).unwrap();
         fs::write(
             &manifest_path,
             manifest.replace(
-                "  \"acacia-navigation3d\",\n",
-                "  \"acacia-navigation3d\",\n  \"acacia-terrain\",\n",
+                "  \"acacia-storage\",\n",
+                "  \"acacia-navigation3d\",\n  \"acacia-terrain\",\n  \"acacia-particles3d\",\n  \"acacia-storage\",\n",
             ),
         )
         .unwrap();

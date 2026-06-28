@@ -38,11 +38,8 @@ pub enum LauncherError {
     #[error("project at {path} is open in editor process {pid}")]
     ProjectInUse { path: String, pid: u32 },
 
-    #[error("editor app path does not exist: {0}")]
+    #[error("editor executable was not found next to the launcher: {0}")]
     EditorNotFound(String),
-
-    #[error("editor app bundle is missing Contents/MacOS/acacia: {0}")]
-    EditorBundleInvalid(String),
 
     #[error("failed to read/write launcher config: {0}")]
     ConfigIo(#[from] std::io::Error),
@@ -87,7 +84,6 @@ pub struct LauncherConfig {
     pub project_root: PathBuf,
     pub known_projects: Vec<ProjectRecord>,
     pub recent_projects: Vec<ProjectRecord>,
-    pub editor_path: Option<PathBuf>,
     pub active_sessions: Vec<EditorSession>,
 }
 
@@ -97,7 +93,6 @@ impl Default for LauncherConfig {
             project_root: default_project_root(),
             known_projects: Vec::new(),
             recent_projects: Vec::new(),
-            editor_path: None,
             active_sessions: Vec::new(),
         }
     }
@@ -223,9 +218,6 @@ impl LauncherStore {
         config.project_root = expand_user_path(&config.project_root)?;
         config.known_projects = normalize_records(std::mem::take(&mut config.known_projects))?;
         config.recent_projects = normalize_records(std::mem::take(&mut config.recent_projects))?;
-        if let Some(path) = config.editor_path.take() {
-            config.editor_path = Some(expand_user_path(&path)?);
-        }
         Ok(config)
     }
 
@@ -553,7 +545,6 @@ fn upsert_record(records: &mut Vec<ProjectRecord>, path: PathBuf, last_opened_un
 
 pub fn launch_plan(
     store: &LauncherStore,
-    config: &LauncherConfig,
     project_path: impl AsRef<Path>,
 ) -> Result<EditorLaunchPlan, LauncherError> {
     let project_path = expand_user_path(project_path.as_ref())?;
@@ -562,15 +553,8 @@ pub fn launch_plan(
             project_path.display().to_string(),
         ));
     }
-    let executable = resolve_editor_executable(config)?;
-    let log_path = store
-        .logs_dir()
-        .join(format!("editor-{}.log", sanitize_filename(&project_path)));
-    Ok(EditorLaunchPlan {
-        executable,
-        project_path,
-        log_path,
-    })
+    let executable = resolve_editor_executable()?;
+    launch_plan_with_editor(store, project_path, executable)
 }
 
 pub fn launch_project(
@@ -578,7 +562,7 @@ pub fn launch_project(
     config: &mut LauncherConfig,
     project_path: impl AsRef<Path>,
 ) -> Result<Child, LauncherError> {
-    let plan = launch_plan(store, config, project_path)?;
+    let plan = launch_plan(store, project_path)?;
     store.ensure_dirs()?;
     let stdout = open_launch_log(&plan.log_path)?;
     let stderr = stdout.try_clone()?;
@@ -604,40 +588,70 @@ fn open_launch_log(path: &Path) -> Result<File, LauncherError> {
     Ok(OpenOptions::new().create(true).append(true).open(path)?)
 }
 
-pub fn resolve_editor_executable(config: &LauncherConfig) -> Result<PathBuf, LauncherError> {
-    let path = if let Some(path) = &config.editor_path {
-        path.clone()
-    } else if let Some(path) = std::env::var_os("ACACIA_EDITOR_APP") {
-        PathBuf::from(path)
-    } else {
-        workspace_root().join("target/dev-app/acacia.app")
-    };
-
-    if !path.exists() {
-        return Err(LauncherError::EditorNotFound(path.display().to_string()));
-    }
-    if path.extension().and_then(|ext| ext.to_str()) == Some("app") {
-        let executable = path.join("Contents/MacOS/acacia");
-        if executable.exists() {
-            return Ok(executable);
-        }
-        return Err(LauncherError::EditorBundleInvalid(
-            path.display().to_string(),
-        ));
-    }
-    Ok(path)
+fn launch_plan_with_editor(
+    store: &LauncherStore,
+    project_path: PathBuf,
+    executable: PathBuf,
+) -> Result<EditorLaunchPlan, LauncherError> {
+    let log_path = store
+        .logs_dir()
+        .join(format!("editor-{}.log", sanitize_filename(&project_path)));
+    Ok(EditorLaunchPlan {
+        executable,
+        project_path,
+        log_path,
+    })
 }
 
-pub fn set_editor_path(
-    store: &LauncherStore,
-    config: &mut LauncherConfig,
-    path: Option<PathBuf>,
-) -> Result<(), LauncherError> {
-    config.editor_path = match path {
-        Some(path) => Some(expand_user_path(&path)?),
-        None => None,
-    };
-    store.save_config(config)
+pub fn resolve_editor_executable() -> Result<PathBuf, LauncherError> {
+    let launcher_exe = std::env::current_exe()
+        .map_err(|err| LauncherError::EditorNotFound(format!("current executable: {err}")))?;
+    resolve_editor_executable_from_launcher_path(&launcher_exe)
+}
+
+fn resolve_editor_executable_from_launcher_path(
+    launcher_exe: &Path,
+) -> Result<PathBuf, LauncherError> {
+    let mut checked = Vec::new();
+
+    if let Some(editor) = sibling_macos_editor_app_executable(launcher_exe) {
+        checked.push(editor.clone());
+        if editor.exists() {
+            return Ok(editor);
+        }
+    }
+
+    if let Some(parent) = launcher_exe.parent() {
+        let editor = parent.join(editor_binary_name());
+        checked.push(editor.clone());
+        if editor.exists() {
+            return Ok(editor);
+        }
+    }
+
+    let searched = checked
+        .iter()
+        .map(|path| path.display().to_string())
+        .collect::<Vec<_>>()
+        .join(", ");
+    Err(LauncherError::EditorNotFound(searched))
+}
+
+fn sibling_macos_editor_app_executable(launcher_exe: &Path) -> Option<PathBuf> {
+    let mut current = launcher_exe.parent();
+    while let Some(path) = current {
+        if path.extension().and_then(|ext| ext.to_str()) == Some("app") {
+            return path
+                .parent()
+                .map(|parent| parent.join("acacia.app/Contents/MacOS/acacia"));
+        }
+        current = path.parent();
+    }
+    None
+}
+
+fn editor_binary_name() -> &'static str {
+    "acacia-editor-shell"
 }
 
 pub fn delete_project<T: Trash>(
@@ -697,14 +711,6 @@ fn process_is_running(pid: u32) -> bool {
 #[cfg(not(unix))]
 fn process_is_running(_pid: u32) -> bool {
     false
-}
-
-fn workspace_root() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .and_then(|path| path.parent())
-        .map(Path::to_path_buf)
-        .unwrap_or_else(|| PathBuf::from("."))
 }
 
 fn sanitize_filename(path: &Path) -> String {
@@ -980,21 +986,47 @@ mod tests {
     }
 
     #[test]
-    fn launch_plan_uses_configured_editor_app_and_log_dir() {
+    fn resolve_editor_executable_prefers_sibling_macos_app() {
+        let temp = tempfile::tempdir().unwrap();
+        let dev_app = temp.path().join("target/dev-app");
+        let launcher = dev_app.join("acacia-launcher.app/Contents/MacOS/acacia-launcher-bin");
+        let editor = dev_app.join("acacia.app/Contents/MacOS/acacia");
+        fs::create_dir_all(launcher.parent().unwrap()).unwrap();
+        fs::create_dir_all(editor.parent().unwrap()).unwrap();
+        fs::write(&launcher, b"").unwrap();
+        fs::write(&editor, b"").unwrap();
+
+        let resolved = resolve_editor_executable_from_launcher_path(&launcher).unwrap();
+
+        assert_eq!(resolved, editor);
+    }
+
+    #[test]
+    fn resolve_editor_executable_falls_back_to_sibling_binary() {
+        let temp = tempfile::tempdir().unwrap();
+        let bin_dir = temp.path().join("target/release");
+        let launcher = bin_dir.join("acacia-launcher");
+        let editor = bin_dir.join("acacia-editor-shell");
+        fs::create_dir_all(&bin_dir).unwrap();
+        fs::write(&launcher, b"").unwrap();
+        fs::write(&editor, b"").unwrap();
+
+        let resolved = resolve_editor_executable_from_launcher_path(&launcher).unwrap();
+
+        assert_eq!(resolved, editor);
+    }
+
+    #[test]
+    fn launch_plan_uses_resolved_editor_and_log_dir() {
         let temp = tempfile::tempdir().unwrap();
         let store = LauncherStore::at(temp.path().join("state"));
-        let mut config = store.load_config().unwrap();
-        let app = temp.path().join("acacia.app");
-        let exe = app.join("Contents/MacOS/acacia");
-        fs::create_dir_all(exe.parent().unwrap()).unwrap();
-        fs::write(&exe, b"").unwrap();
-        config.editor_path = Some(app);
+        let editor = temp.path().join("target/release/acacia-editor-shell");
         let project = temp.path().join("project");
         fs::create_dir_all(&project).unwrap();
 
-        let plan = launch_plan(&store, &config, &project).unwrap();
+        let plan = launch_plan_with_editor(&store, project.clone(), editor.clone()).unwrap();
 
-        assert_eq!(plan.executable, exe);
+        assert_eq!(plan.executable, editor);
         assert_eq!(plan.project_path, project);
         assert!(plan.log_path.starts_with(store.logs_dir()));
     }

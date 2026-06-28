@@ -27,7 +27,30 @@ public readonly struct VideoEvent
 
 public static class VideoEvents
 {
+    private static bool s_nativeEventsAvailable = true;
+
     public static IReadOnlyList<VideoEvent> DrainEvents()
+    {
+        if (!s_nativeEventsAvailable)
+            return [];
+
+        try
+        {
+            return DrainNativeEvents();
+        }
+        catch (EntryPointNotFoundException)
+        {
+            s_nativeEventsAvailable = false;
+            return [];
+        }
+        catch (DllNotFoundException)
+        {
+            s_nativeEventsAvailable = false;
+            return [];
+        }
+    }
+
+    private static IReadOnlyList<VideoEvent> DrainNativeEvents()
     {
         const int ChunkSize = 64;
         var result = new List<VideoEvent>();

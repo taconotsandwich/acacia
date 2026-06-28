@@ -1,0 +1,9 @@
+[node_file]
+id = "970d7a7d-b4bd-49b3-9eb4-e15172f8f039"
+name = "main"
+format_version = 1
+
+[[node]]
+id = "987055b9-fcfb-415d-891f-2c63c0a035e8"
+name = "Root"
+dimension = "3d"

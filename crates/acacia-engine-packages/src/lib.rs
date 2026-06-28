@@ -60,10 +60,13 @@ impl ResolvedEnginePackages {
 }
 
 pub fn managed_engine_package_defines(packages: &ResolvedEnginePackages) -> String {
-    packages
-        .enabled()
-        .iter()
-        .map(|package| managed_engine_package_define(package))
+    std::iter::once("ACACIA_ENGINE_PACKAGE_FILTERED".to_string())
+        .chain(
+            packages
+                .enabled()
+                .iter()
+                .map(|package| managed_engine_package_define(package)),
+        )
         .collect::<Vec<_>>()
         .join(";")
 }
@@ -737,6 +740,7 @@ mod tests {
     fn managed_defines_cover_transitive_enabled_packages() {
         let resolved = resolve_engine_packages(["acacia-ui", "acacia-render2d"]).unwrap();
         let defines = managed_engine_package_defines(&resolved);
+        assert!(defines.contains("ACACIA_ENGINE_PACKAGE_FILTERED"));
         assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_CORE"));
         assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_EDITOR"));
         assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_INPUT"));

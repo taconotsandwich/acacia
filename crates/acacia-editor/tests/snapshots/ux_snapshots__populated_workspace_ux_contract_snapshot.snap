@@ -326,7 +326,7 @@ expression: "normalize_snapshot(snapshot, Some(&project_dir))"
           "labels": [],
           "lifecycleState": "Registered",
           "name": "forward_plus_renderer.acaciadata",
-          "path": "assets/rendering/samples/forward_plus_renderer.acaciadata",
+          "path": "assets/rendering/presets/forward_plus_renderer.acaciadata",
           "typeName": "AcaciaRendererAsset"
         },
         {
@@ -334,7 +334,7 @@ expression: "normalize_snapshot(snapshot, Some(&project_dir))"
           "labels": [],
           "lifecycleState": "Registered",
           "name": "deferred_renderer.acaciadata",
-          "path": "assets/rendering/samples/deferred_renderer.acaciadata",
+          "path": "assets/rendering/presets/deferred_renderer.acaciadata",
           "typeName": "AcaciaRendererAsset"
         },
         {

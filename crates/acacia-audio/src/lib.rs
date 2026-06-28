@@ -49,7 +49,7 @@ pub use node_descriptors::{
     register_audio_source2d_descriptor, register_audio_source3d_descriptor,
 };
 pub use output::{audio_has_error, AudioOutputStream};
-pub use plugin::{stop_active_audio_voices, AudioPlugin};
+pub use plugin::{refresh_audio_mixer_state, stop_active_audio_voices, AudioPlugin};
 pub use spatial::{
     attenuation::AttenuationModel,
     doppler::doppler_pitch,

@@ -629,6 +629,14 @@ fn boot_project(app: &mut App) {
     // of defaults. `load_all_settings` scans `<project_path>/ProjectSettings/`,
     // so the directory that *contains* `ProjectSettings/` is `data_dir`.
     acacia_app::load_all_settings(&mut app.world, &data_dir);
+    #[cfg(feature = "acacia-audio")]
+    if app
+        .world
+        .get_resource::<acacia_audio::AudioConfig>()
+        .is_some()
+    {
+        acacia_audio::refresh_audio_mixer_state(&mut app.world);
+    }
     #[cfg(not(target_arch = "wasm32"))]
     load_managed_scripts(app, &data_dir);
     // Load native C-ABI plugin dylibs after the scripting host wired the
@@ -2478,7 +2486,6 @@ fn attach_pending_managed_scripts_report(
     if entries.is_empty() {
         return ManagedScriptAttachReport::default();
     }
-    consume_pending_script_fields(world);
     let mut report = ManagedScriptAttachReport {
         attempted: entries.len(),
         attached: 0,
@@ -2497,6 +2504,7 @@ fn attach_pending_managed_scripts_report(
             buffer.len()
         );
         report.failed = report.attempted;
+        consume_pending_script_fields(world);
         return report;
     }
 
@@ -2511,6 +2519,7 @@ fn attach_pending_managed_scripts_report(
             tracing::error!("failed to enter world pointer while attaching managed scripts");
             unsafe { (play.free)(out_ptr) };
             report.failed = report.attempted;
+            consume_pending_script_fields(world);
             return report;
         };
 
@@ -2533,6 +2542,7 @@ fn attach_pending_managed_scripts_report(
                 &entries,
                 "managed play enter failed",
             );
+            consume_pending_script_fields(world);
             return report;
         }
         if out_ptr.is_null() || out_len <= 0 {
@@ -2555,6 +2565,7 @@ fn attach_pending_managed_scripts_report(
                 &entries,
                 "managed play enter did not return an instance",
             );
+            consume_pending_script_fields(world);
             return report;
         }
 
@@ -2610,6 +2621,7 @@ fn attach_pending_managed_scripts_report(
         }
     }
     unsafe { (play.free)(out_ptr) };
+    consume_pending_script_fields(world);
 
     report.attached = attached;
     report.failed += failed;
@@ -3464,6 +3476,139 @@ mod tests {
         // The per-frame drain must not re-enter managed code once consumed.
         attach_pending_managed_scripts(&mut world);
         assert_eq!(ENTER_CALLS.load(Ordering::SeqCst), 1);
+    }
+
+    #[test]
+    fn attach_pending_managed_scripts_syncs_authored_field_blob() {
+        use std::alloc::Layout;
+        use std::sync::Mutex;
+
+        static SYNCED_BLOB: Mutex<Option<Vec<u8>>> = Mutex::new(None);
+
+        const SCRIPT_NAME: &str = "Game.Scripts.Spawned";
+        const ASSET_ID: &str = "00000000-0000-0000-0000-000000000001";
+
+        unsafe extern "C" fn fake_enter(
+            buf_ptr: *const u8,
+            _buf_len: i32,
+            out_buf_ptr: *mut *mut u8,
+            out_buf_len: *mut i32,
+        ) -> i32 {
+            let entity_bits = unsafe { *(buf_ptr as *const u64) };
+            let type_id = script_type_id_from_name(SCRIPT_NAME);
+            let mut response = vec![0u8; 32];
+            response[0..8].copy_from_slice(&entity_bits.to_le_bytes());
+            response[8..16].copy_from_slice(&type_id.to_le_bytes());
+            response[16..24].copy_from_slice(&1234u64.to_le_bytes());
+            let ptr = response.as_mut_ptr();
+            std::mem::forget(response);
+            unsafe {
+                *out_buf_ptr = ptr;
+                *out_buf_len = 32;
+            }
+            1
+        }
+        unsafe extern "C" fn fake_free(ptr: *mut u8) {
+            if !ptr.is_null() {
+                unsafe {
+                    drop(Vec::from_raw_parts(ptr, 32, 32));
+                }
+            }
+        }
+        unsafe extern "C" fn fake_sync_from_ecs(
+            _gc_handle: u64,
+            blob_ptr: *const u8,
+            blob_size: u32,
+        ) {
+            let bytes =
+                unsafe { std::slice::from_raw_parts(blob_ptr, blob_size as usize) }.to_vec();
+            *SYNCED_BLOB.lock().unwrap() = Some(bytes);
+        }
+
+        *SYNCED_BLOB.lock().unwrap() = None;
+
+        let mut world = acacia_ecs::World::new();
+        world.insert_resource(acacia_scripting::dispatch::ManagedPlayDispatcher {
+            enter: fake_enter,
+            exit: None,
+            free: fake_free,
+            apply_project_renderer: None,
+        });
+
+        let type_id = acacia_ecs::ScriptTypeId(script_type_id_from_name(SCRIPT_NAME));
+        let script_component_id = acacia_core::ComponentTypeId::next_dynamic();
+        world.component_registry_mut().register_by_id(
+            script_component_id,
+            Layout::new::<acacia_ecs::ScriptSlot>(),
+            None,
+            None,
+            "ScriptSlot",
+        );
+        let blob_component_id = acacia_core::ComponentTypeId::next_dynamic();
+        world.component_registry_mut().register_by_id(
+            blob_component_id,
+            Layout::from_size_align(16, 1).unwrap(),
+            None,
+            None,
+            "ScriptFieldBlob",
+        );
+
+        let mut script_types = acacia_ecs::ScriptTypeMap::new();
+        script_types.register(
+            type_id,
+            SCRIPT_NAME.to_string(),
+            acacia_ecs::CallbackMask::NONE,
+            script_component_id,
+        );
+        script_types.register_field_blob(type_id, blob_component_id, 16, 16);
+        world.insert_resource(script_types);
+
+        let mut field_map = acacia_scripting::field_map::FieldMapResource::from_entries(vec![
+            acacia_scripting::field_map::FieldBlobEntry {
+                type_id: type_id.0,
+                blob_size: 16,
+                blob_alignment: 16,
+                fields: vec![acacia_scripting::field_map::FieldEntry {
+                    type_tag: acacia_scripting::field_map::FIELD_TAG_ASSET_REF,
+                    ecs_offset: 0,
+                    name: "MusicLoop".to_string(),
+                }],
+                dynamic_fields: Vec::new(),
+            },
+        ]);
+        field_map.register_name(SCRIPT_NAME.to_string(), type_id.0);
+        world.insert_resource(field_map);
+
+        let mut dispatcher = acacia_scripting::dispatch::ScriptDispatcher::new();
+        dispatcher.on_sync_from_ecs = Some(fake_sync_from_ecs);
+        world.insert_resource(dispatcher);
+
+        let entity = world.spawn();
+        world.register_component::<acacia_ecs::PendingScriptFields>("PendingScriptFields");
+        let mut pending = acacia_ecs::PendingScriptFields::default();
+        pending.scripts.insert(
+            SCRIPT_NAME.to_string(),
+            format!("MusicLoop = \"{ASSET_ID}\"\n").into_bytes(),
+        );
+        world.add_component(entity, pending);
+
+        let report = attach_pending_managed_scripts_report(&mut world);
+
+        assert_eq!(report.attempted, 1);
+        assert_eq!(report.attached, 1);
+        assert_eq!(report.failed, 0);
+        assert!(
+            world
+                .get_component::<acacia_ecs::PendingScriptFields>(entity)
+                .is_none(),
+            "pending script fields must still be consumed after attach"
+        );
+        let expected = uuid::Uuid::parse_str(ASSET_ID).unwrap();
+        assert_eq!(
+            SYNCED_BLOB.lock().unwrap().as_deref(),
+            Some(expected.as_bytes().as_slice()),
+            "attached script must receive authored field bytes during SyncFromEcs"
+        );
     }
 
     #[test]

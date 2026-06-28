@@ -7651,10 +7651,14 @@ fn msbuild_escape_property_value(value: &str) -> String {
 }
 
 fn resolve_editor_dotnet_tools() -> Option<EditorDotnetTools> {
+    let workspace_candidates = workspace_dotnet_tool_candidates();
+
     if let Ok(dir) = std::env::var("ACACIA_ENGINE_DIR") {
+        let mut candidates = vec![PathBuf::from(dir)];
+        candidates.extend(workspace_candidates.iter().cloned());
         if let Some(tools) = resolve_editor_dotnet_tools_from_candidates(
             EditorDotnetToolSource::ExplicitEngineDir,
-            &[PathBuf::from(dir)],
+            &candidates,
         ) {
             return Some(tools);
         }
@@ -7675,23 +7679,29 @@ fn resolve_editor_dotnet_tools() -> Option<EditorDotnetTools> {
         }
     }
 
-    let workspace_path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .and_then(Path::parent)
-        .map(Path::to_path_buf);
-    if let Some(workspace) = workspace_path {
-        let candidates = [
-            workspace.join("dotnet/Acacia/Engine/bin/Debug/net10.0"),
-            workspace.join("dotnet/Acacia/SourceGenerator/bin/Debug/netstandard2.0"),
-            workspace.join("dotnet/Acacia/FieldScanner/bin/Debug/net10.0"),
-        ];
+    if !workspace_candidates.is_empty() {
         return resolve_editor_dotnet_tools_from_candidates(
             EditorDotnetToolSource::Workspace,
-            &candidates,
+            &workspace_candidates,
         );
     }
 
     None
+}
+
+fn workspace_dotnet_tool_candidates() -> Vec<PathBuf> {
+    let Some(workspace) = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .and_then(Path::parent)
+        .map(Path::to_path_buf)
+    else {
+        return Vec::new();
+    };
+    vec![
+        workspace.join("dotnet/Acacia/Engine/bin/Debug/net10.0"),
+        workspace.join("dotnet/Acacia/SourceGenerator/bin/Debug/netstandard2.0"),
+        workspace.join("dotnet/Acacia/FieldScanner/bin/Debug/net10.0"),
+    ]
 }
 
 fn resolve_editor_dotnet_tools_from_candidates(
@@ -12560,6 +12570,42 @@ enabled = [
         assert_eq!(tools.engine_paths.engine_dll, engine_dll);
         assert!(tools.engine_paths.source_generator_dll.is_none());
         assert!(tools.field_scanner_dll.is_none());
+    }
+
+    #[test]
+    fn editor_dotnet_tools_explicit_engine_can_use_separate_generator_candidate() {
+        let temp = tempfile::tempdir().unwrap();
+        let engine_dir = temp.path().join("engine");
+        let generator_dir = temp.path().join("generator");
+        let scanner_dir = temp.path().join("scanner");
+        std::fs::create_dir_all(&engine_dir).unwrap();
+        std::fs::create_dir_all(&generator_dir).unwrap();
+        std::fs::create_dir_all(&scanner_dir).unwrap();
+
+        let engine_dll = engine_dir.join("Acacia.Engine.dll");
+        let source_generator_dll = generator_dir.join("Acacia.SourceGenerator.dll");
+        let field_scanner_dll = scanner_dir.join("FieldScanner.dll");
+        std::fs::write(&engine_dll, b"engine").unwrap();
+        std::fs::write(&source_generator_dll, b"source-generator").unwrap();
+        std::fs::write(&field_scanner_dll, b"field-scanner").unwrap();
+
+        let tools = resolve_editor_dotnet_tools_from_candidates(
+            EditorDotnetToolSource::ExplicitEngineDir,
+            &[engine_dir, generator_dir, scanner_dir],
+        )
+        .expect("explicit engine with separate tool dirs should resolve");
+
+        assert_eq!(tools.source, EditorDotnetToolSource::ExplicitEngineDir);
+        assert!(!tools.can_rebuild_workspace_projects());
+        assert_eq!(tools.engine_paths.engine_dll, engine_dll);
+        assert_eq!(
+            tools.engine_paths.source_generator_dll.as_deref(),
+            Some(source_generator_dll.as_path())
+        );
+        assert_eq!(
+            tools.field_scanner_dll.as_deref(),
+            Some(field_scanner_dll.as_path())
+        );
     }
 
     #[test]

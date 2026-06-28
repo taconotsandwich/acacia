@@ -24,12 +24,13 @@ use acacia_node::NodeFile;
 
 const SCENE: &str = r#"[node_file]
 id = "00000000-0000-0000-0000-0000000000aa"
-name = "AudioCore"
+name = "InputInjection"
 format_version = 1
 
 [[node]]
 id = "00000000-0000-0000-0000-0000000000c8"
 name = "Probe"
+dimension = "3d"
 order = 0
 
 [node.scripts.InputProbe]
@@ -48,6 +49,11 @@ fn copy_dir_all(src: &Path, dst: &Path) {
             std::fs::copy(&from, &to).unwrap();
         }
     }
+}
+
+fn copy_scaffold_project(dst: &Path) {
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../samples/scaffold-project");
+    copy_dir_all(&fixture, dst);
 }
 
 /// Engine output dir, from `ACACIA_ENGINE_DIR` or the workspace debug build.
@@ -142,16 +148,14 @@ fn injected_keys_reach_a_script_via_the_keyboard_api() {
 
     let project = std::env::temp_dir().join(format!("acacia-input-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&project);
-    let sample = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../samples/audio-core");
-    copy_dir_all(&sample, &project);
-    let _ = std::fs::remove_dir_all(project.join("obj"));
+    copy_scaffold_project(&project);
     std::fs::create_dir_all(project.join("assets/scripts")).unwrap();
     std::fs::write(
         project.join("assets/scripts/InputProbe.cs"),
         include_str!("fixtures/InputProbe.cs"),
     )
     .unwrap();
-    std::fs::write(project.join("Worlds/AudioCore.world.toml"), SCENE).unwrap();
+    std::fs::write(project.join("assets/worlds/main.acacia"), SCENE).unwrap();
 
     let mut host = EditorHost::new();
     let opened = host.dispatch(

@@ -841,7 +841,7 @@ fn create_project_package_driven(
     std::fs::create_dir_all(project_dir.join("assets/worlds"))?;
     std::fs::create_dir_all(project_dir.join("assets/materials"))?;
     std::fs::create_dir_all(project_dir.join("assets/rendering/features"))?;
-    std::fs::create_dir_all(project_dir.join("assets/rendering/samples"))?;
+    std::fs::create_dir_all(project_dir.join("assets/rendering/presets"))?;
     std::fs::create_dir_all(project_dir.join(".acacia/hooks"))?;
     std::fs::create_dir_all(project_dir.join(".acacia-cache"))?;
     std::fs::create_dir_all(project_dir.join("ProjectSettings"))?;
@@ -854,11 +854,11 @@ fn create_project_package_driven(
     let render_assets = [
         ("rendering/default_renderer.acaciadata", renderer_id),
         (
-            "rendering/samples/forward_plus_renderer.acaciadata",
+            "rendering/presets/forward_plus_renderer.acaciadata",
             forward_plus_renderer_id,
         ),
         (
-            "rendering/samples/deferred_renderer.acaciadata",
+            "rendering/presets/deferred_renderer.acaciadata",
             deferred_renderer_id,
         ),
         (
@@ -958,7 +958,7 @@ fn create_project_package_driven(
     // Authored additively onto the plugin-assembled deferred baseline, so this lists
     // only dependency-safe passes: shadow (replaces the baseline's in place) and the
     // UI overlay (added on top). The deferred 3D + post-process passes come from the
-    // baseline; the samples/ renderers show the full chains for full-replace authoring.
+    // baseline; the preset renderers show the full chains for full-replace authoring.
     let feature_assets = [shadow_feature_id, ui_overlay_feature_id]
         .iter()
         .map(|id| format!("\"{id}\""))
@@ -981,7 +981,7 @@ fn create_project_package_driven(
     .collect::<Vec<_>>()
     .join(", ");
     std::fs::write(
-        project_dir.join("assets/rendering/samples/forward_plus_renderer.acaciadata"),
+        project_dir.join("assets/rendering/presets/forward_plus_renderer.acaciadata"),
         SAMPLE_FORWARD_PLUS_RENDERER.replace("{feature_assets}", &forward_plus_feature_assets),
     )?;
     let deferred_feature_assets = [
@@ -1003,7 +1003,7 @@ fn create_project_package_driven(
     .collect::<Vec<_>>()
     .join(", ");
     std::fs::write(
-        project_dir.join("assets/rendering/samples/deferred_renderer.acaciadata"),
+        project_dir.join("assets/rendering/presets/deferred_renderer.acaciadata"),
         SAMPLE_DEFERRED_RENDERER.replace("{feature_assets}", &deferred_feature_assets),
     )?;
     std::fs::write(

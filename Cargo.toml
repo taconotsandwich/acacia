@@ -68,9 +68,6 @@ members = [
     "crates/acacia-terrain",
     "crates/acacia-terrain-import",
     "crates/acacia-video",
-    "samples/sprite-core",
-    "samples/terrain-core",
-    "samples/video-ui",
     "crates/acacia-net",
     "crates/acacia-net-derive",
 ]

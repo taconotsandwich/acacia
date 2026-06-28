@@ -2,9 +2,12 @@
 // the compact World Hierarchy square as the general checkbox primitive.
 
 import { Theme } from "theme.slint";
-import { Icons, Icon } from "icons.slint";
+import { Icons } from "icons.slint";
 import { EditorBridge } from "bridge.slint";
+import { AlignedIcon, AlignedText, IconTextRow, PanelScopeHeader, PanelEmptyState, FlatButtonChrome } from "primitives.slint";
 import { ListView } from "std-widgets.slint";
+
+export { AlignedIcon, AlignedText, IconTextRow, PanelScopeHeader, PanelEmptyState }
 
 // An invisible tooltip reporter. Hosts still position it (e.g. centered under a
 // button) so its `absolute-position` is the desired bubble origin in window
@@ -89,121 +92,6 @@ export component TooltipLayer inherits Rectangle {
         font-family: Theme.ui-font;
         vertical-alignment: center;
         horizontal-alignment: center;
-        overflow: elide;
-    }
-}
-
-export component AlignedIcon inherits Rectangle {
-    in property <image> source;
-    in property <color> tint: Theme.text;
-    in property <length> icon-size: Theme.icon-size;
-    in property <length> y-nudge: 0px;
-
-    width: root.icon-size;
-    height: 100%;
-
-    Icon {
-        source: root.source;
-        tint: root.tint;
-        width: root.icon-size;
-        height: root.icon-size;
-        x: (parent.width - self.width) / 2;
-        y: (parent.height - self.height) / 2 + root.y-nudge;
-    }
-}
-
-export component AlignedText inherits Text {
-    in property <length> label-font-size: Theme.font-label;
-
-    height: 100%;
-    font-size: root.label-font-size;
-    font-family: Theme.ui-font;
-    vertical-alignment: center;
-    overflow: elide;
-}
-
-export component IconTextRow inherits Rectangle {
-    in property <image> icon;
-    in property <string> text;
-    in property <color> content-color: Theme.text;
-    in property <length> icon-size: Theme.icon-size;
-    in property <length> icon-y-nudge: Theme.baseline-nudge;
-    in property <length> label-font-size: Theme.font-label;
-    in property <length> leading-padding: 0px;
-    in property <length> trailing-padding: 0px;
-    in property <length> gap: 6px;
-    in property <bool> stretch-label: true;
-
-    property <bool> has-icon: root.icon.width > 0;
-    property <bool> has-text: root.text != "";
-    property <length> label-x: root.leading-padding + (root.has-icon ? root.icon-size + root.gap : 0px);
-    property <length> label-width: root.stretch-label
-        ? Math.max(0px, root.width - root.label-x - root.trailing-padding)
-        : Math.max(0px, Math.min(root.width - root.label-x - root.trailing-padding, label.preferred-width));
-
-    height: Theme.row-height;
-
-    if root.has-icon: AlignedIcon {
-        x: root.leading-padding;
-        width: root.icon-size;
-        height: 100%;
-        source: root.icon;
-        tint: root.content-color;
-        icon-size: root.icon-size;
-        y-nudge: root.icon-y-nudge;
-    }
-    label := AlignedText {
-        visible: root.has-text;
-        x: root.label-x;
-        width: root.label-width;
-        height: 100%;
-        text: root.text;
-        color: root.content-color;
-        label-font-size: root.label-font-size;
-    }
-}
-
-export component PanelScopeHeader inherits Rectangle {
-    in property <string> title;
-    in property <string> detail;
-
-    height: Theme.row-height;
-    background: Theme.panel-bg;
-
-    HorizontalLayout {
-        padding-left: Theme.content-inset;
-        padding-right: Theme.content-inset;
-        spacing: Theme.spacing-norm;
-
-        AlignedText {
-            text: root.title;
-            color: Theme.text;
-            label-font-size: Theme.font-label;
-            font-weight: 700;
-            width: 120px;
-        }
-        AlignedText {
-            text: root.detail;
-            color: Theme.dim-text;
-            label-font-size: Theme.font-body;
-            horizontal-stretch: 1;
-        }
-    }
-}
-
-export component PanelEmptyState inherits Rectangle {
-    in property <string> message;
-
-    Text {
-        x: Theme.content-inset;
-        width: Math.max(0px, parent.width - Theme.content-inset * 2);
-        height: 100%;
-        text: root.message;
-        color: Theme.dim-text;
-        font-size: Theme.font-label;
-        font-family: Theme.ui-font;
-        horizontal-alignment: center;
-        vertical-alignment: center;
         overflow: elide;
     }
 }
@@ -404,67 +292,17 @@ export component FlatField inherits Rectangle {
 // A compact flat action button (toolbar / panel action strips). Sized to its
 // label so a row of them stays dense and never clips, with hover/press washes and
 // a hairline border. Disabled state drops the fill + dims the label.
-export component FlatButton inherits Rectangle {
-    in property <string> text;
+export component FlatButton inherits FlatButtonChrome {
     in property <string> tooltip;
     in property <bool> tooltip-above: false;
-    in property <image> icon;
-    in property <bool> enabled: true;
-    in property <bool> active: false;
-    // Box height. Override (e.g. to Theme.field-height) so a button shares its
-    // top/bottom edges with an adjacent field on the same strip.
-    in property <length> control-height: Theme.icon-button-size;
-    callback clicked;
 
-    property <bool> has-icon: root.icon.width > 0;
-    property <bool> has-text: root.text != "";
     property <string> effective-tooltip: root.tooltip != "" ? root.tooltip : root.text;
-    property <color> glyph: root.enabled ? Theme.text : Theme.dim-text.darker(0.15);
-    // Content-sized via the inner layout (a 28px floor keeps icon-only buttons
-    // aligned with the toolbar grid). Never absorbs a strip's free space: that
-    // belongs to the stretch field/status next to the button.
-    min-width: Theme.icon-button-size;
-    horizontal-stretch: 0;
-    height: root.control-height;
-    border-radius: Theme.control-radius;
-    background: !root.enabled
-        ? transparent
-        : (root.active
-            ? Theme.tool-active-bg
-            : (touch.pressed
-            ? Theme.tool-active-bg
-            : (touch.has-hover ? Theme.tool-hover-bg : #ffffff0a)));
 
-    HorizontalLayout {
-        alignment: center;
-        padding-left: root.has-text ? 8px : 6px;
-        padding-right: root.has-text ? 8px : 6px;
-        spacing: Theme.spacing-norm;
-        if root.has-icon: AlignedIcon {
-            source: root.icon;
-            tint: root.glyph;
-            icon-size: Theme.icon-size;
-            y-nudge: root.has-text ? Theme.baseline-nudge : 0px;
-        }
-        if root.has-text: AlignedText {
-            text: root.text;
-            color: root.glyph;
-            label-font-size: Theme.font-label;
-        }
-    }
-    touch := TouchArea {
-        mouse-cursor: root.enabled ? MouseCursor.pointer : MouseCursor.default;
-        clicked => {
-            if (root.enabled) {
-                root.clicked();
-            }
-        }
-    }
     TooltipBubble {
         x: (root.width - self.width) / 2;
         y: root.tooltip-above ? -self.height - 5px : root.height + 5px;
         text: root.effective-tooltip;
-        shown: touch.has-hover;
+        shown: root.has-hover;
     }
 }
 

@@ -23,6 +23,7 @@ format_version = 1
 [[node]]
 id = "00000000-0000-0000-0000-0000000000c8"
 name = "Probe"
+dimension = "3d"
 order = 0
 
 [node.scripts.RuntimeApiProbe]
@@ -41,6 +42,11 @@ fn copy_dir_all(src: &Path, dst: &Path) {
             std::fs::copy(&from, &to).unwrap();
         }
     }
+}
+
+fn copy_scaffold_project(dst: &Path) {
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../samples/scaffold-project");
+    copy_dir_all(&fixture, dst);
 }
 
 fn engine_dir() -> Option<PathBuf> {
@@ -114,16 +120,14 @@ fn runtime_window_input_and_asset_server_apis() {
 
     let project = std::env::temp_dir().join(format!("acacia-runtime-api-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&project);
-    let sample = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../samples/audio-core");
-    copy_dir_all(&sample, &project);
-    let _ = std::fs::remove_dir_all(project.join("obj"));
+    copy_scaffold_project(&project);
     std::fs::create_dir_all(project.join("assets/scripts")).unwrap();
     std::fs::write(
         project.join("assets/scripts/RuntimeApiProbe.cs"),
         include_str!("fixtures/RuntimeApiProbe.cs"),
     )
     .unwrap();
-    std::fs::write(project.join("Worlds/AudioCore.world.toml"), SCENE).unwrap();
+    std::fs::write(project.join("assets/worlds/main.acacia"), SCENE).unwrap();
 
     let mut host = EditorHost::new();
     let opened = host.dispatch(

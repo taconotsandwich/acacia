@@ -5,8 +5,8 @@ use std::rc::Rc;
 
 use acacia_launcher::{
     create_project, delete_project, launch_project, package_options_for_selection,
-    register_project, reveal_project, scan_projects, set_editor_path, set_project_root,
-    LauncherConfig, LauncherStore, ProjectInfo, ProjectPackageInfo, SystemTrash,
+    register_project, reveal_project, scan_projects, set_project_root, LauncherConfig,
+    LauncherStore, ProjectInfo, ProjectPackageInfo, SystemTrash,
 };
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
@@ -64,28 +64,6 @@ fn bind_callbacks(window: &AppWindow, state: Rc<RefCell<LauncherUiState>>) {
             match set_project_root(&store, &mut state.config, PathBuf::from(path.as_str())) {
                 Ok(()) => "Project root updated".to_string(),
                 Err(err) => format!("Project root failed: {err}"),
-            }
-        };
-        if let Some(window) = weak.upgrade() {
-            refresh_window(&window, callback_state.clone(), message);
-        }
-    });
-
-    let weak = window.as_weak();
-    let callback_state = state.clone();
-    window.on_apply_editor_path(move |path| {
-        let message = {
-            let mut state = callback_state.borrow_mut();
-            let store = state.store.clone();
-            let path = path.as_str().trim();
-            let path = if path.is_empty() {
-                None
-            } else {
-                Some(PathBuf::from(path))
-            };
-            match set_editor_path(&store, &mut state.config, path) {
-                Ok(()) => "Editor path updated".to_string(),
-                Err(err) => format!("Editor path failed: {err}"),
             }
         };
         if let Some(window) = weak.upgrade() {
@@ -297,7 +275,7 @@ fn refresh_window(
     state: Rc<RefCell<LauncherUiState>>,
     message: impl Into<String>,
 ) {
-    let (rows, project_root, editor_path, selected_index) = {
+    let (rows, project_root, selected_index) = {
         let mut state = state.borrow_mut();
         state.projects = scan_projects(&state.config);
         let rows = state
@@ -305,23 +283,15 @@ fn refresh_window(
             .iter()
             .map(project_row)
             .collect::<Vec<ProjectRow>>();
-        let editor_path = state
-            .config
-            .editor_path
-            .as_ref()
-            .map(|path| path.display().to_string())
-            .unwrap_or_default();
         (
             rows,
             state.config.project_root.display().to_string(),
-            editor_path,
             window.get_selected_index(),
         )
     };
 
     window.set_projects(ModelRc::new(VecModel::from(rows)));
     window.set_project_root(project_root.into());
-    window.set_editor_path(editor_path.into());
     window.set_status_message(message.into().into());
 
     if selected_index >= 0 {

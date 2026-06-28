@@ -684,6 +684,13 @@ impl PlayModeBackend for RuntimePlayBackend {
         // PlayMode), plus `PhysicsConfig`; the physics plugins consume the
         // matrices on the next fixed tick.
         load_all_settings(&mut app.world, project_root);
+        if app
+            .world
+            .get_resource::<acacia_audio::AudioConfig>()
+            .is_some()
+        {
+            acacia_audio::refresh_audio_mixer_state(&mut app.world);
+        }
         Self::configure_play_persistence(&mut app, project_root)?;
 
         // Translate the editor's authoring world (components keyed by name) into

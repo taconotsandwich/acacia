@@ -16,6 +16,7 @@ use crate::components::{
     AudioSourceSettings,
 };
 use crate::config::AudioConfig;
+use crate::mixer::AudioMixerState;
 use crate::node_descriptors::{
     register_audio_listener2d_descriptor, register_audio_listener3d_descriptor,
     register_audio_source2d_descriptor, register_audio_source3d_descriptor,
@@ -114,6 +115,7 @@ fn build_audio_plugin(app: &mut App, output_mode: AudioOutputMode) {
     }
 
     let config = app.world.resource::<AudioConfig>().clone();
+    refresh_audio_mixer_state_with_config(&mut app.world, &config);
     if app.world.get_resource::<AudioState>().is_none() {
         let (command_tx, clock) = audio_command_tx(app, &config, output_mode);
 
@@ -161,6 +163,23 @@ fn build_audio_plugin(app: &mut App, output_mode: AudioOutputMode) {
         app.add_system(Phase::LateUpdate, audio_source_spatial_update);
         app.add_system(Phase::LateUpdate, audio_play_on_start);
         app.add_system(Phase::LateUpdate, audio_source_cleanup);
+    }
+}
+
+pub fn refresh_audio_mixer_state(world: &mut acacia_ecs::World) {
+    let config = world
+        .get_resource::<AudioConfig>()
+        .cloned()
+        .unwrap_or_default();
+    refresh_audio_mixer_state_with_config(world, &config);
+}
+
+fn refresh_audio_mixer_state_with_config(world: &mut acacia_ecs::World, config: &AudioConfig) {
+    let mixer = AudioMixerState::new_from_config(config);
+    if let Some(existing) = world.get_resource_mut::<AudioMixerState>() {
+        *existing = mixer;
+    } else {
+        world.insert_resource(mixer);
     }
 }
 

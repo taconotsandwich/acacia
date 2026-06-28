@@ -1,0 +1,32 @@
+[project]
+name = "scaffold-project"
+version = "0.1.0"
+
+[engine]
+version = "0.1.0"
+
+[engine.packages]
+enabled = [
+  "acacia-input",
+  "acacia-render3d",
+  "acacia-ui",
+  "acacia-physics3d",
+  "acacia-audio",
+  "acacia-animation",
+  "acacia-camera",
+  "acacia-storage",
+  "acacia-platform-build",
+  "acacia-platform-macos",
+]
+
+[build]
+startup_world = "assets/worlds/main.acacia"
+
+[audio]
+backend = "builtin"
+
+[scripting]
+runtime = "coreclr"
+entry_assembly = "GameAssembly"
+
+[editor]

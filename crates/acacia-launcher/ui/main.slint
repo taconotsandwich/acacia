@@ -1,4 +1,6 @@
 import { ListView } from "std-widgets.slint";
+import { Theme } from "../../acacia-editor-shell/ui/theme.slint";
+import { AlignedText, FlatButtonChrome, PanelHeaderBar } from "../../acacia-editor-shell/ui/primitives.slint";
 
 export struct ProjectRow {
     name: string,
@@ -21,114 +23,56 @@ export struct PackageRow {
     editable: bool,
 }
 
-export global Theme {
-    out property <color> window-bg: #050505;
-    out property <color> panel-bg: #0a0a0a;
-    out property <color> header-bg: #111111;
-    out property <color> toolbar-bg: #080808;
-    out property <color> status-bg: #080808;
-    out property <color> border: #343434;
-    out property <color> soft-border: #202020;
-    out property <color> loud-border: #505050;
-    out property <color> field-bg: #0c0c0c;
-    out property <color> text: #eeeeee;
-    out property <color> dim-text: #9a9a9a;
-    out property <color> accent: #ffffff;
-    out property <color> selection-bg: #2b2b2b;
-    out property <color> hover-bg: #181818;
-    out property <color> warn: #c9a45c;
-    out property <length> toolbar-height: 30px;
-    out property <length> panel-header-height: 32px;
-    out property <length> status-height: 22px;
-    out property <length> row-height: 58px;
-    out property <length> field-height: 26px;
-    out property <length> control-height: 28px;
-    out property <length> content-inset: 8px;
-    out property <length> spacing: 6px;
-    out property <length> control-radius: 2px;
-    out property <string> ui-font: "JetBrains Mono";
-    out property <length> font-caption: 10px;
-    out property <length> font-body: 11px;
-    out property <length> font-label: 12px;
-}
-
-component ActionButton inherits Rectangle {
-    in property <string> text;
-    in property <bool> enabled: true;
-    callback clicked;
-
-    height: Theme.control-height;
-    min-width: 76px;
-    border-radius: Theme.control-radius;
-    background: !enabled
-        ? transparent
-        : (touch.pressed ? Theme.selection-bg : (touch.has-hover ? Theme.hover-bg : #ffffff0a));
-    border-width: enabled ? 1px : 0px;
-    border-color: touch.has-hover ? Theme.loud-border : Theme.soft-border;
-
-    Text {
-        text: root.text;
-        color: root.enabled ? Theme.text : Theme.dim-text.darker(0.2);
-        font-size: Theme.font-label;
-        font-family: Theme.ui-font;
-        horizontal-alignment: center;
-        vertical-alignment: center;
-    }
-
-    touch := TouchArea {
-        mouse-cursor: root.enabled ? MouseCursor.pointer : MouseCursor.default;
-        clicked => {
-            if (root.enabled) {
-                root.clicked();
-            }
-        }
-    }
-}
-
 component LabelField inherits Rectangle {
     in property <string> label;
     in-out property <string> value;
     in property <string> placeholder;
 
-    height: 48px;
+    height: Theme.field-height + Theme.font-caption + Theme.spacing-loose + Theme.spacing-tight;
+    vertical-stretch: 0;
     background: transparent;
 
-    VerticalLayout {
-        spacing: 4px;
-        Text {
-            text: root.label;
-            color: Theme.dim-text;
-            font-size: Theme.font-caption;
+    Text {
+        x: 0px;
+        y: 0px;
+        width: root.width;
+        height: Theme.font-caption + Theme.spacing-tight;
+        text: root.label;
+        color: Theme.dim-text;
+        font-size: Theme.font-caption;
+        font-family: Theme.ui-font;
+        font-weight: 700;
+        overflow: elide;
+    }
+    Rectangle {
+        x: 0px;
+        y: Theme.font-caption + Theme.spacing-tight;
+        width: root.width;
+        height: Theme.field-height;
+        border-radius: Theme.control-radius;
+        border-width: 1px;
+        border-color: input.has-focus ? Theme.loud-border : Theme.border;
+        background: Theme.field-bg;
+        input := TextInput {
+            x: Theme.content-inset;
+            y: Theme.spacing-tight;
+            width: parent.width - Theme.content-inset * 2;
+            height: Theme.field-height - Theme.spacing-loose;
+            text <=> root.value;
+            color: Theme.text;
+            font-size: Theme.font-label;
             font-family: Theme.ui-font;
-            font-weight: 700;
         }
-        Rectangle {
-            height: Theme.field-height;
-            border-radius: Theme.control-radius;
-            border-width: 1px;
-            border-color: input.has-focus ? Theme.loud-border : Theme.border;
-            background: Theme.field-bg;
-            input := TextInput {
-                x: Theme.content-inset;
-                y: 4px;
-                width: parent.width - Theme.content-inset * 2;
-                height: 18px;
-                text <=> root.value;
-                color: Theme.text;
-                font-size: Theme.font-label;
-                font-family: Theme.ui-font;
-            }
-            if root.value == "" && !input.has-focus: Text {
-                x: Theme.content-inset;
-                y: 4px;
-                width: parent.width - Theme.content-inset * 2;
-                height: 18px;
-                text: root.placeholder;
-                color: Theme.dim-text.darker(0.15);
-                font-size: Theme.font-label;
-                font-family: Theme.ui-font;
-                vertical-alignment: center;
-            }
+        if root.value == "" && !input.has-focus: Text {
+            x: Theme.content-inset;
+            y: Theme.spacing-tight;
+            width: parent.width - Theme.content-inset * 2;
+            height: Theme.field-height - Theme.spacing-loose;
+            text: root.placeholder;
+            color: Theme.dim-text.darker(0.15);
+            font-size: Theme.font-label;
+            font-family: Theme.ui-font;
+            vertical-alignment: center;
         }
     }
 }
@@ -138,12 +82,14 @@ component ProjectCard inherits Rectangle {
     in property <bool> selected;
     callback clicked;
 
-    height: Theme.row-height;
+    height: Theme.row-height * 2 + Theme.spacing-loose;
+    vertical-stretch: 0;
     background: selected ? Theme.selection-bg : (touch.has-hover ? Theme.hover-bg : Theme.panel-bg);
     border-width: 0px;
 
     Rectangle {
         y: parent.height - 1px;
+        width: parent.width;
         height: 1px;
         background: Theme.soft-border;
     }
@@ -152,15 +98,17 @@ component ProjectCard inherits Rectangle {
         y: 0px;
         width: 3px;
         height: parent.height;
-        background: root.project.valid ? Theme.accent : Theme.warn;
+        background: root.project.valid ? Theme.accent : Theme.warn-text;
     }
 
     VerticalLayout {
-        padding-left: Theme.content-inset + 8px;
+        width: parent.width;
+        height: parent.height;
+        padding-left: Theme.content-inset + Theme.spacing-loose;
         padding-right: Theme.content-inset;
-        padding-top: 6px;
-        padding-bottom: 6px;
-        spacing: 2px;
+        padding-top: Theme.spacing-norm;
+        padding-bottom: Theme.spacing-norm;
+        spacing: Theme.panel-pad-v;
         Text {
             text: root.project.name;
             color: Theme.text;
@@ -178,7 +126,7 @@ component ProjectCard inherits Rectangle {
         }
         Text {
             text: root.project.external ? "External" : root.project.status;
-            color: root.project.valid ? Theme.dim-text : Theme.warn;
+            color: root.project.valid ? Theme.dim-text : Theme.warn-text;
             font-size: Theme.font-caption;
             font-family: Theme.ui-font;
             overflow: elide;
@@ -197,11 +145,13 @@ component PackageCard inherits Rectangle {
     in property <PackageRow> package;
     callback apply(bool);
 
-    height: 58px;
+    height: Theme.row-height * 2 + Theme.spacing-loose;
+    vertical-stretch: 0;
     background: Theme.panel-bg;
 
     Rectangle {
         y: parent.height - 1px;
+        width: parent.width;
         height: 1px;
         background: Theme.soft-border;
     }
@@ -215,13 +165,15 @@ component PackageCard inherits Rectangle {
             : (root.package.enabled ? Theme.loud-border : Theme.soft-border);
     }
     HorizontalLayout {
-        padding-left: Theme.content-inset + 8px;
+        width: parent.width;
+        height: parent.height;
+        padding-left: Theme.content-inset + Theme.spacing-loose;
         padding-right: Theme.content-inset;
-        padding-top: 5px;
-        padding-bottom: 5px;
-        spacing: Theme.spacing;
+        padding-top: Theme.spacing-tight;
+        padding-bottom: Theme.spacing-tight;
+        spacing: Theme.spacing-norm;
         VerticalLayout {
-            spacing: 2px;
+            spacing: Theme.panel-pad-v;
             horizontal-stretch: 1;
             Text {
                 text: root.package.name + "  " + root.package.id;
@@ -246,50 +198,12 @@ component PackageCard inherits Rectangle {
                 overflow: elide;
             }
         }
-        ActionButton {
+        FlatButtonChrome {
             text: root.package.action;
             enabled: root.package.editable && root.package.action != "";
             clicked => {
                 root.apply(!root.package.requested);
             }
-        }
-    }
-}
-
-component PanelHeader inherits Rectangle {
-    in property <string> title;
-    in property <string> detail;
-
-    height: Theme.panel-header-height;
-    background: Theme.header-bg;
-
-    Rectangle {
-        y: parent.height - 1px;
-        height: 1px;
-        background: Theme.border;
-    }
-    HorizontalLayout {
-        padding-left: Theme.content-inset;
-        padding-right: Theme.content-inset;
-        spacing: Theme.spacing;
-        Text {
-            text: root.title;
-            color: Theme.text;
-            font-size: Theme.font-label;
-            font-family: Theme.ui-font;
-            font-weight: 700;
-            vertical-alignment: center;
-            width: 126px;
-            overflow: elide;
-        }
-        Text {
-            text: root.detail;
-            color: Theme.dim-text;
-            font-size: Theme.font-body;
-            font-family: Theme.ui-font;
-            vertical-alignment: center;
-            horizontal-stretch: 1;
-            overflow: elide;
         }
     }
 }
@@ -303,7 +217,6 @@ export component AppWindow inherits Window {
     in-out property <[ProjectRow]> projects;
     in-out property <int> selected-index: -1;
     in-out property <string> project-root;
-    in-out property <string> editor-path;
     in-out property <string> new-project-name;
     in-out property <string> external-project-path;
     in-out property <string> status-message;
@@ -322,7 +235,6 @@ export component AppWindow inherits Window {
     callback start-create-project();
     callback cancel-create-project();
     callback apply-project-root(string);
-    callback apply-editor-path(string);
     callback create-project(string);
     callback toggle-create-package(int, bool);
     callback add-external-project(string);
@@ -333,389 +245,418 @@ export component AppWindow inherits Window {
     callback cancel-delete();
     callback select-project(int);
 
-    VerticalLayout {
-        width: 100%;
-        height: 100%;
-
+    Rectangle {
+        x: 0px;
+        y: 0px;
+        width: root.width;
+        height: Theme.toolbar-height;
+        background: Theme.toolbar-bg;
         Rectangle {
-            height: Theme.toolbar-height;
-            background: Theme.toolbar-bg;
-            Rectangle {
-                y: parent.height - 1px;
-                height: 1px;
-                background: Theme.border;
-            }
-            HorizontalLayout {
-                padding-left: Theme.content-inset;
-                padding-right: Theme.content-inset;
-                spacing: Theme.spacing;
-                Text {
-                    text: "Acacia Launcher";
-                    color: Theme.text;
-                    font-size: Theme.font-label;
-                    font-family: Theme.ui-font;
-                    font-weight: 700;
-                    vertical-alignment: center;
-                }
-                Text {
-                    text: "Local projects";
-                    color: Theme.dim-text;
-                    font-size: Theme.font-body;
-                    font-family: Theme.ui-font;
-                    vertical-alignment: center;
-                }
-                Rectangle {
-                    horizontal-stretch: 1;
-                    background: transparent;
-                }
-                ActionButton {
-                    text: "New Project";
-                    clicked => {
-                        root.start-create-project();
-                    }
-                }
-                ActionButton {
-                    text: "Refresh";
-                    clicked => {
-                        root.refresh();
-                    }
-                }
-            }
+            y: parent.height - 1px;
+            height: 1px;
+            background: Theme.border;
         }
-
         HorizontalLayout {
-            vertical-stretch: 1;
-
-            Rectangle {
-                width: 340px;
-                background: Theme.panel-bg;
-                border-width: 0px;
-
-                Rectangle {
-                    x: parent.width - 1px;
-                    width: 1px;
-                    height: parent.height;
-                    background: Theme.border;
-                }
-                VerticalLayout {
-                    PanelHeader {
-                        title: "Projects";
-                        detail: root.project-root;
-                    }
-                    ListView {
-                        vertical-stretch: 1;
-                        for project[index] in root.projects: ProjectCard {
-                            project: project;
-                            selected: root.selected-index == index;
-                            clicked => {
-                                root.selected-index = index;
-                                root.select-project(index);
-                            }
-                        }
-                    }
-                }
+            width: 100%;
+            height: 100%;
+            padding-left: Theme.content-inset;
+            padding-right: Theme.content-inset;
+            spacing: Theme.spacing-norm;
+            Text {
+                text: "Acacia Launcher";
+                color: Theme.text;
+                font-size: Theme.font-label;
+                font-family: Theme.ui-font;
+                font-weight: 700;
+                vertical-alignment: center;
             }
-
+            Text {
+                text: "Local projects";
+                color: Theme.dim-text;
+                font-size: Theme.font-body;
+                font-family: Theme.ui-font;
+                vertical-alignment: center;
+            }
             Rectangle {
                 horizontal-stretch: 1;
-                background: Theme.panel-bg;
+                background: transparent;
+            }
+            FlatButtonChrome {
+                text: "New Project";
+                clicked => {
+                    root.start-create-project();
+                }
+            }
+            FlatButtonChrome {
+                text: "Refresh";
+                clicked => {
+                    root.refresh();
+                }
+            }
+        }
+    }
 
-                VerticalLayout {
-                    PanelHeader {
-                        title: root.create-mode ? "New Project" : (root.has-selection ? root.selected-name : "No project selected");
-                        detail: root.create-mode ? root.project-root : (root.has-selection ? root.selected-path : "Select a project from the list.");
-                    }
+    body := Rectangle {
+        x: 0px;
+        y: Theme.toolbar-height;
+        width: root.width;
+        height: Math.max(0px, root.height - Theme.toolbar-height - Theme.status-height);
+        background: Theme.panel-bg;
 
-                    Rectangle {
-                        height: Theme.panel-header-height;
-                        background: Theme.toolbar-bg;
-                        Rectangle {
-                            y: parent.height - 1px;
-                            height: 1px;
-                            background: Theme.soft-border;
-                        }
-                        HorizontalLayout {
-                            padding-left: Theme.content-inset;
-                            padding-right: Theme.content-inset;
-                            spacing: Theme.spacing;
-                            Text {
-                                text: root.create-mode ? "Choose engine packages before creating." : (root.has-selection ? root.selected-status : "");
-                                color: root.create-mode ? Theme.dim-text : (root.selected-valid ? Theme.dim-text : Theme.warn);
-                                font-size: Theme.font-body;
-                                font-family: Theme.ui-font;
-                                vertical-alignment: center;
-                                horizontal-stretch: 1;
-                                overflow: elide;
-                            }
-                            if root.create-mode: ActionButton {
-                                text: "Cancel";
-                                clicked => {
-                                    root.cancel-create-project();
-                                }
-                            }
-                            if root.create-mode: ActionButton {
-                                text: "Create Project";
-                                enabled: root.new-project-name != "";
-                                clicked => {
-                                    root.create-project(root.new-project-name);
-                                }
-                            }
-                            if !root.create-mode: ActionButton {
-                                text: "Open Editor";
-                                enabled: root.has-selection && root.selected-valid;
-                                clicked => {
-                                    root.open-selected(root.selected-index);
-                                }
-                            }
-                            if !root.create-mode: ActionButton {
-                                text: "Reveal";
-                                enabled: root.has-selection;
-                                clicked => {
-                                    root.reveal-selected(root.selected-index);
-                                }
-                            }
-                            if !root.create-mode: ActionButton {
-                                text: "Delete";
-                                enabled: root.has-selection;
-                                clicked => {
-                                    root.request-delete-selected(root.selected-index);
-                                }
-                            }
-                        }
-                    }
+        Rectangle {
+            x: 0px;
+            y: 0px;
+            width: 340px;
+            height: parent.height;
+            background: Theme.panel-bg;
+            border-width: 0px;
 
-                    if root.confirm-delete: Rectangle {
-                        height: 42px;
-                        background: #18100d;
-                        border-width: 0px;
-                        Rectangle {
-                            y: parent.height - 1px;
-                            height: 1px;
-                            background: #5e3b2c;
-                        }
-                        HorizontalLayout {
-                            padding-left: Theme.content-inset;
-                            padding-right: Theme.content-inset;
-                            spacing: Theme.spacing;
-                            Text {
-                                text: "Move " + root.pending-delete-name + " to Trash?";
-                                color: Theme.text;
-                                font-size: Theme.font-label;
-                                font-family: Theme.ui-font;
-                                font-weight: 700;
-                                vertical-alignment: center;
-                                horizontal-stretch: 1;
-                                overflow: elide;
-                            }
-                            ActionButton {
-                                text: "Cancel";
-                                clicked => {
-                                    root.cancel-delete();
-                                }
-                            }
-                            ActionButton {
-                                text: "Move to Trash";
-                                clicked => {
-                                    root.confirm-delete-selected(root.selected-index);
-                                }
-                            }
-                        }
-                    }
-
-                    if root.create-mode: Rectangle {
-                        height: 72px;
-                        background: Theme.window-bg;
-                        Rectangle {
-                            y: parent.height - 1px;
-                            height: 1px;
-                            background: Theme.soft-border;
-                        }
-                        VerticalLayout {
-                            padding-left: Theme.content-inset;
-                            padding-right: Theme.content-inset;
-                            padding-top: 8px;
-                            padding-bottom: 8px;
-                            spacing: Theme.spacing;
-                            HorizontalLayout {
-                                spacing: Theme.spacing;
-                                LabelField {
-                                    label: "Project name";
-                                    value <=> root.new-project-name;
-                                    placeholder: "project name";
-                                    horizontal-stretch: 1;
-                                }
-                                LabelField {
-                                    label: "Project root";
-                                    value <=> root.project-root;
-                                    placeholder: "~/Documents/Acacia";
-                                    horizontal-stretch: 1;
-                                }
-                                ActionButton {
-                                    text: "Apply Root";
-                                    y: 18px;
-                                    clicked => {
-                                        root.apply-project-root(root.project-root);
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    if !root.create-mode: Rectangle {
-                        height: 86px;
-                        background: Theme.window-bg;
-                        Rectangle {
-                            y: parent.height - 1px;
-                            height: 1px;
-                            background: Theme.soft-border;
-                        }
-                        VerticalLayout {
-                            padding-left: Theme.content-inset;
-                            padding-right: Theme.content-inset;
-                            padding-top: 8px;
-                            padding-bottom: 8px;
-                            spacing: 4px;
-                            Text {
-                                text: root.has-selection ? root.selected-details : "No project selected.";
-                                color: Theme.dim-text;
-                                font-size: Theme.font-body;
-                                font-family: Theme.ui-font;
-                                wrap: word-wrap;
-                            }
-                        }
-                    }
-
-                    if root.create-mode: Rectangle {
-                        height: 1px;
-                        background: Theme.border;
-                    }
-
-                    if root.create-mode: PanelHeader {
-                        title: "Engine Packages";
-                        detail: "acacia.toml";
-                    }
-
-                    if root.create-mode: Rectangle {
-                        vertical-stretch: 1;
-                        background: Theme.panel-bg;
-                        clip: true;
-                        Rectangle {
-                            y: parent.height - 1px;
-                            height: 1px;
-                            background: Theme.border;
-                        }
-                        ListView {
-                            for package[index] in root.create-package-rows: PackageCard {
-                                package: package;
-                                apply(enabled) => {
-                                    root.toggle-create-package(index, enabled);
-                                }
-                            }
-                        }
-                    }
-
-                    if !root.create-mode: VerticalLayout {
-                        padding-left: Theme.content-inset;
-                        padding-right: Theme.content-inset;
-                        padding-top: Theme.content-inset;
-                        padding-bottom: Theme.content-inset;
-                        spacing: Theme.spacing;
-
-                        HorizontalLayout {
-                            spacing: Theme.spacing;
-                            LabelField {
-                                label: "Project root";
-                                value <=> root.project-root;
-                                placeholder: "~/Documents/Acacia";
-                                horizontal-stretch: 1;
-                            }
-                            ActionButton {
-                                text: "Apply Root";
-                                y: 18px;
-                                clicked => {
-                                    root.apply-project-root(root.project-root);
-                                }
-                            }
-                        }
-
-                        HorizontalLayout {
-                            spacing: Theme.spacing;
-                            LabelField {
-                                label: "Editor app or executable";
-                                value <=> root.editor-path;
-                                placeholder: "target/dev-app/acacia.app";
-                                horizontal-stretch: 1;
-                            }
-                            ActionButton {
-                                text: "Apply Editor";
-                                y: 18px;
-                                clicked => {
-                                    root.apply-editor-path(root.editor-path);
-                                }
-                            }
-                        }
-
-                        Rectangle {
-                            height: 1px;
-                            background: Theme.soft-border;
-                        }
-
-                        HorizontalLayout {
-                            spacing: Theme.spacing;
-                            LabelField {
-                                label: "External project";
-                                value <=> root.external-project-path;
-                                placeholder: "/path/to/project";
-                                horizontal-stretch: 1;
-                            }
-                            ActionButton {
-                                text: "Add External";
-                                y: 18px;
-                                clicked => {
-                                    root.add-external-project(root.external-project-path);
-                                }
-                            }
-                        }
-
-                        Rectangle {
-                            vertical-stretch: 1;
-                            background: transparent;
-                        }
+            Rectangle {
+                x: parent.width - 1px;
+                width: 1px;
+                height: parent.height;
+                background: Theme.border;
+            }
+            PanelHeaderBar {
+                x: 0px;
+                y: 0px;
+                width: parent.width;
+                title: "Projects";
+                detail: root.project-root;
+            }
+            ListView {
+                x: 0px;
+                y: Theme.toolbar-height;
+                width: parent.width;
+                height: Math.max(0px, parent.height - Theme.toolbar-height);
+                for project[index] in root.projects: ProjectCard {
+                    width: 340px;
+                    project: project;
+                    selected: root.selected-index == index;
+                    clicked => {
+                        root.selected-index = index;
+                        root.select-project(index);
                     }
                 }
             }
         }
 
-        Rectangle {
-            height: Theme.status-height;
-            background: Theme.status-bg;
-            Rectangle {
+        right_pane := Rectangle {
+            x: 340px;
+            y: 0px;
+            width: Math.max(0px, parent.width - 340px);
+            height: parent.height;
+            background: Theme.panel-bg;
+
+            PanelHeaderBar {
+                x: 0px;
                 y: 0px;
+                width: parent.width;
+                title: root.create-mode ? "New Project" : (root.has-selection ? root.selected-name : "No project selected");
+                detail: root.create-mode ? root.project-root : (root.has-selection ? root.selected-path : "Select a project from the list.");
+            }
+
+            Rectangle {
+                x: 0px;
+                y: Theme.toolbar-height;
+                width: parent.width;
+                height: Theme.toolbar-height;
+                background: Theme.toolbar-bg;
+                Rectangle {
+                    y: parent.height - 1px;
+                    width: parent.width;
+                    height: 1px;
+                    background: Theme.soft-border;
+                }
+                HorizontalLayout {
+                    width: 100%;
+                    height: 100%;
+                    padding-left: Theme.content-inset;
+                    padding-right: Theme.content-inset;
+                    spacing: Theme.spacing-norm;
+                    Text {
+                        text: root.create-mode ? "Choose engine packages before creating." : (root.has-selection ? root.selected-status : "");
+                        color: root.create-mode ? Theme.dim-text : (root.selected-valid ? Theme.dim-text : Theme.warn-text);
+                        font-size: Theme.font-body;
+                        font-family: Theme.ui-font;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                        overflow: elide;
+                    }
+                    if root.create-mode: FlatButtonChrome {
+                        text: "Cancel";
+                        clicked => {
+                            root.cancel-create-project();
+                        }
+                    }
+                    if root.create-mode: FlatButtonChrome {
+                        text: "Create Project";
+                        enabled: root.new-project-name != "";
+                        clicked => {
+                            root.create-project(root.new-project-name);
+                        }
+                    }
+                    if !root.create-mode: FlatButtonChrome {
+                        text: "Open Editor";
+                        enabled: root.has-selection && root.selected-valid;
+                        clicked => {
+                            root.open-selected(root.selected-index);
+                        }
+                    }
+                    if !root.create-mode: FlatButtonChrome {
+                        text: "Reveal";
+                        enabled: root.has-selection;
+                        clicked => {
+                            root.reveal-selected(root.selected-index);
+                        }
+                    }
+                    if !root.create-mode: FlatButtonChrome {
+                        text: "Delete";
+                        enabled: root.has-selection;
+                        clicked => {
+                            root.request-delete-selected(root.selected-index);
+                        }
+                    }
+                }
+            }
+
+            if root.confirm-delete: Rectangle {
+                x: 0px;
+                y: Theme.toolbar-height * 2;
+                width: parent.width;
+                height: 42px;
+                background: #18100d;
+                border-width: 0px;
+                Rectangle {
+                    y: parent.height - 1px;
+                    width: parent.width;
+                    height: 1px;
+                    background: #5e3b2c;
+                }
+                HorizontalLayout {
+                    width: 100%;
+                    height: 100%;
+                    padding-left: Theme.content-inset;
+                    padding-right: Theme.content-inset;
+                    spacing: Theme.spacing-norm;
+                    Text {
+                        text: "Move " + root.pending-delete-name + " to Trash?";
+                        color: Theme.text;
+                        font-size: Theme.font-label;
+                        font-family: Theme.ui-font;
+                        font-weight: 700;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                        overflow: elide;
+                    }
+                    FlatButtonChrome {
+                        text: "Cancel";
+                        clicked => {
+                            root.cancel-delete();
+                        }
+                    }
+                    FlatButtonChrome {
+                        text: "Move to Trash";
+                        clicked => {
+                            root.confirm-delete-selected(root.selected-index);
+                        }
+                    }
+                }
+            }
+
+            if root.create-mode: Rectangle {
+                x: 0px;
+                y: Theme.toolbar-height * 2;
+                width: parent.width;
+                height: 72px;
+                background: Theme.window-bg;
+                Rectangle {
+                    y: parent.height - 1px;
+                    width: parent.width;
+                    height: 1px;
+                    background: Theme.soft-border;
+                }
+                HorizontalLayout {
+                    x: Theme.content-inset;
+                    y: Theme.spacing-loose;
+                    width: Math.max(0px, parent.width - Theme.content-inset * 2);
+                    height: Theme.field-height + Theme.font-caption + Theme.spacing-loose + Theme.spacing-tight;
+                    spacing: Theme.spacing-norm;
+                    LabelField {
+                        label: "Project name";
+                        value <=> root.new-project-name;
+                        placeholder: "project name";
+                        horizontal-stretch: 1;
+                    }
+                    LabelField {
+                        label: "Project root";
+                        value <=> root.project-root;
+                        placeholder: "~/Documents/Acacia";
+                        horizontal-stretch: 1;
+                    }
+                    FlatButtonChrome {
+                        text: "Apply Root";
+                        y: Theme.font-caption + Theme.spacing-loose;
+                        clicked => {
+                            root.apply-project-root(root.project-root);
+                        }
+                    }
+                }
+            }
+
+            if !root.create-mode: Rectangle {
+                x: 0px;
+                y: Theme.toolbar-height * 2 + (root.confirm-delete ? 42px : 0px);
+                width: parent.width;
+                height: 86px;
+                background: Theme.window-bg;
+                Rectangle {
+                    y: parent.height - 1px;
+                    width: parent.width;
+                    height: 1px;
+                    background: Theme.soft-border;
+                }
+                Text {
+                    x: Theme.content-inset;
+                    y: Theme.spacing-loose;
+                    width: parent.width - Theme.content-inset * 2;
+                    height: parent.height - Theme.spacing-loose * 2;
+                    text: root.has-selection ? root.selected-details : "No project selected.";
+                    color: Theme.dim-text;
+                    font-size: Theme.font-body;
+                    font-family: Theme.ui-font;
+                    wrap: word-wrap;
+                }
+            }
+
+            if root.create-mode: Rectangle {
+                x: 0px;
+                y: Theme.toolbar-height * 2 + 72px;
+                width: parent.width;
                 height: 1px;
                 background: Theme.border;
             }
-            HorizontalLayout {
-                padding-left: Theme.content-inset;
-                padding-right: Theme.content-inset;
-                spacing: 12px;
-                Text {
-                    text: root.status-message;
-                    color: Theme.dim-text;
-                    font-size: Theme.font-body;
-                    font-family: Theme.ui-font;
-                    vertical-alignment: center;
-                    horizontal-stretch: 1;
-                    overflow: elide;
+
+            if root.create-mode: PanelHeaderBar {
+                x: 0px;
+                y: Theme.toolbar-height * 2 + 73px;
+                width: parent.width;
+                title: "Engine Packages";
+                detail: "acacia.toml";
+            }
+
+            if root.create-mode: Rectangle {
+                x: 0px;
+                y: Theme.toolbar-height * 3 + 73px;
+                width: parent.width;
+                height: Math.max(0px, parent.height - Theme.toolbar-height * 3 - 73px);
+                background: Theme.panel-bg;
+                clip: true;
+                Rectangle {
+                    y: parent.height - 1px;
+                    width: parent.width;
+                    height: 1px;
+                    background: Theme.border;
                 }
-                Text {
-                    text: root.has-selection ? root.selected-name : "No selection";
-                    color: Theme.dim-text;
-                    font-size: Theme.font-body;
-                    font-family: Theme.ui-font;
-                    vertical-alignment: center;
-                    horizontal-alignment: right;
-                    overflow: elide;
+                ListView {
+                    width: 100%;
+                    height: 100%;
+                    for package[index] in root.create-package-rows: PackageCard {
+                        width: Math.max(0px, right_pane.width);
+                        package: package;
+                        apply(enabled) => {
+                            root.toggle-create-package(index, enabled);
+                        }
+                    }
                 }
+            }
+
+            if !root.create-mode: Rectangle {
+                x: 0px;
+                y: Theme.toolbar-height * 2 + (root.confirm-delete ? 42px : 0px) + 86px;
+                width: parent.width;
+                height: Math.max(0px, parent.height - Theme.toolbar-height * 2 - (root.confirm-delete ? 42px : 0px) - 86px);
+                background: Theme.panel-bg;
+
+                HorizontalLayout {
+                    x: Theme.content-inset;
+                    y: Theme.content-inset;
+                    width: Math.max(0px, parent.width - Theme.content-inset * 2);
+                    height: Theme.field-height + Theme.font-caption + Theme.spacing-loose + Theme.spacing-tight;
+                    spacing: Theme.spacing-norm;
+                    LabelField {
+                        label: "Project root";
+                        value <=> root.project-root;
+                        placeholder: "~/Documents/Acacia";
+                        horizontal-stretch: 1;
+                    }
+                    FlatButtonChrome {
+                        text: "Apply Root";
+                        y: Theme.font-caption + Theme.spacing-loose;
+                        clicked => {
+                            root.apply-project-root(root.project-root);
+                        }
+                    }
+                }
+
+                HorizontalLayout {
+                    x: Theme.content-inset;
+                    y: Theme.content-inset + Theme.field-height + Theme.font-caption + Theme.spacing-loose + Theme.spacing-tight + Theme.spacing-norm;
+                    width: Math.max(0px, parent.width - Theme.content-inset * 2);
+                    height: Theme.field-height + Theme.font-caption + Theme.spacing-loose + Theme.spacing-tight;
+                    spacing: Theme.spacing-norm;
+                    LabelField {
+                        label: "External project";
+                        value <=> root.external-project-path;
+                        placeholder: "/path/to/project";
+                        horizontal-stretch: 1;
+                    }
+                    FlatButtonChrome {
+                        text: "Add External";
+                        y: Theme.font-caption + Theme.spacing-loose;
+                        clicked => {
+                            root.add-external-project(root.external-project-path);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    Rectangle {
+        x: 0px;
+        y: root.height - Theme.status-height;
+        width: root.width;
+        height: Theme.status-height;
+        background: Theme.status-bg;
+        Rectangle {
+            y: 0px;
+            height: 1px;
+            background: Theme.border;
+        }
+        HorizontalLayout {
+            width: 100%;
+            height: 100%;
+            padding-left: Theme.content-inset;
+            padding-right: Theme.content-inset;
+            spacing: 12px;
+            Text {
+                text: root.status-message;
+                color: Theme.dim-text;
+                font-size: Theme.font-body;
+                font-family: Theme.ui-font;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+                overflow: elide;
+            }
+            Text {
+                text: root.has-selection ? root.selected-name : "No selection";
+                color: Theme.dim-text;
+                font-size: Theme.font-body;
+                font-family: Theme.ui-font;
+                vertical-alignment: center;
+                horizontal-alignment: right;
+                overflow: elide;
             }
         }
     }

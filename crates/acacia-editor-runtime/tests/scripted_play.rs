@@ -31,6 +31,11 @@ fn copy_dir_all(src: &Path, dst: &Path) {
     }
 }
 
+fn copy_scaffold_project(dst: &Path) {
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../samples/scaffold-project");
+    copy_dir_all(&fixture, dst);
+}
+
 /// Engine output dir, from `ACACIA_ENGINE_DIR` or the workspace debug build.
 fn engine_dir() -> Option<PathBuf> {
     if let Ok(dir) = std::env::var("ACACIA_ENGINE_DIR") {
@@ -67,21 +72,17 @@ fn coreclr_script_executes_and_mutates_transform() {
         std::env::remove_var("ACACIA_ENGINE_DIR");
     }
 
-    // Stage a buildable project: copy the audio-core sample, add a deterministic
-    // mover script, and point a node at it.
+    // Stage a buildable project, add a deterministic mover script, and point a
+    // node at it.
     let project = std::env::temp_dir().join(format!("acacia-rt-script-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&project);
-    let sample = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../samples/audio-core");
-    copy_dir_all(&sample, &project);
-    // The committed sample has no scaffolded scripts dir; the editor creates the
-    // .csproj on build, but our script file needs the directory to exist first.
+    copy_scaffold_project(&project);
     std::fs::create_dir_all(project.join("assets/scripts")).unwrap();
-    std::fs::create_dir_all(project.join("Worlds")).unwrap();
 
     std::fs::write(
         project.join("assets/scripts/TransformMover.cs"),
         r#"using Acacia.Engine;
-namespace AudioCore.Scripts;
+
 public sealed partial class TransformMover : AcaciaScript3D, IUpdate
 {
     private const float StepX = 0.5f;
@@ -97,15 +98,16 @@ public sealed partial class TransformMover : AcaciaScript3D, IUpdate
     )
     .unwrap();
     std::fs::write(
-        project.join("Worlds/AudioCore.world.toml"),
+        project.join("assets/worlds/main.acacia"),
         r#"[node_file]
 id = "00000000-0000-0000-0000-0000000000aa"
-name = "AudioCore"
+name = "ScriptedPlay"
 format_version = 1
 
 [[node]]
 id = "00000000-0000-0000-0000-0000000000a1"
 name = "Mover"
+dimension = "3d"
 order = 0
 
 [node.scripts.TransformMover]
