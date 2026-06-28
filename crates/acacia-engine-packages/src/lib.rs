@@ -59,6 +59,27 @@ impl ResolvedEnginePackages {
     }
 }
 
+pub fn managed_engine_package_defines(packages: &ResolvedEnginePackages) -> String {
+    packages
+        .enabled()
+        .iter()
+        .map(|package| managed_engine_package_define(package))
+        .collect::<Vec<_>>()
+        .join(";")
+}
+
+pub fn managed_engine_package_define(package: &str) -> String {
+    let mut define = String::from("ACACIA_ENGINE_PACKAGE_");
+    for ch in package.chars() {
+        if ch.is_ascii_alphanumeric() {
+            define.push(ch.to_ascii_uppercase());
+        } else {
+            define.push('_');
+        }
+    }
+    define
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum EnginePackageError {
     #[error("unknown engine package '{0}'")]
@@ -710,5 +731,21 @@ mod tests {
         assert_eq!(targets[0].package_id, "acacia-platform-macos");
         assert!(resolved.contains(PLATFORM_BUILD_PACKAGE));
         assert!(!targets.iter().any(|target| target.token == "linux"));
+    }
+
+    #[test]
+    fn managed_defines_cover_transitive_enabled_packages() {
+        let resolved = resolve_engine_packages(["acacia-ui", "acacia-render2d"]).unwrap();
+        let defines = managed_engine_package_defines(&resolved);
+        assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_CORE"));
+        assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_EDITOR"));
+        assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_INPUT"));
+        assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_RENDER"));
+        assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D"));
+        assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_UI"));
+        assert_eq!(
+            managed_engine_package_define("acacia-particles2d"),
+            "ACACIA_ENGINE_PACKAGE_ACACIA_PARTICLES2D"
+        );
     }
 }

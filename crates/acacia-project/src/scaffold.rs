@@ -1,6 +1,8 @@
 use std::path::{Path, PathBuf};
 
-use acacia_engine_packages::{resolve_engine_packages, DEFAULT_3D_PACKAGES, GAME_2D_PACKAGES};
+use acacia_engine_packages::{
+    managed_engine_package_defines, resolve_engine_packages, DEFAULT_3D_PACKAGES, GAME_2D_PACKAGES,
+};
 
 #[derive(Debug, thiserror::Error)]
 pub enum ProjectError {
@@ -467,8 +469,17 @@ fn to_pascal_case(s: &str) -> String {
 pub fn generate_directory_build_props(
     project_dir: &Path,
     paths: &EnginePaths,
+    package_defines: &str,
 ) -> Result<(), ProjectError> {
     let engine_path = xml_escape(&paths.engine_dll.to_string_lossy());
+    let package_define_property = if package_defines.is_empty() {
+        String::new()
+    } else {
+        format!(
+            "\n    <AcaciaEnginePackageDefines>{}</AcaciaEnginePackageDefines>",
+            xml_escape(package_defines)
+        )
+    };
     let script_bin_path = xml_escape(
         &project_dir
             .join(".acacia-cache/scripts/bin")
@@ -498,6 +509,10 @@ pub fn generate_directory_build_props(
          module initializer only registers managed factories, so the field
          scanner / reload build that also consumes this assembly is unaffected. -->
     <AcaciaGameAssembly>true</AcaciaGameAssembly>
+    {package_define_property}
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(AcaciaEnginePackageDefines)' != ''">
+    <DefineConstants>$(DefineConstants);$(AcaciaEnginePackageDefines)</DefineConstants>
   </PropertyGroup>
   <!-- Redirect IL build outputs into .acacia-cache so the project tree stays
        clean for normal C# tooling (IDE, `dotnet build`, FieldScanner reload). -->
@@ -788,7 +803,8 @@ fn create_project_package_driven(
     skip_git_init: bool,
     engine_paths: Option<&EnginePaths>,
 ) -> Result<(), ProjectError> {
-    resolve_engine_packages(engine_packages.iter().map(String::as_str))?;
+    let resolved_packages = resolve_engine_packages(engine_packages.iter().map(String::as_str))?;
+    let package_defines = managed_engine_package_defines(&resolved_packages);
 
     if project_dir.exists() && !force {
         return Err(ProjectError::Other(format!(
@@ -1092,7 +1108,7 @@ fn create_project_package_driven(
         std::fs::write(project_dir.join(&sln_name), sln_content)?;
 
         match engine_paths {
-            Some(paths) => generate_directory_build_props(project_dir, paths)?,
+            Some(paths) => generate_directory_build_props(project_dir, paths, &package_defines)?,
             None => {
                 tracing::warn!(
                     "Engine DLLs not found — Directory.Build.props not generated. \
@@ -1758,6 +1774,48 @@ mod tests {
         assert_eq!(manifest.engine.packages.enabled, engine_packages);
         assert!(world.contains("[node.components.Camera2D]"));
         assert!(world.contains("[node.transform_2d]"));
+    }
+
+    #[test]
+    fn package_driven_scaffold_writes_managed_package_defines() {
+        let dir = tempfile::tempdir().unwrap();
+        let project_path = dir.path().join("package-defines");
+        let engine_dll = dir.path().join("Acacia.Engine.dll");
+        let generator_dll = dir.path().join("Acacia.SourceGenerator.dll");
+        std::fs::write(&engine_dll, b"engine").unwrap();
+        std::fs::write(&generator_dll, b"generator").unwrap();
+        let paths = EnginePaths {
+            engine_dll,
+            source_generator_dll: Some(generator_dll),
+        };
+
+        create_project_with_packages(
+            &project_path,
+            "package-defines",
+            PackageScaffoldOptions {
+                engine_packages: vec![
+                    "acacia-input".to_string(),
+                    "acacia-render2d".to_string(),
+                    "acacia-render3d".to_string(),
+                    "acacia-ui".to_string(),
+                ],
+                engine_paths: Some(&paths),
+                skip_git_init: true,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+
+        let content = std::fs::read_to_string(project_path.join("Directory.Build.props")).unwrap();
+        assert!(content.contains("<AcaciaEnginePackageDefines>"));
+        assert!(content.contains("ACACIA_ENGINE_PACKAGE_ACACIA_INPUT"));
+        assert!(content.contains("ACACIA_ENGINE_PACKAGE_ACACIA_RENDER"));
+        assert!(content.contains("ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D"));
+        assert!(content.contains("ACACIA_ENGINE_PACKAGE_ACACIA_RENDER3D"));
+        assert!(content.contains("ACACIA_ENGINE_PACKAGE_ACACIA_UI"));
+        assert!(content.contains(
+            "<DefineConstants>$(DefineConstants);$(AcaciaEnginePackageDefines)</DefineConstants>"
+        ));
     }
 
     #[test]

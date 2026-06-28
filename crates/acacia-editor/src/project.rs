@@ -4713,6 +4713,7 @@ pub fn run_build_scripts_blocking(
         return Err(EditorProjectError::BuildCancelled);
     }
     let manifest = ProjectManifest::load(project_dir)?;
+    let package_defines = managed_package_defines_for_manifest(&manifest)?;
     // Raw workspace runs rebuild the editor-side .NET projects before compiling
     // user scripts. Bundled app runs consume the bundled DLLs instead; rebuilding
     // repo-hosted helper projects from an app process runs into macOS document
@@ -4726,7 +4727,7 @@ pub fn run_build_scripts_blocking(
         ensure_editor_engine_dll(cancel, project_dir)?;
         editor_dotnet_tools = resolve_editor_dotnet_tools();
     }
-    refresh_directory_build_props(project_dir, editor_dotnet_tools.as_ref())?;
+    refresh_directory_build_props(project_dir, editor_dotnet_tools.as_ref(), &package_defines)?;
     let csproj = scaffold::ensure_csproj(project_dir, &manifest.project.name)?;
     let output_dir = project_dir.join(EDITOR_SCRIPT_OUTPUT_DIR);
     std::fs::create_dir_all(&output_dir)?;
@@ -4741,6 +4742,10 @@ pub fn run_build_scripts_blocking(
         .arg(&output_dir)
         .arg("-p:UseSharedCompilation=false")
         .arg("-p:GenerateRuntimeConfigurationFiles=true")
+        .arg(msbuild_property_arg(
+            "AcaciaEnginePackageDefines",
+            &package_defines,
+        ))
         .current_dir(project_dir)
         .env("PWD", project_dir);
     let output = run_cancellable_command(command, cancel, |err| {
@@ -7599,16 +7604,23 @@ fn write_directory_build_props_if_available(project_dir: &Path) -> Result<(), Ed
     let Some(paths) = resolve_engine_paths() else {
         return Ok(());
     };
-    scaffold::generate_directory_build_props(project_dir, &paths)?;
+    let manifest = ProjectManifest::load(project_dir)?;
+    let package_defines = managed_package_defines_for_manifest(&manifest)?;
+    scaffold::generate_directory_build_props(project_dir, &paths, &package_defines)?;
     Ok(())
 }
 
 fn refresh_directory_build_props(
     project_dir: &Path,
     tools: Option<&EditorDotnetTools>,
+    package_defines: &str,
 ) -> Result<(), EditorProjectError> {
     if let Some(tools) = tools {
-        scaffold::generate_directory_build_props(project_dir, &tools.engine_paths)?;
+        scaffold::generate_directory_build_props(
+            project_dir,
+            &tools.engine_paths,
+            package_defines,
+        )?;
         return Ok(());
     }
     if project_dir.join("Directory.Build.props").exists() {
@@ -7619,6 +7631,23 @@ fn refresh_directory_build_props(
 
 fn resolve_engine_paths() -> Option<scaffold::EnginePaths> {
     resolve_editor_dotnet_tools().map(|tools| tools.engine_paths)
+}
+
+fn managed_package_defines_for_manifest(
+    manifest: &ProjectManifest,
+) -> Result<String, EditorProjectError> {
+    let packages = manifest.resolve_engine_packages()?;
+    Ok(acacia_engine_packages::managed_engine_package_defines(
+        &packages,
+    ))
+}
+
+fn msbuild_property_arg(name: &str, value: &str) -> String {
+    format!("-p:{name}={}", msbuild_escape_property_value(value))
+}
+
+fn msbuild_escape_property_value(value: &str) -> String {
+    value.replace('%', "%25").replace(';', "%3B")
 }
 
 fn resolve_editor_dotnet_tools() -> Option<EditorDotnetTools> {
@@ -12422,6 +12451,40 @@ keyframes = [{ time = 0.0, value = [0.0, 0.0, 0.0] }, { time = 4.0, value = [0.0
         };
         let result = run_build_scripts_blocking(&params, &handle);
         assert!(matches!(result, Err(EditorProjectError::BuildCancelled)));
+    }
+
+    #[test]
+    fn editor_script_build_uses_manifest_package_defines() {
+        let manifest = ProjectManifest::from_toml(
+            r#"[project]
+name = "package-defines"
+version = "0.1.0"
+
+[engine]
+version = "0.1.0"
+
+[engine.packages]
+enabled = [
+  "acacia-input",
+  "acacia-render2d",
+  "acacia-ui",
+]
+"#,
+        )
+        .unwrap();
+
+        let defines = managed_package_defines_for_manifest(&manifest).unwrap();
+        assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_INPUT"));
+        assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_RENDER"));
+        assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_RENDER2D"));
+        assert!(defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_UI"));
+        assert_eq!(
+            msbuild_property_arg("AcaciaEnginePackageDefines", &defines),
+            format!(
+                "-p:AcaciaEnginePackageDefines={}",
+                defines.replace('%', "%25").replace(';', "%3B")
+            )
+        );
     }
 
     #[test]
