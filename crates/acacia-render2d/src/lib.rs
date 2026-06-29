@@ -23,6 +23,7 @@ pub mod instance;
 #[cfg(feature = "lighting-2d")]
 pub mod light2d_viewport;
 pub mod loader;
+pub mod loop_mode;
 pub mod parallax;
 pub mod pipeline;
 pub mod plugin;
@@ -58,6 +59,7 @@ pub use instance::{
     SpriteInstance, INSTANCE_ATLAS_MASK, INSTANCE_ATLAS_SHIFT, INSTANCE_FLIP_X, INSTANCE_FLIP_Y,
 };
 pub use loader::{AnimationClip2DLoader, SpriteLoader, TextureAtlasLoader};
+pub use loop_mode::LoopMode;
 pub use parallax::{parallax_offset_system, ParallaxOffset};
 pub use pipeline::{
     atlas_bind_group_layout, blend_state_for, compile_sprite_lit_shader, compile_sprite_shader,
@@ -92,8 +94,3 @@ pub use sprite_asset::{
 };
 pub use view_uniform::{build_view_projection, SpriteViewBuffer};
 pub use visibility::VisibilityBitset2D;
-
-/// Frame-based sprite animation loop mode. Re-exported from `acacia-animation`
-/// so the sprite + sprite-import branches share the same definition without
-/// duplicating it.
-pub use acacia_animation::clip::LoopMode;

@@ -32,10 +32,11 @@ server = [
 web = []
 acacia-core = ["acacia-scripting/acacia-core"]
 internal-window = ["dep:acacia-window", "dep:acacia-winit", "acacia-scripting/internal-window"]
-acacia-input = ["dep:acacia-input", "acacia-scripting/acacia-input"]
+acacia-input = ["acacia-core", "dep:acacia-input", "acacia-scripting/acacia-input"]
 internal-core2d = ["acacia-scripting/internal-core2d"]
 internal-core3d = ["acacia-scripting/internal-core3d"]
 acacia-render = [
+    "acacia-core",
     "dep:acacia-gpu",
     "dep:acacia-image",
     "dep:acacia-material",
@@ -72,19 +73,20 @@ internal-physics = [
     "acacia-animation?/physics",
     "acacia-scripting/internal-physics",
 ]
-acacia-physics2d = ["dep:acacia-physics2d", "internal-physics", "internal-core2d", "acacia-scripting/acacia-physics2d"]
-acacia-physics3d = ["internal-physics", "internal-core3d", "acacia-scripting/acacia-physics3d"]
-acacia-audio = ["dep:acacia-audio", "internal-core2d", "internal-core3d", "acacia-scripting/acacia-audio"]
+acacia-physics2d = ["acacia-core", "dep:acacia-physics2d", "internal-physics", "internal-core2d", "acacia-scripting/acacia-physics2d"]
+acacia-physics3d = ["acacia-core", "internal-physics", "internal-core3d", "acacia-scripting/acacia-physics3d"]
+acacia-audio = ["acacia-core", "dep:acacia-audio", "internal-core2d", "internal-core3d", "acacia-scripting/acacia-audio"]
 acacia-animation = [
+    "acacia-core",
     "dep:acacia-animation",
     "acacia-animation/runtime",
     "acacia-scripting/acacia-animation",
 ]
-acacia-camera = ["dep:acacia-tween", "acacia-scripting/acacia-camera"]
-acacia-timeline = ["acacia-scripting/acacia-timeline"]
+acacia-camera = ["acacia-core", "dep:acacia-tween", "acacia-scripting/acacia-camera"]
+acacia-timeline = ["acacia-animation", "acacia-audio", "acacia-scripting/acacia-timeline"]
 internal-navigation = ["acacia-scripting/internal-navigation"]
-acacia-navigation2d = ["internal-navigation", "internal-core2d", "acacia-scripting/acacia-navigation2d"]
-acacia-navigation3d = ["internal-navigation", "internal-core3d", "acacia-scripting/acacia-navigation3d"]
+acacia-navigation2d = ["acacia-core", "internal-navigation", "internal-core2d", "acacia-scripting/acacia-navigation2d"]
+acacia-navigation3d = ["acacia-core", "internal-navigation", "internal-core3d", "acacia-scripting/acacia-navigation3d"]
 acacia-terrain = ["dep:acacia-terrain", "acacia-render3d", "acacia-scripting/acacia-terrain"]
 internal-particles = ["dep:acacia-vfx", "acacia-render", "acacia-scripting/internal-particles"]
 acacia-particles2d = [
@@ -106,10 +108,10 @@ acacia-video = [
     "acacia-audio",
     "acacia-scripting/acacia-video",
 ]
-acacia-storage = ["acacia-scripting/acacia-storage"]
-acacia-behavior = ["acacia-scripting/acacia-behavior"]
-acacia-collections = ["acacia-scripting/acacia-collections"]
-acacia-net = ["dep:acacia-net", "acacia-net/ffi", "acacia-scripting/acacia-net"]
+acacia-storage = ["acacia-core", "acacia-scripting/acacia-storage"]
+acacia-behavior = ["acacia-core", "acacia-scripting/acacia-behavior"]
+acacia-collections = ["acacia-core", "acacia-scripting/acacia-collections"]
+acacia-net = ["acacia-core", "dep:acacia-net", "acacia-net/ffi", "acacia-scripting/acacia-net"]
 acacia-cloth = ["dep:acacia-cloth", "acacia-render3d", "acacia-physics3d", "acacia-scripting/acacia-cloth"]
 
 [dependencies]

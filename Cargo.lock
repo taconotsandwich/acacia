@@ -271,6 +271,7 @@ dependencies = [
  "acacia-engine-packages",
  "serde_json",
  "tempfile",
+ "toml 0.8.23",
  "wait-timeout",
 ]
 
@@ -976,7 +977,6 @@ dependencies = [
 name = "acacia-render2d"
 version = "0.1.0"
 dependencies = [
- "acacia-animation",
  "acacia-api-desc",
  "acacia-app",
  "acacia-core",

@@ -4,16 +4,21 @@ use acacia_scripting_core::script_commands::{PendingBillboardRenderer, PendingDe
 use acacia_scripting_core::FfiEntity;
 use acacia_scripting_core::StatusCode;
 
+#[cfg(feature = "acacia-animation")]
 use acacia_animation::{MorphTargetData, MorphTargetRef, MorphWeights};
 use acacia_core::AssetId;
+#[cfg(feature = "acacia-animation")]
 use acacia_ecs::World;
-use acacia_loader::{AssetServer, Handle};
+#[cfg(feature = "acacia-animation")]
+use acacia_loader::AssetServer;
+use acacia_loader::Handle;
 use acacia_mesh::Mesh;
 use acacia_render::{
     BillboardRenderer, Decal, DecalChannels, MaterialId, MeshFilter, MeshRenderer, SkinInfluence,
     SkinnedMeshRenderer,
 };
 
+#[cfg(feature = "acacia-animation")]
 const FFI_ERROR_I32: i32 = i32::MIN;
 
 /// FFI-safe mesh filter component.
@@ -161,6 +166,7 @@ impl From<FfiSkinInfluence> for SkinInfluence {
     }
 }
 
+#[cfg(feature = "acacia-animation")]
 unsafe fn read_utf8<'a>(ptr: *const u8, len: i32, field: &str) -> Result<&'a str, StatusCode> {
     if ptr.is_null() || len < 0 {
         set_last_error(&format!("null or negative-length {field} pointer"));
@@ -173,6 +179,7 @@ unsafe fn read_utf8<'a>(ptr: *const u8, len: i32, field: &str) -> Result<&'a str
     })
 }
 
+#[cfg(feature = "acacia-animation")]
 fn require_blend_shape_entity(
     world: &World,
     entity: acacia_core::Entity,
@@ -192,6 +199,7 @@ fn require_blend_shape_entity(
     Ok(())
 }
 
+#[cfg(feature = "acacia-animation")]
 fn loaded_morph_targets(
     world: &mut World,
     entity: acacia_core::Entity,
@@ -234,6 +242,7 @@ fn loaded_morph_targets(
         })
 }
 
+#[cfg(feature = "acacia-animation")]
 fn copy_utf8_result(text: &str, out_ptr: *mut u8, out_len: i32) -> i32 {
     let bytes = text.as_bytes();
     if out_ptr.is_null() || out_len < bytes.len() as i32 {
@@ -245,6 +254,7 @@ fn copy_utf8_result(text: &str, out_ptr: *mut u8, out_len: i32) -> i32 {
     bytes.len() as i32
 }
 
+#[cfg(feature = "acacia-animation")]
 fn set_blend_shape_weight_on_world(
     world: &mut World,
     entity: acacia_core::Entity,
@@ -785,6 +795,7 @@ pub unsafe extern "C" fn acacia_skinned_mesh_renderer_get_skin_influence_count(
 ///
 /// `name_ptr` must point to `name_len` valid UTF-8 bytes.
 #[no_mangle]
+#[cfg(feature = "acacia-animation")]
 pub unsafe extern "C" fn acacia_skinned_mesh_renderer_set_blend_shape_weight(
     entity: FfiEntity,
     name_ptr: *const u8,
@@ -812,6 +823,7 @@ pub unsafe extern "C" fn acacia_skinned_mesh_renderer_set_blend_shape_weight(
 /// `name_ptr` must point to `name_len` valid UTF-8 bytes. `out_weight` must
 /// point to a valid, writable `f32`.
 #[no_mangle]
+#[cfg(feature = "acacia-animation")]
 pub unsafe extern "C" fn acacia_skinned_mesh_renderer_get_blend_shape_weight(
     entity: FfiEntity,
     name_ptr: *const u8,
@@ -847,6 +859,7 @@ pub unsafe extern "C" fn acacia_skinned_mesh_renderer_get_blend_shape_weight(
 }
 
 #[no_mangle]
+#[cfg(feature = "acacia-animation")]
 pub extern "C" fn acacia_skinned_mesh_renderer_clear_blend_shape_weights(
     entity: FfiEntity,
 ) -> StatusCode {
@@ -872,6 +885,7 @@ pub extern "C" fn acacia_skinned_mesh_renderer_clear_blend_shape_weights(
 ///
 /// `out_count` must point to a valid, writable `u32`. Must not be null.
 #[no_mangle]
+#[cfg(feature = "acacia-animation")]
 pub unsafe extern "C" fn acacia_skinned_mesh_renderer_get_blend_shape_count(
     entity: FfiEntity,
     out_count: *mut u32,
@@ -901,6 +915,7 @@ pub unsafe extern "C" fn acacia_skinned_mesh_renderer_get_blend_shape_count(
 ///
 /// `out_buf` must point to at least `out_len` writable bytes, or be null.
 #[no_mangle]
+#[cfg(feature = "acacia-animation")]
 pub unsafe extern "C" fn acacia_skinned_mesh_renderer_get_blend_shape_name(
     entity: FfiEntity,
     index: u32,
@@ -935,6 +950,7 @@ pub unsafe extern "C" fn acacia_skinned_mesh_renderer_get_blend_shape_name(
 /// `name_ptr` must point to `name_len` valid UTF-8 bytes. `out_index` must
 /// point to a valid, writable `i32`.
 #[no_mangle]
+#[cfg(feature = "acacia-animation")]
 pub unsafe extern "C" fn acacia_skinned_mesh_renderer_find_blend_shape(
     entity: FfiEntity,
     name_ptr: *const u8,
@@ -973,6 +989,7 @@ pub unsafe extern "C" fn acacia_skinned_mesh_renderer_find_blend_shape(
 }
 
 #[no_mangle]
+#[cfg(feature = "acacia-animation")]
 pub extern "C" fn acacia_skinned_mesh_renderer_set_blend_shape_weight_index(
     entity: FfiEntity,
     index: u32,
@@ -1003,6 +1020,7 @@ pub extern "C" fn acacia_skinned_mesh_renderer_set_blend_shape_weight_index(
 ///
 /// `out_weight` must point to a valid, writable `f32`. Must not be null.
 #[no_mangle]
+#[cfg(feature = "acacia-animation")]
 pub unsafe extern "C" fn acacia_skinned_mesh_renderer_get_blend_shape_weight_index(
     entity: FfiEntity,
     index: u32,
@@ -1359,7 +1377,9 @@ mod tests {
         world.register_component::<Decal>("Decal3D");
         world.register_component::<MeshFilter>("MeshFilter3D");
         world.register_component::<MeshRenderer>("MeshRenderer3D");
+        #[cfg(feature = "acacia-animation")]
         world.register_component::<MorphTargetRef>("MorphTargetRef");
+        #[cfg(feature = "acacia-animation")]
         world.register_component::<MorphWeights>("MorphWeights");
         world.register_component::<SkinnedMeshRenderer>("SkinnedMeshRenderer3D");
         world
@@ -1640,6 +1660,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "acacia-animation")]
     fn skinned_mesh_renderer_blend_shape_weight_round_trip() {
         let mut world = setup_world();
         set_world_ptr(&mut world as *mut World);
@@ -1697,6 +1718,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "acacia-animation")]
     fn skinned_mesh_renderer_rejects_invalid_blend_shape_weights() {
         let mut world = setup_world();
         set_world_ptr(&mut world as *mut World);
@@ -1736,6 +1758,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "acacia-animation")]
     fn skinned_mesh_renderer_blend_shape_index_queries_loaded_targets() {
         let mut world = setup_world();
         set_world_ptr(&mut world as *mut World);
@@ -1827,6 +1850,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "acacia-animation")]
     fn skinned_mesh_renderer_blend_shape_name_errors_use_error_sentinel() {
         let mut world = setup_world();
         set_world_ptr(&mut world as *mut World);

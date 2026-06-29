@@ -8,7 +8,7 @@ use std::fs;
 use std::path::Path;
 
 #[cfg(feature = "acacia-animation")]
-use acacia_animation::clip::{LoopMode, RootMotionTrack};
+use acacia_animation::clip::{LoopMode as LoopMode3D, RootMotionTrack};
 #[cfg(feature = "acacia-animation")]
 use acacia_animation::{AnimationCurve, BoneTrack, InterpolationMode, Keyframe, MorphTrack};
 use acacia_asset::{
@@ -17,9 +17,9 @@ use acacia_asset::{
 };
 use acacia_core::AssetId;
 #[cfg(feature = "acacia-render2d")]
-use acacia_render2d::sprite_asset::StoredAnimationClip2D;
-#[cfg(feature = "acacia-render2d")]
-use acacia_render2d::PlaybackDirection;
+use acacia_render2d::{
+    sprite_asset::StoredAnimationClip2D, LoopMode as LoopMode2D, PlaybackDirection,
+};
 #[cfg(feature = "acacia-animation")]
 use glam::{Quat, Vec3};
 use serde::Deserialize;
@@ -40,7 +40,7 @@ struct AnimationClip2DDocument {
     #[serde(default, rename = "name")]
     _name: Option<String>,
     frame_duration: f32,
-    loop_mode: LoopMode,
+    loop_mode: LoopMode2D,
     #[serde(default)]
     direction: PlaybackDirection,
     frames: Vec<AnimationClip2DFrame>,
@@ -67,7 +67,7 @@ struct AnimationClip3DDocument {
     duration: f32,
     sample_rate: f32,
     #[serde(default = "default_loop_mode_once")]
-    loop_mode: LoopMode,
+    loop_mode: LoopMode3D,
     #[serde(default)]
     skeleton: Option<AssetId>,
     #[serde(default)]
@@ -122,8 +122,8 @@ struct AnimationKeyframeDocument<T> {
 }
 
 #[cfg(feature = "acacia-animation")]
-fn default_loop_mode_once() -> LoopMode {
-    LoopMode::Once
+fn default_loop_mode_once() -> LoopMode3D {
+    LoopMode3D::Once
 }
 
 #[cfg(feature = "acacia-animation")]

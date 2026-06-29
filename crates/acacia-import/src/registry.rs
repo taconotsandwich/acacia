@@ -162,8 +162,11 @@ impl ImporterRegistry {
         #[cfg(feature = "acacia-render3d")]
         if package_enabled("acacia-render3d") {
             registry.register(crate::gltf_importer::GltfImporter);
-            registry.register(crate::fbx_importer::FbxImporter);
             registry.register(crate::mesh_importer::MeshImporter);
+        }
+        #[cfg(all(feature = "acacia-render3d", feature = "acacia-animation"))]
+        if package_enabled("acacia-render3d") && package_enabled("acacia-animation") {
+            registry.register(crate::fbx_importer::FbxImporter);
         }
         #[cfg(feature = "acacia-audio")]
         if package_enabled("acacia-audio") {
@@ -380,7 +383,8 @@ mod tests {
         let registry =
             ImporterRegistry::with_profile_and_packages(PlatformProfile::default(), &packages);
         assert!(registry.has_importer_for_file(Path::new("world.terrain")));
-        assert!(registry.has_importer_for_file(Path::new("model.fbx")));
+        assert!(!registry.has_importer_for_file(Path::new("model.fbx")));
+        assert!(registry.has_importer_for_file(Path::new("model.glb")));
         assert!(!registry.has_importer_for_file(Path::new("level.tmx")));
     }
 

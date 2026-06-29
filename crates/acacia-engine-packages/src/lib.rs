@@ -43,7 +43,25 @@ pub struct EnginePackageSpec {
     pub domain: EnginePackageDomain,
     pub requires: &'static [&'static str],
     pub runtime_features: &'static [&'static str],
+    pub import_features: &'static [&'static str],
+    pub scripting_features: &'static [&'static str],
+    pub scripting_ffi_features: &'static [&'static str],
     pub editor_features: &'static [&'static str],
+    pub editor_manifest_features: &'static [&'static str],
+    pub editor_runtime_features: &'static [&'static str],
+    pub editor_shell_features: &'static [&'static str],
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CargoFeatureContext {
+    Runtime,
+    Import,
+    Scripting,
+    ScriptingFfi,
+    Editor,
+    EditorManifest,
+    EditorRuntime,
+    EditorShell,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -239,7 +257,19 @@ struct RawEnginePackageSpec {
     #[serde(default)]
     runtime_features: Vec<String>,
     #[serde(default)]
+    import_features: Vec<String>,
+    #[serde(default)]
+    scripting_features: Vec<String>,
+    #[serde(default)]
+    scripting_ffi_features: Vec<String>,
+    #[serde(default)]
     editor_features: Vec<String>,
+    #[serde(default)]
+    editor_manifest_features: Vec<String>,
+    #[serde(default)]
+    editor_runtime_features: Vec<String>,
+    #[serde(default)]
+    editor_shell_features: Vec<String>,
 }
 
 fn parsed_catalog() -> &'static [EnginePackageSpec] {
@@ -255,15 +285,36 @@ fn parsed_catalog() -> &'static [EnginePackageSpec] {
         let specs = file
             .packages
             .into_iter()
-            .map(|raw| EnginePackageSpec {
-                id: leak_string(raw.id),
-                display_name: leak_string(raw.display_name),
-                description: leak_string(raw.description),
-                kind: parse_package_kind(&raw.kind),
-                domain: parse_package_domain(&raw.domain),
-                requires: leak_string_slice(raw.requires),
-                runtime_features: leak_string_slice(raw.runtime_features),
-                editor_features: leak_string_slice(raw.editor_features),
+            .map(|raw| {
+                let runtime_features = raw.runtime_features;
+                let import_features = fallback_features(raw.import_features, &runtime_features);
+                let scripting_features =
+                    fallback_features(raw.scripting_features, &runtime_features);
+                let scripting_ffi_features =
+                    fallback_features(raw.scripting_ffi_features, &runtime_features);
+                let editor_features = raw.editor_features;
+                let editor_manifest_features =
+                    fallback_features(raw.editor_manifest_features, &editor_features);
+                let editor_runtime_features =
+                    fallback_features(raw.editor_runtime_features, &editor_features);
+                let editor_shell_features =
+                    fallback_features(raw.editor_shell_features, &editor_features);
+                EnginePackageSpec {
+                    id: leak_string(raw.id),
+                    display_name: leak_string(raw.display_name),
+                    description: leak_string(raw.description),
+                    kind: parse_package_kind(&raw.kind),
+                    domain: parse_package_domain(&raw.domain),
+                    requires: leak_string_slice(raw.requires),
+                    runtime_features: leak_string_slice(runtime_features),
+                    import_features: leak_string_slice(import_features),
+                    scripting_features: leak_string_slice(scripting_features),
+                    scripting_ffi_features: leak_string_slice(scripting_ffi_features),
+                    editor_features: leak_string_slice(editor_features),
+                    editor_manifest_features: leak_string_slice(editor_manifest_features),
+                    editor_runtime_features: leak_string_slice(editor_runtime_features),
+                    editor_shell_features: leak_string_slice(editor_shell_features),
+                }
             })
             .collect::<Vec<_>>();
         Box::leak(specs.into_boxed_slice())
@@ -303,6 +354,14 @@ fn leak_string(value: String) -> &'static str {
 fn leak_string_slice(values: Vec<String>) -> &'static [&'static str] {
     let values = values.into_iter().map(leak_string).collect::<Vec<_>>();
     Box::leak(values.into_boxed_slice())
+}
+
+fn fallback_features(values: Vec<String>, fallback: &[String]) -> Vec<String> {
+    if values.is_empty() {
+        fallback.to_vec()
+    } else {
+        values
+    }
 }
 
 fn parse_package_kind(value: &str) -> EnginePackageKind {
@@ -406,21 +465,42 @@ pub fn package_spec(id: &str) -> Option<&'static EnginePackageSpec> {
 }
 
 pub fn runtime_cargo_features_for_package(id: &str) -> &'static [&'static str] {
-    package_spec(id)
-        .map(|spec| spec.runtime_features)
-        .unwrap_or(&[])
+    cargo_features_for_package(CargoFeatureContext::Runtime, id)
 }
 
 pub fn editor_cargo_features_for_package(id: &str) -> &'static [&'static str] {
+    cargo_features_for_package(CargoFeatureContext::EditorShell, id)
+}
+
+pub fn cargo_features_for_package(
+    context: CargoFeatureContext,
+    id: &str,
+) -> &'static [&'static str] {
     package_spec(id)
-        .map(|spec| spec.editor_features)
+        .map(|spec| match context {
+            CargoFeatureContext::Runtime => spec.runtime_features,
+            CargoFeatureContext::Import => spec.import_features,
+            CargoFeatureContext::Scripting => spec.scripting_features,
+            CargoFeatureContext::ScriptingFfi => spec.scripting_ffi_features,
+            CargoFeatureContext::Editor => spec.editor_features,
+            CargoFeatureContext::EditorManifest => spec.editor_manifest_features,
+            CargoFeatureContext::EditorRuntime => spec.editor_runtime_features,
+            CargoFeatureContext::EditorShell => spec.editor_shell_features,
+        })
         .unwrap_or(&[])
 }
 
 pub fn editor_cargo_features_for_packages(packages: &ResolvedEnginePackages) -> Vec<String> {
+    cargo_features_for_packages(CargoFeatureContext::EditorShell, packages)
+}
+
+pub fn cargo_features_for_packages(
+    context: CargoFeatureContext,
+    packages: &ResolvedEnginePackages,
+) -> Vec<String> {
     let mut features = BTreeSet::new();
     for package in packages.enabled() {
-        for feature in editor_cargo_features_for_package(package) {
+        for feature in cargo_features_for_package(context, package) {
             features.insert((*feature).to_string());
         }
     }
@@ -621,7 +701,31 @@ pub fn catalog_hash() -> String {
             feed_hash(&mut hash, feature);
         }
         feed_hash(&mut hash, "|");
+        for feature in spec.import_features {
+            feed_hash(&mut hash, feature);
+        }
+        feed_hash(&mut hash, "|");
+        for feature in spec.scripting_features {
+            feed_hash(&mut hash, feature);
+        }
+        feed_hash(&mut hash, "|");
+        for feature in spec.scripting_ffi_features {
+            feed_hash(&mut hash, feature);
+        }
+        feed_hash(&mut hash, "|");
         for feature in spec.editor_features {
+            feed_hash(&mut hash, feature);
+        }
+        feed_hash(&mut hash, "|");
+        for feature in spec.editor_manifest_features {
+            feed_hash(&mut hash, feature);
+        }
+        feed_hash(&mut hash, "|");
+        for feature in spec.editor_runtime_features {
+            feed_hash(&mut hash, feature);
+        }
+        feed_hash(&mut hash, "|");
+        for feature in spec.editor_shell_features {
             feed_hash(&mut hash, feature);
         }
         feed_hash(&mut hash, "\n");
@@ -823,6 +927,7 @@ mod tests {
         include_str!("../../acacia-editor-runtime/Cargo.toml");
     const ACACIA_EDITOR_SHELL_CARGO_TOML: &str =
         include_str!("../../acacia-editor-shell/Cargo.toml");
+    const ACACIA_IMPORT_CARGO_TOML: &str = include_str!("../../acacia-import/Cargo.toml");
     const ACACIA_RUNTIME_CARGO_TOML: &str = include_str!("../../acacia-runtime/Cargo.toml");
     const ACACIA_SCRIPTING_CARGO_TOML: &str = include_str!("../../acacia-scripting/Cargo.toml");
     const ACACIA_SCRIPTING_FFI_CARGO_TOML: &str =
@@ -864,10 +969,10 @@ mod tests {
             .collect()
     }
 
-    fn catalog_editor_features() -> BTreeSet<&'static str> {
+    fn catalog_features(context: CargoFeatureContext) -> BTreeSet<&'static str> {
         catalog()
             .iter()
-            .flat_map(|spec| spec.editor_features.iter().copied())
+            .flat_map(|spec| cargo_features_for_package(context, spec.id).iter().copied())
             .collect()
     }
 
@@ -1033,19 +1138,65 @@ mod tests {
     }
 
     #[test]
+    fn catalog_import_features_are_declared_and_editor_forwarded() {
+        let import_features = cargo_feature_names(ACACIA_IMPORT_CARGO_TOML);
+        let editor_features = cargo_feature_names(ACACIA_EDITOR_CARGO_TOML);
+
+        for spec in catalog() {
+            for import_feature in spec.import_features {
+                assert!(
+                    import_features.contains(*import_feature),
+                    "acacia-import must declare catalog import feature {import_feature}"
+                );
+            }
+            for editor_feature in spec.editor_features {
+                assert!(
+                    editor_features.contains(*editor_feature),
+                    "acacia-editor must declare catalog editor feature {editor_feature}"
+                );
+                let entries = cargo_feature_entries(ACACIA_EDITOR_CARGO_TOML, editor_feature);
+                for import_feature in spec.import_features {
+                    assert!(
+                        entries
+                            .iter()
+                            .any(|entry| entry == &format!("acacia-import/{import_feature}")),
+                        "acacia-editor feature {editor_feature} must forward import feature {import_feature}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
     fn catalog_editor_features_are_declared_across_editor_crates() {
         let manifests = [
-            ("acacia-editor", ACACIA_EDITOR_CARGO_TOML),
-            ("acacia-editor-manifest", ACACIA_EDITOR_MANIFEST_CARGO_TOML),
-            ("acacia-editor-runtime", ACACIA_EDITOR_RUNTIME_CARGO_TOML),
-            ("acacia-editor-shell", ACACIA_EDITOR_SHELL_CARGO_TOML),
+            (
+                "acacia-editor",
+                CargoFeatureContext::Editor,
+                ACACIA_EDITOR_CARGO_TOML,
+            ),
+            (
+                "acacia-editor-manifest",
+                CargoFeatureContext::EditorManifest,
+                ACACIA_EDITOR_MANIFEST_CARGO_TOML,
+            ),
+            (
+                "acacia-editor-runtime",
+                CargoFeatureContext::EditorRuntime,
+                ACACIA_EDITOR_RUNTIME_CARGO_TOML,
+            ),
+            (
+                "acacia-editor-shell",
+                CargoFeatureContext::EditorShell,
+                ACACIA_EDITOR_SHELL_CARGO_TOML,
+            ),
         ];
 
-        for feature in catalog_editor_features() {
-            for (crate_name, manifest) in manifests {
-                let features = cargo_feature_names(manifest);
+        for (crate_name, context, manifest) in manifests {
+            let declared = cargo_feature_names(manifest);
+            for feature in catalog_features(context) {
                 assert!(
-                    features.contains(feature),
+                    declared.contains(feature),
                     "{crate_name} must declare catalog editor feature {feature}"
                 );
             }
@@ -1054,17 +1205,80 @@ mod tests {
 
     #[test]
     fn editor_shell_forwards_catalog_editor_features_to_runtime_manifest_and_core() {
-        for feature in catalog_editor_features() {
-            let entries = cargo_feature_entries(ACACIA_EDITOR_SHELL_CARGO_TOML, feature);
-            for expected in [
-                format!("acacia-editor/{feature}"),
-                format!("acacia-editor-manifest/{feature}"),
-                format!("acacia-editor-runtime/{feature}"),
-            ] {
-                assert!(
-                    entries.iter().any(|entry| entry == &expected),
-                    "acacia-editor-shell feature {feature} must include {expected}"
-                );
+        for spec in catalog() {
+            for shell_feature in spec.editor_shell_features {
+                let entries = cargo_feature_entries(ACACIA_EDITOR_SHELL_CARGO_TOML, shell_feature);
+                for expected in spec
+                    .editor_features
+                    .iter()
+                    .map(|feature| format!("acacia-editor/{feature}"))
+                    .chain(
+                        spec.editor_manifest_features
+                            .iter()
+                            .map(|feature| format!("acacia-editor-manifest/{feature}")),
+                    )
+                    .chain(
+                        spec.editor_runtime_features
+                            .iter()
+                            .map(|feature| format!("acacia-editor-runtime/{feature}")),
+                    )
+                {
+                    assert!(
+                        entries.iter().any(|entry| entry == &expected),
+                        "acacia-editor-shell feature {shell_feature} must include {expected}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn import_features_follow_catalog_dependencies() {
+        for spec in catalog() {
+            for import_feature in spec.import_features {
+                let entries = cargo_feature_entries(ACACIA_IMPORT_CARGO_TOML, import_feature);
+                for required in spec.requires {
+                    for required_feature in package_spec(required).unwrap().import_features {
+                        assert!(
+                            entries.iter().any(|entry| entry == required_feature),
+                            "acacia-import feature {import_feature} must include required feature {required_feature}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn runtime_features_follow_catalog_dependencies() {
+        for spec in catalog() {
+            for runtime_feature in spec.runtime_features {
+                let entries = cargo_feature_entries(ACACIA_RUNTIME_CARGO_TOML, runtime_feature);
+                for required in spec.requires {
+                    for required_feature in package_spec(required).unwrap().runtime_features {
+                        assert!(
+                            entries.iter().any(|entry| entry == required_feature),
+                            "acacia-runtime feature {runtime_feature} must include required feature {required_feature}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn editor_shell_features_follow_catalog_dependencies() {
+        for spec in catalog() {
+            for editor_feature in spec.editor_shell_features {
+                let entries = cargo_feature_entries(ACACIA_EDITOR_SHELL_CARGO_TOML, editor_feature);
+                for required in spec.requires {
+                    for required_feature in package_spec(required).unwrap().editor_shell_features {
+                        assert!(
+                            entries.iter().any(|entry| entry == required_feature),
+                            "acacia-editor-shell feature {editor_feature} must include required feature {required_feature}"
+                        );
+                    }
+                }
             }
         }
     }
@@ -1072,13 +1286,14 @@ mod tests {
     #[test]
     fn editor_runtime_features_forward_catalog_runtime_features() {
         for spec in catalog() {
-            for editor_feature in spec.editor_features {
+            for editor_feature in spec.editor_runtime_features {
                 let entries =
                     cargo_feature_entries(ACACIA_EDITOR_RUNTIME_CARGO_TOML, editor_feature);
                 assert!(
-                    entries
+                    entries.iter().any(|entry| spec
+                        .editor_features
                         .iter()
-                        .any(|entry| entry == &format!("acacia-editor/{editor_feature}")),
+                        .any(|feature| entry == &format!("acacia-editor/{feature}"))),
                     "acacia-editor-runtime feature {editor_feature} must forward to acacia-editor"
                 );
                 for runtime_feature in spec.runtime_features {

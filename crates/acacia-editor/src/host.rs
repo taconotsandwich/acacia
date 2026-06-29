@@ -1078,6 +1078,7 @@ impl EditorHost {
     /// and voxel parameters; returns the baked mesh's polygon / vertex counts
     /// and bounds. Requires a runtime backend with navigation support; unlike
     /// the play routes it needs no active play session.
+    #[cfg(feature = "editor-package-acacia-render")]
     fn shader_graph_compile_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
         use acacia_shader::{ShaderGraph, ShaderNode};
 
@@ -1165,6 +1166,14 @@ impl EditorHost {
                 format!("shader graph compile failed: {err}"),
             ),
         }
+    }
+
+    #[cfg(not(feature = "editor-package-acacia-render"))]
+    fn shader_graph_compile_route(&mut self, _request: &EditorHostRequest) -> EditorHostResponse {
+        EditorHostResponse::error(
+            EditorHostErrorKind::State,
+            "ShaderGraph.Compile requires engine package acacia-render.",
+        )
     }
 
     #[cfg(feature = "editor-package-acacia-render3d")]
@@ -4897,6 +4906,7 @@ fn host_vec3(value: &EditorHostValue) -> Option<[f32; 3]> {
 }
 
 /// Coerce a host value to a 4-component vector (a list of exactly 4 numbers).
+#[cfg(feature = "editor-package-acacia-render")]
 fn host_vec4(value: &EditorHostValue) -> Option<[f32; 4]> {
     match value {
         EditorHostValue::List(items) if items.len() == 4 => {

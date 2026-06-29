@@ -1,4 +1,5 @@
 use std::{
+    collections::{BTreeMap, BTreeSet},
     env,
     ffi::OsStr,
     fs::File,
@@ -8,8 +9,9 @@ use std::{
 };
 
 use acacia_engine_packages::{
-    editor_build_profile_root, editor_cargo_features_for_packages, managed_engine_package_defines,
-    package_spec, resolve_custom_editor_build_packages, resolve_editor_build_profile,
+    cargo_features_for_package, catalog, editor_build_profile_root,
+    editor_cargo_features_for_packages, managed_engine_package_defines, package_spec,
+    resolve_custom_editor_build_packages, resolve_editor_build_profile, CargoFeatureContext,
     EditorPackageBuildManifest, ResolvedEnginePackages,
 };
 use serde_json::{json, Value};
@@ -38,6 +40,7 @@ fn run(mut args: Vec<String>) -> Result<(), String> {
         "actions" => actions(args),
         "check-bindgen" => check_bindgen(),
         "editor-build-plan" => editor_build_plan(args),
+        "engine-package-report" => engine_package_report(args),
         "verify" => verify(args),
         "help" | "-h" | "--help" => {
             print_help();
@@ -136,7 +139,197 @@ fn print_help() {
     println!("  acacia-dev actions [--coverage|--json]");
     println!("  acacia-dev check-bindgen");
     println!("  acacia-dev editor-build-plan [--engine-packages <profile|package-list>] [--manifest-out <path>] [--format json|shell]");
+    println!("  acacia-dev engine-package-report [--json]");
     println!("  acacia-dev verify [fast|editor|replay|ui-doc|input|viewport|tilemap|coreclr|gpu|gpu-runtime|gpu-readback|gpu-shell|ui-linux|ui-mac|dogfood|dogfood-runtime|release|build-matrix|device-smoke|mac|linux|android|all-available|all-strict|all] [--list|--dry-run|--keep-going|--json|--only <text>|--skip <text>|--timeout <seconds>|--log-dir <path>|--actions]");
+}
+
+fn engine_package_report(args: Vec<String>) -> Result<(), String> {
+    let Some(json) = parse_json_only_command("engine-package-report", args)? else {
+        return Ok(());
+    };
+    let root = workspace_root()?;
+    let reports = engine_package_contract_report(&root)?;
+    let ok = reports.iter().all(|report| report.mismatches.is_empty());
+
+    if json {
+        println!(
+            "{}",
+            json!({
+                "ok": ok,
+                "contexts": reports.iter().map(|report| {
+                    json!({
+                        "name": report.name,
+                        "manifest": report.manifest.display().to_string(),
+                        "mismatches": report.mismatches,
+                    })
+                }).collect::<Vec<_>>()
+            })
+        );
+    } else {
+        println!(
+            "engine package compile contract: {}",
+            if ok { "ok" } else { "mismatch" }
+        );
+        for report in &reports {
+            if report.mismatches.is_empty() {
+                println!("  {}: ok", report.name);
+            } else {
+                println!("  {}:", report.name);
+                for mismatch in &report.mismatches {
+                    println!("    - {mismatch}");
+                }
+            }
+        }
+    }
+
+    if ok {
+        Ok(())
+    } else {
+        Err("engine package compile contract mismatch".to_string())
+    }
+}
+
+fn parse_json_only_command(name: &str, args: Vec<String>) -> Result<Option<bool>, String> {
+    let mut json = false;
+    for arg in args {
+        match arg.as_str() {
+            "--json" => json = true,
+            "help" | "-h" | "--help" => {
+                println!("acacia-dev {name}");
+                println!();
+                println!("  --json  output machine-readable report");
+                return Ok(None);
+            }
+            other => return Err(format!("unknown {name} option '{other}'")),
+        }
+    }
+    Ok(Some(json))
+}
+
+#[derive(Debug)]
+struct EnginePackageContextReport {
+    name: &'static str,
+    manifest: PathBuf,
+    mismatches: Vec<String>,
+}
+
+fn engine_package_contract_report(root: &Path) -> Result<Vec<EnginePackageContextReport>, String> {
+    let contexts = [
+        (
+            "runtime",
+            CargoFeatureContext::Runtime,
+            "crates/acacia-runtime/Cargo.toml",
+        ),
+        (
+            "import",
+            CargoFeatureContext::Import,
+            "crates/acacia-import/Cargo.toml",
+        ),
+        (
+            "scripting",
+            CargoFeatureContext::Scripting,
+            "crates/acacia-scripting/Cargo.toml",
+        ),
+        (
+            "scripting-ffi",
+            CargoFeatureContext::ScriptingFfi,
+            "crates/acacia-scripting-ffi/Cargo.toml",
+        ),
+        (
+            "editor",
+            CargoFeatureContext::Editor,
+            "crates/acacia-editor/Cargo.toml",
+        ),
+        (
+            "editor-manifest",
+            CargoFeatureContext::EditorManifest,
+            "crates/acacia-editor-manifest/Cargo.toml",
+        ),
+        (
+            "editor-runtime",
+            CargoFeatureContext::EditorRuntime,
+            "crates/acacia-editor-runtime/Cargo.toml",
+        ),
+        (
+            "editor-shell",
+            CargoFeatureContext::EditorShell,
+            "crates/acacia-editor-shell/Cargo.toml",
+        ),
+    ];
+
+    contexts
+        .into_iter()
+        .map(|(name, context, manifest)| {
+            let manifest = root.join(manifest);
+            let features = read_cargo_features(&manifest)?;
+            let mut mismatches = Vec::new();
+            let expected = catalog_features_for_context(context);
+            for feature in &expected {
+                if !features.contains_key(feature) {
+                    mismatches.push(format!("missing feature {feature}"));
+                }
+            }
+            for spec in catalog() {
+                for feature in cargo_features_for_package(context, spec.id) {
+                    let Some(entries) = features.get(*feature) else {
+                        continue;
+                    };
+                    for required in spec.requires {
+                        for required_feature in cargo_features_for_package(context, required) {
+                            if !entries.iter().any(|entry| entry == required_feature) {
+                                mismatches.push(format!(
+                                    "feature {feature} does not include required feature {required_feature}"
+                                ));
+                            }
+                        }
+                    }
+                }
+            }
+            Ok(EnginePackageContextReport {
+                name,
+                manifest,
+                mismatches,
+            })
+        })
+        .collect()
+}
+
+fn catalog_features_for_context(context: CargoFeatureContext) -> BTreeSet<String> {
+    catalog()
+        .iter()
+        .flat_map(|spec| cargo_features_for_package(context, spec.id))
+        .map(|feature| (*feature).to_string())
+        .collect()
+}
+
+fn read_cargo_features(path: &Path) -> Result<BTreeMap<String, Vec<String>>, String> {
+    let text =
+        std::fs::read_to_string(path).map_err(|err| format!("read {}: {err}", path.display()))?;
+    let manifest = text
+        .parse::<toml::Value>()
+        .map_err(|err| format!("parse {}: {err}", path.display()))?;
+    let features = manifest
+        .get("features")
+        .and_then(toml::Value::as_table)
+        .ok_or_else(|| format!("{} has no [features] table", path.display()))?;
+    let mut parsed = BTreeMap::new();
+    for (name, entries) in features {
+        let entries = entries
+            .as_array()
+            .ok_or_else(|| format!("feature {name} in {} is not an array", path.display()))?
+            .iter()
+            .map(|entry| {
+                entry.as_str().map(str::to_string).ok_or_else(|| {
+                    format!(
+                        "feature {name} in {} has a non-string entry",
+                        path.display()
+                    )
+                })
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        parsed.insert(name.clone(), entries);
+    }
+    Ok(parsed)
 }
 
 fn editor_build_plan(args: Vec<String>) -> Result<(), String> {

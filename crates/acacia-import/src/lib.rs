@@ -8,7 +8,7 @@ pub mod audio_importer;
 pub mod compression;
 pub mod copy_importer;
 pub mod debounce;
-#[cfg(feature = "acacia-render3d")]
+#[cfg(all(feature = "acacia-render3d", feature = "acacia-animation"))]
 pub mod fbx_importer;
 #[cfg(feature = "acacia-render3d")]
 pub mod gltf_importer;
@@ -59,7 +59,7 @@ pub use aseprite_importer::AsepriteImporter;
 pub use audio_importer::AudioImporter;
 pub use copy_importer::CopyImporter;
 pub use debounce::EventDebouncer;
-#[cfg(feature = "acacia-render3d")]
+#[cfg(all(feature = "acacia-render3d", feature = "acacia-animation"))]
 pub use fbx_importer::FbxImporter;
 #[cfg(feature = "acacia-render3d")]
 pub use gltf_importer::GltfImporter;

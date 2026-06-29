@@ -12,7 +12,6 @@ acacia-ecs = { path = "../acacia-ecs" }
 acacia-app = { path = "../acacia-app" }
 acacia-loader = { path = "../acacia-loader" }
 acacia-render = { path = "../acacia-render" }
-acacia-animation = { path = "../acacia-animation" }
 acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-node = { path = "../acacia-node" }
 acacia-gpu = { path = "../acacia-gpu" }

@@ -48,6 +48,7 @@ editor-package-acacia-render = [
     "acacia-runtime/internal-window",
 ]
 editor-package-acacia-render2d = [
+    "editor-package-acacia-render",
     "acacia-editor/editor-package-acacia-render2d",
     "dep:acacia-render2d",
     "dep:acacia-tilemap",
@@ -56,15 +57,19 @@ editor-package-acacia-render2d = [
     "acacia-ui?/render2d-camera",
 ]
 editor-package-acacia-render3d = [
+    "editor-package-acacia-render",
     "acacia-editor/editor-package-acacia-render3d",
     "acacia-animation?/runtime-render",
     "acacia-runtime/acacia-render3d",
 ]
 editor-package-acacia-terrain = [
+    "editor-package-acacia-render3d",
     "acacia-editor/editor-package-acacia-terrain",
     "acacia-runtime/acacia-terrain",
 ]
 editor-package-acacia-ui = [
+    "editor-package-acacia-input",
+    "editor-package-acacia-render",
     "acacia-editor/editor-package-acacia-ui",
     "dep:acacia-ui",
     "acacia-runtime/acacia-ui",
@@ -75,6 +80,8 @@ editor-package-acacia-audio = [
     "acacia-runtime/acacia-audio",
 ]
 editor-package-acacia-video = [
+    "editor-package-acacia-ui",
+    "editor-package-acacia-audio",
     "acacia-editor/editor-package-acacia-video",
     "dep:acacia-video",
     "acacia-runtime/acacia-video",
@@ -93,6 +100,8 @@ editor-package-acacia-physics3d = [
     "acacia-runtime/acacia-physics3d",
 ]
 editor-package-acacia-cloth = [
+    "editor-package-acacia-render3d",
+    "editor-package-acacia-physics3d",
     "acacia-editor/editor-package-acacia-cloth",
     "acacia-runtime/acacia-cloth",
 ]
@@ -103,6 +112,8 @@ editor-package-acacia-animation = [
     "acacia-runtime/acacia-animation",
 ]
 editor-package-acacia-timeline = [
+    "editor-package-acacia-animation",
+    "editor-package-acacia-audio",
     "acacia-editor/editor-package-acacia-timeline",
     "acacia-runtime/acacia-timeline",
 ]
@@ -130,10 +141,12 @@ editor-package-acacia-behavior = [
     "acacia-runtime/acacia-behavior",
 ]
 editor-package-acacia-particles2d = [
+    "editor-package-acacia-render2d",
     "acacia-editor/editor-package-acacia-particles2d",
     "acacia-runtime/acacia-particles2d",
 ]
 editor-package-acacia-particles3d = [
+    "editor-package-acacia-render3d",
     "acacia-editor/editor-package-acacia-particles3d",
     "acacia-runtime/acacia-particles3d",
 ]

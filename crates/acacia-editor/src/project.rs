@@ -369,6 +369,9 @@ pub enum EditorProjectError {
     #[error("unsupported primitive shape '{0}' (expected cube, sphere, plane, or capsule)")]
     UnsupportedPrimitive(String),
 
+    #[error("engine package '{0}' is not enabled")]
+    EnginePackageDisabled(&'static str),
+
     #[error("invalid asset name '{0}'")]
     InvalidAssetName(String),
 
@@ -3917,35 +3920,44 @@ pub fn create_primitive_mesh_asset(
     shape: &str,
     name: &str,
 ) -> Result<(String, AssetId), EditorProjectError> {
-    let project_dir = open_project_dir_from_state(state)?;
-    let mesh = match shape {
-        "cube" => acacia_mesh::cube_mesh(),
-        "sphere" => acacia_mesh::sphere_mesh(32, 16),
-        "plane" => acacia_mesh::plane_mesh(),
-        "capsule" => acacia_mesh::capsule_mesh(32, 8),
-        other => return Err(EditorProjectError::UnsupportedPrimitive(other.to_string())),
-    };
-    let stem = normalize_asset_stem(name)?;
-    let relative_path = format!("assets/meshes/{stem}.mesh");
-    let mesh_path = project_dir.join(&relative_path);
-    if mesh_path.exists() {
-        return Err(EditorProjectError::AssetPathExists(
-            mesh_path.display().to_string(),
-        ));
+    #[cfg(not(feature = "editor-package-acacia-render3d"))]
+    {
+        let _ = (state, shape, name);
+        return Err(EditorProjectError::EnginePackageDisabled("acacia-render3d"));
     }
-    if let Some(parent) = mesh_path.parent() {
-        std::fs::create_dir_all(parent)?;
-    }
-    std::fs::write(&mesh_path, acacia_mesh::encode_mesh(&mesh))?;
-    let asset_id = match import_project_asset(state, &relative_path, false) {
-        Ok(id) => id,
-        Err(err) => {
-            let _ = std::fs::remove_file(&mesh_path);
-            return Err(err);
+
+    #[cfg(feature = "editor-package-acacia-render3d")]
+    {
+        let project_dir = open_project_dir_from_state(state)?;
+        let mesh = match shape {
+            "cube" => acacia_mesh::cube_mesh(),
+            "sphere" => acacia_mesh::sphere_mesh(32, 16),
+            "plane" => acacia_mesh::plane_mesh(),
+            "capsule" => acacia_mesh::capsule_mesh(32, 8),
+            other => return Err(EditorProjectError::UnsupportedPrimitive(other.to_string())),
+        };
+        let stem = normalize_asset_stem(name)?;
+        let relative_path = format!("assets/meshes/{stem}.mesh");
+        let mesh_path = project_dir.join(&relative_path);
+        if mesh_path.exists() {
+            return Err(EditorProjectError::AssetPathExists(
+                mesh_path.display().to_string(),
+            ));
         }
-    };
-    state.report_info(format!("Created {shape} mesh {stem}."), "assets");
-    Ok((relative_path, asset_id))
+        if let Some(parent) = mesh_path.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        std::fs::write(&mesh_path, acacia_mesh::encode_mesh(&mesh))?;
+        let asset_id = match import_project_asset(state, &relative_path, false) {
+            Ok(id) => id,
+            Err(err) => {
+                let _ = std::fs::remove_file(&mesh_path);
+                return Err(err);
+            }
+        };
+        state.report_info(format!("Created {shape} mesh {stem}."), "assets");
+        Ok((relative_path, asset_id))
+    }
 }
 
 /// Create an unlit material asset at `assets/materials/<name>.acaciadata` with

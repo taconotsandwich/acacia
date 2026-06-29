@@ -31,6 +31,7 @@ default = [
 editor-package-acacia-input = []
 editor-package-acacia-render = ["dep:acacia-render"]
 editor-package-acacia-render2d = [
+    "editor-package-acacia-render",
     "dep:acacia-light2d",
     "dep:acacia-render2d",
     "dep:acacia-tilemap",
@@ -41,9 +42,17 @@ editor-package-acacia-terrain = [
     "dep:acacia-terrain",
     "editor-package-acacia-render3d",
 ]
-editor-package-acacia-ui = ["dep:acacia-ui", "editor-package-acacia-render"]
+editor-package-acacia-ui = [
+    "editor-package-acacia-input",
+    "editor-package-acacia-render",
+    "dep:acacia-ui",
+]
 editor-package-acacia-audio = ["dep:acacia-audio"]
-editor-package-acacia-video = ["dep:acacia-video"]
+editor-package-acacia-video = [
+    "editor-package-acacia-ui",
+    "editor-package-acacia-audio",
+    "dep:acacia-video",
+]
 editor-package-acacia-physics2d = ["dep:acacia-physics2d"]
 editor-package-acacia-physics3d = ["dep:acacia-physics"]
 editor-package-acacia-cloth = [
@@ -52,18 +61,23 @@ editor-package-acacia-cloth = [
     "editor-package-acacia-render3d",
 ]
 editor-package-acacia-animation = ["dep:acacia-animation", "acacia-animation/runtime"]
-editor-package-acacia-timeline = []
+editor-package-acacia-timeline = [
+    "editor-package-acacia-animation",
+    "editor-package-acacia-audio",
+]
 editor-package-acacia-camera = []
 editor-package-acacia-navigation2d = ["dep:acacia-navigation"]
 editor-package-acacia-navigation3d = ["dep:acacia-navigation"]
 editor-package-acacia-storage = []
 editor-package-acacia-behavior = []
 editor-package-acacia-particles2d = [
+    "editor-package-acacia-render2d",
     "dep:acacia-vfx",
     "acacia-vfx/particles2d",
     "editor-package-acacia-render2d",
 ]
 editor-package-acacia-particles3d = [
+    "editor-package-acacia-render3d",
     "dep:acacia-vfx",
     "acacia-vfx/particles3d",
     "editor-package-acacia-render3d",
